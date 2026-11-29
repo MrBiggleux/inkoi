@@ -2032,8 +2032,8 @@ body.block-dragging * {
   }
 }
 
-/* Barre d'outils du document : en haut de la zone de contenu, sous les onglets, hors du défilement
-   (rendue dans `.doc-toolbar-slot` par un portail). */
+/* Barre d'outils du document : sur la coque, au-dessus de la surface de contenu, hors du défilement
+   (rendue dans `.doc-toolbar-slot` par un portail ; son trait du bas est réglé par `shell.css`). */
 .doc-bar {
   display: flex;
   flex-direction: column;

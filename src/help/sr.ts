@@ -49,7 +49,7 @@ export const sr: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Putanja** u naslovnoj traci pokazuje gde se nalazi otvorena stranica.',
+            '**Putanja** iznad naslova stranice pokazuje gde se ona nalazi; **kartice** otvorenih stranica su u naslovnoj traci.',
             '**Zvono** čuva obaveštenja sesije (premeštene stranice, podsetnici, praćenja Jire i Confluencea): pročitaj ih svojim tempom.',
             '**Paneli** (Stranice, Zadaci, Sadržaj, Povratne veze) prikazuju se dugmetom Paneli u naslovnoj traci. Prevuci karticu da je usidriš negde drugde (levo, desno, ispod stranice); tastaturom, {key:pageMenu} na kartici otvara njen meni. **Režim fokusa** ({key:focus}) ostavlja samo stranicu.',
             '**Podešavanja** ({key:settings}) obuhvataju jezik, izgled, VI, konektore, sinhronizaciju i tvoje podatke.',

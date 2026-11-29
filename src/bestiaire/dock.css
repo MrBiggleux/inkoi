@@ -3,6 +3,11 @@
  * onglets sans capitales (DESIGN §1), tailles de texte en rem, espace de travail
  * (`.dock-workspace`), tiroirs sur écran étroit, mode focus, pastille d'onglet, zones de toucher
  * de 44 px. Couleurs : jetons du thème seulement.
+ *
+ * Variables que l'application règle sur un ancêtre du dock ; sans elles, l'aspect d'origine :
+ * - `--dock-line-color` : traits entre les zones, sous les en-têtes et entre les groupes
+ *   (`transparent` pour des zones distinguées par leur seule teinte) ;
+ * - `--dock-head-height`, `--dock-tab-height` : en-tête d'un groupe, ses onglets et son bouton.
  */
 
 /* ── Espace de travail : zones latérales, page et zone du bas, puis « tout en bas » ── */
@@ -53,15 +58,15 @@
   flex: 0 1 auto;
 }
 .dock-left {
-  border-right: 1px solid var(--border);
+  border-right: var(--border-width, 1px) solid var(--dock-line-color, var(--border));
 }
 .dock-right {
-  border-left: 1px solid var(--border);
+  border-left: var(--border-width, 1px) solid var(--dock-line-color, var(--border));
 }
 .dock-bottom,
 .dock-footer {
   flex-direction: row;
-  border-top: 1px solid var(--border);
+  border-top: var(--border-width, 1px) solid var(--dock-line-color, var(--border));
 }
 /* Groupe de panneaux : superposé aux autres (zones latérales) ou à côté (zone du bas). */
 .dock-group {
@@ -76,8 +81,8 @@
   position: relative;
   z-index: 7;
   flex: none;
-  background: var(--border);
-  transition: background 0.15s;
+  background: var(--dock-line-color, var(--border));
+  transition: background var(--motion-duration, 0.15s);
 }
 .dock-split.stacked {
   height: 1px;
@@ -104,10 +109,10 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  height: 34px;
+  height: var(--dock-head-height, 34px);
   flex: none;
   padding: 0 6px 0 4px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: var(--border-width, 1px) solid var(--dock-line-color, var(--border));
 }
 .dock-tabs {
   display: flex;
@@ -120,14 +125,14 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 26px;
+  height: var(--dock-tab-height, 26px);
   padding: 0 9px;
   border: none;
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-muted);
-  font-size: 0.78rem;
-  font-weight: 550;
+  font-size: 0.8125rem;
+  font-weight: 500;
   cursor: grab;
   white-space: nowrap;
 }
@@ -154,7 +159,7 @@
 .dock-tabs {
   position: relative;
   border-radius: var(--radius-sm);
-  transition: box-shadow 0.12s ease;
+  transition: box-shadow var(--motion-duration, 0.12s) ease;
 }
 .dock-tabs.drop {
   box-shadow: 0 0 0 1px var(--accent);
@@ -172,6 +177,11 @@
 .dock-group {
   position: relative;
 }
+/* Bouton de fermeture d'un groupe : à la hauteur de ses onglets quand l'application la règle. */
+.dock-head .icon-btn.dock-hide {
+  width: var(--dock-tab-height, 24px);
+  height: var(--dock-tab-height, 24px);
+}
 .dock-body {
   flex: 1;
   min-height: 0;
@@ -180,7 +190,7 @@
 .dock-resizer {
   position: absolute;
   z-index: 8;
-  transition: background 0.15s;
+  transition: background var(--motion-duration, 0.15s);
 }
 .dock-resizer:hover,
 .dock-resizer.dragging {
@@ -231,14 +241,14 @@ body.dnd-active * {
   inset: 0;
   z-index: 50;
   pointer-events: none;
-  animation: fade-in 0.12s;
+  animation: fade-in var(--motion-duration, 0.12s);
 }
 .dock-preview {
   position: absolute;
   border: 2px solid var(--accent);
   border-radius: var(--radius);
   background: color-mix(in srgb, var(--accent) 16%, transparent);
-  animation: pop-in 0.12s var(--ease);
+  animation: pop-in var(--motion-duration, 0.12s) var(--ease);
 }
 .dock-preview.left {
   top: 4px;
@@ -306,16 +316,16 @@ body.dnd-active * {
   justify-content: center;
   width: 40px;
   height: 40px;
-  border: 1px solid var(--border-strong);
+  border: var(--border-width, 1px) solid var(--border-strong);
   border-radius: var(--radius);
   background: var(--bg-elev-2);
   box-shadow: var(--shadow-md);
   color: var(--text-muted);
   pointer-events: auto;
   transition:
-    background 0.12s,
-    color 0.12s,
-    transform 0.12s;
+    background var(--motion-duration, 0.12s),
+    color var(--motion-duration, 0.12s),
+    transform var(--motion-duration, 0.12s);
 }
 .dock-guide.active {
   background: var(--accent);

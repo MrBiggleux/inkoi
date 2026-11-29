@@ -49,7 +49,6 @@ export const shell = {
     sidebar: 'Barre latérale ({shortcut})',
     demo: 'Démo',
     demoHint: 'Version de démonstration : tout est simulé et se perd au rechargement',
-    breadcrumb: 'Emplacement',
     search: 'Rechercher',
     new: 'Nouveau',
     lightTheme: 'Thème clair',
@@ -74,6 +73,7 @@ export const shell = {
     actions: 'Actions de la page',
     iconTitle: 'Icône de la page',
     useKindIcon: "Utiliser l'icône du type",
+    breadcrumb: 'Emplacement',
   },
   tabs: {
     label: 'Pages ouvertes',

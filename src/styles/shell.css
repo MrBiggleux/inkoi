@@ -1,17 +1,32 @@
 /* --- Structure ---------------------------------------------------------------- */
 
+/*
+ * Coque calme (ADR 0019 §2) : une seule barre en haut, aucun trait entre les zones, qui se
+ * distinguent par leur teinte, et le contenu sur une surface arrondie posée dans la fenêtre.
+ * - `--zone-line` : le trait d'une zone de la coque, transparent ici (il garde sa place) ;
+ * - `--dock-line-color`, `--dock-head-height`, `--dock-tab-height` : variables du kit
+ *   (`bestiaire/dock.css`), qui garde ses traits et ses tailles sans elles ;
+ * - `--shell-gutter` : gouttière autour de la surface, en multiples de `--space` (« Densité »).
+ * Le fond est celui des barres et des panneaux, ou la teinte de la page (`--shell-elev`, §1).
+ */
 .app {
+  --zone-line: var(--border-width) solid transparent;
+  --dock-line-color: transparent;
+  --dock-head-height: calc(var(--control-h) + var(--space));
+  --dock-tab-height: var(--control-h);
+  --shell-gutter: var(--space);
   display: flex;
   flex-direction: column;
   height: 100%;
+  background: var(--shell-elev, var(--bg-elev));
 }
-.workbench {
-  position: relative;
-  display: flex;
-  flex: 1;
-  min-height: 0;
+/* Contraste élevé, couleurs forcées : les zones gardent des séparations visibles. */
+:root:is([data-palette^='contraste'], [data-forced='on']) .app {
+  --zone-line: var(--border-line);
+  --dock-line-color: var(--border);
 }
 
+/* Surface de contenu : la page, l'Accueil, la Bibliothèque ou GitHub, coins arrondis compris. */
 .main {
   position: relative;
   flex: 1;
@@ -19,6 +34,11 @@
   /* Dans la colonne du dock, la hauteur minimale automatique d'un élément flex vaut son contenu :
      sans ce zéro, la page grandit au lieu de défiler dans `.page-scroll`. */
   min-height: 0;
+  margin: 0 var(--shell-gutter) var(--shell-gutter);
+  border: var(--zone-line);
+  border-radius: calc(var(--radius) * 1.5);
+  background: var(--bg);
+  overflow: hidden;
 }
 
 /* --- Coque immersive (ADR 0019 §1) --------------------------------------------- */
@@ -56,15 +76,16 @@
   --shell-selection: color-mix(in srgb, var(--shell-accent-dark) 30%, transparent);
 }
 /*
- * Les zones de la coque (barre de titre, panneaux, onglets, barre du document) redéfinissent les
- * jetons de la palette avec cette teinte : tout ce qu'elles contiennent suit, sans règle de plus.
- * La page n'en fait pas partie : elle garde la palette de l'application et son propre style, que
- * le réglage soit actif ou non. Les fenêtres et les réglages, rendus hors de `.app`, aussi.
+ * Les zones de la coque (barre de titre et ses onglets, panneaux, barre du document) redéfinissent
+ * les jetons de la palette avec cette teinte : tout ce qu'elles contiennent suit, sans règle de
+ * plus. La surface de contenu (`.main`) n'en fait pas partie : elle garde la palette de
+ * l'application et son propre style, que le réglage soit actif ou non. Les fenêtres et les
+ * réglages, rendus hors de `.app`, aussi. Le fond de la fenêtre, lui, est sur `.app`.
  * Survol et bordures : le texte de la teinte fondu dans ses barres, comme dans les palettes.
  */
 :root:not([data-palette^='contraste']):not([data-forced='on'])
   .app[data-shell-tint]
-  :is(.titlebar, .dock, .page-area > .tab-bar, .doc-toolbar-slot) {
+  :is(.titlebar, .dock, .doc-toolbar-slot) {
   --bg: var(--shell-bg);
   --bg-elev: var(--shell-elev);
   --bg-elev-2: var(--shell-elev-2);
@@ -88,15 +109,25 @@
  * contenu de la page n'attend rien. Sans animations (thème ou système), le changement est
  * immédiat (base.css).
  */
-.app :is(.titlebar, .dock, .page-area > .tab-bar, .doc-bar) {
+.app,
+.app :is(.titlebar, .dock, .doc-bar) {
   transition:
     background-color var(--motion-duration) var(--ease),
     border-color var(--motion-duration) var(--ease),
     color var(--motion-duration) var(--ease);
 }
 
+/*
+ * Barre du document (`editor.css`) : posée sur la coque, entre la barre de titre et la surface de
+ * contenu. Comme les autres zones, elle n'a plus de trait dessous, sauf en contraste élevé.
+ */
+.doc-toolbar-slot > .doc-bar {
+  border-bottom: var(--zone-line);
+}
+
 /* --- Barre de titre ------------------------------------------------------------ */
 
+/* Seule barre du haut : marque, onglets des pages, recherche, « Nouveau » et boutons. */
 .titlebar {
   display: flex;
   align-items: center;
@@ -105,7 +136,7 @@
   padding: 0 10px 0 8px;
   padding-top: env(safe-area-inset-top);
   box-sizing: content-box;
-  border-bottom: var(--border-line);
+  border-bottom: var(--zone-line);
   background: var(--bg-elev);
 }
 .brand {
@@ -132,42 +163,6 @@
   font-size: 0.6875rem;
   font-weight: 600;
   letter-spacing: 0.3px;
-}
-.breadcrumb {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  min-width: 0;
-  overflow: hidden;
-}
-.crumb {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  max-width: 220px;
-  height: 28px;
-  padding: 0 8px;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-  transition:
-    background var(--motion-duration),
-    color var(--motion-duration);
-}
-.crumb span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.crumb:hover,
-.crumb.current {
-  color: var(--text);
-}
-.crumb:hover {
-  background: var(--bg-hover);
 }
 .search-trigger {
   display: inline-flex;
@@ -281,7 +276,7 @@
   display: flex;
   flex: none;
   padding: 6px 8px;
-  border-top: var(--border-line);
+  border-top: var(--zone-line);
 }
 /* Mode focus (#82) : la page seule, et de quoi en sortir. */
 .focus-exit {
@@ -299,9 +294,9 @@
 .side-head {
   display: flex;
   align-items: center;
-  gap: 6px;
-  height: 34px;
-  padding: 0 8px 0 14px;
+  gap: 2px;
+  height: calc(var(--control-h) + var(--space));
+  padding: 0 6px 0 14px;
 }
 .tree-scroll {
   flex: 1;
@@ -341,7 +336,8 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 30px;
+  /* Hauteur des commandes (ADR 0019 §2), reprise par `rowHeight` de PagesPanel. */
+  height: var(--control-h);
   padding-right: 4px;
   border-radius: var(--radius-sm);
   color: var(--text-muted);
@@ -422,7 +418,7 @@
   gap: 6px;
   max-width: 240px;
   padding: 4px 10px;
-  border: 1px solid var(--border);
+  border: var(--border-line);
   border-radius: var(--radius-sm);
   background: var(--bg-elev);
   box-shadow: var(--shadow-md);
@@ -443,7 +439,7 @@
   flex: none;
   padding: 0;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-faint);
   cursor: pointer;
@@ -470,13 +466,13 @@
   height: 24px;
   padding: 0 6px;
   border: 1px solid var(--accent);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: var(--bg-elev);
   outline: none;
 }
 .tree-count {
   padding: 0 6px;
-  border-radius: 8px;
+  border-radius: 999px;
   background: var(--bg-elev-2);
   color: var(--text-faint);
   font-size: 0.6875rem;
@@ -659,33 +655,26 @@
   white-space: nowrap;
 }
 
-/* --- Page ---------------------------------------------------------------------- */
+/* --- Onglets des pages ouvertes (issue 292), dans la barre de titre (ADR 0019 §2) --- */
 
-/* --- Onglets des pages ouvertes (issue 292) ------------------------------------- */
-
-.page-area {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-height: 0;
-}
-.page-area > .page-scroll {
-  flex: 1;
-  min-height: 0;
-  height: auto;
-}
+/* La rangée prend la place libre de la barre, même vide : elle pousse la recherche à droite. */
 .tab-bar {
   display: flex;
-  flex: none;
-  align-items: flex-end;
-  gap: 2px;
-  min-height: 38px;
-  padding: 4px 8px 0;
+  flex: 1;
+  align-items: center;
+  align-self: stretch;
+  gap: 4px;
+  min-width: 0;
+  /* Marge pour l'ombre de l'onglet actif, que le défilement rognerait. */
+  padding: 0 4px;
+  /* Trop d'onglets : la rangée défile sans barre, l'onglet actif revient dans la vue (TabBar). */
   overflow-x: auto;
-  border-bottom: var(--border-line);
-  background: var(--bg-elev);
-  scrollbar-width: thin;
+  scrollbar-width: none;
 }
+.tab-bar::-webkit-scrollbar {
+  display: none;
+}
+/* Un onglet : une pastille sans bord, à la hauteur des commandes. */
 .tab {
   position: relative;
   display: flex;
@@ -693,11 +682,9 @@
   align-items: center;
   min-width: 96px;
   max-width: 220px;
-  height: 34px;
-  border: var(--border-line);
-  border-bottom: 0;
-  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
-  background: var(--bg-elev-2);
+  height: var(--control-h);
+  border: var(--zone-line);
+  border-radius: var(--radius-sm);
   color: var(--text-muted);
   transition:
     background var(--motion-duration),
@@ -707,13 +694,17 @@
   background: var(--bg-hover);
   color: var(--text);
 }
+/* Onglet actif : la couleur de la surface de contenu, légèrement soulevée. */
 .tab.active {
   background: var(--bg);
   color: var(--text);
-  /* Recouvre le trait du bas : l'onglet actif se fond dans la page. */
-  margin-bottom: -1px;
-  height: 35px;
-  box-shadow: inset 0 2px 0 var(--accent);
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
+}
+/* Contraste élevé : l'onglet actif se reconnaît à son bord et à son soulignement. */
+:root:is([data-palette^='contraste'], [data-forced='on']) .tab.active {
+  border-color: var(--accent);
+  box-shadow: inset 0 -2px 0 var(--accent);
 }
 .tab.pinned {
   flex: none;
@@ -757,7 +748,7 @@
   place-items: center;
   width: 22px;
   height: 22px;
-  margin-right: 6px;
+  margin-right: 5px;
   padding: 0;
   border: 0;
   border-radius: var(--radius-sm);
@@ -775,13 +766,17 @@
   background: var(--bg-hover);
   color: var(--text);
 }
-/* Au doigt : onglets et bouton de fermeture de 44 px, toujours visible. */
+/* Au doigt : commandes de la barre, onglets et bouton de fermeture de 44 px, toujours visible ;
+   la barre grandit d'autant, pour que ses commandes ne touchent pas le bord de la fenêtre. */
 @media (pointer: coarse) {
-  .tab-bar {
-    min-height: 48px;
+  .titlebar {
+    --titlebar-height: calc(44px + var(--space));
   }
-  .tab,
-  .tab.active {
+  .titlebar :is(.icon-btn, .btn, .search-trigger, .update-badge) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .tab {
     height: 44px;
   }
   .tab-close {
@@ -791,6 +786,8 @@
     opacity: 1;
   }
 }
+
+/* --- Page ---------------------------------------------------------------------- */
 
 .page-scroll {
   height: 100%;
@@ -932,6 +929,56 @@
 .page-header {
   margin-bottom: calc(var(--space) * 2.5);
 }
+/* Fil d'Ariane (ADR 0019 §2) : les pages parentes, au-dessus du titre. Le texte du premier
+   maillon s'aligne sur le bord du contenu. */
+.breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  margin: 0 0 6px -8px;
+}
+.breadcrumb > svg {
+  flex: none;
+}
+.crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 220px;
+  height: var(--control-h-sm);
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  cursor: pointer;
+  transition:
+    background var(--motion-duration),
+    color var(--motion-duration);
+}
+.crumb > :first-child {
+  flex: none;
+}
+.crumb span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.crumb:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.crumb:focus-visible {
+  outline-offset: -2px;
+}
+@media (pointer: coarse) {
+  .crumb {
+    height: 44px;
+  }
+}
 .page-header-top {
   display: flex;
   align-items: center;
@@ -969,7 +1016,7 @@
   line-height: 1;
   cursor: pointer;
   transition:
-    transform 0.15s var(--ease),
+    transform var(--motion-duration) var(--ease),
     border-color var(--motion-duration);
 }
 .page-icon:hover {
@@ -989,7 +1036,7 @@
   width: fit-content;
   height: 20px;
   padding: 0 8px;
-  border-radius: 10px;
+  border-radius: 999px;
   background: color-mix(in srgb, currentColor 14%, transparent);
   font-size: 0.6875rem;
   font-weight: 600;
@@ -1630,27 +1677,51 @@
 
 /* --- Mobile ------------------------------------------------------------------------- */
 
-@media (max-width: 720px) {
-  .brand span,
+/* Fenêtre moyenne : la recherche se réduit à son icône et laisse la place aux onglets. */
+@media (max-width: 1000px) {
   .search-trigger span,
-  .search-trigger .kbd,
-  .new-btn span,
-  .hide-mobile {
+  .search-trigger .kbd {
     display: none;
   }
   .search-trigger {
-    width: 30px;
+    width: var(--control-h);
     padding: 0;
     justify-content: center;
     border-color: transparent;
     background: transparent;
   }
+}
+@media (max-width: 720px) {
+  .brand span,
+  .new-btn span,
+  .hide-mobile {
+    display: none;
+  }
   .new-btn {
-    width: 30px;
+    width: var(--control-h);
     padding: 0;
   }
-  .breadcrumb .crumb:not(.current),
-  .breadcrumb > svg {
+  /* La barre de titre n'a pas la place des onglets : ils passent sur une ligne à eux, dessous,
+     affichée dès qu'il y a deux onglets ou un onglet épinglé. Les boutons restent à droite. */
+  .titlebar {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: var(--titlebar-height);
+  }
+  .titlebar .brand {
+    margin-right: auto;
+  }
+  .tab-bar {
+    flex: none;
+    order: 1;
+    width: 100%;
+    height: var(--titlebar-height);
+  }
+  .tab-bar.lone {
+    display: none;
+  }
+  /* Fil d'Ariane : la page parente seule. */
+  .breadcrumb > :not(:last-child) {
     display: none;
   }
   .page-scroll {
@@ -1661,6 +1732,13 @@
   }
   .overlay.top {
     padding-top: max(12px, env(safe-area-inset-top));
+  }
+}
+/* Écran étroit au doigt : des commandes de 44 px ne tiennent pas toutes sur une ligne. L'aide et
+   le thème restent dans la palette de commandes, comme les réglages (`.hide-mobile`). */
+@media (max-width: 720px) and (pointer: coarse) {
+  .titlebar .hide-touch-narrow {
+    display: none;
   }
 }
 
@@ -1815,7 +1893,7 @@
   min-width: 16px;
   height: 16px;
   padding: 0 4px;
-  border-radius: 8px;
+  border-radius: 999px;
   background: var(--accent);
   color: var(--on-accent);
   font-size: 0.625rem;
@@ -1893,7 +1971,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 26px;
+  height: var(--control-h);
   padding: 0 10px;
   border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
   border-radius: 999px;
@@ -1910,11 +1988,6 @@
 .update-badge:hover {
   background: color-mix(in srgb, var(--accent) 22%, transparent);
   transform: translateY(-1px);
-}
-@media (pointer: coarse) {
-  .update-badge {
-    height: 44px;
-  }
 }
 /* Réglages › Général › Mises à jour. */
 .update-actions {

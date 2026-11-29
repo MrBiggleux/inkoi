@@ -288,10 +288,12 @@
   color: var(--on-media);
   opacity: 0.7;
 }
-.page-header.on-cover .icon-btn {
+.page-header.on-cover .icon-btn,
+.page-header.on-cover .crumb {
   color: var(--on-media);
 }
-.page-header.on-cover .icon-btn:hover {
+.page-header.on-cover .icon-btn:hover,
+.page-header.on-cover .crumb:hover {
   background: var(--media-hover);
 }
 /* Les actions de la couverture passent en haut, au-dessus du titre. */

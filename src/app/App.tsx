@@ -48,7 +48,6 @@ import { SmartFolderDialog } from '@/features/smartFolders/SmartFolderDialog';
 import { AppShell } from './AppShell';
 import { useDockValue } from './panels';
 import { PageView } from './PageView';
-import { TabBar } from './TabBar';
 import { useTabs } from '@/store/tabs';
 import { useManuscript } from '@/store/manuscript';
 import { TitleBar } from './TitleBar';
@@ -298,11 +297,15 @@ export function App() {
         }}
       >
         {/* Panneaux ancrables (#82, ADR 0013) autour de la page ; le menu Panneaux est dans la
-            barre de titre, d'où le contexte au-dessus d'elle. */}
+            barre de titre, d'où le contexte au-dessus d'elle. Les onglets des pages y sont aussi
+            (`TitleBar`, ADR 0019 §2). */}
         <DockProvider value={dock}>
           <AppShell key={journalGeneration}>
             <TitleBar />
             <DockLayout>
+              {/* Barre d'outils du document ouvert (portail depuis l'éditeur) : sur la coque,
+                  au-dessus de la surface de contenu (ADR 0019 §2). Vide sans document. */}
+              <ToolbarSlot />
               <main className="main">
                 {focus && (
                   <button
@@ -337,14 +340,7 @@ export function App() {
                     )}
                   </Suspense>
                 ) : (
-                  loaded && (
-                    <div className="page-area">
-                      <TabBar />
-                      {/* Barre d'outils du document ouvert (portail depuis l'éditeur). */}
-                      <ToolbarSlot />
-                      <PageView />
-                    </div>
-                  )
+                  loaded && <PageView />
                 )}
               </main>
             </DockLayout>

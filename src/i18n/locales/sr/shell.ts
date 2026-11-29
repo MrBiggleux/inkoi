@@ -47,7 +47,6 @@ export const shell: Messages['shell'] = {
     sidebar: 'Bočna traka ({shortcut})',
     demo: 'Demo',
     demoHint: 'Demo verzija: sve je simulirano i gubi se pri ponovnom učitavanju',
-    breadcrumb: 'Lokacija',
     search: 'Pretraga',
     new: 'Novo',
     lightTheme: 'Svetla tema',
@@ -72,6 +71,7 @@ export const shell: Messages['shell'] = {
     actions: 'Radnje sa stranicom',
     iconTitle: 'Ikona stranice',
     useKindIcon: 'Koristi ikonu tipa',
+    breadcrumb: 'Lokacija',
   },
   tabs: {
     label: 'Otvorene stranice',

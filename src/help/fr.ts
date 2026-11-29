@@ -49,7 +49,7 @@ export const fr: HelpContent = {
         {
           type: 'list',
           items: [
-            'Le **fil d’Ariane** de la barre de titre montre où se trouve la page ouverte.',
+            'Le **fil d’Ariane**, au-dessus du titre d’une page, montre où elle se trouve ; les **onglets** des pages ouvertes sont dans la barre de titre.',
             'La **cloche** garde les notifications de la séance (pages déplacées, rappels, suivis Jira et Confluence) : relisez-les à votre rythme.',
             'Les **panneaux** (Pages, Tâches, Sommaire, Rétroliens) s’affichent depuis le bouton Panneaux de la barre de titre. Glissez un onglet pour l’ancrer ailleurs (à gauche, à droite, sous la page) ; au clavier, {key:pageMenu} sur un onglet ouvre son menu. Le **mode focus** ({key:focus}) ne laisse que la page.',
             'Les **réglages** ({key:settings}) règlent la langue, l’apparence, l’IA, les connecteurs, la synchronisation et vos données.',

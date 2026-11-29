@@ -1201,9 +1201,28 @@ refuse les imports `@/…` et `../…`. Chaque fichier porte en tête sa provena
 
 ### Coque à panneaux ancrables (#82, ADR 0013)
 
-La coque n'a plus de barre d'activité (DESIGN §1) : la barre de titre porte la recherche, Nouveau, la synchronisation,
-les notifications, le bouton **Panneaux**, l'aide, le thème et les réglages ; la page est entourée de quatre zones
-d'ancrage (`Dock.tsx` du kit : gauche, droite, sous la page, tout en bas), chacune faite de groupes d'onglets.
+La coque n'a plus de barre d'activité (DESIGN §1) : la barre de titre porte les onglets des pages, la recherche,
+Nouveau, la synchronisation, les notifications, le bouton **Panneaux**, l'aide, le thème et les réglages ; la page est
+entourée de quatre zones d'ancrage (`Dock.tsx` du kit : gauche, droite, sous la page, tout en bas), chacune faite de
+groupes d'onglets.
+
+**Coque calme** (I1.2, ADR 0019 §2), dans `styles/shell.css` :
+
+- **Une seule barre** : `TabBar` est rendu par `TitleBar`, entre la marque et la recherche. La rangée occupe la place
+  libre même sans onglet, défile sans barre quand elle déborde (l'onglet actif revient dans la vue) et ne marque
+  aucun onglet actif hors d'une page (Accueil, Bibliothèque, GitHub). Sous 1 000 px la recherche se réduit à son
+  icône ; sous 720 px les onglets passent sur une ligne à eux, sous la barre, affichée dès qu'il y a deux onglets ou
+  un onglet épinglé. Le fil d'Ariane (pages parentes seulement) est dans l'en-tête de la page (`PageHeader`).
+- **Zones sans traits** : `.app` porte le fond de la fenêtre (celui des barres et des panneaux, ou la teinte de la
+  page) et règle `--zone-line` (trait des zones de la coque, transparent) et `--dock-line-color` (variable du kit,
+  `bestiaire/dock.css`, qui garde ses traits sans elle). En contraste élevé ou en couleurs forcées, les deux
+  reprennent la bordure de la palette : les séparations restent visibles.
+- **Surface de contenu** : `main.main`, arrondie (`calc(var(--radius) * 1.5)`), posée dans la fenêtre avec la
+  gouttière `--shell-gutter` (`var(--space)`), fond `--bg`. La page, l'Accueil, la Bibliothèque et GitHub y défilent ;
+  l'emplacement de la barre du document (`ToolbarSlot`) est au-dessus, sur la coque.
+- **Zones de clic** : lignes de l'arbre, onglets des pages et des panneaux (`--dock-tab-height`,
+  `--dock-head-height`) et commandes des barres à `--control-h` ; 44 px au doigt, barre de titre comprise. Sur un
+  écran étroit au doigt, l'aide et le thème quittent la barre (ils restent dans la palette de commandes).
 
 - **Panneaux** : `store/layout.ts` (`PANEL_IDS`, `DEFAULT_DOCKING`, store `inkoi.layout` du stockage local) et
   `app/panels.tsx` (registre, textes du dock). Pages et Tâches à gauche ; Sommaire (`features/panels/OutlinePanel`,
@@ -1350,9 +1369,9 @@ pour une page sans fond ni arrière-plan, ni derrière une image. `shellAttribut
 la Bibliothèque et GitHub n'en portent pas. `shell.css` prend la variante de la famille du thème, puis redéfinit les
 jetons de la palette (`--bg`, `--bg-elev`, `--bg-elev-2`, `--bg-hover`, `--text`, `--text-muted`, `--text-faint`,
 `--border`, `--border-strong`, `--border-line`, `--accent`, `--on-accent` et les dérivés de l'accent) **sur les zones
-de la coque** (`.titlebar`, `.dock`, `.tab-bar`, `.doc-toolbar-slot`) : tout ce qu'elles contiennent suit sans règle
-de plus. La page n'en fait pas partie, elle garde la palette de l'application et son propre style, que le réglage
-soit actif ou non ; les fenêtres et les réglages, rendus hors de `.app`, aussi. Survol et bordures sont le texte de la
+de la coque** (`.titlebar`, onglets compris, `.dock`, `.doc-toolbar-slot`) : tout ce qu'elles contiennent suit sans
+règle de plus ; le fond de la fenêtre, autour de la surface de contenu, est `--shell-elev` sur `.app`. La page n'en
+fait pas partie, elle garde la palette de l'application et son propre style, que le réglage soit actif ou non ; les fenêtres et les réglages, rendus hors de `.app`, aussi. Survol et bordures sont le texte de la
 teinte fondu dans ses barres (`color-mix`). Les états (`--error`, `--ok`, `--warn`), les teintes des étiquettes et des
 types de page et la coloration du code restent ceux de la palette : `contentColors.test.ts` vérifie qu'ils se lisent
 sur chaque teinte, aux seuils de `themes.test.ts` (ce qui impose des teintes claires au moins aussi claires que leur
@@ -1631,8 +1650,8 @@ archive n'y passent pas, une entrée scellée du journal jamais. `writing_stats`
 n'écrase pas les objectifs). Interface : `features/writing/` (panneau du livre, barre d'état du document recomptée
 400 ms après la frappe, widget `writing` de l'accueil) ; règles du moteur de démonstration dans `lib/writing.ts`.
 
-**Barre d'outils du document** (`features/editor/DocumentToolbar.tsx`) : en haut de la zone de contenu, sous les
-onglets et hors du défilement ; l'éditeur la rend par un portail dans l'emplacement `ToolbarSlot` posé par `App`
+**Barre d'outils du document** (`features/editor/DocumentToolbar.tsx`) : sur la coque, au-dessus de la surface de
+contenu, hors du défilement ; l'éditeur la rend par un portail dans l'emplacement `ToolbarSlot` posé par `App`
 (`toolbarSlot.tsx`, module léger du morceau principal). Toutes les commandes de mise en forme courantes (annuler,
 style et police, marques, couleur, lien, listes, citation, séparateur, retrait, alignement, Markdown, panneaux Insérer
 et Format), les compteurs (`DocumentStats`) et la **recherche dans la page** : `features/editor/pageSearch.ts`

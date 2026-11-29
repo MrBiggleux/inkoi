@@ -46,7 +46,6 @@ export const shell: Messages['shell'] = {
     sidebar: 'Sidebar ({shortcut})',
     demo: 'Demo',
     demoHint: 'Demo version: everything is simulated and lost on reload',
-    breadcrumb: 'Location',
     search: 'Search',
     new: 'New',
     lightTheme: 'Light theme',
@@ -71,6 +70,7 @@ export const shell: Messages['shell'] = {
     actions: 'Page actions',
     iconTitle: 'Page icon',
     useKindIcon: "Use the page type's icon",
+    breadcrumb: 'Location',
   },
   tabs: {
     label: 'Open pages',

@@ -49,7 +49,7 @@ export const en: HelpContent = {
         {
           type: 'list',
           items: [
-            'The **breadcrumb** in the title bar shows where the open page is.',
+            'The **breadcrumb** above a page’s title shows where it is; the **tabs** of the open pages are in the title bar.',
             'The **bell** keeps the notifications of the session (moved pages, reminders, Jira and Confluence watches): read them at your own pace.',
             'The **panels** (Pages, Tasks, Outline, Backlinks) are shown from the Panels button of the title bar. Drag a tab to dock it elsewhere (left, right, below the page); with the keyboard, {key:pageMenu} on a tab opens its menu. **Focus mode** ({key:focus}) leaves the page alone.',
             '**Settings** ({key:settings}) cover language, appearance, AI, connectors, sync and your data.',

@@ -279,9 +279,12 @@ const TreeRowView = memo(function TreeRowView({
   );
 }, sameRow);
 
-/** Hauteur d'une ligne (CSS `.tree-row` : 30 px, 44 px au doigt) ; chaque ligne est mesurée. */
+/**
+ * Hauteur d'une ligne (CSS `.tree-row` : `--control-h`, 32 px ; 44 px au doigt), avant sa mesure :
+ * chaque ligne montée est mesurée.
+ */
 const rowHeight = () =>
-  typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches ? 44 : 30;
+  typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches ? 44 : 32;
 
 const NO_IDS: ReadonlySet<string> = new Set();
 
@@ -642,7 +645,7 @@ export function PagesPanel() {
         <span className="spacer" />
         <button
           type="button"
-          className="icon-btn small"
+          className="icon-btn"
           title={t('home.title')}
           aria-label={t('home.title')}
           onClick={() => useUiStore.getState().showHome()}
@@ -651,7 +654,7 @@ export function PagesPanel() {
         </button>
         <button
           type="button"
-          className="icon-btn small"
+          className="icon-btn"
           title={t('library.title')}
           aria-label={t('library.title')}
           onClick={() => useUiStore.getState().showLibrary()}
@@ -661,7 +664,7 @@ export function PagesPanel() {
         {githubReady && (
           <button
             type="button"
-            className="icon-btn small"
+            className="icon-btn"
             title={t('github.issues.heading')}
             aria-label={t('github.issues.heading')}
             onClick={() => useUiStore.getState().showGitHub()}
@@ -669,11 +672,7 @@ export function PagesPanel() {
             <CircleDot size={15} />
           </button>
         )}
-        <button
-          className="icon-btn small"
-          title={t('shell.pagesPanel.newPage')}
-          onClick={addMenu.toggle}
-        >
+        <button className="icon-btn" title={t('shell.pagesPanel.newPage')} onClick={addMenu.toggle}>
           <Plus size={15} />
         </button>
         <NewPageMenu anchor={addMenu.anchor} onClose={addMenu.close} placement="bottom-end" />
@@ -734,7 +733,7 @@ export function PagesPanel() {
       <footer className="side-foot">
         <button
           type="button"
-          className="btn ghost small"
+          className="btn ghost"
           onClick={() => useUiStore.getState().setTrashOpen(true)}
         >
           <Trash2 size={14} aria-hidden /> {t('trash.title')}

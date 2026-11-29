@@ -1,5 +1,6 @@
-import { AlignLeft, ImagePlus, MoreHorizontal, Tag } from 'lucide-react';
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { AlignLeft, ChevronRight, ImagePlus, MoreHorizontal, Tag } from 'lucide-react';
+import { Fragment, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { PageIcon } from '@/components/PageIcon';
 import { isImageIcon } from '@/lib/pageIcon';
 import { kindInfo } from '@/components/kinds';
@@ -9,15 +10,52 @@ import { folderPalette, folderSettings } from '@/features/folders/model';
 import { useT } from '@/i18n';
 import { useDebouncedCallback } from '@/lib/hooks';
 import { relativeTime } from '@/lib/time';
-import type { Page, PageCover } from '@/lib/types';
+import type { Page, PageCover, PageSummary } from '@/lib/types';
 import { useLibrary } from '@/store/library';
-import { takeTitleFocus, useWorkspace } from '@/store/workspace';
+import { ancestorsOf, takeTitleFocus, useWorkspace } from '@/store/workspace';
 import { IconPicker } from '@/features/icons/IconPicker';
 import { editDescription } from '@/store/descriptionEditor';
 import { PageTags } from '@/features/tags/PageTags';
 import { useTagUi } from '@/features/tags/store';
 import { PageDescription } from './PageDescription';
 import { PageMenu } from './PageMenu';
+
+const NO_PARENTS: PageSummary[] = [];
+
+/**
+ * Fil d'Ariane (ADR 0019 §2) : les pages parentes, au-dessus du titre. Il a quitté la barre de
+ * titre, qui porte les onglets ; une page à la racine n'en a pas.
+ *
+ * Astuce React : `useShallow` compare le tableau élément par élément ; l'en-tête ne se redessine
+ * que si le chemin change, pas à chaque enregistrement d'une autre page.
+ */
+function Breadcrumb({ pageId }: { pageId: string }) {
+  const t = useT();
+  const parents = useWorkspace(
+    useShallow((s) => {
+      const path = ancestorsOf(s.pages, pageId);
+      return path.length > 1 ? path.slice(0, -1) : NO_PARENTS;
+    }),
+  );
+  if (!parents.length) return null;
+  return (
+    <nav className="breadcrumb" aria-label={t('shell.pageHeader.breadcrumb')}>
+      {parents.map((parent, index) => (
+        <Fragment key={parent.id}>
+          {index > 0 && <ChevronRight size={14} className="faint" aria-hidden />}
+          <button
+            type="button"
+            className="crumb"
+            onClick={() => useWorkspace.getState().open(parent.id)}
+          >
+            <PageIcon kind={parent.kind} icon={parent.icon} size={14} />
+            <span>{parent.title || t('common.untitled')}</span>
+          </button>
+        </Fragment>
+      ))}
+    </nav>
+  );
+}
 
 export function PageHeader({
   page,
@@ -65,6 +103,7 @@ export function PageHeader({
 
   return (
     <header className={`page-header${onCover ? ' on-cover' : ''}`}>
+      <Breadcrumb pageId={page.id} />
       <div className="page-header-top">
         <button
           className={`page-icon${tint ? ' folder-tile' : ''}`}

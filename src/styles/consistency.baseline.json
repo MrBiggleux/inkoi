@@ -6,10 +6,7 @@
     "border": 2
   },
   "bestiaire/dock.css": {
-    "border": 5,
-    "motion": 6,
-    "fontSize": 2,
-    "fontWeight": 1
+    "fontSize": 1
   },
   "components/color-picker.css": {
     "radius": 1,
@@ -236,9 +233,9 @@
     "border": 2
   },
   "styles/shell.css": {
-    "border": 8,
-    "radius": 7,
-    "motion": 5,
-    "fontSize": 6
+    "motion": 4,
+    "fontSize": 6,
+    "border": 7,
+    "radius": 2
   }
 }

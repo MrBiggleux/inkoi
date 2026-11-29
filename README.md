@@ -78,7 +78,7 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   global facultatif) ; petite fenêtre toujours au premier plan, Markdown léger, rangée dans « Notes rapides »
 - 🪟 **Fenêtre** rouverte à la taille et à la place où on l'a laissée (agrandie ou plein écran compris)
 - 🗂️ **Onglets** : plusieurs pages ouvertes (Ctrl + clic, clic du milieu, menu), épinglables, réordonnables,
-  gardés au redémarrage avec le défilement de chaque page
+  gardés au redémarrage avec le défilement de chaque page ; ils sont dans la barre de titre, seule barre du haut
 - 🗂️ **Encart de fichiers** (`/Fichiers`) : zone de dépôt toujours visible, sélection multiple, fichiers rattachés à
   ouvrir, enregistrer sous, réordonner ou retirer ; les encarts vides de Notion sont gardés à l'import
 - 🔗 **Aperçus de liens** : coller une adresse dans une ligne vide crée une carte enrichie (titre, description, image,
@@ -260,6 +260,8 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
 - 📄 **Page en feuille** (panneau Apparence, document) : galerie « Tous les styles », page délimitée posée sur un
   arrière-plan (teinte, dégradé ou image), couleurs du document et du texte, séparateurs (trait, motif, tracé à la
   main), couverture et page large ; reprise par les exports HTML et PDF, effacée en contraste élevé
+- 🪟 **Coque calme** : une seule barre en haut, aucun trait entre les zones (elles se distinguent par leur teinte), la
+  page sur une surface arrondie ; les séparations restent visibles en contraste élevé
 - 🪟 **L'interface suit la page** (Réglages › Apparence et panneau Apparence, activé par défaut) : la barre de titre,
   les onglets, la barre du document et les panneaux prennent la teinte du fond ou de l'arrière-plan de la page ouverte,
   en clair comme en sombre ; la page, les fenêtres et les réglages gardent leurs couleurs ; sans effet en contraste

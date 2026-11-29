@@ -9,13 +9,14 @@ import {
 import { horizontalListSortingStrategy, SortableContext, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Pin, PinOff, X } from 'lucide-react';
-import { memo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { memo, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { Popover } from '@/components/Popover';
 import { PageIcon } from '@/components/PageIcon';
 import { MenuItem, MenuSeparator } from '@/components/ui';
 import type { Tab } from '@/features/tabs/model';
 import { useT } from '@/i18n';
 import { useTabs } from '@/store/tabs';
+import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
 
 /**
@@ -96,8 +97,10 @@ const TabItem = memo(function TabItem({
 });
 
 /**
- * Barre des pages ouvertes en onglets (#292), au-dessus de la page. Affichée dès qu'il y a deux
- * onglets ou un onglet épinglé : une seule page ouverte garde l'écran tel qu'avant.
+ * Pages ouvertes en onglets (#292), dans la barre de titre (ADR 0019 §2) : une seule barre en haut
+ * de la fenêtre. La rangée occupe la place libre de la barre même sans onglet, et pousse ainsi la
+ * recherche et les boutons à droite. Sur l'Accueil ou dans la Bibliothèque, les onglets restent
+ * là, aucun n'est actif.
  *
  * Clavier : flèches pour passer d'un onglet à l'autre, Entrée pour l'ouvrir, Suppr pour le
  * fermer, Maj + flèche pour le déplacer, Maj + F10 (ou touche Menu) pour ses actions.
@@ -105,14 +108,29 @@ const TabItem = memo(function TabItem({
 export function TabBar() {
   const t = useT();
   const tabs = useTabs((s) => s.tabs);
+  // Hors d'une page (Accueil, Bibliothèque, GitHub), `currentId` garde la dernière page ouverte :
+  // son onglet n'est pas actif pour autant.
   const currentId = useWorkspace((s) => s.currentId);
+  const onPage = useUiStore((s) => s.view === 'page');
+  const activeId = onPage ? currentId : null;
   const [menu, setMenu] = useState<{ pageId: string; anchor: HTMLElement } | null>(null);
   const list = useRef<HTMLDivElement>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 
-  if (tabs.length < 2 && !tabs.some((tab) => tab.pinned)) return null;
+  // Rangée trop étroite pour tous les onglets : elle défile sans barre visible, l'onglet actif
+  // revient donc de lui-même dans la vue.
+  useEffect(() => {
+    if (!activeId) return;
+    list.current
+      ?.querySelector<HTMLElement>(`[data-tab="${activeId}"]`)
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [activeId, tabs]);
 
-  const activeIndex = tabs.findIndex((tab) => tab.pageId === currentId);
+  // Une seule page ouverte, non épinglée : sur écran étroit, où les onglets passent sous la
+  // barre, cette ligne-là est masquée (shell.css).
+  const lone = tabs.length < 2 && !tabs.some((tab) => tab.pinned);
+
+  const activeIndex = tabs.findIndex((tab) => tab.pageId === activeId);
   const focusTab = (pageId: string | undefined) =>
     pageId &&
     requestAnimationFrame(() =>
@@ -163,7 +181,7 @@ export function TabBar() {
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
       <div
         ref={list}
-        className="tab-bar"
+        className={`tab-bar${lone ? ' lone' : ''}`}
         role="tablist"
         aria-label={t('shell.tabs.label')}
         onKeyDown={onKeyDown}
@@ -176,7 +194,7 @@ export function TabBar() {
             <TabItem
               key={tab.pageId}
               tab={tab}
-              active={tab.pageId === currentId}
+              active={tab.pageId === activeId}
               focusable={activeIndex < 0 ? i === 0 : i === activeIndex}
               onMenu={(pageId, anchor) => setMenu({ pageId, anchor })}
             />
