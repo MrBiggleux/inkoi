@@ -221,7 +221,7 @@ describe('fiche refermée juste avant l’action', () => {
     expect(stored).toContain('Refermée');
     expect(stored).toContain('"attachment"');
     expect(stored).not.toContain('data:image');
-    expect(await backend.lightenCandidates()).not.toContain(id);
+    expect((await backend.lightenPlan()).pages).not.toContain(id);
   });
 });
 
