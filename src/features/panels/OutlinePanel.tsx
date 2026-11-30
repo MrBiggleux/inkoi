@@ -1,7 +1,7 @@
 import type { Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
 import { ListTree } from 'lucide-react';
-import { useActiveEditor } from '@/features/editor/activeEditor';
+import { editorKey, useActiveEditor } from '@/features/editor/activeEditor';
 import { headingsOf, scrollToHeading, type HeadingEntry } from '@/features/editor/toc';
 import { useT } from '@/i18n';
 import './panels.css';
@@ -15,7 +15,7 @@ export function OutlinePanel() {
   const t = useT();
   const editor = useActiveEditor((s) => s.editor);
   if (!editor) return <EmptyState kind="outline" compact title={t('panels.outline.noDocument')} />;
-  return <Outline editor={editor} />;
+  return <Outline key={editorKey(editor)} editor={editor} />;
 }
 
 const sameHeadings = (a: HeadingEntry[] | null, b: HeadingEntry[] | null) =>

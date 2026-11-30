@@ -11,6 +11,7 @@ import { backend } from '@/lib/backend';
 import { isEngineError } from '@/lib/backend/errors';
 import type { Page, PageCover as Cover } from '@/lib/types';
 import { lookAttributes, readLook } from '@/features/appearance/model';
+import { tabKey } from '@/features/tabs/model';
 import { useMoodAttributes } from '@/features/appearance/mood';
 import { isReadOnlyPage } from '@/lib/pageKinds';
 import { useCoverRequest } from '@/store/coverRequest';
@@ -60,7 +61,7 @@ const SpreadsheetView = lazy(() =>
   import('@/features/spreadsheet/SpreadsheetView').then((m) => ({ default: m.SpreadsheetView })),
 );
 
-function Editor({ page }: { page: Page }) {
+function Editor({ page, rowId }: { page: Page; rowId: string | null }) {
   // Type ou schéma d'une version plus récente (#94) : aucun éditeur, donc aucune réécriture.
   if (isReadOnlyPage(page)) return <ReadOnlyPage page={page} />;
   switch (page.kind) {
@@ -69,7 +70,8 @@ function Editor({ page }: { page: Page }) {
     case 'notebook':
       return <NotebookEditor page={page} />;
     case 'database':
-      return <DatabaseView page={page} />;
+      // `rowId` : une ligne de la base en pleine page (ADR 0021 §4), rendue par la vue de sa base.
+      return <DatabaseView page={page} rowId={rowId} />;
     case 'spreadsheet':
       return <SpreadsheetView page={page} />;
     case 'folder':
@@ -139,6 +141,7 @@ function PageFailure({ id, error }: { id: string; error: unknown }) {
 export function PageView() {
   const t = useT();
   const currentId = useWorkspace((s) => s.currentId);
+  const currentRowId = useWorkspace((s) => s.currentRowId);
   const revision = useWorkspace((s) => (currentId ? (s.revisions[currentId] ?? 0) : 0));
   const create = useWorkspace((s) => s.create);
   const update = useWorkspace((s) => s.update);
@@ -199,8 +202,25 @@ export function PageView() {
     }
   }
 
-  // Onglets (#292) : défilement et sélection retrouvés en revenant sur la page.
-  const { scroller, restore } = usePageViewMemory(currentId, page?.id ?? null);
+  /*
+   * Ligne d'une base en pleine page (ADR 0021 §4) : la base est chargée comme pour sa propre vue,
+   * et c'est elle qui affiche la ligne. Passer de la base à l'une de ses lignes ne relit rien :
+   * la page, sa révision et l'article restent les mêmes.
+   */
+  const rowId = page?.id === currentId ? currentRowId : null;
+  const rowPage = !!rowId && page?.kind === 'database' && !isReadOnlyPage(page);
+  // Adresse d'une ligne là où aucune ne peut s'ouvrir : la page n'est pas une base, ou elle est
+  // en lecture seule (schéma plus récent, #94) et rien ne s'y ouvre en écriture. La page s'affiche
+  // elle-même, et l'onglet redevient le sien.
+  useEffect(() => {
+    if (page && rowId && !rowPage) useWorkspace.getState().open(page.id);
+  }, [page, rowId, rowPage]);
+
+  // Onglets (#292) : défilement et sélection retrouvés en revenant sur la page, ou sur la ligne.
+  const { scroller, restore, onScroll } = usePageViewMemory(
+    currentId && tabKey({ pageId: currentId, rowId: currentRowId }),
+    page && tabKey({ pageId: page.id, rowId: rowPage ? rowId : null }),
+  );
 
   // Version ouverte en aperçu (V1.3) : elle prend la place de la page, qui n'est pas démontée
   // de la mémoire mais n'a plus d'éditeur ouvert ; une autre page la ferme.
@@ -244,6 +264,7 @@ export function PageView() {
     <div
       ref={scroller}
       className="page-scroll page-look"
+      onScroll={onScroll}
       style={look.style}
       {...data}
       {...mood}
@@ -252,7 +273,8 @@ export function PageView() {
     >
       <SheetFrame on={sheet}>
         {/* Hors de l'article : la couverture prend toute la largeur, quelle que soit celle du texte. */}
-        {page?.cover && (
+        {/* Une ligne en pleine page a son propre bandeau (`RowPage`), pas celui de sa base. */}
+        {page?.cover && !rowPage && (
           <PageCover key={page.id} cover={page.cover} onChange={changeCover} wide={wide}>
             {/* Titre sur la couverture : l'en-tête quitte l'article pour se poser sur le bandeau. */}
             {titleOnCover && <PageHeader page={page} onCoverChange={changeCover} onCover />}
@@ -263,7 +285,13 @@ export function PageView() {
             <motion.article
               key={`${page.id}:${revision}`}
               ref={restore}
-              className={`page page-${page.kind}${wide ? ' wide' : ''}${page.cover ? ' has-cover' : ''}${titleOnCover ? ' title-on-cover' : ''}`}
+              // Ligne en pleine page : l'article n'est plus la colonne du texte, mais l'hôte de la
+              // fiche, qui pose son bandeau sur toute la largeur et sa propre colonne (`.page`).
+              className={
+                rowPage
+                  ? 'page-host'
+                  : `page page-${page.kind}${wide ? ' wide' : ''}${page.cover ? ' has-cover' : ''}${titleOnCover ? ' title-on-cover' : ''}`
+              }
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               // Sortie immédiate : en mode « wait », la page suivante n'est montée qu'après la
@@ -271,10 +299,13 @@ export function PageView() {
               // (≈ 200 ms de vide, mesuré). Seule l'entrée s'anime.
               exit={{ opacity: 0, transition: { duration: 0 } }}
             >
-              {!titleOnCover && <PageHeader page={page} onCoverChange={changeCover} />}
+              {/* En-tête de la page ; une ligne en pleine page a le sien (`RowHead`). */}
+              {!titleOnCover && !rowPage && <PageHeader page={page} onCoverChange={changeCover} />}
               {/* Titre sur la couverture : la description ouvre la page, sous le bandeau. */}
-              {titleOnCover && <PageTags pageId={page.id} />}
-              {titleOnCover && <PageDescription pageId={page.id} className="below-cover" />}
+              {titleOnCover && !rowPage && <PageTags pageId={page.id} />}
+              {titleOnCover && !rowPage && (
+                <PageDescription pageId={page.id} className="below-cover" />
+              )}
               {/* Entrée du journal (#110) : humeur, météo, photo et dessin sous le titre. */}
               <JournalHeader pageId={page.id} kind={page.kind} />
               {/* Log du bullet journal (#114) : index, registre futur, mois, jour, voisins. */}
@@ -282,7 +313,7 @@ export function PageView() {
               {/* Partie d'un livre : position, précédente, suivante, mode lecture. */}
               <BookPartNav pageId={page.id} place="top" />
               <Suspense fallback={<div className="loading-bar" />}>
-                <Editor page={page} />
+                <Editor page={page} rowId={rowPage ? rowId : null} />
               </Suspense>
               <BookPartNav pageId={page.id} place="bottom" />
             </motion.article>

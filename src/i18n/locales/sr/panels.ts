@@ -22,6 +22,7 @@ export const panels: Messages['panels'] = {
     empty: 'Nijedna stranica ne pominje ovu. Pomeni je negde sa „[[“.',
     noPage: 'Otvori stranicu da vidiš one koje je pominju.',
     loading: 'Traže se stranice koje pominju ovu…',
+    row: 'Povratne veze se vide na stranici baze.',
   },
   assistant: { title: 'Asistent' },
   format: {

@@ -37,6 +37,7 @@ import { Cell } from './Cell';
 import { CardCover } from './CardCover';
 import { cardCoverInRow, cardImageInRow, cardImageSource } from './cardImage';
 import { useDatabase } from './context';
+import { rowOpener } from './rowOpener';
 import { boardSections, type BoardColumns, type BoardSection } from './board';
 import { GroupToggle } from './GroupToggle';
 import {
@@ -156,7 +157,7 @@ const Card = memo(function Card({
       style={{ transform: CSS.Transform.toString(transform), transition }}
       {...attributes}
       {...listeners}
-      onClick={() => openRow(row.id)}
+      {...rowOpener(openRow, row.id)}
       onKeyDown={(event) => {
         // dnd-kit d'abord (Espace saisit et dépose la carte), puis Entrée ouvre la fiche.
         listeners?.onKeyDown?.(event);

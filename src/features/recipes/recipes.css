@@ -15,7 +15,8 @@
   height: 100%;
   object-fit: cover;
 }
-.row-drawer-full .recipe-photo {
+/* Recette en pleine page : la colonne est plus large que le volet. */
+.page-row .recipe-photo {
   max-height: 420px;
 }
 

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { tabKey } from '@/features/tabs/model';
 import type { PageSummary } from '@/lib/types';
 
 // Réglages en mémoire à la place du moteur.
@@ -12,19 +13,25 @@ vi.mock('@/lib/backend', async (importOriginal) => ({
 }));
 
 const { useWorkspace } = await import('./workspace');
-const { useTabs } = await import('./tabs');
+const { useTabs, currentTabKey } = await import('./tabs');
 
 const summary = (id: string): PageSummary =>
   ({ id, kind: 'document', title: id, icon: null, parentId: null, position: 0 }) as PageSummary;
-const ids = () => useTabs.getState().tabs.map((t) => (t.pinned ? `${t.pageId}*` : t.pageId));
+/** Onglets en clair : `a` une page, `a/r` la ligne `r` de la base `a`, `*` un onglet épinglé. */
+const ids = () => useTabs.getState().tabs.map((t) => (t.pinned ? `${tabKey(t)}*` : tabKey(t)));
+const shown = () => currentTabKey();
+
+beforeEach(() => {
+  settings.clear();
+  useTabs.setState({ tabs: [], closed: [], ready: false });
+  useWorkspace.setState({
+    pages: ['a', 'b', 'c'].map(summary),
+    currentId: 'b',
+    currentRowId: null,
+  });
+});
 
 describe('onglets enregistrés (#292)', () => {
-  beforeEach(() => {
-    settings.clear();
-    useTabs.setState({ tabs: [], closed: [], ready: false });
-    useWorkspace.setState({ pages: ['a', 'b', 'c'].map(summary), currentId: 'b' });
-  });
-
   it('reprend les onglets au démarrage, sans les pages disparues, avec la page courante', async () => {
     settings.set('ui.tabs', { tabs: [{ pageId: 'a', pinned: true }, { pageId: 'zz' }] });
     await useTabs.getState().load();
@@ -52,5 +59,148 @@ describe('onglets enregistrés (#292)', () => {
     useTabs.getState().reopen();
     expect(ids()).toEqual(['b', 'c', 'a']);
     expect(useWorkspace.getState().currentId).toBe('a');
+  });
+});
+
+describe('onglet d’une ligne de base (ADR 0021 §4)', () => {
+  it('ouvre une ligne en pleine page dans l’onglet de sa base, et y revient', async () => {
+    await useTabs.getState().load();
+    useWorkspace.getState().open('b', 'r');
+    expect(ids()).toEqual(['b/r']);
+    expect(shown()).toBe('b/r');
+    // Fil d'Ariane : la base, sans la ligne.
+    useWorkspace.getState().open('b');
+    expect(ids()).toEqual(['b']);
+    expect(useWorkspace.getState().currentRowId).toBeNull();
+  });
+
+  it('ouvre une ligne dans un onglet à elle, que fermer celui de la base laisse ouvert', async () => {
+    await useTabs.getState().load();
+    useTabs.getState().openInNewTab('b', 'r');
+    expect(ids()).toEqual(['b', 'b/r']);
+    expect(shown()).toBe('b/r');
+    useTabs.getState().close('b');
+    expect(ids()).toEqual(['b/r']);
+    // L'onglet affiché n'a pas bougé.
+    expect(shown()).toBe('b/r');
+    // Fermer l'onglet de la ligne affichée : la voisine, puis « Rouvrir » ramène la ligne.
+    useTabs.getState().openInNewTab('a');
+    useWorkspace.getState().open('b', 'r');
+    useTabs.getState().close('b/r');
+    expect(ids()).toEqual(['a']);
+    expect(shown()).toBe('a');
+    useTabs.getState().reopen();
+    expect(ids()).toEqual(['a', 'b/r']);
+    expect(shown()).toBe('b/r');
+  });
+
+  it('passe d’un onglet à l’autre, lignes comprises', async () => {
+    await useTabs.getState().load();
+    useTabs.getState().openInNewTab('b', 'r');
+    useTabs.getState().openInNewTab('c');
+    expect(ids()).toEqual(['b', 'b/r', 'c']);
+    useTabs.getState().cycle(-1);
+    expect(shown()).toBe('b/r');
+    useTabs.getState().cycle(-1);
+    expect(shown()).toBe('b');
+  });
+
+  it('se ferme avec sa base mise à la corbeille', async () => {
+    await useTabs.getState().load();
+    useTabs.getState().openInNewTab('a', 'r');
+    useWorkspace.getState().open('b');
+    expect(ids()).toEqual(['b', 'a/r']);
+    useWorkspace.setState({ pages: ['b', 'c'].map(summary) });
+    expect(ids()).toEqual(['b']);
+  });
+
+  it('prend le libellé de sa ligne, et se ferme si elle n’existe plus', async () => {
+    await useTabs.getState().load();
+    useTabs.getState().openInNewTab('b', 'r');
+    useTabs.getState().openInNewTab('b', 's');
+    useWorkspace.getState().open('b');
+    const rows: Record<string, { title: string; icon?: string }> = {
+      r: { title: 'Potager', icon: '🌱' },
+      s: { title: 'Courses' },
+    };
+    useTabs.getState().syncRows('b', (rowId) => rows[rowId] ?? null);
+    expect(useTabs.getState().tabs).toEqual([
+      { pageId: 'b' },
+      { pageId: 'b', rowId: 'r', title: 'Potager', icon: '🌱' },
+      { pageId: 'b', rowId: 's', title: 'Courses' },
+    ]);
+    delete rows.s;
+    useTabs.getState().syncRows('b', (rowId) => rows[rowId] ?? null);
+    expect(ids()).toEqual(['b', 'b/r']);
+    expect(shown()).toBe('b');
+  });
+
+  it('la ligne affichée disparaît : sa base prend sa place, dans le même onglet', async () => {
+    await useTabs.getState().load();
+    useWorkspace.getState().open('b', 'r');
+    useTabs.getState().openInNewTab('c');
+    useWorkspace.getState().open('b', 'r');
+    expect(ids()).toEqual(['b/r', 'c']);
+    useTabs.getState().syncRows('b', () => null);
+    expect(ids()).toEqual(['b', 'c']);
+    expect(shown()).toBe('b');
+  });
+
+  it('la ligne affichée disparaît alors que sa base a déjà un onglet : c’est lui qui s’affiche', async () => {
+    await useTabs.getState().load();
+    useTabs.getState().openInNewTab('b', 'r');
+    expect(ids()).toEqual(['b', 'b/r']);
+    useTabs.getState().syncRows('b', () => null);
+    expect(ids()).toEqual(['b']);
+    expect(shown()).toBe('b');
+  });
+
+  it('se restaure au lancement, avec son libellé, la ligne affichée comprise', async () => {
+    vi.useFakeTimers();
+    try {
+      await useTabs.getState().load();
+      useTabs.getState().openInNewTab('b', 'r');
+      useTabs.getState().syncRows('b', () => ({ title: 'Potager', icon: '🌱' }));
+      vi.advanceTimersByTime(500);
+      await Promise.resolve();
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(settings.get('ui.tabs')).toEqual({
+      tabs: [{ pageId: 'b' }, { pageId: 'b', rowId: 'r', title: 'Potager', icon: '🌱' }],
+      active: { pageId: 'b', rowId: 'r' },
+    });
+
+    // Nouveau lancement : la dernière page est la base ; la ligne se lit dans les onglets.
+    settings.set('ui.lastPage', 'b');
+    useTabs.setState({ tabs: [], closed: [], ready: false });
+    const { readActiveRow } = await import('@/features/tabs/model');
+    useWorkspace.setState({
+      currentId: 'b',
+      currentRowId: readActiveRow(settings.get('ui.tabs'), 'b'),
+    });
+    await useTabs.getState().load();
+    expect(useTabs.getState().tabs).toEqual([
+      { pageId: 'b' },
+      { pageId: 'b', rowId: 'r', title: 'Potager', icon: '🌱' },
+    ]);
+    expect(shown()).toBe('b/r');
+  });
+
+  it('revenir sur l’onglet d’une page efface la ligne notée comme affichée', async () => {
+    vi.useFakeTimers();
+    try {
+      await useTabs.getState().load();
+      useTabs.getState().openInNewTab('b', 'r');
+      vi.advanceTimersByTime(500);
+      useWorkspace.getState().open('b');
+      vi.advanceTimersByTime(500);
+      await Promise.resolve();
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(settings.get('ui.tabs')).toEqual({
+      tabs: [{ pageId: 'b' }, { pageId: 'b', rowId: 'r' }],
+    });
   });
 });

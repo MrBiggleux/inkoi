@@ -22,6 +22,8 @@ export const panels = {
     empty: 'Aucune page ne cite celle-ci. Mentionnez-la ailleurs avec « [[ ».',
     noPage: 'Ouvrez une page pour voir celles qui la citent.',
     loading: 'Recherche des pages qui citent celle-ci…',
+    /** Ligne de base en pleine page (ADR 0021) : ses rétroliens ne sont pas suivis. */
+    row: 'Les rétroliens se lisent sur la page de la base.',
   },
   /** Assistant (#7) : discussion avec l'IA. */
   assistant: { title: 'Assistant' },

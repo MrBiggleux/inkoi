@@ -313,8 +313,12 @@ export const database = {
     /** Contenu riche d'une ligne (#163). */
     content: 'Contenu de la fiche',
     loading: 'Chargement du contenu…',
-    expand: 'Ouvrir en pleine page',
-    collapse: 'Revenir au tableau',
+    /** Trois façons d'ouvrir une ligne (ADR 0021 §4) : volet, pleine page, onglet. */
+    openFullPage: 'Ouvrir en pleine page',
+    openInDrawer: 'Ouvrir en volet',
+    actions: 'Actions de la ligne',
+    /** La ligne affichée a été supprimée ailleurs : sa base a pris sa place. */
+    gone: 'Cette ligne n’existe plus.',
     tasksProgress: '{done} case(s) cochée(s) sur {total}',
     ticketStatus: '{key} : {status}',
     dates: 'Créée {created} · modifiée {updated}',

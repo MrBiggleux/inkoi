@@ -7,6 +7,7 @@ import { MenuItem } from '@/components/ui';
 import { formatValue } from '@/lib/formula';
 import { Cell } from './Cell';
 import { useDatabase } from './context';
+import { rowOpener } from './rowOpener';
 import { GroupToggle } from './GroupToggle';
 import { groupCells, groupRowKey, noValueLabel, tableItems, viewGroups } from './groups';
 import { PropertyIcon } from './icons';
@@ -121,7 +122,7 @@ const TableRow = memo(function TableRow({
               <button
                 className="open-row"
                 title={t('database.open')}
-                onClick={() => openRow(row.id)}
+                {...rowOpener(openRow, row.id)}
               >
                 <Maximize2 size={12} /> {t('database.open')}
               </button>

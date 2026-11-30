@@ -31,7 +31,7 @@ import { BlockHandle } from './BlockHandle';
 import { TableMenu } from './blocks';
 import { DocAttrsSync, FRAGMENT, fromBase64, toBase64 } from './collab';
 import { documentExtensions } from './extensions';
-import { useActiveEditor } from './activeEditor';
+import { activateEditor } from './activeEditor';
 import { TableGridHost } from './tableGrid';
 import { AiSlashPrompt } from '@/features/ai/AiSlashPrompt';
 import { DocumentDecorations } from '@/features/decor/DocumentDecorations';
@@ -225,10 +225,7 @@ function CollaborativeEditor({ page, doc }: { page: Page; doc: LoadedDoc }) {
   // Éditeur ouvert, pour le panneau Sommaire (#82).
   useEffect(() => {
     if (!editor) return;
-    useActiveEditor.setState({ editor });
-    return () => {
-      if (useActiveEditor.getState().editor === editor) useActiveEditor.setState({ editor: null });
-    };
+    return activateEditor(editor);
   }, [editor]);
 
   // Résultat de recherche (#5) ou bloc cité (#21) : le bloc est sélectionné, montré et mis en

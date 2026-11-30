@@ -921,7 +921,17 @@ tr:hover .cell-placeholder,
 /* --- Fiche ----------------------------------------------------------------------- */
 
 .row-drawer {
-  width: min(520px, 100vw);
+  width: min(520px, 100%);
+}
+/* Le volet prend le focus en s'ouvrant, pour que Tab mène à ses commandes : ce n'est pas une
+   commande, il n'a pas d'anneau. */
+.row-drawer:focus {
+  outline: none;
+}
+@media (max-width: 720px) {
+  .row-drawer {
+    width: 100vw;
+  }
 }
 .row-props {
   display: flex;
@@ -1066,15 +1076,6 @@ tr:hover .cell-placeholder,
 .row-content.loading {
   border-radius: var(--radius);
   background: var(--bg-hover);
-}
-.row-drawer.row-drawer-full {
-  left: 0;
-  width: 100vw;
-}
-.row-drawer-full .drawer-body,
-.row-drawer-full .drawer-foot {
-  width: min(100%, 860px);
-  margin: 0 auto;
 }
 @media (prefers-reduced-motion: reduce) {
   .card-tasks-bar > span {
@@ -1553,5 +1554,51 @@ tr:hover .cell-placeholder,
     min-width: 44px;
     min-height: 44px;
     justify-content: center;
+  }
+}
+
+/*
+ * Ligne en pleine page (ADR 0021 §4) : la mise en page d'une page ordinaire, avec ses classes
+ * (`.page`, `.page-header`, `.breadcrumb`). Le bandeau prend la largeur de la surface, la colonne
+ * `.page-row` celle du texte. Seul ajout : à droite du fil d'Ariane, la place de la ligne dans la
+ * vue et ses voisines.
+ */
+.page-row .row-head {
+  margin-bottom: calc(var(--space) * 2.5);
+}
+.row-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin-bottom: 6px;
+}
+/* Le fil d'Ariane cède la place : ses maillons finissent par des points de suspension. */
+.row-crumbs .breadcrumb {
+  flex: 1;
+  margin-bottom: 0;
+}
+.row-crumbs .row-position {
+  flex: none;
+  margin-right: 4px;
+}
+/* À la hauteur des maillons (commande de barre dense), pour que le titre d'une ligne soit à la
+   même hauteur que celui d'une page qui a un fil d'Ariane. */
+.row-crumbs .icon-btn {
+  width: var(--control-h-sm);
+  height: var(--control-h-sm);
+}
+@media (pointer: coarse) {
+  .row-crumbs .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+  /* Volet au doigt : des commandes de 44 px, serrées pour tenir sur un téléphone. */
+  .row-drawer .drawer-head {
+    gap: 4px;
+  }
+  .row-drawer .drawer-head .icon-btn {
+    width: 44px;
+    height: 44px;
   }
 }

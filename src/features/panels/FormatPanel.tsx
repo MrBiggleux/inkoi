@@ -29,7 +29,7 @@ import { useMemo, type ReactNode } from 'react';
 import { Select } from '@/bestiaire/Select';
 import { EmptyState } from '@/components/Illustration';
 import { FONTS } from '@/features/appearance/model';
-import { useActiveEditor } from '@/features/editor/activeEditor';
+import { editorKey, useActiveEditor } from '@/features/editor/activeEditor';
 import { CALLOUT_TONES, insertToggle } from '@/features/editor/blocks';
 import {
   changeIndent,
@@ -67,7 +67,7 @@ export function FormatPanel() {
   const t = useT();
   const editor = useActiveEditor((s) => s.editor);
   if (!editor) return <EmptyState kind="start" compact title={t('panels.format.noDocument')} />;
-  return <Format editor={editor} />;
+  return <Format key={editorKey(editor)} editor={editor} />;
 }
 
 /** État affiché, relu à chaque transaction ; comparé champ par champ pour éviter les rendus. */

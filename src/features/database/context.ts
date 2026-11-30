@@ -12,7 +12,11 @@ export interface DatabaseContextValue {
   stageContent: (rowId: string, content: unknown) => void;
   /** Aperçu d'une carte après l'enregistrement de son contenu (affichage seulement). */
   showPreview: (rowId: string, preview: Row['preview']) => void;
-  openRow: (rowId: string) => void;
+  /**
+   * Ouvre une ligne : en volet par défaut (ADR 0021 §4) ; depuis une ligne déjà en pleine page,
+   * à sa place. `'tab'` : dans un nouvel onglet (Ctrl/⌘ + clic, clic du milieu : `rowOpener`).
+   */
+  openRow: (rowId: string, how?: 'tab') => void;
 }
 
 export const DatabaseContext = createContext<DatabaseContextValue | null>(null);

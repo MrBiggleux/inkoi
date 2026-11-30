@@ -325,6 +325,54 @@ data)`, une ligne JSON par ligne de la base. `pages.content` garde propriétés 
       `search_row` pour les seuls résultats gardés, un par base au plus) ; la palette l'affiche comme une page, sa
       base en précision.
 
+  - **Trois façons d'ouvrir une ligne** (ADR 0021 §1 et §4, lot R1.2) : en volet, en pleine page, dans un onglet.
+    Rien ne change dans le cœur ni dans le stockage : la ligne reste dans `db_rows`, et c'est toujours **la vue de sa
+    base** qui l'affiche et l'écrit.
+    - **Adresse** : le couple base et ligne, `{ pageId, rowId }` (`Target`, `features/tabs/model.ts`).
+      `useWorkspace` porte `currentRowId` à côté de `currentId` ; `open(id, rowId?)` affiche la ligne seule, et
+      `open(id)` la base : c'est ainsi que le fil d'Ariane ramène à la base. `store/rowTarget.ts` nomme les trois
+      ouvertures (`openRowInDrawer`, `openRowAsPage`, `openRowInTab`) et celle d'un résultat de recherche ou de
+      l'agenda (`openRow` : en volet, ou dans son onglet si la ligne en a déjà un). Chacune écrit d'abord ce qui
+      attendait (`flushPendingSaves`) : la fiche quittée reste montée le temps de sa sortie, et la lecture du
+      contenu par la suivante attend l'écriture en cours de la même ligne (`RowContentEditor`, table `writing`).
+    - **Pleine page** (`RowPage.tsx`) : `PageView` charge la base comme pour sa propre vue et passe `rowId` à
+      `DatabaseView`, qui rend la ligne à la place de ses vues. De la base à l'une de ses lignes, la page, sa
+      révision et l'article restent les mêmes : rien n'est relu, l'état de la base (modifications en attente
+      comprises) est gardé. La mise en page est celle d'une page : le bandeau (`RowCover`) sur toute la largeur de
+      la surface, puis `.page.page-row`, la colonne du texte, avec `RowHead` (fil d'Ariane `PageBreadcrumb` jusqu'à
+      la base, pastille « Fiche », menu), les propriétés et le contenu (`RowBody`, partagé avec le volet). À droite
+      du fil d'Ariane, la place de la ligne dans la vue active et ses voisines. La coque garde la teinte de la base
+      (`AppShell` suit `currentId`). Depuis une ligne en pleine page, ouvrir une autre ligne (voisine, liée,
+      nouvelle) la met à sa place.
+    - **Volet** (`RowDrawer.tsx`) : l'ouverture par défaut. Il est rendu par un portail dans `main.main`, donc posé
+      sur la surface de contenu et non sur la fenêtre : le panneau de droite reste utilisable. Sous 720 px, il
+      prend toute la fenêtre. Ordre d'empilement 34 et 35 : au-dessus de la page, sous ce qui flotte (éléments de
+      l'éditeur, fenêtres, menus). Son menu (`RowMenu`, `MenuList`) ouvre la ligne en pleine page ou dans un
+      onglet ; celui de la pleine page la rouvre en volet.
+    - **Onglet** : `Tab` est `{ pageId, rowId?, title?, icon?, pinned? }`, désigné par sa clé (`tabKey` :
+      l'identifiant de la page, suivi de « / » et de celui de la ligne). Fermer l'onglet de la base garde ceux de
+      ses lignes ; celui d'une ligne part avec sa base mise à la corbeille (`prune`). L'onglet garde le titre et
+      l'icône de sa ligne : il s'affiche, et se restaure au lancement, sans lire la base. `useRowTabs`
+      (`rowTabs.ts`), monté avec la base, les remet à jour, ferme l'onglet d'une ligne disparue et, si c'était la
+      ligne affichée, rend la place à la base (`useTabs.syncRows`). Le réglage `ui.tabs` garde aussi `active`,
+      l'adresse de la ligne affichée : `useWorkspace.load` la lit avec `ui.lastPage`, qui reste l'identifiant de
+      la base. Une version d'avant lit un onglet de ligne comme celui de sa base (premier arrivé, doublons
+      écartés), et le réécrit ainsi : les onglets de lignes sont alors perdus, rien d'autre.
+    - **Ouvrir depuis une vue** (`rowOpener.ts`) : un clic ouvre le volet ; Ctrl/⌘ + clic ou le clic du milieu, un
+      nouvel onglet, comme pour une page dans l'arbre.
+    - **Panneau de droite** (`editor/activeEditor.ts`) : l'éditeur du contenu d'une ligne se déclare par
+      `activateEditor`, en volet comme en pleine page. Les éditeurs ouverts forment une pile : une fiche ouverte
+      par-dessus un document (vue d'une base dans la page) passe devant lui et le lui rend en se fermant. Insérer,
+      Format, le sommaire et les compteurs suivent l'éditeur actif ; les composants qui lisent son état prennent
+      `editorKey(editor)` pour clé. Devant une ligne en pleine page, la section des rétroliens n'est pas montrée
+      (ceux d'une ligne arrivent avec le lot R1.3) ; étiquettes, apparence et versions restent celles de la base.
+    - **Défilement** (`app/pageViewMemory.ts`) : noté par clé d'onglet. De la base à l'une de ses lignes, la page
+      ne se recharge pas : un effet note la place de la base et fait commencer la ligne en haut ; le fil d'Ariane
+      ramène à la base là où on l'avait laissée.
+    - **Lecture seule** : devant une base au schéma plus récent, `PageView` n'ouvre aucune ligne (ni éditeur, ni
+      écriture) et rend à l'onglet l'adresse de la base ; de même pour une adresse de ligne sur une page qui n'est
+      pas une base.
+
   - **Filtres et tris** : mêmes règles dans les vues (`visibleRows`) et dans le cœur (`database.rs`, `query_rows` :
     SQLite ne sort que les cellules utiles), vérifiées par la suite de cas partagée
     `crates/inkoi-core/tests/fixtures/database_queries.json`. Tri par clés calculées une fois par ligne, texte comparé
@@ -1578,7 +1626,9 @@ groupes d'onglets.
   libre même sans onglet, défile sans barre quand elle déborde (l'onglet actif revient dans la vue) et ne marque
   aucun onglet actif hors d'une page (Accueil, Bibliothèque, GitHub). Sous 1 000 px la recherche se réduit à son
   icône ; sous 720 px les onglets passent sur une ligne à eux, sous la barre, affichée dès qu'il y a deux onglets ou
-  un onglet épinglé. Le fil d'Ariane (pages parentes seulement) est dans l'en-tête de la page (`PageHeader`).
+  un onglet épinglé. Un onglet montre une page, ou une ligne de base ouverte en pleine page (ADR 0021 §4 : icône et
+  titre de la ligne). Le fil d'Ariane (`PageBreadcrumb`, `components/PageHead.tsx` : pages parentes seulement, et
+  la base elle-même pour l'une de ses lignes) est dans l'en-tête de la page (`PageHeader`, `RowHead`).
 - **Zones sans traits** : `.app` porte le fond de la fenêtre (celui des barres et des panneaux, ou la teinte de la
   page) et règle `--zone-line` (trait des zones de la coque, transparent) et `--dock-line-color` (variable du kit,
   `bestiaire/dock.css`, qui garde ses traits sans elle). En contraste élevé ou en couleurs forcées, les deux
@@ -1612,7 +1662,8 @@ groupes d'onglets.
 - **Panneaux** : `store/layout.ts` (`PANEL_IDS`, `DEFAULT_DOCKING`, store `inkoi.layout` du stockage local) et
   `app/panels.tsx` (registre, textes du dock). Pages, Tâches et Journal à gauche ; à droite, un groupe **ouvert** à
   quatre onglets (I1.3, ADR 0019 §2) : Insérer, Format, Style (`appearance`, le panneau Apparence sous un autre libellé)
-  et Infos. Sommaire (`features/panels/OutlinePanel`, titres du document ouvert lus par `useActiveEditor`), Index,
+  et Infos. Sommaire (`features/panels/OutlinePanel`, titres lus par `useActiveEditor` : l'éditeur du document
+  ouvert, ou celui du contenu d'une ligne de base ouverte, en volet comme en pleine page), Index,
   Rétroliens (`BacklinksPanel`, `editor/backlinks.ts`), Versions, Étiquettes et Assistant sont dans le même groupe,
   fermés : le menu Panneaux, la palette ou leur bouton les ouvrent en onglet de plus.
 - **Onglet Infos** (`features/panels/InfoPanel.tsx`) : les compteurs du document en tête (`writing/DocumentStats`, mots,

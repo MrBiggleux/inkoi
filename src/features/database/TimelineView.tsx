@@ -15,6 +15,7 @@ import { Select } from '@/bestiaire/Select';
 import { useLocale, useT } from '@/i18n';
 import { isoDate } from '@/lib/time';
 import { useDatabase } from './context';
+import { rowOpener } from './rowOpener';
 import type { Row, TimelineScale } from './model';
 import { addProperty, addRow, updateView } from './ops';
 import {
@@ -384,7 +385,7 @@ export function TimelineView() {
             <button
               type="button"
               className="timeline-name link-like"
-              onClick={() => openRow(row.id)}
+              {...rowOpener(openRow, row.id)}
             >
               <RowIcon icon={row.icon} size={14} />
               {name}

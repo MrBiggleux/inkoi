@@ -16,7 +16,9 @@ vi.mock('@/lib/backend', async (original) => {
   };
 });
 
+import { useTabs } from '@/store/tabs';
 import { useUiStore } from '@/store/ui';
+import { useWorkspace } from '@/store/workspace';
 import { DatabaseContext, type DatabaseContextValue } from './context';
 import type { DatabaseContent } from './model';
 import { RowDrawer } from './RowDrawer';
@@ -146,5 +148,76 @@ describe('Échap dans la fiche', () => {
     expect(isOpen()).toBe(true);
     escape(document.activeElement!);
     expect(isOpen()).toBe(false);
+  });
+});
+
+describe('focus du volet (docs/UI.md §4)', () => {
+  it('entre dans le volet à l’ouverture, et revient à ce qui l’a ouvert', async () => {
+    const drawer = host.querySelector<HTMLElement>('.row-drawer')!;
+    expect(drawer.contains(document.activeElement)).toBe(true);
+    escape(document.activeElement!);
+    expect(isOpen()).toBe(false);
+
+    // Rouvert depuis une carte : le focus quitte la carte pour le volet, et lui revient.
+    const card = document.createElement('button');
+    host.append(card);
+    card.focus();
+    await act(async () => useUiStore.getState().setOpenRow({ pageId: 'p', rowId: 'r' }));
+    const reopened = await waitFor(() => host.querySelector<HTMLElement>('.row-drawer'));
+    expect(reopened.contains(document.activeElement)).toBe(true);
+    escape(document.activeElement!);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(isOpen()).toBe(false);
+    expect(document.activeElement).toBe(card);
+  });
+});
+
+describe('menu du volet (ADR 0021 §4)', () => {
+  const entry = (text: string) =>
+    [...document.querySelectorAll<HTMLButtonElement>('.popover .menu-item')].find((b) =>
+      b.textContent?.includes(text),
+    )!;
+  const openMenu = () =>
+    act(async () =>
+      host.querySelector<HTMLButtonElement>('.drawer-head button[aria-haspopup="menu"]')!.click(),
+    );
+
+  beforeEach(() => {
+    useTabs.setState({ tabs: [{ pageId: 'p' }], closed: [], ready: true });
+    useWorkspace.setState({ currentId: 'p', currentRowId: null });
+  });
+  afterEach(() => document.querySelectorAll('.popover').forEach((p) => p.remove()));
+
+  it('ouvre la ligne en pleine page, à la place de sa base', async () => {
+    await openMenu();
+    expect(document.activeElement).toBe(entry('Ouvrir en pleine page'));
+    await act(async () => entry('Ouvrir en pleine page').click());
+    expect(isOpen()).toBe(false);
+    expect(useWorkspace.getState().currentRowId).toBe('r');
+    expect(useTabs.getState().tabs).toEqual([{ pageId: 'p', rowId: 'r' }]);
+  });
+
+  it('ouvre la ligne dans un nouvel onglet, celui de la base gardé', async () => {
+    await openMenu();
+    await act(async () => entry('Ouvrir dans un nouvel onglet').click());
+    expect(isOpen()).toBe(false);
+    expect(useWorkspace.getState().currentRowId).toBe('r');
+    expect(useTabs.getState().tabs).toEqual([{ pageId: 'p' }, { pageId: 'p', rowId: 'r' }]);
+  });
+
+  it('le bouton de la barre ouvre aussi la pleine page', async () => {
+    const button = [...host.querySelectorAll<HTMLButtonElement>('.drawer-head button')].find(
+      (b) => b.getAttribute('aria-label') === 'Ouvrir en pleine page',
+    )!;
+    await act(async () => button.click());
+    expect(isOpen()).toBe(false);
+    expect(useWorkspace.getState().currentRowId).toBe('r');
+  });
+
+  it('Échap referme le menu seul, le volet reste', async () => {
+    await openMenu();
+    escape(document.activeElement!);
+    expect(document.querySelector('.popover .menu-item')).toBeNull();
+    expect(isOpen()).toBe(true);
   });
 });

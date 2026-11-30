@@ -3,7 +3,7 @@ import { useEditorState } from '@tiptap/react';
 import { Pencil } from 'lucide-react';
 import { memo } from 'react';
 import { EmptyState } from '@/components/Illustration';
-import { useActiveEditor } from '@/features/editor/activeEditor';
+import { editorKey, useActiveEditor } from '@/features/editor/activeEditor';
 import {
   groupIndexTerms,
   indexTermsOf,
@@ -24,7 +24,7 @@ export function IndexPanel() {
   const t = useT();
   const editor = useActiveEditor((s) => s.editor);
   if (!editor) return <EmptyState kind="outline" compact title={t('panels.index.noDocument')} />;
-  return <IndexTerms editor={editor} />;
+  return <IndexTerms key={editorKey(editor)} editor={editor} />;
 }
 
 const sameTerms = (a: IndexOccurrence[] | null, b: IndexOccurrence[] | null) =>

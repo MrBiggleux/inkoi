@@ -1,13 +1,64 @@
-import { useRef, type CSSProperties, type ReactNode, type Ref } from 'react';
+import { ChevronRight } from 'lucide-react';
+import { Fragment, useRef, type CSSProperties, type ReactNode, type Ref } from 'react';
+import { useShallow } from 'zustand/react/shallow';
+import { holdFocus } from '@/app/focus';
 import { oneLine } from '@/app/pageTitle';
+import { PageIcon } from '@/components/PageIcon';
 import { Popover, useAnchor } from '@/components/Popover';
 import { IconPicker } from '@/features/icons/IconPicker';
+import { useT } from '@/i18n';
+import type { PageSummary } from '@/lib/types';
+import { ancestorsOf, useWorkspace } from '@/store/workspace';
 
 /*
- * Pièces de l'en-tête d'une page, partagées avec la fiche d'une ligne de base (ADR 0021 §3) : la
- * tuile de l'icône et le titre. Une ligne a ainsi le même en-tête qu'une page, sans second
- * composant à maintenir ; la couverture est `PageCover` (features/cover).
+ * Pièces de l'en-tête d'une page, partagées avec la fiche d'une ligne de base (ADR 0021 §3) : le
+ * fil d'Ariane, la tuile de l'icône et le titre. Une ligne a ainsi le même en-tête qu'une page,
+ * sans second composant à maintenir ; la couverture est `PageCover` (features/cover).
  */
+
+const NO_PAGES: PageSummary[] = [];
+
+/**
+ * Fil d'Ariane (ADR 0019 §2) : les pages parentes, au-dessus du titre. Il a quitté la barre de
+ * titre, qui porte les onglets ; une page à la racine n'en a pas. `self` : la page elle-même en
+ * dernier maillon, pour une ligne de cette base ouverte en pleine page (ADR 0021 §4), que ce
+ * maillon ramène à sa base.
+ *
+ * Astuce React : `useShallow` compare le tableau élément par élément ; l'en-tête ne se redessine
+ * que si le chemin change, pas à chaque enregistrement d'une autre page.
+ */
+export function PageBreadcrumb({ pageId, self = false }: { pageId: string; self?: boolean }) {
+  const t = useT();
+  const crumbs = useWorkspace(
+    useShallow((s) => {
+      const path = ancestorsOf(s.pages, pageId);
+      const shown = self ? path : path.slice(0, -1);
+      return shown.length ? shown : NO_PAGES;
+    }),
+  );
+  if (!crumbs.length) return null;
+  return (
+    <nav className="breadcrumb" aria-label={t('shell.pageHeader.breadcrumb')}>
+      {crumbs.map((crumb, index) => (
+        <Fragment key={crumb.id}>
+          {index > 0 && <ChevronRight size={14} className="faint" aria-hidden />}
+          <button
+            type="button"
+            className="crumb"
+            onClick={() => {
+              useWorkspace.getState().open(crumb.id);
+              // Le maillon disparaît avec l'en-tête qu'il quitte : le focus va à la page ouverte.
+              holdFocus(null);
+            }}
+          >
+            <PageIcon kind={crumb.kind} icon={crumb.icon} size={14} />
+            <span>{crumb.title || t('common.untitled')}</span>
+          </button>
+        </Fragment>
+      ))}
+    </nav>
+  );
+}
 
 /**
  * Le curseur est-il sur la dernière ligne affichée du titre ? Lu dans la réplique du champ, qui

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { SearchHit } from '@/lib/searchText';
-import { useUiStore } from './ui';
+import { openRow } from './rowTarget';
 import { useWorkspace } from './workspace';
 
 /**
@@ -33,16 +33,17 @@ export const useSearchTarget = create<SearchTarget>((set, get) => ({
 
 /**
  * Ouvre un résultat de recherche à l'endroit trouvé (#5) : le bloc d'un document (sélectionné et
- * mis en valeur par l'éditeur), la fiche d'une ligne de base, ou la page pour un titre.
+ * mis en valeur par l'éditeur), la fiche d'une ligne de base (`openRow` : en volet, ou dans son
+ * onglet si elle en a un), ou la page pour un titre.
  */
 export function openSearchHit(hit: SearchHit) {
   const block = /^b(\d+)$/.exec(hit.block);
   useSearchTarget.setState({
     target: block ? { pageId: hit.pageId, index: Number(block[1]) } : null,
   });
-  useWorkspace.getState().open(hit.pageId);
-  if (hit.block.startsWith('r:'))
-    useUiStore.getState().setOpenRow({ pageId: hit.pageId, rowId: hit.block.slice(2) });
+  // Ligne d'une base : en volet sur sa base, ou dans son onglet si elle en a un (ADR 0021 §4).
+  if (hit.block.startsWith('r:')) openRow(hit.pageId, hit.block.slice(2));
+  else useWorkspace.getState().open(hit.pageId);
 }
 
 /** Ouvre une page sur un bloc cité (#21) : il est sélectionné, montré et mis en valeur. */

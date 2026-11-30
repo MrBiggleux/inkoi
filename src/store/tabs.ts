@@ -9,19 +9,22 @@ import {
   navigate,
   prune,
   readTabs,
+  syncRows,
+  tabKey,
   togglePin,
+  type RowLabel,
   type Tab,
+  type Target,
 } from '@/features/tabs/model';
-import { useWorkspace } from './workspace';
+import { TABS_KEY, useWorkspace } from './workspace';
 
-/** Onglets enregistrés, relus au démarrage (clé lisible par l'interface : `UI_KEYS`). */
-const TABS_KEY = 'ui.tabs';
 /** Onglets fermés que « Rouvrir » peut ramener. */
 const CLOSED_LIMIT = 20;
 
 /**
- * Défilement et sélection de chaque page ouverte (#292) : seul l'onglet actif est monté, les
- * autres retrouvent leur place en revenant. Gardés en mémoire, pas au redémarrage.
+ * Défilement et sélection de chaque onglet (#292) : seul l'onglet actif est monté, les autres
+ * retrouvent leur place en revenant. Gardés en mémoire, pas au redémarrage. Par clé d'onglet
+ * (`tabKey`) : une ligne ouverte en pleine page a sa place à elle, distincte de celle de sa base.
  */
 export interface PageViewState {
   scroll: number;
@@ -32,28 +35,51 @@ export const pageViewStates = new Map<string, PageViewState>();
 
 interface TabsState {
   tabs: Tab[];
-  /** Pages des onglets fermés, la plus récente en dernier. */
-  closed: string[];
+  /** Ce que montraient les onglets fermés, le plus récent en dernier. */
+  closed: Target[];
   ready: boolean;
   load: () => Promise<void>;
-  /** Ouvre une page dans un nouvel onglet (clic du milieu, Ctrl + clic, menu). */
-  openInNewTab: (pageId: string) => void;
-  close: (pageId: string) => void;
-  closeOthers: (pageId: string) => void;
-  closeRight: (pageId: string) => void;
+  /**
+   * Ouvre une page dans un nouvel onglet (clic du milieu, Ctrl + clic, menu) ; avec `rowId`, une
+   * ligne de cette base (ADR 0021 §4).
+   */
+  openInNewTab: (pageId: string, rowId?: string | null) => void;
+  /** Les onglets se désignent par leur clé (`tabKey`) : celle d'une page est son identifiant. */
+  close: (key: string) => void;
+  closeOthers: (key: string) => void;
+  closeRight: (key: string) => void;
   reopen: () => void;
-  move: (pageId: string, to: number) => void;
-  togglePin: (pageId: string) => void;
+  move: (key: string, to: number) => void;
+  togglePin: (key: string) => void;
   /** Onglet suivant (1) ou précédent (-1). */
   cycle: (step: 1 | -1) => void;
+  /**
+   * La base `pageId` vient d'être lue ou modifiée : les onglets de ses lignes prennent leur titre
+   * et leur icône du jour, et celui d'une ligne disparue (`label` rend `null`) se ferme. Si c'est
+   * la ligne affichée, sa base prend sa place.
+   */
+  syncRows: (pageId: string, label: (rowId: string) => RowLabel | null) => void;
 }
 
+/** Adresse de ce que montre la surface de contenu : la page courante, ou l'une de ses lignes. */
+export function currentTarget(
+  state: { currentId: string | null; currentRowId: string | null } = useWorkspace.getState(),
+): Target | null {
+  return state.currentId ? { pageId: state.currentId, rowId: state.currentRowId } : null;
+}
+
+/** Clé de l'onglet affiché (`tabKey`), `null` sans page ouverte. */
+export const currentTabKey = () => {
+  const target = currentTarget();
+  return target ? tabKey(target) : null;
+};
+
 /** Onglet gardé le plus proche de `current` (à droite d'abord), `null` s'il n'en reste aucun. */
-function nearestKept(tabs: Tab[], kept: Tab[], current: string): string | null {
-  const i = tabs.findIndex((t) => t.pageId === current);
+function nearestKept(tabs: Tab[], kept: Tab[], current: string): Tab | null {
+  const i = tabs.findIndex((t) => tabKey(t) === current);
   for (let d = 1; d < tabs.length; d++) {
     for (const j of [i + d, i - d]) {
-      if (tabs[j] && kept.includes(tabs[j])) return tabs[j].pageId;
+      if (tabs[j] && kept.includes(tabs[j])) return tabs[j];
     }
   }
   return null;
@@ -63,16 +89,23 @@ function nearestKept(tabs: Tab[], kept: Tab[], current: string): string | null {
 let nextInNewTab = false;
 
 export const useTabs = create<TabsState>((set, get) => {
-  /** Ferme des onglets : la page affichée passe à une voisine si la sienne se ferme. */
+  /** Ferme des onglets : l'onglet affiché passe à un voisin si le sien se ferme. */
   const closeMany = (kept: Tab[]) => {
     const { tabs, closed } = get();
-    const gone = tabs.filter((t) => !kept.includes(t)).map((t) => t.pageId);
+    const gone = tabs.filter((t) => !kept.includes(t));
     if (!gone.length) return;
-    const current = useWorkspace.getState().currentId;
-    const next = current && gone.includes(current) ? nearestKept(tabs, kept, current) : undefined;
-    for (const id of gone) pageViewStates.delete(id);
-    set({ tabs: kept, closed: [...closed, ...gone].slice(-CLOSED_LIMIT) });
-    if (next !== undefined) useWorkspace.getState().open(next);
+    const current = currentTabKey();
+    const leaving = !!current && gone.some((t) => tabKey(t) === current);
+    const next = leaving ? nearestKept(tabs, kept, current) : undefined;
+    for (const tab of gone) pageViewStates.delete(tabKey(tab));
+    set({
+      tabs: kept,
+      closed: [
+        ...closed,
+        ...gone.map(({ pageId, rowId }): Target => (rowId ? { pageId, rowId } : { pageId })),
+      ].slice(-CLOSED_LIMIT),
+    });
+    if (next !== undefined) useWorkspace.getState().open(next?.pageId ?? null, next?.rowId);
   };
 
   return {
@@ -83,54 +116,69 @@ export const useTabs = create<TabsState>((set, get) => {
     async load() {
       if (get().ready) return;
       const saved = readTabs(await backend.getSetting<unknown>(TABS_KEY).catch(() => null));
-      const { pages, currentId } = useWorkspace.getState();
+      const { pages } = useWorkspace.getState();
       const known = new Set(pages.map((p) => p.id));
       let tabs = prune(saved, (id) => known.has(id));
-      if (currentId) tabs = navigate(tabs, null, currentId, true);
+      const current = currentTarget();
+      if (current) tabs = navigate(tabs, null, current, true);
       set({ tabs, ready: true });
     },
 
-    openInNewTab(pageId) {
+    openInNewTab(pageId, rowId) {
       nextInNewTab = true;
-      useWorkspace.getState().open(pageId);
+      useWorkspace.getState().open(pageId, rowId);
       nextInNewTab = false;
     },
 
-    close(pageId) {
-      closeMany(closeTab(get().tabs, pageId));
+    close(key) {
+      closeMany(closeTab(get().tabs, key));
     },
-    closeOthers(pageId) {
-      closeMany(closeOthers(get().tabs, pageId));
+    closeOthers(key) {
+      closeMany(closeOthers(get().tabs, key));
     },
-    closeRight(pageId) {
-      closeMany(closeRight(get().tabs, pageId));
+    closeRight(key) {
+      closeMany(closeRight(get().tabs, key));
     },
 
     reopen() {
       const { closed } = get();
       const known = new Set(useWorkspace.getState().pages.map((p) => p.id));
-      const index = closed.findLastIndex((id) => known.has(id));
+      // Une ligne supprimée depuis : sa base, à la lecture, referme l'onglet (`syncRows`).
+      const index = closed.findLastIndex((target) => known.has(target.pageId));
       if (index < 0) return;
       set({ closed: closed.slice(0, index) });
-      get().openInNewTab(closed[index]);
+      get().openInNewTab(closed[index].pageId, closed[index].rowId);
     },
 
-    move(pageId, to) {
-      set({ tabs: moveTab(get().tabs, pageId, to) });
+    move(key, to) {
+      set({ tabs: moveTab(get().tabs, key, to) });
     },
-    togglePin(pageId) {
-      set({ tabs: togglePin(get().tabs, pageId) });
+    togglePin(key) {
+      set({ tabs: togglePin(get().tabs, key) });
     },
 
     cycle(step) {
-      const next = cycle(get().tabs, useWorkspace.getState().currentId, step);
-      if (next) useWorkspace.getState().open(next);
+      const next = cycle(get().tabs, currentTabKey(), step);
+      if (next) useWorkspace.getState().open(next.pageId, next.rowId);
+    },
+
+    syncRows(pageId, label) {
+      if (!get().ready) return;
+      const { currentId, currentRowId, open } = useWorkspace.getState();
+      // La ligne affichée n'existe plus (supprimée ici, ou sur un autre appareil) : sa base prend
+      // sa place, dans le même onglet. Ni erreur, ni page vide.
+      if (currentId === pageId && currentRowId && !label(currentRowId)) open(pageId);
+      const tabs = get().tabs;
+      const next = syncRows(tabs, pageId, label);
+      if (next === tabs) return;
+      for (const tab of tabs) if (!next.includes(tab)) pageViewStates.delete(tabKey(tab));
+      set({ tabs: next });
     },
   };
 });
 
-// La page affichée suit l'onglet actif : toute ouverture (arbre, lien, palette, recherche…)
-// passe par `useWorkspace.open`, que les onglets suivent ici.
+// La surface de contenu suit l'onglet actif : toute ouverture (arbre, lien, palette, recherche,
+// ligne en pleine page…) passe par `useWorkspace.open`, que les onglets suivent ici.
 useWorkspace.subscribe((state, previous) => {
   const tabs = useTabs.getState();
   if (!tabs.ready) return;
@@ -139,18 +187,38 @@ useWorkspace.subscribe((state, previous) => {
     const known = new Set(state.pages.map((p) => p.id));
     next = prune(next, (id) => known.has(id));
   }
-  if (state.currentId && state.currentId !== previous.currentId) {
-    next = navigate(next, previous.currentId, state.currentId, nextInNewTab);
+  const target = currentTarget(state);
+  const from = currentTarget(previous);
+  if (target && (!from || tabKey(target) !== tabKey(from))) {
+    next = navigate(next, from, target, nextInNewTab);
   }
   if (next !== tabs.tabs) useTabs.setState({ tabs: next });
 });
 
+/** Réglage `ui.tabs` : les onglets, et celui d'une ligne s'il était affiché (`readActiveRow`). */
+function saved() {
+  const { currentId, currentRowId } = useWorkspace.getState();
+  const tabs = useTabs.getState().tabs;
+  return currentId && currentRowId
+    ? { tabs, active: { pageId: currentId, rowId: currentRowId } }
+    : { tabs };
+}
+
 // Onglets enregistrés peu après chaque changement (un seul écrit pour une rafale).
 let saveTimer: number | undefined;
-useTabs.subscribe((state, previous) => {
-  if (!state.ready || state.tabs === previous.tabs) return;
+function saveSoon() {
   window.clearTimeout(saveTimer);
   saveTimer = window.setTimeout(() => {
-    void backend.setSetting(TABS_KEY, { tabs: useTabs.getState().tabs }).catch(() => undefined);
+    void backend.setSetting(TABS_KEY, saved()).catch(() => undefined);
   }, 400);
+}
+useTabs.subscribe((state, previous) => {
+  if (state.ready && state.tabs !== previous.tabs) saveSoon();
+});
+// Passer d'un onglet à l'autre ne change pas la liste : la ligne affichée, elle, se note quand
+// même, pour la retrouver au lancement.
+useWorkspace.subscribe((state, previous) => {
+  if (!useTabs.getState().ready) return;
+  if (state.currentRowId !== previous.currentRowId) saveSoon();
+  else if (state.currentRowId && state.currentId !== previous.currentId) saveSoon();
 });

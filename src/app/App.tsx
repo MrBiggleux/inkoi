@@ -48,7 +48,8 @@ import { SmartFolderDialog } from '@/features/smartFolders/SmartFolderDialog';
 import { AppShell } from './AppShell';
 import { useDockValue } from './panels';
 import { PageView } from './PageView';
-import { useTabs } from '@/store/tabs';
+import { closeTab } from './tabActions';
+import { currentTabKey, useTabs } from '@/store/tabs';
 import { useManuscript } from '@/store/manuscript';
 import { TitleBar } from './TitleBar';
 import { DefinitionPopover } from '@/features/ai/DefinitionPopover';
@@ -248,8 +249,9 @@ export function App() {
   useShortcut('nextTab', () => useTabs.getState().cycle(1));
   useShortcut('prevTab', () => useTabs.getState().cycle(-1));
   useShortcut('closeTab', () => {
-    const id = useWorkspace.getState().currentId;
-    if (id) useTabs.getState().close(id);
+    // L'onglet affiché : une page, ou une ligne ouverte en pleine page (ADR 0021 §4).
+    const key = currentTabKey();
+    if (key) closeTab(key);
   });
   useShortcut('reopenTab', () => useTabs.getState().reopen());
   // Après une mise à jour : les nouveautés, une fois l'espace de travail chargé.

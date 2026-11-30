@@ -41,6 +41,7 @@ import type { JiraIssue } from '@/lib/jira';
 import { useGoogleCalendarWatch } from '@/store/googleCalendarWatch';
 import { issueId, useJiraWatch } from '@/store/jiraWatch';
 import { toggleAgendaItem, useAgenda } from '@/store/agenda';
+import { openRow } from '@/store/rowTarget';
 import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
 import { useInScope, useSpaces } from '@/store/spaces';
@@ -142,7 +143,7 @@ export function AgendaPanel() {
     return [...kept, ...jiraItems];
   }, [pageItems, jiraItems, pages, inScope]);
   const { open } = useWorkspace.getState();
-  const { setOpenRow, setTemplatesOpen, closeSidebarOnMobile } = useUiStore.getState();
+  const { setTemplatesOpen, closeSidebarOnMobile } = useUiStore.getState();
   const [showDone, setShowDone] = useState(false);
   const mentions = useJiraWatch((s) => s.mentions);
   const assigned = useJiraWatch((s) => s.assigned);
@@ -310,10 +311,10 @@ export function AgendaPanel() {
                   <button
                     className="agenda-main"
                     onClick={() => {
-                      open(item.pageId);
                       // Ligne de base seulement : une date ou une puce (#116) ouvre son document.
-                      if (!['mention', 'bullet', 'task'].includes(item.propertyId))
-                        setOpenRow({ pageId: item.pageId, rowId: item.rowId });
+                      if (['mention', 'bullet', 'task'].includes(item.propertyId))
+                        open(item.pageId);
+                      else openRow(item.pageId, item.rowId);
                       closeSidebarOnMobile();
                     }}
                   >

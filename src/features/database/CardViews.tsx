@@ -12,6 +12,7 @@ import { useT } from '@/i18n';
 import { Cell } from './Cell';
 import { CardCover } from './CardCover';
 import { useDatabase } from './context';
+import { rowOpener } from './rowOpener';
 import { GroupToggle } from './GroupToggle';
 import { groupCells, groupKey, groupProperty, viewGroups } from './groups';
 import type { DatabaseContent, Property, Row, SelectOption, View } from './model';
@@ -116,7 +117,7 @@ const GalleryCard = memo(function GalleryCard({
       className="gallery-card"
       role="button"
       tabIndex={0}
-      onClick={() => openRow(row.id)}
+      {...rowOpener(openRow, row.id)}
       onKeyDown={onActivate(() => openRow(row.id))}
     >
       {showImage && <CardCover row={row} view={view} height={imageHeight} />}
@@ -251,7 +252,7 @@ const ListRow = memo(function ListRow({ row, view }: { row: Row; view: View }) {
       className="list-row"
       role="button"
       tabIndex={0}
-      onClick={() => openRow(row.id)}
+      {...rowOpener(openRow, row.id)}
       onKeyDown={onActivate(() => openRow(row.id))}
     >
       {showImage && <CardCover row={row} view={view} className="list-thumb" />}
@@ -312,7 +313,7 @@ const BlogPost = memo(function BlogPost({ row, view }: { row: Row; view: View })
       className="blog-post"
       role="button"
       tabIndex={0}
-      onClick={() => openRow(row.id)}
+      {...rowOpener(openRow, row.id)}
       onKeyDown={onActivate(() => openRow(row.id))}
     >
       {showImage && <CardCover row={row} view={view} className="blog-cover" hideEmpty />}

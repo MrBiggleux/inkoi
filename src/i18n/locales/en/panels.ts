@@ -22,6 +22,7 @@ export const panels: Messages['panels'] = {
     empty: 'No page mentions this one. Mention it elsewhere with “[[”.',
     noPage: 'Open a page to see the ones that mention it.',
     loading: 'Looking for pages that mention this one…',
+    row: 'Backlinks are shown on the database page.',
   },
   assistant: { title: 'Assistant' },
   format: {

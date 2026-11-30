@@ -387,3 +387,26 @@ doit le refaire.
 document.activeElement)`, exécuté pendant le premier rendu, quand la page n'a pas encore changé. Côté Angular, c'est
   la différence entre le constructeur et `ngAfterViewInit`. Le focus est ensuite rendu dans le geste même qui ferme
   (`holdFocus`, `app/focus.ts`), pas au démontage : `AnimatePresence` garde le composant monté le temps de sa sortie.
+- **Une ref de rappel sur un composant de Motion n'est appelée qu'au montage** (`app/pageViewMemory.ts`) : sur un
+  élément ordinaire, React rappelle `ref={fn}` dès que `fn` change (l'ancienne avec `null`, la nouvelle avec
+  l'élément). `motion.article` compose sa propre ref et ne transmet la nôtre qu'au montage et au démontage. Tant que
+  chaque page remontait son article, cela ne se voyait pas ; d'une base à l'une de ses lignes, l'article reste, et la
+  ref n'était plus rappelée. Ce qui doit suivre un changement sans remontage passe donc par un effet
+  (`useLayoutEffect` sur la clé de la vue), pas par la ref. Côté Angular, c'est la différence entre `ngAfterViewInit`,
+  une fois, et `ngOnChanges`, à chaque changement d'entrée.
+- **`useEditorState` garde l'instantané de l'éditeur précédent** (`features/editor/activeEditor.ts`) : le crochet de
+  Tiptap ne recalcule son état qu'à une transaction. Si la prop `editor` passe d'un éditeur à un autre sans que le
+  nouveau n'émette rien, le composant continue d'afficher l'état de l'ancien. Le cas arrive quand une fiche se ferme
+  au-dessus d'un document : l'éditeur actif redevient celui du document, qui n'a pas bougé. Le composant prend donc
+  une clé par éditeur (`key={editorKey(editor)}`) et se remonte : c'est le moyen ordinaire de dire à React « ce
+  n'est plus le même objet, repars de zéro ». Côté Angular, un `@for` avec `track`, ou un `*ngIf` qui détruit et
+  recrée la vue.
+- **`AnimatePresence` rend le composant qui sort tel qu'il était** (`features/database/RowDrawer.tsx`) : pendant
+  l'animation de sortie, Motion garde l'élément du dernier rendu, avec ses props d'alors. Un menu ouvert dans ce
+  sous-arbre au moment de la fermeture reste donc affiché le temps de la sortie, même si son état a été remis à
+  zéro dans le parent. Ce qui doit disparaître à l'instant (un menu, un popover) se rend hors de `AnimatePresence`,
+  à côté. Côté Angular, c'est un `:leave` qui garde la vue détachée mais vivante.
+- **Un contexte pour dire à des enfants où ils sont** (`components/ui.tsx`, `MenuList`) : les entrées d'un menu
+  (`MenuItem`) prennent le rôle `menuitem` quand elles sont dans une `MenuList`, sans que chaque appel le précise.
+  La liste fournit un contexte (`<InMenuList.Provider value>`), l'entrée le lit (`useContext`). C'est l'injection
+  d'un service fourni par un composant parent (`providers` d'un composant Angular, lu par `inject()` chez l'enfant).

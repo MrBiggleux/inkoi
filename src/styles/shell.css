@@ -1483,27 +1483,48 @@
   background: var(--accent);
 }
 
-/* --- Tiroir (détail d'une ligne de base) -------------------------------------------- */
+/* --- Tiroir (ligne de base ouverte en volet) ---------------------------------------- */
 
+/*
+ * Posé sur la surface de contenu (`.main`, où `RowDrawer` le rend), pas sur la fenêtre : la barre
+ * de titre, les onglets et le panneau de droite restent visibles et utilisables, et les onglets
+ * Insérer et Format agissent sur le contenu de la ligne (ADR 0021 §4). Le voile ne couvre que la
+ * page ; les coins arrondis de la surface rognent le tout.
+ *
+ * Au-dessus du contenu de la page, sous tout ce qui flotte : ce que l'éditeur ouvre au curseur
+ * (invite de l'IA, grille d'un tableau, repères d'un bloc glissé : 40 à 60), les fenêtres (60) et
+ * les menus (80). Une confirmation demandée depuis le volet passe ainsi devant lui.
+ */
 .drawer-backdrop {
-  position: fixed;
+  position: absolute;
   inset: 0;
-  z-index: 60;
+  z-index: 34;
   background: var(--scrim);
 }
 .drawer {
-  position: fixed;
+  position: absolute;
   top: 0;
   right: 0;
   bottom: 0;
-  z-index: 61;
+  z-index: 35;
   display: flex;
   flex-direction: column;
-  width: min(560px, 100vw);
-  padding-top: env(safe-area-inset-top);
+  width: min(560px, 100%);
   border-left: 1px solid var(--border-strong);
   background: var(--bg-elev);
   box-shadow: var(--shadow-md);
+}
+/* Écran étroit : les panneaux sont eux-mêmes des tiroirs, et la page n'a pas la place d'un volet
+   à côté d'elle. Il prend toute la fenêtre, comme avant. */
+@media (max-width: 720px) {
+  .drawer-backdrop,
+  .drawer {
+    position: fixed;
+  }
+  .drawer {
+    width: 100vw;
+    padding-top: env(safe-area-inset-top);
+  }
 }
 .drawer-head {
   display: flex;

@@ -27,6 +27,7 @@ import { openExternal } from '@/lib/links';
 import { isoDate } from '@/lib/time';
 import { useGoogleCalendarWatch } from '@/store/googleCalendarWatch';
 import { useDatabase } from './context';
+import { rowOpener } from './rowOpener';
 import type { Property, Row } from './model';
 import { addProperty, addRow, setCell, updateView } from './ops';
 import { isRowDone } from './agenda';
@@ -110,9 +111,11 @@ function EventChip({ row, property }: { row: Row; property: Property }) {
       style={transform ? { transform: `translate(${transform.x}px, ${transform.y}px)` } : undefined}
       {...attributes}
       {...listeners}
+      {...rowOpener(openRow, row.id)}
       onClick={(e) => {
         e.stopPropagation();
-        openRow(row.id);
+        // Ctrl/⌘ + clic : dans un nouvel onglet, comme le clic du milieu (`rowOpener`).
+        openRow(row.id, e.ctrlKey || e.metaKey ? 'tab' : undefined);
       }}
     >
       {value.includes('T') && <span className="event-time">{value.slice(11, 16)}</span>}

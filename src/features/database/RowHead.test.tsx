@@ -13,7 +13,7 @@ import { CardCover } from './CardCover';
 import { Cell } from './Cell';
 import { DatabaseContext, type DatabaseContextValue } from './context';
 import type { DatabaseContent, Row, View } from './model';
-import { RowHead } from './RowHead';
+import { RowCover, RowHead } from './RowHead';
 import { RowIcon } from './RowIcon';
 import { rowCover } from './rowLook';
 
@@ -72,7 +72,8 @@ function Harness({ initial, children }: { initial: DatabaseContent; children?: R
     <DatabaseContext.Provider value={context}>
       {children ??
         (open && (
-          <div className="drawer-body">
+          <div className="drawer-body row-sheet">
+            <RowCover row={db.rows[0]} />
             <RowHead row={db.rows[0]} />
             <div className="ProseMirror row-content" tabIndex={0} />
           </div>

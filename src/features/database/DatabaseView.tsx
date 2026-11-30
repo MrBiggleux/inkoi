@@ -10,6 +10,7 @@ import {
 } from 'react';
 import type { Page } from '@/lib/types';
 import { useAgenda } from '@/store/agenda';
+import { openRowAsPage, openRowInTab } from '@/store/rowTarget';
 import { useUiStore } from '@/store/ui';
 import { usePageSaver } from '@/store/workspace';
 import { BoardView } from './BoardView';
@@ -19,6 +20,8 @@ import { DatabaseContext, type DatabaseContextValue } from './context';
 import type { DatabaseContent, Row } from './model';
 import { activeView, readDatabase, setRowPreview, visibleRows } from './ops';
 import { RowDrawer } from './RowDrawer';
+import { RowPage } from './RowPage';
+import { useRowTabs } from './rowTabs';
 import { TableView } from './TableView';
 import { Toolbar } from './Toolbar';
 import './database.css';
@@ -52,9 +55,14 @@ interface DatabaseViewProps {
    */
   viewId?: string | null;
   onViewChange?: (viewId: string) => void;
+  /**
+   * Ligne à afficher seule, en pleine page (ADR 0021 §4), à la place des vues. La base reste
+   * montée : la ligne écrit par elle, et revenir à la base ne relit rien.
+   */
+  rowId?: string | null;
 }
 
-export function DatabaseView({ page, viewId, onViewChange }: DatabaseViewProps) {
+export function DatabaseView({ page, viewId, onViewChange, rowId = null }: DatabaseViewProps) {
   const [db, setDb] = useState<DatabaseContent>(() => readDatabase(page.content));
   const dbRef = useRef(db);
   const [search, setSearch] = useState('');
@@ -134,6 +142,9 @@ export function DatabaseView({ page, viewId, onViewChange }: DatabaseViewProps) 
   const query = useDeferredValue(search);
   // Relations et cumuls (#128) : les bases liées comptent dans le calcul des lignes visibles.
   const related = useRelatedDatabases(page.id, db);
+  // Onglets des lignes de cette base : libellés du jour, lignes disparues refermées.
+  useRowTabs(page.id, db, dbRef);
+  const rowPage = !!rowId;
   const rows = useMemo(
     () => visibleRows(db, view, query),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `related` : bases liées relues
@@ -148,10 +159,23 @@ export function DatabaseView({ page, viewId, onViewChange }: DatabaseViewProps) 
       change,
       stageContent,
       showPreview,
-      openRow: (rowId) => setOpenRow({ pageId: page.id, rowId }),
+      openRow: (id, how) => {
+        if (how === 'tab') openRowInTab(page.id, id);
+        // Depuis une ligne en pleine page (voisine, ligne liée, nouvelle ligne) : à sa place.
+        else if (rowPage) openRowAsPage(page.id, id);
+        else setOpenRow({ pageId: page.id, rowId: id });
+      },
     }),
-    [page.id, db, view, rows, change, stageContent, showPreview, setOpenRow],
+    [page.id, db, view, rows, change, stageContent, showPreview, setOpenRow, rowPage],
   );
+
+  // Ligne en pleine page : elle seule, sans la barre ni les vues de la base, ni le volet.
+  if (rowId)
+    return (
+      <DatabaseContext.Provider value={context}>
+        <RowPage rowId={rowId} />
+      </DatabaseContext.Provider>
+    );
 
   return (
     <DatabaseContext.Provider value={context}>

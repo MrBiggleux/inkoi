@@ -2,6 +2,7 @@ import type { JSONContent } from '@tiptap/core';
 import { Spellcheck } from '@/features/editor/spellcheck';
 import { EditorContent, useEditor } from '@tiptap/react';
 import { useEffect, useState } from 'react';
+import { activateEditor } from '@/features/editor/activeEditor';
 import { documentExtensions } from '@/features/editor/extensions';
 import { useT } from '@/i18n';
 import { describeError } from '@/i18n/errors';
@@ -17,13 +18,23 @@ interface Props {
   rowId: string;
   /** Aperçu de la carte après chaque enregistrement. */
   onPreview: (preview: RowPreview | null) => void;
+  /** Fiche en volet, posée par-dessus la page : son éditeur passe devant celui de la page. */
+  overlay?: boolean;
 }
+
+/**
+ * Écritures du contenu en cours, par ligne. Une ligne passe du volet à la pleine page (ADR 0021
+ * §4) : le nouvel éditeur lit le contenu pendant que l'ancien finit de l'écrire. Sa lecture attend
+ * cette écriture, sinon il partirait d'un texte déjà dépassé et l'enregistrerait par-dessus.
+ */
+const writing = new Map<string, Promise<unknown>>();
+const keyOf = (pageId: string, rowId: string) => `${pageId}/${rowId}`;
 
 /**
  * Contenu riche d'une ligne (#163) : l'éditeur des documents, avec toute la commande « / » (blocs
  * des connecteurs compris). Le contenu est lu à l'ouverture de la fiche, jamais avec la base.
  */
-export function RowContentEditor({ pageId, rowId, onPreview }: Props) {
+export function RowContentEditor({ pageId, rowId, onPreview, overlay }: Props) {
   const t = useT();
   // `undefined` : en cours de lecture ; `null` : ligne sans contenu.
   const [content, setContent] = useState<JSONContent | null | undefined>(undefined);
@@ -31,17 +42,19 @@ export function RowContentEditor({ pageId, rowId, onPreview }: Props) {
     // Astuce React : la réponse d'une lecture devenue inutile (autre ligne ouverte) est ignorée.
     // Une autre ligne remonte le composant (`key`) : pas d'état à remettre à zéro ici.
     let cancelled = false;
-    backend.getRowContent(pageId, rowId).then(
-      (loaded) => {
-        if (!cancelled) setContent((loaded as JSONContent | null) ?? null);
-      },
-      (error: unknown) => {
-        if (!cancelled) {
-          toast(describeError(error), 'error');
-          setContent(null);
-        }
-      },
-    );
+    void (writing.get(keyOf(pageId, rowId)) ?? Promise.resolve())
+      .then(() => backend.getRowContent(pageId, rowId))
+      .then(
+        (loaded) => {
+          if (!cancelled) setContent((loaded as JSONContent | null) ?? null);
+        },
+        (error: unknown) => {
+          if (!cancelled) {
+            toast(describeError(error), 'error');
+            setContent(null);
+          }
+        },
+      );
     return () => {
       cancelled = true;
     };
@@ -56,7 +69,15 @@ export function RowContentEditor({ pageId, rowId, onPreview }: Props) {
       />
     );
   }
-  return <Editor pageId={pageId} rowId={rowId} initial={content} onPreview={onPreview} />;
+  return (
+    <Editor
+      pageId={pageId}
+      rowId={rowId}
+      initial={content}
+      onPreview={onPreview}
+      overlay={overlay}
+    />
+  );
 }
 
 /** Document vide : un seul paragraphe sans texte (la ligne n'a alors pas de contenu). */
@@ -68,13 +89,24 @@ function isEmpty(doc: JSONContent): boolean {
   );
 }
 
-function Editor({ pageId, rowId, initial, onPreview }: Props & { initial: JSONContent | null }) {
+function Editor({
+  pageId,
+  rowId,
+  initial,
+  onPreview,
+  overlay,
+}: Props & { initial: JSONContent | null }) {
   const t = useT();
   const save = useDebouncedCallback((doc: JSONContent) => {
-    backend.setRowContent(pageId, rowId, isEmpty(doc) ? null : doc).then(
+    const key = keyOf(pageId, rowId);
+    const write = backend.setRowContent(pageId, rowId, isEmpty(doc) ? null : doc).then(
       (preview) => onPreview(preview),
       (error: unknown) => toast(describeError(error), 'error'),
     );
+    writing.set(key, write);
+    void write.finally(() => {
+      if (writing.get(key) === write) writing.delete(key);
+    });
   }, 600);
   const editor = useEditor({
     extensions: [...documentExtensions(pageId), Spellcheck],
@@ -88,5 +120,12 @@ function Editor({ pageId, rowId, initial, onPreview }: Props & { initial: JSONCo
     },
     onUpdate: ({ editor }) => save(editor.getJSON()),
   });
+  // Panneau de droite (ADR 0021 §4) : Insérer et Format agissent sur ce contenu, Infos en montre
+  // le sommaire, tant que la ligne est ouverte, en volet comme en pleine page. À la fermeture,
+  // l'éditeur du document resté dessous (vue d'une base dans une page) reprend la main.
+  useEffect(() => {
+    if (!editor) return;
+    return activateEditor(editor, { overlay });
+  }, [editor, overlay]);
   return <EditorContent editor={editor} />;
 }

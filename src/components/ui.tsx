@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
 
 export function Switch({
   on,
@@ -70,6 +70,69 @@ export function Setting({
   );
 }
 
+/** Vrai sous une `MenuList` : ses entrées prennent alors le rôle `menuitem`. */
+const InMenuList = createContext(false);
+
+/**
+ * Entrées d'un menu ouvert dans un `Popover`, parcourues au clavier : la première prend le focus à
+ * l'ouverture, les flèches haut et bas passent de l'une à l'autre (en boucle), Début et Fin vont
+ * aux extrémités, Tab referme. Échap et le retour du focus au bouton du menu sont ceux du
+ * `Popover`. Sans elle, un menu ouvert au clavier laisse le focus sur son bouton, et ses entrées
+ * hors d'atteinte : le popover est rendu au bout du document.
+ *
+ * Astuce React : un contexte (`InMenuList`) dit aux entrées qu'elles sont dans un menu, sans
+ * passer une prop à chacune (l'équivalent d'un service fourni par un composant parent).
+ */
+export function MenuList({
+  label,
+  onClose,
+  children,
+}: {
+  /** Nom accessible du menu. */
+  label: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const list = useRef<HTMLDivElement>(null);
+  const entries = () => [
+    ...(list.current?.querySelectorAll<HTMLButtonElement>('.menu-item:not(:disabled)') ?? []),
+  ];
+  useEffect(() => {
+    entries()[0]?.focus({ preventScroll: true });
+  }, []);
+  return (
+    <div
+      ref={list}
+      role="menu"
+      aria-label={label}
+      onKeyDown={(event) => {
+        if (event.key === 'Tab') {
+          // Le menu se referme, et le focus revient à son bouton (`Popover`).
+          event.preventDefault();
+          return onClose();
+        }
+        const items = entries();
+        const at = items.indexOf(document.activeElement as HTMLButtonElement);
+        const to =
+          event.key === 'ArrowDown'
+            ? (at + 1) % items.length
+            : event.key === 'ArrowUp'
+              ? (at - 1 + items.length) % items.length
+              : event.key === 'Home'
+                ? 0
+                : event.key === 'End'
+                  ? items.length - 1
+                  : -1;
+        if (to < 0 || !items.length) return;
+        event.preventDefault();
+        items[to].focus();
+      }}
+    >
+      <InMenuList.Provider value>{children}</InMenuList.Provider>
+    </div>
+  );
+}
+
 export function MenuItem({
   icon,
   label,
@@ -87,9 +150,11 @@ export function MenuItem({
   active?: boolean;
   onClick: () => void;
 }) {
+  const inMenu = useContext(InMenuList);
   return (
     <button
       className={`menu-item${danger ? ' danger' : ''}${active ? ' active' : ''}`}
+      role={inMenu ? 'menuitem' : undefined}
       disabled={disabled}
       onClick={onClick}
     >

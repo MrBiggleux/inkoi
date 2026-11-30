@@ -272,6 +272,33 @@ La recherche coûte donc 3 à 4 ms de plus quand la base de 20 000 lignes est pa
 sous la cible. Une table d'index des lignes par identifiant l'éviterait, au prix d'une migration : non retenu pour ce
 lot, qui ne change pas le stockage. Lecture et écriture de la base : inchangées (le cœur ne lit pas ces champs).
 
+Ligne en pleine page et en onglet (ADR 0021 §4, lot R1.2, 30 novembre 2026) : même base de 20 000 lignes dans le
+moteur de démonstration, build de production servi par `vite preview`, Chromium sans écran, trois passages alternés
+avant (`main`) et après. Chaque durée va du geste au dessin (deux images après que l'élément attendu est là) ; les
+lectures du moteur sont comptées pendant l'opération. Aucun changement dans le cœur : ses mesures ne bougent pas.
+
+| Opération (ms)                                                 | Avant                    | Après                    | Lectures du moteur (après)       |
+| -------------------------------------------------------------- | ------------------------ | ------------------------ | -------------------------------- |
+| Ouverture de la base (palette, Entrée → tableau dessiné)       | 385 à 395, puis 96 à 126 | 376 à 402, puis 95 à 122 | la base, une fois                |
+| Onglet de la base, depuis une autre page                       | 113 à 126                | 94 à 128                 | la base, une fois                |
+| Ligne ouverte en volet                                         | 57 à 72                  | 61 à 96                  | le contenu de la ligne           |
+| Fiche agrandie (le calque, retiré)                             | 28 à 31                  | —                        | —                                |
+| Du volet à la pleine page                                      | —                        | 75 à 86                  | le contenu de la ligne           |
+| Ligne suivante, en pleine page                                 | —                        | 71 à 89                  | le contenu de la ligne           |
+| Retour à la base par le fil d'Ariane                           | —                        | 37 à 60                  | aucune                           |
+| Onglet d'une ligne, depuis une autre page (comme au lancement) | —                        | 141 à 158                | la base, une fois, et le contenu |
+
+- **Une ligne en onglet lit la base une fois**, comme l'onglet de la base, puis le contenu de cette ligne seule
+  (jamais `getRowContents`, qui lit tous les contenus). Elle coûte 30 à 40 ms de plus que l'onglet de la base : son
+  éditeur se crée dans la même tâche que la lecture de la base (tâche de 80 à 98 ms, contre 52 à 69 ms pour la base).
+  L'onglet lui-même s'affiche sans rien lire : il garde le titre et l'icône de sa ligne.
+- **De la base à l'une de ses lignes, et retour, rien n'est relu** : la base reste montée, seul le contenu de la
+  ligne est demandé à l'ouverture.
+- **Volet** : quelques millisecondes de plus quand le panneau de droite est ouvert, parce qu'il se remplit dès que
+  l'éditeur de la ligne devient l'éditeur actif (la liste d'Insérer n'était pas montée devant une base).
+- **Onglets des lignes tenus à jour** (`useRowTabs`) : sans onglet de ligne sur la base, rien n'est parcouru ; avec,
+  une recherche par onglet dans les lignes à chaque changement de la base, hors du rendu.
+
 ### Kanban et arbre des pages virtualisés (audit, lot 5)
 
 Moteur de démonstration, Chromium sans écran (Playwright, fenêtre de 1 400 × 900), même machine, 21 novembre 2026.

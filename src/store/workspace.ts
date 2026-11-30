@@ -5,6 +5,7 @@ import { useDebouncedCallback } from '@/lib/hooks';
 import { backend } from '@/lib/backend';
 import { isDemo } from '@/lib/platform';
 import { isReadOnlyPage } from '@/lib/pageKinds';
+import { readActiveRow } from '@/features/tabs/model';
 import type { Page, PageCover, PageKind, PagePatch, PageSummary } from '@/lib/types';
 import { t } from '@/i18n';
 import { currentSpace, useSpaces } from './spaces';
@@ -31,6 +32,11 @@ export interface PageInit {
 interface WorkspaceState {
   pages: PageSummary[];
   currentId: string | null;
+  /**
+   * Ligne de la base `currentId` affichée en pleine page (ADR 0021 §4) ; `null` : la page
+   * elle-même. Avec `currentId`, c'est l'adresse de ce que montre la surface de contenu.
+   */
+  currentRowId: string | null;
   loaded: boolean;
   /**
    * Incrémenté quand le contenu d'une page change hors de son éditeur
@@ -38,7 +44,11 @@ interface WorkspaceState {
    */
   revisions: Record<string, number>;
   load: () => Promise<void>;
-  open: (id: string | null) => void;
+  /**
+   * Affiche une page ; avec `rowId`, une ligne de cette base, seule, en pleine page. Sans lui, la
+   * page elle-même : c'est ainsi que le fil d'Ariane d'une ligne ramène à sa base.
+   */
+  open: (id: string | null, rowId?: string | null) => void;
   /** Crée une page et l'ouvre (sauf `open: false`, ex. sous-page insérée avant d'y aller). */
   create: (
     kind: PageKind,
@@ -72,6 +82,8 @@ interface WorkspaceState {
 }
 
 const LAST_PAGE_KEY = 'ui.lastPage';
+/** Onglets enregistrés (`store/tabs.ts`) : la ligne affichée à la fermeture s'y lit. */
+export const TABS_KEY = 'ui.tabs';
 
 // Partagé entre les appels : StrictMode exécute les effets deux fois en développement,
 // et deux chargements concurrents créeraient deux pages d'accueil.
@@ -118,6 +130,7 @@ function spaceAfter(pages: readonly PageSummary[], id: string, patch: PagePatch)
 export const useWorkspace = create<WorkspaceState>((set, get) => ({
   pages: [],
   currentId: null,
+  currentRowId: null,
   loaded: false,
   revisions: {},
 
@@ -135,18 +148,23 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
         const { useLibrary } = await import('./library');
         if (useLibrary.getState().loaded) void useLibrary.getState().load();
       }
-      const last = await backend.getSetting<string>(LAST_PAGE_KEY);
+      // La dernière page, et la ligne qui y était ouverte en pleine page (ADR 0021 §4) : lues
+      // ensemble, pour afficher la ligne d'emblée, sans passer par la vue de sa base.
+      const [last, tabs] = await Promise.all([
+        backend.getSetting<string>(LAST_PAGE_KEY),
+        backend.getSetting<unknown>(TABS_KEY).catch(() => null),
+      ]);
       // Sans page mémorisée : la première page racine (les positions sont propres à chaque niveau).
       const currentId = pages.some((p) => p.id === last)
         ? last
         : (childrenOf(pages, null)[0]?.id ?? null);
-      set({ pages, currentId, loaded: true });
+      set({ pages, currentId, currentRowId: readActiveRow(tabs, currentId), loaded: true });
     })();
     return loading;
   },
 
-  open(id) {
-    set({ currentId: id });
+  open(id, rowId = null) {
+    set({ currentId: id, currentRowId: id ? rowId || null : null });
     // Page d'un autre espace (lien, recherche, onglet) : l'arbre la suit dans son espace.
     const space = id ? get().pages.find((p) => p.id === id)?.spaceId : undefined;
     if (space) useSpaces.getState().select(space);

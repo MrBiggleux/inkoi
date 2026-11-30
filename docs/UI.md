@@ -36,19 +36,19 @@ washi) et une animation **infinie** (attente, pulsation), qui ne suit pas le ré
 
 Avant d'écrire une classe, chercher la sienne dans `styles/base.css` et `src/bestiaire/` :
 
-| Besoin                | À utiliser                                                             | Hauteur |
-| --------------------- | ---------------------------------------------------------------------- | ------: |
-| Bouton avec texte     | `.btn` (`.primary`, `.ghost`, `.danger`) ; `.btn.small` en barre dense | 32 / 28 |
-| Bouton d'icône        | `.icon-btn` ; `.icon-btn.small` dans une ligne de liste                | 32 / 24 |
-| Champ, liste          | `.input`, `Select` / `Combobox` (`src/bestiaire/Select.tsx`)           |      32 |
-| Choix exclusif        | `.segmented`                                                           |      32 |
-| Filtre, bascule       | `.chip` (`.on`)                                                        |      26 |
-| Étiquette de donnée   | `.tag[data-color]`                                                     |      22 |
-| Interrupteur          | `.switch`                                                              |      18 |
-| Menu, popover         | `Menu` (`src/bestiaire/Menu.tsx`), `.popover`, `.menu-item`            |       — |
-| Fenêtre, confirmation | `Modal`, `askConfirm`                                                  |       — |
-| Réglage en ligne      | `.section`, `.setting`, `.field`                                       |       — |
-| Section d'un panneau  | `.panel-heading` (titre), `.panel-action` (icône, titre, précision)    |      44 |
+| Besoin                | À utiliser                                                              | Hauteur |
+| --------------------- | ----------------------------------------------------------------------- | ------: |
+| Bouton avec texte     | `.btn` (`.primary`, `.ghost`, `.danger`) ; `.btn.small` en barre dense  | 32 / 28 |
+| Bouton d'icône        | `.icon-btn` ; `.icon-btn.small` dans une ligne de liste                 | 32 / 24 |
+| Champ, liste          | `.input`, `Select` / `Combobox` (`src/bestiaire/Select.tsx`)            |      32 |
+| Choix exclusif        | `.segmented`                                                            |      32 |
+| Filtre, bascule       | `.chip` (`.on`)                                                         |      26 |
+| Étiquette de donnée   | `.tag[data-color]`                                                      |      22 |
+| Interrupteur          | `.switch`                                                               |      18 |
+| Menu, popover         | `Menu` (`src/bestiaire/Menu.tsx`), `.popover`, `.menu-item`, `MenuList` |       — |
+| Fenêtre, confirmation | `Modal`, `askConfirm`                                                   |       — |
+| Réglage en ligne      | `.section`, `.setting`, `.field`                                        |       — |
+| Section d'un panneau  | `.panel-heading` (titre), `.panel-action` (icône, titre, précision)     |      44 |
 
 - **Pas de nouvelle hauteur de commande.** L'audit relevait des barres mêlant 22, 23, 26, 28, 30, 32, 34, 35 et 36 px
   selon l'écran : c'est ce qui donne l'impression de commandes mal alignées. Une commande prend `var(--control-h)`
@@ -90,6 +90,10 @@ une **surface de contenu** (`.main`). Tout est dans `styles/shell.css`.
   opaque (champ, onglet affiché, ligne survolée) prend un jeton de fond ; il ne « perce » pas le halo par un dégradé
   à lui.
 - **Hauteurs.** Lignes de l'arbre et commandes de la coque à `var(--control-h)` au moins, 44 px au doigt.
+- **Volet.** Un volet ouvert par-dessus la page (ligne d'une base, `.drawer`) se pose sur la surface de contenu,
+  pas sur la fenêtre : il est rendu dans `.main`, son voile ne couvre que la page, et la barre de titre, les onglets
+  et le panneau de droite restent utilisables. Il passe sous les fenêtres et les menus (ordre d'empilement 34 et
+  35). Seul l'écran étroit, où les panneaux sont eux-mêmes des tiroirs, lui donne toute la fenêtre.
 
 ### Dans la page
 
@@ -118,6 +122,11 @@ une **surface de contenu** (`.main`). Tout est dans `styles/shell.css`.
   sa propre taille hérite de celle du document. Le titre du bloc, lui, reste à l'échelle du texte de la page.
 - **Alignement.** Le bord gauche du contenu est le même d'un écran à l'autre : celui de `.page-scroll`. Une vue plein
   écran (accueil, bibliothèque) reprend cette gouttière au lieu de définir la sienne.
+- **Ce qui s'ouvre comme une page a l'en-tête d'une page.** Une ligne de base en pleine page reprend les classes et
+  les pièces de l'en-tête d'une page (`.page`, `.page-header`, `PageBreadcrumb`, `IconTile`, `PageTitleField`,
+  `.page-meta`) : mêmes marges, même titre à la même hauteur, mêmes boutons « Ajouter… » repris par le menu quand
+  la rangée est étroite. Ce qu'elle ajoute (sa place dans la vue, ses voisines) tient dans la rangée du fil
+  d'Ariane, à la hauteur de ses maillons.
 - **État vide.** Illustration, une phrase, une action principale (DESIGN §3.5).
 
 ## 4. Comportements attendus
@@ -137,6 +146,14 @@ Relevés par la chasse aux défauts du 27 novembre 2026 ; à vérifier sur tout 
 - **Échap ferme ce qui est ouvert, où que soit le focus** : un panneau à voile (fiche, tiroir) écoute le document,
   pas seulement ses propres touches ; une liste ou un menu ouvert par-dessus se ferme d'abord. Un tiroir de panneaux
   (écran étroit) se ferme ainsi, même depuis la page restée sous son voile.
+- **Un volet prend le focus en s'ouvrant, et le rend en se fermant.** Tab mène alors à ses commandes, pas à celles
+  de la page restée dessous. Le focus va au volet lui-même (`tabIndex={-1}`, sans anneau), pas en attente
+  (`restFocus`) : `holdFocus` le reprendrait pour la page. Quand son contenu change (ligne suivante), le focus reste
+  sur le bouton pressé, ou passe à son voisin s'il s'éteint : un bouton éteint qui garde le focus ne reçoit plus les
+  touches.
+- **Un menu se parcourt au clavier.** Ouvert dans un `Popover`, ses entrées vont dans une `MenuList`
+  (`components/ui.tsx`) : la première prend le focus, les flèches passent de l'une à l'autre, Tab et Échap
+  referment et rendent le focus au bouton. Sans elle, le popover, rendu au bout du document, est hors d'atteinte.
 - **Un panneau ancré ne devient pas un tiroir ouvert.** Quand la fenêtre passe sous 720 px, les zones latérales se
   replient ; elles reviennent quand elle repasse au-dessus (`keepRoomForPage`, `store/layout.ts`).
 - **Une carte cliquable s'ouvre où que l'on clique.** Un `<button disabled>` avale le clic sans le transmettre à son

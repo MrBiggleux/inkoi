@@ -9,18 +9,37 @@ import {
 import { horizontalListSortingStrategy, SortableContext, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Pin, PinOff, X } from 'lucide-react';
-import { memo, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+} from 'react';
 import { Popover } from '@/components/Popover';
 import { PageIcon } from '@/components/PageIcon';
 import { MenuItem, MenuSeparator } from '@/components/ui';
-import type { Tab } from '@/features/tabs/model';
+import { RowIcon } from '@/features/database/RowIcon';
+import { tabKey, type Tab } from '@/features/tabs/model';
 import { useT } from '@/i18n';
 import { useTabs } from '@/store/tabs';
 import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
+import { closeTab as closeAndFocus } from './tabActions';
+
+/** Bouton de l'onglet `key` dans la rangée. Cherché sans sélecteur : une clé porte un « / ». */
+const tabButton = (list: HTMLElement | null, key: string) =>
+  [...(list?.querySelectorAll<HTMLElement>('[data-tab]') ?? [])].find(
+    (button) => button.dataset.tab === key,
+  );
 
 /**
  * Un onglet : un clic l'active, le clic du milieu le ferme, un clic droit ouvre ses actions.
+ * Celui d'une ligne de base (ADR 0021 §4) porte l'icône et le titre de la ligne, gardés par
+ * l'onglet lui-même (`Tab.title`, `Tab.icon`) : il s'affiche sans que sa base soit lue. Une ligne
+ * sans icône montre celle de sa base.
  *
  * Astuce React : `memo` évite de redessiner les onglets dont les props n'ont pas changé quand un
  * seul devient actif ; les actions passent par `useTabs.getState()` pour garder des props stables.
@@ -34,18 +53,21 @@ const TabItem = memo(function TabItem({
   tab: Tab;
   active: boolean;
   focusable: boolean;
-  onMenu: (pageId: string, anchor: HTMLElement) => void;
+  onMenu: (key: string, anchor: HTMLElement) => void;
 }) {
   const t = useT();
+  const key = tabKey(tab);
   const page = useWorkspace((s) => s.pages.find((p) => p.id === tab.pageId));
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
-    id: tab.pageId,
+    id: key,
   });
   if (!page) return null;
-  const title = page.title || t('common.untitled');
+  const title = tab.rowId
+    ? tab.title || t('database.untitled')
+    : page.title || t('common.untitled');
   const close = (e: MouseEvent) => {
     e.stopPropagation();
-    useTabs.getState().close(tab.pageId);
+    closeAndFocus(key);
   };
   return (
     <div
@@ -64,20 +86,24 @@ const TabItem = memo(function TabItem({
         className="tab-main"
         aria-selected={active}
         aria-label={tab.pinned ? t('shell.tabs.pinned', { title }) : title}
-        data-tab={tab.pageId}
-        onClick={() => useWorkspace.getState().open(tab.pageId)}
+        data-tab={key}
+        onClick={() => useWorkspace.getState().open(tab.pageId, tab.rowId)}
         onMouseDown={(e) => e.button === 1 && e.preventDefault()}
         onAuxClick={(e) => {
           if (e.button !== 1) return;
           e.preventDefault();
-          useTabs.getState().close(tab.pageId);
+          closeAndFocus(key);
         }}
         onContextMenu={(e) => {
           e.preventDefault();
-          onMenu(tab.pageId, e.currentTarget);
+          onMenu(key, e.currentTarget);
         }}
       >
-        <PageIcon kind={page.kind} icon={page.icon} size={14} />
+        {tab.rowId && tab.icon ? (
+          <RowIcon icon={tab.icon} size={14} />
+        ) : (
+          <PageIcon kind={page.kind} icon={page.icon} size={14} />
+        )}
         {!tab.pinned && <span className="tab-title">{title}</span>}
       </button>
       {!tab.pinned && (
@@ -110,10 +136,17 @@ export function TabBar() {
   const tabs = useTabs((s) => s.tabs);
   // Hors d'une page (Accueil, Bibliothèque, GitHub), `currentId` garde la dernière page ouverte :
   // son onglet n'est pas actif pour autant.
-  const currentId = useWorkspace((s) => s.currentId);
+  // Astuce React : le sélecteur rend une chaîne (la clé de l'onglet affiché), comparée par valeur :
+  // la rangée ne se redessine que si l'onglet actif change.
+  const currentKey = useWorkspace((s) =>
+    s.currentId ? tabKey({ pageId: s.currentId, rowId: s.currentRowId }) : null,
+  );
   const onPage = useUiStore((s) => s.view === 'page');
-  const activeId = onPage ? currentId : null;
-  const [menu, setMenu] = useState<{ pageId: string; anchor: HTMLElement } | null>(null);
+  const activeId = onPage ? currentKey : null;
+  const [menu, setMenu] = useState<{ key: string; anchor: HTMLElement } | null>(null);
+  // Astuce React : `useCallback` garde la même fonction d'un rendu à l'autre ; passée en prop à
+  // des onglets en `memo`, elle ne les fait pas redessiner.
+  const onMenu = useCallback((key: string, anchor: HTMLElement) => setMenu({ key, anchor }), []);
   const list = useRef<HTMLDivElement>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 
@@ -121,45 +154,44 @@ export function TabBar() {
   // revient donc de lui-même dans la vue.
   useEffect(() => {
     if (!activeId) return;
-    list.current
-      ?.querySelector<HTMLElement>(`[data-tab="${activeId}"]`)
-      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    tabButton(list.current, activeId)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [activeId, tabs]);
 
   // Une seule page ouverte, non épinglée : sur écran étroit, où les onglets passent sous la
   // barre, cette ligne-là est masquée (shell.css).
   const lone = tabs.length < 2 && !tabs.some((tab) => tab.pinned);
 
-  const activeIndex = tabs.findIndex((tab) => tab.pageId === activeId);
-  const focusTab = (pageId: string | undefined) =>
-    pageId &&
-    requestAnimationFrame(() =>
-      list.current?.querySelector<HTMLElement>(`[data-tab="${pageId}"]`)?.focus(),
-    );
+  const activeIndex = tabs.findIndex((tab) => tabKey(tab) === activeId);
+  const focusTab = (tab: Tab | undefined) =>
+    tab && requestAnimationFrame(() => tabButton(list.current, tabKey(tab))?.focus());
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    const pageId = (e.target as HTMLElement).dataset.tab;
-    if (!pageId) return;
-    const i = tabs.findIndex((tab) => tab.pageId === pageId);
+    const key = (e.target as HTMLElement).dataset.tab;
+    if (!key) return;
+    const i = tabs.findIndex((tab) => tabKey(tab) === key);
     const store = useTabs.getState();
     const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
     if (step && e.shiftKey) {
       e.preventDefault();
-      store.move(pageId, i + step);
-      focusTab(pageId);
+      store.move(key, i + step);
+      focusTab(tabs[i]);
     } else if (step) {
       e.preventDefault();
-      focusTab(tabs[(i + step + tabs.length) % tabs.length].pageId);
+      focusTab(tabs[(i + step + tabs.length) % tabs.length]);
     } else if (e.key === 'Home' || e.key === 'End') {
       e.preventDefault();
-      focusTab(tabs[e.key === 'Home' ? 0 : tabs.length - 1].pageId);
+      focusTab(tabs[e.key === 'Home' ? 0 : tabs.length - 1]);
     } else if (e.key === 'Delete') {
       e.preventDefault();
-      store.close(pageId);
-      focusTab(tabs[i + 1]?.pageId ?? tabs[i - 1]?.pageId);
+      // Le focus passe à l'onglet voisin ; le dernier onglet fermé, à la page (`closeAndFocus`).
+      const neighbour = tabs[i + 1] ?? tabs[i - 1];
+      if (neighbour) {
+        store.close(key);
+        focusTab(neighbour);
+      } else closeAndFocus(key);
     } else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
       e.preventDefault();
-      setMenu({ pageId, anchor: e.target as HTMLElement });
+      setMenu({ key, anchor: e.target as HTMLElement });
     }
   };
 
@@ -167,11 +199,11 @@ export function TabBar() {
     if (!over || active.id === over.id) return;
     useTabs.getState().move(
       String(active.id),
-      tabs.findIndex((tab) => tab.pageId === over.id),
+      tabs.findIndex((tab) => tabKey(tab) === over.id),
     );
   };
 
-  const menuTab = menu && tabs.find((tab) => tab.pageId === menu.pageId);
+  const menuTab = menu && tabs.find((tab) => tabKey(tab) === menu.key);
   const run = (action: () => void) => () => {
     setMenu(null);
     action();
@@ -186,17 +218,14 @@ export function TabBar() {
         aria-label={t('shell.tabs.label')}
         onKeyDown={onKeyDown}
       >
-        <SortableContext
-          items={tabs.map((tab) => tab.pageId)}
-          strategy={horizontalListSortingStrategy}
-        >
+        <SortableContext items={tabs.map(tabKey)} strategy={horizontalListSortingStrategy}>
           {tabs.map((tab, i) => (
             <TabItem
-              key={tab.pageId}
+              key={tabKey(tab)}
               tab={tab}
-              active={tab.pageId === activeId}
+              active={tabKey(tab) === activeId}
               focusable={activeIndex < 0 ? i === 0 : i === activeIndex}
-              onMenu={(pageId, anchor) => setMenu({ pageId, anchor })}
+              onMenu={onMenu}
             />
           ))}
         </SortableContext>
@@ -206,21 +235,21 @@ export function TabBar() {
           <MenuItem
             icon={menuTab.pinned ? <PinOff size={15} /> : <Pin size={15} />}
             label={menuTab.pinned ? t('shell.tabs.unpin') : t('shell.tabs.pin')}
-            onClick={run(() => useTabs.getState().togglePin(menu.pageId))}
+            onClick={run(() => useTabs.getState().togglePin(menu.key))}
           />
           <MenuSeparator />
           <MenuItem
             icon={<X size={15} />}
             label={t('shell.tabs.close')}
-            onClick={run(() => useTabs.getState().close(menu.pageId))}
+            onClick={run(() => closeAndFocus(menu.key))}
           />
           <MenuItem
             label={t('shell.tabs.closeOthers')}
-            onClick={run(() => useTabs.getState().closeOthers(menu.pageId))}
+            onClick={run(() => useTabs.getState().closeOthers(menu.key))}
           />
           <MenuItem
             label={t('shell.tabs.closeRight')}
-            onClick={run(() => useTabs.getState().closeRight(menu.pageId))}
+            onClick={run(() => useTabs.getState().closeRight(menu.key))}
           />
         </Popover>
       )}
