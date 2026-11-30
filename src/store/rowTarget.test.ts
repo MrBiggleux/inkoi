@@ -11,6 +11,8 @@ const { useWorkspace } = await import('./workspace');
 const { useTabs } = await import('./tabs');
 const { useUiStore } = await import('./ui');
 const { openRow, openRowAsPage, openRowInDrawer, openRowInTab } = await import('./rowTarget');
+const { openAgendaItem } = await import('./agenda');
+const { useSearchTarget } = await import('./searchTarget');
 
 const summary = (id: string): PageSummary =>
   ({ id, kind: 'database', title: id, icon: null, parentId: null, position: 0 }) as PageSummary;
@@ -102,5 +104,31 @@ describe('trois façons d’ouvrir une ligne (ADR 0021 §4)', () => {
     expect(shown()).toBe('b/r');
     expect(drawer()).toBeNull();
     expect(tabs()).toEqual(['b', 'b/r', 'a']);
+  });
+
+  it('Ctrl / ⌘ + clic depuis la recherche ou l’agenda : la ligne dans un nouvel onglet (#518)', () => {
+    openRow('b', 'r', true);
+    expect(shown()).toBe('b/r');
+    expect(drawer()).toBeNull();
+    expect(tabs()).toEqual(['a', 'b/r']);
+    // Déjà en onglet : il est montré, sans doublon.
+    useWorkspace.getState().open('a');
+    openRow('b', 'r', true);
+    expect(tabs()).toEqual(['a', 'b/r']);
+    expect(shown()).toBe('b/r');
+  });
+
+  it('une tâche du panneau Tâches dans un nouvel onglet : sa ligne sur la case, ou son document', () => {
+    useWorkspace.setState({ pages: ['a', 'b', 'c'].map(summary) });
+    openAgendaItem({ pageId: 'b', rowId: 'n1', propertyId: 'task', sourceRow: 'r' }, true);
+    expect(shown()).toBe('b/r');
+    expect(useSearchTarget.getState().rowTarget).toEqual({ pageId: 'b', rowId: 'r', nodeId: 'n1' });
+    openAgendaItem({ pageId: 'c', rowId: 'x', propertyId: 'task' }, true);
+    expect(tabs()).toEqual(['a', 'b/r', 'c']);
+    expect(shown()).toBe('c');
+    // Un clic simple, comme avant : la page dans l'onglet courant, ou dans le sien si elle en a un.
+    openAgendaItem({ pageId: 'a', rowId: 'x', propertyId: 'mention' });
+    expect(shown()).toBe('a');
+    expect(tabs()).toEqual(['a', 'b/r', 'c']);
   });
 });

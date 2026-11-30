@@ -8,7 +8,7 @@ import {
 } from '@dnd-kit/core';
 import { horizontalListSortingStrategy, SortableContext, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Pin, PinOff, X } from 'lucide-react';
+import { House, Pin, PinOff, Plus, X } from 'lucide-react';
 import {
   memo,
   useCallback,
@@ -24,10 +24,11 @@ import { MenuItem, MenuSeparator } from '@/components/ui';
 import { RowIcon } from '@/features/database/RowIcon';
 import { tabKey, type Tab } from '@/features/tabs/model';
 import { useT } from '@/i18n';
+import { shortcutText } from '@/lib/shortcuts';
 import { useTabs } from '@/store/tabs';
 import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
-import { closeTab as closeAndFocus } from './tabActions';
+import { closeTab as closeAndFocus, closeFreshTab, openNewTab } from './tabActions';
 
 /** Bouton de l'onglet `key` dans la rangée. Cherché sans sélecteur : une clé porte un « / ». */
 const tabButton = (list: HTMLElement | null, key: string) =>
@@ -130,6 +131,10 @@ const TabItem = memo(function TabItem({
  *
  * Clavier : flèches pour passer d'un onglet à l'autre, Entrée pour l'ouvrir, Suppr pour le
  * fermer, Maj + flèche pour le déplacer, Maj + F10 (ou touche Menu) pour ses actions.
+ *
+ * Au bout de la rangée, « + » ouvre un onglet neuf sur l'Accueil (#518, raccourci `newTab`) :
+ * montré comme un onglet de plus tant que l'Accueil est affiché, il prend la première page qui
+ * s'ouvre.
  */
 export function TabBar() {
   const t = useT();
@@ -143,6 +148,7 @@ export function TabBar() {
   );
   const onPage = useUiStore((s) => s.view === 'page');
   const activeId = onPage ? currentKey : null;
+  const fresh = useTabs((s) => s.fresh);
   const [menu, setMenu] = useState<{ key: string; anchor: HTMLElement } | null>(null);
   // Astuce React : `useCallback` garde la même fonction d'un rendu à l'autre ; passée en prop à
   // des onglets en `memo`, elle ne les fait pas redessiner.
@@ -153,15 +159,19 @@ export function TabBar() {
   // Rangée trop étroite pour tous les onglets : elle défile sans barre visible, l'onglet actif
   // revient donc de lui-même dans la vue.
   useEffect(() => {
-    if (!activeId) return;
-    tabButton(list.current, activeId)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }, [activeId, tabs]);
+    const active = fresh
+      ? list.current?.querySelector<HTMLElement>('[data-fresh-tab]')
+      : activeId
+        ? tabButton(list.current, activeId)
+        : null;
+    active?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [activeId, tabs, fresh]);
 
   // Une seule page ouverte, non épinglée : sur écran étroit, où les onglets passent sous la
   // barre, cette ligne-là est masquée (shell.css).
-  const lone = tabs.length < 2 && !tabs.some((tab) => tab.pinned);
+  const lone = tabs.length + (fresh ? 1 : 0) < 2 && !tabs.some((tab) => tab.pinned);
 
-  const activeIndex = tabs.findIndex((tab) => tabKey(tab) === activeId);
+  const activeIndex = fresh ? -2 : tabs.findIndex((tab) => tabKey(tab) === activeId);
   const focusTab = (tab: Tab | undefined) =>
     tab && requestAnimationFrame(() => tabButton(list.current, tabKey(tab))?.focus());
 
@@ -211,24 +221,72 @@ export function TabBar() {
 
   return (
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-      <div
-        ref={list}
-        className={`tab-bar${lone ? ' lone' : ''}`}
-        role="tablist"
-        aria-label={t('shell.tabs.label')}
-        onKeyDown={onKeyDown}
-      >
-        <SortableContext items={tabs.map(tabKey)} strategy={horizontalListSortingStrategy}>
-          {tabs.map((tab, i) => (
-            <TabItem
-              key={tabKey(tab)}
-              tab={tab}
-              active={tabKey(tab) === activeId}
-              focusable={activeIndex < 0 ? i === 0 : i === activeIndex}
-              onMenu={onMenu}
-            />
-          ))}
-        </SortableContext>
+      <div className={`tab-bar${lone ? ' lone' : ''}`}>
+        <div
+          ref={list}
+          className="tab-list"
+          role="tablist"
+          aria-label={t('shell.tabs.label')}
+          onKeyDown={onKeyDown}
+        >
+          <SortableContext items={tabs.map(tabKey)} strategy={horizontalListSortingStrategy}>
+            {tabs.map((tab, i) => (
+              <TabItem
+                key={tabKey(tab)}
+                tab={tab}
+                active={tabKey(tab) === activeId}
+                focusable={activeIndex === -1 ? i === 0 : i === activeIndex}
+                onMenu={onMenu}
+              />
+            ))}
+          </SortableContext>
+          {fresh && (
+            <div className="tab active">
+              <button
+                type="button"
+                role="tab"
+                className="tab-main"
+                aria-selected
+                data-fresh-tab=""
+                onAuxClick={(e) => {
+                  if (e.button !== 1) return;
+                  e.preventDefault();
+                  closeFreshTab();
+                }}
+                onMouseDown={(e) => e.button === 1 && e.preventDefault()}
+                onKeyDown={(e) => {
+                  if (e.key === 'Delete') closeFreshTab();
+                  else if (e.key === 'ArrowLeft' || e.key === 'End') focusTab(tabs.at(-1));
+                  else if (e.key === 'ArrowRight' || e.key === 'Home') focusTab(tabs[0]);
+                  else return;
+                  e.preventDefault();
+                }}
+              >
+                <House size={14} />
+                <span className="tab-title">{t('home.title')}</span>
+              </button>
+              <button
+                type="button"
+                className="tab-close"
+                tabIndex={-1}
+                aria-label={t('shell.tabs.close')}
+                data-tip={t('shell.tabs.close')}
+                onClick={closeFreshTab}
+              >
+                <X size={13} />
+              </button>
+            </div>
+          )}
+        </div>
+        <button
+          type="button"
+          className="icon-btn tab-new"
+          aria-label={t('shell.tabs.newTab')}
+          data-tip={t('shell.tabs.newTabTip', { shortcut: shortcutText('newTab', t) })}
+          onClick={openNewTab}
+        >
+          <Plus size={15} />
+        </button>
       </div>
       {menu && menuTab && (
         <Popover anchor={menu.anchor} onClose={() => setMenu(null)} placement="bottom-start">

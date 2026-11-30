@@ -1,7 +1,14 @@
 import { create } from 'zustand';
 import type { SearchHit } from '@/lib/searchText';
 import { openRow } from './rowTarget';
+import { useTabs } from './tabs';
 import { useWorkspace } from './workspace';
+
+/** Ouvre une page ici, ou dans un nouvel onglet (#518). */
+function openHere(pageId: string, newTab: boolean) {
+  if (newTab) useTabs.getState().openInNewTab(pageId);
+  else useWorkspace.getState().open(pageId);
+}
 
 /**
  * Bloc d'un document à montrer dès que son éditeur est prêt : par son rang au premier niveau
@@ -59,20 +66,20 @@ export const useSearchTarget = create<SearchTarget>((set, get) => ({
  * mis en valeur par l'éditeur), la fiche d'une ligne de base (`openRow` : en volet, ou dans son
  * onglet si elle en a un), ou la page pour un titre.
  */
-export function openSearchHit(hit: SearchHit) {
+export function openSearchHit(hit: SearchHit, newTab = false) {
   const block = /^b(\d+)$/.exec(hit.block);
   useSearchTarget.setState({
     target: block ? { pageId: hit.pageId, index: Number(block[1]) } : null,
   });
   // Ligne d'une base : en volet sur sa base, ou dans son onglet si elle en a un (ADR 0021 §4).
-  if (hit.block.startsWith('r:')) openRow(hit.pageId, hit.block.slice(2));
-  else useWorkspace.getState().open(hit.pageId);
+  if (hit.block.startsWith('r:')) openRow(hit.pageId, hit.block.slice(2), newTab);
+  else openHere(hit.pageId, newTab);
 }
 
 /** Ouvre une page sur un bloc cité (#21) : il est sélectionné, montré et mis en valeur. */
-export function openBlock(pageId: string, blockId: string) {
+export function openBlock(pageId: string, blockId: string, newTab = false) {
   useSearchTarget.setState({ target: { pageId, blockId } });
-  useWorkspace.getState().open(pageId);
+  openHere(pageId, newTab);
 }
 
 /**
@@ -80,7 +87,7 @@ export function openBlock(pageId: string, blockId: string) {
  * §5) : en volet sur sa base, ou dans son onglet si elle en a un ; le nœud y est sélectionné,
  * montré et mis en valeur.
  */
-export function openRowAt(pageId: string, rowId: string, nodeId: string) {
+export function openRowAt(pageId: string, rowId: string, nodeId: string, newTab = false) {
   useSearchTarget.setState({ rowTarget: { pageId, rowId, nodeId } });
-  openRow(pageId, rowId);
+  openRow(pageId, rowId, newTab);
 }

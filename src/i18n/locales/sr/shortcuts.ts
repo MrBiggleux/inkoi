@@ -84,6 +84,8 @@ export const shortcuts: Messages['shortcuts'] = {
     prevTab: 'Prethodna kartica',
     closeTab: 'Zatvori karticu',
     reopenTab: 'Ponovo otvori zatvorenu karticu',
+    newTab: 'Nova kartica',
+    openInNewTab: 'Otvori stranicu u novoj kartici',
     quickNote: 'Brza beleška',
     mindChild: 'Mentalna mapa: dodaj dete',
     mindSibling: 'Mentalna mapa: dodaj brata',

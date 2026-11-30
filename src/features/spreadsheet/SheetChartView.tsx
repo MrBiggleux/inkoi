@@ -10,6 +10,7 @@ import { useWorkspace } from '@/store/workspace';
 import { Chart } from './Chart';
 import { embeddedChart, sheetCharts } from './embed';
 import './sheet.css';
+import { pageOpener } from '@/app/pageOpener';
 
 /** Choix du tableur : ceux de l'espace, par titre. */
 function SpreadsheetPicker({ onPick }: { onPick: (id: string) => void }) {
@@ -43,7 +44,6 @@ export function SheetChartView({ node, updateAttributes, editor, selected }: Rea
   const chartId = node.attrs.chartId as string | null;
   const summary = useWorkspace((s) => s.pages.find((p) => p.id === pageId));
   const revision = useWorkspace((s) => (pageId ? (s.revisions[pageId] ?? 0) : 0));
-  const open = useWorkspace((s) => s.open);
   const [content, setContent] = useState<unknown>(undefined);
   const editable = editor.isEditable;
   const defaultName = useCallback((n: number) => t('spreadsheet.sheets.defaultName', { n }), [t]);
@@ -93,7 +93,7 @@ export function SheetChartView({ node, updateAttributes, editor, selected }: Rea
         <button
           type="button"
           className="sheet-embed-title"
-          onClick={() => open(pageId)}
+          {...(pageId ? pageOpener(pageId) : {})}
           title={t('spreadsheet.embed.openPage')}
         >
           {summary && <PageIcon kind="spreadsheet" icon={summary.icon} size={16} />}

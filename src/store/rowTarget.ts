@@ -34,9 +34,11 @@ export function openRowInTab(pageId: string, rowId: string) {
 /**
  * Ouvre une ligne depuis ailleurs que sa base (résultat de recherche, agenda) : en volet, comme
  * depuis sa base. Si la ligne a déjà son onglet, c'est lui qui s'affiche : la rouvrir en volet
- * la montrerait à deux endroits.
+ * la montrerait à deux endroits. `newTab` (Ctrl / ⌘ + clic, clic du milieu, #518) : dans un
+ * nouvel onglet, en pleine page.
  */
-export function openRow(pageId: string, rowId: string) {
+export function openRow(pageId: string, rowId: string, newTab = false) {
+  if (newTab) return openRowInTab(pageId, rowId);
   const key = tabKey({ pageId, rowId });
   if (useTabs.getState().tabs.some((tab) => tabKey(tab) === key)) openRowAsPage(pageId, rowId);
   else openRowInDrawer(pageId, rowId);

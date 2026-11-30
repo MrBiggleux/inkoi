@@ -201,6 +201,10 @@ const TreeRowView = memo(function TreeRowView({
         if (e.ctrlKey || e.metaKey) actions.openInNewTab(page.id);
         else actions.open(page.id);
       }}
+      // Clic du milieu : ni défilement automatique à l'appui (Windows), ni collage de la
+      // sélection au relâcher (Linux), puis le nouvel onglet.
+      onMouseDown={(e) => e.button === 1 && e.preventDefault()}
+      onMouseUp={(e) => e.button === 1 && e.preventDefault()}
       onAuxClick={(e) => {
         if (e.button !== 1) return;
         e.preventDefault();
@@ -535,7 +539,7 @@ export function PagesPanel() {
 
   /**
    * Clavier, selon le patron « tree view » de l'ARIA : flèches pour parcourir, déplier et
-   * replier, Entrée pour ouvrir, F2 pour renommer, Maj + F10 pour le menu, Alt + flèches pour
+   * replier, Entrée pour ouvrir (Ctrl / ⌘ + Entrée : dans un nouvel onglet), F2 pour renommer, Maj + F10 pour le menu, Alt + flèches pour
    * déplacer, lettres pour aller à une page.
    */
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -593,7 +597,10 @@ export function PagesPanel() {
         break;
       case 'Enter':
       case ' ':
-        actions.open(row.page.id);
+        // Ctrl / ⌘ + Entrée : dans un nouvel onglet, comme Ctrl / ⌘ + clic (#518).
+        if (event.key === 'Enter' && (event.ctrlKey || event.metaKey))
+          actions.openInNewTab(row.page.id);
+        else actions.open(row.page.id);
         break;
       case 'F2':
         setRenamingId(row.page.id);

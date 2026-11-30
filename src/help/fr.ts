@@ -24,6 +24,8 @@ export const fr: HelpContent = {
       ['Menu d’une page, d’un bloc ou d’une carte', 'clic droit'],
       ['Renommer une page de l’arbre', 'double-clic'],
       ['Saisir une page de l’arbre au doigt', 'appui long'],
+      ['Ouvrir une page dans un nouvel onglet', 'clic du milieu'],
+      ['Menu d’un lien, d’une carte ou d’un résultat au doigt', 'appui long'],
       ['Fermer une fenêtre, l’aide, un menu ou la palette', 'Échap'],
     ],
   },
@@ -67,7 +69,7 @@ export const fr: HelpContent = {
       summary:
         'Ranger ses pages dans l’arbre, au clavier ou à la souris, et retrouver une page supprimée.',
       keywords:
-        'arbre dossier sous-page déplacer glisser renommer dupliquer corbeille restaurer supprimer clavier',
+        'arbre dossier sous-page déplacer glisser renommer dupliquer corbeille restaurer supprimer clavier onglet nouvel onglet clic du milieu',
       blocks: [
         {
           type: 'list',
@@ -75,7 +77,7 @@ export const fr: HelpContent = {
             '**Glisser-déposer** : en haut ou en bas d’une ligne pour placer la page avant ou après, au milieu pour la ranger dedans. Au doigt, un **appui long** saisit la page ; Échap annule.',
             '**Au clavier** : les flèches parcourent l’arbre (→ déplie, ← replie), Entrée ouvre, {key:rename} renomme, {key:pageMenu} ouvre les actions de la page.',
             '**Déplacer au clavier** : {key:movePage} monte ou descend la page parmi ses voisines, {key:nestPage} la range dans la page précédente ou l’en sort.',
-            'Des **onglets** gardent plusieurs pages ouvertes : {key:openLink} ou clic du milieu sur une page de l’arbre, ou « Ouvrir dans un nouvel onglet » dans son menu. Un clic simple remplace l’onglet courant (sauf épinglé). Clic droit sur un onglet : épingler, fermer, fermer les autres. {key:nextTab}, {key:closeTab} et {key:reopenTab} ; dans la barre, flèches, Suppr pour fermer et Maj + flèche pour déplacer. Les onglets reviennent au redémarrage, chacun à sa place dans la page.',
+            'Des **onglets** gardent plusieurs pages ouvertes. Partout où une page s’ouvre (arbre, lien ou mention d’un document, carte, rétrolien, résultat de la palette, accueil, bibliothèque, dossier, ligne d’une base, tâche), {key:openInNewTab} ou le **clic du milieu** l’ouvrent dans un **nouvel onglet** ; clic droit, ou **appui long** au doigt : « Ouvrir dans un nouvel onglet ». Une page déjà ouverte dans un onglet y est montrée, sans doublon. Le bouton **+** au bout des onglets ({key:newTab}) ouvre un onglet neuf sur l’accueil, que remplit la première page ouverte. Un clic simple remplace l’onglet courant (sauf épinglé). Clic droit sur un onglet : épingler, fermer, fermer les autres. {key:nextTab}, {key:closeTab} et {key:reopenTab} ; dans la barre, flèches, Suppr pour fermer et Maj + flèche pour déplacer. Les onglets reviennent au redémarrage, chacun à sa place dans la page.',
             '**Déplacer vers…** (clic droit sur une sélection, ou touche Menu) : le texte sélectionné part à la fin d’un document existant, choisi par espace et par recherche, ou dans une **nouvelle page**, placée juste après la page ouverte si vous le cochez. Il n’est retiré de la page d’origine qu’une fois écrit ailleurs ; s’il a changé entre-temps, il est copié et reste aussi à sa place. Le même menu propose Couper et Copier.',
             'Une **note rapide** sans quitter ce que vous faites : double-clic sur l’icône d’Inkoi dans la zone de notification (ou « Note rapide » dans son menu), {key:quickNote} dans Inkoi, ou partout avec le raccourci global (Réglages › Général, désactivé par défaut). Titre facultatif, Markdown léger, destination au choix (« Notes rapides » par défaut) ; {key:submit} enregistre, Échap ferme en gardant le brouillon.',
             'L’**icône** d’une page se choisit d’un clic : tous les emojis par catégorie, une recherche (« fusée », « cœur »…), les récents et la teinte de peau ; ou **Mes icônes**, vos propres images (PNG, JPEG, SVG) réduites et gardées pour toutes vos pages. Flèches pour se déplacer dans la grille.',

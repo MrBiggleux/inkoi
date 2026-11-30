@@ -151,6 +151,7 @@ const Card = memo(function Card({
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id,
   });
+  const gestures = rowOpener(openRow, row.id);
   return (
     <div
       ref={setNodeRef}
@@ -159,11 +160,14 @@ const Card = memo(function Card({
       style={{ transform: CSS.Transform.toString(transform), transition }}
       {...attributes}
       {...listeners}
-      {...rowOpener(openRow, row.id)}
+      {...gestures}
       onKeyDown={(event) => {
-        // dnd-kit d'abord (Espace saisit et dépose la carte), puis Entrée ouvre la fiche.
+        // dnd-kit d'abord (Espace saisit et dépose la carte), puis Entrée ouvre la fiche ;
+        // Ctrl / ⌘ + Entrée, dans un nouvel onglet, touche Menu, son menu (`rowOpener`).
         listeners?.onKeyDown?.(event);
-        if (event.key !== 'Enter' || isDragging || event.target !== event.currentTarget) return;
+        if (isDragging || event.target !== event.currentTarget) return;
+        gestures.onKeyDown(event);
+        if (event.key !== 'Enter' || event.defaultPrevented) return;
         event.preventDefault();
         openRow(row.id);
       }}

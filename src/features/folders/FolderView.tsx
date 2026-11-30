@@ -8,7 +8,7 @@ import {
   useState,
   type CSSProperties,
 } from 'react';
-import { isMenuKey, openMenu, openMenuFrom, type MenuItem } from '@/bestiaire/contextMenu';
+import type { MenuItem } from '@/bestiaire/contextMenu';
 import { Select } from '@/bestiaire/Select';
 import { EmptyState } from '@/components/Illustration';
 import { PageIcon } from '@/components/PageIcon';
@@ -36,6 +36,7 @@ import {
 } from './model';
 import '@/features/library/library.css';
 import './folders.css';
+import { newTabEntry, openFrom, opener, openPage } from '@/app/pageOpener';
 
 /** Largeur d'une case de la grille et écart (px) : une pochette ou un livre. */
 const CELL = 150;
@@ -305,13 +306,20 @@ function FolderList({ items, now }: { items: PageSummary[]; now: number }) {
   );
 }
 
-/** Menu d'une pochette (clic droit, Maj+F10) : l'ouvrir, l'épingler dans ce dossier. */
+/** Ouvre la pochette ici, ou dans un nouvel onglet (#518). */
+const openSleeve = (page: PageSummary) => (newTab: boolean) => openPage(page.id, newTab);
+
+/**
+ * Menu d'une pochette (clic droit, appui long, Maj+F10) : l'ouvrir, ici ou dans un nouvel onglet,
+ * l'épingler dans ce dossier.
+ */
 function sleeveMenu(page: PageSummary, pinned: boolean): MenuItem[] {
   return [
     {
       label: translate('shell.folderView.open'),
-      onClick: () => useWorkspace.getState().open(page.id),
+      onClick: () => openFrom(openSleeve(page), false),
     },
+    newTabEntry(openSleeve(page)),
     {
       label: pinned ? translate('shell.folderView.unpin') : translate('shell.folderView.pin'),
       icon: <Pin size={14} />,
@@ -357,13 +365,9 @@ const Sleeve = memo(function Sleeve({
       data-index={index}
       tabIndex={tabbable ? 0 : -1}
       aria-label={`${title}, ${items}${pinned ? `, ${translate('shell.folderView.pinned')}` : ''}`}
-      onClick={() => useWorkspace.getState().open(page.id)}
-      onContextMenu={(e) => openMenu(e, sleeveMenu(page, pinned))}
-      onKeyDown={(e) => {
-        if (!isMenuKey(e)) return;
-        e.preventDefault();
-        openMenuFrom(e.currentTarget, sleeveMenu(page, pinned));
-      }}
+      // Clic : ici ; Ctrl / ⌘ + clic, clic du milieu, Ctrl / ⌘ + Entrée : dans un nouvel onglet ;
+      // clic droit, appui long, touche Menu : son menu (#518).
+      {...opener(openSleeve(page), { menu: () => sleeveMenu(page, pinned) })}
     >
       <span className="sleeve-shape" style={style} aria-hidden>
         <span className="sleeve-tab" />

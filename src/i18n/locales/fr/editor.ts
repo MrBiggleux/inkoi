@@ -682,6 +682,7 @@ export const editor = {
   pages: {
     deleted: 'Page supprimée',
     open: 'Ouvrir « {title} »',
+    openTip: 'Ouvrir « {title} » · {shortcut} : dans un nouvel onglet',
     deletedTitle: 'Cette page a été supprimée',
     /** Ligne de base citée (ADR 0021 §5) : groupe de « [[ », et ligne qui n'existe plus. */
     rows: 'Lignes',

@@ -16,6 +16,7 @@ import {
   type Tab,
   type Target,
 } from '@/features/tabs/model';
+import { useUiStore } from './ui';
 import { TABS_KEY, useWorkspace } from './workspace';
 
 /** Onglets fermés que « Rouvrir » peut ramener. */
@@ -38,12 +39,23 @@ interface TabsState {
   /** Ce que montraient les onglets fermés, le plus récent en dernier. */
   closed: Target[];
   ready: boolean;
+  /**
+   * Onglet neuf, sur l'Accueil (bouton « + », raccourci `newTab`, #518) : il n'a pas encore de
+   * page, et la première qui s'ouvre le remplit au lieu de remplacer l'onglet courant. Il
+   * disparaît dès que l'on quitte l'Accueil. Jamais enregistré.
+   */
+  fresh: boolean;
   load: () => Promise<void>;
   /**
-   * Ouvre une page dans un nouvel onglet (clic du milieu, Ctrl + clic, menu) ; avec `rowId`, une
-   * ligne de cette base (ADR 0021 §4).
+   * Ouvre une page dans un nouvel onglet, montré aussitôt (clic du milieu, Ctrl / ⌘ + clic ou
+   * Entrée, menu : `app/pageOpener.tsx`) ; avec `rowId`, une ligne de cette base (ADR 0021 §4).
+   * Une page déjà ouverte dans un onglet : cet onglet est montré, sans doublon (`navigate`).
    */
   openInNewTab: (pageId: string, rowId?: string | null) => void;
+  /** Onglet neuf sur l'Accueil (`fresh`). */
+  newTab: () => void;
+  /** Ferme l'onglet neuf : la page de l'onglet courant revient, s'il y en a une. */
+  closeFresh: () => void;
   /** Les onglets se désignent par leur clé (`tabKey`) : celle d'une page est son identifiant. */
   close: (key: string) => void;
   closeOthers: (key: string) => void;
@@ -112,6 +124,7 @@ export const useTabs = create<TabsState>((set, get) => {
     tabs: [],
     closed: [],
     ready: false,
+    fresh: false,
 
     async load() {
       if (get().ready) return;
@@ -128,6 +141,18 @@ export const useTabs = create<TabsState>((set, get) => {
       nextInNewTab = true;
       useWorkspace.getState().open(pageId, rowId);
       nextInNewTab = false;
+    },
+
+    newTab() {
+      set({ fresh: true });
+      useUiStore.getState().showHome();
+    },
+
+    closeFresh() {
+      if (!get().fresh) return;
+      set({ fresh: false });
+      const { currentId, currentRowId, open } = useWorkspace.getState();
+      if (currentId) open(currentId, currentRowId);
     },
 
     close(key) {
@@ -193,9 +218,18 @@ useWorkspace.subscribe((state, previous) => {
   const target = currentTarget(state);
   const from = currentTarget(previous);
   if (target && (!from || tabKey(target) !== tabKey(from))) {
-    next = navigate(next, from, target, nextInNewTab);
+    // L'onglet neuf est au bout de la rangée : sa page y reste.
+    next = tabs.fresh
+      ? navigate(next, null, target, true)
+      : navigate(next, from, target, nextInNewTab);
   }
   if (next !== tabs.tabs) useTabs.setState({ tabs: next });
+});
+
+// L'onglet neuf ne vit que sur l'Accueil : une page qui s'ouvre l'a rempli (ci-dessus), toute
+// autre vue le referme.
+useUiStore.subscribe((state) => {
+  if (state.view !== 'home' && useTabs.getState().fresh) useTabs.setState({ fresh: false });
 });
 
 /** Réglage `ui.tabs` : les onglets, et celui d'une ligne s'il était affiché (`readActiveRow`). */

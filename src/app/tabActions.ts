@@ -1,6 +1,6 @@
 import { focusOrigin } from '@/bestiaire/focus';
 import { useTabs } from '@/store/tabs';
-import { holdFocus } from './focus';
+import { focusSurface, holdFocus } from './focus';
 
 /**
  * Ferme un onglet sans perdre le focus (docs/UI.md §4). L'onglet de la page affichée emporte ce
@@ -11,5 +11,21 @@ import { holdFocus } from './focus';
 export function closeTab(key: string) {
   const origin = focusOrigin();
   useTabs.getState().close(key);
+  holdFocus(origin);
+}
+
+/**
+ * Onglet neuf sur l'Accueil (#518) : bouton « + », raccourci `newTab`. Le focus va à l'Accueil,
+ * dans l'onglet neuf : Tab mène à ses pages.
+ */
+export function openNewTab() {
+  useTabs.getState().newTab();
+  requestAnimationFrame(focusSurface);
+}
+
+/** Ferme l'onglet neuf : la page de l'onglet courant revient, et le focus avec elle. */
+export function closeFreshTab() {
+  const origin = focusOrigin();
+  useTabs.getState().closeFresh();
   holdFocus(origin);
 }

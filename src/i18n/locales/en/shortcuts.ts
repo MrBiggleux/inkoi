@@ -84,6 +84,8 @@ export const shortcuts: Messages['shortcuts'] = {
     prevTab: 'Previous tab',
     closeTab: 'Close tab',
     reopenTab: 'Reopen closed tab',
+    newTab: 'New tab',
+    openInNewTab: 'Open a page in a new tab',
     quickNote: 'Quick note',
     mindChild: 'Mind map: add a child',
     mindSibling: 'Mind map: add a sibling',

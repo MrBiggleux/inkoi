@@ -78,8 +78,11 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
 - ⚡ **Note rapide** : double-clic sur l'icône de la zone de notification (ou son menu, la palette, un raccourci
   global facultatif) ; petite fenêtre toujours au premier plan, Markdown léger, rangée dans « Notes rapides »
 - 🪟 **Fenêtre** rouverte à la taille et à la place où on l'a laissée (agrandie ou plein écran compris)
-- 🗂️ **Onglets** : plusieurs pages ouvertes (Ctrl + clic, clic du milieu, menu), épinglables, réordonnables,
-  gardés au redémarrage avec le défilement de chaque page ; ils sont dans la barre de titre, seule barre du haut
+- 🗂️ **Onglets** : plusieurs pages ouvertes, épinglables, réordonnables, gardés au redémarrage avec le défilement
+  de chaque page ; ils sont dans la barre de titre, seule barre du haut. Partout où une page s'ouvre (arbre, lien ou
+  mention, carte, rétrolien, palette, accueil, bibliothèque, dossier, ligne d'une base, tâche) : Ctrl + clic, clic du
+  milieu ou Ctrl + Entrée l'ouvrent dans un nouvel onglet, comme « Ouvrir dans un nouvel onglet » du clic droit (appui
+  long au doigt) ; bouton « + » (`Ctrl + T`) pour un onglet neuf sur l'accueil
 - 🗂️ **Encart de fichiers** (`/Fichiers`) : zone de dépôt toujours visible, sélection multiple, fichiers rattachés à
   ouvrir, enregistrer sous, réordonner ou retirer ; les encarts vides de Notion sont gardés à l'import
 - 🔗 **Aperçus de liens** : coller une adresse dans une ligne vide crée une carte enrichie (titre, description, image,

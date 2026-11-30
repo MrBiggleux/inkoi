@@ -83,6 +83,9 @@ export const shell = {
     closeOthers: 'Fermer les autres onglets',
     closeRight: 'Fermer les onglets à droite',
     openInNewTab: 'Ouvrir dans un nouvel onglet',
+    open: 'Ouvrir',
+    newTab: 'Nouvel onglet',
+    newTabTip: 'Nouvel onglet ({shortcut})',
     pinned: '{title} (épinglé)',
   },
   quickNote: {

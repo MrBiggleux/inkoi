@@ -1,13 +1,6 @@
 import { keepsColumns } from './columns';
 import { Plus } from 'lucide-react';
-import {
-  memo,
-  useMemo,
-  useState,
-  type CSSProperties,
-  type KeyboardEvent,
-  type ReactNode,
-} from 'react';
+import { memo, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { useT } from '@/i18n';
 import { Cell } from './Cell';
 import { CardCover } from './CardCover';
@@ -70,13 +63,6 @@ function layoutItems(
   return items;
 }
 
-const onActivate = (action: () => void) => (e: KeyboardEvent) => {
-  if (e.key === 'Enter' || e.key === ' ') {
-    e.preventDefault();
-    action();
-  }
-};
-
 /** Propriétés affichées d'une carte : visibles dans la vue et renseignées. */
 function shownProperties(db: DatabaseContent, view: View, row: Row, skip: (string | undefined)[]) {
   const title = titleProperty(db);
@@ -117,8 +103,8 @@ const GalleryCard = memo(function GalleryCard({
       className="gallery-card"
       role="button"
       tabIndex={0}
-      {...rowOpener(openRow, row.id)}
-      onKeyDown={onActivate(() => openRow(row.id))}
+      // Entrée ou Espace ouvrent la fiche, comme un clic ; avec Ctrl / ⌘, un nouvel onglet.
+      {...rowOpener(openRow, row.id, { keys: true })}
     >
       {showImage && <CardCover row={row} view={view} height={imageHeight} />}
       <div className="gallery-card-body">
@@ -252,8 +238,8 @@ const ListRow = memo(function ListRow({ row, view }: { row: Row; view: View }) {
       className="list-row"
       role="button"
       tabIndex={0}
-      {...rowOpener(openRow, row.id)}
-      onKeyDown={onActivate(() => openRow(row.id))}
+      // Entrée ou Espace ouvrent la fiche, comme un clic ; avec Ctrl / ⌘, un nouvel onglet.
+      {...rowOpener(openRow, row.id, { keys: true })}
     >
       {showImage && <CardCover row={row} view={view} className="list-thumb" />}
       <span className="list-title">
@@ -313,8 +299,8 @@ const BlogPost = memo(function BlogPost({ row, view }: { row: Row; view: View })
       className="blog-post"
       role="button"
       tabIndex={0}
-      {...rowOpener(openRow, row.id)}
-      onKeyDown={onActivate(() => openRow(row.id))}
+      // Entrée ou Espace ouvrent la fiche, comme un clic ; avec Ctrl / ⌘, un nouvel onglet.
+      {...rowOpener(openRow, row.id, { keys: true })}
     >
       {showImage && <CardCover row={row} view={view} className="blog-cover" hideEmpty />}
       <div className="blog-body">

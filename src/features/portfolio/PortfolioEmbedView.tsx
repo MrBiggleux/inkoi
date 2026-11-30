@@ -10,6 +10,7 @@ import { backend } from '@/lib/backend';
 import type { Page } from '@/lib/types';
 import { useWorkspace } from '@/store/workspace';
 import { currentPageId } from '@/features/editor/pageLinks';
+import { pageOpener } from '@/app/pageOpener';
 
 const PortfolioInline = lazy(() =>
   import('./PortfolioInline').then((m) => ({ default: m.PortfolioInline })),
@@ -100,7 +101,7 @@ export function PortfolioEmbedView({
         <button
           type="button"
           className="pf-inline-title"
-          onClick={() => open(pageId)}
+          {...(pageId ? pageOpener(pageId) : {})}
           title={t('portfolio.embed.openPage')}
         >
           {summary && <PageIcon kind="portfolio" icon={summary.icon} size={16} />}

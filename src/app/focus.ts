@@ -25,6 +25,12 @@ function surface(): HTMLElement | null {
   return scroller ?? main;
 }
 
+/** Pose le focus sur la surface de contenu (Accueil, Bibliothèque) : Tab mène à son premier élément. */
+export function focusSurface() {
+  const target = surface();
+  if (target) restFocus(target);
+}
+
 /**
  * Pose le focus sur un élément utile de la page : le texte du document ouvert, sinon la surface de
  * contenu, d'où Tab mène au premier élément de la page.

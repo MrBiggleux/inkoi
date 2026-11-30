@@ -19,6 +19,7 @@ import {
 } from './blockRefs';
 import { normalize } from './floatingMenu';
 import { currentPageId } from './pageLinks';
+import { opener } from '@/app/pageOpener';
 
 const CitedContent = lazy(() => import('./CitedContent'));
 
@@ -323,7 +324,7 @@ export function BlockRefView({
           className="block-ref-link"
           disabled={!summary}
           title={t('editor.blockRef.open')}
-          onClick={() => openBlock(pageId, blockId)}
+          {...opener((newTab) => openBlock(pageId, blockId, newTab))}
         >
           {summary && <PageIcon kind={summary.kind} icon={summary.icon} size={14} />}
           {synced ? t('editor.blockRef.syncedFrom', { title }) : title}

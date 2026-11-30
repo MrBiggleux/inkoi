@@ -26,6 +26,7 @@ import {
 import { Thumbnail } from './Thumbnail';
 import { useGridKeys } from './useGridKeys';
 import './library.css';
+import { pageOpener } from '@/app/pageOpener';
 
 /** Dimensions d'un livre (px) : largeur, hauteur de la rangée (couverture et légende), écart. */
 const BOOK_WIDTH = 132;
@@ -196,12 +197,7 @@ export default function Library() {
           </h2>
           <div className="recents">
             {recents.map((page) => (
-              <button
-                key={page.id}
-                type="button"
-                className="recent"
-                onClick={() => useWorkspace.getState().open(page.id)}
-              >
+              <button key={page.id} type="button" className="recent" {...pageOpener(page.id)}>
                 <Thumbnail id={page.id} kind={page.kind} updatedAt={page.updatedAt} />
                 <span className="book-title">{page.title || t('common.untitled')}</span>
               </button>

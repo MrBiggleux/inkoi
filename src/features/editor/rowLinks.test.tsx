@@ -103,7 +103,8 @@ describe('mention d’une ligne de base', () => {
     // Sans icône : celle de sa base, comme dans les onglets ; sans titre : « Sans titre ».
     expect(second.textContent).toBe('📚Sans titre');
     expect(base.textContent).toBe('📚Lectures');
-    expect(first.title).toBe('Ouvrir « Sido »');
+    // La bulle dit aussi le geste du nouvel onglet (#518).
+    expect(first.title).toBe('Ouvrir « Sido » · Ctrl+clic / Ctrl+Entrée : dans un nouvel onglet');
     expect(backend.rowLabels).toHaveBeenCalledTimes(1);
     const asked = vi.mocked(backend.rowLabels).mock.calls[0][0].map((row) => row.rowId);
     expect(asked.sort()).toEqual(['r1', 'r2']);

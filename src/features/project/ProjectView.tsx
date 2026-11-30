@@ -46,6 +46,7 @@ import {
   type ProjectPage,
 } from './model';
 import './project.css';
+import { pageOpener } from '@/app/pageOpener';
 
 /** Date du jour sur l'appareil, `YYYY-MM-DD`. */
 function todayKey(): string {
@@ -487,11 +488,7 @@ const PageCard = memo(function PageCard({ entry, commit }: { entry: ProjectPage;
   const { page, role, source } = entry;
   return (
     <li className="project-page">
-      <button
-        type="button"
-        className="project-page-open"
-        onClick={() => useWorkspace.getState().open(page.id)}
-      >
+      <button type="button" className="project-page-open" {...pageOpener(page.id)}>
         <PageIcon kind={page.kind} icon={page.icon} size={18} />
         <span className="project-page-text">
           <span className="project-page-title">{page.title || t('common.untitled')}</span>
@@ -554,11 +551,7 @@ function Mentions({ projectId, known }: { projectId: string; known: Set<string> 
       <ul className="project-chips">
         {list.map((p) => (
           <li key={p.id}>
-            <button
-              type="button"
-              className="chip"
-              onClick={() => useWorkspace.getState().open(p.id)}
-            >
+            <button type="button" className="chip" {...pageOpener(p.id)}>
               <PageIcon kind={p.kind} icon={p.icon} size={14} />
               {p.title || t('common.untitled')}
             </button>
@@ -613,11 +606,7 @@ function Tasks({ pageIds }: { pageIds: Set<string> }) {
               aria-label={t('project.tasks.toggle', { title: item.title })}
               onChange={() => void toggleOrReport(item)}
             />
-            <button
-              type="button"
-              className="project-task-title"
-              onClick={() => useWorkspace.getState().open(item.pageId)}
-            >
+            <button type="button" className="project-task-title" {...pageOpener(item.pageId)}>
               {item.title}
             </button>
             <span className="project-task-date">{format(item)}</span>

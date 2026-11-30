@@ -4,6 +4,7 @@ import { useBacklinkSources } from '@/features/editor/backlinks';
 import { useT } from '@/i18n';
 import { issueTarget } from '@/lib/pageLinks';
 import { useWorkspace } from '@/store/workspace';
+import { pageOpener } from '@/app/pageOpener';
 
 /**
  * Pages d'Inkoi qui citent une issue (C3.6) : documents (bloc d'issue) et roadmaps (élément
@@ -28,12 +29,7 @@ export function IssueInInkoi({ repo, number }: { repo: string; number: number })
           <span className="faint">…</span>
         ) : linked.length ? (
           linked.map((page) => (
-            <button
-              key={page.id}
-              type="button"
-              className="chip"
-              onClick={() => void useWorkspace.getState().open(page.id)}
-            >
+            <button key={page.id} type="button" className="chip" {...pageOpener(page.id)}>
               <PageIcon kind={page.kind} icon={page.icon} size={14} />
               {page.title || t('common.untitled')}
             </button>

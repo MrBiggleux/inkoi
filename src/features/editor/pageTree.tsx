@@ -18,6 +18,7 @@ import {
   type PageTreeDepth,
   type PageTreeItem,
 } from './pageTreeModel';
+import { pageOpener } from '@/app/pageOpener';
 
 /** Au-delà, les sections s'ouvrent repliées : la branche se déplie à la demande. */
 const OPEN_LIMIT = 200;
@@ -60,10 +61,13 @@ const Item = memo(function Item({ item, level, collapsed, toggle }: ItemProps) {
           className="page-tree-link"
           data-page-id={page.id}
           aria-expanded={children.length ? open : undefined}
+          // Clic : ici ; Ctrl / ⌘ + clic, clic du milieu, Ctrl / ⌘ + Entrée ou menu : dans un
+          // nouvel onglet (#518).
+          {...pageOpener(page.id)}
           // Le focus ne passe pas au bouton à la souris : l'éditeur, détruit par l'ouverture de
-          // l'autre page, ne reçoit pas d'évènement de perte de focus après coup.
+          // l'autre page, ne reçoit pas d'évènement de perte de focus après coup. (Pour le clic du
+          // milieu aussi : ni défilement automatique.)
           onMouseDown={(e) => e.preventDefault()}
-          onClick={() => useWorkspace.getState().open(page.id)}
         >
           <PageIcon kind={page.kind} icon={page.icon} size={14} />
           <span>{title}</span>

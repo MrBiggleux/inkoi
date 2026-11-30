@@ -8,6 +8,7 @@ import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
 import './panels.css';
 import { EmptyState } from '@/components/Illustration';
+import { opener, pageOpener } from '@/app/pageOpener';
 
 /**
  * Panneau Rétroliens (#82) : ce qui cite la page ouverte (lien ou mention). Devant une ligne de
@@ -56,11 +57,10 @@ export function BacklinksPanel() {
 function PageSource({ pageId }: { pageId: string }) {
   const t = useT();
   const page = useWorkspace((s) => s.pages.find((p) => p.id === pageId));
-  const open = useWorkspace((s) => s.open);
   if (!page) return null;
   return (
     <li>
-      <button type="button" className="backlinks-entry" onClick={() => void open(pageId)}>
+      <button type="button" className="backlinks-entry" {...pageOpener(pageId)}>
         <PageIcon kind={page.kind} icon={page.icon} size={15} />
         <span>{page.title || t('common.untitled')}</span>
       </button>
@@ -77,7 +77,11 @@ function RowSource({ pageId, rowId }: { pageId: string; rowId: string }) {
   if (!base || label === null) return null;
   return (
     <li>
-      <button type="button" className="backlinks-entry" onClick={() => openRow(pageId, rowId)}>
+      <button
+        type="button"
+        className="backlinks-entry"
+        {...opener((newTab) => openRow(pageId, rowId, newTab))}
+      >
         {label?.icon ? (
           <RowIcon icon={label.icon} size={15} />
         ) : (

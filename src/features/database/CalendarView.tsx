@@ -104,6 +104,7 @@ function EventChip({ row, property }: { row: Row; property: Property }) {
   const title = titleProperty(db);
   const value = String(row.cells[property.id]);
   const done = isRowDone(db, row);
+  const gestures = rowOpener(openRow, row.id);
   return (
     <button
       ref={setNodeRef}
@@ -111,11 +112,11 @@ function EventChip({ row, property }: { row: Row; property: Property }) {
       style={transform ? { transform: `translate(${transform.x}px, ${transform.y}px)` } : undefined}
       {...attributes}
       {...listeners}
-      {...rowOpener(openRow, row.id)}
+      {...gestures}
       onClick={(e) => {
+        // Le jour, dessous, ne s'ouvre pas en plus ; Ctrl/⌘ + clic : nouvel onglet (`rowOpener`).
         e.stopPropagation();
-        // Ctrl/⌘ + clic : dans un nouvel onglet, comme le clic du milieu (`rowOpener`).
-        openRow(row.id, e.ctrlKey || e.metaKey ? 'tab' : undefined);
+        gestures.onClick(e);
       }}
     >
       {value.includes('T') && <span className="event-time">{value.slice(11, 16)}</span>}

@@ -80,6 +80,9 @@ export const shell: Messages['shell'] = {
     closeOthers: 'Close other tabs',
     closeRight: 'Close tabs to the right',
     openInNewTab: 'Open in new tab',
+    open: 'Open',
+    newTab: 'New tab',
+    newTabTip: 'New tab ({shortcut})',
     pinned: '{title} (pinned)',
   },
   quickNote: {

@@ -31,6 +31,7 @@ import {
 import { JournalLockBar } from './JournalLock';
 import { INDEX_LOG } from './logs';
 import './journal.css';
+import { pageOpener } from '@/app/pageOpener';
 
 /** Pas des touches du calendrier : flèches (un jour, une semaine), Page préc./suiv. (un mois). */
 const STEPS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
@@ -223,7 +224,7 @@ export function JournalPanel() {
           <ul>
             {memories.map(({ date, years, page }) => (
               <li key={date}>
-                <button type="button" onClick={() => useWorkspace.getState().open(page.id)}>
+                <button type="button" {...pageOpener(page.id)}>
                   <span className="journal-memory-date">{shortDate(date)}</span>
                   <span className="journal-memory-title">{page.title || t('common.untitled')}</span>
                   <span className="journal-memory-ago">

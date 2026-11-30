@@ -81,6 +81,9 @@ export const shell: Messages['shell'] = {
     closeOthers: 'Zatvori ostale kartice',
     closeRight: 'Zatvori kartice desno',
     openInNewTab: 'Otvori u novoj kartici',
+    open: 'Otvori',
+    newTab: 'Nova kartica',
+    newTabTip: 'Nova kartica ({shortcut})',
     pinned: '{title} (zakačeno)',
   },
   quickNote: {

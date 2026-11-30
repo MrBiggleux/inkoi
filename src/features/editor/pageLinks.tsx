@@ -19,6 +19,8 @@ import { floatingMenu, normalize, type MenuChoice } from './floatingMenu';
 import { columnsOf } from './pageDisplay';
 import { usePagePreview } from './pagePreview';
 import { ROW_CHOICES, rowChoices } from './rowChoices';
+import { opener, pageOpener } from '@/app/pageOpener';
+import { shortcutText } from '@/lib/shortcuts';
 
 // --- Page en cours ------------------------------------------------------------------------------
 
@@ -35,6 +37,10 @@ export const currentPageId = (editor: Editor): string | null =>
   (editor.storage as unknown as Record<string, { pageId?: string | null }>).pageContext?.pageId ??
   null;
 
+/** Bulle d'un lien vers une page : où il mène, et le geste du nouvel onglet (#518). */
+const openTip = (title: string) =>
+  t('editor.pages.openTip', { title, shortcut: shortcutText('openInNewTab', t) });
+
 /** Titre affiché d'une page, avec un repli si elle n'a pas de nom. */
 const titleOf = (page: PageSummary | undefined) =>
   page ? page.title || t('editor.untitled') : t('editor.pages.deleted');
@@ -44,17 +50,15 @@ function PageChip({ pageId, block = false }: { pageId: string; block?: boolean }
   // Astuce React : le hook abonne la puce à la langue ; elle est redessinée quand elle change.
   const t = useT();
   const page = useWorkspace((s) => s.pages.find((p) => p.id === pageId));
-  const open = useWorkspace((s) => s.open);
   return (
     <span
       className={`page-chip${block ? ' block' : ''}${page ? '' : ' missing'}`}
       role="link"
       tabIndex={0}
-      title={
-        page ? t('editor.pages.open', { title: titleOf(page) }) : t('editor.pages.deletedTitle')
-      }
-      onClick={() => page && open(page.id)}
-      onKeyDown={(e) => e.key === 'Enter' && page && open(page.id)}
+      title={page ? openTip(titleOf(page)) : t('editor.pages.deletedTitle')}
+      // Clic : ici ; Ctrl / ⌘ + clic, clic du milieu, Ctrl / ⌘ + Entrée ou menu : dans un nouvel
+      // onglet (#518).
+      {...(page && pageOpener(page.id, { keys: true }))}
     >
       {page ? (
         <PageIcon kind={page.kind} icon={page.icon} size={block ? 18 : 14} />
@@ -94,17 +98,13 @@ function RowChip({
     ? label.title || t('database.untitled')
     : title || t(missing ? 'editor.pages.rowDeleted' : 'database.untitled');
   const size = block ? 18 : 14;
-  const open = () => {
-    if (!missing) openRow(pageId, rowId);
-  };
   return (
     <span
       className={`page-chip${block ? ' block' : ''}${missing ? ' missing' : ''}`}
       role="link"
       tabIndex={0}
-      title={missing ? t('editor.pages.rowDeletedTitle') : t('editor.pages.open', { title: name })}
-      onClick={open}
-      onKeyDown={(e) => e.key === 'Enter' && open()}
+      title={missing ? t('editor.pages.rowDeletedTitle') : openTip(name)}
+      {...(missing ? {} : opener((newTab) => openRow(pageId, rowId, newTab), { keys: true }))}
     >
       {missing ? (
         <ArrowUpRight size={14} />
@@ -163,18 +163,14 @@ function useSyncedTitle(
 function PageCard({ pageId }: { pageId: string }) {
   const t = useT();
   const page = useWorkspace((s) => s.pages.find((p) => p.id === pageId));
-  const open = useWorkspace((s) => s.open);
   const preview = usePagePreview(pageId, page?.updatedAt, !!page);
   return (
     <div
       className={`page-card${page ? '' : ' missing'}`}
       role="link"
       tabIndex={0}
-      title={
-        page ? t('editor.pages.open', { title: titleOf(page) }) : t('editor.pages.deletedTitle')
-      }
-      onClick={() => page && open(page.id)}
-      onKeyDown={(e) => e.key === 'Enter' && page && open(page.id)}
+      title={page ? openTip(titleOf(page)) : t('editor.pages.deletedTitle')}
+      {...(page && pageOpener(page.id, { keys: true }))}
     >
       {preview?.cover && <div className="page-card-cover" style={coverStyle(preview.cover)} />}
       <div className="page-card-body">

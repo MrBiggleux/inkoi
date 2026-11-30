@@ -630,6 +630,7 @@ export const editor: Messages['editor'] = {
   pages: {
     deleted: 'Deleted page',
     open: 'Open “{title}”',
+    openTip: 'Open “{title}” · {shortcut}: in a new tab',
     deletedTitle: 'This page has been deleted',
     rows: 'Rows',
     rowDeleted: 'Deleted row',

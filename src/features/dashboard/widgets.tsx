@@ -12,6 +12,7 @@ import { useWorkspace } from '@/store/workspace';
 import { cellDisplay, chartData, formatNumber, timelineItems, type TimelineItem } from './format';
 import type { AggregateOp, ChartKind, Widget } from './model';
 import { useHeight } from './useHeight';
+import { pageOpener } from '@/app/pageOpener';
 
 interface BodyProps {
   widget: Widget;
@@ -27,11 +28,7 @@ export function BaseLink({ widget }: { widget: Widget }) {
   const base = useWorkspace((s) => (pageId ? s.pages.find((p) => p.id === pageId) : undefined));
   if (!base) return null;
   return (
-    <button
-      type="button"
-      className="link-btn dashboard-base"
-      onClick={() => useWorkspace.getState().open(base.id)}
-    >
+    <button type="button" className="link-btn dashboard-base" {...pageOpener(base.id)}>
       {t('dashboard.openBase', { title: base.title || t('common.untitled') })}
     </button>
   );

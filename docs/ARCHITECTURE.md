@@ -570,8 +570,22 @@ data)`, une ligne JSON par ligne de la base. `pages.content` garde propriétés 
       l'adresse de la ligne affichée : `useWorkspace.load` la lit avec `ui.lastPage`, qui reste l'identifiant de
       la base. Une version d'avant lit un onglet de ligne comme celui de sa base (premier arrivé, doublons
       écartés), et le réécrit ainsi : les onglets de lignes sont alors perdus, rien d'autre.
-    - **Ouvrir depuis une vue** (`rowOpener.ts`) : un clic ouvre le volet ; Ctrl/⌘ + clic ou le clic du milieu, un
-      nouvel onglet, comme pour une page dans l'arbre.
+    - **Ouvrir depuis une vue** (`rowOpener.ts`) : un clic ouvre le volet ; Ctrl/⌘ + clic, le clic du milieu ou
+      Ctrl/⌘ + Entrée, un nouvel onglet, comme pour une page (`app/pageOpener.tsx`, ci-dessous).
+  - **Ouvrir une page dans un nouvel onglet** (#518) : `app/pageOpener.tsx` porte le geste de tout ce qui ouvre une
+    page (lien et mention d'un document, carte, rétrolien, résultat, accueil, bibliothèque, dossier, ligne d'une
+    base, tâche, fil d'Ariane, journal, étiquettes) : `opener(ouvrir)` rend les props de l'élément, `ouvrir(nouvelOnglet)`
+    fait le reste (`openPage`, `openRow`, `openSearchHit`, `openBlock`, `openAgendaItem` prennent ce booléen).
+    Clic : ici ; Ctrl/⌘ + clic, clic du milieu (appui et relâcher annulés : ni défilement automatique sous Windows, ni
+    collage de la sélection sous Linux), Ctrl/⌘ + Entrée : `useTabs.openInNewTab`, au premier plan comme depuis
+    l'arbre ; clic droit, touche Menu ou appui long au doigt (évènements tactiles, laissés libres pour dnd-kit, qui
+    occupe les pointeurs ; le `contextmenu` que Windows et Android envoient au même geste est ignoré) : « Ouvrir »,
+    « Ouvrir dans un nouvel onglet », ou `newTabEntry` dans le menu que l'élément a déjà (livre, pochette). Le focus
+    passe par `holdFocus` : il reste à l'élément s'il est encore là, sinon il va à la page ouverte. Une page déjà
+    ouverte dans un onglet y est montrée (`navigate`) ; pas de limite au nombre d'onglets. La palette garde son
+    propre clavier (`Command.runInTab`). **Onglet neuf** (`useTabs.fresh`, bouton « + » de `TabBar`, raccourci
+    `newTab`) : l'Accueil s'affiche dans un onglet sans page, au bout de la rangée ; la première page ouverte le
+    remplit (`navigate` sans onglet d'origine), et quitter l'Accueil le referme. Il n'est jamais enregistré.
     - **Panneau de droite** (`editor/activeEditor.ts`) : l'éditeur du contenu d'une ligne se déclare par
       `activateEditor`, en volet comme en pleine page. Les éditeurs ouverts forment une pile : une fiche ouverte
       par-dessus un document (vue d'une base dans la page) passe devant lui et le lui rend en se fermant. Insérer,

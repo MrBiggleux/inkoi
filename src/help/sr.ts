@@ -24,6 +24,8 @@ export const sr: HelpContent = {
       ['Meni stranice, bloka ili kartice', 'desni klik'],
       ['Preimenuj stranicu u stablu', 'dvoklik'],
       ['Uzmi stranicu u stablu prstom', 'dugi pritisak'],
+      ['Otvori stranicu u novoj kartici', 'srednji klik'],
+      ['Meni veze, kartice ili rezultata prstom', 'dugi pritisak'],
       ['Zatvori prozor, pomoć, meni ili paletu', 'Esc'],
     ],
   },
@@ -66,7 +68,7 @@ export const sr: HelpContent = {
       title: 'Stranice i fascikle',
       summary: 'Rasporedi stranice u stablu, tastaturom ili mišem, i vrati obrisanu stranicu.',
       keywords:
-        'stablo fascikla podstranica premesti prevuci preimenuj dupliraj korpa vrati obriši tastatura',
+        'stablo fascikla podstranica premesti prevuci preimenuj dupliraj korpa vrati obriši tastatura kartica nova kartica srednji klik',
       blocks: [
         {
           type: 'list',
@@ -74,7 +76,7 @@ export const sr: HelpContent = {
             '**Prevuci i otpusti**: na vrh ili dno reda da staviš stranicu pre ili posle, na sredinu da je staviš unutra. Prstom, **dugi pritisak** uzima stranicu; Esc otkazuje.',
             '**Tastaturom**: strelice prolaze kroz stablo (→ otvara, ← zatvara), Enter otvara stranicu, {key:rename} preimenuje, {key:pageMenu} otvara radnje stranice.',
             '**Premeštanje tastaturom**: {key:movePage} pomera stranicu gore ili dole među sestrinskim, {key:nestPage} je stavlja u prethodnu stranicu ili je vadi.',
-            '**Kartice** drže više stranica otvorenim: {key:openLink} ili srednji klik na stranicu u stablu, ili „Otvori u novoj kartici“ u njenom meniju. Običan klik zamenjuje trenutnu karticu (osim zakačene). Desni klik na karticu: zakači, zatvori, zatvori ostale. {key:nextTab}, {key:closeTab} i {key:reopenTab}; u traci strelice, Delete za zatvaranje i Shift + strelica za pomeranje. Kartice se vraćaju pri ponovnom pokretanju, svaka na svom mestu u stranici.',
+            '**Kartice** drže više stranica otvorenim. Svuda gde se stranica otvara (stablo, veza ili pomen u dokumentu, kartica, povratna veza, rezultat palete, početna, biblioteka, fascikla, red baze, zadatak), {key:openInNewTab} ili **srednji klik** je otvaraju u **novoj kartici**; desni klik, ili **dugi pritisak** prstom: „Otvori u novoj kartici“. Stranica već otvorena u kartici prikazuje se tamo, bez duplikata. Dugme **+** na kraju kartica ({key:newTab}) otvara novu karticu na početnoj, koju popunjava prva otvorena stranica. Običan klik zamenjuje trenutnu karticu (osim zakačene). Desni klik na karticu: zakači, zatvori, zatvori ostale. {key:nextTab}, {key:closeTab} i {key:reopenTab}; u traci strelice, Delete za zatvaranje i Shift + strelica za pomeranje. Kartice se vraćaju pri ponovnom pokretanju, svaka na svom mestu u stranici.',
             '**Premesti u…** (desni klik na izbor ili taster Meni): izabrani tekst ide na kraj postojećeg dokumenta, izabranog po prostoru i pretragom, ili u **novu stranicu**, postavljenu odmah posle otvorene stranice ako to označite. Iz izvorne stranice uklanja se tek kad je upisan na drugo mesto; ako se u međuvremenu promenio, kopira se i ostaje i na svom mestu. Isti meni nudi Iseci i Kopiraj.',
             '**Brza beleška** bez napuštanja posla: dvostruki klik na ikonu Inkoija u sistemskoj traci (ili „Brza beleška“ u njenom meniju), {key:quickNote} u Inkoiju, ili svuda globalnom prečicom (Podešavanja › Opšte, podrazumevano isključeno). Neobavezan naslov, lak Markdown, odredište po izboru („Brze beleške“ podrazumevano); {key:submit} čuva, Escape zatvara i čuva nacrt.',
             '**Ikona** stranice bira se jednim klikom: svi emodžiji po kategorijama, pretraga („raketa“, „srce“…), nedavni i boja kože; ili **Moje ikone**, tvoje slike (PNG, JPEG, SVG) umanjene i sačuvane za sve stranice. Strelice pomeraju izbor u mreži.',

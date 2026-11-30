@@ -1,6 +1,6 @@
 import { Palette, Pin } from 'lucide-react';
 import { memo } from 'react';
-import { isMenuKey, openMenu, openMenuFrom, type MenuItem } from '@/bestiaire/contextMenu';
+import type { MenuItem } from '@/bestiaire/contextMenu';
 import { PageIcon } from '@/components/PageIcon';
 import { kindInfo } from '@/components/kinds';
 import { t } from '@/i18n';
@@ -9,17 +9,22 @@ import type { PageSummary } from '@/lib/types';
 import { useFlight } from '@/store/flight';
 import { useLibrary } from '@/store/library';
 import { useUiStore } from '@/store/ui';
-import { useWorkspace } from '@/store/workspace';
 import { CoverFace } from './CoverFace';
 import type { BookCover } from './model';
+import { newTabEntry, openFrom, opener, openPage } from '@/app/pageOpener';
+
+/** Ouvre le livre ici, ou dans un nouvel onglet (#518). */
+const openBook = (page: PageSummary) => (newTab: boolean) => openPage(page.id, newTab);
 
 /**
- * Menu d'un livre (clic droit, Maj+F10) : l'ouvrir, changer sa couverture, l'épingler ou le
- * désépingler. Un dossier (#86) n'a pas de couverture : sa couleur se choisit dans sa vue.
+ * Menu d'un livre (clic droit, appui long, Maj+F10) : l'ouvrir, ici ou dans un nouvel onglet,
+ * changer sa couverture, l'épingler ou le désépingler. Un dossier (#86) n'a pas de couverture : sa
+ * couleur se choisit dans sa vue.
  */
 function bookMenu(page: PageSummary, pinned: boolean): MenuItem[] {
   return [
-    { label: t('library.open'), onClick: () => useWorkspace.getState().open(page.id) },
+    { label: t('library.open'), onClick: () => openFrom(openBook(page), false) },
+    newTabEntry(openBook(page)),
     ...(page.kind === 'folder'
       ? []
       : [
@@ -64,13 +69,9 @@ export const Book = memo(function Book({ page, cover, pinned, tabbable, index, n
       data-index={index}
       tabIndex={tabbable ? 0 : -1}
       aria-label={`${title}, ${kindInfo(page.kind).label}${pinned ? `, ${t('library.pinned')}` : ''}`}
-      onClick={() => useWorkspace.getState().open(page.id)}
-      onContextMenu={(e) => openMenu(e, bookMenu(page, pinned))}
-      onKeyDown={(e) => {
-        if (!isMenuKey(e)) return;
-        e.preventDefault();
-        openMenuFrom(e.currentTarget, bookMenu(page, pinned));
-      }}
+      // Clic : ici ; Ctrl / ⌘ + clic, clic du milieu, Ctrl / ⌘ + Entrée : dans un nouvel onglet ;
+      // clic droit, appui long, touche Menu : son menu (#518).
+      {...opener(openBook(page), { menu: () => bookMenu(page, pinned) })}
     >
       <CoverFace
         cover={cover}
@@ -110,13 +111,9 @@ export const BookRow = memo(function BookRow({
       className="book-row"
       data-index={index}
       tabIndex={tabbable ? 0 : -1}
-      onClick={() => useWorkspace.getState().open(page.id)}
-      onContextMenu={(e) => openMenu(e, bookMenu(page, pinned))}
-      onKeyDown={(e) => {
-        if (!isMenuKey(e)) return;
-        e.preventDefault();
-        openMenuFrom(e.currentTarget, bookMenu(page, pinned));
-      }}
+      // Clic : ici ; Ctrl / ⌘ + clic, clic du milieu, Ctrl / ⌘ + Entrée : dans un nouvel onglet ;
+      // clic droit, appui long, touche Menu : son menu (#518).
+      {...opener(openBook(page), { menu: () => bookMenu(page, pinned) })}
     >
       <PageIcon kind={page.kind} icon={page.icon} size={16} />
       <span className="book-row-title">{title}</span>

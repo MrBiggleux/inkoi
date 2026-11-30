@@ -2,7 +2,6 @@ import { ArrowUpRight, Check } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Popover, useAnchor } from '@/components/Popover';
 import { useT } from '@/i18n';
-import { useWorkspace } from '@/store/workspace';
 import { useDatabase } from './context';
 import type { CellValue, Property, Row } from './model';
 import { setCell } from './ops';
@@ -16,6 +15,7 @@ import {
   useRelationVersion,
 } from './relations';
 import { RowIcon } from './RowIcon';
+import { opener, openPage } from '@/app/pageOpener';
 
 const normalize = (s: string) =>
   s
@@ -48,35 +48,40 @@ export function RelationCell({
   const target = relationTarget(db, property);
   const linked = linkedRows(db, property, value);
   const self = isSelfRelation(property, pageId);
-  const open = (id: string) => {
-    if (self) openRow(id);
-    else if (property.relation?.databaseId)
-      useWorkspace.getState().open(property.relation.databaseId);
+  // Ctrl / ⌘ + clic, clic du milieu : dans un nouvel onglet (#518).
+  const open = (id: string, newTab: boolean) => {
+    if (self) openRow(id, newTab ? 'tab' : undefined);
+    else if (property.relation?.databaseId) openPage(property.relation.databaseId, newTab);
   };
   const set = (next: CellValue) => change((d) => setCell(d, row.id, property.id, next));
 
   return (
     <>
       <span className="cell-relations">
-        {linked.map((r) => (
-          <button
-            key={r.id}
-            type="button"
-            className="relation-chip"
-            title={t('database.relation.open')}
-            onClick={(e) => {
-              e.stopPropagation();
-              open(r.id);
-            }}
-          >
-            <ArrowUpRight size={11} aria-hidden />
-            <RowIcon icon={r.icon} size={12} />
-            {/* Le nom dans son élément : lui seul se coupe, avec des points de suspension. */}
-            <span className="relation-chip-label">
-              {(target && rowTitle(target, r)) || t('database.untitled')}
-            </span>
-          </button>
-        ))}
+        {linked.map((r) => {
+          const gestures = opener((newTab) => open(r.id, newTab));
+          return (
+            <button
+              key={r.id}
+              type="button"
+              className="relation-chip"
+              title={t('database.relation.open')}
+              {...gestures}
+              onClick={(e) => {
+                // La cellule ne s'ouvre pas en plus.
+                e.stopPropagation();
+                gestures.onClick(e);
+              }}
+            >
+              <ArrowUpRight size={11} aria-hidden />
+              <RowIcon icon={r.icon} size={12} />
+              {/* Le nom dans son élément : lui seul se coupe, avec des points de suspension. */}
+              <span className="relation-chip-label">
+                {(target && rowTitle(target, r)) || t('database.untitled')}
+              </span>
+            </button>
+          );
+        })}
         {!readOnly && (
           <button
             type="button"

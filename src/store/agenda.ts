@@ -33,6 +33,7 @@ import { playSound } from './sounds';
 import { toast, useToasts } from './toasts';
 import { openRow } from './rowTarget';
 import { openRowAt } from './searchTarget';
+import { useTabs } from './tabs';
 import { useWorkspace } from './workspace';
 
 const FIRED_KEY = 'reminders.fired';
@@ -258,15 +259,18 @@ function sendReminderTexts() {
 
 /**
  * Ouvre l'endroit d'une tâche : la fiche d'une ligne sur la case de son contenu (ADR 0021 §5), la
- * ligne d'une date de cellule, ou le document qui porte la date.
+ * ligne d'une date de cellule, ou le document qui porte la date. `newTab` (#518) : dans un nouvel
+ * onglet, la ligne en pleine page.
  */
 export function openAgendaItem(
   item: Pick<AgendaItem, 'pageId' | 'rowId' | 'propertyId' | 'sourceRow'>,
+  newTab = false,
 ) {
-  if (item.sourceRow !== undefined) openRowAt(item.pageId, item.sourceRow, item.rowId);
-  else if (['mention', 'bullet', 'task'].includes(item.propertyId))
-    useWorkspace.getState().open(item.pageId);
-  else openRow(item.pageId, item.rowId);
+  if (item.sourceRow !== undefined) openRowAt(item.pageId, item.sourceRow, item.rowId, newTab);
+  else if (!['mention', 'bullet', 'task'].includes(item.propertyId))
+    openRow(item.pageId, item.rowId, newTab);
+  else if (newTab) useTabs.getState().openInNewTab(item.pageId);
+  else useWorkspace.getState().open(item.pageId);
 }
 
 /** Toast d'un rappel de page : ouvre la page, ou la fiche de la ligne qui porte la tâche. */

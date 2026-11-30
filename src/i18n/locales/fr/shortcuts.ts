@@ -83,6 +83,8 @@ export const shortcuts = {
     prevTab: 'Onglet précédent',
     closeTab: 'Fermer l’onglet',
     reopenTab: 'Rouvrir l’onglet fermé',
+    newTab: 'Nouvel onglet',
+    openInNewTab: 'Ouvrir une page dans un nouvel onglet',
     quickNote: 'Note rapide',
     mindChild: 'Carte mentale : ajouter un enfant',
     mindSibling: 'Carte mentale : ajouter un frère',

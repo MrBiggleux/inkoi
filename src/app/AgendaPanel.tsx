@@ -50,6 +50,7 @@ import { useInScope, useSpaces } from '@/store/spaces';
 import type { PageSummary } from '@/lib/types';
 import { SpaceFilter, SpaceTag } from '@/features/spaces/SpaceFilter';
 import { EmptyState } from '@/components/Illustration';
+import { opener } from './pageOpener';
 
 const LIST_KEY = 'inkoi.tasks.list';
 
@@ -310,12 +311,13 @@ export function AgendaPanel() {
                   </button>
                   <button
                     className="agenda-main"
-                    onClick={() => {
-                      // La ligne d'une date de cellule, la fiche d'une ligne sur la case de son
-                      // contenu (ADR 0021 §5), ou le document qui porte la date ou la puce (#116).
-                      openAgendaItem(item);
+                    // La ligne d'une date de cellule, la fiche d'une ligne sur la case de son
+                    // contenu (ADR 0021 §5), ou le document qui porte la date ou la puce (#116) ;
+                    // Ctrl / ⌘ + clic ou clic du milieu : dans un nouvel onglet (#518).
+                    {...opener((newTab) => {
+                      openAgendaItem(item, newTab);
                       closeSidebarOnMobile();
-                    }}
+                    })}
                   >
                     <span className="agenda-title">{item.title}</span>
                     <span className="agenda-meta">

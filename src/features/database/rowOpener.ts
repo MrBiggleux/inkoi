@@ -1,26 +1,19 @@
-import type { MouseEvent } from 'react';
+import { opener, type OpenerOptions } from '@/app/pageOpener';
 
 /**
  * Props de ce qui ouvre une ligne dans une vue (carte, bouton d'une ligne du tableau) : un clic
- * l'ouvre en volet ; Ctrl/⌘ + clic ou le clic du milieu, dans un nouvel onglet, comme une page
- * dans l'arbre (ADR 0021 §4).
+ * l'ouvre en volet ; Ctrl/⌘ + clic, le clic du milieu ou Ctrl/⌘ + Entrée, dans un nouvel onglet,
+ * comme une page dans l'arbre (ADR 0021 §4) ; clic droit, appui long ou touche Menu : « Ouvrir »,
+ * « Ouvrir dans un nouvel onglet ». Le même geste que partout ailleurs (#518, `opener`).
  *
- * À poser après les props d'un glisser-déposer (`{...listeners}`) : elles ne portent ni clic ni
- * `onMouseDown`, rien n'est écrasé.
+ * À poser après les props d'un glisser-déposer (`{...listeners}`) : l'appui long passe par les
+ * évènements tactiles, `onPointerDown` reste au glisser. Un `onKeyDown` de dnd-kit (clavier) se
+ * compose à la main.
  */
-export function rowOpener(openRow: (rowId: string, how?: 'tab') => void, rowId: string) {
-  return {
-    onClick: (event: MouseEvent) =>
-      openRow(rowId, event.ctrlKey || event.metaKey ? 'tab' : undefined),
-    // Clic du milieu : pas de défilement automatique (Windows, Linux).
-    onMouseDown: (event: MouseEvent) => {
-      if (event.button === 1) event.preventDefault();
-    },
-    onAuxClick: (event: MouseEvent) => {
-      if (event.button !== 1) return;
-      event.preventDefault();
-      event.stopPropagation();
-      openRow(rowId, 'tab');
-    },
-  };
+export function rowOpener(
+  openRow: (rowId: string, how?: 'tab') => void,
+  rowId: string,
+  options?: OpenerOptions,
+) {
+  return opener((newTab) => openRow(rowId, newTab ? 'tab' : undefined), options);
 }

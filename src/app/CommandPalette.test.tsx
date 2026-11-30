@@ -7,8 +7,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Editor } from '@tiptap/core';
 import { useActiveEditor } from '@/features/editor/activeEditor';
 import { declareFindBar } from '@/features/editor/findUi';
+import type { PageSummary } from '@/lib/types';
+import { useTabs } from '@/store/tabs';
 import { useThemeStore } from '@/store/theme';
 import { useUiStore } from '@/store/ui';
+import { useWorkspace } from '@/store/workspace';
 import { CommandPalette } from './CommandPalette';
 
 // React exige ce drapeau pour `act` hors d'une bibliothèque de test.
@@ -112,5 +115,71 @@ describe('palette de commandes : recherche dans la page', () => {
     openPalette();
     type('Rechercher dans la page');
     expect(offered()).toBe(false);
+  });
+});
+
+describe('palette : une page dans un nouvel onglet (#518)', () => {
+  const page = (id: string, title: string) =>
+    ({ id, kind: 'document', title, icon: null, parentId: null, position: 0 }) as PageSummary;
+  beforeEach(() => {
+    act(() => {
+      useWorkspace.setState({
+        pages: [page('p1', 'Alpha'), page('p2', 'Bêta')],
+        currentId: 'p1',
+        currentRowId: null,
+      });
+      useTabs.setState({ tabs: [{ pageId: 'p1' }], closed: [], ready: true, fresh: false });
+    });
+  });
+  const tabs = () => useTabs.getState().tabs.map((tab) => tab.pageId);
+  const result = () =>
+    [...document.querySelectorAll<HTMLButtonElement>('.palette li button')].find((button) =>
+      button.textContent?.includes('Bêta'),
+    )!;
+
+  it('Ctrl / ⌘ + Entrée : un nouvel onglet ; Entrée seule remplace l’onglet courant', () => {
+    openPalette();
+    type('Bêta');
+    act(
+      () =>
+        void field()!.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }),
+        ),
+    );
+    expect(tabs()).toEqual(['p1', 'p2']);
+    expect(useWorkspace.getState().currentId).toBe('p2');
+    act(() => useWorkspace.getState().open('p1'));
+    act(() => useTabs.getState().close('p2'));
+    openPalette();
+    type('Bêta');
+    press('Enter');
+    expect(tabs()).toEqual(['p2']);
+  });
+
+  it('clic du milieu ou ⌘ + clic sur un résultat : un nouvel onglet', () => {
+    openPalette();
+    type('Bêta');
+    const down = new MouseEvent('mousedown', { button: 1, bubbles: true, cancelable: true });
+    act(() => void result().dispatchEvent(down));
+    expect(down.defaultPrevented).toBe(true);
+    act(
+      () =>
+        void result().dispatchEvent(
+          new MouseEvent('auxclick', { button: 1, bubbles: true, cancelable: true }),
+        ),
+    );
+    expect(tabs()).toEqual(['p1', 'p2']);
+    expect(useUiStore.getState().paletteOpen).toBe(false);
+    act(() => useWorkspace.getState().open('p1'));
+    act(() => useTabs.getState().close('p2'));
+    openPalette();
+    type('Bêta');
+    act(
+      () =>
+        void result().dispatchEvent(
+          new MouseEvent('click', { metaKey: true, bubbles: true, cancelable: true }),
+        ),
+    );
+    expect(tabs()).toEqual(['p1', 'p2']);
   });
 });

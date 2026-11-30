@@ -14,6 +14,7 @@ import { useWorkspace } from '@/store/workspace';
 import { cleanTag, pagesWithTags, tagColor, tagCounts, tagKey, type TagCount } from './model';
 import { useTagUi } from './store';
 import './tags.css';
+import { pageOpener } from '@/app/pageOpener';
 
 /**
  * Panneau Étiquettes : les étiquettes de l'espace affiché avec leur nombre de pages. En choisir
@@ -138,11 +139,7 @@ export function TagsPanel() {
             <ul className="tags-page-list">
               {tagged.map((page) => (
                 <li key={page.id}>
-                  <button
-                    type="button"
-                    className="tags-page"
-                    onClick={() => useWorkspace.getState().open(page.id)}
-                  >
+                  <button type="button" className="tags-page" {...pageOpener(page.id)}>
                     <PageIcon kind={page.kind} icon={page.icon} size={15} />
                     <span className="tags-page-title">{page.title || t('common.untitled')}</span>
                   </button>

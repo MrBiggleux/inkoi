@@ -17,6 +17,7 @@ import {
   type LogInfo,
 } from './logs';
 import './journal.css';
+import { pageOpener } from '@/app/pageOpener';
 
 /**
  * Navigation du bullet journal (#114), sous le titre d'un log : l'index, le registre futur de
@@ -94,7 +95,7 @@ function LogLinks({ pageId, info }: { pageId: string; info: LogInfo }) {
                     ? previous.page.title || t('common.untitled')
                     : t(`journal.bujo.previous.${info.kind}`)
                 }
-                onClick={() => previous && useWorkspace.getState().open(previous.page.id)}
+                {...(previous ? pageOpener(previous.page.id) : {})}
               >
                 <ChevronLeft size={16} aria-hidden />
               </button>
@@ -108,7 +109,7 @@ function LogLinks({ pageId, info }: { pageId: string; info: LogInfo }) {
                     ? next.page.title || t('common.untitled')
                     : t(`journal.bujo.next.${info.kind}`)
                 }
-                onClick={() => next && useWorkspace.getState().open(next.page.id)}
+                {...(next ? pageOpener(next.page.id) : {})}
               >
                 <ChevronRight size={16} aria-hidden />
               </button>
@@ -145,7 +146,6 @@ function BujoIndex({ indexId, logs }: { indexId: string; logs: ReturnType<typeof
       .filter((page) => page.parentId === indexId && !ids.has(page.id))
       .sort((a, b) => a.position - b.position);
   }, [pages, logs, indexId]);
-  const open = (id: string) => useWorkspace.getState().open(id);
   const dayLabel = (period: string) =>
     dayDate(period).toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
   const today = dayKey(new Date());
@@ -171,7 +171,7 @@ function BujoIndex({ indexId, logs }: { indexId: string; logs: ReturnType<typeof
           <ul>
             {year.future && (
               <li>
-                <button type="button" className="bujo-link" onClick={() => open(year.future!.id)}>
+                <button type="button" className="bujo-link" {...pageOpener(year.future.id)}>
                   {t('journal.bujo.futureTitle', { year: year.year })}
                 </button>
               </li>
@@ -194,7 +194,7 @@ function BujoIndex({ indexId, logs }: { indexId: string; logs: ReturnType<typeof
                         className="bujo-day"
                         aria-label={dayLabel(d.period)}
                         title={dayLabel(d.period)}
-                        onClick={() => open(d.page.id)}
+                        {...pageOpener(d.page.id)}
                       >
                         {Number(d.period.slice(8))}
                       </button>
@@ -212,7 +212,7 @@ function BujoIndex({ indexId, logs }: { indexId: string; logs: ReturnType<typeof
           <ul>
             {collections.map((page) => (
               <li key={page.id}>
-                <button type="button" className="bujo-link" onClick={() => open(page.id)}>
+                <button type="button" className="bujo-link" {...pageOpener(page.id)}>
                   {page.icon && <span aria-hidden>{page.icon} </span>}
                   {page.title || t('common.untitled')}
                 </button>

@@ -12,8 +12,12 @@ vi.mock('@/lib/backend', async (importOriginal) => ({
   },
 }));
 
+// jsdom n'a pas `matchMedia`, que lisent l'Accueil et la Bibliothèque (écran étroit).
+window.matchMedia ??= (() => ({ matches: false })) as unknown as typeof window.matchMedia;
+
 const { useWorkspace } = await import('./workspace');
 const { useTabs, currentTabKey, pageViewStates } = await import('./tabs');
+const { useUiStore } = await import('./ui');
 
 const summary = (id: string): PageSummary =>
   ({ id, kind: 'document', title: id, icon: null, parentId: null, position: 0 }) as PageSummary;
@@ -23,7 +27,8 @@ const shown = () => currentTabKey();
 
 beforeEach(() => {
   settings.clear();
-  useTabs.setState({ tabs: [], closed: [], ready: false });
+  useTabs.setState({ tabs: [], closed: [], ready: false, fresh: false });
+  useUiStore.setState({ view: 'page' });
   useWorkspace.setState({
     pages: ['a', 'b', 'c'].map(summary),
     currentId: 'b',
@@ -187,7 +192,8 @@ describe('onglet d’une ligne de base (ADR 0021 §4)', () => {
 
     // Nouveau lancement : la dernière page est la base ; la ligne se lit dans les onglets.
     settings.set('ui.lastPage', 'b');
-    useTabs.setState({ tabs: [], closed: [], ready: false });
+    useTabs.setState({ tabs: [], closed: [], ready: false, fresh: false });
+    useUiStore.setState({ view: 'page' });
     const { readActiveRow } = await import('@/features/tabs/model');
     useWorkspace.setState({
       currentId: 'b',
@@ -216,5 +222,55 @@ describe('onglet d’une ligne de base (ADR 0021 §4)', () => {
     expect(settings.get('ui.tabs')).toEqual({
       tabs: [{ pageId: 'b' }, { pageId: 'b', rowId: 'r' }],
     });
+  });
+});
+
+describe('onglet neuf sur l’Accueil (« + », #518)', () => {
+  it('montre l’Accueil ; la page ouverte ensuite prend un onglet de plus, au bout', async () => {
+    await useTabs.getState().load();
+    useTabs.getState().openInNewTab('a');
+    useWorkspace.getState().open('b');
+    expect(ids()).toEqual(['b', 'a']);
+    useTabs.getState().newTab();
+    expect(useUiStore.getState().view).toBe('home');
+    expect(useTabs.getState().fresh).toBe(true);
+    // Un clic simple depuis l'Accueil : l'onglet neuf, et non celui de la page d'avant.
+    useWorkspace.getState().open('c');
+    expect(ids()).toEqual(['b', 'a', 'c']);
+    expect(shown()).toBe('c');
+    expect(useTabs.getState().fresh).toBe(false);
+    // Rempli, il redevient un onglet comme les autres : la page suivante le remplace.
+    useWorkspace.getState().open('a');
+    useWorkspace.getState().open('b');
+    expect(ids()).toEqual(['b', 'a', 'c']);
+  });
+
+  it('une page déjà ouverte dans un onglet : il est montré, l’onglet neuf disparaît', async () => {
+    await useTabs.getState().load();
+    useTabs.getState().openInNewTab('a');
+    useTabs.getState().newTab();
+    useWorkspace.getState().open('b');
+    expect(ids()).toEqual(['b', 'a']);
+    expect(shown()).toBe('b');
+    expect(useTabs.getState().fresh).toBe(false);
+  });
+
+  it('quitter l’Accueil le referme : la page suivante remplace l’onglet courant, comme avant', async () => {
+    await useTabs.getState().load();
+    useTabs.getState().newTab();
+    useUiStore.getState().showLibrary();
+    expect(useTabs.getState().fresh).toBe(false);
+    useWorkspace.getState().open('c');
+    expect(ids()).toEqual(['c']);
+  });
+
+  it('le fermer ramène la page de l’onglet courant', async () => {
+    await useTabs.getState().load();
+    useTabs.getState().newTab();
+    useTabs.getState().closeFresh();
+    expect(useTabs.getState().fresh).toBe(false);
+    expect(useUiStore.getState().view).toBe('page');
+    expect(shown()).toBe('b');
+    expect(ids()).toEqual(['b']);
   });
 });

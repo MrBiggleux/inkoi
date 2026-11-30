@@ -24,6 +24,8 @@ export const en: HelpContent = {
       ['Menu of a page, a block or a card', 'right-click'],
       ['Rename a page in the tree', 'double-click'],
       ['Pick up a page in the tree with a finger', 'long press'],
+      ['Open a page in a new tab', 'middle-click'],
+      ['Menu of a link, a card or a result with a finger', 'long press'],
       ['Close a window, the help, a menu or the palette', 'Esc'],
     ],
   },
@@ -66,7 +68,8 @@ export const en: HelpContent = {
       title: 'Pages and folders',
       summary:
         'Organize your pages in the tree, with the keyboard or the mouse, and get a deleted page back.',
-      keywords: 'tree folder subpage move drag rename duplicate trash restore delete keyboard',
+      keywords:
+        'tree folder subpage move drag rename duplicate trash restore delete keyboard tab new tab middle click',
       blocks: [
         {
           type: 'list',
@@ -74,7 +77,7 @@ export const en: HelpContent = {
             '**Drag and drop**: onto the top or bottom of a row to place the page before or after, onto the middle to put it inside. With a finger, a **long press** picks the page up; Esc cancels.',
             '**With the keyboard**: arrows browse the tree (→ expands, ← collapses), Enter opens, {key:rename} renames, {key:pageMenu} opens the page actions.',
             '**Move with the keyboard**: {key:movePage} moves the page up or down among its siblings, {key:nestPage} puts it inside the previous page or takes it out.',
-            '**Tabs** keep several pages open: {key:openLink} or middle-click a page in the tree, or “Open in new tab” in its menu. A plain click replaces the current tab (unless pinned). Right-click a tab to pin it, close it or close the others. {key:nextTab}, {key:closeTab} and {key:reopenTab}; in the bar, arrows, Delete to close and Shift + arrow to move. Tabs come back at restart, each at its place in the page.',
+            '**Tabs** keep several pages open. Wherever a page opens (tree, link or mention in a document, card, backlink, palette result, home, library, folder, database row, task), {key:openInNewTab} or a **middle-click** opens it in a **new tab**; right-click, or **long press** with a finger: “Open in new tab”. A page already open in a tab is shown there, never twice. The **+** button at the end of the tabs ({key:newTab}) opens a fresh tab on the home screen, filled by the first page you open. A plain click replaces the current tab (unless pinned). Right-click a tab to pin it, close it or close the others. {key:nextTab}, {key:closeTab} and {key:reopenTab}; in the bar, arrows, Delete to close and Shift + arrow to move. Tabs come back at restart, each at its place in the page.',
             '**Move to…** (right-click a selection, or the Menu key): the selected text goes to the end of an existing document, chosen by space and by search, or into a **new page**, placed right after the open page if you tick it. It is removed from the original page only once written elsewhere; if it changed in the meantime, it is copied and also stays where it was. The same menu offers Cut and Copy.',
             'A **quick note** without leaving what you are doing: double-click Inkoi’s icon in the notification area (or “Quick note” in its menu), {key:quickNote} in Inkoi, or anywhere with the global shortcut (Settings › General, off by default). Optional title, light Markdown, destination of your choice (“Quick notes” by default); {key:submit} saves, Escape closes and keeps the draft.',
             'A page’s **icon** is one click away: every emoji by category, a search (“rocket”, “heart”…), recent ones and the skin tone; or **My icons**, your own images (PNG, JPEG, SVG) resized and kept for all your pages. Arrow keys move through the grid.',

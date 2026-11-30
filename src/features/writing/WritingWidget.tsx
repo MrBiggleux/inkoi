@@ -7,6 +7,7 @@ import { backend } from '@/lib/backend';
 import { GoalProgress, WritingChart } from './WritingChart';
 import { useWritingStats } from './useWritingStats';
 import './writing.css';
+import { pageOpener } from '@/app/pageOpener';
 
 /**
  * Widget « Écriture du jour » (L1.8) : mots écrits aujourd'hui dans tout l'espace, série de
@@ -51,7 +52,7 @@ function BookGoal({ book }: { book: PageSummary }) {
   const title = book.title || t('common.untitled');
   return (
     <li>
-      <button type="button" onClick={() => useWorkspace.getState().open(book.id)}>
+      <button type="button" {...pageOpener(book.id)}>
         <span>
           {title} ·{' '}
           {t('writing.todayOfGoal', {

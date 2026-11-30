@@ -1,7 +1,6 @@
 import { ChevronRight } from 'lucide-react';
 import { Fragment, useRef, type CSSProperties, type ReactNode, type Ref } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import { holdFocus } from '@/app/focus';
 import { oneLine } from '@/app/pageTitle';
 import { PageIcon } from '@/components/PageIcon';
 import { Popover, useAnchor } from '@/components/Popover';
@@ -9,6 +8,7 @@ import { IconPicker } from '@/features/icons/IconPicker';
 import { useT } from '@/i18n';
 import type { PageSummary } from '@/lib/types';
 import { ancestorsOf, useWorkspace } from '@/store/workspace';
+import { pageOpener } from '@/app/pageOpener';
 
 /*
  * Pièces de l'en-tête d'une page, partagées avec la fiche d'une ligne de base (ADR 0021 §3) : le
@@ -45,11 +45,9 @@ export function PageBreadcrumb({ pageId, self = false }: { pageId: string; self?
           <button
             type="button"
             className="crumb"
-            onClick={() => {
-              useWorkspace.getState().open(crumb.id);
-              // Le maillon disparaît avec l'en-tête qu'il quitte : le focus va à la page ouverte.
-              holdFocus(null);
-            }}
+            // Le maillon disparaît avec l'en-tête qu'il quitte : le focus va à la page ouverte
+            // (`openFrom`). Ctrl / ⌘ + clic, clic du milieu : dans un nouvel onglet (#518).
+            {...pageOpener(crumb.id)}
           >
             <PageIcon kind={crumb.kind} icon={crumb.icon} size={14} />
             <span>{crumb.title || t('common.untitled')}</span>

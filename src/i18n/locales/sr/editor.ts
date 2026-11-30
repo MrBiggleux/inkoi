@@ -646,6 +646,7 @@ export const editor: Messages['editor'] = {
   pages: {
     deleted: 'Obrisana stranica',
     open: 'Otvori „{title}“',
+    openTip: 'Otvori „{title}“ · {shortcut}: u novoj kartici',
     deletedTitle: 'Ova stranica je obrisana',
     rows: 'Redovi',
     rowDeleted: 'Obrisan red',

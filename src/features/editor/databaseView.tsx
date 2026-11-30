@@ -11,6 +11,7 @@ import type { Page } from '@/lib/types';
 import { useWorkspace } from '@/store/workspace';
 import { currentPageId } from './pageLinks';
 import { useT } from '@/i18n';
+import { pageOpener } from '@/app/pageOpener';
 
 const DatabaseView = lazy(() =>
   import('@/features/database/DatabaseView').then((m) => ({ default: m.DatabaseView })),
@@ -74,7 +75,6 @@ export function DatabaseInlineView({
   const prefer = (node.attrs.prefer as ViewType | null) ?? null;
   const summary = useWorkspace((s) => s.pages.find((p) => p.id === pageId));
   const revision = useWorkspace((s) => (pageId ? (s.revisions[pageId] ?? 0) : 0));
-  const open = useWorkspace((s) => s.open);
   /*
    * La base lue, avec sa révision au moment de la lecture : c'est elle qui remonte la vue quand
    * la base change ailleurs (case cochée dans le panneau Tâches, synchronisation). La révision
@@ -136,7 +136,7 @@ export function DatabaseInlineView({
         <button
           type="button"
           className="db-inline-title"
-          onClick={() => open(pageId)}
+          {...(pageId ? pageOpener(pageId) : {})}
           title={t('editor.database.open')}
         >
           {summary ? <PageIcon kind="database" icon={summary.icon} size={16} /> : null}

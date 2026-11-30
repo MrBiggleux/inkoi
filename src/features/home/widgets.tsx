@@ -20,6 +20,7 @@ import { useLibrary } from '@/store/library';
 import { useWorkspace } from '@/store/workspace';
 import { dayDate, journalEntries, onThisDay } from '@/features/journal/model';
 import { assignedForHome, dailyPage, dayKey, quoteIndex, todayTasks } from './model';
+import { pageOpener } from '@/app/pageOpener';
 
 /** Nombre de citations (`home.quotes.q1` à `q9`). */
 const QUOTES = 9;
@@ -120,14 +121,13 @@ export function OnThisDayWidget() {
       month: 'long',
       year: 'numeric',
     });
-  const open = (id: string) => useWorkspace.getState().open(id);
   return (
     <div className="on-this-day">
       <button
         type="button"
         className="on-this-day-main"
         aria-label={t('home.onThisDay.open', { date: label(first.date) })}
-        onClick={() => open(first.page.id)}
+        {...pageOpener(first.page.id)}
       >
         <span className="on-this-day-ago">
           {t('journal.yearsAgo', { count: first.years })} · {label(first.date)}
@@ -143,7 +143,7 @@ export function OnThisDayWidget() {
         <ul className="on-this-day-more">
           {memories.slice(1).map((m) => (
             <li key={m.date}>
-              <button type="button" className="btn small ghost" onClick={() => open(m.page.id)}>
+              <button type="button" className="btn small ghost" {...pageOpener(m.page.id)}>
                 {t('journal.yearsAgo', { count: m.years })}
               </button>
             </li>
@@ -215,11 +215,9 @@ export function TasksWidget() {
                 <button
                   type="button"
                   className="home-task-title"
-                  onClick={() =>
-                    item.jira
-                      ? void openExternal(item.jira.url)
-                      : useWorkspace.getState().open(item.pageId)
-                  }
+                  {...(item.jira
+                    ? { onClick: () => void openExternal(item.jira!.url) }
+                    : pageOpener(item.pageId))}
                 >
                   {item.title}
                 </button>
@@ -272,7 +270,7 @@ export function RecentsWidget() {
                 '--h': HEIGHTS[i % HEIGHTS.length],
               } as CSSProperties
             }
-            onClick={() => useWorkspace.getState().open(page.id)}
+            {...pageOpener(page.id)}
           >
             <span className="spine-icon" aria-hidden>
               <PageIcon kind={page.kind} icon={page.icon} size={14} />
@@ -296,7 +294,7 @@ export function PinnedWidget() {
     <ul className="home-pinned">
       {pinned.map((page) => (
         <li key={page.id}>
-          <button type="button" onClick={() => useWorkspace.getState().open(page.id)}>
+          <button type="button" {...pageOpener(page.id)}>
             <PageIcon kind={page.kind} icon={page.icon} size={16} />
             <span>{page.title || t('common.untitled')}</span>
             <Pin size={12} className="faint" aria-hidden />

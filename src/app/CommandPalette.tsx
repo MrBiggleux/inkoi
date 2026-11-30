@@ -71,6 +71,8 @@ import { spaceName, useHasSpaces, useSpaces } from '@/store/spaces';
 import type { PageSummary } from '@/lib/types';
 import { focusOrigin } from '@/bestiaire/focus';
 import { holdFocus, returnFocus } from './focus';
+import { wantsNewTab } from './pageOpener';
+import { useTabs } from '@/store/tabs';
 
 interface Command {
   id: string;
@@ -84,6 +86,11 @@ interface Command {
   /** Page d'un autre espace que celui affiché (E1.4) : après celles de l'espace. */
   elsewhere?: boolean;
   run: () => void;
+  /**
+   * Même chose dans un nouvel onglet (#518), pour une page ou un passage trouvé : Ctrl / ⌘ +
+   * Entrée, Ctrl / ⌘ + clic ou clic du milieu.
+   */
+  runInTab?: () => void;
 }
 
 /** Extrait d'un résultat : les passages trouvés en `<mark>`, sans HTML venu du contenu. */
@@ -242,6 +249,7 @@ function PaletteContent() {
           icon: <PageIcon kind={p.kind} icon={p.icon} size={16} />,
           elsewhere,
           run: () => open(p.id),
+          runInTab: () => useTabs.getState().openInNewTab(p.id),
         };
       }),
       ...KINDS.map((kind) => ({
@@ -689,6 +697,7 @@ function PaletteContent() {
             snippet: hit.snippet,
             elsewhere,
             run: () => openSearchHit(hit),
+            runInTab: () => openSearchHit(hit, true),
           },
         ];
       });
@@ -737,12 +746,13 @@ function PaletteContent() {
     holdFocus(origin, box.current);
   };
 
-  const execute = (command: Command | undefined) => {
+  const execute = (command: Command | undefined, newTab = false) => {
     if (!command) return;
     close();
     // Un passage trouvé n'est pas une commande à proposer de nouveau.
     if (!command.snippet) useRecentCommands.getState().use(command.id);
-    command.run();
+    // Une commande qui n'ouvre pas de page n'a pas d'onglet : elle s'exécute comme d'habitude.
+    (newTab && command.runInTab ? command.runInTab : command.run)();
     // Tout de suite, sans attendre la fin de l'animation de sortie : une fenêtre ouverte par la
     // commande retient alors le bon élément à qui rendre le focus, et non le champ de recherche
     // sur le point de disparaître. Une commande qui pose le focus elle-même (panneau, fenêtre,
@@ -787,7 +797,7 @@ function PaletteContent() {
               else if (e.key === 'ArrowDown')
                 setSelected((i) => Math.min(i + 1, results.length - 1));
               else if (e.key === 'ArrowUp') setSelected((i) => Math.max(i - 1, 0));
-              else if (e.key === 'Enter') execute(results[selected]);
+              else if (e.key === 'Enter') execute(results[selected], e.ctrlKey || e.metaKey);
               else return;
               e.preventDefault();
             }}
@@ -801,7 +811,15 @@ function PaletteContent() {
               <button
                 className={`${index === selected ? 'selected' : ''}${command.snippet ? ' palette-hit' : ''}`}
                 onMouseEnter={() => setSelected(index)}
-                onClick={() => execute(command)}
+                onClick={(e) => execute(command, wantsNewTab(e))}
+                // Clic du milieu : nouvel onglet, sans défilement automatique ni collage.
+                onMouseDown={(e) => e.button === 1 && e.preventDefault()}
+                onMouseUp={(e) => e.button === 1 && e.preventDefault()}
+                onAuxClick={(e) => {
+                  if (e.button !== 1) return;
+                  e.preventDefault();
+                  execute(command, true);
+                }}
               >
                 <span className="palette-icon">{command.icon}</span>
                 {command.snippet ? (

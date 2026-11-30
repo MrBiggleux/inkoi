@@ -9,6 +9,7 @@ import { useWorkspace } from '@/store/workspace';
 import { neighbours } from './reader';
 import { useBookOutline } from './useBookOutline';
 import './reader.css';
+import { pageOpener } from '@/app/pageOpener';
 
 /**
  * Navigateur d'une partie du livre (demande de l'auteur) : en haut de la page, le livre, la
@@ -79,11 +80,7 @@ function TopNav({
 
   return (
     <nav className="book-nav" aria-label={t('pages.book.nav.label')}>
-      <button
-        type="button"
-        className="book-nav-book"
-        onClick={() => useWorkspace.getState().open(bookId)}
-      >
+      <button type="button" className="book-nav-book" {...pageOpener(bookId)}>
         <span aria-hidden>📕</span>
         <span className="book-nav-title">{bookTitle || untitled}</span>
       </button>
@@ -100,7 +97,7 @@ function TopNav({
         disabled={!previous}
         aria-label={t('pages.book.nav.previous', { title: previous?.title || untitled })}
         data-tip={`${t('pages.book.nav.previous', { title: previous?.title || untitled })} (${shortcutText('bookPrevPart', t)})`}
-        onClick={() => open(previous)}
+        {...(previous ? pageOpener(previous.id) : {})}
       >
         <ChevronLeft size={15} aria-hidden />
       </button>
@@ -110,7 +107,7 @@ function TopNav({
         disabled={!next}
         aria-label={t('pages.book.nav.next', { title: next?.title || untitled })}
         data-tip={`${t('pages.book.nav.next', { title: next?.title || untitled })} (${shortcutText('bookNextPart', t)})`}
-        onClick={() => open(next)}
+        {...(next ? pageOpener(next.id) : {})}
       >
         <ChevronRight size={15} aria-hidden />
       </button>
@@ -132,7 +129,7 @@ function BottomNav({ previous, next }: { previous: BookPart | null; next: BookPa
   return (
     <nav className="book-nav-bottom" aria-label={t('pages.book.nav.label')}>
       {previous ? (
-        <button type="button" className="book-nav-card" onClick={() => open(previous)}>
+        <button type="button" className="book-nav-card" {...pageOpener(previous.id)}>
           <span className="book-nav-card-label">
             <ChevronLeft size={14} aria-hidden /> {t('pages.book.nav.previousLabel')}
           </span>
@@ -142,7 +139,7 @@ function BottomNav({ previous, next }: { previous: BookPart | null; next: BookPa
         <span />
       )}
       {next && (
-        <button type="button" className="book-nav-card next" onClick={() => open(next)}>
+        <button type="button" className="book-nav-card next" {...pageOpener(next.id)}>
           <span className="book-nav-card-label">
             {t('pages.book.nav.nextLabel')} <ChevronRight size={14} aria-hidden />
           </span>

@@ -171,6 +171,12 @@ Relevés par la chasse aux défauts du 27 novembre 2026 ; à vérifier sur tout 
 - **Une carte cliquable s'ouvre où que l'on clique.** Un `<button disabled>` avale le clic sans le transmettre à son
   parent : dans une carte, un contenu en lecture seule laisse passer le pointeur (`pointer-events: none`).
 - **Une carte s'ouvre aussi au clavier** (Entrée), même quand elle se déplace (Espace saisit et dépose).
+- **Ce qui ouvre une page l'ouvre aussi dans un nouvel onglet, du même geste partout** (#518) : clic ici,
+  Ctrl / ⌘ + clic, clic du milieu ou Ctrl / ⌘ + Entrée dans un nouvel onglet, montré aussitôt ; clic droit, appui long
+  au doigt ou touche Menu, un menu « Ouvrir », « Ouvrir dans un nouvel onglet » (ou l'entrée ajoutée au menu que
+  l'élément a déjà). Un écran ne refait pas ces tests : il pose `pageOpener(id)` ou `opener(ouvrir)`
+  (`app/pageOpener.tsx`), qui gardent aussi le focus et empêchent le clic du milieu de coller ou de lancer le
+  défilement automatique. Une page déjà ouverte dans un onglet y est montrée, sans doublon.
 - **Un texte trop long se termine par des points de suspension** (`text-overflow: ellipsis`), jamais par une coupe
   nette.
 - **Une barre de défilement reste atteignable.** Un contenu qui défile en largeur dans une page qui défile en

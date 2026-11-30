@@ -189,6 +189,13 @@ const DEFS = {
   },
   closeTab: { combo: { mod: true, key: 'W' }, mac: { mod: true, alt: true, key: 'W' } },
   reopenTab: { combo: { mod: true, shift: true, key: 'T' } },
+  /** Onglet neuf sur l'Accueil (#518), comme dans un navigateur ; aussi le bouton « + ». */
+  newTab: { combo: { mod: true, key: 'T' } },
+  /**
+   * Ouvrir une page dans un nouvel onglet (#518), partout où une page s'ouvre : Ctrl / ⌘ + clic,
+   * ou Ctrl / ⌘ + Entrée sur l'élément qui a le focus (aussi le clic du milieu, dit par l'aide).
+   */
+  openInNewTab: { combo: { mod: true, key: 'Click' }, also: { mod: true, key: 'Enter' } },
   /** Cartes mentales (#120) : tout au clavier, comme dans un plan (`mindmap.ts`). */
   mindChild: { combo: { key: 'Tab' } },
   mindSibling: { combo: { key: 'Enter' } },
@@ -316,7 +323,10 @@ export const SHORTCUT_GROUPS: {
     names: ['boardSelect', 'boardPen', 'boardHighlighter', 'boardEraser', 'boardLasso'],
   },
   { id: 'tree', names: ['rename', 'pageMenu', 'movePage', 'nestPage'] },
-  { id: 'tabs', names: ['nextTab', 'prevTab', 'closeTab', 'reopenTab'] },
+  {
+    id: 'tabs',
+    names: ['newTab', 'openInNewTab', 'nextTab', 'prevTab', 'closeTab', 'reopenTab'],
+  },
 ];
 
 /**
