@@ -60,6 +60,12 @@ pub enum IssueCode {
     /// Réimport : pièce jointe que la page mise à jour ne cite plus ; le fichier reste, avec la
     /// version d'avant l'import.
     AttachmentDropped,
+    /// Export : ligne d'une base déjà importée (ajoutée ou remplie depuis) ; la base n'est pas
+    /// réécrite, son contenu est gardé dans une page sous elle (lot R1.5).
+    RowAsPage,
+    /// Export : deux lignes de même titre que rien ne départage ; leurs contenus sont attribués
+    /// dans l'ordre des fichiers (lot R1.5).
+    RowAmbiguous,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

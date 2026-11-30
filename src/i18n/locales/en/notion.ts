@@ -84,5 +84,9 @@ export const notion: Messages['notion'] = {
     missingInSource: 'Sub-page no longer in the source: kept in Inkoi',
     attachmentDropped:
       'Attachment the page no longer cites: the file stays, with the earlier version',
+    rowAsPage:
+      'Row of an already imported database, added or filled in since: its content is kept in a page under the database',
+    rowAmbiguous:
+      'Rows with the same title and nothing to tell them apart: their contents were assigned in file order',
   },
 };

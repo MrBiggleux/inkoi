@@ -34,7 +34,9 @@ export type ImportIssueCode =
   | 'viewPartial'
   | 'keptModified'
   | 'missingInSource'
-  | 'attachmentDropped';
+  | 'attachmentDropped'
+  | 'rowAsPage'
+  | 'rowAmbiguous';
 
 export interface ImportIssue {
   /** Titre de la page concernée. */
@@ -269,6 +271,10 @@ interface Node {
    * identifiant, son icône et son corps ; il n'est pas une page à part.
    */
   inRow?: boolean;
+  /** Titre tel qu'écrit, emoji de tête compris : relie d'abord le fichier d'une ligne. */
+  fullTitle?: string;
+  /** Propriétés en tête du fichier d'une ligne (`Note: 2`) : départagent deux lignes de même titre. */
+  properties?: [string, string][];
 }
 
 /* Blocs (mêmes formes que `notion/blocks.rs`). */
@@ -569,20 +575,26 @@ export function readNotionExport(
 
   // Bases.
   const headers = new Map<number, string[]>();
+  const tables = new Map<number, string[][]>();
   nodes.forEach((node, index) => {
     if (node.kind !== 'database') return;
     const rows = parseCsv(strFromU8(files.get(node.path)!));
     headers.set(index, rows[0] ?? []);
+    tables.set(index, rows.slice(1));
     if (existing.has(node.id)) return;
     node.content = databaseFromCsv(rows);
     report.rows += Math.max(0, rows.length - 1);
   });
 
-  // Fichiers des lignes d'une base déjà importée : la base reste telle qu'elle est, ses lignes
-  // avec elle, et leur corps n'en sort pas en page à part (lot R1.5, comme le cœur).
+  // Fichiers des lignes d'une base déjà importée (comme le cœur) : la base n'est pas réécrite.
+  // Une ligne qui y porte déjà son contenu (`<base>/<ligne>` dans `existing`) ne le reprend pas ;
+  // une ligne ajoutée, ou remplie, depuis garde le sien dans une page sous la base, et le dit.
+  const asPages: Node[] = [];
   nodes.forEach((node) => {
     const base = node.parent === null ? null : nodes[node.parent];
-    if (node.row && !existing.has(node.id) && base && existing.has(base.id)) node.keep = false;
+    if (!node.row || existing.has(node.id) || !base || !existing.has(base.id)) return;
+    if (existing.has(`${base.id}/${node.id}`)) node.keep = false;
+    else asPages.push(node);
   });
 
   // Documents.
@@ -617,10 +629,12 @@ export function readNotionExport(
     if (craft) source = craftHighlights(source);
     if (node.row) {
       const names = headers.get(node.parent!) ?? [];
-      source = source
-        .split('\n')
-        .filter((line) => !names.some((h) => line.startsWith(`${h}: `)))
-        .join('\n');
+      const lines = source.split('\n');
+      node.properties = lines.flatMap((line): [string, string][] => {
+        const name = names.find((h) => line.startsWith(`${h}: `));
+        return name ? [[name, line.slice(name.length + 2).trim()]] : [];
+      });
+      source = lines.filter((line) => !names.some((h) => line.startsWith(`${h}: `))).join('\n');
     }
     const dir = parentDir(node.path);
     const resolve = (href: string) => {
@@ -683,36 +697,76 @@ export function readNotionExport(
       blocks.shift();
       if (heading) node.title = heading;
     }
+    node.fullTitle = node.title;
     const emoji = leadingEmoji(node.title);
     if (emoji?.[2]) [node.icon, node.title] = [emoji[1], emoji[2]];
     if (node.row && !blocks.length) node.keep = false;
     node.content = { type: 'doc', content: blocks.length ? blocks : [paragraph([])] };
   });
 
+  for (const node of asPages) if (node.keep) issue(node.title, 'rowAsPage', node.title);
+
   // Lignes des bases (lot R1.5, ADR 0021 §6) : le fichier d'une ligne lui donne son identifiant
-  // Notion, son icône et son corps, et n'est plus une page à part. Retrouvés par le titre, dans
-  // l'ordre pour deux lignes de même titre ; un fichier qu'aucune ligne ne nomme reste une page,
-  // le document d'un import d'avant reste où il est (`attach_rows` du cœur).
+  // Notion, son icône et son corps, et n'est plus une page à part. Le titre entier, emoji compris,
+  // relie d'abord, puis le titre sans son emoji ; entre lignes de même titre, celle qui porte les
+  // valeurs des propriétés en tête du fichier, sinon la première, et le rapport le dit. Un fichier
+  // qu'aucune ligne ne nomme reste une page, le document d'un import d'avant reste où il est
+  // (`attach_rows` du cœur).
   const bodies: [number, number, number][] = [];
+  const bare = (title: string) => leadingEmoji(title)?.[2]?.trim() || title;
   nodes.forEach((base, baseIndex) => {
     const db = base.content as Json | null;
-    if (base.kind !== 'database' || existing.has(base.id) || !Array.isArray(db?.rows)) return;
+    const table = tables.get(baseIndex);
+    if (base.kind !== 'database' || existing.has(base.id) || !Array.isArray(db?.rows) || !table)
+      return;
     const rows = db.rows as Json[];
-    const titleId = (db.properties as Json[]).find((p) => p.type === 'title')?.id as string;
+    const properties = db.properties as Json[];
+    const titleId = properties.find((p) => p.type === 'title')?.id as string;
     if (!titleId) return;
-    const cellOf = (row: Json) => String((row.cells as Json)[titleId] ?? '').trim();
-    const titleOf = (row: Json) => leadingEmoji(cellOf(row))?.[2]?.trim() || cellOf(row);
-    const taken = rows.map(() => false);
-    nodes.forEach((file, index) => {
-      if (!file.row || file.parent !== baseIndex) return;
-      const position = rows.findIndex((row, i) => !taken[i] && titleOf(row) === file.title.trim());
-      if (position < 0) return;
-      taken[position] = true;
+    const names = headers.get(baseIndex) ?? [];
+    const rawTitle = (row: number) => (table[row]?.[0] ?? '').trim();
+    const files = nodes
+      .map((file, index) => ({ file, index }))
+      .filter(({ file }) => file.row && file.parent === baseIndex);
+    const taken = table.map(() => false);
+    const placed = new Map<number, number>();
+    const said = new Set<string>();
+    for (const exact of [true, false]) {
+      for (const { file, index } of files) {
+        if (placed.has(index)) continue;
+        const full = (file.fullTitle || file.title).trim();
+        const candidates = table
+          .map((_, row) => row)
+          .filter(
+            (row) =>
+              !taken[row] &&
+              (exact ? rawTitle(row) === full : bare(rawTitle(row)) === file.title.trim()),
+          );
+        if (!candidates.length) continue;
+        const agreeing = (row: number) =>
+          (file.properties ?? []).filter(([key, value]) => {
+            const column = names.indexOf(key);
+            return column >= 0 && (table[row][column] ?? '').trim() === value;
+          }).length;
+        const best = Math.max(...candidates.map(agreeing));
+        const tied = candidates.filter((row) => agreeing(row) === best);
+        if (tied.length > 1 && !said.has(file.title)) {
+          said.add(file.title);
+          issue(file.title, 'rowAmbiguous', file.title);
+        }
+        taken[tied[0]] = true;
+        placed.set(index, tied[0]);
+      }
+    }
+    for (const { file, index } of files) {
+      const position = placed.get(index);
+      if (position === undefined) continue;
       const row = rows[position];
       row.id = file.id;
       if (file.icon) {
         // L'emoji du titre devient l'icône de la ligne, comme pour une page.
-        const emoji = leadingEmoji(cellOf(row));
+        const cell = String((row.cells as Json)[titleId] ?? '').trim();
+        const emoji = leadingEmoji(cell);
         if (emoji?.[1] === file.icon && emoji[2]?.trim())
           (row.cells as Json)[titleId] = emoji[2].trim();
         row.icon = file.icon;
@@ -722,7 +776,7 @@ export function readNotionExport(
         file.keep = false;
         bodies.push([index, baseIndex, position]);
       }
-    });
+    }
   });
 
   // Fichiers cités par aucune page : joints à la page qui porte leur dossier.

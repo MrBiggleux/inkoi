@@ -278,6 +278,12 @@ struct Node {
     /// Fichier d'une ligne retrouvé dans le CSV de sa base (lot R1.5) : la ligne prend son
     /// identifiant, son icône et son corps ; il n'est pas une page à part.
     in_row: bool,
+    /// Titre tel qu'écrit, emoji de tête compris (`title` en est retiré, il devient l'icône) :
+    /// relie d'abord le fichier d'une ligne à la ligne du CSV.
+    full_title: String,
+    /// Propriétés en tête du fichier d'une ligne (`Note: 2`), dans l'ordre : départagent deux
+    /// lignes de même titre.
+    properties: Vec<(String, String)>,
 }
 
 struct Tree {
@@ -343,6 +349,8 @@ impl Tree {
                 links: Vec::new(),
                 keep: true,
                 in_row: false,
+                full_title: String::new(),
+                properties: Vec::new(),
             });
         }
         for index in 0..tree.nodes.len() {
@@ -384,6 +392,8 @@ impl Tree {
             links: Vec::new(),
             keep: true,
             in_row: false,
+            full_title: String::new(),
+            properties: Vec::new(),
         });
         Some(index)
     }
@@ -702,7 +712,9 @@ impl Plan {
 }
 
 /// Lit et convertit un export. `existing` : identifiants des pages déjà présentes, qui ne sont
-/// ni converties ni réécrites (second import du même export).
+/// ni converties ni réécrites (second import du même export), et `<base>/<ligne>` des lignes qui
+/// ont déjà un contenu (`SqliteStore::rows_with_content`) : le fichier d'une telle ligne n'en
+/// refait pas une page.
 pub fn plan<R: Read + Seek + 'static>(reader: R, existing: &HashSet<String>) -> Result<Plan> {
     let mut source = Source::open(Box::new(reader))?;
     let mut tree = Tree::build(&source, existing);
@@ -712,8 +724,10 @@ pub fn plan<R: Read + Seek + 'static>(reader: R, existing: &HashSet<String>) -> 
     let mut referenced = HashSet::new();
     let now = Utc::now().to_rfc3339();
 
-    // 1. Bases d'abord : les pages de leurs lignes en dépendent (propriétés à retirer).
+    // 1. Bases d'abord : les pages de leurs lignes en dépendent (propriétés à retirer, lignes à
+    // relier à leur fichier).
     let mut headers: HashMap<usize, Vec<String>> = HashMap::new();
+    let mut tables: HashMap<usize, Vec<Vec<String>>> = HashMap::new();
     for index in 0..tree.nodes.len() {
         if tree.nodes[index].kind != NodeKind::Database {
             continue;
@@ -728,6 +742,7 @@ pub fn plan<R: Read + Seek + 'static>(reader: R, existing: &HashSet<String>) -> 
                     tree.nodes[index].content = database::database(&table, &now);
                 }
                 headers.insert(index, table.headers);
+                tables.insert(index, table.rows);
             }
             Err(e) => {
                 // CSV illisible : gardé tel quel, dans un document.
@@ -738,14 +753,24 @@ pub fn plan<R: Read + Seek + 'static>(reader: R, existing: &HashSet<String>) -> 
         }
     }
 
-    // Fichiers des lignes d'une base déjà importée : la base reste telle qu'elle est, ses lignes
-    // avec elle, et leur corps n'en sort pas en page à part (lot R1.5 : un second import du même
-    // export ne duplique rien). Le document qu'un import d'avant en avait fait reste, lui, où il
-    // est.
+    // Fichiers des lignes d'une base déjà importée : la base n'est pas réécrite. Une ligne qui y
+    // porte déjà son contenu (même identifiant) ne le reprend pas : un second import du même
+    // export ne duplique rien (lot R1.5). Une ligne ajoutée, ou remplie, depuis le premier import
+    // garde le sien dans une page sous la base, comme avant le lot, et le rapport le dit. Le
+    // document qu'un import d'avant avait fait d'une ligne reste, lui, où il est.
+    let mut as_pages = Vec::new();
     for index in 0..tree.nodes.len() {
         let node = &tree.nodes[index];
-        if node.row && !node.existing && node.parent.is_some_and(|p| tree.nodes[p].existing) {
+        let Some(base) = node.parent.filter(|p| tree.nodes[*p].existing) else {
+            continue;
+        };
+        if !node.row || node.existing {
+            continue;
+        }
+        if existing.contains(&format!("{}/{}", tree.nodes[base].id, node.id)) {
             tree.nodes[index].keep = false;
+        } else {
+            as_pages.push(index);
         }
     }
 
@@ -757,8 +782,10 @@ pub fn plan<R: Read + Seek + 'static>(reader: R, existing: &HashSet<String>) -> 
         }
         let (path, title, row, parent) = (node.path.clone(), node.title.clone(), node.row, node.parent);
         let mut text = read_text(&mut source, &path, &title, &mut report)?;
+        let mut properties = Vec::new();
         if row {
             if let Some(headers) = parent.and_then(|p| headers.get(&p)) {
+                properties = row_properties(&text, headers);
                 text = strip_properties(&text, headers);
             }
         }
@@ -778,9 +805,11 @@ pub fn plan<R: Read + Seek + 'static>(reader: R, existing: &HashSet<String>) -> 
         let heading = take_title(&mut blocks);
         let node = &mut tree.nodes[index];
         node.links = links;
+        node.properties = properties;
         if let Some(heading) = heading {
             node.title = heading;
         }
+        node.full_title = node.title.clone();
         if let Some((icon, rest)) = b::leading_emoji(&node.title.clone()) {
             if !rest.is_empty() {
                 node.icon = Some(icon);
@@ -800,7 +829,13 @@ pub fn plan<R: Read + Seek + 'static>(reader: R, existing: &HashSet<String>) -> 
     // dans l'ordre pour deux lignes de même titre. Un fichier qu'aucune ligne ne nomme reste une
     // page, comme avant ; le document d'un import précédent reste où il est (ni déplacé, ni
     // supprimé), et ses liens y mènent toujours.
-    let bodies = attach_rows(&mut tree);
+    for index in as_pages {
+        let node = &tree.nodes[index];
+        if node.keep {
+            report.issue(&node.title, IssueCode::RowAsPage, node.title.clone());
+        }
+    }
+    let bodies = attach_rows(&mut tree, &tables, &mut report);
 
     // 3. Fichiers cités par aucune page : joints à la page qui porte leur dossier.
     let orphans: Vec<String> = source
@@ -974,46 +1009,102 @@ pub fn plan<R: Read + Seek + 'static>(reader: R, existing: &HashSet<String>) -> 
     Ok(Plan::new(source, pages, attachments, report, "📥").with_images(images))
 }
 
-/// Relie chaque fichier de ligne lu (étape 2) à la ligne de même titre du CSV de sa base, si
-/// celle-ci est importée : la ligne prend l'identifiant Notion du fichier et son icône. Rend, pour
-/// chaque fichier relié lu à cet import, sa ligne (nœud, base, rang) : son corps y passera une
-/// fois ses liens reciblés.
-fn attach_rows(tree: &mut Tree) -> Vec<(usize, usize, usize)> {
+/// Relie chaque fichier de ligne à la ligne de même titre du CSV de sa base, si celle-ci est
+/// importée : la ligne prend l'identifiant Notion du fichier et son icône. Le titre entier, emoji
+/// compris, relie d'abord (« 🎬 Foo » et « Foo » dans la même base), puis le titre sans son emoji.
+/// Entre lignes de même titre, celle dont les valeurs sont celles des propriétés en tête du
+/// fichier ; si rien ne départage, la première, et le rapport le dit.
+///
+/// Rend, pour chaque fichier relié lu à cet import, sa ligne (nœud, base, rang) : son corps y
+/// passera une fois ses liens reciblés.
+fn attach_rows(
+    tree: &mut Tree,
+    tables: &HashMap<usize, Vec<Vec<String>>>,
+    report: &mut NotionReport,
+) -> Vec<(usize, usize, usize)> {
+    /// Titre sans l'emoji qu'il porterait en tête (l'icône de la ligne).
+    fn bare(title: &str) -> &str {
+        b::leading_emoji(title)
+            .map(|(_, rest)| rest.trim())
+            .filter(|rest| !rest.is_empty())
+            .unwrap_or(title)
+    }
     let mut bodies = Vec::new();
     for base in 0..tree.nodes.len() {
         let node = &tree.nodes[base];
         if node.kind != NodeKind::Database || node.existing || !node.content["rows"].is_array() {
             continue;
         }
+        let Some(table) = tables.get(&base) else { continue };
         let title_id = node.content["properties"]
             .as_array()
             .and_then(|p| p.iter().find(|p| p["type"] == "title"))
             .and_then(|p| p["id"].as_str())
             .map(str::to_owned);
         let Some(title_id) = title_id else { continue };
+        let names: Vec<String> = node.content["properties"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|p| p["name"].as_str().unwrap_or_default().to_owned())
+            .collect();
         let files: Vec<usize> = (0..tree.nodes.len())
             .filter(|i| tree.nodes[*i].row && tree.nodes[*i].parent == Some(base))
             .collect();
-        let mut taken = vec![false; tree.nodes[base].content["rows"].as_array().map_or(0, Vec::len)];
-        for index in files {
-            let (id, title, icon) = {
+        let raw_title = |row: usize| table[row].first().map_or("", |t| t.trim());
+        let mut taken = vec![false; table.len()];
+        let mut placed: HashMap<usize, usize> = HashMap::new();
+        let mut said: HashSet<String> = HashSet::new();
+        for exact in [true, false] {
+            for &index in &files {
+                if placed.contains_key(&index) {
+                    continue;
+                }
                 let file = &tree.nodes[index];
-                (file.id.clone(), file.title.clone(), file.icon.clone())
-            };
-            let rows = tree.nodes[base].content["rows"].as_array_mut().expect("lignes");
-            // Titre de la cellule, sans l'emoji qu'il porterait en tête (l'icône de la ligne).
-            let cell_title = |row: &Value| -> String {
-                let cell = row["cells"][title_id.as_str()].as_str().unwrap_or_default().trim();
-                b::leading_emoji(cell)
-                    .map(|(_, rest)| rest.trim().to_owned())
-                    .filter(|rest| !rest.is_empty())
-                    .unwrap_or_else(|| cell.to_owned())
-            };
-            let Some(position) = (0..rows.len()).find(|i| !taken[*i] && cell_title(&rows[*i]) == title.trim()) else {
-                continue;
-            };
-            taken[position] = true;
-            let row = &mut rows[position];
+                let full = if file.full_title.is_empty() {
+                    &file.title
+                } else {
+                    &file.full_title
+                };
+                let candidates: Vec<usize> = (0..table.len())
+                    .filter(|&row| {
+                        !taken[row]
+                            && if exact {
+                                raw_title(row) == full.trim()
+                            } else {
+                                bare(raw_title(row)) == file.title.trim()
+                            }
+                    })
+                    .collect();
+                if candidates.is_empty() {
+                    continue;
+                }
+                // Valeurs des propriétés du fichier que la ligne du CSV porte aussi.
+                let agreeing = |row: usize| {
+                    file.properties
+                        .iter()
+                        .filter(|(key, value)| {
+                            names
+                                .iter()
+                                .position(|name| name == key)
+                                .and_then(|column| table[row].get(column))
+                                .is_some_and(|cell| cell.trim() == value.trim())
+                        })
+                        .count()
+                };
+                let best = candidates.iter().map(|&row| agreeing(row)).max().unwrap_or(0);
+                let tied: Vec<usize> = candidates.into_iter().filter(|&row| agreeing(row) == best).collect();
+                if tied.len() > 1 && said.insert(file.title.clone()) {
+                    report.issue(&file.title, IssueCode::RowAmbiguous, file.title.clone());
+                }
+                taken[tied[0]] = true;
+                placed.insert(index, tied[0]);
+            }
+        }
+        for index in files {
+            let Some(&position) = placed.get(&index) else { continue };
+            let (id, icon) = (tree.nodes[index].id.clone(), tree.nodes[index].icon.clone());
+            let row = &mut tree.nodes[base].content["rows"][position];
             row["id"] = id.into();
             if let Some(icon) = icon {
                 // L'emoji du titre devient l'icône de la ligne, comme pour une page.
@@ -1038,6 +1129,25 @@ fn attach_rows(tree: &mut Tree) -> Vec<(usize, usize, usize)> {
         }
     }
     bodies
+}
+
+/// Propriétés (`Statut: Fait`) qu'une page de ligne porte sous son titre, dans l'ordre : celles
+/// que `strip_properties` retire.
+fn row_properties(text: &str, headers: &[String]) -> Vec<(String, String)> {
+    let mut lines = text.lines().skip_while(|line| line.trim().is_empty()).peekable();
+    if lines.peek().is_some_and(|line| line.starts_with("# ")) {
+        lines.next();
+    }
+    lines
+        .skip_while(|line| line.trim().is_empty())
+        .map_while(|line| {
+            let (key, value) = line.split_once(": ")?;
+            headers
+                .iter()
+                .any(|h| h == key.trim())
+                .then(|| (key.trim().to_owned(), value.trim().to_owned()))
+        })
+        .collect()
 }
 
 /// Remplace les liens vers des pages qui ne seront pas écrites.
@@ -1323,7 +1433,8 @@ pub fn import_export<R: Read + Seek + 'static>(
     folder_title: &str,
     reader: R,
 ) -> Result<NotionReport> {
-    let existing: HashSet<String> = store.list_pages()?.into_iter().map(|p| p.id).collect();
+    let mut existing: HashSet<String> = store.list_pages()?.into_iter().map(|p| p.id).collect();
+    existing.extend(store.rows_with_content()?);
     plan(reader, &existing)?.commit(store, attachments_dir, folder_title)
 }
 

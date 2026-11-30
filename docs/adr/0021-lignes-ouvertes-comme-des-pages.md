@@ -244,9 +244,12 @@ Retenu au lot R1.5 (30 novembre 2026) :
   quels. Un lien vers une ligne (mention, lien dans le texte, bloc « lien vers une page ») mène à la ligne : une
   mention ou un bloc « page » avec `rowId`, au titre de la ligne, jamais une vue de toute la base.
 - **Par l'export ZIP** : le CSV ne porte pas l'identifiant des lignes ; une ligne et son fichier se retrouvent par
-  le titre, dans l'ordre pour deux lignes de même titre. La ligne prend l'identifiant Notion du fichier (le même
-  que par l'API), l'emoji en tête de son titre pour icône et le corps du fichier pour contenu. Un fichier qu'aucune
-  ligne ne nomme reste une page, comme avant.
+  le titre entier, emoji compris, puis par le titre sans son emoji. Deux lignes de même titre sont départagées par
+  les propriétés en tête du fichier ; si rien ne les départage, la première est prise, et le rapport le dit. La
+  ligne prend l'identifiant Notion du fichier (le même que par l'API), l'emoji en tête de son titre pour icône et
+  le corps du fichier pour contenu ; les sous-pages d'une ligne vont sous la base (§ 7). Un fichier qu'aucune ligne
+  ne nomme reste une page, comme avant.
 - **Réimport** : le document qu'un import d'avant avait fait du corps d'une ligne n'est ni déplacé ni supprimé, et
-  les liens vers la ligne y mènent toujours. Une base déjà importée reste telle qu'elle est, ses lignes et leurs
-  fichiers avec elle : un second import du même export ne duplique rien.
+  les liens vers la ligne y mènent toujours. Une base déjà importée n'est pas réécrite : une ligne qui y porte déjà
+  son contenu ne le reprend pas (un second import du même export ne duplique rien) ; une ligne ajoutée, ou remplie,
+  depuis garde le sien dans une page sous la base, comme avant le lot, et le rapport le dit.

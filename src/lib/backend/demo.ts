@@ -1306,6 +1306,20 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
     );
   };
 
+  /**
+   * Lignes de base qui ont un contenu, `<base>/<ligne>`, comme `rows_with_content` du cœur : un
+   * export Notion plus récent n'en refait pas une page (lot R1.5).
+   */
+  const rowsWithContent = () =>
+    [...pages.values()].flatMap((page) => {
+      if (page.kind !== 'database' || !isRecord(page.content)) return [];
+      const rows = Array.isArray(page.content.rows) ? (page.content.rows as unknown[]) : [];
+      return rows
+        .filter((r): r is Record<string, unknown> => isRecord(r) && typeof r.id === 'string')
+        .filter((r) => r.content !== undefined && r.content !== null)
+        .map((r) => `${page.id}/${String(r.id)}`);
+    });
+
   /** Titre et icône d'une ligne (ADR 0021), comme `row_label` du cœur ; `null` si elle manque. */
   const rowLabel = (page: Page | undefined, rowId: string) => {
     if (page?.kind !== 'database') return null;
@@ -2612,7 +2626,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       const bytes = new Uint8Array(await file.arrayBuffer());
       return writeConverted(
         this,
-        readNotionExport(bytes, new Set(pages.keys())),
+        readNotionExport(bytes, new Set([...pages.keys(), ...rowsWithContent()])),
         folderTitle,
         '📥',
       );

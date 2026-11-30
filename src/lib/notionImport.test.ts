@@ -139,10 +139,124 @@ describe('import Notion (moteur démo)', () => {
     });
     const first = readNotionExport(nested, new Set());
     expect(first.pages).toHaveLength(6);
-    const again = readNotionExport(nested, new Set(first.pages.map((p) => p.id)));
+    // Pages déjà là, et lignes qui ont déjà un contenu (`rows_with_content` du cœur).
+    const rowKeys = first.pages.flatMap((p) =>
+      ((p.content as { rows?: { id: string; content?: unknown }[] } | null)?.rows ?? [])
+        .filter((r) => r.content)
+        .map((r) => `${p.id}/${r.id}`),
+    );
+    const again = readNotionExport(nested, new Set([...first.pages.map((p) => p.id), ...rowKeys]));
     expect(again.pages).toHaveLength(0);
+    expect(again.report.issues.filter((i) => i.code === 'rowAsPage')).toEqual([]);
     // Cinq pages gardées (le dossier n'en est pas une) ; la ligne et son corps restent dans la base.
     expect(again.report.skipped).toBe(5);
+  });
+
+  describe('lignes des bases (lot R1.5, relecture de la PR 523, comme le cœur)', () => {
+    const ANIMES = 'Animes aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    const ANIMES_ID = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+    const encode = (text: string) => new TextEncoder().encode(text);
+    const animes = (csv: string, files: Record<string, string>, extra: Zippable = {}) =>
+      zipSync({
+        [`${ANIMES}.csv`]: encode(csv),
+        ...Object.fromEntries(
+          Object.entries(files).map(([name, text]) => [`${ANIMES}/${name}.md`, encode(text)]),
+        ),
+        ...extra,
+      });
+    type Row = { id: string; icon?: string; cells: Record<string, unknown>; content?: unknown };
+    const rowsOf = (pages: { id: string; content: unknown }[]) => {
+      const db = pages.find((p) => p.id === ANIMES_ID)!.content as {
+        properties: { id: string }[];
+        rows: Row[];
+      };
+      return db.rows.map((r) => [
+        r.cells[db.properties[0].id],
+        r.id,
+        r.icon ?? null,
+        JSON.stringify(r.content ?? null),
+      ]);
+    };
+    const B = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
+    const C = 'cccccccc-cccc-cccc-cccc-cccccccccccc';
+
+    it('le titre entier relie avant le titre sans emoji ; l’emoji de la cellule devient l’icône', () => {
+      // Mêmes propriétés : seul le titre entier les départage.
+      const { pages, report } = readNotionExport(
+        animes('Nom,Note\n🎬 Foo,1\nFoo,1\n', {
+          'Foo cccccccccccccccccccccccccccccccc': '# Foo\n\nNote: 1\n\nCorps sans emoji.\n',
+          '🎬 Foo bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb': '# 🎬 Foo\n\nNote: 1\n\nCorps emoji.\n',
+        }),
+        new Set(),
+      );
+      expect(report.issues).toEqual([]);
+      const rows = rowsOf(pages);
+      expect(rows.map((r) => r.slice(0, 3))).toEqual([
+        ['Foo', B, '🎬'],
+        ['Foo', C, null],
+      ]);
+      expect(rows[0][3]).toContain('Corps emoji.');
+      expect(rows[1][3]).toContain('Corps sans emoji.');
+    });
+
+    it('deux lignes de même titre : départagées par leurs propriétés, sinon dit', () => {
+      const parted = readNotionExport(
+        animes('Nom,Note\nPlan,1\nPlan,2\n', {
+          'Plan bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb': '# Plan\n\nNote: 2\n\nCorps 2.\n',
+          'Plan cccccccccccccccccccccccccccccccc': '# Plan\n\nNote: 1\n\nCorps 1.\n',
+        }),
+        new Set(),
+      );
+      expect(rowsOf(parted.pages).map((r) => r[1])).toEqual([C, B]);
+      expect(parted.report.issues).toEqual([]);
+      const tied = readNotionExport(
+        animes('Nom,Note\nPlan,1\nPlan,1\n', {
+          'Plan bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb': '# Plan\n\nNote: 1\n\nUn.\n',
+          'Plan cccccccccccccccccccccccccccccccc': '# Plan\n\nNote: 1\n\nDeux.\n',
+        }),
+        new Set(),
+      );
+      expect(tied.report.issues.map((i) => [i.code, i.detail])).toEqual([['rowAmbiguous', 'Plan']]);
+    });
+
+    it('fichiers du dossier d’une ligne : le PDF lié et le fichier que rien ne cite vont avec elle', () => {
+      const dir = 'Akira bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+      const { pages, attachments } = readNotionExport(
+        animes(
+          'Nom\nAkira\n',
+          { [dir]: `# Akira\n\nCorps.\n\n[plan.pdf](${encodeURI(dir)}/plan.pdf)\n` },
+          {
+            [`${ANIMES}/${dir}/plan.pdf`]: encode('%PDF-1.7 plan'),
+            [`${ANIMES}/${dir}/annexe.txt`]: encode('annexe'),
+          },
+        ),
+        new Set(),
+      );
+      const body = rowsOf(pages)[0][3] as string;
+      for (const name of ['plan.pdf', 'annexe.txt']) {
+        const file = attachments.find((a) => a.name === name)!;
+        expect(body).toContain(`"id":"${file.id}"`);
+      }
+      expect(pages.map((p) => p.id)).toEqual([ANIMES_ID]);
+    });
+
+    it('export plus récent : le corps d’une ligne ajoutée ou remplie depuis est gardé, et dit', () => {
+      const second = animes('Nom,Note\nAkira,5\nMonster,3\nBerserk,4\n', {
+        'Akira bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb': '# Akira\n\nNote: 5\n\nCorps Akira.\n',
+        'Monster dddddddddddddddddddddddddddddddd': '# Monster\n\nNote: 3\n\nCorps écrit depuis.\n',
+        'Berserk cccccccccccccccccccccccccccccccc': '# Berserk\n\nNote: 4\n\nCorps Berserk.\n',
+      });
+      // Base déjà importée ; seule Akira y portait déjà son contenu.
+      const { pages, report } = readNotionExport(second, new Set([ANIMES_ID, `${ANIMES_ID}/${B}`]));
+      expect(pages.map((p) => [p.title, p.parentId]).sort()).toEqual([
+        ['Berserk', ANIMES_ID],
+        ['Monster', ANIMES_ID],
+      ]);
+      expect(report.issues.map((i) => [i.code, i.detail]).sort()).toEqual([
+        ['rowAsPage', 'Berserk'],
+        ['rowAsPage', 'Monster'],
+      ]);
+    });
   });
 
   it('refuse ce qui n’est pas un export', () => {

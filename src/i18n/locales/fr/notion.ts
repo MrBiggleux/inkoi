@@ -89,5 +89,9 @@ export const notion = {
     missingInSource: 'Sous-page absente de la source : gardée dans Inkoi',
     attachmentDropped:
       'Pièce jointe que la page ne cite plus : le fichier reste, avec la version d’avant',
+    rowAsPage:
+      'Ligne d’une base déjà importée, ajoutée ou remplie depuis : son contenu est gardé dans une page sous la base',
+    rowAmbiguous:
+      'Lignes de même titre que rien ne départage : leurs contenus ont été attribués dans l’ordre des fichiers',
   },
 };

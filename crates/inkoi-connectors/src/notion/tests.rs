@@ -12,6 +12,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
 use super::*;
+use inkoi_core::notion::IssueCode;
 
 const PAGE: &str = "11111111-1111-1111-1111-111111111111";
 const CHILD: &str = "22222222-2222-2222-2222-222222222222";
@@ -24,6 +25,10 @@ const IMAGE_URL: &str = "https://prod-files-secure.s3.us-west-2.amazonaws.com/w/
 /// Icône image de la ligne vide, hébergée par Notion (lot R1.5) : une autre image que `IMAGE_URL`.
 const ICON_URL: &str = "https://prod-files-secure.s3.us-west-2.amazonaws.com/w/z/icone.png?X-Amz-Signature=3";
 const ICON_PNG: &[u8] = include_bytes!("../../../inkoi-core/tests/fixtures/image_metadata/palette-gps.png");
+/// Ce qu'il doit en rester : les mêmes octets que la sortie attendue de la suite partagée.
+const ICON_CLEAN: &[u8] = include_bytes!("../../../inkoi-core/tests/fixtures/image_metadata/attendu/palette-gps.png");
+/// Image dont les métadonnées ne savent pas être retirées (relecture de la PR 523).
+const ICON_HEIC: &[u8] = include_bytes!("../../../inkoi-core/tests/fixtures/image_metadata/photo-gps.heic");
 
 fn rt(text: &str) -> Value {
     json!([{ "type": "text", "text": { "content": text, "link": null }, "plain_text": text, "href": null, "annotations": {} }])
@@ -52,6 +57,8 @@ struct FakeNotion {
     downloads: AtomicUsize,
     cancel_after: Option<usize>,
     cancel: Arc<AtomicBool>,
+    /// Octets de l'icône image de la ligne vide.
+    icon: &'static [u8],
 }
 
 impl FakeNotion {
@@ -61,6 +68,7 @@ impl FakeNotion {
             downloads: AtomicUsize::new(0),
             cancel_after: None,
             cancel: Arc::default(),
+            icon: ICON_PNG,
         }
     }
 
@@ -220,7 +228,7 @@ impl NotionApi for FakeNotion {
         }
         let data: &[u8] = match url {
             IMAGE_URL => crate::import_check::GPS_PNG,
-            ICON_URL => ICON_PNG,
+            ICON_URL => self.icon,
             _ => b"%PDF-1.7 rapport",
         };
         std::fs::write(dest, data).unwrap();
@@ -326,6 +334,8 @@ async fn import_recursif_pagine_avec_fichiers() {
     let base = &fetched.pages[2];
     let icon = base.content["rows"][1]["icon"].as_str().unwrap();
     assert!(icon.ends_with(".png") && inkoi_core::is_attachment_id(icon), "{icon}");
+    // Sans ses métadonnées : les octets de la sortie attendue (relecture de la PR 523).
+    assert!(std::fs::read(dir.join(icon)).unwrap() == ICON_CLEAN, "{icon}");
     let mut kept = fetched.files.clone();
     kept.sort();
     let mut expected = vec![dir.join(id), dir.join(picture), dir.join(icon)];
@@ -449,6 +459,35 @@ async fn tout_coche_sans_doublon_ni_ligne_perdue() {
     let done: Vec<usize> = progress.iter().map(|p| p.0).collect();
     assert_eq!(done, [1, 2, 3, 4, 5, 5], "{progress:?}");
     assert_eq!(progress.last(), Some(&(5, 0)));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// Relecture de la PR 523, point 3 : une icône de ligne dont les métadonnées ne savent pas être
+/// retirées est gardée telle quelle, et le rapport le dit, sous le titre de la ligne (ADR 0020 §2).
+#[tokio::test]
+async fn icone_de_ligne_gardee_avec_ses_metadonnees_dite_au_rapport() {
+    let dir = temp_dir();
+    let notion = FakeNotion {
+        icon: ICON_HEIC,
+        ..FakeNotion::new()
+    };
+    let fetched = fetch(&notion, &request(&[], &[]), &dir, &|_| {}).await.unwrap();
+    let base = fetched.pages.iter().find(|p| p.id == DATABASE).unwrap();
+    let icon = base.content["rows"][1]["icon"].as_str().unwrap();
+    assert!(
+        std::fs::read(dir.join(icon)).unwrap() == ICON_HEIC,
+        "gardée telle quelle"
+    );
+    let said: Vec<(&str, IssueCode, &str)> = fetched
+        .report
+        .issues
+        .iter()
+        .map(|i| (i.page.as_str(), i.code, i.detail.as_str()))
+        .collect();
+    assert!(
+        said.contains(&("Relire", IssueCode::MetadataKept, "icone.png")),
+        "{said:?}"
+    );
     std::fs::remove_dir_all(dir).unwrap();
 }
 

@@ -326,11 +326,11 @@ impl Fetcher<'_> {
                     let raw = &mut self.raws[index];
                     raw.row = true;
                     raw.parent = parent;
-                    let (skip, source) = (raw.skip, raw.icon_source.clone());
+                    let (skip, source, title) = (raw.skip, raw.icon_source.clone(), raw.title.clone());
                     if let (false, Some(page)) = (skip, &page) {
                         self.download_property_files(page).await?;
                         // Icône d'une ligne : pièce jointe, et non l'image incorporée d'une page.
-                        let icon = self.hosted_icon(source, true).await?;
+                        let icon = self.hosted_icon(source, true, &title).await?;
                         self.raws[index].icon = icon;
                     }
                 }
@@ -353,7 +353,9 @@ impl Fetcher<'_> {
         let mut cover = api::cover(&page["cover"]);
         if !skip {
             self.download_files(&blocks).await?;
-            icon = self.hosted_icon(icon, row).await?;
+            icon = self
+                .hosted_icon(icon, row, title.as_deref().unwrap_or("Sans titre"))
+                .await?;
             // Couverture d'une ligne : pièce jointe (la carte la lit) ; d'une page : image `data:`.
             cover = self.hosted_cover(cover, row).await?;
             if row {
@@ -393,7 +395,9 @@ impl Fetcher<'_> {
         let mut cover = api::cover(&database["cover"]);
         let icon_source = icon.clone();
         if !skip {
-            icon = self.hosted_icon(icon, false).await?;
+            icon = self
+                .hosted_icon(icon, false, title.as_deref().unwrap_or("Sans titre"))
+                .await?;
             cover = self.hosted_cover(cover, false).await?;
         }
         let views = if skip { Vec::new() } else { self.views(id).await? };
@@ -635,8 +639,9 @@ impl Fetcher<'_> {
     /// Icône image hébergée par Notion (elle expire) : téléchargée. D'une page, incorporée ; d'une
     /// ligne de base, pièce jointe préparée comme une image de bloc (ADR 0021 §2 : une ligne
     /// n'écrit jamais d'image `data:`). Trop lourde ou illisible : abandonnée (l'icône du type de
-    /// page la remplace, la ligne n'en a pas).
-    async fn hosted_icon(&mut self, icon: Option<String>, row: bool) -> Result<Option<String>> {
+    /// page la remplace, la ligne n'en a pas). Une icône de ligne gardée avec ses métadonnées, faute
+    /// de savoir les retirer, figure au rapport sous `title` (ADR 0020 §2).
+    async fn hosted_icon(&mut self, icon: Option<String>, row: bool, title: &str) -> Result<Option<String>> {
         let Some(url) = icon.clone().filter(|i| is_notion_file(i)) else {
             return Ok(icon);
         };
@@ -648,7 +653,12 @@ impl Fetcher<'_> {
         let image = match self.download(&url, &name).await? {
             Some(file) if row && file.mime.starts_with("image/") && file.size <= MAX_IMAGE => {
                 match self.as_image(&file, &name)? {
-                    Some(FileBlock::AttachedImage { id, .. }) => Some(id),
+                    Some(FileBlock::AttachedImage { id, .. }) => {
+                        if self.unclean.contains(&id) {
+                            self.report.issue(title, IssueCode::MetadataKept, name.clone());
+                        }
+                        Some(id)
+                    }
                     _ => None,
                 }
             }

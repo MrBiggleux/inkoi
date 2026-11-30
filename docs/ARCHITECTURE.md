@@ -1163,13 +1163,20 @@ recopiées) : pièce jointe d'abord, `src` en secours, identifiant invalide jama
   - `database.rs` déduit le type des colonnes au plus prudent (case, nombre, date, adresse, courriel, sélection,
     multi-sélection, sinon texte : une plage de dates ou une relation restent en texte, intactes).
   - **Lignes** (lot R1.5, ADR 0021 §6, `attach_rows`) : le fichier d'une ligne (`Base <id>/Ligne <id>.md`) est relié à
-    la ligne du CSV de même titre (le CSV ne porte pas l'identifiant ; deux lignes de même titre, dans l'ordre). La
-    ligne prend l'identifiant Notion du fichier, l'emoji en tête du titre pour icône, et le corps du fichier pour
-    contenu (propriétés retirées, liens reciblés, pièces jointes comprises) : plus de document à part. Un lien vers
-    elle mène à la ligne (`pageMention` ou `pageLink` avec `rowId`). Un fichier qu'aucune ligne ne nomme reste une
-    page, comme avant. Réimport : le document qu'un import d'avant avait fait d'une ligne n'est ni déplacé ni
-    supprimé, et ses liens y mènent toujours ; les fichiers des lignes d'une base déjà importée restent avec elle
-    (rien n'est dupliqué). Le moteur de démonstration suit la même règle (`lib/notionImport.ts`).
+    la ligne du CSV de même titre (le CSV ne porte pas l'identifiant). Le titre entier, emoji compris, relie d'abord,
+    puis le titre sans son emoji ; entre lignes de même titre, celle dont les valeurs sont celles des propriétés en
+    tête du fichier (`Note: 2`) ; si rien ne départage, la première, et le rapport le dit (`rowAmbiguous`). La ligne
+    prend l'identifiant Notion du fichier, l'emoji en tête du titre pour icône, et le corps du fichier pour contenu
+    (propriétés retirées, liens reciblés, images, fichiers liés et fichiers de son dossier compris) : plus de document
+    à part, et ses sous-pages vont sous la base (§ 7). Un lien vers elle mène à la ligne (`pageMention` ou `pageLink`
+    avec `rowId`). Un fichier qu'aucune ligne ne nomme reste une page, comme avant (un titre que le Markdown
+    réinterprète, `*Re*`, ou un titre vide n'est pas relié : rien n'est perdu).
+  - **Export plus récent** d'une base déjà importée : la base n'est pas réécrite. `existing` porte aussi les lignes
+    qui ont déjà un contenu (`<base>/<ligne>`, `SqliteStore::rows_with_content`) : leur fichier ne refait rien (un
+    second import du même export ne duplique rien). Une ligne ajoutée, ou remplie, depuis garde son corps dans une
+    page sous la base, comme avant le lot, et le rapport le dit (`rowAsPage`). Le document qu'un import d'avant avait
+    fait d'une ligne n'est ni déplacé ni supprimé, et ses liens y mènent toujours. Le moteur de démonstration suit
+    la même règle (`lib/notionImport.ts`).
   - Ce qui ne se convertit pas reste dans la page, en texte ou en pièce jointe, et figure au rapport
     (`IssueCode`, libellés dans `lib/notionImport.ts`) ; un fichier cité par aucune page est joint à la page de son
     dossier.
@@ -1825,7 +1832,8 @@ réglages) va au trousseau ; l'interface ne voit que `hasToken`.
 - Lignes d'une base (ADR 0021, lot R1.5) : leur corps devient leur contenu, leur couverture et leur icône une pièce
   jointe s'il s'agit d'une image hébergée par Notion (préparée comme une image de bloc ; un emoji ou une image
   externe restent tels quels, jamais une image `data:`), même pour une ligne cochée seule et lue d'abord comme une
-  page. Un lien vers une ligne (mention, lien dans le texte, bloc « lien vers une page ») mène à la ligne :
+  page. Une icône gardée avec ses métadonnées, faute de savoir les retirer, figure au rapport (`metadataKept`). Une
+  icône hébergée coûte une requête par ligne, deux pour une ligne lue d'abord comme page. Un lien vers une ligne (mention, lien dans le texte, bloc « lien vers une page ») mène à la ligne :
   `PageRef.row`, `pageMention` ou `pageLink` avec `rowId`, jamais une vue de toute la base.
 - Écriture en une transaction (`import::write_pages`, puis `import::update_pages` pour les pages déjà importées dont
   l'utilisateur a confirmé la mise à jour, `askConfirm`). Interrompu ou en échec : rien n'est écrit, les fichiers

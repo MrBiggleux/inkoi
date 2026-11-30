@@ -97,5 +97,9 @@ export const notion: Messages['notion'] = {
     keptModified: 'Stranica izmenjena u Inkoiju: zadržana kakva jeste',
     missingInSource: 'Podstranica više nije u izvoru: zadržana u Inkoiju',
     attachmentDropped: 'Prilog koji stranica više ne navodi: datoteka ostaje, uz prethodnu verziju',
+    rowAsPage:
+      'Red već uvezene baze, dodat ili popunjen u međuvremenu: njegov sadržaj je sačuvan na stranici ispod baze',
+    rowAmbiguous:
+      'Redovi istog naslova koje ništa ne razlikuje: njihovi sadržaji su dodeljeni redosledom datoteka',
   },
 };

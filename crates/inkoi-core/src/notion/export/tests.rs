@@ -326,11 +326,21 @@ fn icone_et_corps_des_lignes_par_leur_titre() {
         ),
         file(
             "Répétition bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-            "# 🎤 Répétition\n\nLu: Yes\n\nScène deux.\n\n![Décor](R%C3%A9p%C3%A9tition%20bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/decor.png)\n",
+            "# 🎤 Répétition\n\nLu: Yes\n\nScène deux.\n\n![Décor](R%C3%A9p%C3%A9tition%20bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/decor.png)\n\n[plan.pdf](R%C3%A9p%C3%A9tition%20bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/plan.pdf)\n",
         ),
         (
             format!("{base}/Répétition bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/decor.png"),
             check::GPS_PNG.to_vec(),
+        ),
+        // Relecture de la PR 523, point 4 : un PDF lié dans le corps, un fichier que rien ne cite
+        // dans le dossier de la ligne. Les deux vont avec la ligne.
+        (
+            format!("{base}/Répétition bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/plan.pdf"),
+            b"%PDF-1.7 plan".to_vec(),
+        ),
+        (
+            format!("{base}/Répétition bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/annexe.txt"),
+            b"annexe".to_vec(),
         ),
         file("Plan cccccccccccccccccccccccccccccccc", "# Plan\n\nLu: No\n\nPremier plan.\n"),
         file("Plan dddddddddddddddddddddddddddddddd", "# Plan\n\nLu: Yes\n\nSecond plan.\n"),
@@ -338,10 +348,11 @@ fn icone_et_corps_des_lignes_par_leur_titre() {
     let store = SqliteStore::open_in_memory().unwrap();
     let files = temp_dir();
     let report = import_export(&store, &files, "Importé de Notion", Cursor::new(zip)).unwrap();
-    // Une page (la base) ; l'image du corps d'une ligne est gardée en pièce jointe.
+    // Une page (la base) ; l'image, le PDF lié et le fichier que rien ne cite, du dossier d'une
+    // ligne, sont gardés en pièces jointes de la ligne.
     assert_eq!(
         (report.pages, report.rows, report.attachments),
-        (1, 3, 1),
+        (1, 3, 3),
         "{report:#?}"
     );
     let id = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
@@ -384,8 +395,213 @@ fn icone_et_corps_des_lignes_par_leur_titre() {
         .unwrap();
     let image = check::attached(find(&scene, "image")[0]);
     assert!(files.join(image).exists(), "{image}");
+    let joined: Vec<&str> = find(&scene, "attachment")
+        .iter()
+        .map(|a| {
+            assert!(files.join(a["attrs"]["id"].as_str().unwrap()).exists(), "{a}");
+            a["attrs"]["name"].as_str().unwrap()
+        })
+        .collect();
+    assert_eq!(joined, ["plan.pdf", "annexe.txt"]);
     assert_eq!(body("cccccccc-cccc-cccc-cccc-cccccccccccc"), "Premier plan.");
     assert_eq!(body("dddddddd-dddd-dddd-dddd-dddddddddddd"), "Second plan.");
+    std::fs::remove_dir_all(files).unwrap();
+}
+
+/// Petit export d'une base « Animes » : son CSV et les fichiers de ses lignes.
+const ANIMES: &str = "Animes aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+const ANIMES_ID: &str = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+
+fn animes(csv: &str, files: &[(&str, &str)]) -> Vec<u8> {
+    let mut entries = vec![(format!("{ANIMES}.csv"), csv.as_bytes().to_vec())];
+    entries.extend(
+        files
+            .iter()
+            .map(|(name, text)| (format!("{ANIMES}/{name}.md"), text.as_bytes().to_vec())),
+    );
+    zip_of(&entries)
+}
+
+/// (titre, identifiant, icône, texte du contenu) de chaque ligne de la base « Animes ».
+fn animes_rows(store: &SqliteStore) -> Vec<(String, String, Value, String)> {
+    let content = store.get_page(ANIMES_ID).unwrap().content;
+    let title = content["properties"][0]["id"].as_str().unwrap().to_owned();
+    content["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| {
+            let id = r["id"].as_str().unwrap().to_owned();
+            let body = store
+                .row_content(ANIMES_ID, &id)
+                .unwrap()
+                .map(|c| b::plain_text(&c))
+                .unwrap_or_default();
+            (
+                r["cells"][&title].as_str().unwrap_or_default().to_owned(),
+                id,
+                r["icon"].clone(),
+                body,
+            )
+        })
+        .collect()
+}
+
+/// Relecture de la PR 523, point 1 : un export plus récent d'une base déjà importée. La ligne
+/// ajoutée depuis, et celle qui était vide et a reçu un corps depuis, gardent leur corps : une
+/// page sous la base, comme avant le lot, et le rapport le dit. La ligne déjà importée avec son
+/// corps n'est pas dupliquée.
+#[test]
+fn export_plus_recent_le_corps_des_lignes_nouvelles_est_garde() {
+    let store = SqliteStore::open_in_memory().unwrap();
+    let files = temp_dir();
+    let first = animes(
+        "Nom,Note\nAkira,5\nMonster,3\n",
+        &[
+            (
+                "Akira bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "# Akira\n\nNote: 5\n\nCorps Akira.\n",
+            ),
+            ("Monster dddddddddddddddddddddddddddddddd", "# Monster\n\nNote: 3\n"),
+        ],
+    );
+    import_export(&store, &files, "Importé de Notion", Cursor::new(first)).unwrap();
+    let second = zip_of(&[
+        (
+            format!("{ANIMES}.csv"),
+            b"Nom,Note\nAkira,5\nMonster,3\nBerserk,4\n".to_vec(),
+        ),
+        (
+            format!("{ANIMES}/Akira bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.md"),
+            b"# Akira\n\nNote: 5\n\nCorps Akira.\n".to_vec(),
+        ),
+        (
+            format!("{ANIMES}/Monster dddddddddddddddddddddddddddddddd.md"),
+            "# Monster\n\nNote: 3\n\nCorps écrit depuis.\n".as_bytes().to_vec(),
+        ),
+        (
+            format!("{ANIMES}/Berserk cccccccccccccccccccccccccccccccc.md"),
+            b"# Berserk\n\nNote: 4\n\nCorps Berserk.\n\n![x](Berserk%20cccccccccccccccccccccccccccccccc/x.png)\n"
+                .to_vec(),
+        ),
+        (
+            format!("{ANIMES}/Berserk cccccccccccccccccccccccccccccccc/x.png"),
+            check::GPS_PNG.to_vec(),
+        ),
+    ]);
+    let report = import_export(&store, &files, "Importé de Notion", Cursor::new(second)).unwrap();
+    let berserk = store.get_page("cccccccc-cccc-cccc-cccc-cccccccccccc").unwrap();
+    assert_eq!(berserk.parent_id.as_deref(), Some(ANIMES_ID));
+    assert!(b::plain_text(&berserk.content).contains("Corps Berserk"));
+    assert!(files.join(check::attached(find(&berserk.content, "image")[0])).exists());
+    let monster = store.get_page("dddddddd-dddd-dddd-dddd-dddddddddddd").unwrap();
+    assert!(b::plain_text(&monster.content).contains("Corps écrit depuis"));
+    assert!(
+        store.get_page("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb").is_err(),
+        "Akira, déjà dans sa ligne"
+    );
+    let mut said: Vec<(IssueCode, &str)> = report.issues.iter().map(|i| (i.code, i.detail.as_str())).collect();
+    said.sort_by_key(|(_, d)| d.to_string());
+    assert_eq!(
+        said,
+        [(IssueCode::RowAsPage, "Berserk"), (IssueCode::RowAsPage, "Monster")]
+    );
+    std::fs::remove_dir_all(files).unwrap();
+}
+
+/// Relecture de la PR 523, point 2 : « Foo » et « 🎬 Foo » dans la même base, mêmes propriétés.
+/// Le titre entier, emoji compris, relie d'abord ; chaque ligne garde son corps, son identifiant
+/// et son icône, sans rien d'ambigu au rapport.
+#[test]
+fn le_titre_entier_relie_avant_le_titre_sans_emoji() {
+    let store = SqliteStore::open_in_memory().unwrap();
+    let files = temp_dir();
+    let zip = animes(
+        "Nom,Note\n🎬 Foo,1\nFoo,1\n",
+        &[
+            (
+                "🎬 Foo bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "# 🎬 Foo\n\nNote: 1\n\nCorps emoji.\n",
+            ),
+            (
+                "Foo cccccccccccccccccccccccccccccccc",
+                "# Foo\n\nNote: 1\n\nCorps sans emoji.\n",
+            ),
+        ],
+    );
+    let report = import_export(&store, &files, "Importé de Notion", Cursor::new(zip)).unwrap();
+    assert!(report.issues.is_empty(), "{:?}", report.issues);
+    assert_eq!(
+        animes_rows(&store),
+        [
+            (
+                "Foo".into(),
+                "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb".into(),
+                Value::from("🎬"),
+                "Corps emoji.".into()
+            ),
+            (
+                "Foo".into(),
+                "cccccccc-cccc-cccc-cccc-cccccccccccc".into(),
+                Value::Null,
+                "Corps sans emoji.".into()
+            ),
+        ]
+    );
+    std::fs::remove_dir_all(files).unwrap();
+}
+
+/// Relecture de la PR 523, point 2 : deux lignes de même titre. Les propriétés en tête de chaque
+/// fichier départagent, quel que soit l'ordre des fichiers ; quand rien ne départage, le rapport
+/// le dit.
+#[test]
+fn deux_lignes_de_meme_titre_departagees_par_leurs_proprietes() {
+    let store = SqliteStore::open_in_memory().unwrap();
+    let files = temp_dir();
+    // Le fichier « Plan » de la note 2 vient d'abord, la ligne de la note 2 en second.
+    let zip = animes(
+        "Nom,Note\nPlan,1\nPlan,2\n",
+        &[
+            (
+                "Plan bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "# Plan\n\nNote: 2\n\nCorps de la note 2.\n",
+            ),
+            (
+                "Plan cccccccccccccccccccccccccccccccc",
+                "# Plan\n\nNote: 1\n\nCorps de la note 1.\n",
+            ),
+        ],
+    );
+    let report = import_export(&store, &files, "Importé de Notion", Cursor::new(zip)).unwrap();
+    let rows = animes_rows(&store);
+    assert_eq!(
+        (
+            rows[0].1.as_str(),
+            rows[0].3.as_str(),
+            rows[1].1.as_str(),
+            rows[1].3.as_str()
+        ),
+        (
+            "cccccccc-cccc-cccc-cccc-cccccccccccc",
+            "Corps de la note 1.",
+            "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+            "Corps de la note 2."
+        )
+    );
+    assert!(report.issues.is_empty(), "{:?}", report.issues);
+
+    // Rien ne départage : attribuées dans l'ordre, et dit.
+    let store = SqliteStore::open_in_memory().unwrap();
+    let zip = animes(
+        "Nom,Note\nPlan,1\nPlan,1\n",
+        &[
+            ("Plan bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "# Plan\n\nNote: 1\n\nUn.\n"),
+            ("Plan cccccccccccccccccccccccccccccccc", "# Plan\n\nNote: 1\n\nDeux.\n"),
+        ],
+    );
+    let report = import_export(&store, &files, "Importé de Notion", Cursor::new(zip)).unwrap();
+    let said: Vec<(IssueCode, &str)> = report.issues.iter().map(|i| (i.code, i.detail.as_str())).collect();
+    assert_eq!(said, [(IssueCode::RowAmbiguous, "Plan")]);
     std::fs::remove_dir_all(files).unwrap();
 }
 

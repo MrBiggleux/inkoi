@@ -147,7 +147,9 @@ pub async fn data_import_notion(
     let files = attachments_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || -> CmdResult<Option<NotionReport>> {
         let state = app.state::<AppState>();
-        let existing: HashSet<String> = state.db.read(|s| s.list_pages())?.into_iter().map(|p| p.id).collect();
+        let mut existing: HashSet<String> = state.db.read(|s| s.list_pages())?.into_iter().map(|p| p.id).collect();
+        // Lignes qui ont déjà un contenu : le fichier d'une ligne n'en refait pas une page (R1.5).
+        existing.extend(state.db.read(|s| s.rows_with_content())?);
         let file = std::io::BufReader::new(std::fs::File::open(path)?);
         let plan = notion::plan(file, &existing)?;
         let store = db::writer(&state)?;

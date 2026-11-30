@@ -351,6 +351,25 @@ impl SqliteStore {
             .collect())
     }
 
+    /// Lignes de base qui ont un contenu, sous la forme `<base>/<ligne>` : un import d'un export
+    /// Notion plus récent ne refait pas de leur fichier une page (lot R1.5, `notion::export::plan`).
+    /// Une ligne sans identifiant texte n'en est pas.
+    pub fn rows_with_content(&self) -> Result<std::collections::HashSet<String>> {
+        let mut stmt = self.conn.prepare(concat!(
+            "SELECT page_id, ",
+            row_id_sql!(),
+            " FROM db_rows WHERE content IS NOT NULL"
+        ))?;
+        let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?)))?;
+        let mut keys = std::collections::HashSet::new();
+        for row in rows {
+            if let (page, Some(row)) = row? {
+                keys.insert(format!("{page}/{row}"));
+            }
+        }
+        Ok(keys)
+    }
+
     /// Enregistre le contenu riche d'une ligne (`None` : l'efface) et renvoie son aperçu. Passe
     /// par l'écriture de la base : seule cette ligne est réécrite et réindexée.
     pub fn set_row_content(&self, page_id: &str, row_id: &str, content: Option<Value>) -> Result<Option<Value>> {
