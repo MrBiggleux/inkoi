@@ -138,14 +138,56 @@
 
 /* --- Tableau --------------------------------------------------------------------- */
 
+/*
+ * Le cadre arrondi ne défile pas : `clip` rogne ses coins sans faire de lui un conteneur qui
+ * défile. Avec `auto` ou `hidden`, la barre relais (`position: sticky`) resterait collée au bas
+ * du cadre, hors de l'écran, au lieu du bas de la page.
+ */
 .table-wrap {
+  overflow: clip;
+  border: var(--border-line);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+}
+.table-scroll {
   overflow-x: auto;
   /* Sans cela, `overflow-y` vaudrait `auto` : le tableau deviendrait le défilement des lignes
      virtualisées au lieu de la page. */
   overflow-y: hidden;
-  border: var(--border-line);
-  border-radius: var(--radius);
+}
+/*
+ * Barre horizontale relais (`useStickyScrollbar`) : elle suit le bas de la zone visible tant que
+ * la table est à l'écran, et reprend sa place sous « Nouvelle ligne » en bas de la table. Son
+ * fond est celui de la table, qu'elle recouvre en passant. `sticky` se règle sur la boîte
+ * intérieure de la page, marge du bas déduite : la valeur négative la rend (comme `top` pour la
+ * barre d'outils), pour que la barre touche le bas de la zone visible.
+ */
+.table-hbar {
+  position: sticky;
+  bottom: calc(var(--page-pad-bottom, 0px) * -1);
+  z-index: 2;
+  overflow-x: auto;
+  overflow-y: hidden;
   background: var(--bg-elev);
+}
+/* Le contenu fantôme qui donne sa largeur à la barre : un pixel de haut suffit pour défiler. */
+.table-hbar > div {
+  height: 1px;
+}
+/* À la souris, la barre relais remplace celle de la table, qui ferait double emploi. */
+@media (pointer: fine) {
+  .table-scroll {
+    scrollbar-width: none;
+  }
+  .table-scroll::-webkit-scrollbar {
+    display: none;
+  }
+}
+/* Au doigt (ou sans pointeur), la table défile seule, avec sa propre barre. */
+@media not (pointer: fine) {
+  .table-hbar {
+    display: none;
+  }
 }
 .db-table {
   width: 100%;

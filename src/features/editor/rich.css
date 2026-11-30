@@ -583,6 +583,17 @@
   overflow-x: auto;
   overflow-y: hidden;
 }
+/* Vue Tableau : la table défile seule en largeur (`.table-scroll`). Un conteneur qui défile ici
+   retiendrait sa barre horizontale relais (`position: sticky`) au bas de la vue, hors de l'écran
+   dans un long document ; `clip` garde la vue dans la colonne sans la faire défiler. */
+.db-inline .database:has(> .table-wrap) {
+  overflow: clip;
+}
+/* Sa barre d'outils reste à sa place, comme avant : elle ne se colle pas en haut de la page
+   (`static` : `relative` lui appliquerait le `top` négatif de sa règle collante). */
+.db-inline .db-toolbar {
+  position: static;
+}
 .db-inline-picker p {
   display: flex;
   align-items: center;

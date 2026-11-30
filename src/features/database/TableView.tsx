@@ -2,6 +2,7 @@ import { Maximize2, Plus } from 'lucide-react';
 import { formatNumberProperty } from './currency';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { useScrollVirtualizer } from './scrollVirtualizer';
+import { useStickyScrollbar } from './stickyScrollbar';
 import { Popover, useAnchor } from '@/components/Popover';
 import { MenuItem } from '@/components/ui';
 import { formatValue } from '@/lib/formula';
@@ -265,113 +266,128 @@ export function TableView() {
       virtualizer.scrollToIndex(freshIndex, { align: 'center' });
   }, [freshIndex, virtualizer]);
 
+  // Barre horizontale relais, collée au bas de la zone visible : la barre native de la table est
+  // sous sa dernière ligne, hors de l'écran tant que l'on n'y est pas descendu.
+  const {
+    scrollRef: tableScrollRef,
+    barRef,
+    width: scrollWidth,
+  } = useStickyScrollbar<HTMLDivElement, HTMLDivElement>();
+
   return (
     <div className="table-wrap">
-      <table className="db-table">
-        <thead>
-          <tr>
-            {properties.map((p) => (
-              <HeaderCell key={p.id} property={p} />
-            ))}
-            <th className="col-add">
-              <button
-                className="icon-btn small"
-                title={t('database.table.addProperty')}
-                onClick={addMenu.toggle}
-              >
-                <Plus size={14} />
-              </button>
-              <AddPropertyMenu
-                anchor={addMenu.anchor}
-                onClose={addMenu.close}
-                onAdd={(type) =>
-                  change(
-                    (d) =>
-                      addProperty(d, type, undefined, {
-                        // Relation : vers la base elle-même d'abord (réglable ensuite).
-                        ...(type === 'relation' && { relation: {} }),
-                        ...(type === 'rollup' && {
-                          rollup: {
-                            relationId: d.properties.find((p) => p.type === 'relation')?.id ?? '',
-                            fn: 'count' as const,
-                          },
-                        }),
-                      })[0],
-                  )
-                }
-              />
-            </th>
-          </tr>
-        </thead>
-        <tbody ref={listRef}>
-          {before > 0 && (
-            <tr className="db-spacer" aria-hidden>
-              <td colSpan={span} style={{ height: before }} />
+      <div className="table-scroll" ref={tableScrollRef}>
+        <table className="db-table">
+          <thead>
+            <tr>
+              {properties.map((p) => (
+                <HeaderCell key={p.id} property={p} />
+              ))}
+              <th className="col-add">
+                <button
+                  className="icon-btn small"
+                  title={t('database.table.addProperty')}
+                  onClick={addMenu.toggle}
+                >
+                  <Plus size={14} />
+                </button>
+                <AddPropertyMenu
+                  anchor={addMenu.anchor}
+                  onClose={addMenu.close}
+                  onAdd={(type) =>
+                    change(
+                      (d) =>
+                        addProperty(d, type, undefined, {
+                          // Relation : vers la base elle-même d'abord (réglable ensuite).
+                          ...(type === 'relation' && { relation: {} }),
+                          ...(type === 'rollup' && {
+                            rollup: {
+                              relationId: d.properties.find((p) => p.type === 'relation')?.id ?? '',
+                              fn: 'count' as const,
+                            },
+                          }),
+                        })[0],
+                    )
+                  }
+                />
+              </th>
             </tr>
-          )}
-          {virtualItems.map(({ index }) => {
-            const item = items?.[index];
-            if (item?.kind === 'group' && group)
+          </thead>
+          <tbody ref={listRef}>
+            {before > 0 && (
+              <tr className="db-spacer" aria-hidden>
+                <td colSpan={span} style={{ height: before }} />
+              </tr>
+            )}
+            {virtualItems.map(({ index }) => {
+              const item = items?.[index];
+              if (item?.kind === 'group' && group)
+                return (
+                  <GroupRow
+                    key={item.key}
+                    index={index}
+                    property={group}
+                    option={item.option}
+                    count={item.count}
+                    open={item.open}
+                    span={span}
+                    measure={virtualizer.measureElement}
+                  />
+                );
+              if (item?.kind === 'add' && group)
+                return (
+                  <GroupAddRow
+                    key={item.key}
+                    index={index}
+                    property={group}
+                    option={item.option}
+                    span={span}
+                    onAdd={newRow}
+                    measure={virtualizer.measureElement}
+                  />
+                );
+              const row = item?.kind === 'row' ? item.row : rows[index];
+              const key = item?.key ?? row?.id;
+              if (!row || (items && !item)) return null;
               return (
-                <GroupRow
-                  key={item.key}
+                <TableRow
+                  key={key}
+                  row={row}
                   index={index}
-                  property={group}
-                  option={item.option}
-                  count={item.count}
-                  open={item.open}
-                  span={span}
+                  properties={properties}
+                  fresh={key === fresh}
+                  onShown={clearFresh}
                   measure={virtualizer.measureElement}
                 />
               );
-            if (item?.kind === 'add' && group)
-              return (
-                <GroupAddRow
-                  key={item.key}
-                  index={index}
-                  property={group}
-                  option={item.option}
-                  span={span}
-                  onAdd={newRow}
-                  measure={virtualizer.measureElement}
-                />
-              );
-            const row = item?.kind === 'row' ? item.row : rows[index];
-            const key = item?.key ?? row?.id;
-            if (!row || (items && !item)) return null;
-            return (
-              <TableRow
-                key={key}
-                row={row}
-                index={index}
-                properties={properties}
-                fresh={key === fresh}
-                onShown={clearFresh}
-                measure={virtualizer.measureElement}
-              />
-            );
-          })}
-          {after > 0 && (
-            <tr className="db-spacer" aria-hidden>
-              <td colSpan={span} style={{ height: after }} />
+            })}
+            {after > 0 && (
+              <tr className="db-spacer" aria-hidden>
+                <td colSpan={span} style={{ height: after }} />
+              </tr>
+            )}
+          </tbody>
+          <tfoot>
+            <tr>
+              {properties.map((p) => (
+                <AggregateCell key={p.id} property={p} />
+              ))}
+              <td />
             </tr>
-          )}
-        </tbody>
-        <tfoot>
-          <tr>
-            {properties.map((p) => (
-              <AggregateCell key={p.id} property={p} />
-            ))}
-            <td />
-          </tr>
-        </tfoot>
-      </table>
-      {/* Tableau regroupé : chaque groupe a sa ligne « Nouvelle ligne ». */}
-      {(!items || items.length === 0) && (
-        <button className="add-row" onClick={() => newRow(null)}>
-          <Plus size={14} /> {t('database.newRow')}
-        </button>
-      )}
+          </tfoot>
+        </table>
+        {/* Tableau regroupé : chaque groupe a sa ligne « Nouvelle ligne ». */}
+        {(!items || items.length === 0) && (
+          <button className="add-row" onClick={() => newRow(null)}>
+            <Plus size={14} /> {t('database.newRow')}
+          </button>
+        )}
+      </div>
+      {/* Doublure de la barre native, à la souris seulement (database.css) : ni lue par un lecteur
+          d'écran, ni atteinte par Tab ; le clavier fait défiler la table elle-même. */}
+      <div className="table-hbar" ref={barRef} aria-hidden tabIndex={-1} hidden={!scrollWidth}>
+        <div style={{ width: scrollWidth }} />
+      </div>
     </div>
   );
 }

@@ -173,6 +173,12 @@ Relevés par la chasse aux défauts du 27 novembre 2026 ; à vérifier sur tout 
 - **Une carte s'ouvre aussi au clavier** (Entrée), même quand elle se déplace (Espace saisit et dépose).
 - **Un texte trop long se termine par des points de suspension** (`text-overflow: ellipsis`), jamais par une coupe
   nette.
+- **Une barre de défilement reste atteignable.** Un contenu qui défile en largeur dans une page qui défile en
+  hauteur (vue Tableau d'une base) a sa barre native sous sa dernière ligne, hors de l'écran : à la souris, une barre
+  relais collée au bas de la zone visible la remplace (`useStickyScrollbar`, `features/database/stickyScrollbar.ts`,
+  règles `.table-hbar` de `database.css`) ; au doigt, le contenu défile seul. Aucun cadre entre elle et la page ne
+  prend `overflow: auto` ni `hidden` (`clip` pour rogner des coins arrondis) : `position: sticky` s'y arrêterait.
+  Le kanban a encore ce défaut.
 - **Un choix en ligne se parcourt au clavier** (choix d'une page, d'un bloc) : le focus arrive dans son champ, les
   flèches passent du champ à la liste, Entrée prend le premier choix, Échap revient d'un pas ou retire le bloc vide.
   Une fois le choix fait, le focus revient au texte.

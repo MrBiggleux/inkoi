@@ -889,9 +889,12 @@
 /* --- Page ---------------------------------------------------------------------- */
 
 .page-scroll {
+  /* Marge du bas, lue aussi par ce qui se colle au bas de la zone visible (`position: sticky`
+     se règle sur la boîte intérieure, marges déduites) : la barre horizontale d'un tableau. */
+  --page-pad-bottom: calc(var(--space) * 12);
   height: 100%;
   overflow-y: auto;
-  padding: calc(var(--space) * 5) calc(var(--space) * 4) calc(var(--space) * 12);
+  padding: calc(var(--space) * 5) calc(var(--space) * 4) var(--page-pad-bottom);
 }
 /*
  * Apparence par objet (#89, ADR 0010 couche 3) : variables locales posées par la page
@@ -1937,7 +1940,8 @@
     display: none;
   }
   .page-scroll {
-    padding: calc(var(--space) * 3) calc(var(--space) * 2) calc(var(--space) * 10);
+    --page-pad-bottom: calc(var(--space) * 10);
+    padding: calc(var(--space) * 3) calc(var(--space) * 2) var(--page-pad-bottom);
   }
   .page-title {
     font-size: calc(var(--font-size-base) * 1.9);
