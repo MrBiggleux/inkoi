@@ -447,3 +447,10 @@ document.activeElement)`, exécuté pendant le premier rendu, quand la page n'a 
   (`if (page && onPage && …) setShownRow(…)`), et React relance aussitôt le rendu. Une ref lue pendant le rendu
   ferait la même chose, mais les règles de React l'interdisent. Côté Angular, c'est un champ mis à jour dans
   `ngOnChanges` seulement quand l'entrée est valable.
+- **Une liste virtualisée au clavier : une seule ligne dans l'ordre de tabulation** (`features/attachments/
+AttachmentsDialog.tsx`, M2.2). Des milliers de boutons tabulables rendraient la sortie de la liste interminable,
+  et la plupart ne sont pas dessinés. Seule la ligne « active » a `tabIndex={0}`, les autres `-1` ; les flèches,
+  Début et Fin déplacent l'index actif, demandent au virtualiseur de faire défiler jusqu'à lui (`scrollToIndex`),
+  puis posent le focus à l'image suivante (`requestAnimationFrame`), quand la ligne existe. Au retour d'un détail
+  qui remplaçait la liste, la ligne ouverte reprend le focus de la même façon. Côté Angular, c'est le
+  `FocusKeyManager` du CDK avec un `cdk-virtual-scroll-viewport`.

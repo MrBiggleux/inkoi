@@ -12,4 +12,5 @@ permissions = [
   "allow-data-import-docs",
   "allow-storage-usage",
   "allow-storage-compact",
+  "allow-storage-attachments",
 ]

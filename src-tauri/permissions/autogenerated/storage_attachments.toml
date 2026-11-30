@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-storage-attachments"
+description = "Enables the storage_attachments command without any pre-configured scope."
+commands.allow = ["storage_attachments"]
+
+[[permission]]
+identifier = "deny-storage-attachments"
+description = "Denies the storage_attachments command without any pre-configured scope."
+commands.deny = ["storage_attachments"]

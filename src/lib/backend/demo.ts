@@ -74,6 +74,7 @@ import {
   lightenDemoDoc,
   openDemoDoc,
 } from './demoLighten';
+import { attachmentInventory } from './demoAttachments';
 import { DemoPages } from './demoSchema';
 import { BackendError } from './errors';
 import type { DatabaseContent } from '@/features/database/model';
@@ -976,7 +977,17 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
   // Aperçus de livres annulés (L1.5).
   const cancelledBooks = new Set<string>();
   const quickNoteHandlers = new Set<(pageId: string) => void>();
-  const attachments = new Map<string, { name: string; data: Blob; url?: string }>();
+  // `at` : date d'enregistrement (celle du fichier dans le cœur) ; à défaut, le lancement de la démo.
+  const attachments = new Map<string, { name: string; data: Blob; url?: string; at?: string }>();
+  const startedAt = new Date().toISOString();
+  const DEMO_ILLUSTRATIONS = new Set([
+    'potager.svg',
+    'club-photo.svg',
+    'phare.svg',
+    'vagues.svg',
+    'affiche.svg',
+    'ancien-plan.svg',
+  ]);
   // Clés « enregistrées » dans le trousseau simulé : seule leur présence compte.
   const keys = new Set<string>();
   const connectors = CONNECTORS.map((c) => ({ ...c }));
@@ -2106,6 +2117,38 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       return toSummary(saved);
     },
 
+    async attachmentInventory() {
+      await wait(250);
+      return attachmentInventory({
+        files: [...attachments].map(([id, file]) => ({
+          id,
+          size: file.data.size,
+          modified: file.at ?? startedAt,
+        })),
+        pages: [...pages.values()],
+        metas,
+        trash: [...trash.values()].map(({ entry, pages: branch, metas: branchMetas }) => ({
+          pageId: entry.pageId,
+          title: entry.title,
+          kind: entry.kind,
+          pages: branch,
+          metas: branchMetas,
+        })),
+        versions: versions.map((v) => ({
+          pageId: v.summary.pageId,
+          title: v.summary.title,
+          sealed: v.summary.sealed,
+          page: v.page,
+        })),
+        settings,
+        spaces: [...spaces.values()],
+        sealed: (page, meta) => {
+          const date = (meta?.appearance as { journal?: { date?: unknown } } | null)?.journal?.date;
+          return journal.enabled && page.kind === 'document' && typeof date === 'string';
+        },
+        unlocked: journal.unlocked,
+      });
+    },
     async storageUsage() {
       return storageUsage();
     },
@@ -2765,7 +2808,13 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
     async saveAttachment(data, name) {
       // `uuid.ext`, comme le cœur : l'extension dit le vrai type du fichier (PDF, image…).
       const id = newAttachmentId(name);
-      attachments.set(id, { name, data });
+      // Les illustrations de la démo (`templates/seed.ts`, `editor/samples.ts`) sont datées d'un
+      // mois avant son lancement : la vue des pièces jointes y montre une orpheline, alors qu'un
+      // fichier ajouté pendant l'essai reste « récent » (`ORPHAN_AFTER_DAYS`).
+      const at = DEMO_ILLUSTRATIONS.has(name)
+        ? new Date(Date.now() - 30 * 86_400_000).toISOString()
+        : new Date().toISOString();
+      attachments.set(id, { name, data, at });
       return id;
     },
 

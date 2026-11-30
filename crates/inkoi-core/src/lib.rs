@@ -5,6 +5,7 @@
 
 pub mod archive;
 pub mod book;
+pub mod citations;
 pub mod content;
 pub mod craft;
 pub mod dashboard;

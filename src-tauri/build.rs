@@ -76,6 +76,8 @@ const COMMANDS: &[&str] = &[
     // Place sur le disque (M2.1)
     "storage_usage",
     "storage_compact",
+    // Pièces jointes et leurs citations (M2.2)
+    "storage_attachments",
     "recordings_start",
     "recordings_append",
     "recordings_finish",

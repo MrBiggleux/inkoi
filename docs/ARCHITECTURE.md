@@ -1062,6 +1062,85 @@ recopiées) : pièce jointe d'abord, `src` en secours, identifiant invalide jama
     il reste, même après un allègement. Les tailles sont relues après chaque passage, réussi ou non ;
     illisibles, la carte reste, avec son action. La lecture d'un export Notion ou Craft, avant son écriture, ne tient pas la base :
     le compactage peut se faire pendant ce temps, l'écriture de l'import attend sa fin.
+- **Pièces jointes et leurs citations** (lot M2.2, `crates/inkoi-core/src/citations.rs`, commande
+  `storage_attachments`, vue `features/attachments/`, carte « Pièces jointes » de Réglages › Données) :
+  - **Calculé à la demande**, quand la vue s'ouvre, sur un lecteur du pool (les enregistrements n'attendent pas),
+    hors du fil de l'interface. Aucun index tenu à l'écriture : rien n'est lu à l'ouverture d'une page ni au
+    lancement, et aucun chemin d'écriture (éditeur, import, synchronisation, version restaurée, corbeille) ne peut
+    oublier de le tenir à jour. Une entrée scellée du journal n'étant jamais indexée (ADR 0012), un index ne
+    pourrait pas tenir ses citations. Mesures et raisons du choix : `docs/PERFORMANCE.md` (lot M2.2).
+  - **Fichiers listés** : ceux dont le nom a la forme qu'écrivent Inkoi et ses importeurs, un UUID et une extension
+    facultative de 1 à 8 lettres ou chiffres (`is_saved_attachment_name`). Les autres (`Thumbs.db`, `desktop.ini`,
+    une copie partielle, un fichier nommé `png`) ne sont pas des pièces jointes : comptés (`foreign`), jamais listés.
+  - **Repérage** : les identifiants des fichiers sont cherchés tels quels (Aho-Corasick, un passage pour tous) dans
+    tout ce qui peut en citer : contenu, icône, couverture et métadonnées des pages ; lignes des bases (données et
+    contenu riche) ; pages des carnets ; réglages (bibliothèque des décors) ; icônes des espaces ; versions (morceaux
+    décompressés, une fois chacun, et en-têtes : icône, couverture) ; corbeille (la branche entière) ; contenus en
+    quarantaine ; **tous** les états Yjs (`doc_states`, `doc_pending`). La forme du nœud n'importe pas : image, bloc
+    fichier (PDF, vidéo, son), transcription, cellule « Fichiers et médias », icône et couverture d'une ligne, décor,
+    image et fond PDF d'un carnet, portfolio, couverture d'un livre. Un identifiant écrit dans un texte compte aussi :
+    une pièce jointe de trop peut être gardée, aucune ne peut être oubliée. Toutes les sources sont lues dans une même
+    transaction de lecture.
+  - **États Yjs sans page** : celui d'une page présente cite pour elle (son JSON peut être en retard sur lui). Celui
+    d'une page à la corbeille cite pour sa branche : une modification reçue d'un autre appareil pendant qu'elle y est
+    va dans l'état, pas dans le JSON de la corbeille, et la restauration la rend telle quelle. Celui d'une page ni
+    présente ni à la corbeille est « détaché » (`detached`) : journal reçu avant sa page (`apply_remote_doc`), ou
+    reste d'une page supprimée. Tous deux gardent le fichier.
+  - **Brouillon de la note rapide** : il vit dans le stockage local de sa fenêtre, et ses enregistrements sont écrits
+    dans le dossier avant que la note le soit. L'interface dit leurs identifiants au cœur dans le réglage
+    `quickNote.draftFiles` (à chaque changement de la liste, et avant chaque calcul) : ils sont cités (`draft`).
+    Ce réglage n'est jamais repris d'une archive.
+  - **Statut**, décidé par le cœur : citée (page, ligne, réglage, espace, brouillon) ; gardée (seulement une version,
+    la corbeille, la quarantaine ou un état Yjs détaché : pas orpheline) ; inconnue (rien de ce qui a pu être lu ne la
+    cite, alors qu'une source ne l'a pas été) ; récente (rien d'enregistré ne la cite, mais le fichier a moins de
+    `ORPHAN_AFTER_DAYS` jours, 7, ou pas de date) ; orpheline (rien d'enregistré ne la cite, tout a été lu, et le
+    fichier est plus ancien que le délai). Une même page qui cite deux fois un fichier compte une citation.
+  - **Sources non lues** : une entrée scellée du journal (page, version, branche à la corbeille, une fois par
+    branche) n'est lue que si sa clé est ouverte dans le processus, en mémoire, sans rien écrire ; verrouillée, elle
+    n'est ni lue ni citée (`unread`). Une source abîmée (morceau de version illisible, entrée indéchiffrable, version
+    qui ne se relit pas) ne fait pas échouer le calcul : elle est nommée (`unreadable` : lieu, page, titre, erreur) et
+    comptée comme non lue. Dans les deux cas, ce que rien d'autre ne cite est « inconnu ». La vue ne montre alors ni le
+    nom (il viendrait de l'entrée) ni l'aperçu (ce pourrait être sa photo) d'une pièce jointe inconnue, ni dans la liste
+    ni dans le détail, et elle relit tout quand le journal se verrouille ou s'ouvre.
+  - **Ce que le calcul ne lit pas**, et qu'un nettoyage (lot M2.3) doit prendre en compte avant de supprimer quoi
+    que ce soit. C'est la raison du délai avant « orpheline », et le texte de la vue dit « rien d'enregistré ne la
+    cite », pas « rien ne la cite » :
+    - une modification pas encore enregistrée (éditeur, fiche, carnet en cours de saisie) ;
+    - l'historique d'annulation d'un éditeur, après la suppression d'un bloc image, d'un fichier ou d'une ligne ;
+    - le presse-papiers (un bloc copié ou coupé, collé plus tard) ;
+    - les autres appareils du coffre, et ce que le coffre n'a pas encore livré ici (une page qui citera le fichier) ;
+    - les sauvegardes de `backups/` (d'avant une migration, d'avant le rangement des lignes, d'avant la reprise d'un
+      coffre), qui citent les fichiers de leur époque ;
+    - les archives exportées (« toutes mes données »), qui emportent leurs fichiers ;
+    - les enregistrements en cours, rangés à part jusqu'à leur fin (`recordings`), puis cités par la note ou le
+      brouillon ;
+    - le journal verrouillé et les sources abîmées, eux, sont dits (« inconnue »).
+  - **Questions laissées à M2.3** :
+    - **Le délai part de la date du fichier**, pas du moment où il a perdu sa dernière citation : le cœur ne sait pas
+      depuis quand rien ne cite un fichier. Un fichier ancien qui perd sa dernière citation sans version pour le
+      garder (décor retiré de la bibliothèque, icône d'un espace changée, modification faite juste après la dernière
+      version automatique) est « orphelin » aussitôt, et la vue dit seulement « plus de 7 jours, rien d'enregistré ne le
+      cite aujourd'hui ». Une suppression devra dater la première fois qu'une pièce jointe a été vue sans citation
+      (première observation enregistrée), et compter son délai à partir de là, pas de la date du fichier.
+    - **Un état Yjs détaché garde ses fichiers sans fin** : celui d'une page synchronisée puis supprimée pour de bon
+      reste en base (`drop_unsynced_orphan_states` ne retire que ce qu'aucun coffre n'a vu), au même titre que celui
+      d'une page pas encore arrivée. La vue dit « état d'un document sans page : pas encore arrivée, ou supprimée ».
+      M2.3 devra distinguer les deux cas (piste à vérifier : la suppression publiée par la synchronisation, colonne
+      `deleted` de `sync_pages`), ou purger ces états.
+  - **Tables** : chacune est rangée dans `SCANNED` (avec ses colonnes) ou `IGNORED` (avec la raison) ; un essai
+    compare ces listes au schéma, et une migration qui ajoute une table ou une colonne le fait échouer tant qu'on n'a
+    pas dit si elle peut citer une pièce jointe. Un essai par sorte de citation, et des mutations (chaque source
+    retirée tour à tour) le vérifient.
+  - **Vue** : liste virtualisée (une ligne de 56 px : aperçu chargé à l'affichage, nom, type, poids, date, statut),
+    tri (date, nom, poids, type, citations), recherche (nom, identifiant, titres de ce qui cite), filtres en pastilles
+    (toutes, orphelines, gardées ; récentes et inconnues quand il y en a). La ligne active reste dessinée hors de la
+    vue (le focus ne se perd pas en défilant, Tab la trouve toujours) ; pendant une relecture, le focus reste dans la
+    fenêtre. Le détail dit ce qui cite et ce qui garde, et ouvre la page, la ligne (fiche en pleine page) ou la page
+    d'une version ; une branche à la corbeille, un état détaché ou un réglage ne s'ouvrent pas. Rien n'est supprimé
+    (lot M2.3, qui attend un amendement de l'ADR 0020).
+  - Moteur de démonstration : `src/lib/backend/demoAttachments.ts`, mêmes règles sur les données simulées. Ses
+    illustrations sont datées d'un mois avant son lancement : la démo montre une pièce citée, une citée seulement par
+    une version et une orpheline ; un fichier ajouté pendant l'essai est « récent ».
 - Les migrations SQLite sont versionnées via `PRAGMA user_version` (`crates/inkoi-core/src/store.rs`, #79) :
   - avant la première migration d'une base existante, copie complète par `VACUUM INTO` dans `<données>/backups/`
     (`notylus-<date>-<n°>-v<version>.db`, 5 gardées) ; si la copie échoue, rien n'est migré, et le fichier

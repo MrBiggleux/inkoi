@@ -23,6 +23,9 @@ pub enum CoreError {
     /// que l'on allégeait reste comme elle était.
     #[error("pièce jointe impossible à écrire : {0}")]
     Attachment(std::io::Error),
+    /// Dossier des pièces jointes impossible à parcourir (M2.2) : leur inventaire n'est pas fait.
+    #[error("dossier des pièces jointes illisible : {0}")]
+    AttachmentFolder(std::io::Error),
     /// Filtre ou tri qu'il faut laisser à l'interface (formule, texte localisé) : `{0}` dit lequel.
     #[error("requête non prise en charge par le cœur : {0}")]
     UnsupportedQuery(String),

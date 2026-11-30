@@ -259,6 +259,98 @@ export const settings = {
       diskSpace:
         'Il faut {needed} de libre sur le disque pour compacter la base, et il en reste {available}. Rien n’a été modifié.',
     },
+    attachments: {
+      title: 'Pièces jointes',
+      hint: 'Les images, fichiers, vidéos et sons de vos pages, avec ce qui cite chacun : pages, lignes, versions, corbeille. Toute la base est lue à l’ouverture de la vue, jamais avant.',
+      open: 'Voir les pièces jointes',
+      loading: 'Lecture de la base…',
+      failed: 'Lecture impossible : {message}',
+      retry: 'Réessayer',
+      search: 'Chercher une pièce jointe',
+      sort: 'Trier par',
+      sorts: {
+        date: 'Date',
+        name: 'Nom',
+        size: 'Poids',
+        type: 'Type',
+        citations: 'Citations',
+      },
+      filter: 'Pièces jointes à afficher',
+      filters: {
+        all: 'Toutes · {count}',
+        orphan: 'Orphelines · {count}',
+        recent: 'Récentes · {count}',
+        kept: 'Gardées · {count}',
+        unknown: 'Inconnues · {count}',
+      },
+      summary: {
+        one: '{count} pièce jointe, {size}',
+        other: '{count} pièces jointes, {size}',
+      },
+      list: 'Pièces jointes',
+      empty: 'Aucune pièce jointe.',
+      noMatch: 'Aucune pièce jointe ne correspond.',
+      cited: { one: '{count} citation', other: '{count} citations' },
+      kept: 'Gardée',
+      recent: 'Récente',
+      unknown: 'Inconnue',
+      orphan: 'Orpheline',
+      locked: {
+        one: 'Le journal est verrouillé : {count} élément scellé n’a pas été lu. Ce que rien d’autre ne cite est dit inconnu, sans nom ni aperçu.',
+        other:
+          'Le journal est verrouillé : {count} éléments scellés n’ont pas été lus. Ce que rien d’autre ne cite est dit inconnu, sans nom ni aperçu.',
+      },
+      kinds: {
+        image: 'Image',
+        pdf: 'PDF',
+        video: 'Vidéo',
+        audio: 'Son',
+        file: 'Fichier',
+      },
+      back: 'Toutes les pièces jointes',
+      size: 'Poids',
+      date: 'Date',
+      type: 'Type',
+      id: 'Identifiant',
+      citedBy: 'Citée par',
+      keptBy: 'Gardée par',
+      noneCited:
+        'Le fichier a plus de {days} jours, et rien d’enregistré ne le cite aujourd’hui : ni une page, ni une ligne, ni une version, ni la corbeille. Depuis quand, le calcul ne le sait pas ; une modification en cours, l’historique d’annulation et le presse-papiers ne sont pas lus.',
+      recentCited:
+        'Rien d’enregistré ne la cite encore, mais elle a moins de {days} jours : ce qui la cite n’est peut-être pas encore enregistré (modification en cours, annulation, presse-papiers). Elle n’est dite orpheline qu’après ce délai.',
+      unknownCited:
+        'Rien de ce qui a pu être lu ne la cite : peut-être une entrée du journal verrouillé, ou une source abîmée.',
+      keptOnly:
+        'Aucune page ni aucune ligne ne la cite, seulement une version, la corbeille, un contenu mis de côté ou l’état d’un document sans page (pas encore arrivée, ou supprimée) : elle n’est pas orpheline.',
+      unreadable: {
+        one: '{count} source abîmée n’a pas pu être lue : ce que rien d’autre ne cite est dit inconnu.',
+        other:
+          '{count} sources abîmées n’ont pas pu être lues : ce que rien d’autre ne cite est dit inconnu.',
+      },
+      unreadableSource: '{place} « {title} »',
+      foreign: {
+        one: '{count} fichier du dossier n’est pas une pièce jointe : il n’est pas listé.',
+        other:
+          '{count} fichiers du dossier ne sont pas des pièces jointes : ils ne sont pas listés.',
+      },
+      draft: 'Brouillon de la note rapide',
+      places: {
+        page: 'Page',
+        row: 'Ligne de « {base} »',
+        settings: 'Réglages',
+        space: 'Espace',
+        version: 'Version',
+        trash: 'Corbeille',
+        quarantine: 'Contenu mis de côté',
+        detached: 'État d’un document sans page',
+        draft: 'Note rapide',
+      },
+      decorLibrary: 'Bibliothèque des décors',
+      setting: 'Un réglage de l’application',
+      untitled: 'Sans titre',
+      journal: 'Entrée du journal',
+      openPage: 'Ouvrir',
+    },
     versions: {
       title: 'Historique des versions',
       hint: 'Inkoi garde l’état d’avant de vos pages : à la première modification d’une séance, puis au plus une fois toutes les 10 minutes, et avant les opérations risquées (IA, import, synchronisation qui retire beaucoup). Les versions anciennes s’éclaircissent : toutes sur 24 heures, une par heure sur 7 jours, une par jour sur 30 jours, puis une par semaine. Les versions nommées restent.',

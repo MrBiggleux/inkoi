@@ -890,3 +890,37 @@ macOS, build `--release`, deux passages :
   relisent. Le fichier lui-même n'avait presque pas de place libre : l'essentiel du gain est le journal, que
   SQLite garde à la plus grande taille qu'il a atteinte (aucune limite `journal_size_limit` n'est posée) et que
   seul un point de contrôle `TRUNCATE` ramène à zéro.
+
+### Pièces jointes et leurs citations (lot M2.2, 30 novembre 2026)
+
+`--run` ajoute à la base de travail 2 000 fichiers : 1 200 cités par des documents, 400 par des cellules de la base de
+20 000 lignes, 200 par une version seulement (l'image retirée de la page ensuite), 200 que rien ne cite ; s'y ajoutent
+les 50 images du document allégé. Puis il mesure `attachment_inventory` (`crates/inkoi-core/src/citations.rs`) sur un
+lecteur du pool, comme la commande. Apple M4 Pro, macOS, build `--release`, trois passages :
+
+| Opération                                                                    | Froid (ms) | Chaud (ms) | Remarque                                                        |
+| ---------------------------------------------------------------------------- | ---------: | ---------: | --------------------------------------------------------------- |
+| Pièces jointes et leurs citations : 2 050 fichiers, toute la base lue        |  337 à 356 |  335 à 553 | versions décompressées, corbeille et états Yjs compris ; 631 ko |
+| Repérage des pièces jointes dans le document de 2 000 blocs (0,5 Mo de JSON) |  1,3 à 2,1 |  1,2 à 1,3 | ce qu'un index tenu à l'écriture ajouterait à l'enregistrement  |
+
+- Mesures refaites après la relecture (tous les états Yjs lus, sources abîmées comptées, noms `uuid.ext` seuls) :
+  trois passages ; un relevé isolé à 553 ms (mesure à chaud du premier passage), les cinq autres entre 335 et
+  356 ms. L'inventaire est daté après le délai (`attachment_inventory_at`) : les 2 000 fichiers venant d'être
+  écrits seraient sinon tous « récents ».
+- Le compte est exact : 1 650 citées, 200 gardées par une version seulement, 200 orphelines (l'exemple le vérifie).
+- **Calcul lancé par la vue, pas d'index.** Un index ne coûterait presque rien à l'enregistrement (le repérage
+  ci-dessus, plus l'écriture de ses lignes) : la vitesse ne départage pas les deux options. Ce qui les départage est la
+  sûreté. Un index devrait être tenu sur chaque chemin d'écriture (éditeur en JSON et en Yjs, importeurs,
+  synchronisation, version restaurée, corbeille, allègement, archive), et un seul oubli ferait sortir « orpheline »
+  une pièce jointe citée, que le nettoyage (M2.3) supprimerait. Une entrée scellée du journal n'est jamais indexée
+  (ADR 0012) : ses citations ne pourraient pas l'être. Le calcul à la demande lit ce qui est enregistré, sans rien à
+  tenir à jour, en un tiers de seconde, sur un lecteur du pool (les enregistrements n'attendent pas), et seulement
+  quand l'utilisateur ouvre la vue : rien à l'ouverture d'une page ni au lancement.
+- **Interface** (moteur de démonstration, Chromium sans interface, 1 280 px) avec 2 000 pièces jointes, dont
+  1 500 images citées par 300 pages : 17 lignes dessinées ; un défilement de toute la liste (40 px par image,
+  2 797 images) tient la cadence de l'écran (médiane 16,7 ms, comme au repos) une fois coupé le flou peint derrière
+  les fenêtres ; avec lui, 26 ms de médiane et 28 ms au 95ᵉ centile, sans les aperçus comme avec eux : c'est le
+  flou des deux fenêtres superposées (Réglages, puis Pièces jointes), peint en rendu logiciel, pas la liste. Une
+  recherche redessine la liste en 28 à 57 ms ; une seconde ouverture de la vue montre la liste en 508 ms, dont
+  360 de calcul dans le moteur de démonstration (250 d'attente simulée). Script : `fluidite.mjs` du lot, dans le
+  dossier de notes de la session.

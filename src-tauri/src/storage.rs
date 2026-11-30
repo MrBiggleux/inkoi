@@ -2,6 +2,7 @@
 //! Les règles sont dans le cœur (`inkoi_core::storage`) : ici, seulement ce que l'application
 //! sait de plus que lui, le dossier des pièces jointes et la synchronisation en cours.
 
+use inkoi_core::citations::AttachmentInventory;
 use inkoi_core::storage::{Compaction, StorageUsage};
 use inkoi_core::Database;
 use tauri::AppHandle;
@@ -17,6 +18,17 @@ use crate::sync::SyncHandle;
 pub async fn storage_usage(app: AppHandle) -> CmdResult<StorageUsage> {
     let files = attachments_dir(&app)?;
     db::blocking(app, move |state| Ok(state.db.storage_usage(&files)?)).await
+}
+
+/// Toutes les pièces jointes, avec ce qui cite chacune (M2.2, lecture seule) : toute la base est
+/// lue, sur un lecteur du pool (les enregistrements n'attendent pas), hors du fil de l'interface.
+#[tauri::command]
+pub async fn storage_attachments(app: AppHandle) -> CmdResult<AttachmentInventory> {
+    let files = attachments_dir(&app)?;
+    db::blocking(app, move |state| {
+        Ok(state.db.read(|s| s.attachment_inventory(&files))?)
+    })
+    .await
 }
 
 /// Compacte la base, hors du fil de l'interface : rend la taille avant et après. Refusée pendant

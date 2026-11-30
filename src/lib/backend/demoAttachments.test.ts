@@ -1,0 +1,133 @@
+// Pièces jointes et leurs citations dans le moteur de démonstration (M2.2) : mêmes règles que le
+// cœur, sur ses données simulées (lignes, versions, corbeille, réglages, journal verrouillé).
+import { describe, expect, it } from 'vitest';
+import { backend } from './index';
+
+const file = (name: string, type = 'image/png') =>
+  backend.saveAttachment(new Blob(['x'.repeat(2048)], { type }), name);
+const page = (title: string, content: unknown, kind: 'document' | 'database' = 'document') =>
+  backend
+    .createPage({ kind, parentId: null, title, icon: null })
+    .then(async (created) => (await backend.updatePage(created.id, { content }), created.id));
+const of = async (id: string) =>
+  (await backend.attachmentInventory()).files.find((f) => f.id === id)!;
+
+describe('pièces jointes (démo)', () => {
+  it('dit ce qui cite chaque fichier : page, ligne, version seule, rien', async () => {
+    const photo = await file('photo.png');
+    const quote = await file('devis.pdf', 'application/pdf');
+    const old = await file('ancien.png');
+    const lost = await file('perdu.png');
+    const doc = await page('Voyage', {
+      type: 'doc',
+      content: [
+        { type: 'image', attrs: { attachment: photo, alt: 'Plage' } },
+        { type: 'attachment', attrs: { id: old, name: 'Ancien.png', mime: 'image/png', size: 1 } },
+      ],
+    });
+    const base = await page(
+      'Travaux',
+      {
+        properties: [{ id: 't', name: 'Nom', type: 'title' }],
+        rows: [{ id: 'r1', cells: { t: 'Cuisine', f: [{ ref: quote, name: 'Devis.pdf' }] } }],
+        views: [],
+      },
+      'database',
+    );
+    await backend.createVersion(doc);
+    await backend.updatePage(doc, {
+      content: { type: 'doc', content: [{ type: 'image', attrs: { attachment: photo } }] },
+    });
+
+    expect(await of(photo)).toMatchObject({ status: 'cited', cited: 1, name: 'Plage' });
+    expect((await of(photo)).citations.map((c) => c.place)).toEqual(['page', 'version']);
+    const cell = await of(quote);
+    expect(cell).toMatchObject({ status: 'cited', name: 'Devis.pdf' });
+    expect(cell.citations[0]).toMatchObject({
+      place: 'row',
+      pageId: base,
+      rowId: 'r1',
+      title: 'Cuisine',
+    });
+    expect(await of(old)).toMatchObject({ status: 'kept', cited: 0, kept: 1, name: 'Ancien.png' });
+    // Tout juste écrit, rien ne le cite : « récent », pas encore orphelin. Une illustration de la
+    // démo, datée d'avant son lancement, l'est.
+    expect(await of(lost)).toMatchObject({ status: 'recent', citations: [], name: null });
+    const old2 = await file('affiche.svg', 'image/svg+xml');
+    expect(await of(old2)).toMatchObject({ status: 'orphan', citations: [] });
+
+    // À la corbeille : gardée, pas orpheline.
+    await backend.deletePage(base);
+    expect((await of(quote)).status).toBe('kept');
+    expect((await of(quote)).citations[0].place).toBe('trash');
+  });
+
+  it('une entrée du journal verrouillé n’est ni lue ni citée', async () => {
+    const sound = await file('confidence.m4a', 'audio/mp4');
+    const entry = await page('Lundi', {
+      type: 'doc',
+      content: [
+        {
+          type: 'attachment',
+          attrs: { id: sound, name: 'Confidence.m4a', mime: 'audio/mp4', size: 1 },
+        },
+      ],
+    });
+    await backend.updatePageMeta(entry, { appearance: { journal: { date: '2026-11-30' } } });
+    await backend.journalEnable('une phrase longue et secrète', 'fr');
+    const open = await of(sound);
+    expect(open).toMatchObject({ status: 'cited', name: 'Confidence.m4a' });
+    // Comme le cœur : une entrée scellée, lue parce que le journal est ouvert.
+    expect(open.citations[0].journal).toBe(true);
+    await backend.journalLock();
+    const inventory = await backend.attachmentInventory();
+    expect(inventory.unread).toBeGreaterThan(0);
+    const locked = inventory.files.find((f) => f.id === sound)!;
+    expect(locked).toMatchObject({ status: 'unknown', name: null, citations: [] });
+    // Rien n'est orphelin tant que le journal n'a pas été lu.
+    expect(inventory.files.some((f) => f.status === 'orphan')).toBe(false);
+    expect(inventory.unread).toBe(1);
+    await backend.journalUnlock('une phrase longue et secrète');
+    expect((await of(sound)).status).toBe('cited');
+    await backend.journalDisable();
+  });
+});
+
+describe('pièces jointes (démo), brouillon et noms', () => {
+  it('le brouillon de la note rapide cite ses enregistrements ; un nom d’une autre forme n’est pas listé', async () => {
+    const sound = await file('note.webm', 'audio/webm');
+    await backend.setSetting('quickNote.draftFiles', [sound]);
+    expect(await of(sound)).toMatchObject({ status: 'cited', cited: 1 });
+    expect((await of(sound)).citations[0].place).toBe('draft');
+    await backend.setSetting('quickNote.draftFiles', []);
+  });
+
+  it('une branche de corbeille qui garde une entrée fermée compte une fois', async () => {
+    const make = (title: string) =>
+      page(title, { type: 'doc', content: [] }).then(async (id) => {
+        await backend.updatePageMeta(id, { appearance: { journal: { date: '2026-11-29' } } });
+        return id;
+      });
+    const parent = await make('Semaine');
+    const child = await backend.createPage({
+      kind: 'document',
+      parentId: parent,
+      title: 'Mardi',
+      icon: null,
+    });
+    await backend.updatePageMeta(child.id, { appearance: { journal: { date: '2026-11-30' } } });
+    await backend.deletePage(parent);
+    await backend.journalEnable('une phrase longue et secrète', 'fr');
+    await backend.journalLock();
+    const withBranch = (await backend.attachmentInventory()).unread;
+    await backend.journalUnlock('une phrase longue et secrète');
+    await backend.deleteFromTrash(parent);
+    await backend.journalLock();
+    const without = (await backend.attachmentInventory()).unread;
+    // Deux entrées fermées dans la branche, une seule non-lecture (d'autres entrées du fichier
+    // d'essai peuvent compter aussi : seule la différence importe).
+    expect(withBranch - without).toBe(1);
+    await backend.journalUnlock('une phrase longue et secrète');
+    await backend.journalDisable();
+  });
+});

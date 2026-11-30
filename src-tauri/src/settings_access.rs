@@ -40,6 +40,10 @@ const UI_KEYS: &[&str] = &[
     "ui.icons",
     "ui.tabs",
     "ui.quickNote",
+    // Pièces jointes du brouillon de la note rapide (M2.2) : ses enregistrements, écrits avant la
+    // note, que le calcul des citations doit connaître. Jamais repris d'une archive
+    // (`data::importable`) : un brouillon est celui de cet appareil.
+    inkoi_core::citations::QUICK_NOTE_DRAFT_KEY,
     // Invitation à l'IA (#303) : déjà montrée une fois.
     "ui.aiInvite",
     // Espaces (E1.4) : espace où naît la page du jour du journal.

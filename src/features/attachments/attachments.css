@@ -1,0 +1,233 @@
+/* Vue « Pièces jointes » (AttachmentsDialog.tsx, M2.2), ouverte depuis Réglages › Données : même
+   fenêtre que les réglages, liste virtualisée au modèle du panneau des versions. */
+
+.attachments-dialog:not(.sized):not(.maximized) {
+  height: min(680px, calc(100vh - 32px));
+}
+.attachments-body:focus {
+  /* Repli du focus pendant une relecture : rien à montrer, la recherche le reprend ensuite. */
+  outline: none;
+}
+.attachments-body {
+  /* La liste défile seule : la barre d'outils et la note restent en place. */
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.attachments-body .hint,
+.attachments-body .muted {
+  margin: 0;
+}
+/* Zone vivante toujours rendue : vide, elle ne prend aucune place. */
+.attachments-body > [role='status']:empty {
+  display: none;
+}
+.attachments-failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.attachments-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.attachments-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.attachments-controls .input {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+/* Filtres en pastilles : à 390 px, cinq choix passent à la ligne au lieu de déborder. */
+.attachments-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+/* Ce que le calcul n'a pas pu lire : une icône, puis le texte. */
+.attachments-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.attachments-note > svg {
+  flex: none;
+  margin-top: 2px;
+}
+.attachments-note p {
+  margin: 0;
+}
+.attachments-unreadable {
+  margin: 2px 0 0;
+  padding-left: 18px;
+}
+.attachments-empty {
+  padding: 24px 0;
+  text-align: center;
+}
+
+.attachments-scroll {
+  flex: 1;
+  min-height: 160px;
+  overflow-y: auto;
+  border: var(--border-line);
+  border-radius: var(--radius);
+}
+.attachments-row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+}
+/* Une ligne : aperçu, nom et détails sur deux lignes, statut. Toute la ligne s'ouvre. */
+.attachments-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 56px;
+  padding: 0 10px;
+  border: none;
+  border-bottom: var(--border-line);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--motion-duration) var(--ease);
+}
+.attachments-item:hover {
+  background: var(--bg-hover);
+}
+.attachments-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.attachments-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.attachments-name,
+.attachments-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.attachments-name {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.attachments-meta {
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.attachments-status {
+  flex: none;
+}
+.attachments-thumb {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev-2);
+  color: var(--text-muted);
+}
+.attachments-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.attachments-thumb.is-large {
+  width: 96px;
+  height: 96px;
+  border-radius: var(--radius);
+}
+.attachments-thumb.is-large img {
+  object-fit: contain;
+}
+
+/* Détail d'une pièce jointe : il remplace la liste. */
+.attachments-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  overflow-y: auto;
+}
+.attachments-detail > .btn {
+  align-self: flex-start;
+}
+.attachments-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.attachments-detail-head .attachments-text {
+  align-items: flex-start;
+  gap: 6px;
+}
+.attachments-detail-head .attachments-name {
+  max-width: 100%;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.attachments-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 16px;
+  margin: 0;
+  font-size: 0.8125rem;
+}
+.attachments-facts dt {
+  color: var(--text-muted);
+}
+.attachments-facts dd {
+  min-width: 0;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.attachments-id {
+  overflow-wrap: anywhere;
+}
+.attachments-citations h4 {
+  margin: 0 0 6px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.attachments-citations ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.attachments-citation {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  border-bottom: var(--border-line);
+}
+.attachments-citation:last-child {
+  border-bottom: none;
+}
+.attachments-citation .attachments-name svg {
+  vertical-align: -1px;
+}
+@media (pointer: coarse) {
+  /* Au doigt, chaque action garde une zone de toucher de 44 px (docs/UI.md §3). */
+  .attachments-citation .btn,
+  .attachments-detail > .btn {
+    min-height: 44px;
+  }
+}

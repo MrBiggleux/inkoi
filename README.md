@@ -164,6 +164,10 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
 - 🧹 **Place sur le disque** (Réglages › Données) : taille de la base, de ses versions et des pièces jointes ;
   « Compacter la base » rend au disque la place libérée (pages supprimées ou allégées, versions retirées) et dit la
   taille avant et après. La base est contrôlée avant et après, et reste comme elle était en cas d'échec
+- 📎 **Pièces jointes** (Réglages › Données) : chaque fichier joint, son aperçu, son poids, sa date et ce qui le cite
+  (pages, lignes, versions, corbeille), avec un lien qui ouvre la page ou la ligne ; tri, recherche, filtre des
+  orphelines. Une pièce jointe que seule une version ou la corbeille cite n'est pas dite orpheline, ni un fichier de
+  moins de 7 jours, ni celui d'une entrée du journal verrouillé (« inconnue »). Lecture seule
 - 📥 **Import depuis Notion** (Réglages › Données) : un export « Markdown & CSV » (ZIP, exports découpés compris),
   sans compte ni réseau : arborescence, titres, icônes, listes, cases à cocher, encadrés, dépliants, code, équations,
   tableaux, images, pièces jointes, bases typées dont chaque ligne garde son contenu et son icône, liens entre pages

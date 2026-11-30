@@ -21,7 +21,8 @@ use std::time::Instant;
 use inkoi_core::database::RowQuery;
 use inkoi_core::storage::CompactOptions;
 use inkoi_core::{Database, NewPage, PageKind, PagePatch, SqliteStore};
-use serde_json::Value;
+use serde_json::{json, Value};
+use uuid::Uuid;
 
 use generate::Landmarks;
 
@@ -1396,6 +1397,115 @@ fn run(dir: &Path) {
             Ok(true)
         })
         .expect("relecture")
+    );
+
+    // Pièces jointes et leurs citations (M2.2) : 2 000 fichiers de plus, cités par 1 200
+    // documents, 400 lignes de la grande base, 200 versions seulement (l'image retirée de la page
+    // ensuite) ; 200 orphelins. Calcul lancé par la vue, sur un lecteur du pool.
+    println!("### Pièces jointes (M2.2)\n");
+    let setup = Instant::now();
+    let mut new_files = Vec::new();
+    for n in 0..2_000u32 {
+        let id = format!("{}.png", Uuid::new_v4());
+        std::fs::write(files.join(&id), n.to_le_bytes().repeat(256)).expect("pièce jointe");
+        new_files.push(id);
+    }
+    let image_block =
+        |id: &str| json!({ "type": "image", "attrs": { "attachment": id, "alt": "Photo", "ratio": 1.5 } });
+    db.write(|s| {
+        for (index, page_id) in documents.iter().take(1_400).enumerate() {
+            let page = s.get_page(page_id)?;
+            let mut content = page.content.clone();
+            if let Some(blocks) = content["content"].as_array_mut() {
+                blocks.push(image_block(&new_files[index]));
+            }
+            let patch = PagePatch {
+                content: Some(content),
+                ..PagePatch::default()
+            };
+            s.update_page(page_id, patch)?;
+            if index >= 1_200 {
+                s.create_version(page_id, inkoi_core::versions::VersionOrigin::Manual, None)?;
+                let patch = PagePatch {
+                    content: Some(page.content),
+                    ..PagePatch::default()
+                };
+                s.update_page(page_id, patch)?;
+            }
+        }
+        let mut content = s.get_page(&marks.heavy_database)?.content;
+        for (index, row) in content["rows"]
+            .as_array_mut()
+            .expect("lignes")
+            .iter_mut()
+            .take(400)
+            .enumerate()
+        {
+            row["cells"]["fichiers"] =
+                json!([{ "ref": new_files[1_400 + index], "name": format!("devis-{index}.pdf") }]);
+        }
+        let patch = PagePatch {
+            content: Some(content),
+            ..PagePatch::default()
+        };
+        s.update_page(&marks.heavy_database, patch)?;
+        Ok(())
+    })
+    .expect("citations");
+    println!(
+        "- Préparation : 2 000 fichiers et leurs citations en {:.1} s",
+        setup.elapsed().as_secs_f64()
+    );
+    // Daté après le délai : les 2 000 fichiers viennent d'être écrits, et seraient tous « récents ».
+    let later = chrono::Utc::now() + chrono::Duration::days(inkoi_core::citations::ORPHAN_AFTER_DAYS + 1);
+    let (inv_cold, inv_warm, inventory) = twice(|| {
+        db.read(|s| s.attachment_inventory_at(&files, later))
+            .expect("inventaire")
+    });
+    assert!(inventory.unreadable.is_empty() && inventory.foreign == 0);
+    let of_status =
+        |status: inkoi_core::citations::AttachmentStatus| inventory.files.iter().filter(|f| f.status == status).count();
+    use inkoi_core::citations::AttachmentStatus as Status;
+    let sent = serde_json::to_string(&inventory).expect("JSON").len();
+    println!(
+        "- Inventaire : {} fichiers, {} cités, {} gardés par une version seulement, {} orphelins ; {:.0} ko envoyés à l'interface\n",
+        inventory.files.len(),
+        of_status(Status::Cited),
+        of_status(Status::Kept),
+        of_status(Status::Orphan),
+        sent as f64 / 1e3,
+    );
+    assert_eq!(
+        of_status(Status::Orphan),
+        200,
+        "les 200 fichiers que rien ne cite, et eux seuls"
+    );
+    assert_eq!(of_status(Status::Kept), 200);
+    // L'autre option : un index tenu à l'écriture repérerait les pièces jointes du contenu à chaque
+    // enregistrement. Ce repérage seul (sans écrire l'index), sur le document de 2 000 blocs :
+    let ids: Vec<&str> = inventory.files.iter().map(|f| f.id.as_str()).collect();
+    let matcher = aho_corasick::AhoCorasick::new(&ids).expect("identifiants");
+    let heavy_text = db
+        .read(|s| s.get_page(&marks.heavy_document))
+        .expect("document")
+        .content
+        .to_string();
+    let (cold, warm, hits) = twice(|| matcher.find_overlapping_iter(&heavy_text).count());
+    println!(
+        "- Repérage des pièces jointes dans le document de 2 000 blocs ({:.1} Mo de JSON, {hits} trouvées) : {cold:.1} / {warm:.1} ms\n",
+        heavy_text.len() as f64 / 1e6
+    );
+    add(
+        "Repérage des pièces jointes dans le document de 2 000 blocs (ce qu'un index ajouterait à chaque enregistrement)",
+        (cold, warm),
+        None,
+        "seul le repérage, sans écrire l'index ; à comparer à la cible de la saisie (30 ms)",
+    );
+    add(
+        "Pièces jointes et leurs citations : 2 050 fichiers, toute la base lue",
+        (inv_cold, inv_warm),
+        None,
+        "lancé par la vue (Réglages › Données), sur un lecteur du pool ; versions décompressées comprises",
     );
 
     // Volumes réels de la base mesurée.

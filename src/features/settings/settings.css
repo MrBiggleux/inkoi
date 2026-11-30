@@ -292,10 +292,12 @@
   margin-top: 6px;
 }
 
-/* Historique des versions (V1.2), Alléger les pages, Place sur le disque : même carte. */
+/* Historique des versions (V1.2), Alléger les pages, Place sur le disque, Pièces jointes : même
+   carte. */
 .data-versions,
 .data-lighten,
-.data-storage {
+.data-storage,
+.data-attachments {
   /* Écart entre les éléments d'une carte, déclaré une fois (repris par le compte rendu du
      compactage). */
   --card-gap: 8px;

@@ -167,6 +167,36 @@ async function attachDemoNotebook(): Promise<void> {
 }
 
 /**
+ * Démo de la vue « Pièces jointes » (M2.2) : une illustration retirée de la page d'essai des
+ * images après une version (citée par cette version seulement), et une autre que rien ne cite
+ * (orpheline). Les autres pièces jointes de la démo sont citées par leur page ou leur ligne.
+ */
+async function attachDemoLeftovers(): Promise<void> {
+  const summary = (await backend.listPages()).find(
+    (page) => page.kind === 'document' && page.title === t('samples.demo.images.title'),
+  );
+  const save = (name: string, svg: string) =>
+    backend.saveAttachment(new Blob([svg], { type: 'image/svg+xml' }), name);
+  await save('affiche.svg', artworkSvg(ink('pink'), ink('orange'), 600, 840, 'grid'));
+  if (!summary) return;
+  const page = await backend.getPage(summary.id);
+  const content = page.content as { type: string; content: unknown[] };
+  const plan = await save(
+    'ancien-plan.svg',
+    artworkSvg(ink('green'), ink('blue'), 800, 500, 'waves'),
+  );
+  const block = {
+    type: 'attachment',
+    attrs: { id: plan, name: 'ancien-plan.svg', mime: 'image/svg+xml', size: 0 },
+  };
+  await backend.updatePage(summary.id, {
+    content: { ...content, content: [...content.content, block] },
+  });
+  await backend.createVersion(summary.id);
+  await backend.updatePage(summary.id, { content });
+}
+
+/**
  * Pages de la démo (`npm run dev`, ADR 0002) : journal fictif, base, réunion, carnet et un suivi de
  * projet avec les blocs Jira et Confluence, branchés sur le site simulé « Acme (démo) » de `backend/demo.ts`.
  * Les textes sont écrits dans la langue de l'interface au moment de la création.
@@ -401,5 +431,6 @@ export async function seedWorkspace({ demo = false }: { demo?: boolean } = {}): 
     await linkDemoProject();
     await linkDemoDashboard();
     await attachDemoNotebook();
+    await attachDemoLeftovers();
   }
 }

@@ -301,7 +301,7 @@ fn pack(text: &[u8]) -> Result<Vec<u8>> {
     encoder.finish().map_err(io)
 }
 
-fn unpack(bytes: &[u8]) -> Result<String> {
+pub(crate) fn unpack(bytes: &[u8]) -> Result<String> {
     match bytes.split_first() {
         Some((0, raw)) => String::from_utf8(raw.to_vec()).map_err(|e| CoreError::VersionCorrupt(e.to_string())),
         Some((1, packed)) => {

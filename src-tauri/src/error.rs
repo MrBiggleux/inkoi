@@ -344,7 +344,7 @@ impl From<CoreError> for Error {
             CoreError::CorruptContent(id) => err!(CorruptContent, id),
             CoreError::AlreadyExists(id) => err!(PageExists, id),
             CoreError::Backup(e) => err!(Io).detail(e),
-            CoreError::Attachment(e) => err!(Io).detail(e),
+            CoreError::Attachment(e) | CoreError::AttachmentFolder(e) => err!(Io).detail(e),
             CoreError::Unavailable => err!(DatabaseUnavailable),
             CoreError::UnsupportedQuery(reason) => err!(InvalidInput).detail(reason),
             CoreError::ReadOnlyContent(id) => err!(ReadOnlyContent, id),

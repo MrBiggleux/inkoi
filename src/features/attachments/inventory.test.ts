@@ -1,0 +1,111 @@
+// Vue « Pièces jointes » (M2.2) : tri, filtre et recherche sur la liste rendue par le cœur.
+import { describe, expect, it } from 'vitest';
+import type { AttachmentInventory, AttachmentUse } from '@/lib/types';
+import { counts, kindOf, visibleFiles } from './inventory';
+
+const entry = (id: string, over: Partial<AttachmentUse> = {}): AttachmentUse => ({
+  id,
+  name: null,
+  size: 1000,
+  modified: '2026-11-01T10:00:00Z',
+  status: 'cited',
+  cited: 1,
+  kept: 0,
+  citations: [],
+  ...over,
+});
+
+const inventory: AttachmentInventory = {
+  unread: 0,
+  unreadable: [],
+  foreign: 0,
+  orphanAfterDays: 7,
+  files: [
+    entry('a.png', { name: 'Éléphant', size: 5000, modified: '2026-11-03T10:00:00Z', cited: 3 }),
+    entry('b.pdf', { name: 'devis', size: 9000, modified: '2026-11-01T10:00:00Z' }),
+    entry('c.mp4', { status: 'orphan', cited: 0, size: 100, modified: '2026-11-02T10:00:00Z' }),
+    entry('d.m4a', {
+      status: 'kept',
+      cited: 0,
+      kept: 1,
+      name: 'Mémo',
+      citations: [
+        {
+          place: 'version',
+          pageId: 'p',
+          rowId: null,
+          title: 'Réunion',
+          pageKind: 'document',
+          journal: false,
+        },
+      ],
+    }),
+  ],
+};
+const ids = (files: AttachmentUse[]) => files.map((f) => f.id);
+const show = (over: Partial<Parameters<typeof visibleFiles>[1]> = {}) =>
+  ids(visibleFiles(inventory, { filter: 'all', sort: 'date', query: '', locale: 'fr', ...over }));
+
+describe('vue des pièces jointes', () => {
+  it('trie par date, nom, poids, type et citations', () => {
+    expect(show()).toEqual(['a.png', 'c.mp4', 'b.pdf', 'd.m4a']);
+    // Le nom affiché (l'identifiant à défaut), sans tenir compte des accents ni de la casse.
+    expect(show({ sort: 'name' })).toEqual(['c.mp4', 'b.pdf', 'a.png', 'd.m4a']);
+    expect(show({ sort: 'size' })).toEqual(['b.pdf', 'a.png', 'd.m4a', 'c.mp4']);
+    // Images, vidéos, sons, PDF, autres fichiers.
+    expect(show({ sort: 'type' })).toEqual(['a.png', 'c.mp4', 'd.m4a', 'b.pdf']);
+    // Les orphelines d'abord, puis les gardées, puis les moins citées.
+    expect(show({ sort: 'citations' })).toEqual(['c.mp4', 'd.m4a', 'b.pdf', 'a.png']);
+  });
+
+  it('filtre les orphelines et les gardées, et les compte', () => {
+    expect(show({ filter: 'orphan' })).toEqual(['c.mp4']);
+    expect(show({ filter: 'kept' })).toEqual(['d.m4a']);
+    expect(counts(inventory)).toEqual({ all: 4, orphan: 1, recent: 0, kept: 1, unknown: 0 });
+  });
+
+  it('cherche dans le nom, l’identifiant et ce qui cite, sans accents', () => {
+    expect(show({ query: 'elephant' })).toEqual(['a.png']);
+    expect(show({ query: 'c.mp4' })).toEqual(['c.mp4']);
+    expect(show({ query: 'reunion' })).toEqual(['d.m4a']);
+    expect(show({ query: 'mémo réunion' })).toEqual(['d.m4a']);
+    expect(show({ query: 'rien' })).toEqual([]);
+  });
+
+  it('lit le genre sur l’extension du fichier', () => {
+    expect(['a.png', 'b.pdf', 'c.mp4', 'd.m4a', 'e.zip', 'f'].map(kindOf)).toEqual([
+      'image',
+      'pdf',
+      'video',
+      'audio',
+      'file',
+      'file',
+    ]);
+  });
+
+  it('range les récentes après les orphelines et avant les inconnues dans le tri par citations', () => {
+    const mixed: AttachmentInventory = {
+      ...inventory,
+      files: [
+        entry('cite.png', { status: 'cited', cited: 1 }),
+        entry('inconnue.png', { status: 'unknown', cited: 0 }),
+        entry('recente.png', { status: 'recent', cited: 0 }),
+        entry('gardee.png', { status: 'kept', cited: 0, kept: 1 }),
+        entry('orpheline.png', { status: 'orphan', cited: 0 }),
+      ],
+    };
+    const sorted = visibleFiles(mixed, {
+      filter: 'all',
+      sort: 'citations',
+      query: '',
+      locale: 'fr',
+    });
+    expect(ids(sorted)).toEqual([
+      'orpheline.png',
+      'recente.png',
+      'inconnue.png',
+      'gardee.png',
+      'cite.png',
+    ]);
+  });
+});

@@ -210,6 +210,7 @@ export const tauriBackend: Backend = {
   dataImportDocs: (folderTitle) => invoke('data_import_docs', { folderTitle }),
   storageUsage: () => invoke('storage_usage'),
   compactDatabase: () => invoke('storage_compact'),
+  attachmentInventory: () => invoke('storage_attachments'),
   dataImportKeep: (folderTitle, { archiveTitle, folder }) =>
     invoke('data_import_keep', { folderTitle, archiveTitle, folder }),
   dataImportMarkdown: (folderTitle, { obsidian, folder }) =>

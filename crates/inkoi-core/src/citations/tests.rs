@@ -1,0 +1,1104 @@
+//! Une pièce jointe citée ne sort jamais orpheline : un essai par sorte de citation, puis le
+//! journal verrouillé, les noms, le schéma.
+
+use serde_json::{json, Value};
+use tempfile::TempDir;
+
+use super::*;
+use crate::model::{NewPage, PageMetaPatch, PagePatch};
+use crate::versions::VersionOrigin;
+
+const PASSPHRASE: &str = "une phrase longue et secrète";
+
+/// Une base en mémoire et un dossier de pièces jointes.
+struct Bench {
+    store: SqliteStore,
+    dir: TempDir,
+}
+
+impl Bench {
+    fn new() -> Self {
+        Self {
+            store: SqliteStore::open_in_memory().unwrap(),
+            dir: tempfile::tempdir().unwrap(),
+        }
+    }
+
+    /// Un fichier dans le dossier ; rend son identifiant.
+    fn file(&self, id: &str) -> String {
+        std::fs::write(self.dir.path().join(id), id.as_bytes()).unwrap();
+        id.to_owned()
+    }
+
+    fn page(&self, kind: PageKind, title: &str, content: Value) -> String {
+        let id = self
+            .store
+            .create_page(NewPage {
+                parent_id: None,
+                title: title.into(),
+                icon: None,
+                kind,
+            })
+            .unwrap()
+            .id;
+        self.write(&id, content);
+        id
+    }
+
+    fn write(&self, id: &str, content: Value) {
+        let patch = PagePatch {
+            content: Some(content),
+            ..PagePatch::default()
+        };
+        self.store.update_page(id, patch).unwrap();
+    }
+
+    /// L'inventaire comme il sera passé le délai : les fichiers de l'essai, tout juste écrits,
+    /// seraient sinon « récents » (essai à part, `a_recent_file_is_not_orphan`).
+    fn inventory(&self) -> AttachmentInventory {
+        let later = Utc::now() + chrono::Duration::days(ORPHAN_AFTER_DAYS + 1);
+        self.store.attachment_inventory_at(self.dir.path(), later).unwrap()
+    }
+
+    fn of(&self, id: &str) -> AttachmentUse {
+        self.inventory()
+            .files
+            .into_iter()
+            .find(|file| file.id == id)
+            .expect("fichier listé")
+    }
+
+    /// Statut et lieux des citations de `id`.
+    fn places(&self, id: &str) -> (AttachmentStatus, Vec<CitationPlace>) {
+        let found = self.of(id);
+        (found.status, found.citations.iter().map(|c| c.place).collect())
+    }
+}
+
+fn doc(blocks: Vec<Value>) -> Value {
+    json!({ "type": "doc", "content": blocks })
+}
+
+fn paragraph(text: &str) -> Value {
+    json!({ "type": "paragraph", "content": [{ "type": "text", "text": text }] })
+}
+
+fn image(id: &str, alt: &str) -> Value {
+    json!({ "type": "image", "attrs": { "attachment": id, "src": null, "alt": alt, "caption": "", "ratio": 1.5 } })
+}
+
+fn file_block(id: &str, name: &str, mime: &str) -> Value {
+    json!({ "type": "attachment", "attrs": { "id": id, "name": name, "mime": mime, "size": 12 } })
+}
+
+/// Identifiant au format des vrais (`uuid.ext`).
+fn uuid(ext: &str) -> String {
+    format!("{}.{ext}", uuid::Uuid::new_v4())
+}
+
+const CITED: AttachmentStatus = AttachmentStatus::Cited;
+
+// ------------------------------------------------------------------------------------------
+// Une sorte de citation par essai
+
+#[test]
+fn a_document_image_is_cited() {
+    let b = Bench::new();
+    let photo = b.file(&uuid("jpg"));
+    let page = b.page(
+        PageKind::Document,
+        "Voyage",
+        doc(vec![paragraph("Plage"), image(&photo, "Coucher de soleil")]),
+    );
+    let found = b.of(&photo);
+    assert_eq!((found.status, found.cited, found.kept), (CITED, 1, 0));
+    assert_eq!(found.name.as_deref(), Some("Coucher de soleil"));
+    let citation = &found.citations[0];
+    assert_eq!(citation.place, CitationPlace::Page);
+    assert_eq!(citation.page_id.as_deref(), Some(page.as_str()));
+    assert_eq!(citation.title, "Voyage");
+    assert_eq!(citation.page_kind, Some(PageKind::Document));
+}
+
+#[test]
+fn file_video_and_sound_blocks_are_cited() {
+    let b = Bench::new();
+    let pdf = b.file(&uuid("pdf"));
+    let video = b.file(&uuid("mp4"));
+    let sound = b.file(&uuid("m4a"));
+    let in_box = b.file(&uuid("zip"));
+    let content = doc(vec![
+        file_block(&pdf, "Devis.pdf", "application/pdf"),
+        file_block(&video, "Vacances.mp4", "video/mp4"),
+        file_block(&sound, "Mémo vocal.m4a", "audio/mp4"),
+        json!({ "type": "fileBox", "attrs": { "title": "Archives" }, "content": [file_block(&in_box, "Tout.zip", "application/zip")] }),
+    ]);
+    b.page(PageKind::Document, "Dossier", content);
+    for (id, name) in [
+        (&pdf, "Devis.pdf"),
+        (&video, "Vacances.mp4"),
+        (&sound, "Mémo vocal.m4a"),
+        (&in_box, "Tout.zip"),
+    ] {
+        let found = b.of(id);
+        assert_eq!(found.status, CITED, "{name}");
+        assert_eq!(found.name.as_deref(), Some(name));
+    }
+}
+
+#[test]
+fn a_transcript_and_a_document_decoration_are_cited() {
+    let b = Bench::new();
+    let sound = b.file(&uuid("webm"));
+    let sticker = b.file(&uuid("png"));
+    let content = json!({
+        "type": "doc",
+        "attrs": { "decorations": [{ "id": "d1", "type": "image", "ref": sticker, "x": 0.2, "y": 0.1, "size": 80 }] },
+        "content": [{ "type": "transcript", "attrs": { "attachmentId": sound, "language": "fr", "segments": [] } }],
+    });
+    b.page(PageKind::Document, "Réunion", content);
+    assert_eq!(b.places(&sound), (CITED, vec![CitationPlace::Page]));
+    assert_eq!(b.places(&sticker), (CITED, vec![CitationPlace::Page]));
+}
+
+/// Le JSON d'un document peut être en retard sur son état Yjs (`realign_content`) : l'état est lu
+/// aussi.
+#[test]
+fn an_image_only_in_the_yjs_state_is_cited() {
+    let b = Bench::new();
+    let photo = b.file(&uuid("png"));
+    let page = b.page(PageKind::Document, "Brouillon", doc(vec![paragraph("Texte")]));
+    let state = crate::ydoc::seed(&doc(vec![paragraph("Texte"), image(&photo, "")]), 7);
+    b.store
+        .conn
+        .execute(
+            "INSERT OR REPLACE INTO doc_states (page_id, state, shared) VALUES (?1, ?2, x'')",
+            rusqlite::params![page, state],
+        )
+        .unwrap();
+    assert_eq!(b.places(&photo), (CITED, vec![CitationPlace::Page]));
+    // Une mise à jour en attente de regroupement aussi.
+    let other = b.file(&uuid("png"));
+    let update = crate::ydoc::seed(&doc(vec![image(&other, "")]), 8);
+    b.store
+        .conn
+        .execute(
+            "INSERT INTO doc_pending (page_id, data) VALUES (?1, ?2)",
+            rusqlite::params![page, update],
+        )
+        .unwrap();
+    assert_eq!(b.places(&other), (CITED, vec![CitationPlace::Page]));
+}
+
+/// Base : chaque endroit d'une ligne qui peut citer un fichier, et la ligne nommée.
+fn database(b: &Bench, rows: Vec<Value>) -> String {
+    b.page(
+        PageKind::Database,
+        "Projets",
+        json!({
+            "properties": [
+                { "id": "t", "name": "Nom", "type": "title" },
+                { "id": "f", "name": "Fichiers", "type": "files" }
+            ],
+            "rows": rows, "views": [], "activeViewId": "v"
+        }),
+    )
+}
+
+#[test]
+fn a_files_cell_is_cited_by_its_row() {
+    let b = Bench::new();
+    let quote = b.file(&uuid("pdf"));
+    let base = database(
+        &b,
+        vec![
+            json!({ "id": "r1", "cells": { "t": "Cuisine", "f": [{ "ref": quote, "name": "Devis cuisine.pdf", "mime": "application/pdf" }] } }),
+            json!({ "id": "r2", "cells": { "t": "Salon" } }),
+        ],
+    );
+    let found = b.of(&quote);
+    assert_eq!((found.status, found.cited), (CITED, 1));
+    assert_eq!(found.name.as_deref(), Some("Devis cuisine.pdf"));
+    let citation = &found.citations[0];
+    assert_eq!(citation.place, CitationPlace::Row);
+    assert_eq!(citation.page_id.as_deref(), Some(base.as_str()));
+    assert_eq!(citation.row_id.as_deref(), Some("r1"));
+    assert_eq!(citation.title, "Cuisine");
+    assert_eq!(citation.page_kind, Some(PageKind::Database));
+}
+
+#[test]
+fn a_row_cover_and_a_row_icon_are_cited() {
+    let b = Bench::new();
+    let cover = b.file(&uuid("jpg"));
+    let icon = b.file(&uuid("png"));
+    database(
+        &b,
+        vec![json!({ "id": "r1", "cells": { "t": "Tarte" }, "cover": cover, "icon": icon })],
+    );
+    assert_eq!(b.places(&cover), (CITED, vec![CitationPlace::Row]));
+    assert_eq!(b.places(&icon), (CITED, vec![CitationPlace::Row]));
+}
+
+#[test]
+fn the_rich_content_of_a_row_is_cited() {
+    let b = Bench::new();
+    let photo = b.file(&uuid("webp"));
+    let base = database(
+        &b,
+        vec![json!({ "id": "r1", "cells": { "t": "Fiche" }, "content": doc(vec![image(&photo, "Plan")]) })],
+    );
+    // Le contenu riche est rangé à part de la ligne (`db_rows.content`).
+    let rich: Option<String> = b
+        .store
+        .conn
+        .query_row("SELECT content FROM db_rows WHERE page_id = ?1", [&base], |r| r.get(0))
+        .unwrap();
+    assert!(rich.is_some_and(|text| text.contains(&photo)));
+    let found = b.of(&photo);
+    assert_eq!(found.citations[0].place, CitationPlace::Row);
+    assert_eq!(found.citations[0].row_id.as_deref(), Some("r1"));
+}
+
+#[test]
+fn a_notebook_image_and_pdf_background_are_cited() {
+    let b = Bench::new();
+    let photo = b.file(&uuid("png"));
+    let pdf = b.file(&uuid("pdf"));
+    let sticker = b.file(&uuid("svg"));
+    let content = json!({ "pages": [
+        { "id": "a", "strokes": [], "images": [{ "id": "i1", "ref": photo, "x": 10, "y": 10, "width": 200, "ratio": 1 }] },
+        { "id": "b", "strokes": [], "pdf": { "ref": pdf, "page": 2, "width": 600, "height": 800 } },
+        { "id": "c", "strokes": [], "decorations": [{ "type": "image", "ref": sticker }] }
+    ]});
+    let notebook = b.page(PageKind::Notebook, "Croquis", content);
+    for id in [&photo, &pdf, &sticker] {
+        let found = b.of(id);
+        assert_eq!(found.status, CITED);
+        assert_eq!(
+            found.citations.len(),
+            1,
+            "une citation par carnet, pas par page du carnet"
+        );
+        assert_eq!(found.citations[0].page_id.as_deref(), Some(notebook.as_str()));
+        assert_eq!(found.citations[0].page_kind, Some(PageKind::Notebook));
+    }
+}
+
+#[test]
+fn a_portfolio_item_and_its_thumbnail_are_cited() {
+    let b = Bench::new();
+    let video = b.file(&uuid("mov"));
+    let thumbnail = b.file(&uuid("jpg"));
+    let content = json!({ "items": [{
+        "id": "it1",
+        "attachment": { "id": video, "name": "Bande-annonce.mov", "mime": "video/quicktime", "size": 12 },
+        "thumbnail": thumbnail
+    }]});
+    b.page(PageKind::Portfolio, "Réalisations", content);
+    let found = b.of(&video);
+    assert_eq!(
+        (found.status, found.name.as_deref()),
+        (CITED, Some("Bande-annonce.mov"))
+    );
+    assert_eq!(b.places(&thumbnail), (CITED, vec![CitationPlace::Page]));
+}
+
+#[test]
+fn a_book_cover_in_the_page_meta_is_cited() {
+    let b = Bench::new();
+    let cover = b.file(&uuid("jpg"));
+    let page = b.page(PageKind::Book, "Mon livre", json!({}));
+    let patch = PageMetaPatch {
+        appearance: Some(Some(
+            json!({ "cover": { "style": "image", "image": cover, "base": "plum" } }),
+        )),
+        ..PageMetaPatch::default()
+    };
+    b.store.update_page_meta(&page, patch).unwrap();
+    assert_eq!(b.places(&cover), (CITED, vec![CitationPlace::Page]));
+}
+
+/// Une icône ou une couverture de page qui serait un identifiant (aucune ne l'est aujourd'hui :
+/// `data:` ou `https:`) compterait aussi.
+#[test]
+fn a_page_icon_or_cover_naming_a_file_is_cited() {
+    let b = Bench::new();
+    let icon = b.file(&uuid("png"));
+    let cover = b.file(&uuid("jpg"));
+    let page = b.page(PageKind::Document, "Accueil", doc(vec![]));
+    let patch = PagePatch {
+        icon: Some(Some(icon.clone())),
+        cover: Some(Some(json!({ "type": "image", "value": cover }))),
+        ..PagePatch::default()
+    };
+    b.store.update_page(&page, patch).unwrap();
+    assert_eq!(b.places(&icon), (CITED, vec![CitationPlace::Page]));
+    assert_eq!(b.places(&cover), (CITED, vec![CitationPlace::Page]));
+}
+
+#[test]
+fn the_decoration_library_and_a_space_icon_are_cited() {
+    let b = Bench::new();
+    let decor = b.file(&uuid("svg"));
+    let icon = b.file(&uuid("png"));
+    b.store
+        .set_setting(
+            "decor.library",
+            &json!([{ "id": decor, "name": "Fougère", "kind": "svg" }]),
+        )
+        .unwrap();
+    let space = b
+        .store
+        .create_space(crate::spaces::NewSpace {
+            name: "Atelier".into(),
+            icon: Some(icon.clone()),
+            color: None,
+        })
+        .unwrap();
+    let found = b.of(&decor);
+    assert_eq!((found.status, found.name.as_deref()), (CITED, Some("Fougère")));
+    assert_eq!(found.citations[0].place, CitationPlace::Settings);
+    assert_eq!(found.citations[0].title, "decor.library");
+    let found = b.of(&icon);
+    assert_eq!(found.citations[0].place, CitationPlace::Space);
+    assert_eq!(found.citations[0].page_id.as_deref(), Some(space.id.as_str()));
+    assert_eq!(found.citations[0].title, "Atelier");
+}
+
+#[test]
+fn a_file_cited_only_by_a_version_is_kept_not_orphan() {
+    let b = Bench::new();
+    let photo = b.file(&uuid("png"));
+    let page = b.page(
+        PageKind::Document,
+        "Notes",
+        doc(vec![paragraph("Avant"), image(&photo, "Schéma")]),
+    );
+    b.store
+        .create_version(&page, VersionOrigin::Manual, Some("avec le schéma"))
+        .unwrap();
+    b.write(&page, doc(vec![paragraph("Après, sans le schéma")]));
+    let found = b.of(&photo);
+    assert_eq!((found.status, found.cited, found.kept), (AttachmentStatus::Kept, 0, 1));
+    assert_eq!(found.citations[0].place, CitationPlace::Version);
+    assert_eq!(found.citations[0].page_id.as_deref(), Some(page.as_str()));
+    assert_eq!(found.citations[0].title, "Notes");
+    // Le nom vient de la version, que rien d'autre ne cite.
+    assert_eq!(found.name.as_deref(), Some("Schéma"));
+}
+
+#[test]
+fn a_version_of_a_row_or_of_a_notebook_page_keeps_its_files() {
+    let b = Bench::new();
+    let quote = b.file(&uuid("pdf"));
+    let photo = b.file(&uuid("png"));
+    let base = database(
+        &b,
+        vec![json!({ "id": "r1", "cells": { "t": "A", "f": [{ "ref": quote, "name": "q.pdf" }] } })],
+    );
+    let notebook = b.page(
+        PageKind::Notebook,
+        "Carnet",
+        json!({ "pages": [{ "id": "a", "strokes": [], "images": [{ "id": "i", "ref": photo }] }] }),
+    );
+    for id in [&base, &notebook] {
+        b.store.create_version(id, VersionOrigin::Manual, None).unwrap();
+    }
+    database_rows(&b, &base, vec![json!({ "id": "r1", "cells": { "t": "A" } })]);
+    b.write(&notebook, json!({ "pages": [{ "id": "a", "strokes": [] }] }));
+    assert_eq!(b.places(&quote), (AttachmentStatus::Kept, vec![CitationPlace::Version]));
+    assert_eq!(b.places(&photo), (AttachmentStatus::Kept, vec![CitationPlace::Version]));
+}
+
+fn database_rows(b: &Bench, base: &str, rows: Vec<Value>) {
+    let mut content = b.store.get_page(base).unwrap().content;
+    content["rows"] = Value::Array(rows);
+    b.write(base, content);
+}
+
+#[test]
+fn a_file_cited_only_by_the_trash_is_kept_not_orphan() {
+    let b = Bench::new();
+    let photo = b.file(&uuid("jpg"));
+    let quote = b.file(&uuid("pdf"));
+    let parent = b.page(PageKind::Document, "Projet", doc(vec![paragraph("Sommaire")]));
+    let child = b
+        .store
+        .create_page(NewPage {
+            parent_id: Some(parent.clone()),
+            title: "Plans".into(),
+            icon: None,
+            kind: PageKind::Document,
+        })
+        .unwrap()
+        .id;
+    b.write(&child, doc(vec![image(&photo, "Plan")]));
+    let base = database(
+        &b,
+        vec![json!({ "id": "r1", "cells": { "t": "Lot", "f": [{ "ref": quote, "name": "lot.pdf" }] } })],
+    );
+    b.store.trash_page(&parent).unwrap();
+    b.store.trash_page(&base).unwrap();
+    let found = b.of(&photo);
+    assert_eq!((found.status, found.kept), (AttachmentStatus::Kept, 1));
+    assert_eq!(found.citations[0].place, CitationPlace::Trash);
+    // La branche entière : la sous-page dit sa page racine.
+    assert_eq!(found.citations[0].page_id.as_deref(), Some(parent.as_str()));
+    assert_eq!(found.citations[0].title, "Projet");
+    assert_eq!(
+        found.name.as_deref(),
+        Some("Plan"),
+        "nom lu dans le JSON de la corbeille"
+    );
+    // Les lignes d'une base partent avec elle dans la corbeille.
+    assert_eq!(b.places(&quote), (AttachmentStatus::Kept, vec![CitationPlace::Trash]));
+}
+
+#[test]
+fn a_quarantined_content_keeps_its_files() {
+    let b = Bench::new();
+    let photo = b.file(&uuid("png"));
+    b.store
+        .conn
+        .execute(
+            "INSERT INTO pages_quarantine (page_id, content, error, quarantined_at) VALUES ('p', ?1, 'illisible', '')",
+            [format!("{{\"type\":\"doc\",\"content\":[{{\"attachment\":\"{photo}\"")],
+        )
+        .unwrap();
+    assert_eq!(
+        b.places(&photo),
+        (AttachmentStatus::Kept, vec![CitationPlace::Quarantine])
+    );
+}
+
+#[test]
+fn the_same_file_cited_by_several_pages_counts_each() {
+    let b = Bench::new();
+    let logo = b.file(&uuid("png"));
+    let first = b.page(
+        PageKind::Document,
+        "Un",
+        doc(vec![image(&logo, "Logo"), image(&logo, "Logo encore")]),
+    );
+    let second = b.page(PageKind::Document, "Deux", doc(vec![image(&logo, "")]));
+    let base = database(
+        &b,
+        vec![json!({ "id": "r1", "cells": { "t": "Marque" }, "icon": logo })],
+    );
+    b.store.create_version(&first, VersionOrigin::Manual, None).unwrap();
+    let found = b.of(&logo);
+    assert_eq!((found.status, found.cited, found.kept), (CITED, 3, 1));
+    let pages: Vec<_> = found
+        .citations
+        .iter()
+        .map(|c| (c.place, c.page_id.clone().unwrap()))
+        .collect();
+    assert_eq!(
+        pages,
+        vec![
+            (CitationPlace::Page, first.clone()),
+            (CitationPlace::Page, second),
+            (CitationPlace::Row, base),
+            (CitationPlace::Version, first),
+        ],
+        "deux blocs de la même page ne font qu'une citation ; les versions viennent après"
+    );
+}
+
+#[test]
+fn a_file_nothing_cites_is_orphan_and_foreign_files_are_not_listed() {
+    let b = Bench::new();
+    let lost = b.file(&uuid("png"));
+    let kept = b.file(&uuid("png"));
+    b.page(PageKind::Document, "Page", doc(vec![image(&kept, "")]));
+    // Ni un fichier du système, ni un dossier, ni une copie au nom invalide, ni un nom d'une
+    // autre forme qu'`uuid.ext` (sonde S3 de la relecture : `png` était « citée » dès qu'un texte
+    // contenait le mot, `Thumbs.db` et `desktop.ini` « orphelins »).
+    for name in [".DS_Store", "Thumbs.db", "desktop.ini", "png", "a b.png"] {
+        std::fs::write(b.dir.path().join(name), b"x").unwrap();
+    }
+    std::fs::create_dir(b.dir.path().join("dossier")).unwrap();
+    b.page(
+        PageKind::Document,
+        "Texte",
+        doc(vec![paragraph("Un png, desktop.ini et Thumbs.db")]),
+    );
+    let inventory = b.inventory();
+    let ids: HashSet<&str> = inventory.files.iter().map(|f| f.id.as_str()).collect();
+    assert_eq!(ids, HashSet::from([lost.as_str(), kept.as_str()]));
+    assert_eq!(inventory.foreign, 5, "dit, pas listé");
+    let found = b.of(&lost);
+    assert_eq!(
+        (found.status, found.cited, found.kept),
+        (AttachmentStatus::Orphan, 0, 0)
+    );
+    assert!(found.citations.is_empty() && found.name.is_none());
+    assert_eq!(found.size, lost.len() as u64);
+    assert!(found.modified.is_some());
+    assert_eq!(inventory.unread, 0);
+}
+
+#[test]
+fn a_missing_folder_is_an_empty_inventory() {
+    let store = SqliteStore::open_in_memory().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let inventory = store.attachment_inventory(&dir.path().join("absent")).unwrap();
+    assert!(inventory.files.is_empty());
+}
+
+// ------------------------------------------------------------------------------------------
+// Journal verrouillable (ADR 0012)
+
+/// Une entrée du journal qui cite un fichier (un enregistrement : ses images restent dans son
+/// contenu, ADR 0020 § 2), scellée par l'activation du verrouillage.
+fn journal_entry(b: &Bench, sound: &str) -> String {
+    let entry = b.page(
+        PageKind::Document,
+        "Lundi",
+        doc(vec![
+            paragraph("Cher journal"),
+            file_block(sound, "Confidence.m4a", "audio/mp4"),
+        ]),
+    );
+    let patch = PageMetaPatch {
+        appearance: Some(Some(json!({ "journal": { "date": "2026-11-30" } }))),
+        ..PageMetaPatch::default()
+    };
+    b.store.update_page_meta(&entry, patch).unwrap();
+    b.store.journal_enable(PASSPHRASE, "fr").unwrap();
+    assert_eq!(b.store.journal_status().unwrap().sealed, 1);
+    entry
+}
+
+#[test]
+fn a_locked_journal_entry_is_neither_read_nor_cited() {
+    let b = Bench::new();
+    let sound = b.file(&uuid("m4a"));
+    let lost = b.file(&uuid("png"));
+    let entry = journal_entry(&b, &sound);
+    // Clé ouverte (juste après l'activation) : l'entrée est lue en mémoire, et nommée.
+    let found = b.of(&sound);
+    assert_eq!(found.status, CITED);
+    assert_eq!(found.name.as_deref(), Some("Confidence.m4a"));
+    let citation = &found.citations[0];
+    assert!(citation.journal);
+    assert_eq!(
+        (citation.page_id.as_deref(), citation.title.as_str()),
+        (Some(entry.as_str()), "Lundi")
+    );
+    assert_eq!(b.of(&lost).status, AttachmentStatus::Orphan);
+
+    b.store.journal_lock().unwrap();
+    let inventory = b.inventory();
+    assert_eq!(inventory.unread, 1);
+    for file in &inventory.files {
+        // Ni son titre, ni le nom qu'elle donne au fichier ne sortent ; rien n'est orphelin.
+        assert_eq!(file.status, AttachmentStatus::Unknown, "{}", file.id);
+        assert!(file.citations.is_empty() && file.name.is_none());
+    }
+
+    b.store.journal_unlock(PASSPHRASE).unwrap();
+    assert_eq!(b.of(&sound).status, CITED);
+    assert_eq!(b.inventory().unread, 0);
+}
+
+#[test]
+fn a_locked_journal_entry_in_a_version_or_in_the_trash_is_not_read() {
+    let b = Bench::new();
+    let sound = b.file(&uuid("m4a"));
+    let entry = journal_entry(&b, &sound);
+    b.store.create_version(&entry, VersionOrigin::Manual, None).unwrap();
+    b.store.trash_page(&entry).unwrap();
+    // Ouvert : la version et la corbeille sont lues, la pièce jointe est gardée.
+    let found = b.of(&sound);
+    assert_eq!(found.status, AttachmentStatus::Kept);
+    let places: Vec<_> = found.citations.iter().map(|c| (c.place, c.journal)).collect();
+    assert_eq!(
+        places,
+        vec![(CitationPlace::Version, true), (CitationPlace::Trash, true)]
+    );
+    assert!(found.citations.iter().all(|c| c.title == "Lundi"));
+    // Verrouillé : ni l'une ni l'autre.
+    b.store.journal_lock().unwrap();
+    let inventory = b.inventory();
+    assert_eq!(inventory.unread, 2);
+    let found = &inventory.files[0];
+    assert_eq!(found.status, AttachmentStatus::Unknown);
+    assert!(found.citations.is_empty() && found.name.is_none());
+}
+
+/// Une entrée du journal qui n'est pas scellée (verrouillage jamais activé) se lit comme une page.
+#[test]
+fn an_unsealed_journal_entry_is_a_page() {
+    let b = Bench::new();
+    let sound = b.file(&uuid("m4a"));
+    let entry = b.page(
+        PageKind::Document,
+        "Mardi",
+        doc(vec![file_block(&sound, "Note.m4a", "audio/mp4")]),
+    );
+    let patch = PageMetaPatch {
+        appearance: Some(Some(json!({ "journal": { "date": "2026-12-01" } }))),
+        ..PageMetaPatch::default()
+    };
+    b.store.update_page_meta(&entry, patch).unwrap();
+    let found = b.of(&sound);
+    assert_eq!(found.status, CITED);
+    assert!(!found.citations[0].journal);
+}
+
+// ------------------------------------------------------------------------------------------
+// Recherche et schéma
+
+#[test]
+fn ids_are_found_in_any_form() {
+    let finder = Finder::new(vec!["abc.png".into(), "abc".into(), "f-1.pdf".into()]).unwrap();
+    let found = |text: &str| -> Vec<&str> {
+        let mut ids: Vec<&str> = finder
+            .find(&[text.as_bytes()])
+            .into_iter()
+            .map(|i| finder.ids[i].as_str())
+            .collect();
+        ids.sort_unstable();
+        ids
+    };
+    assert_eq!(found(r#"{"attachment":"abc.png"}"#), vec!["abc", "abc.png"]);
+    // Échappé dans un JSON rangé dans un texte (corbeille), au bout d'une adresse.
+    assert_eq!(found(r#"{"content":"{\"id\":\"f-1.pdf\"}"}"#), vec!["f-1.pdf"]);
+    assert_eq!(found("asset://localhost/attachments/f-1.pdf?v=2"), vec!["f-1.pdf"]);
+    // Collé à d'autres octets (état Yjs : longueur, puis l'identifiant).
+    assert_eq!(found("w-f-1.pdfx"), vec!["f-1.pdf"]);
+    assert!(found("ab.png").is_empty());
+}
+
+/// Toute table de la base, et toute colonne d'une table lue, est rangée : une migration qui en
+/// ajoute une fait échouer cet essai jusqu'à ce qu'on dise si elle peut citer une pièce jointe.
+#[test]
+fn every_table_and_column_is_accounted_for() {
+    let store = SqliteStore::open_in_memory().unwrap();
+    let tables: Vec<(String, String)> = store
+        .conn
+        .prepare("SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
+        .unwrap()
+        .query_map([], |r| {
+            Ok((r.get(0)?, r.get::<_, Option<String>>(1)?.unwrap_or_default()))
+        })
+        .unwrap()
+        .collect::<rusqlite::Result<_>>()
+        .unwrap();
+    // Index plein texte (`fts5`) et leurs tables internes : tirés du contenu, ils ne citent rien.
+    let virtual_tables: Vec<&str> = tables
+        .iter()
+        .filter(|(_, sql)| sql.starts_with("CREATE VIRTUAL TABLE"))
+        .map(|(name, _)| name.as_str())
+        .collect();
+    assert!(!virtual_tables.is_empty());
+    for (table, _) in &tables {
+        if virtual_tables
+            .iter()
+            .any(|v| table == v || table.starts_with(&format!("{v}_")))
+        {
+            continue;
+        }
+        let scanned = SCANNED.iter().find(|(name, _)| name == table);
+        let ignored = IGNORED.iter().any(|(name, _)| name == table);
+        assert!(
+            scanned.is_some() != ignored,
+            "table « {table} » : à ranger dans SCANNED ou IGNORED (citations.rs)"
+        );
+        if let Some((_, expected)) = scanned {
+            let mut columns: Vec<String> = store
+                .conn
+                .prepare(&format!("SELECT name FROM pragma_table_info('{table}')"))
+                .unwrap()
+                .query_map([], |r| r.get(0))
+                .unwrap()
+                .collect::<rusqlite::Result<_>>()
+                .unwrap();
+            columns.sort();
+            let mut expected: Vec<String> = expected.iter().map(|c| (*c).to_owned()).collect();
+            expected.sort();
+            assert_eq!(
+                columns, expected,
+                "colonnes de « {table} » : dire lesquelles peuvent citer"
+            );
+        }
+    }
+    for name in SCANNED.iter().map(|(n, _)| n).chain(IGNORED.iter().map(|(n, _)| n)) {
+        assert!(tables.iter().any(|(t, _)| t == name), "« {name} » n'existe plus");
+    }
+}
+
+#[test]
+fn only_uuid_names_are_attachments() {
+    for good in [
+        "3f2c8a1e-5b7d-4c9e-8f00-1a2b3c4d5e6f",
+        "3f2c8a1e-5b7d-4c9e-8f00-1a2b3c4d5e6f.png",
+        "3f2c8a1e-5b7d-4c9e-8f00-1a2b3c4d5e6f.markdown",
+    ] {
+        assert!(is_saved_attachment_name(good), "{good}");
+    }
+    for bad in [
+        "png",
+        "Thumbs.db",
+        "desktop.ini",
+        "ancien-plan.svg",
+        "3f2c8a1e5b7d4c9e8f001a2b3c4d5e6f.png",
+        "3f2c8a1e-5b7d-4c9e-8f00-1a2b3c4d5e6f.",
+        "3f2c8a1e-5b7d-4c9e-8f00-1a2b3c4d5e6f.toolongext",
+        "3f2c8a1e-5b7d-4c9e-8f00-1a2b3c4d5e6f.tar.gz",
+        "{3f2c8a1e-5b7d-4c9e-8f00-1a2b3c4d5e6f}",
+    ] {
+        assert!(!is_saved_attachment_name(bad), "{bad}");
+    }
+    // Les identifiants qu'écrit le cœur passent tous.
+    for name in ["photo.JPG", "sans extension", "a.tar.gz"] {
+        let id = crate::import::new_attachment_id(name);
+        assert!(is_saved_attachment_name(&id), "{id}");
+    }
+    let stable = crate::import::stable_attachment_id("clé", "x.pdf");
+    assert!(is_saved_attachment_name(&stable), "{stable}");
+}
+
+/// Ce que rien d'enregistré ne cite n'est orphelin qu'après le délai : avant, la page qui le cite
+/// n'est peut-être pas encore enregistrée (annulation, presse-papiers).
+#[test]
+fn a_recent_file_is_not_orphan() {
+    let b = Bench::new();
+    let fresh = b.file(&uuid("png"));
+    let now = b.store.attachment_inventory(b.dir.path()).unwrap();
+    assert_eq!(now.files[0].status, AttachmentStatus::Recent);
+    let almost = Utc::now() + chrono::Duration::days(ORPHAN_AFTER_DAYS) - chrono::Duration::hours(1);
+    let before = b.store.attachment_inventory_at(b.dir.path(), almost).unwrap();
+    assert_eq!(before.files[0].status, AttachmentStatus::Recent);
+    assert_eq!(b.of(&fresh).status, AttachmentStatus::Orphan);
+}
+
+/// Sonde S1 : le journal Yjs d'une page reçu d'un autre appareil avant la page elle-même est gardé
+/// « pour plus tard » ; il cite la photo, qui n'est pas orpheline.
+#[test]
+fn the_yjs_state_of_a_page_not_yet_received_keeps_its_files() {
+    let b = Bench::new();
+    let photo = b.file(&uuid("png"));
+    let update = crate::ydoc::seed(&doc(vec![image(&photo, "Photo")]), 42);
+    b.store.apply_remote_doc("page-pas-encore-recue", &update).unwrap();
+    let found = b.of(&photo);
+    assert_eq!(found.status, AttachmentStatus::Kept);
+    assert_eq!(found.citations[0].place, CitationPlace::Detached);
+    assert_eq!(found.citations[0].page_id.as_deref(), Some("page-pas-encore-recue"));
+}
+
+/// Sonde S2 : une page à la corbeille ici, modifiée sur un autre appareil. La modification va dans
+/// son état Yjs, pas dans le JSON de la corbeille ; la restauration la rend telle quelle.
+#[test]
+fn the_yjs_state_of_a_trashed_page_edited_elsewhere_keeps_its_files() {
+    use yrs::updates::decoder::Decode;
+    use yrs::{Doc, ReadTxn, Transact, Update, Xml, XmlElementPrelim, XmlFragment};
+    let b = Bench::new();
+    let photo = b.file(&uuid("png"));
+    let parent = b.page(PageKind::Document, "Carnet de voyage", doc(vec![paragraph("Sommaire")]));
+    let page = b
+        .store
+        .create_page(NewPage {
+            parent_id: Some(parent.clone()),
+            title: "Étape".into(),
+            icon: None,
+            kind: PageKind::Document,
+        })
+        .unwrap()
+        .id;
+    b.write(&page, doc(vec![paragraph("Texte")]));
+    let first = b.store.doc_state(&page).unwrap().state;
+    b.store.trash_page(&parent).unwrap();
+    let elsewhere = Doc::with_client_id(999);
+    let fragment = elsewhere.get_or_insert_xml_fragment(crate::ydoc::FRAGMENT);
+    elsewhere
+        .transact_mut()
+        .apply_update(Update::decode_v1(&first).unwrap())
+        .unwrap();
+    let before = elsewhere.transact().state_vector();
+    {
+        let mut txn = elsewhere.transact_mut();
+        let element = fragment.push_back(&mut txn, XmlElementPrelim::empty("image"));
+        element.insert_attribute(&mut txn, "attachment", photo.clone());
+    }
+    let update = elsewhere.transact().encode_state_as_update_v1(&before);
+    b.store.apply_remote_doc(&page, &update).unwrap();
+
+    let found = b.of(&photo);
+    assert_eq!(found.status, AttachmentStatus::Kept, "à la corbeille : gardée");
+    assert_eq!(found.citations[0].place, CitationPlace::Trash);
+    assert_eq!(
+        found.citations[0].page_id.as_deref(),
+        Some(parent.as_str()),
+        "la branche"
+    );
+    assert_eq!(found.citations[0].title, "Carnet de voyage");
+    b.store.trash_restore(&parent, None).unwrap();
+    assert_eq!(b.of(&photo).status, CITED, "restaurée : citée");
+}
+
+/// Le brouillon de la note rapide (dans le stockage local de sa fenêtre) cite ses enregistrements
+/// par un réglage que l'interface tient à jour.
+#[test]
+fn a_recording_of_the_quick_note_draft_is_cited() {
+    let b = Bench::new();
+    let sound = b.file(&uuid("webm"));
+    b.store.set_setting(QUICK_NOTE_DRAFT_KEY, &json!([sound])).unwrap();
+    let found = b.of(&sound);
+    assert_eq!((found.status, found.cited), (CITED, 1));
+    assert_eq!(found.citations[0].place, CitationPlace::Draft);
+    b.store.set_setting(QUICK_NOTE_DRAFT_KEY, &json!([])).unwrap();
+    assert_eq!(b.of(&sound).status, AttachmentStatus::Orphan);
+}
+
+/// La couverture ou l'icône d'une page que seule une version garde (en-tête de la version, pas
+/// ses morceaux).
+#[test]
+fn a_cover_or_an_icon_kept_only_by_a_version_is_kept() {
+    let b = Bench::new();
+    let icon = b.file(&uuid("png"));
+    let cover = b.file(&uuid("jpg"));
+    let page = b.page(PageKind::Document, "Accueil", doc(vec![paragraph("Texte")]));
+    let patch = PagePatch {
+        icon: Some(Some(icon.clone())),
+        cover: Some(Some(json!({ "type": "image", "value": cover }))),
+        ..PagePatch::default()
+    };
+    b.store.update_page(&page, patch).unwrap();
+    b.store.create_version(&page, VersionOrigin::Manual, None).unwrap();
+    let cleared = PagePatch {
+        icon: Some(None),
+        cover: Some(None),
+        ..PagePatch::default()
+    };
+    b.store.update_page(&page, cleared).unwrap();
+    assert_eq!(b.places(&icon), (AttachmentStatus::Kept, vec![CitationPlace::Version]));
+    assert_eq!(b.places(&cover), (AttachmentStatus::Kept, vec![CitationPlace::Version]));
+}
+
+/// Une source abîmée ne fait pas échouer l'inventaire : elle est nommée, et ce que rien d'autre
+/// ne cite devient « inconnu ».
+#[test]
+fn a_damaged_version_chunk_is_named_not_fatal() {
+    let b = Bench::new();
+    let photo = b.file(&uuid("png"));
+    let lost = b.file(&uuid("png"));
+    let page = b.page(PageKind::Document, "Notes", doc(vec![image(&photo, "")]));
+    b.store.create_version(&page, VersionOrigin::Manual, None).unwrap();
+    b.store
+        .conn
+        .execute("UPDATE version_chunks SET data = x'01ffff' WHERE page_id = ?1", [&page])
+        .unwrap();
+    let inventory = b.inventory();
+    assert_eq!(inventory.unreadable.len(), 1);
+    let damaged = &inventory.unreadable[0];
+    assert_eq!(
+        (damaged.place, damaged.page_id.as_str(), damaged.title.as_str()),
+        (CitationPlace::Version, page.as_str(), "Notes")
+    );
+    assert!(!damaged.reason.is_empty());
+    assert_eq!(b.of(&photo).status, CITED, "la page la cite toujours");
+    assert_eq!(
+        b.of(&lost).status,
+        AttachmentStatus::Unknown,
+        "la version abîmée la citait peut-être"
+    );
+}
+
+#[test]
+fn an_undecipherable_journal_entry_is_named_not_fatal() {
+    let b = Bench::new();
+    let sound = b.file(&uuid("m4a"));
+    let entry = journal_entry(&b, &sound);
+    // Contenu scellé abîmé (une lettre changée dans le chiffré) : l'entrée ne s'ouvre plus.
+    let raw: String = b
+        .store
+        .conn
+        .query_row("SELECT content FROM pages WHERE id = ?1", [&entry], |r| r.get(0))
+        .unwrap();
+    let mut sealed: Value = serde_json::from_str(&raw).unwrap();
+    let data = sealed["$sealed"]["data"].as_str().unwrap().to_owned();
+    let flipped = if data.starts_with('A') { "B" } else { "A" };
+    sealed["$sealed"]["data"] = Value::String(format!("{flipped}{}", &data[1..]));
+    b.store
+        .conn
+        .execute(
+            "UPDATE pages SET content = ?2 WHERE id = ?1",
+            [&entry, &sealed.to_string()],
+        )
+        .unwrap();
+    let inventory = b.inventory();
+    assert_eq!(inventory.unreadable.len(), 1);
+    assert_eq!(inventory.unreadable[0].place, CitationPlace::Page);
+    assert_eq!(inventory.unreadable[0].page_id, entry);
+    assert_eq!(b.of(&sound).status, AttachmentStatus::Unknown);
+}
+
+/// Le délai vaut 7 jours, et un fichier sans date n'est jamais dit orphelin (son âge n'est pas
+/// connu).
+#[test]
+fn the_delay_is_seven_days_and_a_file_without_date_is_never_orphan() {
+    assert_eq!(ORPHAN_AFTER_DAYS, 7);
+    let b = Bench::new();
+    let photo = b.file(&uuid("png"));
+    let at = |days: i64| {
+        let now = Utc::now() + chrono::Duration::days(days);
+        b.store.attachment_inventory_at(b.dir.path(), now).unwrap().files[0].status
+    };
+    assert_eq!(at(6), AttachmentStatus::Recent);
+    assert_eq!(at(8), AttachmentStatus::Orphan);
+    let _ = photo;
+    let settled = Utc::now();
+    let long_ago = Some(settled - chrono::Duration::days(400));
+    assert_eq!(status_of(0, 0, false, long_ago, settled), AttachmentStatus::Orphan);
+    assert_eq!(status_of(0, 0, false, None, settled), AttachmentStatus::Recent);
+    assert_eq!(status_of(0, 0, true, None, settled), AttachmentStatus::Unknown);
+    assert_eq!(status_of(0, 1, true, long_ago, settled), AttachmentStatus::Kept);
+    assert_eq!(status_of(1, 1, false, long_ago, settled), AttachmentStatus::Cited);
+}
+
+/// Sonde P4 : un fichier ancien qui perd sa dernière citation, sans version pour le garder, est
+/// orphelin aussitôt. Le cœur ne sait pas depuis quand rien ne le cite ; la vue ne le prétend
+/// pas, et M2.3 devra dater la première fois qu'il a été vu sans citation (`ARCHITECTURE.md`).
+#[test]
+fn an_old_file_that_just_lost_its_citation_is_orphan_at_once() {
+    let b = Bench::new();
+    let photo = b.file(&uuid("png"));
+    let page = b.page(PageKind::Document, "P", doc(vec![image(&photo, "")]));
+    b.write(&page, doc(vec![paragraph("plus d'image")]));
+    b.store.conn.execute("DELETE FROM page_versions", []).unwrap();
+    b.store.conn.execute("DELETE FROM version_chunks", []).unwrap();
+    assert_eq!(b.of(&photo).status, AttachmentStatus::Orphan);
+}
+
+/// Sonde P5 : une page synchronisée, supprimée pour de bon, laisse son état Yjs en base
+/// (`drop_unsynced_orphan_states` ne retire que ce qu'aucun coffre n'a vu) : sa pièce jointe reste
+/// « gardée » par cet état détaché, sans fin. Question laissée à M2.3 (`ARCHITECTURE.md`).
+#[test]
+fn the_yjs_state_of_a_page_deleted_for_good_still_keeps_its_files() {
+    let b = Bench::new();
+    let photo = b.file(&uuid("png"));
+    let page = b.page(PageKind::Document, "Partie", doc(vec![paragraph("x")]));
+    let update = crate::ydoc::seed(&doc(vec![paragraph("x"), image(&photo, "")]), 9);
+    b.store.apply_remote_doc(&page, &update).unwrap();
+    b.store
+        .set_setting(crate::ydoc::CURSORS_KEY, &json!({ "d": 1 }))
+        .unwrap();
+    b.store.trash_page(&page).unwrap();
+    b.store.trash_delete(&page).unwrap();
+    assert_eq!(
+        b.places(&photo),
+        (AttachmentStatus::Kept, vec![CitationPlace::Detached])
+    );
+}
+
+/// Contenu scellé d'une version ou d'une branche de corbeille rendu indéchiffrable : une lettre
+/// changée dans le chiffré.
+fn flip_sealed(raw: &str) -> String {
+    let mut sealed: Value = serde_json::from_str(raw).unwrap();
+    let data = sealed["$sealed"]["data"].as_str().unwrap().to_owned();
+    let flipped = if data.starts_with('A') { "B" } else { "A" };
+    sealed["$sealed"]["data"] = Value::String(format!("{flipped}{}", &data[1..]));
+    sealed.to_string()
+}
+
+/// Une version scellée indéchiffrable, seule à citer un fichier : nommée, et le fichier
+/// « inconnu », jamais orphelin.
+#[test]
+fn an_undecipherable_sealed_version_is_named_and_keeps_its_file_unknown() {
+    let b = Bench::new();
+    let sound = b.file(&uuid("m4a"));
+    let entry = journal_entry(&b, &sound);
+    b.store.create_version(&entry, VersionOrigin::Manual, None).unwrap();
+    // L'entrée ne cite plus le son : seule la version le garde.
+    b.write(&entry, doc(vec![paragraph("Plus de son")]));
+    assert_eq!(b.places(&sound), (AttachmentStatus::Kept, vec![CitationPlace::Version]));
+    let chunks: Vec<(Vec<u8>, Vec<u8>)> = b
+        .store
+        .conn
+        .prepare("SELECT hash, data FROM version_chunks WHERE page_id = ?1")
+        .unwrap()
+        .query_map([&entry], |r| Ok((r.get(0)?, r.get(1)?)))
+        .unwrap()
+        .collect::<rusqlite::Result<_>>()
+        .unwrap();
+    let mut damaged = 0;
+    for (hash, data) in chunks {
+        let text = crate::versions::unpack(&data).unwrap();
+        if crate::journal::is_sealed_raw(&text) {
+            let mut raw = vec![0u8];
+            raw.extend_from_slice(flip_sealed(&text).as_bytes());
+            b.store
+                .conn
+                .execute(
+                    "UPDATE version_chunks SET data = ?3 WHERE page_id = ?1 AND hash = ?2",
+                    rusqlite::params![entry, hash, raw],
+                )
+                .unwrap();
+            damaged += 1;
+        }
+    }
+    assert!(damaged >= 1);
+    let inventory = b.inventory();
+    assert!(
+        inventory
+            .unreadable
+            .iter()
+            .any(|u| u.place == CitationPlace::Version && u.page_id == entry),
+        "{:?}",
+        inventory.unreadable
+    );
+    assert_eq!(b.of(&sound).status, AttachmentStatus::Unknown);
+}
+
+/// Une branche de corbeille dont l'entrée scellée est indéchiffrable, seule à citer un fichier.
+#[test]
+fn an_undecipherable_trashed_entry_is_named_and_keeps_its_file_unknown() {
+    let b = Bench::new();
+    let sound = b.file(&uuid("m4a"));
+    let entry = journal_entry(&b, &sound);
+    b.store.trash_page(&entry).unwrap();
+    // Pas de version : seule la corbeille cite le son.
+    b.store.conn.execute("DELETE FROM page_versions", []).unwrap();
+    b.store.conn.execute("DELETE FROM version_chunks", []).unwrap();
+    assert_eq!(b.places(&sound), (AttachmentStatus::Kept, vec![CitationPlace::Trash]));
+    let payload: String = b
+        .store
+        .conn
+        .query_row("SELECT payload FROM trash WHERE page_id = ?1", [&entry], |r| r.get(0))
+        .unwrap();
+    let mut value: Value = serde_json::from_str(&payload).unwrap();
+    let content = value["pages"][0]["content"].as_str().unwrap().to_owned();
+    value["pages"][0]["content"] = Value::String(flip_sealed(&content));
+    b.store
+        .conn
+        .execute(
+            "UPDATE trash SET payload = ?2 WHERE page_id = ?1",
+            [&entry, &value.to_string()],
+        )
+        .unwrap();
+    let inventory = b.inventory();
+    assert_eq!(inventory.unreadable.len(), 1, "{:?}", inventory.unreadable);
+    assert_eq!(inventory.unreadable[0].place, CitationPlace::Trash);
+    assert_eq!(b.of(&sound).status, AttachmentStatus::Unknown);
+}
+
+/// Seule une source abîmée est rangée comme telle ; une erreur de la base ou du disque ne dit rien
+/// de la source et fait échouer l'inventaire (relecture, point 4).
+#[test]
+fn only_damage_is_an_unreadable_source() {
+    assert!(is_damage(&CoreError::VersionCorrupt("morceau".into())));
+    assert!(is_damage(&CoreError::JournalCorrupt));
+    assert!(is_damage(&CoreError::CorruptContent("p".into())));
+    assert!(is_damage(&CoreError::Serde(
+        serde_json::from_str::<Value>("{").unwrap_err()
+    )));
+    assert!(!is_damage(&CoreError::Database(rusqlite::Error::QueryReturnedNoRows)));
+    assert!(!is_damage(&CoreError::VersionNotFound("v".into())));
+    assert!(!is_damage(&CoreError::JournalLocked("e".into())));
+    assert!(!is_damage(&CoreError::AttachmentFolder(std::io::Error::other(
+        "disque"
+    ))));
+}

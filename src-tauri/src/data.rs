@@ -464,6 +464,7 @@ fn importable(key: &str) -> bool {
     key != settings_access::AI_PROVIDER_KEY
         && key != crate::shell::SETTINGS_KEY
         && key != crate::recipes::SETTINGS_KEY
+        && key != inkoi_core::citations::QUICK_NOTE_DRAFT_KEY
         && settings_access::check_key(key).is_ok()
 }
 

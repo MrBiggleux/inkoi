@@ -47,6 +47,7 @@ import type {
   LightenPlan,
   StorageUsage,
   Compaction,
+  AttachmentInventory,
   NewPage,
   OutboxChoice,
   OutboxItem,
@@ -463,6 +464,13 @@ export interface Backend {
    * (`databaseDamaged`). Une erreur en cours de route laisse la base comme elle était.
    */
   compactDatabase(): Promise<Compaction>;
+  /**
+   * Toutes les pièces jointes, avec ce qui cite chacune (M2.2) : calculé par le cœur à la
+   * demande, toute la base lue hors du fil de l'interface (versions et corbeille comptées à
+   * part). Une entrée scellée du journal n'est lue que si le journal est ouvert ; sinon, ce que
+   * rien d'autre ne cite est « inconnu », jamais orphelin. Lecture seule.
+   */
+  attachmentInventory(): Promise<AttachmentInventory>;
   dataImportKeep(
     folderTitle: string,
     options: { archiveTitle: string; folder: boolean },

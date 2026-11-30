@@ -83,6 +83,19 @@ export function formatDiskSize(bytes: number): string {
   }).format(bytes / (giga ? 1e9 : 1e6));
 }
 
+/**
+ * Poids d'un fichier, dans les unités décimales de `formatDiskSize`, en ko sous 1 Mo (« 830 ko »,
+ * « 2,4 Mo ») : une icône de 4 ko ne s'affiche pas « 0 Mo » (vue des pièces jointes, M2.2).
+ */
+export function formatFileSize(bytes: number): string {
+  if (bytes >= 1e6) return formatDiskSize(bytes);
+  return new Intl.NumberFormat(currentLocale(), {
+    style: 'unit',
+    unit: 'kilobyte',
+    maximumFractionDigits: bytes < 1e4 ? 1 : 0,
+  }).format(bytes / 1e3);
+}
+
 export async function saveAttachment(file: File): Promise<AttachmentRef> {
   const id = await (await engine()).saveAttachment(file, file.name);
   return { id, name: file.name, mime: file.type, size: file.size };

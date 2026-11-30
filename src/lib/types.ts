@@ -41,6 +41,12 @@ export type LightenPlan = Core.LightenPlan;
 /** Place sur le disque et compactage de la base (M2.1). */
 export type StorageUsage = Core.StorageUsage;
 export type Compaction = Core.Compaction;
+export type AttachmentInventory = Core.AttachmentInventory;
+export type AttachmentUse = Core.AttachmentUse;
+export type AttachmentStatus = Core.AttachmentStatus;
+export type Citation = Core.Citation;
+export type CitationPlace = Core.CitationPlace;
+export type Unreadable = Core.Unreadable;
 
 /** Projets Livre (L1.2, ADR 0016) : mise en page, rôles des parties et plan. */
 export type BookContent = Core.BookContent;

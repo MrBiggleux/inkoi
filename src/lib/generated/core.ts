@@ -338,6 +338,87 @@ pending: boolean,
  */
 unchecked: string | null, };
 
+export type CitationPlace = "page" | "row" | "settings" | "space" | "version" | "trash" | "quarantine" | "detached" | "draft";
+
+export type Citation = { place: CitationPlace, 
+/**
+ * La page, celle de la ligne ou de la version, ou la page racine de la branche mise à la
+ * corbeille ; aucune pour un réglage, l'espace pour un espace.
+ */
+pageId: string | null, 
+/**
+ * La ligne de la base `page_id`.
+ */
+rowId: string | null, 
+/**
+ * Titre de la page (ou de la ligne, de l'entrée de corbeille), clé du réglage, nom de
+ * l'espace.
+ */
+title: string, pageKind: PageKind | null, 
+/**
+ * Entrée scellée du journal, lue parce que sa clé est ouverte.
+ */
+journal: boolean, };
+
+export type AttachmentStatus = "cited" | "kept" | "unknown" | "recent" | "orphan";
+
+export type AttachmentUse = { id: string, 
+/**
+ * Nom donné par ce qui le cite (bloc fichier, cellule, texte de remplacement d'une image) ;
+ * le fichier n'en a pas d'autre que son identifiant.
+ */
+name: string | null, size: number, 
+/**
+ * Date de dernière modification du fichier.
+ */
+modified: string | null, status: AttachmentStatus, 
+/**
+ * Citations par une page, une ligne, un réglage ou un espace.
+ */
+cited: number, 
+/**
+ * Citations par une version, la corbeille, la quarantaine ou un état Yjs détaché.
+ */
+kept: number, 
+/**
+ * Toutes les citations, celles qui comptent d'abord.
+ */
+citations: Array<Citation>, };
+
+export type Unreadable = { 
+/**
+ * `Page` (contenu scellé indéchiffrable), `Version` (morceau ou version illisible), `Trash`.
+ */
+place: CitationPlace, pageId: string, title: string, 
+/**
+ * L'erreur, telle que le cœur la décrit.
+ */
+reason: string, };
+
+export type AttachmentInventory = { 
+/**
+ * Les fichiers du dossier, les plus récents d'abord.
+ */
+files: Array<AttachmentUse>, 
+/**
+ * Sources scellées du journal qui n'ont pas pu être lues (clé fermée) : entrées, versions
+ * d'entrées, branches à la corbeille qui en contiennent (une fois par branche).
+ */
+unread: number, 
+/**
+ * Sources abîmées, non lues : elles rendent « inconnu » ce que rien d'autre ne cite.
+ */
+unreadable: Array<Unreadable>, 
+/**
+ * Fichiers du dossier qui ne sont pas des pièces jointes (nom qui n'est pas `uuid.ext`,
+ * la forme qu'écrivent Inkoi et ses importeurs) : ni listés ni comptés ailleurs.
+ */
+foreign: number, 
+/**
+ * [`ORPHAN_AFTER_DAYS`], pour que la vue le dise.
+ */
+orphanAfterDays: number, };
+
 export type WritingDay = { day: string, words: number, };
 
 export type WritingStats = { today: number, days: Array<WritingDay>, 

@@ -343,6 +343,7 @@ pub fn run() {
             data::data_import_docs,
             storage::storage_usage,
             storage::storage_compact,
+            storage::storage_attachments,
             recordings::recordings_start,
             recordings::recordings_append,
             recordings::recordings_finish,

@@ -7,18 +7,13 @@ import { matchesShortcut, shortcutText } from '@/lib/shortcuts';
 import type { PageSummary } from '@/lib/types';
 import { destinations, EMPTY_DRAFT, readPrefs, saveQuickNote, type QuickNoteDraft } from './note';
 import { VoiceRecorder } from '@/features/voice/VoiceRecorder';
+import { DRAFT_KEY, draftFiles, readStoredDraft, recordDraftFiles } from './draftFiles';
 import './quicknote.css';
 
 /** Brouillon gardé dans la fenêtre (et d'un lancement à l'autre). */
-const DRAFT_KEY = 'notylus-quick-note-draft';
-
 function readDraft(): QuickNoteDraft {
-  try {
-    const saved = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null') as QuickNoteDraft | null;
-    return saved && typeof saved.text === 'string' ? { ...EMPTY_DRAFT, ...saved } : EMPTY_DRAFT;
-  } catch {
-    return EMPTY_DRAFT;
-  }
+  const saved = readStoredDraft();
+  return saved && typeof saved.text === 'string' ? { ...EMPTY_DRAFT, ...saved } : EMPTY_DRAFT;
 }
 
 /**
@@ -58,6 +53,14 @@ export function QuickNote({
       /* stockage indisponible : le brouillon reste en mémoire */
     }
   }, [draft]);
+
+  // Ses enregistrements, dits au cœur à chaque changement de la liste (M2.2) : écrits dans le
+  // dossier des pièces jointes avant la note, ils ne doivent pas y paraître orphelins.
+  const draftIds = draftFiles(draft).join(' ');
+  useEffect(() => {
+    void recordDraftFiles({ audio: draft.audio }).catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- seulement quand la liste change
+  }, [draftIds]);
 
   // Destinations relues à chaque affichage (l'arbre a pu changer dans la fenêtre principale).
   useEffect(() => {
