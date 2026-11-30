@@ -55,6 +55,13 @@ function engine(delay = 20) {
         disk[`${id}:ligne`] = content;
         return null;
       }, delay),
+    // Index du cœur (ADR 0021 §5) : ce qui cite une ligne, lu par un lecteur du pool.
+    linkSources: async (id: string, row: string | null) => {
+      log.push(`rétroliens ${id}/${row ?? ''}`);
+      return Object.entries(disk)
+        .filter(([key, value]) => key.endsWith(':ligne') && String(value).includes(`${id}/${row}`))
+        .map(([key]) => ({ pageId: key.slice(0, -':ligne'.length) }));
+    },
     failing: false,
     listPages: async () => [],
   };
@@ -232,9 +239,38 @@ describe('écritures du lot « Alléger les pages » (ADR 0020 §4)', () => {
   });
 });
 
+describe('lectures des index du cœur (ADR 0021 §5)', () => {
+  it('sans la règle, une mention tapée dans une fiche puis suivie aussitôt manque aux rétroliens', async () => {
+    const { raw } = engine();
+    const write = raw.setRowContent('base', 'r2', 'cite cible/r1');
+    expect(await raw.linkSources('cible', 'r1')).toEqual([]);
+    await write;
+  });
+
+  it('les rétroliens se lisent après les écritures en cours, de toute page', async () => {
+    const { backend, log } = engine();
+    const write = backend.setRowContent('base', 'r2', 'cite cible/r1');
+    const sources = backend.linkSources('cible', 'r1');
+    expect(await sources).toEqual([{ pageId: 'base' }]);
+    await write;
+    expect(log).toEqual(['rétroliens cible/r1']);
+  });
+
+  it('une écriture émise après la lecture ne la retient pas', async () => {
+    const { backend } = engine(200);
+    const sources = backend.linkSources('cible', 'r1');
+    void backend.setRowContent('base', 'r2', 'cite cible/r1');
+    const first = await Promise.race([
+      sources.then(() => 'lu'),
+      new Promise((done) => setTimeout(() => done('retenu'), 50)),
+    ]);
+    expect(first).toBe('lu');
+  });
+});
+
 describe('commandes suivies', () => {
   it('existent toutes dans les deux moteurs (une commande renommée sortirait de la règle sans bruit)', () => {
-    for (const name of [...TRACKED.writes, ...TRACKED.reads]) {
+    for (const name of [...TRACKED.writes, ...TRACKED.reads, ...TRACKED.indexReads]) {
       for (const [engineName, backend] of [
         ['démonstration', demoBackend],
         ['Tauri', tauriBackend],

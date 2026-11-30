@@ -156,11 +156,10 @@ describe('liens à la précision de la ligne (ADR 0021 §5), comme links.rs', ()
       ]),
     ).toEqual([{ title: 'Chéri' }, null, { title: 'Sido', icon: '🦊' }, null, { title: '' }]);
 
-    // « [[ » : plusieurs lignes d'une même base, trouvées par tout leur texte.
-    expect(await demo.searchRows('colette')).toEqual([
-      { pageId: base.id, rowId: 'r1', title: 'Sido', icon: '🦊' },
-      { pageId: base.id, rowId: 'r2', title: 'Chéri' },
-    ]);
+    // « [[ » : les lignes dont le titre porte ce qui est tapé (suite `row_search_cases.json`) ;
+    // une cellule ne compte pas.
+    expect(await demo.searchRows('colette')).toEqual([]);
+    expect(await demo.searchRows('ch')).toEqual([{ pageId: base.id, rowId: 'r2', title: 'Chéri' }]);
     expect(await demo.searchRows('sid')).toEqual([
       { pageId: base.id, rowId: 'r1', title: 'Sido', icon: '🦊' },
     ]);

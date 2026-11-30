@@ -84,7 +84,10 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
   `mergeDocUpdate`, `setRowContent`, `lightenPage`, `movePage`, `movePageToSpace`, et `movePages` pour chaque page
   déplacée) ; la lecture d'une autre page n'attend rien. Une écriture attend de même celles de sa page émises avant elle : chaque commande est une tâche
   à part dans le cœur, qui prend l'écrivain quand elle l'atteint, et un contenu entier arrivé après un plus récent le
-  remplacerait. Sans écriture en cours, une commande part tout de suite. Aucune attente n'est bornée : une écriture
+  remplacerait. Les lectures des index du cœur (`backlinks`, `linkSources`, `rowLabels`, `searchRows`) ne
+  désignent pas la page écrite (une mention tapée dans la fiche d'une base change les rétroliens d'une autre page) :
+  elles attendent les écritures en cours de toute page au moment où elles partent, et seulement celles-là. Sans
+  écriture en cours, une commande part tout de suite. Aucune attente n'est bornée : une écriture
   lente (grosse base, écrivain pris par une synchronisation) est le cas à couvrir, et une écriture qui ne finirait
   jamais ne retient que sa page (ses lectures, ses écritures suivantes) : elle ne s'ouvre plus, rien n'est écrasé.
   Ce qui n'est pas encore émis part avant de changer de page : `useWorkspace.open` appelle `flushPendingSaves` (`lib/hooks.ts`), qui écrit d'abord les
@@ -589,14 +592,18 @@ data)`, une ligne JSON par ligne de la base. `pages.content` garde propriétés 
       titre. Une ligne n'est pas dans la liste des pages : son libellé se lit dans le cœur
       (`rows_labels` → `backend.rowLabels`), par `useRowLabel` (`store/rowLabels.ts`). Les demandes d'un même tour
       partent en **un appel** (toutes les mentions d'un document qui s'ouvre), et un libellé est relu quand la
-      date de modification de sa base bouge. Le titre est recopié dans le nœud (`title`), comme pour une page :
+      date de modification de sa base bouge (l'écriture d'une fiche la relève aussi : `useWorkspace.touched`).
+      Deux lectures qui se croisent : seule la réponse à la dernière demande est gardée. Une ligne que plus rien
+      n'affiche quitte le cache. Le titre est recopié dans le nœud (`title`), comme pour une page :
       les exports l'utilisent, et une ligne supprimée laisse une mention lisible, qui ne mène nulle part.
     - **Ouverture** : `openRow` (`store/rowTarget.ts`), comme un résultat de recherche : en volet sur sa base, ou
       dans son onglet si elle en a un.
-    - **« [[ »** propose les pages tout de suite, puis les lignes trouvées par l'index de recherche
-      (`rows_search` → `backend.searchRows`, plusieurs lignes par base là où `searchPages` garde un passage par
-      page). Seules celles dont le **titre** porte ce qui est tapé sont proposées (`rowChoices`), cinq au plus,
-      à partir de deux caractères.
+    - **« [[ »** propose les pages tout de suite, puis les lignes que choisit le cœur (`rows_search` →
+      `backend.searchRows`, plusieurs lignes par base là où `searchPages` garde un passage par page) : celles dont
+      le **titre** porte chaque mot tapé, en début de mot, sans accents ni casse, cinq au plus, à partir de deux
+      caractères. Les pages, connues de l'interface, ne suivent pas cette règle : elles se cherchent par
+      sous-chaîne. Pendant que le cœur répond, le menu montre déjà les pages (`floatingMenu`, `instant`) :
+      Entrée choisit, et les lignes s'ajoutent à l'arrivée sans changer le choix fait au clavier.
     - **« Copier le lien »** dans le menu d'une ligne (`copyRowLink`, `app/pageLink.ts`) : une mention en HTML
       (`span[data-page-mention][data-row]`), collée telle quelle dans un document ou dans une autre ligne.
     - **Rétroliens** : `links_sources` → `backend.linkSources(pageId, rowId?)`, lu par `useBacklinkSources`. Une
@@ -882,14 +889,34 @@ recopiées) : pièce jointe d'abord, `src` en secours, identifiant invalide jama
     la cite aussi par une relation, ou si la ligne n'a pas d'identifiant.
   - `set_row_content` n'indexe que les liens de la ligne écrite (`index_row_links`) : ceux des autres sont déjà
     dans `row_links`, leur contenu n'est plus relu. Les relations de la base restent en place (avant le lot,
-    écrire le contenu d'une ligne les effaçait de `links` jusqu'au prochain enregistrement de la base).
+    écrire le contenu d'une ligne les effaçait de `links` jusqu'au prochain enregistrement de la base). Une base
+    aux lignes inhabituelles (une autre ligne au même identifiant, une ligne sans identifiant qui a un contenu :
+    leurs liens ne sont pas dans `row_links`) est relue en entière, comme avant le lot ; l'index des identifiants
+    le dit (ci-dessous).
   - Bases existantes : `row_links` est remplie au premier lancement (`reindex_row_links_if_needed`, drapeau
     `core.rowLinks` posé par la migration), pour les seules bases qui ont dans `links` un lien venu d'une ligne :
     lu dans l'index, sans parcourir les pages. Test sur une base réelle d'avant le lot
     (`tests/fixtures/avant-r1.3.db`, `tests/migrations.rs`).
-  - `row_labels` (commande `rows_labels`) : titre et icône de lignes citées, en un appel ; les lignes d'une même
-    base sont lues en un passage sur `db_rows`, dont seul l'identifiant est analysé. `search_rows` (commande
-    `rows_search`) : lignes trouvées par l'index de recherche, plusieurs par base.
+  - Migration n° 25 (relecture de la PR 508) : une réparation unique (`repair_row_links_if_needed`, drapeau
+    `core.rowLinksRepair`), aussi pour une base déjà passée par la n° 23. Les documents qui citent une ligne,
+    écrits ou reçus avant la mise à jour, étaient indexés comme citant la base : trouvés par le texte de leur
+    contenu (`"rowId":"`, un passage sur les documents, cette fois seulement), ils sont relus. Les relations
+    effacées par l'ancien `set_row_content` sont remises d'après les propriétés de chaque base qui en a une, sans
+    lire ses lignes. Aucun contenu n'est réécrit.
+  - **Index des identifiants des lignes** (migration n° 24, `db_rows_id` sur `(page_id, identifiant)`) : une ligne
+    se trouve sans parcourir sa base, pour lire ou écrire le contenu de sa fiche, lire son libellé, et savoir si la
+    base a une autre ligne au même identifiant ou une ligne sans identifiant. L'identifiant indexé est le texte de
+    `id`, sinon `NULL` (un nombre, un JSON illisible : jamais d'erreur à l'écriture) : `row_id_sql!` dans
+    `db_rows.rs`. Les requêtes l'écrivent à l'identique avec `INDEXED BY db_rows_id` : sans statistiques, SQLite
+    préfère la clé primaire d'une table `WITHOUT ROWID`. Test `row_lookups_use_the_id_index`.
+  - `row_labels` (commande `rows_labels`) : titre et icône de lignes citées, en un appel ; chacune par l'index des
+    identifiants, ou, au-delà de 250 lignes d'une même base, en un passage sur ses lignes dont seul l'identifiant
+    est analysé. `search_rows` (commande
+    `rows_search`) : les lignes dont le titre porte chaque mot (`title_has_words`). L'index, qui cherche dans tout
+    le texte d'une ligne, donne les candidates, toutes, dans l'ordre de pertinence ; le titre de chacune décide.
+    Les 200 premières sont lues d'abord, les autres seulement s'il en manque : une limite sur les candidates
+    ferait manquer la ligne voulue dès que d'autres portent le mot ailleurs que dans leur titre (une option
+    partagée, une cellule). Suite partagée avec le moteur de démonstration : `row_search_cases.json`.
   - Miroir du moteur de démonstration : `src/lib/pageLinks.ts` (`extractLinks`, `linkSources`, `citingPages`),
     vérifié par la suite de cas partagée `crates/inkoi-core/tests/fixtures/links_cases.json`.
 - **Place sur le disque et compactage** (lot M2.1, `crates/inkoi-core/src/storage.rs`, `src-tauri/src/storage.rs`,

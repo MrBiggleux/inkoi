@@ -122,6 +122,10 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     crate::import::reimport::MIGRATION,
     // Liens à la précision de la ligne (R1.3, ADR 0021 §5) : table `row_links`, rien d'autre.
     crate::links::MIGRATION_ROWS,
+    // Index des identifiants des lignes (relecture de la PR 508) : une ligne sans parcourir sa base.
+    crate::db_rows::MIGRATION_ROW_IDS,
+    // Réparation unique de ce que le rattrapage de la n° 23 laissait (relecture de la PR 508).
+    crate::links::MIGRATION_ROWS_REPAIR,
 ];
 
 /// Nombre de sauvegardes d'avant migration gardées dans `backups/` ; les plus anciennes partent.
@@ -294,8 +298,10 @@ impl SqliteStore {
         let _ = store.settle_inline_rows(crate::db_rows::RowsBackup::before_settling(backups, saved));
         // Carnets d'une page (schéma 1) devenus des carnets de plusieurs pages (#2).
         store.upgrade_notebooks()?;
-        // Liens par ligne des bases existantes (ADR 0021 §5), après le rangement de leurs lignes.
+        // Liens par ligne des bases existantes (ADR 0021 §5), après le rangement de leurs lignes,
+        // puis les documents qui citent une ligne et les relations effacées par le passé.
         store.reindex_row_links_if_needed()?;
+        store.repair_row_links_if_needed()?;
         // Données dérivées à recalculer après une migration (tâches, #98).
         store.reindex_tasks_if_needed()?;
         store.reindex_search_if_needed()?;

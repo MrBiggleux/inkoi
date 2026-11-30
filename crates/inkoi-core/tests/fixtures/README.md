@@ -20,6 +20,9 @@ sont nommées (ADR 0021 §5). Ne jamais la régénérer avec une version plus r�
 `links_cases.json` : rétroliens d'une page et d'une ligne (ADR 0021 §5), suite partagée entre le cœur
 (`links.rs`) et le moteur de démonstration (`src/lib/pageLinks.test.ts`).
 
+`row_search_cases.json` : lignes proposées par « [[ » (ADR 0021 §5), celles dont le titre porte chaque mot tapé,
+suite partagée entre le cœur (`search_rows`) et le moteur de démonstration (`src/lib/backend/rowSearch.test.ts`).
+
 `content_schema_cases.json` : schéma d'une page après l'écriture d'un contenu (ADR 0020 §7), suite
 partagée entre le cœur (`content::schema_after`) et le moteur de démonstration
 (`src/lib/backend/demoSchema.ts`).

@@ -348,6 +348,34 @@ pub struct RowHit {
     pub icon: Option<String>,
 }
 
+/// Au plus autant de lignes d'une base lues une à une par l'index des identifiants
+/// ([`SqliteStore::row_labels`]) ; au-delà, un passage sur ses lignes.
+const ROW_LOOKUPS_MAX: usize = 250;
+
+/// Lignes candidates dont le titre est lu en premier par [`SqliteStore::search_rows`] : les
+/// mieux classées par l'index, qui portent le plus souvent les mots dans leur titre.
+const ROW_SEARCH_FIRST_BATCH: usize = 200;
+
+/// Mots d'un texte comme l'index les découpe : sans accents ni casse (`normalize`, celui de
+/// l'interface), coupés à tout ce qui n'est ni lettre ni chiffre (« l'été » : « l », « ete »).
+fn title_words(text: &str) -> Vec<String> {
+    crate::database::normalize(text)
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Le titre porte-t-il chacun des mots `words` ([`title_words`] d'une saisie) au début d'un des
+/// siens ? Règle des lignes proposées par « [[ », la même que `rowTitleMatches` dans le moteur
+/// de démonstration (suite partagée `row_search_cases.json`).
+fn title_has_words(title: &str, words: &[String]) -> bool {
+    let title = title_words(title);
+    words
+        .iter()
+        .all(|word| title.iter().any(|own| own.starts_with(word.as_str())))
+}
+
 /// Requête FTS5 à partir d'une saisie libre : chaque mot entre guillemets (aucun opérateur
 /// interprété), le dernier en préfixe pour chercher pendant la frappe. `None` sans mot.
 pub fn fts_query(input: &str) -> Option<String> {
@@ -606,39 +634,76 @@ impl SqliteStore {
         Ok(hits)
     }
 
-    /// Lignes de base dont le texte contient tous les mots (le dernier en début de mot), les
-    /// mieux classées d'abord. Plusieurs lignes d'une même base, là où [`search`](Self::search)
-    /// ne garde qu'un passage par page : c'est ce que « [[ » propose de citer (ADR 0021 §5). Lu
-    /// dans l'index, puis un libellé par ligne trouvée ([`row_labels`](Self::row_labels)).
+    /// Lignes de base dont le **titre** porte chaque mot de `query`, en début de mot, sans tenir
+    /// compte des accents ni de la casse ([`title_has_words`]) : ce que « [[ » propose de citer
+    /// (ADR 0021 §5). Plusieurs lignes d'une même base, là où [`search`](Self::search) ne garde
+    /// qu'un passage par page ; les mieux classées d'abord, au plus `limit`.
+    ///
+    /// L'index cherche dans tout le texte d'une ligne (cellules, options, contenu) : il donne les
+    /// lignes candidates, toutes, et le titre de chacune décide. Les mieux classées sont lues
+    /// d'abord ([`row_labels`](Self::row_labels), un passage par base) et suffisent le plus
+    /// souvent ; sinon les autres le sont, en un second passage. Une limite sur les candidates
+    /// ferait manquer la ligne voulue dès que d'autres portent le mot ailleurs que dans leur titre.
     pub fn search_rows(&self, query: &str, limit: usize) -> Result<Vec<RowHit>> {
-        let Some(fts) = fts_query(query) else {
+        let words = title_words(query);
+        if words.is_empty() || limit == 0 {
             return Ok(Vec::new());
-        };
-        let found: Vec<(String, String)> = {
-            let mut stmt = self.conn.prepare_cached(
-                "SELECT t.page_id, substr(t.block, 3)
-                 FROM search JOIN search_text t ON t.id = search.rowid
-                 WHERE search MATCH ?1 AND substr(t.block, 1, 2) = 'r:'
-                 ORDER BY rank
-                 LIMIT ?2",
-            )?;
-            let rows = stmt.query_map(params![fts, limit as i64], |r| Ok((r.get(0)?, r.get(1)?)))?;
-            rows.collect::<std::result::Result<_, _>>()?
-        };
-        let labels = self.row_labels(&found)?;
-        Ok(found
-            .into_iter()
-            .zip(labels)
-            // Ligne gardée dans le JSON de sa base (inhabituelle) : pas de libellé, pas proposée.
-            .filter_map(|((page_id, row_id), label)| {
-                label.map(|label| RowHit {
-                    page_id,
-                    row_id,
-                    title: label.title,
-                    icon: label.icon,
-                })
-            })
-            .collect())
+        }
+        // Chaque mot en début de mot : une ligne dont le titre les porte est toujours candidate.
+        let fts = words
+            .iter()
+            .map(|word| format!("\"{word}\"*"))
+            .collect::<Vec<_>>()
+            .join(" ");
+        let mut stmt = self.conn.prepare_cached(
+            "SELECT t.page_id, substr(t.block, 3)
+             FROM search JOIN search_text t ON t.id = search.rowid
+             WHERE search MATCH ?1 AND substr(t.block, 1, 2) = 'r:'
+             ORDER BY rank",
+        )?;
+        let mut found = stmt.query_map([fts], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
+        // Les mieux classées d'abord ; les autres ne sont lues que s'il en manque.
+        let first: Vec<(String, String)> = found
+            .by_ref()
+            .take(ROW_SEARCH_FIRST_BATCH)
+            .collect::<std::result::Result<_, _>>()?;
+        let mut hits = Vec::new();
+        if self.titled_rows(&first, &words, limit, &mut hits)? {
+            return Ok(hits);
+        }
+        let rest: Vec<(String, String)> = found.collect::<std::result::Result<_, _>>()?;
+        self.titled_rows(&rest, &words, limit, &mut hits)?;
+        Ok(hits)
+    }
+
+    /// Ajoute à `hits`, dans l'ordre, les lignes de `batch` dont le titre porte `words`, jusqu'à
+    /// `limit` ; vrai quand la limite est atteinte. Une ligne gardée dans le JSON de sa base
+    /// (inhabituelle) n'a pas de libellé : elle n'est pas proposée.
+    fn titled_rows(
+        &self,
+        batch: &[(String, String)],
+        words: &[String],
+        limit: usize,
+        hits: &mut Vec<RowHit>,
+    ) -> Result<bool> {
+        if batch.is_empty() {
+            return Ok(hits.len() >= limit);
+        }
+        for ((page_id, row_id), label) in batch.iter().zip(self.row_labels(batch)?) {
+            let Some(label) = label.filter(|label| title_has_words(&label.title, words)) else {
+                continue;
+            };
+            hits.push(RowHit {
+                page_id: page_id.clone(),
+                row_id: row_id.clone(),
+                title: label.title,
+                icon: label.icon,
+            });
+            if hits.len() >= limit {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// Titre et icône de lignes désignées par leur base et leur identifiant (ADR 0021 §5 :
@@ -652,28 +717,24 @@ impl SqliteStore {
         }
         let mut labels = vec![None; rows.len()];
         for (page_id, indices) in by_page {
-            // Une seule ligne de cette base : la lecture d'une ligne, qui écarte les autres par
-            // `instr`. À partir de deux, un passage sur la base coûte moins que deux lectures
-            // (mesuré sur 20 000 lignes : 8,5 ms par lecture, 11,6 ms pour cinquante en un passage).
-            if let [index] = indices[..] {
-                labels[index] = self.search_row(page_id, &rows[index].1)?;
-                continue;
-            }
             let mut wanted: std::collections::HashMap<&str, Vec<usize>> = Default::default();
             for index in indices {
                 wanted.entry(rows[index].1.as_str()).or_default().push(index);
             }
-            let properties: Value = self
-                .conn
-                .query_row(
-                    "SELECT json_extract(content, '$.properties') FROM pages WHERE id = ?1",
-                    [page_id],
-                    |r| r.get::<_, Option<String>>(0),
-                )
-                .optional()?
-                .flatten()
-                .and_then(|p| serde_json::from_str(&p).ok())
-                .unwrap_or(Value::Null);
+            let properties = self.base_properties(page_id)?;
+            // Peu de lignes de cette base : chacune par l'index des identifiants. Beaucoup (les
+            // candidates de « [[ » pour un mot fréquent) : un passage sur la base coûte moins.
+            if wanted.len() <= ROW_LOOKUPS_MAX {
+                let mut stmt = self.conn.prepare_cached(crate::db_rows::ROW_DATA_SQL)?;
+                for (row_id, indices) in wanted {
+                    let data: Option<String> = stmt.query_row(params![page_id, row_id], |r| r.get(0)).optional()?;
+                    let label = data.map(|data| row_label(&properties, &data));
+                    for index in indices {
+                        labels[index] = label.clone();
+                    }
+                }
+                continue;
+            }
             let mut stmt = self
                 .conn
                 .prepare_cached("SELECT data FROM db_rows WHERE page_id = ?1 ORDER BY position")?;
@@ -697,27 +758,30 @@ impl SqliteStore {
         Ok(labels)
     }
 
-    /// Titre et icône d'une ligne rangée dans `db_rows`.
+    /// Titre et icône d'une ligne rangée dans `db_rows`, trouvée par l'index des identifiants
+    /// (`db_rows_id`), sans parcourir sa base.
     fn search_row(&self, page_id: &str, row_id: &str) -> Result<Option<SearchRow>> {
-        // `instr` écarte les autres lignes sans analyser leur JSON : `json_extract` ne lit que
-        // les rares lignes qui citent cet identifiant (la ligne, ou une relation vers elle).
-        let needle = format!("\"id\":{}", Value::from(row_id));
-        let mut stmt = self.conn.prepare_cached(
-            "SELECT d.data, json_extract(p.content, '$.properties')
-             FROM db_rows d JOIN pages p ON p.id = d.page_id
-             WHERE d.page_id = ?1 AND instr(d.data, ?3) > 0 AND json_extract(d.data, '$.id') = ?2
-             LIMIT 1",
-        )?;
-        let found: Option<(String, Option<String>)> = stmt
-            .query_row(params![page_id, row_id, needle], |r| Ok((r.get(0)?, r.get(1)?)))
+        let data: Option<String> = self
+            .conn
+            .prepare_cached(crate::db_rows::ROW_DATA_SQL)?
+            .query_row(params![page_id, row_id], |r| r.get(0))
             .optional()?;
-        let Some((data, properties)) = found else {
+        let Some(data) = data else {
             return Ok(None);
         };
-        let properties: Value = properties
+        Ok(Some(row_label(&self.base_properties(page_id)?, &data)))
+    }
+
+    /// Propriétés d'une base (`Null` : page absente ou sans propriétés).
+    fn base_properties(&self, page_id: &str) -> Result<Value> {
+        Ok(self
+            .conn
+            .prepare_cached("SELECT json_extract(content, '$.properties') FROM pages WHERE id = ?1")?
+            .query_row([page_id], |r| r.get::<_, Option<String>>(0))
+            .optional()?
+            .flatten()
             .and_then(|p| serde_json::from_str(&p).ok())
-            .unwrap_or(Value::Null);
-        Ok(Some(row_label(&properties, &data)))
+            .unwrap_or(Value::Null))
     }
 }
 
@@ -1076,6 +1140,110 @@ mod tests {
             [some("🦊Recommandations de lecture"), None]
         );
         assert!(ask(&[]).is_empty());
+    }
+
+    // --- Lignes proposées par « [[ » (ADR 0021 §5) ------------------------------------------
+
+    /// Bases de la suite partagée, créées ici : identifiant de la suite → identifiant créé.
+    fn row_search_suite(store: &SqliteStore) -> (Value, HashMap<String, String>) {
+        let suite: Value = serde_json::from_str(include_str!("../tests/fixtures/row_search_cases.json")).unwrap();
+        let mut ids = HashMap::new();
+        for base in suite["bases"].as_array().unwrap() {
+            let content = json!({ "properties": base["properties"], "rows": base["rows"], "views": [] });
+            let id = page(store, base["title"].as_str().unwrap(), PageKind::Database, content);
+            ids.insert(base["id"].as_str().unwrap().to_owned(), id);
+        }
+        (suite, ids)
+    }
+
+    /// Suite partagée avec le moteur de démonstration (`rowSearch.test.ts`) : les deux proposent
+    /// les mêmes lignes.
+    #[test]
+    fn row_search_shared_cases() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let (suite, ids) = row_search_suite(&store);
+        let names: HashMap<&String, &String> = ids.iter().map(|(name, id)| (id, name)).collect();
+        let cases = suite["cases"].as_array().unwrap();
+        assert!(cases.len() >= 19);
+        for case in cases {
+            let mut found: Vec<String> = store
+                .search_rows(case["query"].as_str().unwrap(), 10)
+                .unwrap()
+                .into_iter()
+                .map(|hit| format!("{}/{}", names[&hit.page_id], hit.row_id))
+                .collect();
+            found.sort();
+            let mut expected: Vec<String> = case["expected"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|e| e.as_str().unwrap().to_owned())
+                .collect();
+            expected.sort();
+            assert_eq!(found, expected, "{}", case["name"]);
+        }
+    }
+
+    /// Relecture de la PR 508, point 1 : la ligne dont le titre porte le mot doit être proposée,
+    /// même quand plus de lignes que la limite le portent ailleurs (une option, une cellule) et
+    /// sont mieux classées qu'elle sur tout leur texte.
+    #[test]
+    fn row_search_finds_the_titled_row_behind_better_ranked_ones() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let long = "Voici une longue liste de livres conseillés pour l'été, avec des notes détaillées. ".repeat(20);
+        let mut rows = vec![json!({
+            "id": "sarah",
+            "cells": { "t": "Recommandations de lecture par Sarah", "c": "o1" },
+            "content": { "type": "doc", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": long }] }] },
+        })];
+        rows.extend(
+            (0..60).map(|n| json!({ "id": format!("r{n}"), "cells": { "t": format!("Note {n}"), "c": "o1" } })),
+        );
+        page(
+            &store,
+            "Carnet",
+            PageKind::Database,
+            json!({
+                "properties": [
+                    { "id": "t", "name": "Nom", "type": "title" },
+                    { "id": "c", "name": "Catégorie", "type": "select", "options": [{ "id": "o1", "name": "Lecture" }] },
+                ],
+                "rows": rows,
+                "views": [],
+            }),
+        );
+        let mut atlas = vec![json!({
+            "id": "voulue",
+            "cells": { "t": "Projet Atlas : compte rendu de la réunion de lancement du mois de novembre", "n": "à relire" },
+        })];
+        atlas.extend(
+            (0..60).map(|n| json!({ "id": format!("a{n}"), "cells": { "t": format!("Tâche {n}"), "n": "Atlas" } })),
+        );
+        page(
+            &store,
+            "Projets",
+            PageKind::Database,
+            json!({
+                "properties": [{ "id": "t", "name": "Nom", "type": "title" }, { "id": "n", "name": "Projet", "type": "text" }],
+                "rows": atlas,
+                "views": [],
+            }),
+        );
+        let rows_of = |query: &str, limit: usize| -> Vec<String> {
+            store
+                .search_rows(query, limit)
+                .unwrap()
+                .into_iter()
+                .map(|hit| hit.row_id)
+                .collect()
+        };
+        for query in ["lecture", "lect", "recommandations lecture", "sarah"] {
+            assert_eq!(rows_of(query, 5), ["sarah"], "{query}");
+        }
+        assert_eq!(rows_of("atlas", 5), ["voulue"]);
+        // Le mot dans les titres de beaucoup de lignes : la limite est tenue.
+        assert_eq!(rows_of("note", 5).len(), 5);
+        assert_eq!(rows_of("note", 100).len(), 60);
     }
 
     #[test]

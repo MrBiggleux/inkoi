@@ -615,3 +615,148 @@ fn a_database_from_before_row_links_stays_writable() {
     assert_eq!(store.backlinks("annexe").unwrap(), ["journal", "lectures", "courses"]);
     assert_eq!(store.backlinks("auteurs").unwrap(), ["lectures", "courses"]);
 }
+
+// --- Relecture de la PR 508 : ce que le rattrapage de la migration n° 23 laissait ------------
+
+/// Ajoute au fichier, sans passer par le cœur, un document `id` reçu par synchronisation sur un
+/// appareil d'avant le lot, avec son contenu et le lien que le cœur d'avant en a tiré (la base,
+/// sans la ligne). Les autres colonnes sont celles du « Journal de bord ».
+fn insert_received_document(path: &Path, id: &str, content: &Value, base: &str) {
+    let conn = Connection::open(path).unwrap();
+    let columns: Vec<String> = {
+        let mut stmt = conn.prepare("PRAGMA table_info(pages)").unwrap();
+        stmt.query_map([], |r| r.get::<_, String>(1))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    };
+    let select: Vec<String> = columns
+        .iter()
+        .map(|c| match c.as_str() {
+            "id" => "?1".to_owned(),
+            "title" => "'Reçu'".to_owned(),
+            "content" => "?2".to_owned(),
+            other => other.to_owned(),
+        })
+        .collect();
+    conn.execute(
+        &format!(
+            "INSERT INTO pages ({}) SELECT {} FROM pages WHERE id = 'journal'",
+            columns.join(", "),
+            select.join(", ")
+        ),
+        rusqlite::params![id, content.to_string()],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO links (source, target, kind) VALUES (?1, ?2, 'pageMention')",
+        [id, base],
+    )
+    .unwrap();
+}
+
+fn received_row_mention() -> Value {
+    json!({ "type": "doc", "content": [{ "type": "paragraph", "content": [
+        { "type": "pageMention", "attrs": { "pageId": "lectures", "rowId": "r1", "title": "Sido" } }
+    ] }] })
+}
+
+/// « Courses » telle qu'un appareil d'avant le lot l'a laissée : le contenu de ses lignes ne cite
+/// plus rien, et sa relation vers « Auteurs » a été effacée de `links` par `set_row_content`.
+fn erase_courses_relation(path: &Path) {
+    let conn = Connection::open(path).unwrap();
+    let text = json!({ "type": "doc", "content": [{ "type": "paragraph", "content": [
+        { "type": "text", "text": "du texte seulement" }
+    ] }] });
+    let changed = conn
+        .execute(
+            "UPDATE db_rows SET content = ?1 WHERE page_id = 'courses' AND content IS NOT NULL",
+            [text.to_string()],
+        )
+        .unwrap();
+    assert!(changed > 0);
+    conn.execute("DELETE FROM links WHERE source = 'courses'", []).unwrap();
+}
+
+/// Point 3 : un document qui cite une ligne, reçu avant la mise à jour, figurait dans les
+/// rétroliens de la base. Il est relu une fois, et passe dans ceux de la ligne.
+#[test]
+fn a_document_citing_a_row_received_before_the_update_is_reindexed() {
+    use inkoi_core::links::Backlink;
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("notylus.db");
+    std::fs::copy(BEFORE_ROW_LINKS, &path).unwrap();
+    insert_received_document(&path, "recu", &received_row_mention(), "lectures");
+
+    let store = SqliteStore::open(&path).unwrap();
+    assert_eq!(
+        store.backlinks_of("lectures", Some("r1")).unwrap(),
+        [Backlink {
+            page_id: "recu".into(),
+            row_id: None
+        }]
+    );
+    assert!(!store.backlinks("lectures").unwrap().contains(&"recu".to_owned()));
+    // Son contenu n'a pas été réécrit.
+    assert_eq!(store.get_page("recu").unwrap().content, received_row_mention());
+}
+
+/// Point 5 : la relation effacée par l'ancien `set_row_content` revient, même dans une base dont
+/// aucune ligne ne cite rien.
+#[test]
+fn a_relation_erased_before_the_update_comes_back() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("notylus.db");
+    std::fs::copy(BEFORE_ROW_LINKS, &path).unwrap();
+    erase_courses_relation(&path);
+
+    let store = SqliteStore::open(&path).unwrap();
+    assert_eq!(store.backlinks("auteurs").unwrap(), ["lectures", "courses"]);
+}
+
+/// Une base déjà passée au schéma 23 avant cette correction (rattrapage d'alors déjà fait) est
+/// réparée une fois, à l'ouverture suivante, et pas à chaque lancement.
+#[test]
+fn a_base_already_at_schema_23_is_repaired_once() {
+    use inkoi_core::links::Backlink;
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("notylus.db");
+    std::fs::copy(BEFORE_ROW_LINKS, &path).unwrap();
+    drop(SqliteStore::open(&path).unwrap());
+    // Ce qu'aurait laissé le premier rattrapage : la base au schéma 23, son drapeau consommé, un
+    // document reçu avant la mise à jour et une relation effacée, restés tels quels.
+    {
+        let conn = Connection::open(&path).unwrap();
+        // Ni l'index des identifiants (n° 24) ni la réparation (n° 25) : une base restée au schéma 23.
+        conn.execute_batch(
+            "PRAGMA user_version = 23; DROP INDEX db_rows_id; DELETE FROM settings WHERE key LIKE 'core.rowLinks%';",
+        )
+        .unwrap();
+        conn.execute("DELETE FROM row_links WHERE source = 'courses'", [])
+            .unwrap();
+    }
+    insert_received_document(&path, "recu", &received_row_mention(), "lectures");
+    erase_courses_relation(&path);
+
+    let store = SqliteStore::open(&path).unwrap();
+    assert_eq!(store.schema_version().unwrap(), SCHEMA_VERSION);
+    assert_eq!(
+        store.backlinks_of("lectures", Some("r1")).unwrap(),
+        [Backlink {
+            page_id: "recu".into(),
+            row_id: None
+        }]
+    );
+    assert_eq!(store.backlinks("auteurs").unwrap(), ["lectures", "courses"]);
+    drop(store);
+
+    // Une fois : un lien abîmé après coup n'est plus réparé à l'ouverture suivante.
+    Connection::open(&path)
+        .unwrap()
+        .execute("DELETE FROM links WHERE source = 'courses'", [])
+        .unwrap();
+    let store = SqliteStore::open(&path).unwrap();
+    assert_eq!(store.backlinks("auteurs").unwrap(), ["lectures"]);
+}

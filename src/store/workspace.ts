@@ -71,6 +71,12 @@ interface WorkspaceState {
   mergeDoc: (id: string, update: string) => Promise<void>;
   /** Modifie le contenu d'une page depuis l'extérieur de son éditeur. */
   updateContent: (id: string, content: unknown) => Promise<void>;
+  /**
+   * Une écriture qui ne rend pas la page (le contenu d'une fiche, `setRowContent`) l'a modifiée :
+   * sa date est relevée ici, comme le cœur l'a fait. Ce qui suit les dates des pages relit alors
+   * (rétroliens, libellés des lignes citées, récents).
+   */
+  touched: (id: string) => void;
   /** Range la page sous `parentId`, avant la sœur `beforeId` (à la fin si absente). */
   move: (id: string, parentId: string | null, beforeId?: string | null) => Promise<void>;
   /** Range la page et sa branche à la racine d'un autre espace (E1.4). */
@@ -236,6 +242,11 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
   async updateContent(id, content) {
     await get().update(id, { content });
     set({ revisions: { ...get().revisions, [id]: (get().revisions[id] ?? 0) + 1 } });
+  },
+
+  touched(id) {
+    const updatedAt = new Date().toISOString();
+    set({ pages: get().pages.map((p) => (p.id === id ? { ...p, updatedAt } : p)) });
   },
 
   async move(id, parentId, beforeId = null) {

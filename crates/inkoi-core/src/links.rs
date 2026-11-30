@@ -263,6 +263,14 @@ pub(crate) const MIGRATION_ROWS: &str = r#"
 
 const ROW_LINKS_KEY: &str = "core.rowLinks";
 
+/// Migration n° 25 (relecture de la PR 508) : une réparation, une fois, de ce que le rattrapage
+/// de la n° 23 laissait ([`SqliteStore::repair_row_links_if_needed`]). Aucune table ne change.
+pub(crate) const MIGRATION_ROWS_REPAIR: &str = r#"
+    INSERT OR REPLACE INTO settings (key, value) VALUES ('core.rowLinksRepair', 'true');
+"#;
+
+const ROW_LINKS_REPAIR_KEY: &str = "core.rowLinksRepair";
+
 /// Une source de rétrolien : la page qui cite, et la ligne de cette base qui porte le lien.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -424,6 +432,57 @@ impl SqliteStore {
                 s.reindex_links(&id)?;
             }
             s.conn.execute("DELETE FROM settings WHERE key = ?1", [ROW_LINKS_KEY])?;
+            Ok(())
+        })
+    }
+
+    /// Après la migration n° 25 : ce que le rattrapage de la n° 23 laissait, une fois, en une
+    /// transaction. Ni contenu ni ligne n'est réécrit, seulement l'index des liens.
+    ///
+    /// - **Documents qui citent une ligne** : écrits ou reçus par un appareil d'avant le lot, ils
+    ///   étaient indexés comme citant la base. Trouvés par le texte de leur contenu (`"rowId":"`,
+    ///   un passage sur les documents, cette fois seulement) et relus.
+    /// - **Relations des bases** : `set_row_content` d'avant le lot les effaçait de `links`,
+    ///   jusqu'au prochain enregistrement de la base. Remises d'après les propriétés de chaque base
+    ///   qui en a une, sans lire ses lignes ; une relation déjà là ne change pas.
+    pub(crate) fn repair_row_links_if_needed(&self) -> Result<()> {
+        if self.get_setting(ROW_LINKS_REPAIR_KEY)?.is_none() {
+            return Ok(());
+        }
+        self.transaction(|s| {
+            let documents: Vec<String> = {
+                let mut stmt = s
+                    .conn
+                    .prepare("SELECT id FROM pages WHERE kind = 'document' AND instr(content, '\"rowId\":\"') > 0")?;
+                let rows = stmt.query_map([], |r| r.get(0))?;
+                rows.collect::<std::result::Result<_, _>>()?
+            };
+            for id in documents {
+                s.reindex_links(&id)?;
+            }
+            let bases: Vec<(String, String)> = {
+                let mut stmt = s.conn.prepare(
+                    "SELECT id, content FROM pages
+                     WHERE kind = 'database' AND instr(content, '\"type\":\"relation\"') > 0",
+                )?;
+                let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+                rows.collect::<std::result::Result<_, _>>()?
+            };
+            let mut insert = s
+                .conn
+                .prepare("INSERT OR IGNORE INTO links (source, target, kind) VALUES (?1, ?2, ?3)")?;
+            for (id, raw) in bases {
+                // Les propriétés seules : les lignes, rangées à part, n'ont rien à y ajouter.
+                let content: Value = serde_json::from_str(&raw).unwrap_or(Value::Null);
+                let properties = serde_json::json!({ "properties": content.get("properties") });
+                for link in extract_rows(&PageKind::Database, &properties) {
+                    if link.kind == RELATION_LINK {
+                        insert.execute(params![id, link.target, RELATION_LINK])?;
+                    }
+                }
+            }
+            s.conn
+                .execute("DELETE FROM settings WHERE key = ?1", [ROW_LINKS_REPAIR_KEY])?;
             Ok(())
         })
     }
@@ -1060,6 +1119,71 @@ mod tests {
         store
             .set_row_content(&books, "r1", Some(doc(vec![row_mention(&books, "r2")])))
             .unwrap();
+        let (pages, by_row) = (rows(&store), row_rows(&store));
+        store.reindex_links(&books).unwrap();
+        assert_eq!((rows(&store), row_rows(&store)), (pages, by_row));
+    }
+
+    /// Relecture de la PR 508, point 4 : une ligne sans identifiant (inhabituelle) garde ses liens,
+    /// au nom de la base, quand le contenu d'une autre ligne est écrit.
+    #[test]
+    fn a_row_without_id_keeps_its_links_when_another_row_is_written() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let target = page(&store, "Cible");
+        let other = page(&store, "Autre");
+        let books = database(&store, "Lectures");
+        write(
+            &store,
+            &books,
+            json!({
+                "properties": [{ "id": "t", "name": "Nom", "type": "title" }],
+                "rows": [
+                    { "cells": { "t": "sans identifiant" }, "content": doc(vec![mention(&target)]) },
+                    { "id": "r2", "cells": { "t": "r2" } },
+                ],
+                "views": [],
+            }),
+        );
+        assert_eq!(store.backlinks(&target).unwrap(), std::slice::from_ref(&books));
+        store
+            .set_row_content(&books, "r2", Some(doc(vec![mention(&other)])))
+            .unwrap();
+        assert_eq!(store.backlinks(&target).unwrap(), std::slice::from_ref(&books));
+        assert_eq!(store.backlinks_of(&target, None).unwrap(), [from_page(&books)]);
+        assert_eq!(store.backlinks_of(&other, None).unwrap(), [from_row(&books, "r2")]);
+        let (pages, by_row) = (rows(&store), row_rows(&store));
+        store.reindex_links(&books).unwrap();
+        assert_eq!((rows(&store), row_rows(&store)), (pages, by_row));
+    }
+
+    /// Point 4, suite : deux lignes au même identifiant. `set_row_content` n'écrit que la
+    /// première ; les liens de la seconde restent.
+    #[test]
+    fn rows_sharing_an_id_keep_the_links_of_both() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let (a, b, c) = (page(&store, "A"), page(&store, "B"), page(&store, "C"));
+        let books = database(&store, "Lectures");
+        write(
+            &store,
+            &books,
+            json!({
+                "properties": [{ "id": "t", "name": "Nom", "type": "title" }],
+                "rows": [
+                    { "id": "r1", "cells": { "t": "un" }, "content": doc(vec![mention(&a)]) },
+                    { "id": "r1", "cells": { "t": "deux" }, "content": doc(vec![mention(&b)]) },
+                ],
+                "views": [],
+            }),
+        );
+        store
+            .set_row_content(&books, "r1", Some(doc(vec![mention(&c)])))
+            .unwrap();
+        let rows_now = &store.get_page(&books).unwrap().content["rows"];
+        assert_eq!(rows_now[0]["content"], doc(vec![mention(&c)]));
+        assert_eq!(rows_now[1]["content"], doc(vec![mention(&b)]));
+        assert!(store.backlinks(&a).unwrap().is_empty());
+        assert_eq!(store.backlinks(&b).unwrap(), std::slice::from_ref(&books));
+        assert_eq!(store.backlinks(&c).unwrap(), std::slice::from_ref(&books));
         let (pages, by_row) = (rows(&store), row_rows(&store));
         store.reindex_links(&books).unwrap();
         assert_eq!((rows(&store), row_rows(&store)), (pages, by_row));

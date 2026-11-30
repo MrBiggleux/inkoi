@@ -244,21 +244,21 @@ describe('lignes proposées par « [[ »', () => {
     ...(icon ? { icon } : {}),
   });
 
-  it('ne garde que les lignes dont le titre porte ce qui est tapé, cinq au plus', () => {
+  it('met en forme les lignes choisies par le cœur, sans doublon, cinq au plus', () => {
+    // Le cœur a déjà choisi les lignes dont le titre porte ce qui est tapé (`search_rows`).
     const hits = [
       hit('r1', 'Sido', '🦊'),
-      // Trouvée par une cellule ou par son contenu, pas par son titre : pas proposée.
-      hit('r2', 'Chéri'),
+      hit('r2', ''),
       hit('r1', 'Sido'),
       ...[3, 4, 5, 6, 7, 8].map((n) => hit(`r${n}`, `Sidonie ${n}`)),
     ];
-    const choices = rowChoices(hits, ' SÍD ', pages);
+    const choices = rowChoices(hits, pages);
     expect(choices.map((c) => c.title)).toEqual([
       'Sido',
+      'Sans titre',
       'Sidonie 3',
       'Sidonie 4',
       'Sidonie 5',
-      'Sidonie 6',
     ]);
     expect(choices[0]).toMatchObject({
       key: 'B/r1',
@@ -268,8 +268,6 @@ describe('lignes proposées par « [[ »', () => {
       hint: 'Lectures',
       group: 'Lignes',
     });
-    // Plusieurs mots : tous dans le titre.
-    expect(rowChoices(hits, 'sidonie 7', pages).map((c) => c.rowId)).toEqual(['r7']);
-    expect(rowChoices(hits, 'sido colette', pages)).toEqual([]);
+    expect(choices[1]).toMatchObject({ rowId: 'r2', rowTitle: '' });
   });
 });

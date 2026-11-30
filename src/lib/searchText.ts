@@ -181,3 +181,20 @@ export const foldText = (s: string) =>
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase();
+
+/** Mots d'un texte comme l'index les découpe : sans accents ni casse, coupés à tout le reste. */
+export const titleWords = (s: string) =>
+  foldText(s)
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
+
+/**
+ * Le titre d'une ligne porte-t-il chaque mot de la saisie, au début d'un des siens ? Règle des
+ * lignes proposées par « [[ » (ADR 0021 §5), miroir de `title_has_words` dans le cœur (suite
+ * partagée `row_search_cases.json`).
+ */
+export function rowTitleMatches(title: string, query: string): boolean {
+  const words = titleWords(query);
+  const own = titleWords(title);
+  return words.length > 0 && words.every((word) => own.some((w) => w.startsWith(word)));
+}

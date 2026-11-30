@@ -49,7 +49,14 @@ import { bookContentError, bookOutline, countWords } from '../book';
 import { localDay, recordWriting, writingStats, type WritingRecord } from '../writing';
 import { pageTasks } from '../tasks';
 import { lightRows, notesToDoc, rowPreview } from '../rowContent';
-import { foldText, MARK_END, MARK_START, searchBlocks } from '../searchText';
+import {
+  foldText,
+  MARK_END,
+  MARK_START,
+  rowTitleMatches,
+  searchBlocks,
+  titleWords,
+} from '../searchText';
 import {
   COMMAND_SETTINGS_KEY,
   type CommandSettings,
@@ -2328,22 +2335,19 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
     },
 
     async searchRows(query, limit = 20) {
-      // Comme `search_rows` du cœur : les lignes dont le texte contient tous les mots, plusieurs
-      // par base ; ici dans l'ordre des pages puis des lignes, sans classement fin.
-      const words = foldText(query)
-        .split(/\s+/u)
-        .filter((w) => /[\p{L}\p{N}]/u.test(w));
-      if (!words.length) return [];
+      // Comme `search_rows` du cœur : les lignes dont le titre porte chaque mot, en début de mot
+      // (`rowTitleMatches`, suite partagée), plusieurs par base ; ici dans l'ordre des pages puis
+      // des lignes, sans classement fin.
+      if (!titleWords(query).length || limit <= 0) return [];
       const hits = [];
       for (const page of [...pages.values()].sort((x, y) => x.position - y.position)) {
-        if (page.kind !== 'database') continue;
-        for (const block of searchBlocks(page.kind, page.content)) {
-          if (!block.block.startsWith('r:')) continue;
-          const folded = foldText(block.text);
-          if (!words.every((w) => folded.includes(w))) continue;
-          const rowId = block.block.slice(2);
-          const label = rowLabel(page, rowId);
-          if (label) hits.push({ pageId: page.id, rowId, ...label });
+        if (page.kind !== 'database' || !isRecord(page.content)) continue;
+        const rows = Array.isArray(page.content.rows) ? page.content.rows : [];
+        for (const row of rows) {
+          if (!isRecord(row) || typeof row.id !== 'string') continue;
+          const label = rowLabel(page, row.id);
+          if (!label || !rowTitleMatches(label.title, query)) continue;
+          hits.push({ pageId: page.id, rowId: row.id, ...label });
           if (hits.length >= limit) return hits;
         }
       }

@@ -60,10 +60,24 @@ const WRITES = [
 /** Lectures qui rendent ce que ces écritures changent. */
 const READS = ['getPage', 'getRowContent', 'getRowContents'] as const;
 
+/**
+ * Lectures des index du cœur (ADR 0021 §5) : ce qui cite une page ou une ligne, le titre d'une
+ * ligne citée, les lignes proposées par « [[ ». Elles ne désignent pas la page écrite (une mention
+ * tapée dans la fiche d'une base change les rétroliens d'une autre page) : elles attendent donc
+ * les écritures en cours **de toute page** au moment où elles partent, et seulement celles-là.
+ * Une saisie continue ailleurs ne les retient pas plus longtemps.
+ */
+const INDEX_READS = ['backlinks', 'linkSources', 'rowLabels', 'searchRows'] as const;
+
 /** Commandes suivies, pour un test : une commande renommée sortirait de la règle sans bruit. */
-export const TRACKED: { writes: readonly string[]; reads: readonly string[] } = {
+export const TRACKED: {
+  writes: readonly string[];
+  reads: readonly string[];
+  indexReads: readonly string[];
+} = {
   writes: WRITES,
   reads: READS,
+  indexReads: INDEX_READS,
 };
 
 type AnyCall = (target: string | string[], ...rest: unknown[]) => Promise<unknown>;
@@ -117,6 +131,14 @@ export function readAfterWrite(engine: Backend): Backend {
       )
         await Promise.allSettled([...pending]);
       return read(id, ...rest);
+    };
+  }
+  for (const name of INDEX_READS) {
+    const read = call(name);
+    guarded[name] = async (target, ...rest) => {
+      const pending = [...writing.values()].flatMap((set) => [...set]);
+      if (pending.length) await Promise.allSettled(pending);
+      return read(target, ...rest);
     };
   }
   // Copie à plat : les moteurs sont des objets simples, et les tests les recopient de même.

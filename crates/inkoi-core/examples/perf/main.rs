@@ -800,12 +800,21 @@ fn run(dir: &Path) {
         Some(100.0),
         "un passage sur ses lignes, seul l'identifiant est analysé",
     );
-    let (cold, warm, _) = twice(|| store.search_rows("carnet", 40).expect("lignes à citer"));
+    // Ce que demande l'interface : cinq lignes, celles dont le titre porte ce qui est tapé.
+    let (cold, warm, _) = twice(|| store.search_rows("carnet", 5).expect("lignes à citer"));
     add(
-        "« [[ » : 40 lignes proposées par l'index de recherche, avec leur libellé",
+        "« [[ » : cinq lignes proposées, un mot entier",
         (cold, warm),
         Some(100.0),
         "à chaque frappe après « [[ », à partir de deux caractères",
+    );
+    // Deux lettres : le plus de lignes candidates, dont le titre est à lire.
+    let (cold, warm, _) = twice(|| store.search_rows("ca", 5).expect("lignes à citer"));
+    add(
+        "« [[ » : cinq lignes proposées, deux lettres",
+        (cold, warm),
+        Some(100.0),
+        "le début de la saisie, les candidates les plus nombreuses",
     );
     // --- R1.3, lectures nouvelles : fin
 

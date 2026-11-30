@@ -1,0 +1,294 @@
+{
+  "about": "Lignes proposées par « [[ » (ADR 0021 §5) : celles dont le titre porte chaque mot tapé, en début de mot, sans tenir compte des accents ni de la casse. Le titre est la première propriété `title` de la base, sinon sa première propriété. Une cellule, une option ou le contenu de la ligne ne comptent pas. Suite partagée entre le cœur (`search_rows`, `search.rs`) et le moteur de démonstration (`searchRows`, `src/lib/backend/rowSearch.test.ts`). `expected` : lignes trouvées, `base/ligne`, sans ordre (le cœur classe par pertinence, la démonstration dans l'ordre des pages).",
+  "bases": [
+    {
+      "id": "carnet",
+      "title": "Carnet",
+      "properties": [
+        {
+          "id": "t",
+          "name": "Nom",
+          "type": "title"
+        },
+        {
+          "id": "c",
+          "name": "Catégorie",
+          "type": "select",
+          "options": [
+            {
+              "id": "o1",
+              "name": "Lecture"
+            }
+          ]
+        },
+        {
+          "id": "n",
+          "name": "Notes",
+          "type": "text"
+        }
+      ],
+      "rows": [
+        {
+          "id": "sarah",
+          "cells": {
+            "t": "Recommandations de lecture par Sarah",
+            "c": "o1"
+          },
+          "content": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Une longue liste de livres conseillés pour l'été."
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "n1",
+          "cells": {
+            "t": "Note un",
+            "c": "o1"
+          }
+        },
+        {
+          "id": "n2",
+          "cells": {
+            "t": "Idées de voyage",
+            "n": "lecture au calme"
+          },
+          "content": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "recommandations"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "sido",
+          "cells": {
+            "t": "Sido"
+          }
+        },
+        {
+          "id": "ete",
+          "cells": {
+            "t": "L'été à Sète"
+          }
+        },
+        {
+          "id": "vide",
+          "cells": {
+            "t": "",
+            "n": "lecture"
+          }
+        },
+        {
+          "id": "num",
+          "cells": {
+            "t": "Réunion 2026-11"
+          }
+        }
+      ]
+    },
+    {
+      "id": "projets",
+      "title": "Projets",
+      "properties": [
+        {
+          "id": "desc",
+          "name": "Description",
+          "type": "text"
+        },
+        {
+          "id": "nom",
+          "name": "Nom",
+          "type": "title"
+        }
+      ],
+      "rows": [
+        {
+          "id": "atlas",
+          "cells": {
+            "desc": "lancement",
+            "nom": "Projet Atlas"
+          }
+        },
+        {
+          "id": "tache",
+          "cells": {
+            "desc": "Atlas",
+            "nom": "Tâche"
+          }
+        }
+      ]
+    },
+    {
+      "id": "sans-titre",
+      "title": "Sans propriété titre",
+      "properties": [
+        {
+          "id": "p1",
+          "name": "Texte",
+          "type": "text"
+        },
+        {
+          "id": "p2",
+          "name": "Autre",
+          "type": "text"
+        }
+      ],
+      "rows": [
+        {
+          "id": "x",
+          "cells": {
+            "p1": "Premier texte",
+            "p2": "second"
+          }
+        }
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "name": "le mot dans le titre, pas dans une option ni une cellule",
+      "query": "lecture",
+      "expected": [
+        "carnet/sarah"
+      ]
+    },
+    {
+      "name": "sans tenir compte de la casse",
+      "query": "LECTURE",
+      "expected": [
+        "carnet/sarah"
+      ]
+    },
+    {
+      "name": "début de mot",
+      "query": "lect",
+      "expected": [
+        "carnet/sarah"
+      ]
+    },
+    {
+      "name": "plusieurs mots, chacun en début de mot",
+      "query": "recom lect",
+      "expected": [
+        "carnet/sarah"
+      ]
+    },
+    {
+      "name": "dans n'importe quel ordre",
+      "query": "lect recom",
+      "expected": [
+        "carnet/sarah"
+      ]
+    },
+    {
+      "name": "le contenu de la ligne ne compte pas",
+      "query": "recommandations",
+      "expected": [
+        "carnet/sarah"
+      ]
+    },
+    {
+      "name": "sans accents",
+      "query": "ete",
+      "expected": [
+        "carnet/ete"
+      ]
+    },
+    {
+      "name": "avec accents",
+      "query": "été",
+      "expected": [
+        "carnet/ete"
+      ]
+    },
+    {
+      "name": "apostrophe",
+      "query": "l'été",
+      "expected": [
+        "carnet/ete"
+      ]
+    },
+    {
+      "name": "autre mot du titre",
+      "query": "sète",
+      "expected": [
+        "carnet/ete"
+      ]
+    },
+    {
+      "name": "le milieu d'un mot ne suffit pas",
+      "query": "ido",
+      "expected": []
+    },
+    {
+      "name": "début du mot",
+      "query": "si",
+      "expected": [
+        "carnet/sido"
+      ]
+    },
+    {
+      "name": "nombres",
+      "query": "2026 11",
+      "expected": [
+        "carnet/num"
+      ]
+    },
+    {
+      "name": "mots de deux lignes différentes",
+      "query": "note voyage",
+      "expected": []
+    },
+    {
+      "name": "titre qui n'est pas la première propriété",
+      "query": "atlas",
+      "expected": [
+        "projets/atlas"
+      ]
+    },
+    {
+      "name": "base sans propriété titre : la première propriété",
+      "query": "premier",
+      "expected": [
+        "sans-titre/x"
+      ]
+    },
+    {
+      "name": "une autre propriété ne compte pas",
+      "query": "second",
+      "expected": []
+    },
+    {
+      "name": "plusieurs bases",
+      "query": "p",
+      "expected": [
+        "carnet/sarah",
+        "projets/atlas",
+        "sans-titre/x"
+      ]
+    },
+    {
+      "name": "sans mot",
+      "query": " ' - ",
+      "expected": []
+    }
+  ]
+}

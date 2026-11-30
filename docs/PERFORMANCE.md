@@ -766,6 +766,39 @@ contenu qui cite la page la plus citée : c'est l'état d'une base dont on se se
 - Non mesuré : l'interface (le menu de « [[ » attend la réponse du cœur à chaque frappe, sans délai ajouté), et
   l'application Tauri.
 
+#### Relecture du lot R1.3 : index des identifiants des lignes (migrations n° 24 et 25)
+
+Base de référence générée par le cœur de `main` (`3d3743c`, schéma 23), puis mesurée par les deux cœurs,
+`--release`, Apple M4 Pro, deux passages alternés. « [[ » demande maintenant cinq lignes, celles dont le **titre**
+porte ce qui est tapé (le cœur filtre) ; la mesure d'avant fait la même demande au cœur d'avant, qui ne filtrait pas.
+
+| Opération                                                            | Avant, froid (ms) | Avant, chaud (ms) | Après, froid (ms) | Après, chaud (ms) |
+| -------------------------------------------------------------------- | ----------------: | ----------------: | ----------------: | ----------------: |
+| Ouverture de la base, arborescence et métadonnées                    |       86,6 à 89,6 |       10,6 à 11,6 |     444,1 à 460,4 |       10,0 à 11,2 |
+| Enregistrement d'une cellule de la base de 20 000 lignes             |       41,1 à 42,0 |       32,7 à 33,4 |       42,1 à 42,7 |       32,5 à 34,4 |
+| Fiche d'une ligne : enregistrement de son contenu                    |               0,7 |               0,2 |               0,4 |         0,1 à 0,2 |
+| Fiche d'une ligne : contenu qui cite une page (200 fiches en citent) |               0,5 |         0,2 à 0,3 |               0,2 |               0,1 |
+| Libellé d'une ligne citée, dans la base de 20 000 lignes             |         9,3 à 9,4 |         8,5 à 9,2 |               0,1 |             < 0,1 |
+| Libellés de 50 lignes citées de cette base, en un appel              |       12,0 à 12,3 |       11,9 à 12,0 |               0,4 |               0,2 |
+| « [[ » : cinq lignes proposées, un mot entier                        |       19,0 à 19,1 |       18,0 à 18,5 |       10,9 à 11,3 |       10,5 à 11,2 |
+| « [[ » : cinq lignes proposées, deux lettres                         |       18,0 à 18,2 |       17,7 à 17,9 |       10,3 à 11,5 |       10,1 à 10,5 |
+
+- **Index `db_rows_id`** sur `(page_id, identifiant)` : une ligne se trouve sans parcourir sa base. Avant lui,
+  trouver une ligne lisait les lignes de la base jusqu'à elle : la mesure écrit la 11ᵉ, une ligne en bas d'une
+  base de 20 000 coûtait une dizaine de millisecondes. Une première correction de la relecture, qui cherchait les
+  identifiants en double en lisant toute la base, portait l'écriture d'une fiche à 9,3 ms : l'index la ramène à
+  0,1 ms, quelle que soit la ligne.
+- **« [[ »** lit toutes les candidates de l'index de recherche, dans l'ordre de pertinence, et le titre de chacune
+  décide. Les 200 premières sont lues d'abord, par l'index des identifiants, et suffisent le plus souvent ; les
+  autres ne sont lues que s'il en manque (un passage sur la base au-delà de 250 lignes).
+- **Première ouverture après la mise à jour** : 444 à 460 ms, une seule fois. C'est la sauvegarde qui précède la
+  migration (110 Mo), la création de l'index (une lecture de chaque ligne), et la réparation des liens : les
+  documents dont le contenu cite une ligne, trouvés par un passage sur les documents, et les relations des bases
+  qui en ont.
+- Saisie depuis l'éditeur : 12,3 à 13,1 ms avant, 8,5 à 9,0 après, à chaud. Ce chemin ne lit pas `db_rows` et
+  n'a pas changé ici ; l'écart n'est pas expliqué (un écart de même sens, plus petit, se voyait déjà aux mesures
+  du lot R1.3).
+
 ### Place sur le disque et compactage de la base (lot M2.1, 30 novembre 2026)
 
 `--run` mesure en fin de passage la lecture des tailles et le compactage (`Database::compact`,

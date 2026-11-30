@@ -18,6 +18,7 @@ import { backend } from '@/lib/backend';
 import { useDebouncedCallback } from '@/lib/hooks';
 import type { RowPreview } from '@/lib/rowContent';
 import { toast } from '@/store/toasts';
+import { useWorkspace } from '@/store/workspace';
 import '@/features/editor/editor.css';
 import '@/features/editor/rich.css';
 
@@ -130,7 +131,11 @@ function Editor({
   const save = useDebouncedCallback((doc: JSONContent) => {
     const send = () => {
       const write = backend.setRowContent(pageId, rowId, isEmpty(doc) ? null : doc).then(
-        (preview) => onPreview(preview),
+        (preview) => {
+          onPreview(preview);
+          // La base a changé (ADR 0021 §5) : rétroliens et libellés qui la suivent sont relus.
+          useWorkspace.getState().touched(pageId);
+        },
         (error: unknown) => toast(describeError(error), 'error'),
       );
       lastWrite.current = write;

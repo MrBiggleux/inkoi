@@ -22,14 +22,23 @@ interface ChoiceMenuProps<T extends MenuChoice> extends SuggestionProps<T, T> {
 }
 
 // React 19 : `ref` est une prop comme les autres, plus besoin de forwardRef.
-function ChoiceMenu<T extends MenuChoice>({ items, command, ref, empty }: ChoiceMenuProps<T>) {
+function ChoiceMenu<T extends MenuChoice>({
+  items,
+  query,
+  command,
+  ref,
+  empty,
+}: ChoiceMenuProps<T>) {
   const [selected, setSelected] = useState(0);
   const list = useRef<HTMLDivElement>(null);
-  // Nouvelle liste (frappe) : la sélection revient au premier choix, ajustée pendant le rendu.
-  const [shownItems, setShownItems] = useState(items);
-  if (shownItems !== items) {
-    setShownItems(items);
-    setSelected(0);
+  // Nouvelle liste, ajustée pendant le rendu. Après une frappe, la sélection revient au premier
+  // choix ; pour la même saisie (des choix arrivés plus tard s'ajoutent), elle reste sur le même.
+  const [shown, setShown] = useState({ items, query });
+  if (shown.items !== items) {
+    const key = shown.query === query ? shown.items[selected]?.key : undefined;
+    const kept = key === undefined ? -1 : items.findIndex((item) => item.key === key);
+    setShown({ items, query });
+    setSelected(Math.max(kept, 0));
   }
   // Au clavier, l'élément choisi reste visible même si la liste défile.
   useEffect(() => {
@@ -109,8 +118,23 @@ const placeSoon = (element: HTMLElement, rect: DOMRect | null | undefined) =>
 /**
  * Rendu d'une suggestion TipTap sous forme de menu flottant, au clavier comme à la souris.
  * `empty` est lu à chaque affichage : le texte suit la langue courante.
+ *
+ * `instant` : les choix connus sans attendre, montrés pendant que des choix demandés au moteur
+ * sont en route (`loading`). Sans lui, TipTap montre une liste vide pendant l'attente : le menu
+ * dirait « aucun choix », et Entrée irait à l'éditeur. Les choix arrivés ensuite remplacent la
+ * liste, en gardant la sélection.
  */
-export function floatingMenu<T extends MenuChoice>(empty: () => string) {
+export function floatingMenu<T extends MenuChoice>(
+  empty: () => string,
+  instant?: (props: SuggestionProps<T, T>) => T[],
+) {
+  // Les propriétés de TipTap passent telles quelles au composant ; seule la liste change pendant
+  // l'attente.
+  const shown = (props: SuggestionProps<T, T>): ChoiceMenuProps<T> => ({
+    ...props,
+    items: props.loading && instant ? instant(props) : props.items,
+    empty: empty(),
+  });
   return () => {
     let renderer: ReactRenderer<MenuHandle, ChoiceMenuProps<T>> | undefined;
     const close = () => {
@@ -121,7 +145,7 @@ export function floatingMenu<T extends MenuChoice>(empty: () => string) {
     return {
       onStart(props: SuggestionProps<T, T>) {
         renderer = new ReactRenderer(ChoiceMenu<T>, {
-          props: { ...props, empty: empty() },
+          props: shown(props),
           editor: props.editor,
         });
         renderer.element.classList.add('slash-anchor');
@@ -131,7 +155,7 @@ export function floatingMenu<T extends MenuChoice>(empty: () => string) {
         placeSoon(renderer.element, props.clientRect?.());
       },
       onUpdate(props: SuggestionProps<T, T>) {
-        renderer?.updateProps({ ...props, empty: empty() });
+        renderer?.updateProps(shown(props));
         if (renderer) placeSoon(renderer.element, props.clientRect?.());
       },
       onKeyDown(props: SuggestionKeyDownProps) {

@@ -14,6 +14,10 @@ import { useWorkspace } from './workspace';
  * - **Relu quand la base change** : chaque libellé garde la date de modification de sa base au
  *   moment de sa lecture ; une ligne renommée, ou supprimée, est relue dès que cette date bouge
  *   (enregistrement, synchronisation). L'ancien libellé reste affiché pendant la relecture.
+ * - **La dernière demande fait foi** : deux lectures peuvent se croiser (le cœur lit sur plusieurs
+ *   connexions) ; la réponse à une demande dépassée est ignorée.
+ * - **Seules les lignes affichées sont gardées** : quand plus rien ne montre une ligne, son
+ *   libellé quitte le cache, et sera relu si elle revient à l'écran.
  */
 interface Entry {
   /** `null` : la ligne n'existe plus. */
@@ -31,9 +35,11 @@ export const useRowLabels = create<RowLabelsState>(() => ({ labels: {} }));
 /** Clé d'une ligne : celle des onglets (`tabKey`), un identifiant de page n'a pas de « / ». */
 const keyOf = (pageId: string, rowId: string) => `${pageId}/${rowId}`;
 
-// Demandes du tour en cours, et celles déjà parties (par clé : la date demandée).
+// Demandes du tour en cours, et la dernière partie pour chaque ligne (par clé : la date demandée).
 const queue = new Map<string, RowRef & { stamp: string }>();
 const asked = new Map<string, string>();
+// Nombre de composants qui affichent chaque ligne.
+const shownBy = new Map<string, number>();
 let scheduled = false;
 
 async function flush() {
@@ -46,7 +52,9 @@ async function flush() {
     useRowLabels.setState((state) => {
       const next = { ...state.labels };
       batch.forEach(({ pageId, rowId, stamp }, index) => {
-        next[keyOf(pageId, rowId)] = { label: labels[index] ?? null, stamp };
+        const key = keyOf(pageId, rowId);
+        // Demande dépassée (une plus récente est partie) ou ligne qui n'est plus affichée.
+        if (asked.get(key) === stamp) next[key] = { label: labels[index] ?? null, stamp };
       });
       return { labels: next };
     });
@@ -57,6 +65,17 @@ async function flush() {
       if (asked.get(key) === stamp) asked.delete(key);
     }
   }
+}
+
+/** Oublie une ligne que plus rien n'affiche : son libellé, et ce qui était demandé pour elle. */
+function forget(key: string) {
+  asked.delete(key);
+  queue.delete(key);
+  if (!(key in useRowLabels.getState().labels)) return;
+  useRowLabels.setState((state) => {
+    const { [key]: _gone, ...labels } = state.labels;
+    return { labels };
+  });
 }
 
 /** Demande le libellé d'une ligne, s'il n'est pas déjà connu pour cet état de sa base. */
@@ -85,6 +104,21 @@ export function useRowLabel(
     pageId ? s.pages.find((p) => p.id === pageId)?.updatedAt : undefined,
   );
   const entry = useRowLabels((s) => (pageId && rowId ? s.labels[keyOf(pageId, rowId)] : undefined));
+  // Cette ligne est affichée tant que le composant l'est ; le dernier à partir la fait oublier.
+  useEffect(() => {
+    if (!pageId || !rowId) return;
+    const key = keyOf(pageId, rowId);
+    shownBy.set(key, (shownBy.get(key) ?? 0) + 1);
+    return () => {
+      const left = (shownBy.get(key) ?? 1) - 1;
+      if (left > 0) shownBy.set(key, left);
+      else {
+        shownBy.delete(key);
+        forget(key);
+      }
+    };
+  }, [pageId, rowId]);
+  // Déclaré après : au retour d'une ligne oubliée, elle est redemandée.
   useEffect(() => {
     if (pageId && rowId && stamp !== undefined) requestRowLabel(pageId, rowId, stamp);
   }, [pageId, rowId, stamp]);
@@ -98,6 +132,7 @@ export function useRowLabel(
 export function resetRowLabels() {
   queue.clear();
   asked.clear();
+  shownBy.clear();
   scheduled = false;
   useRowLabels.setState({ labels: {} });
 }

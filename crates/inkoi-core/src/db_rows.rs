@@ -85,6 +85,51 @@ pub(crate) const MIGRATION_CONTENT: &str = r#"
 
 const ROW_NOTES_KEY: &str = "core.rowNotes";
 
+/// Identifiant d'une ligne rangée dans `db_rows`, tel que l'index `db_rows_id` le range : le texte
+/// de `id`, sinon `NULL` (ligne sans identifiant, identifiant qui n'est pas un texte, JSON
+/// illisible : une ligne inhabituelle). Les requêtes de ce module l'écrivent à l'identique, `data`
+/// sans préfixe, avec `INDEXED BY db_rows_id` : `concat!(…, row_id_sql!(), …)`. Sans statistiques (`ANALYZE`),
+/// SQLite préfère sinon la clé primaire d'une table `WITHOUT ROWID`, et parcourt toute la base.
+macro_rules! row_id_sql {
+    () => {
+        "CASE WHEN json_valid(data) AND json_type(data, '$.id') = 'text' THEN json_extract(data, '$.id') END"
+    };
+}
+
+/// Migration n° 24 (relecture de la PR 508) : les lignes d'une base se trouvent par leur
+/// identifiant sans parcourir la base. Lire ou écrire le contenu d'une fiche, le libellé d'une ligne
+/// citée, savoir qu'une base a des lignes au même identifiant ou sans identifiant : une recherche
+/// dans l'index, au lieu d'un passage sur ses 20 000 lignes. Ajout seulement.
+pub(crate) const MIGRATION_ROW_IDS: &str = concat!("CREATE INDEX db_rows_id ON db_rows(page_id, ", row_id_sql!(), ");");
+
+/// Contenu riche d'une ligne, par son identifiant (la première, s'il y en a deux).
+const ROW_CONTENT_SQL: &str = concat!(
+    "SELECT content FROM db_rows INDEXED BY db_rows_id WHERE page_id = ?1 AND ",
+    row_id_sql!(),
+    " = ?2 ORDER BY position LIMIT 1"
+);
+
+/// Lignes qui ont cet identifiant : la première, et une seconde s'il y en a une.
+const ROWS_WITH_ID_SQL: &str = concat!(
+    "SELECT position, data FROM db_rows INDEXED BY db_rows_id WHERE page_id = ?1 AND ",
+    row_id_sql!(),
+    " = ?2 ORDER BY position LIMIT 2"
+);
+
+/// JSON d'une ligne, par son identifiant (la première, s'il y en a deux).
+pub(crate) const ROW_DATA_SQL: &str = concat!(
+    "SELECT data FROM db_rows INDEXED BY db_rows_id WHERE page_id = ?1 AND ",
+    row_id_sql!(),
+    " = ?2 ORDER BY position LIMIT 1"
+);
+
+/// La base a-t-elle une ligne sans identifiant qui a un contenu ?
+const ROW_WITHOUT_ID_SQL: &str = concat!(
+    "SELECT EXISTS (SELECT 1 FROM db_rows INDEXED BY db_rows_id WHERE page_id = ?1 AND ",
+    row_id_sql!(),
+    " IS NULL AND content IS NOT NULL)"
+);
+
 /// Document ProseMirror tiré des notes en texte d'une ligne : un paragraphe par ligne de texte
 /// (vide pour une ligne vide), sans rien perdre ni ajouter.
 pub fn notes_to_doc(notes: &str) -> Value {
@@ -271,11 +316,7 @@ impl SqliteStore {
     pub fn row_content(&self, page_id: &str, row_id: &str) -> Result<Option<Value>> {
         let stored: Option<Option<String>> = self
             .conn
-            .query_row(
-                "SELECT content FROM db_rows WHERE page_id = ?1 AND json_extract(data, '$.id') = ?2",
-                params![page_id, row_id],
-                |r| r.get(0),
-            )
+            .query_row(ROW_CONTENT_SQL, params![page_id, row_id], |r| r.get(0))
             .optional()?;
         if let Some(content) = stored {
             return Ok(content.and_then(|c| serde_json::from_str(&c).ok()));
@@ -328,15 +369,23 @@ impl SqliteStore {
         }
         let preview = content.as_ref().and_then(preview);
         self.transaction(|s| {
-            // Ligne rangée dans `db_rows` : écriture ciblée, sans relire ni réécrire les autres.
-            let found: Option<(i64, String)> = s
-                .conn
-                .query_row(
-                    "SELECT position, data FROM db_rows WHERE page_id = ?1 AND json_extract(data, '$.id') = ?2",
-                    params![page_id, row_id],
-                    |r| Ok((r.get(0)?, r.get(1)?)),
-                )
-                .optional()?;
+            // Ligne rangée dans `db_rows` : écriture ciblée, sans relire ni réécrire les autres,
+            // trouvée par l'index de leurs identifiants. Il dit aussi si la base a des lignes
+            // inhabituelles dont les liens ne sont pas dans `row_links` : une autre ligne au même
+            // identifiant (seule la première est écrite), ou une ligne sans identifiant qui a un
+            // contenu (ses liens sont au nom de la base).
+            let (found, unusual) = {
+                let mut stmt = s.conn.prepare_cached(ROWS_WITH_ID_SQL)?;
+                let same: Vec<(i64, String)> = stmt
+                    .query_map(params![page_id, row_id], |r| Ok((r.get(0)?, r.get(1)?)))?
+                    .collect::<std::result::Result<_, _>>()?;
+                let without_id: bool = s
+                    .conn
+                    .prepare_cached(ROW_WITHOUT_ID_SQL)?
+                    .query_row([page_id], |r| r.get(0))?;
+                let unusual = same.len() > 1 || without_id;
+                (same.into_iter().next(), unusual)
+            };
             let Some((position, data)) = found else {
                 return s.set_inline_row_content(page_id, row_id, content);
             };
@@ -369,9 +418,14 @@ impl SqliteStore {
                 object.insert("content".into(), content.clone());
             }
             s.index_search_row(page_id, properties.as_array().map_or(&[], Vec::as_slice), &row)?;
-            // Les liens de cette ligne seulement (ADR 0021 §5) : ceux des autres lignes sont déjà
-            // dans `row_links`, leur contenu n'est pas relu.
-            s.index_row_links(page_id, row_id, content.as_ref())?;
+            if unusual {
+                // Lignes inhabituelles : toute la base est relue, comme avant le lot R1.3.
+                s.reindex_links(page_id)?;
+            } else {
+                // Les liens de cette ligne seulement (ADR 0021 §5) : ceux des autres lignes sont
+                // déjà dans `row_links`, leur contenu n'est pas relu.
+                s.index_row_links(page_id, row_id, content.as_ref())?;
+            }
             Ok(preview)
         })
     }
@@ -856,6 +910,29 @@ mod tests {
     use super::*;
     use crate::model::{NewPage, PagePatch};
     use serde_json::json;
+
+    /// Une ligne se trouve par l'index de ses identifiants (`db_rows_id`), jamais par un passage
+    /// sur sa base. `INDEXED BY` refuse une requête dont l'expression ne serait plus celle de
+    /// l'index : ce test le dit avant l'application.
+    #[test]
+    fn row_lookups_use_the_id_index() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        for sql in [ROW_CONTENT_SQL, ROWS_WITH_ID_SQL, ROW_WITHOUT_ID_SQL, ROW_DATA_SQL] {
+            let plan: Vec<String> = {
+                let mut stmt = store.conn.prepare(&format!("EXPLAIN QUERY PLAN {sql}")).unwrap();
+                let values = ["base", "r1"];
+                let values = &values[..stmt.parameter_count()];
+                stmt.query_map(rusqlite::params_from_iter(values), |r| r.get::<_, String>(3))
+                    .unwrap()
+                    .collect::<std::result::Result<_, _>>()
+                    .unwrap()
+            };
+            assert!(
+                plan.iter().any(|step| step.contains("USING INDEX db_rows_id")),
+                "{sql}\n{plan:?}"
+            );
+        }
+    }
 
     fn base(store: &SqliteStore) -> String {
         store

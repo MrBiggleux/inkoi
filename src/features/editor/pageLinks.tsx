@@ -18,7 +18,7 @@ import { useBacklinkSources } from './backlinks';
 import { floatingMenu, normalize, type MenuChoice } from './floatingMenu';
 import { columnsOf } from './pageDisplay';
 import { usePagePreview } from './pagePreview';
-import { rowChoices } from './rowChoices';
+import { ROW_CHOICES, rowChoices } from './rowChoices';
 
 // --- Page en cours ------------------------------------------------------------------------------
 
@@ -317,8 +317,9 @@ async function mentionChoices(query: string, currentId: string | null): Promise<
   const pages = useWorkspace.getState().pages;
   const choices = pageChoices(pages, query, currentId);
   if (query.trim().length < 2) return choices;
-  const hits = await backend.searchRows(query, 40).catch(() => []);
-  const rows = rowChoices(hits, query, pages);
+  // Le cœur choisit les lignes (titre qui porte les mots tapés) : autant qu'il en sera montré.
+  const hits = await backend.searchRows(query, ROW_CHOICES).catch(() => []);
+  const rows = rowChoices(hits, pages);
   if (!rows.length) return choices;
   const create = choices.findIndex((choice) => choice.create);
   return create < 0
@@ -423,7 +424,12 @@ export const PageMention = Node.create({
             ])
             .run();
         },
-        render: floatingMenu<PageChoice>(() => t('editor.pages.empty')),
+        // Les pages, connues ici, sans attendre le cœur ; les lignes s'y ajoutent à l'arrivée.
+        render: floatingMenu<PageChoice>(
+          () => t('editor.pages.empty'),
+          ({ query, editor }) =>
+            pageChoices(useWorkspace.getState().pages, query, currentPageId(editor)),
+        ),
       }),
     ];
   },
