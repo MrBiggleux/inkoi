@@ -280,13 +280,22 @@ impl SqliteStore {
         })
     }
 
+    /// Ce qui part avec les pages supprimées pour de bon (ni dans l'arbre, ni à la corbeille) :
+    /// leurs versions (ADR 0018 §3) et, tant qu'aucun coffre n'a pu le voir, leur état Yjs
+    /// ([`SqliteStore::drop_unsynced_orphan_states`]).
+    pub(crate) fn drop_deleted_pages_data(&self) -> Result<()> {
+        self.drop_orphan_versions()?;
+        self.drop_unsynced_orphan_states()?;
+        Ok(())
+    }
+
     /// Supprime pour de bon une entrée de la corbeille.
     pub fn trash_delete(&self, id: &str) -> Result<()> {
         self.transaction(
             |s| match s.conn.execute("DELETE FROM trash WHERE page_id = ?1", [id])? {
                 0 => Err(CoreError::PageNotFound(id.to_owned())),
                 // Supprimée pour de bon : ses versions partent avec elle (ADR 0018 §3).
-                _ => s.drop_orphan_versions().map(|_| ()),
+                _ => s.drop_deleted_pages_data(),
             },
         )
     }
@@ -295,7 +304,7 @@ impl SqliteStore {
     pub fn trash_empty(&self) -> Result<usize> {
         self.transaction(|s| {
             let removed = s.conn.execute("DELETE FROM trash", [])?;
-            s.drop_orphan_versions()?;
+            s.drop_deleted_pages_data()?;
             Ok(removed)
         })
     }
@@ -319,7 +328,7 @@ impl SqliteStore {
         self.transaction(|s| {
             let removed = s.conn.execute("DELETE FROM trash WHERE deleted_at < ?1", [&limit])?;
             if removed > 0 {
-                s.drop_orphan_versions()?;
+                s.drop_deleted_pages_data()?;
             }
             Ok(removed)
         })

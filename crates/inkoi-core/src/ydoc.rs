@@ -1207,6 +1207,79 @@ impl SqliteStore {
             .execute("DELETE FROM settings WHERE key = ?1", [CURSORS_KEY])?;
         Ok(())
     }
+
+    /// Vrai tant que cet appareil n'a rien échangé avec un coffre depuis sa dernière connexion :
+    /// aucun passage de synchronisation n'a commencé. Un passage enregistre ses curseurs avant
+    /// d'écrire le moindre fichier dans le coffre (`pull_docs` d'`inkoi-sync`, premier geste d'un
+    /// passage), et la connexion comme la déconnexion les oublient, avec `sync_pages`
+    /// ([`SqliteStore::clear_sync_state`]).
+    fn no_sync_pass_started(&self) -> Result<bool> {
+        let started: bool = self.conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM settings WHERE key = ?1) OR EXISTS (SELECT 1 FROM sync_pages)",
+            [CURSORS_KEY],
+            |r| r.get(0),
+        )?;
+        Ok(!started)
+    }
+
+    /// Retire les états Yjs des pages supprimées pour de bon (ni dans l'arbre, ni à la corbeille,
+    /// sous-pages d'une branche comprises), mises à jour en attente comprises. Renvoie leur nombre.
+    ///
+    /// Seulement tant qu'aucun passage de synchronisation n'a commencé depuis la dernière
+    /// connexion ([`Self::no_sync_pass_started`]) : appareil jamais relié, délié, ou relié sans
+    /// avoir encore synchronisé. Rien de ces états n'est alors dans un coffre sous l'identifiant
+    /// actuel de l'appareil, et aucun curseur du journal n'a avancé : si la page revient un jour
+    /// par un coffre, l'appareil la reçoit comme un appareil neuf, journal lu depuis le début
+    /// (son ancien journal compris, rangé sous son ancien identifiant).
+    ///
+    /// Dès qu'un passage a commencé, plus rien n'est retiré. Un état sans page sert encore si la
+    /// page revient (restaurée sur un autre appareil, version concurrente qui l'emporte sur la
+    /// suppression) : sans lui, le document attendrait un journal que ses curseurs ont déjà
+    /// dépassé, puis prendrait pour état la première différence reçue, donc un document vide.
+    /// « Rien de publié » (`shared` vide) ne suffit pas à le dire sans risque : un passage
+    /// interrompu a pu écrire dans le coffre avant de le noter ici.
+    ///
+    /// Par prudence, un état en attente de son journal reste (quelques octets, et il empêche
+    /// d'amorcer un document qu'un autre appareil tient déjà), comme un état dont le coffre a
+    /// reçu ou donné quelque chose. Les états d'un carnet (`carnet#page`) partent ensemble, ou
+    /// pas du tout.
+    pub(crate) fn drop_unsynced_orphan_states(&self) -> Result<usize> {
+        if !self.no_sync_pass_started()? {
+            return Ok(0);
+        }
+        // `CASE` : `shared` n'est lu que s'il a la taille d'une mise à jour vide (seule forme dont
+        // SQLite garantit l'ordre d'évaluation). Un état publié pèse autant que le document.
+        let mut stmt = self.conn.prepare(&format!(
+            "WITH states AS (
+                 SELECT page_id,
+                        CASE WHEN instr(page_id, '{sep}') > 0
+                             THEN substr(page_id, 1, instr(page_id, '{sep}') - 1) ELSE page_id END AS owner,
+                        CASE WHEN awaiting = 0 AND length(shared) = length(?1) THEN shared = ?1 ELSE 0 END AS unseen
+                 FROM doc_states
+             )
+             SELECT page_id FROM states
+             WHERE owner IN (
+                 SELECT owner FROM states
+                 WHERE owner NOT IN (SELECT id FROM pages)
+                   AND owner NOT IN (
+                       SELECT json_extract(p.value, '$.id')
+                       FROM trash,
+                            json_each(CASE WHEN json_valid(trash.payload) THEN trash.payload ELSE '{{}}' END, '$.pages') p
+                   )
+                 GROUP BY owner
+                 HAVING min(unseen) = 1
+             )",
+            sep = crate::ynotebook::PAGE_SEPARATOR,
+        ))?;
+        let ids = stmt
+            .query_map([empty_update()], |r| r.get(0))?
+            .collect::<rusqlite::Result<Vec<String>>>()?;
+        for id in &ids {
+            self.conn.execute("DELETE FROM doc_pending WHERE page_id = ?1", [id])?;
+            self.conn.execute("DELETE FROM doc_states WHERE page_id = ?1", [id])?;
+        }
+        Ok(ids.len())
+    }
 }
 
 #[cfg(test)]
@@ -1592,5 +1665,227 @@ mod tests {
             .apply_remote_doc("pas-encore-là", &seed(&content, 1 << 41))
             .unwrap());
         assert!(store.doc_content("pas-encore-là").unwrap().is_some());
+    }
+
+    /// Document tenu en Yjs, avec une modification de l'éditeur encore dans `doc_pending`.
+    fn add_doc(store: &SqliteStore, parent: Option<&str>, text: &str) -> String {
+        let page = store
+            .create_page(crate::model::NewPage {
+                parent_id: parent.map(Into::into),
+                title: text.into(),
+                kind: PageKind::Document,
+                icon: None,
+            })
+            .unwrap();
+        let state = store.doc_state(&page.id).unwrap().state;
+        let update = edit(&state, 7, text);
+        let content = to_json(&merge(&[&state, &update]).unwrap()).unwrap();
+        store.save_doc(&page.id, &update, content).unwrap();
+        page.id
+    }
+
+    /// Lignes de `doc_states` et de `doc_pending` d'une page (états `carnet#page` compris).
+    fn rows(store: &SqliteStore, id: &str) -> (i64, i64) {
+        let count = |table: &str| -> i64 {
+            store
+                .conn
+                .query_row(
+                    &format!("SELECT count(*) FROM {table} WHERE page_id = ?1 OR page_id LIKE ?1 || '#%'"),
+                    [id],
+                    |r| r.get(0),
+                )
+                .unwrap()
+        };
+        (count("doc_states"), count("doc_pending"))
+    }
+
+    fn expire_trash(store: &SqliteStore) {
+        let old = (chrono::Utc::now() - chrono::Duration::days(31)).to_rfc3339();
+        store.conn.execute("UPDATE trash SET deleted_at = ?1", [old]).unwrap();
+    }
+
+    #[test]
+    fn a_page_deleted_for_good_takes_its_yjs_state_with_it_before_any_sync() {
+        for way in ["trash_delete", "trash_empty", "trash_purge_expired", "delete_page"] {
+            let store = SqliteStore::open_in_memory().unwrap();
+            let kept = add_doc(&store, None, "Gardée");
+            let root = add_doc(&store, None, "Racine");
+            let child = add_doc(&store, Some(&root), "Sous-page");
+            assert_eq!((rows(&store, &root), rows(&store, &child)), ((1, 1), (1, 1)));
+            if way != "delete_page" {
+                store.trash_page(&root).unwrap();
+                // À la corbeille, la branche garde ses états : elle peut encore revenir.
+                assert_eq!((rows(&store, &root), rows(&store, &child)), ((1, 1), (1, 1)), "{way}");
+            }
+            match way {
+                "trash_delete" => store.trash_delete(&root).unwrap(),
+                "trash_empty" => assert_eq!(store.trash_empty().unwrap(), 1),
+                "trash_purge_expired" => {
+                    expire_trash(&store);
+                    assert_eq!(store.trash_purge_expired(chrono::Utc::now()).unwrap(), 1);
+                }
+                _ => store.delete_page(&root).unwrap(),
+            }
+            assert_eq!((rows(&store, &root), rows(&store, &child)), ((0, 0), (0, 0)), "{way}");
+            // Une page présente n'est pas touchée.
+            assert_eq!(rows(&store, &kept), (1, 1), "{way}");
+        }
+    }
+
+    #[test]
+    fn the_yjs_state_of_a_trashed_page_stays_and_comes_back_with_it() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let id = add_doc(&store, None, "Brouillon");
+        let other = add_doc(&store, None, "Autre");
+        let before = store.doc_state(&id).unwrap();
+        store.trash_page(&id).unwrap();
+        // La suppression définitive d'une autre page ne l'emporte pas.
+        store.trash_page(&other).unwrap();
+        store.trash_delete(&other).unwrap();
+        assert_eq!((rows(&store, &id), rows(&store, &other)), ((1, 1), (0, 0)));
+        store.trash_restore(&id, None).unwrap();
+        // Le même état, pas une nouvelle amorce : elle dupliquerait le texte chez les autres.
+        assert_eq!(store.doc_state(&id).unwrap(), before);
+
+        // Sous-page mise seule à la corbeille : elle garde son état quand son ancien parent part.
+        let parent = add_doc(&store, None, "Parent");
+        let child = add_doc(&store, Some(&parent), "Enfant");
+        store.trash_page(&child).unwrap();
+        store.trash_page(&parent).unwrap();
+        store.trash_delete(&parent).unwrap();
+        assert_eq!((rows(&store, &parent), rows(&store, &child)), ((0, 0), (1, 1)));
+
+        // Page revenue (archive, importeur) alors que la corbeille en garde une copie.
+        let back = add_doc(&store, None, "Revenue");
+        let saved = store.get_page(&back).unwrap();
+        store.trash_page(&back).unwrap();
+        store.import_page(&saved).unwrap();
+        store.trash_empty().unwrap();
+        assert_eq!(rows(&store, &back).0, 1);
+        assert_eq!(rows(&store, &child), (0, 0));
+    }
+
+    #[test]
+    fn nothing_is_dropped_once_a_sync_pass_has_started() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let first = add_doc(&store, None, "Un");
+        let second = add_doc(&store, None, "Deux");
+        let third = add_doc(&store, None, "Trois");
+        // Un passage a commencé : ses curseurs sont enregistrés avant tout fichier du coffre.
+        store.set_setting(CURSORS_KEY, &json!({})).unwrap();
+        store.trash_page(&first).unwrap();
+        store.trash_empty().unwrap();
+        assert_eq!(rows(&store, &first), (1, 1));
+
+        // Une version échangée suffit aussi (base synchronisée par une version sans curseurs).
+        store
+            .conn
+            .execute("DELETE FROM settings WHERE key = ?1", [CURSORS_KEY])
+            .unwrap();
+        store
+            .put_sync_row(&crate::model::SyncRow {
+                page_id: "ailleurs".into(),
+                vv: "{}".into(),
+                hash: String::new(),
+                updated_at: String::new(),
+                deleted: true,
+            })
+            .unwrap();
+        store.trash_page(&second).unwrap();
+        store.trash_delete(&second).unwrap();
+        assert_eq!((rows(&store, &first), rows(&store, &second)), ((1, 1), (1, 1)));
+
+        // Délié du coffre : les états laissés partent à la suppression définitive suivante.
+        store.clear_sync_state().unwrap();
+        store.trash_page(&third).unwrap();
+        expire_trash(&store);
+        assert_eq!(store.trash_purge_expired(chrono::Utc::now()).unwrap(), 1);
+        for id in [&first, &second, &third] {
+            assert_eq!(rows(&store, id), (0, 0));
+        }
+    }
+
+    #[test]
+    fn states_a_vault_gave_or_still_owes_are_kept() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let content = json!({ "type": "doc", "content": [
+            { "type": "paragraph", "content": [{ "type": "text", "text": "Venu du coffre" }] }
+        ]});
+        // Journal lu pour une page absente : le coffre a donné quelque chose.
+        store.apply_remote_doc("donné", &seed(&content, 1 << 40)).unwrap();
+        // Page reçue avant son journal, puis supprimée : la ligne d'attente reste.
+        store.await_doc_state("attendu").unwrap();
+        let id = add_doc(&store, None, "Locale");
+        store.trash_page(&id).unwrap();
+        store.trash_delete(&id).unwrap();
+        assert_eq!(rows(&store, &id), (0, 0));
+        assert_eq!((rows(&store, "donné").0, rows(&store, "attendu").0), (1, 1));
+        assert!(store.doc_content("donné").unwrap().is_some());
+    }
+
+    #[test]
+    fn the_states_of_a_notebook_or_a_diagram_leave_together_or_not_at_all() {
+        let stroke = |id: &str| json!({ "id": id, "tool": "pen", "color": "#23324d", "size": 3, "points": [{ "x": 1, "y": 2, "p": 0.5 }] });
+        let notebook = |store: &SqliteStore| -> String {
+            let page = store
+                .create_page(crate::model::NewPage {
+                    parent_id: None,
+                    title: "Carnet".into(),
+                    kind: PageKind::Notebook,
+                    icon: None,
+                })
+                .unwrap();
+            let content = json!({ "paper": "lined", "pages": [
+                { "id": "p1", "paper": "lined", "strokes": [stroke("a")] },
+                { "id": "p2", "paper": "lined", "strokes": [stroke("b")] }
+            ]});
+            store
+                .update_page(
+                    &page.id,
+                    PagePatch {
+                        content: Some(content),
+                        ..PagePatch::default()
+                    },
+                )
+                .unwrap();
+            assert!(store.seed_notebook_states(&page.id).unwrap());
+            page.id
+        };
+        let store = SqliteStore::open_in_memory().unwrap();
+        let gone = notebook(&store);
+        let kept = notebook(&store);
+        assert_eq!((rows(&store, &gone).0, rows(&store, &kept).0), (3, 3));
+        // L'état d'une page du second carnet attend son journal : aucun de ses états ne part.
+        store.await_doc_state(&format!("{kept}#p3")).unwrap();
+        let diagram = store
+            .create_page(crate::model::NewPage {
+                parent_id: None,
+                title: "Schéma".into(),
+                kind: PageKind::Diagram,
+                icon: None,
+            })
+            .unwrap()
+            .id;
+        store
+            .update_page(
+                &diagram,
+                PagePatch {
+                    content: Some(json!({
+                        "schema": 1, "mode": "board", "edges": [], "ink": [],
+                        "nodes": [{ "id": "a", "shape": "rounded", "x": 0, "y": 0, "width": 160, "height": 60, "text": "Un" }],
+                        "viewport": { "x": 0, "y": 0, "zoom": 1 }
+                    })),
+                    ..PagePatch::default()
+                },
+            )
+            .unwrap();
+        assert!(store.seed_diagram_state(&diagram).unwrap());
+        for id in [&gone, &kept, &diagram] {
+            store.trash_page(id).unwrap();
+        }
+        store.trash_empty().unwrap();
+        assert_eq!(rows(&store, &gone).0, 0);
+        assert_eq!(rows(&store, &diagram).0, 0);
+        assert_eq!(rows(&store, &kept).0, 4);
     }
 }

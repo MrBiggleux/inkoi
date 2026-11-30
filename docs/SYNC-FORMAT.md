@@ -280,6 +280,27 @@ sait lire. La trame est la même dans les deux formats : seul le numéro change.
   on ne saurait plus dire son format, et il partirait au format 1 avec ses images. Il garde ses modifications à
   publier ; elles partent au retour de la page, au bon format. Même règle pour les états des pages d'un carnet
   dont le carnet est absent.
+- **Page supprimée pour de bon** : son état Yjs reste en base dès que l'appareil a commencé un passage. Rien
+  dans le coffre ne dit qu'une suppression est définitive pour tous : la tombe est la même à la mise à la
+  corbeille, et la page peut revenir (restaurée sur l'appareil qui l'a supprimée, version concurrente d'un
+  appareil resté hors ligne, import qui reprend son identifiant). Sans son état, le document attendrait un
+  journal que les curseurs ont déjà dépassé, puis prendrait pour état la première différence reçue : un
+  document vide. Un appareil ne relit pas non plus son propre journal.
+  - **Seule exception** : l'appareil qui n'a rien échangé avec un coffre depuis sa dernière connexion (jamais
+    relié, délié, ou relié sans avoir encore synchronisé). À la suppression définitive (corbeille vidée, entrée
+    supprimée, délai de conservation), l'état part avec la page, ses mises à jour en attente aussi
+    (`SqliteStore::drop_unsynced_orphan_states`). Si la page revient ensuite par un coffre, l'appareil la reçoit
+    comme un appareil neuf : nouvel identifiant à chaque connexion, journal lu depuis le début, celui de son
+    ancien identifiant compris.
+  - **Repère** : les curseurs du journal (`sync.docCursors`). Un passage les enregistre avant d'écrire le
+    moindre fichier dans le coffre, la connexion et la déconnexion les oublient. Un passage interrompu dès sa
+    première écriture compte donc comme un échange commencé. « Rien de publié pour cet état » ne suffirait
+    pas : un passage peut écrire une version `yjs` ou une mise à jour avant de le noter en base.
+  - **Restent toujours** : un état en attente de son journal, un état dont le coffre a reçu ou donné quelque
+    chose, et tous les états d'un carnet si l'un d'eux est dans ce cas.
+  - **Ce qui ne revient plus** : un texte écrit sur un appareil délié, jamais publié, dans une page qu'il a
+    ensuite supprimée pour de bon. Si la page revient d'un coffre, c'est telle que le coffre la connaît.
+  - **Tests** : `tests/deleted_page_states.rs`, et `ydoc.rs` dans le cœur.
 - **Compatibilité** : une version à jour lit les deux formats. L'en-tête du coffre ne change pas (format 2), ni
   les versions de pages (`RECORD_FORMAT` 1). Un coffre où aucun document ne cite d'image en pièce jointe ne
   contient que des fichiers au format 1.

@@ -1130,7 +1130,10 @@ le contenu de la page : l'index, les relations, les tâches, la recherche et les
   même contenu produisent les mêmes éléments, que Yjs ne duplique pas.
 - **Stockage** (migration n° 11) : `doc_states` (état, ce que le coffre en a déjà, compteur à publier, attente du
   journal) et `doc_pending` (mises à jour de l'éditeur ajoutées à la suite, regroupées par 64 : un enregistrement
-  n'écrit que quelques octets en plus du JSON).
+  n'écrit que quelques octets en plus du JSON). Aucune clé étrangère : l'état survit à sa page, à la corbeille
+  comme après une suppression reçue, pour le cas où elle revient. Il ne part avec une page supprimée pour de bon
+  (`drop_deleted_pages_data`, à côté de ses versions) que sur un appareil qui n'a rien échangé avec un coffre
+  depuis sa dernière connexion ; la règle et ses raisons sont dans [SYNC-FORMAT.md](SYNC-FORMAT.md) § 5.
 - **Éditeur** (`DocumentEditor.tsx`) : l'état est chargé avant l'éditeur ; chaque mise à jour Yjs part, regroupée
   toutes les 600 ms, avec le JSON de l'éditeur (`pages_save_doc`). Annuler et rétablir passent par Yjs. Un contenu que
   le schéma ne sait pas afficher met l'éditeur en lecture seule (`enableContentCheck`) au lieu d'être supprimé.

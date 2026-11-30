@@ -372,6 +372,10 @@ fn pass(store: &Mutex<SqliteStore>, db: Option<&Database>, options: &SyncOptions
     let mut report = SyncReport::default();
 
     // 0. Journal des documents tenus en Yjs (#101), clé du journal intime (#111).
+    // Premier geste d'un passage, à laisser en tête : il enregistre les curseurs avant que cet
+    // appareil n'écrive le moindre fichier dans le coffre. Le cœur s'en sert pour savoir qu'un
+    // échange a commencé, et ne plus retirer l'état Yjs d'une page supprimée pour de bon
+    // (`SqliteStore::drop_unsynced_orphan_states`).
     pull_docs(store, options, &mut report)?;
     sync_journal_keys(store, options)?;
     // Espaces avant les pages (E1.5) : l'espace d'une page reçue existe quand elle s'applique.

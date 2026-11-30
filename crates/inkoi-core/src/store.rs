@@ -905,7 +905,7 @@ impl SqliteStore {
         self.transaction(|s| match s.conn.execute("DELETE FROM pages WHERE id = ?1", [id])? {
             0 => Err(CoreError::PageNotFound(id.to_owned())),
             // Supprimée pour de bon, sous-pages comprises : leurs versions partent avec elles.
-            _ => s.drop_orphan_versions().map(|_| ()),
+            _ => s.drop_deleted_pages_data(),
         })
     }
 
