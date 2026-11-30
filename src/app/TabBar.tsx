@@ -30,6 +30,9 @@ import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
 import { closeTab as closeAndFocus, closeFreshTab, openNewTab } from './tabActions';
 
+/** Clé du menu de l'onglet neuf, qui n'a pas de page (aucune clé d'onglet n'est vide). */
+const FRESH = '';
+
 /** Bouton de l'onglet `key` dans la rangée. Cherché sans sélecteur : une clé porte un « / ». */
 const tabButton = (list: HTMLElement | null, key: string) =>
   [...(list?.querySelectorAll<HTMLElement>('[data-tab]') ?? [])].find(
@@ -167,13 +170,16 @@ export function TabBar() {
     active?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [activeId, tabs, fresh]);
 
-  // Une seule page ouverte, non épinglée : sur écran étroit, où les onglets passent sous la
-  // barre, cette ligne-là est masquée (shell.css).
-  const lone = tabs.length + (fresh ? 1 : 0) < 2 && !tabs.some((tab) => tab.pinned);
-
   const activeIndex = fresh ? -2 : tabs.findIndex((tab) => tabKey(tab) === activeId);
   const focusTab = (tab: Tab | undefined) =>
     tab && requestAnimationFrame(() => tabButton(list.current, tabKey(tab))?.focus());
+  const focusFresh = () =>
+    requestAnimationFrame(() =>
+      list.current?.querySelector<HTMLElement>('[data-fresh-tab]')?.focus(),
+    );
+  /** L'onglet de rang `i`, l'onglet neuf compté au bout de la rangée. */
+  const focusAt = (i: number) => (i === tabs.length && fresh ? focusFresh() : focusTab(tabs[i]));
+  const count = tabs.length + (fresh ? 1 : 0);
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const key = (e.target as HTMLElement).dataset.tab;
@@ -187,10 +193,10 @@ export function TabBar() {
       focusTab(tabs[i]);
     } else if (step) {
       e.preventDefault();
-      focusTab(tabs[(i + step + tabs.length) % tabs.length]);
+      focusAt((i + step + count) % count);
     } else if (e.key === 'Home' || e.key === 'End') {
       e.preventDefault();
-      focusTab(tabs[e.key === 'Home' ? 0 : tabs.length - 1]);
+      focusAt(e.key === 'Home' ? 0 : count - 1);
     } else if (e.key === 'Delete') {
       e.preventDefault();
       // Le focus passe à l'onglet voisin ; le dernier onglet fermé, à la page (`closeAndFocus`).
@@ -221,7 +227,9 @@ export function TabBar() {
 
   return (
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-      <div className={`tab-bar${lone ? ' lone' : ''}`}>
+      {/* Sans aucun onglet (Accueil d'un espace vide, onglets tous fermés), la rangée n'a rien à
+          montrer sur écran étroit, où elle prend une ligne à elle : l'Accueil ouvre les pages. */}
+      <div className={`tab-bar${tabs.length || fresh ? '' : ' empty'}`}>
         <div
           ref={list}
           className="tab-list"
@@ -254,11 +262,18 @@ export function TabBar() {
                   closeFreshTab();
                 }}
                 onMouseDown={(e) => e.button === 1 && e.preventDefault()}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  setMenu({ key: FRESH, anchor: e.currentTarget });
+                }}
+                // Dernier de la rangée : ← mène au précédent, → et Début au premier, Fin y reste.
                 onKeyDown={(e) => {
                   if (e.key === 'Delete') closeFreshTab();
-                  else if (e.key === 'ArrowLeft' || e.key === 'End') focusTab(tabs.at(-1));
-                  else if (e.key === 'ArrowRight' || e.key === 'Home') focusTab(tabs[0]);
-                  else return;
+                  else if (e.key === 'ArrowLeft') focusAt(count - 2);
+                  else if (e.key === 'ArrowRight' || e.key === 'Home') focusAt(0);
+                  else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10'))
+                    setMenu({ key: FRESH, anchor: e.currentTarget });
+                  else if (e.key !== 'End') return;
                   e.preventDefault();
                 }}
               >
@@ -288,6 +303,15 @@ export function TabBar() {
           <Plus size={15} />
         </button>
       </div>
+      {menu?.key === FRESH && fresh && (
+        <Popover anchor={menu.anchor} onClose={() => setMenu(null)} placement="bottom-start">
+          <MenuItem
+            icon={<X size={15} />}
+            label={t('shell.tabs.close')}
+            onClick={run(closeFreshTab)}
+          />
+        </Popover>
+      )}
       {menu && menuTab && (
         <Popover anchor={menu.anchor} onClose={() => setMenu(null)} placement="bottom-start">
           <MenuItem

@@ -3,11 +3,13 @@
 import { MotionGlobalConfig } from 'motion/react';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Editor } from '@tiptap/core';
 import { useActiveEditor } from '@/features/editor/activeEditor';
 import { declareFindBar } from '@/features/editor/findUi';
+import { backend } from '@/lib/backend';
 import type { PageSummary } from '@/lib/types';
+import { useSearchTarget } from '@/store/searchTarget';
 import { useTabs } from '@/store/tabs';
 import { useThemeStore } from '@/store/theme';
 import { useUiStore } from '@/store/ui';
@@ -181,5 +183,40 @@ describe('palette : une page dans un nouvel onglet (#518)', () => {
         ),
     );
     expect(tabs()).toEqual(['p1', 'p2']);
+  });
+
+  const middle = (target: Element, type: string) => {
+    const event = new MouseEvent(type, { button: 1, bubbles: true, cancelable: true });
+    act(() => void target.dispatchEvent(event));
+    return event;
+  };
+
+  it('un passage trouvé, au clic du milieu : sa page dans un nouvel onglet, sur le passage', async () => {
+    const search = vi
+      .spyOn(backend, 'searchPages')
+      .mockResolvedValue([{ pageId: 'p2', spaceId: 's', block: 'b3', snippet: 'un passage' }]);
+    openPalette();
+    type('passage');
+    await act(async () => new Promise<void>((done) => setTimeout(done, 250)));
+    const hit = document.querySelector<HTMLButtonElement>('.palette-hit')!;
+    // Ni défilement automatique à l'appui, ni collage au relâcher.
+    expect(middle(hit, 'mousedown').defaultPrevented).toBe(true);
+    expect(middle(hit, 'mouseup').defaultPrevented).toBe(true);
+    middle(hit, 'auxclick');
+    expect(tabs()).toEqual(['p1', 'p2']);
+    expect(useSearchTarget.getState().target).toEqual({ pageId: 'p2', index: 3 });
+    search.mockRestore();
+  });
+
+  it('une commande qui n’ouvre pas de page (un thème) : le clic du milieu n’y fait rien', () => {
+    openPalette();
+    type('Thème : Lanterne de jour');
+    const before = useThemeStore.getState().theme.id;
+    const theme = [...document.querySelectorAll<HTMLButtonElement>('.palette li button')].find(
+      (button) => button.textContent?.includes('Lanterne de jour'),
+    )!;
+    expect(middle(theme, 'auxclick').defaultPrevented).toBe(false);
+    expect(useThemeStore.getState().theme.id).toBe(before);
+    expect(useUiStore.getState().paletteOpen).toBe(true);
   });
 });

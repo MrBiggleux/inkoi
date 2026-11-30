@@ -35,6 +35,7 @@ import { RowIcon } from './RowIcon';
 import { titleProperty } from './values';
 import { Select } from '@/bestiaire/Select';
 import { useLocale, useT } from '@/i18n';
+import { cancelLongPress } from '@/app/pageOpener';
 
 /** Jours de la semaine abrégés (lundi → dimanche) dans la langue de l'interface : « Lun », « Mon »… */
 function weekdays(locale: string): string[] {
@@ -117,6 +118,11 @@ function EventChip({ row, property }: { row: Row; property: Property }) {
         // Le jour, dessous, ne s'ouvre pas en plus ; Ctrl/⌘ + clic : nouvel onglet (`rowOpener`).
         e.stopPropagation();
         gestures.onClick(e);
+      }}
+      // Le glisser au doigt (dnd-kit) d'abord, puis l'appui long, que le glisser annule.
+      onTouchStart={(e) => {
+        listeners?.onTouchStart?.(e);
+        gestures.onTouchStart(e);
       }}
     >
       {value.includes('T') && <span className="event-time">{value.slice(11, 16)}</span>}
@@ -370,7 +376,7 @@ export function CalendarView() {
           <span key={d}>{d}</span>
         ))}
       </div>
-      <DndContext sensors={sensors} onDragEnd={onDragEnd}>
+      <DndContext sensors={sensors} onDragStart={cancelLongPress} onDragEnd={onDragEnd}>
         <div className="calendar-grid">
           {monthGrid(cursor.year, cursor.month).map((date) => (
             <Day

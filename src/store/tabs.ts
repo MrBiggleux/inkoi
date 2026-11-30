@@ -99,6 +99,8 @@ function nearestKept(tabs: Tab[], kept: Tab[], current: string): Tab | null {
 
 // Prochaine ouverture : dans un nouvel onglet plutôt qu'à la place de l'onglet courant.
 let nextInNewTab = false;
+/** Vue d'où l'onglet neuf a été ouvert : sa fermeture y ramène (#518). */
+let freshFrom: ReturnType<typeof useUiStore.getState>['view'] = 'page';
 
 export const useTabs = create<TabsState>((set, get) => {
   /** Ferme des onglets : l'onglet affiché passe à un voisin si le sien se ferme. */
@@ -117,7 +119,11 @@ export const useTabs = create<TabsState>((set, get) => {
         ...gone.map(({ pageId, rowId }): Target => (rowId ? { pageId, rowId } : { pageId })),
       ].slice(-CLOSED_LIMIT),
     });
-    if (next !== undefined) useWorkspace.getState().open(next?.pageId ?? null, next?.rowId);
+    // Hors d'une page (Accueil, onglet neuf, Bibliothèque), fermer l'onglet de la page courante
+    // ne fait pas quitter la vue : sa voisine devient seulement la page courante (#518).
+    const stay = useUiStore.getState().view !== 'page';
+    if (next !== undefined)
+      useWorkspace.getState().open(next?.pageId ?? null, next?.rowId, { stay });
   };
 
   return {
@@ -144,6 +150,7 @@ export const useTabs = create<TabsState>((set, get) => {
     },
 
     newTab() {
+      if (!get().fresh) freshFrom = useUiStore.getState().view;
       set({ fresh: true });
       useUiStore.getState().showHome();
     },
@@ -151,6 +158,12 @@ export const useTabs = create<TabsState>((set, get) => {
     closeFresh() {
       if (!get().fresh) return;
       set({ fresh: false });
+      // Retour là où l'on était : la page courante, ou l'Accueil, la Bibliothèque, GitHub, par
+      // l'action de la vue (tiroirs refermés, palette fermée).
+      const ui = useUiStore.getState();
+      if (freshFrom === 'home') return ui.showHome();
+      if (freshFrom === 'library') return ui.showLibrary();
+      if (freshFrom === 'github') return ui.showGitHub();
       const { currentId, currentRowId, open } = useWorkspace.getState();
       if (currentId) open(currentId, currentRowId);
     },
@@ -183,7 +196,14 @@ export const useTabs = create<TabsState>((set, get) => {
     },
 
     cycle(step) {
-      const next = cycle(get().tabs, currentTabKey(), step);
+      const { tabs, fresh } = get();
+      // Depuis l'onglet neuf, le dernier de la rangée : le suivant est le premier, le précédent
+      // le dernier des autres.
+      const next = fresh
+        ? step === 1
+          ? tabs[0]
+          : tabs.at(-1)
+        : cycle(tabs, currentTabKey(), step);
       if (next) useWorkspace.getState().open(next.pageId, next.rowId);
     },
 
@@ -218,10 +238,13 @@ useWorkspace.subscribe((state, previous) => {
   const target = currentTarget(state);
   const from = currentTarget(previous);
   if (target && (!from || tabKey(target) !== tabKey(from))) {
-    // L'onglet neuf est au bout de la rangée : sa page y reste.
-    next = tabs.fresh
-      ? navigate(next, null, target, true)
-      : navigate(next, from, target, nextInNewTab);
+    // L'onglet neuf est au bout de la rangée : la page qu'il reçoit y reste. Un geste qui ouvre de
+    // lui-même un nouvel onglet (Ctrl / ⌘ + clic, Rouvrir) le place, lui, à droite de l'onglet
+    // courant, comme sans onglet neuf.
+    next =
+      tabs.fresh && !nextInNewTab
+        ? navigate(next, null, target, true)
+        : navigate(next, from, target, nextInNewTab);
   }
   if (next !== tabs.tabs) useTabs.setState({ tabs: next });
 });

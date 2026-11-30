@@ -816,7 +816,9 @@ function PaletteContent() {
                 onMouseDown={(e) => e.button === 1 && e.preventDefault()}
                 onMouseUp={(e) => e.button === 1 && e.preventDefault()}
                 onAuxClick={(e) => {
-                  if (e.button !== 1) return;
+                  // Une commande qui n'ouvre pas de page (un thème) n'a pas d'onglet : le clic
+                  // du milieu n'y fait rien, comme avant.
+                  if (e.button !== 1 || !command.runInTab) return;
                   e.preventDefault();
                   execute(command, true);
                 }}

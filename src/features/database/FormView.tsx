@@ -7,6 +7,7 @@ import { PropertyIcon } from './icons';
 import type { DatabaseContent, Row } from './model';
 import { addRow } from './ops';
 import { titleProperty } from './values';
+import { rowOpener } from './rowOpener';
 
 const DRAFT = 'form-draft';
 const emptyDraft = (): Row => {
@@ -118,7 +119,7 @@ export function FormView() {
         {sent && (
           <p className="db-form-sent" role="status">
             <CheckCircle2 size={15} aria-hidden /> {t('database.form.sent')}{' '}
-            <button type="button" className="btn small ghost" onClick={() => openRow(sent)}>
+            <button type="button" className="btn small ghost" {...rowOpener(openRow, sent)}>
               {t('database.form.open')}
             </button>
           </p>

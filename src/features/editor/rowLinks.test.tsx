@@ -172,6 +172,38 @@ describe('mention d’une ligne de base', () => {
   });
 });
 
+describe('nouvel onglet depuis une mention (#518)', () => {
+  const pageMention = (pageId: string) => ({ type: 'pageMention', attrs: { pageId, title: '' } });
+  const tabs = () =>
+    useTabs.getState().tabs.map((tab) => (tab.rowId ? `${tab.pageId}/${tab.rowId}` : tab.pageId));
+  const key = (target: Element, init: KeyboardEventInit) =>
+    act(async () => {
+      target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, ...init }));
+    });
+
+  it('mention d’une page : Entrée l’ouvre ici, Ctrl / ⌘ + Entrée dans un nouvel onglet', async () => {
+    useWorkspace.setState({ pages: [...pages, summary('E', 'document', 'Essai', null)] });
+    await mount(doc(pageMention('B'), { type: 'text', text: ' ' }, pageMention('E')));
+    await key(chips()[1], { key: 'Enter', ctrlKey: true });
+    expect(tabs()).toEqual(['D', 'E']);
+    expect(useWorkspace.getState().currentId).toBe('E');
+    await act(async () => useWorkspace.getState().open('D'));
+    await key(chips()[0], { key: 'Enter' });
+    expect(useWorkspace.getState().currentId).toBe('B');
+    expect(tabs()).toEqual(['B', 'E']);
+  });
+
+  it('mention d’une ligne : Ctrl / ⌘ + clic, la ligne en pleine page dans un nouvel onglet', async () => {
+    await mount(doc(rowMention('r1')));
+    await act(async () => {
+      chips()[0].dispatchEvent(new MouseEvent('click', { bubbles: true, metaKey: true }));
+    });
+    expect(tabs()).toEqual(['D', 'B/r1']);
+    expect(useWorkspace.getState().currentRowId).toBe('r1');
+    expect(useUiStore.getState().openRow).toBeNull();
+  });
+});
+
 describe('bloc « page » vers une ligne', () => {
   it('affiche la ligne, même réglé en carte, et l’ouvre', async () => {
     await mount({

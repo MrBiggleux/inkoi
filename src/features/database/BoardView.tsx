@@ -74,6 +74,7 @@ import { HScrollRelay } from './HScrollRelay';
 import { useStickyScrollbar } from './stickyScrollbar';
 import { useT } from '@/i18n';
 import { Illustration } from '@/components/Illustration';
+import { cancelLongPress } from '@/app/pageOpener';
 
 const columnId = (option: SelectOption | null) => `col:${option?.id ?? NO_GROUP}`;
 /** Case du kanban groupé : une colonne dans une section (#301). */
@@ -161,6 +162,11 @@ const Card = memo(function Card({
       {...attributes}
       {...listeners}
       {...gestures}
+      // Le glisser au doigt (dnd-kit) d'abord, puis l'appui long, que le glisser annule.
+      onTouchStart={(event) => {
+        listeners?.onTouchStart?.(event);
+        gestures.onTouchStart(event);
+      }}
       onKeyDown={(event) => {
         // dnd-kit d'abord (Espace saisit et dépose la carte), puis Entrée ouvre la fiche ;
         // Ctrl / ⌘ + Entrée, dans un nouvel onglet, touche Menu, son menu (`rowOpener`).
@@ -864,7 +870,11 @@ export function BoardView() {
     <DndContext
       sensors={sensors}
       collisionDetection={closestCorners}
-      onDragStart={({ active }) => setActiveId(String(active.id))}
+      onDragStart={({ active }) => {
+        // Le menu d'un appui long ne s'ouvre pas sous la carte que l'on déplace.
+        cancelLongPress();
+        setActiveId(String(active.id));
+      }}
       onDragCancel={(event) => {
         setActiveId(null);
         if (fromKeyboard(event)) setRefocus(String(event.active.id));

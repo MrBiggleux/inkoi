@@ -578,14 +578,24 @@ data)`, une ligne JSON par ligne de la base. `pages.content` garde propriétés 
     fait le reste (`openPage`, `openRow`, `openSearchHit`, `openBlock`, `openAgendaItem` prennent ce booléen).
     Clic : ici ; Ctrl/⌘ + clic, clic du milieu (appui et relâcher annulés : ni défilement automatique sous Windows, ni
     collage de la sélection sous Linux), Ctrl/⌘ + Entrée : `useTabs.openInNewTab`, au premier plan comme depuis
-    l'arbre ; clic droit, touche Menu ou appui long au doigt (évènements tactiles, laissés libres pour dnd-kit, qui
-    occupe les pointeurs ; le `contextmenu` que Windows et Android envoient au même geste est ignoré) : « Ouvrir »,
+    l'arbre ; clic droit, touche Menu ou appui long au doigt (évènements tactiles ; le `contextmenu` que Windows et
+    Android envoient au même geste est ignoré ; l'appui pris par l'élément le plus profond ne l'est pas une seconde
+    fois par la carte qui le contient ; sur une carte qui se glisse, `onTouchStart` se compose avec celui du capteur
+    tactile de dnd-kit, et `cancelLongPress` part au début du glisser) : « Ouvrir »,
     « Ouvrir dans un nouvel onglet », ou `newTabEntry` dans le menu que l'élément a déjà (livre, pochette). Le focus
     passe par `holdFocus` : il reste à l'élément s'il est encore là, sinon il va à la page ouverte. Une page déjà
     ouverte dans un onglet y est montrée (`navigate`) ; pas de limite au nombre d'onglets. La palette garde son
     propre clavier (`Command.runInTab`). **Onglet neuf** (`useTabs.fresh`, bouton « + » de `TabBar`, raccourci
-    `newTab`) : l'Accueil s'affiche dans un onglet sans page, au bout de la rangée ; la première page ouverte le
-    remplit (`navigate` sans onglet d'origine), et quitter l'Accueil le referme. Il n'est jamais enregistré.
+    `newTab`) : l'Accueil s'affiche dans un onglet sans page, au bout de la rangée ; la première page ouverte d'un
+    clic le remplit (`navigate` sans onglet d'origine), alors qu'un geste de nouvel onglet (Ctrl / ⌘ + clic,
+    Rouvrir) place le sien à droite de l'onglet courant ; quitter l'Accueil le referme. Le fermer (×, Suppr,
+    Ctrl + W, son menu) ramène à la vue d'où il a été ouvert ; Ctrl + Page suivante ou précédente part de lui, le
+    dernier de la rangée, et les flèches de la barre le comptent. Il n'est jamais enregistré. Hors d'une page
+    (Accueil, Bibliothèque), fermer l'onglet de la page courante ne fait pas quitter la vue : sa voisine devient la
+    page courante, sans changer l'espace affiché (`useWorkspace.open(id, rowId, { stay: true })`). Sur écran
+    étroit, la rangée des onglets reste affichée dès qu'il y a un onglet : « + » y est le seul moyen visible d'en
+    ouvrir un second au doigt ; sans aucun onglet, elle n'apparaît pas (l'Accueil ouvre les pages). Un glisser qui
+    commence ferme le menu qu'un appui long vient d'ouvrir (`cancelLongPress`).
     - **Panneau de droite** (`editor/activeEditor.ts`) : l'éditeur du contenu d'une ligne se déclare par
       `activateEditor`, en volet comme en pleine page. Les éditeurs ouverts forment une pile : une fiche ouverte
       par-dessus un document (vue d'une base dans la page) passe devant lui et le lui rend en se fermant. Insérer,

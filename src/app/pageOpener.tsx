@@ -4,6 +4,7 @@ import {
   isMenuKey,
   openMenu,
   openMenuFrom,
+  useMenu,
   type MenuEntry,
   type MenuItem,
 } from '@/bestiaire/contextMenu';
@@ -82,16 +83,34 @@ const AFTER_PRESS_MS = 1000;
 let press: { timer: number; x: number; y: number; fired: boolean } | null = null;
 /** Heure du dernier menu ouvert par un appui long. */
 let pressMenuAt = -Infinity;
+/**
+ * Appui déjà pris par l'élément le plus profond : une pastille dans une carte qui ouvre elle
+ * aussi. L'évènement remonte jusqu'à la carte, qui ne doit pas reprendre l'appui pour elle.
+ */
+const taken = new WeakSet<Event>();
 
 function cancelPress() {
   if (press) window.clearTimeout(press.timer);
   press = null;
 }
 
+/**
+ * Annule l'appui long en cours : un glisser-déposer vient de commencer (carte du kanban,
+ * évènement du calendrier). Son menu ne s'ouvre pas sous le doigt ; déjà ouvert (doigt resté plus
+ * de 500 ms avant de bouger), il se ferme.
+ */
+export function cancelLongPress() {
+  const shown = !!press?.fired || performance.now() - pressMenuAt < AFTER_PRESS_MS;
+  cancelPress();
+  if (!shown) return;
+  pressMenuAt = -Infinity;
+  useMenu.getState().hide();
+}
+
 export interface OpenerOptions {
   /**
-   * Entrée ouvre aussi, et Espace sauf sur un lien : pour un élément qui n'est pas un bouton
-   * (`role="link"`, carte). Un bouton le fait de lui-même, par son clic.
+   * Entrée ouvre aussi, et Espace sauf sur un lien, avec ou sans Maj ou Alt : pour un élément qui
+   * n'est pas un bouton (`role="link"`, carte). Un bouton le fait de lui-même, par son clic.
    */
   keys?: boolean;
   /**
@@ -104,9 +123,9 @@ export interface OpenerOptions {
 
 /**
  * Props d'un élément qui ouvre une page. À poser après celles d'un glisser-déposer
- * (`{...listeners}` de dnd-kit) : l'appui long passe par les évènements tactiles, et
- * `onPointerDown` reste au glisser. Un élément qui a déjà son `onKeyDown` le compose avec
- * celui-ci.
+ * (`{...listeners}` de dnd-kit) : `onPointerDown` reste au glisser, mais `onTouchStart` (capteur
+ * tactile) et `onKeyDown` (capteur clavier) sont remplacés, et se composent à la main, avec
+ * `cancelLongPress` au début du glisser. Un élément qui a déjà son `onKeyDown` le compose aussi.
  */
 export function opener(open: Open, { keys = false, menu }: OpenerOptions = {}) {
   const items = () => (menu ? menu() : defaultMenu(open));
@@ -134,15 +153,17 @@ export function opener(open: Open, { keys = false, menu }: OpenerOptions = {}) {
       openFrom(open, true);
     },
     onKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
-        // Avant le clic que le navigateur tirerait de la touche (bouton) : un seul onglet.
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+        // Avant le clic que le navigateur tirerait de la touche (bouton) : un seul onglet. Avec Maj
+        // ou Alt en plus aussi, comme Ctrl / ⌘ + Maj + clic.
         e.preventDefault();
         e.stopPropagation();
         openFrom(open, true);
-      } else if (keys && (e.key === 'Enter' || e.key === ' ') && !e.altKey && !e.shiftKey) {
-        // Un lien ne s'active qu'à Entrée (ARIA) ; une carte, aussi à Espace.
+      } else if (keys && (e.key === 'Enter' || e.key === ' ')) {
+        // Un lien ne s'active qu'à Entrée (ARIA) ; une carte, aussi à Espace. Maj ou Alt ne
+        // changent rien : comme avant (#518), la carte s'ouvre.
         const link = (e.currentTarget as HTMLElement).getAttribute('role') === 'link';
-        if (e.ctrlKey || e.metaKey || (link && e.key === ' ')) return;
+        if (link && e.key === ' ') return;
         e.preventDefault();
         openFrom(open, false);
       } else if (menu !== false && isMenuKey(e)) {
@@ -169,10 +190,13 @@ export function opener(open: Open, { keys = false, menu }: OpenerOptions = {}) {
     // Appui long au doigt : le menu, là où WebKit n'envoie pas de `contextmenu`. Par les
     // évènements tactiles, pas par les pointeurs, que le glisser-déposer (dnd-kit) occupe.
     onTouchStart(e: TouchEvent) {
+      // Une pastille dans une carte a déjà pris cet appui : la carte le lui laisse.
+      if (taken.has(e.nativeEvent)) return;
       cancelPress();
       // Un nouvel appui : le menu de l'appui d'avant n'a plus à retenir quoi que ce soit.
       pressMenuAt = -Infinity;
       if (menu === false || e.touches.length !== 1) return;
+      taken.add(e.nativeEvent);
       const { clientX: x, clientY: y } = e.touches[0];
       const timer = window.setTimeout(() => {
         if (!press) return;

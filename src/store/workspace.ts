@@ -57,9 +57,11 @@ interface WorkspaceState {
   load: () => Promise<void>;
   /**
    * Affiche une page ; avec `rowId`, une ligne de cette base, seule, en pleine page. Sans lui, la
-   * page elle-même : c'est ainsi que le fil d'Ariane d'une ligne ramène à sa base.
+   * page elle-même : c'est ainsi que le fil d'Ariane d'une ligne ramène à sa base. `stay` : la
+   * page devient la page courante sans quitter la vue affichée (Accueil, Bibliothèque), ni changer
+   * l'espace affiché, comme quand on ferme l'onglet de la page courante depuis l'une d'elles (#518).
    */
-  open: (id: string | null, rowId?: string | null) => void;
+  open: (id: string | null, rowId?: string | null, options?: { stay?: boolean }) => void;
   /** Crée une page et l'ouvre (sauf `open: false`, ex. sous-page insérée avant d'y aller). */
   create: (
     kind: PageKind,
@@ -207,7 +209,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     return loading;
   },
 
-  open(id, rowId = null) {
+  open(id, rowId = null, { stay = false } = {}) {
     const row = id ? rowId || null : null;
     const same = get().currentId === id && get().currentRowId === row;
     /*
@@ -219,12 +221,16 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
      */
     if (!same) flushPendingSaves();
     set({ currentId: id, currentRowId: row });
-    // Page d'un autre espace (lien, recherche, onglet) : l'arbre la suit dans son espace.
-    const space = id ? get().pages.find((p) => p.id === id)?.spaceId : undefined;
+    // Page d'un autre espace (lien, recherche, onglet) : l'arbre la suit dans son espace. Pas
+    // quand elle ne s'affiche pas (`stay`) : l'arbre et la Bibliothèque garderaient sinon un espace
+    // que l'utilisateur n'a pas choisi, pour une page qu'il ne voit pas.
+    const space = id && !stay ? get().pages.find((p) => p.id === id)?.spaceId : undefined;
     if (space) useSpaces.getState().select(space);
     // Ouvrir une page quitte la bibliothèque (#84). Le volet d'une ligne ne suit pas : resté
     // noté ouvert, il se rouvrirait en revenant sur sa base, ou dans un document qui l'intègre.
-    useUiStore.setState(same ? { view: 'page' } : { view: 'page', openRow: null });
+    if (stay) {
+      if (!same) useUiStore.setState({ openRow: null });
+    } else useUiStore.setState(same ? { view: 'page' } : { view: 'page', openRow: null });
     void backend.setSetting(LAST_PAGE_KEY, id);
   },
 

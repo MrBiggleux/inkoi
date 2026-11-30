@@ -12,7 +12,7 @@ const { useTabs } = await import('./tabs');
 const { useUiStore } = await import('./ui');
 const { openRow, openRowAsPage, openRowInDrawer, openRowInTab } = await import('./rowTarget');
 const { openAgendaItem } = await import('./agenda');
-const { useSearchTarget } = await import('./searchTarget');
+const { openBlock, openSearchHit, useSearchTarget } = await import('./searchTarget');
 
 const summary = (id: string): PageSummary =>
   ({ id, kind: 'database', title: id, icon: null, parentId: null, position: 0 }) as PageSummary;
@@ -130,5 +130,23 @@ describe('trois façons d’ouvrir une ligne (ADR 0021 §4)', () => {
     openAgendaItem({ pageId: 'a', rowId: 'x', propertyId: 'mention' });
     expect(shown()).toBe('a');
     expect(tabs()).toEqual(['a', 'b/r', 'c']);
+  });
+
+  it('un résultat de recherche ou un bloc cité dans un nouvel onglet, sur l’endroit trouvé', () => {
+    useWorkspace.setState({ pages: ['a', 'b', 'c'].map(summary) });
+    openSearchHit({ pageId: 'c', spaceId: 's', block: 'b2', snippet: '' }, true);
+    expect(tabs()).toEqual(['a', 'c']);
+    expect(shown()).toBe('c');
+    expect(useSearchTarget.getState().target).toEqual({ pageId: 'c', index: 2 });
+    openBlock('b', 'bloc', true);
+    expect(tabs()).toEqual(['a', 'c', 'b']);
+    expect(useSearchTarget.getState().target).toEqual({ pageId: 'b', blockId: 'bloc' });
+    openSearchHit({ pageId: 'b', spaceId: 's', block: 'r:r1', snippet: '' }, true);
+    expect(tabs()).toEqual(['a', 'c', 'b', 'b/r1']);
+    expect(shown()).toBe('b/r1');
+    // Sans le geste, comme avant : à la place de l'onglet courant.
+    openBlock('c', 'autre');
+    expect(shown()).toBe('c');
+    expect(tabs()).toEqual(['a', 'c', 'b', 'b/r1']);
   });
 });

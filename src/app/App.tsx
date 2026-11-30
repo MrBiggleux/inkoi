@@ -48,8 +48,8 @@ import { SmartFolderDialog } from '@/features/smartFolders/SmartFolderDialog';
 import { AppShell } from './AppShell';
 import { useDockValue } from './panels';
 import { PageView } from './PageView';
-import { closeFreshTab, closeTab, openNewTab } from './tabActions';
-import { currentTabKey, useTabs } from '@/store/tabs';
+import { useTabShortcuts } from './tabActions';
+import { useTabs } from '@/store/tabs';
 import { useManuscript } from '@/store/manuscript';
 import { TitleBar } from './TitleBar';
 import { DefinitionPopover } from '@/features/ai/DefinitionPopover';
@@ -245,18 +245,8 @@ export function App() {
     if (pageId) useUiStore.getState().setDialog({ type: 'version', pageId });
   });
   useShortcut('help', () => useHelp.getState().show());
-  // Onglets (#292).
-  useShortcut('nextTab', () => useTabs.getState().cycle(1));
-  useShortcut('prevTab', () => useTabs.getState().cycle(-1));
-  useShortcut('closeTab', () => {
-    // L'onglet neuf sur l'Accueil, s'il est affiché (#518).
-    if (useTabs.getState().fresh) return closeFreshTab();
-    // L'onglet affiché : une page, ou une ligne ouverte en pleine page (ADR 0021 §4).
-    const key = currentTabKey();
-    if (key) closeTab(key);
-  });
-  useShortcut('reopenTab', () => useTabs.getState().reopen());
-  useShortcut('newTab', openNewTab);
+  // Onglets (#292, #518).
+  useTabShortcuts();
   // Après une mise à jour : les nouveautés, une fois l'espace de travail chargé.
   useEffect(() => {
     if (!loaded) return;

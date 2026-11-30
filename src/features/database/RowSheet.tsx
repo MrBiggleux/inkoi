@@ -11,7 +11,7 @@ import {
   SmilePlus,
   Trash2,
 } from 'lucide-react';
-import { lazy, Suspense, type RefObject } from 'react';
+import { lazy, Suspense, type MouseEvent, type RefObject } from 'react';
 import { holdFocus } from '@/app/focus';
 import { copyRowLink } from '@/app/pageLink';
 import { askConfirm } from '@/bestiaire/confirm';
@@ -36,6 +36,7 @@ import { useRowActions, type Direction, type RowFrame } from './rowActions';
 import type { RowHeadAdd } from './RowHead';
 import { rowCover } from './rowLook';
 import { titleProperty } from './values';
+import { openFrom, opener, wantsNewTab } from '@/app/pageOpener';
 
 /*
  * Ce que partagent les deux fiches d'une ligne (ADR 0021 §4) : le volet (`RowDrawer`) et la
@@ -68,6 +69,17 @@ export function RowNav({
     directionRef.current = where;
     openRow(to.id);
   };
+  /**
+   * Ligne voisine dans un nouvel onglet (#518) : Ctrl / ⌘ + clic, clic du milieu ou Ctrl / ⌘ +
+   * Entrée. Un clic simple la montre ici (`go`), le focus gardé sur la flèche (`useRowFocus`).
+   * Pas de menu : une flèche n'est pas un lien.
+   */
+  const inTab = (to: Row | undefined) =>
+    to ? opener((newTab) => newTab && openRow(to.id, 'tab'), { menu: false }) : {};
+  const click = (e: MouseEvent, to: Row | undefined, where: Direction) => {
+    if (to && wantsNewTab(e)) openFrom(() => openRow(to.id, 'tab'), true);
+    else go(to, where);
+  };
   return (
     <>
       <button
@@ -76,7 +88,8 @@ export function RowNav({
         title={t('database.row.previous')}
         aria-label={t('database.row.previous')}
         disabled={!previous}
-        onClick={() => go(previous, 'previous')}
+        {...inTab(previous)}
+        onClick={(e) => click(e, previous, 'previous')}
       >
         <ChevronUp size={16} />
       </button>
@@ -86,7 +99,8 @@ export function RowNav({
         title={t('database.row.next')}
         aria-label={t('database.row.next')}
         disabled={!next}
-        onClick={() => go(next, 'next')}
+        {...inTab(next)}
+        onClick={(e) => click(e, next, 'next')}
       >
         <ChevronDown size={16} />
       </button>

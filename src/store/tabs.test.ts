@@ -18,6 +18,7 @@ window.matchMedia ??= (() => ({ matches: false })) as unknown as typeof window.m
 const { useWorkspace } = await import('./workspace');
 const { useTabs, currentTabKey, pageViewStates } = await import('./tabs');
 const { useUiStore } = await import('./ui');
+const { useSpaces } = await import('./spaces');
 
 const summary = (id: string): PageSummary =>
   ({ id, kind: 'document', title: id, icon: null, parentId: null, position: 0 }) as PageSummary;
@@ -272,5 +273,106 @@ describe('onglet neuf sur l’Accueil (« + », #518)', () => {
     expect(useUiStore.getState().view).toBe('page');
     expect(shown()).toBe('b');
     expect(ids()).toEqual(['b']);
+  });
+
+  it('fermer l’onglet de la page courante depuis l’onglet neuf : on reste sur l’Accueil', async () => {
+    await useTabs.getState().load();
+    useTabs.getState().openInNewTab('a');
+    useTabs.getState().newTab();
+    useTabs.getState().close('a');
+    expect(useUiStore.getState().view).toBe('home');
+    expect(useTabs.getState().fresh).toBe(true);
+    expect(ids()).toEqual(['b']);
+    // Sa voisine devient la page courante, que l'onglet neuf fermé ramènera.
+    useTabs.getState().closeFresh();
+    expect(useUiStore.getState().view).toBe('page');
+    expect(shown()).toBe('b');
+  });
+
+  it('fermer l’onglet d’une page depuis l’Accueil ou la Bibliothèque n’en fait pas sortir', async () => {
+    await useTabs.getState().load();
+    useTabs.getState().openInNewTab('a');
+    useUiStore.getState().showLibrary();
+    useTabs.getState().close('a');
+    expect(useUiStore.getState().view).toBe('library');
+    expect(shown()).toBe('b');
+  });
+
+  it('ouvert depuis l’Accueil ou la Bibliothèque, le fermer y ramène', async () => {
+    await useTabs.getState().load();
+    useUiStore.getState().showLibrary();
+    useTabs.getState().newTab();
+    expect(useUiStore.getState().view).toBe('home');
+    useTabs.getState().closeFresh();
+    expect(useUiStore.getState().view).toBe('library');
+    useUiStore.getState().showHome();
+    useTabs.getState().newTab();
+    useTabs.getState().closeFresh();
+    expect(useUiStore.getState().view).toBe('home');
+    expect(useTabs.getState().fresh).toBe(false);
+  });
+
+  it('Rouvrir ou Ctrl + clic depuis l’onglet neuf : à droite de l’onglet courant, comme sans lui', async () => {
+    useWorkspace.setState({ pages: ['a', 'b', 'c', 'd'].map(summary), currentId: 'd' });
+    await useTabs.getState().load();
+    useTabs.getState().openInNewTab('a');
+    useTabs.getState().openInNewTab('b');
+    useWorkspace.getState().open('d');
+    useTabs.getState().close('a');
+    useTabs.getState().newTab();
+    useTabs.getState().reopen();
+    expect(ids()).toEqual(['d', 'a', 'b']);
+    useWorkspace.getState().open('d');
+    useTabs.getState().newTab();
+    useTabs.getState().openInNewTab('c');
+    expect(ids()).toEqual(['d', 'c', 'a', 'b']);
+  });
+
+  it('Ctrl + Page suivante ou précédente depuis l’onglet neuf, le dernier de la rangée', async () => {
+    await useTabs.getState().load();
+    useTabs.getState().openInNewTab('a');
+    useTabs.getState().openInNewTab('c');
+    useWorkspace.getState().open('a');
+    useTabs.getState().newTab();
+    useTabs.getState().cycle(1);
+    expect(shown()).toBe('b');
+    expect(useTabs.getState().fresh).toBe(false);
+    useTabs.getState().newTab();
+    useTabs.getState().cycle(-1);
+    expect(shown()).toBe('c');
+    expect(useUiStore.getState().view).toBe('page');
+  });
+
+  it('fermer l’onglet courant depuis la Bibliothèque ne change pas l’espace affiché', async () => {
+    const spaced = (id: string, spaceId: string) => ({ ...summary(id), spaceId });
+    useSpaces.setState({
+      spaces: [{ id: 's1' }, { id: 's2' }] as ReturnType<typeof useSpaces.getState>['spaces'],
+      current: 's1',
+    });
+    useWorkspace.setState({ pages: [spaced('b', 's1'), spaced('a', 's2')], currentId: 'b' });
+    await useTabs.getState().load();
+    useTabs.getState().openInNewTab('a');
+    useWorkspace.getState().open('b');
+    expect(useSpaces.getState().current).toBe('s1');
+    useUiStore.getState().showLibrary();
+    // Sa voisine, dans l'autre espace, devient la page courante, sans s'afficher.
+    useTabs.getState().close('b');
+    expect(shown()).toBe('a');
+    expect(useUiStore.getState().view).toBe('library');
+    expect(useSpaces.getState().current).toBe('s1');
+    // Ouverte pour de bon, elle emmène l'arbre dans son espace, comme avant.
+    useWorkspace.getState().open('a');
+    expect(useSpaces.getState().current).toBe('s2');
+  });
+
+  it('le fermer passe par l’action de la vue d’origine : ses effets suivent', async () => {
+    await useTabs.getState().load();
+    useUiStore.getState().showLibrary();
+    useTabs.getState().newTab();
+    // La palette ouverte entre-temps : `showLibrary` la ferme, une vue posée à la main non.
+    useUiStore.setState({ paletteOpen: true });
+    useTabs.getState().closeFresh();
+    expect(useUiStore.getState().view).toBe('library');
+    expect(useUiStore.getState().paletteOpen).toBe(false);
   });
 });

@@ -1,5 +1,6 @@
 import { focusOrigin } from '@/bestiaire/focus';
-import { useTabs } from '@/store/tabs';
+import { useShortcut } from '@/lib/hooks';
+import { currentTabKey, useTabs } from '@/store/tabs';
 import { focusSurface, holdFocus } from './focus';
 
 /**
@@ -28,4 +29,21 @@ export function closeFreshTab() {
   const origin = focusOrigin();
   useTabs.getState().closeFresh();
   holdFocus(origin);
+}
+
+/** Ferme l'onglet affiché : l'onglet neuf s'il est là (#518), sinon celui de la page courante. */
+export function closeCurrentTab() {
+  if (useTabs.getState().fresh) return closeFreshTab();
+  // L'onglet affiché : une page, ou une ligne ouverte en pleine page (ADR 0021 §4).
+  const key = currentTabKey();
+  if (key) closeTab(key);
+}
+
+/** Raccourcis des onglets (#292, #518), posés une fois par `App`. */
+export function useTabShortcuts() {
+  useShortcut('nextTab', () => useTabs.getState().cycle(1));
+  useShortcut('prevTab', () => useTabs.getState().cycle(-1));
+  useShortcut('closeTab', closeCurrentTab);
+  useShortcut('reopenTab', () => useTabs.getState().reopen());
+  useShortcut('newTab', openNewTab);
 }

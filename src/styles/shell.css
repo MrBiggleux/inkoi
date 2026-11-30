@@ -1925,7 +1925,9 @@
     padding: 0;
   }
   /* La barre de titre n'a pas la place des onglets : ils passent sur une ligne à eux, dessous,
-     affichée dès qu'il y a deux onglets ou un onglet épinglé. Les boutons restent à droite. */
+     affichée dès qu'il y a un onglet : « + » y reste au bout, seul moyen visible d'ouvrir un
+     second onglet au doigt (issue 518). Sans aucun onglet, elle n'apparaît pas. Les boutons
+     restent à droite. */
   .titlebar {
     flex-wrap: wrap;
     row-gap: 0;
@@ -1948,7 +1950,7 @@
     width: 100%;
     height: calc(var(--titlebar-control) + var(--titlebar-air));
   }
-  .tab-bar.lone {
+  .tab-bar.empty {
     display: none;
   }
   /* Fil d'Ariane : la page parente seule. */

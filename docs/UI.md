@@ -176,7 +176,12 @@ Relevés par la chasse aux défauts du 27 novembre 2026 ; à vérifier sur tout 
   au doigt ou touche Menu, un menu « Ouvrir », « Ouvrir dans un nouvel onglet » (ou l'entrée ajoutée au menu que
   l'élément a déjà). Un écran ne refait pas ces tests : il pose `pageOpener(id)` ou `opener(ouvrir)`
   (`app/pageOpener.tsx`), qui gardent aussi le focus et empêchent le clic du milieu de coller ou de lancer le
-  défilement automatique. Une page déjà ouverte dans un onglet y est montrée, sans doublon.
+  défilement automatique. Une page déjà ouverte dans un onglet y est montrée, sans doublon. Le nouvel onglet est
+  toujours montré ; **le focus reste sur l'élément d'où part le geste s'il est encore à l'écran** (arbre, panneau,
+  flèche d'une fiche), comme dans l'arbre depuis #292 : au clavier, on ouvre plusieurs pages à la suite sans revenir
+  le chercher. Sinon (lien d'un document, carte, résultat de la palette, accueil), il va à la page ouverte. Un geste
+  pris par un élément ne remonte pas à celui qui le contient (pastille dans une carte). Sur un élément qui se
+  déplace (carte du kanban, évènement du calendrier), l'appui long cède au glisser-déposer.
 - **Un texte trop long se termine par des points de suspension** (`text-overflow: ellipsis`), jamais par une coupe
   nette.
 - **Une barre de défilement reste atteignable.** Un contenu qui défile en largeur dans une page qui défile en
