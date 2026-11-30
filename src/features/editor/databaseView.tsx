@@ -62,21 +62,35 @@ function Picker({
   );
 }
 
-function DatabaseInlineView({ node, updateAttributes, editor, selected }: ReactNodeViewProps) {
+/** Vue du bloc. Exportée pour son test : l'application ne la monte que par `DatabaseInline`. */
+export function DatabaseInlineView({
+  node,
+  updateAttributes,
+  editor,
+  selected,
+}: ReactNodeViewProps) {
   const t = useT();
   const pageId = node.attrs.pageId as string | null;
   const prefer = (node.attrs.prefer as ViewType | null) ?? null;
   const summary = useWorkspace((s) => s.pages.find((p) => p.id === pageId));
   const revision = useWorkspace((s) => (pageId ? (s.revisions[pageId] ?? 0) : 0));
   const open = useWorkspace((s) => s.open);
-  const [page, setPage] = useState<Page | null>(null);
+  /*
+   * La base lue, avec sa révision au moment de la lecture : c'est elle qui remonte la vue quand
+   * la base change ailleurs (case cochée dans le panneau Tâches, synchronisation). La révision
+   * courante ne convient pas : elle monte avant que la base soit relue, et la vue remontée
+   * repartait de l'ancien contenu, enregistré ensuite par-dessus le nouveau comme s'il était à
+   * jour (`usePageSaver` lit la révision au montage). Même règle que dans `PageView`.
+   */
+  const [loaded, setLoaded] = useState<{ page: Page; revision: number } | null>(null);
+  const page = loaded?.page ?? null;
 
   useEffect(() => {
     if (!pageId) return;
     let cancelled = false;
     void backend.getPage(pageId).then(
-      (p) => !cancelled && setPage(p),
-      () => !cancelled && setPage(null),
+      (p) => !cancelled && setLoaded({ page: p, revision }),
+      () => !cancelled && setLoaded(null),
     );
     return () => {
       cancelled = true;
@@ -134,11 +148,11 @@ function DatabaseInlineView({ node, updateAttributes, editor, selected }: ReactN
         // Base d'une version plus récente (#94, ADR 0020 §7) : aucune vue modifiable ici ; le
         // titre mène à la page, qui la montre en lecture seule.
         <p className="faint">{t('pages.readOnly.embedded')}</p>
-      ) : summary && page ? (
+      ) : summary && loaded ? (
         <Suspense fallback={<div className="loading-bar" />}>
           <DatabaseView
-            key={`${page.id}:${revision}`}
-            page={page}
+            key={`${loaded.page.id}:${loaded.revision}`}
+            page={loaded.page}
             viewId={node.attrs.viewId}
             onViewChange={(viewId) => updateAttributes({ viewId })}
           />

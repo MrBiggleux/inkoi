@@ -13,7 +13,7 @@ vi.mock('@/lib/backend', async (importOriginal) => ({
 }));
 
 const { useWorkspace } = await import('./workspace');
-const { useTabs, currentTabKey } = await import('./tabs');
+const { useTabs, currentTabKey, pageViewStates } = await import('./tabs');
 
 const summary = (id: string): PageSummary =>
   ({ id, kind: 'document', title: id, icon: null, parentId: null, position: 0 }) as PageSummary;
@@ -133,6 +133,20 @@ describe('onglet d’une ligne de base (ADR 0021 §4)', () => {
     useTabs.getState().syncRows('b', (rowId) => rows[rowId] ?? null);
     expect(ids()).toEqual(['b', 'b/r']);
     expect(shown()).toBe('b');
+  });
+
+  it('un onglet de ligne renommé garde sa place notée ; celle d’une ligne disparue s’efface', async () => {
+    await useTabs.getState().load();
+    useTabs.getState().openInNewTab('b', 'r');
+    useTabs.getState().syncRows('b', () => ({ title: 'Potager' }));
+    useWorkspace.getState().open('b');
+    pageViewStates.set('b/r', { scroll: 120 });
+    // La ligne est renommée : son onglet change de libellé, pas de place.
+    useTabs.getState().syncRows('b', () => ({ title: 'Potager d’été' }));
+    expect(useTabs.getState().tabs[1]).toEqual({ pageId: 'b', rowId: 'r', title: 'Potager d’été' });
+    expect(pageViewStates.get('b/r')).toEqual({ scroll: 120 });
+    useTabs.getState().syncRows('b', () => null);
+    expect(pageViewStates.has('b/r')).toBe(false);
   });
 
   it('la ligne affichée disparaît : sa base prend sa place, dans le même onglet', async () => {

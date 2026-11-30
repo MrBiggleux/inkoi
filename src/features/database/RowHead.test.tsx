@@ -38,6 +38,10 @@ const base = (rows: Row[]): DatabaseContent => ({
 
 let current: DatabaseContent;
 let closeHead: () => void;
+/** Modifie la base hors de l'en-tête (une cellule du tableau, un autre en-tête de la même ligne). */
+let apply: (update: (db: DatabaseContent) => DatabaseContent) => void;
+/** Écritures demandées par l'en-tête lui-même. */
+let written: DatabaseContent[];
 let host: HTMLDivElement;
 let unmount: (() => void) | undefined;
 
@@ -50,11 +54,15 @@ function Harness({ initial, children }: { initial: DatabaseContent; children?: R
   useEffect(() => {
     current = db;
     closeHead = () => setOpen(false);
+    apply = (update) => setDb((d) => update(d));
   });
-  const change = useCallback(
-    (update: (db: DatabaseContent) => DatabaseContent) => setDb((d) => update(d)),
-    [],
-  );
+  const change = useCallback((update: (db: DatabaseContent) => DatabaseContent) => {
+    setDb((d) => {
+      const next = update(d);
+      written.push(next);
+      return next;
+    });
+  }, []);
   const context = useMemo<DatabaseContextValue>(
     () => ({
       pageId: 'p',
@@ -83,6 +91,7 @@ function Harness({ initial, children }: { initial: DatabaseContent; children?: R
 }
 
 function mount(initial: DatabaseContent, children?: React.ReactNode) {
+  written = [];
   host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);
@@ -254,6 +263,103 @@ describe('titre', () => {
     expect(field.value).toBe('Potager d’été');
     act(() => field.blur());
     expect(current.rows[0].cells.t).toBe('Potager d’été');
+  });
+
+  it('sans saisie en cours, suit le titre écrit ailleurs et ne le réécrit jamais', () => {
+    mount(base([row()]));
+    const field = host.querySelector<HTMLTextAreaElement>('textarea.page-title')!;
+    // Le titre change hors de cet en-tête : une cellule du tableau, l'autre en-tête de la même
+    // ligne (le volet qui sort quand la pleine page entre).
+    act(() =>
+      apply((db) => ({
+        ...db,
+        rows: db.rows.map((r) => ({ ...r, cells: { ...r.cells, t: 'Potager d’été' } })),
+      })),
+    );
+    expect(field.value).toBe('Potager d’été');
+    // Ni en quittant le champ, ni à la fermeture : l'en-tête n'a rien saisi, il n'écrit rien.
+    act(() => field.focus());
+    act(() => field.blur());
+    act(() => closeHead());
+    expect(written).toEqual([]);
+    expect(current.rows[0].cells.t).toBe('Potager d’été');
+  });
+
+  it('s’écrit avant de changer de page, sans retirer au champ ce que l’on y tape', async () => {
+    const { flushPendingSaves } = await import('@/lib/hooks');
+    mount(base([row()]));
+    const field = host.querySelector<HTMLTextAreaElement>('textarea.page-title')!;
+    act(() => field.focus());
+    type(field, 'Potager d’été ');
+    // Changement de page ou d'onglet au clavier : le champ n'a pas perdu le focus.
+    act(() => flushPendingSaves());
+    expect(current.rows[0].cells.t).toBe('Potager d’été');
+    expect(field.value).toBe('Potager d’été ');
+    // Rien de plus à écrire ensuite, ni une seconde fois à la fermeture.
+    act(() => flushPendingSaves());
+    act(() => closeHead());
+    expect(written).toHaveLength(1);
+  });
+
+  /*
+   * Astuce React : pendant sa sortie animée, l'enfant d'`AnimatePresence` est rendu avec les props
+   * de son dernier affichage. L'en-tête reçoit donc la ligne d'avant la saisie, alors que la base
+   * (le contexte) a déjà le nouveau titre. Ici : l'élément est créé une fois, sa `row` ne suit pas.
+   */
+  const frozenHead = () => {
+    const frozen = row();
+    mount(
+      base([frozen]),
+      <div className="drawer-body row-sheet">
+        <RowHead row={frozen} />
+      </div>,
+    );
+    return host.querySelector<HTMLTextAreaElement>('textarea.page-title')!;
+  };
+
+  it('quitté pendant la sortie du volet, il garde à l’écran le titre saisi', () => {
+    const field = frozenHead();
+    act(() => field.focus());
+    type(field, 'Verger');
+    // Échap : le volet sort, le focus retourne à la base, le champ est quitté.
+    act(() => field.blur());
+    expect(current.rows[0].cells.t).toBe('Verger');
+    // Pas l'ancien titre le temps de la sortie.
+    expect(field.value).toBe('Verger');
+  });
+
+  it('écrit avant de changer d’onglet, il n’est pas réécrit quand le volet sort', async () => {
+    const { flushPendingSaves } = await import('@/lib/hooks');
+    const field = frozenHead();
+    act(() => field.focus());
+    type(field, 'Verger');
+    // Onglet suivant au clavier : le titre est écrit, puis le volet sort et le champ est quitté.
+    act(() => flushPendingSaves());
+    expect(written).toHaveLength(1);
+    act(() => field.blur());
+    unmount?.();
+    unmount = undefined;
+    // Une seule écriture de la base (20 000 lignes dans la base de référence), pas deux.
+    expect(written).toHaveLength(1);
+    expect(current.rows[0].cells.t).toBe('Verger');
+  });
+
+  it('une fois écrit, il suit de nouveau le titre de la base', () => {
+    mount(base([row()]));
+    const field = host.querySelector<HTMLTextAreaElement>('textarea.page-title')!;
+    act(() => field.focus());
+    type(field, ' Verger ');
+    act(() => field.blur());
+    // La base a rejoint la saisie : le champ montre son titre, sans les espaces autour.
+    expect(field.value).toBe('Verger');
+    act(() =>
+      apply((db) => ({
+        ...db,
+        rows: db.rows.map((r) => ({ ...r, cells: { ...r.cells, t: 'Verger d’hiver' } })),
+      })),
+    );
+    expect(field.value).toBe('Verger d’hiver');
+    expect(written).toHaveLength(1);
   });
 
   it('Entrée mène au contenu de la fiche', () => {

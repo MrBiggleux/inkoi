@@ -2063,6 +2063,10 @@ body.block-dragging * {
   font-size: 0.8125rem;
   container-type: inline-size;
 }
+/* Éteinte tant qu'une fiche ouverte par-dessus le document a la main (`DocumentToolbar`). */
+.doc-bar[inert] {
+  opacity: 0.5;
+}
 .doc-bar-row {
   display: flex;
   align-items: center;

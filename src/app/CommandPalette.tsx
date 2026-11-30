@@ -48,7 +48,7 @@ import { PageIcon } from '@/components/PageIcon';
 import { RowIcon } from '@/features/database/RowIcon';
 import { KIND_INFO, kindInfo } from '@/components/kinds';
 import { useActiveEditor } from '@/features/editor/activeEditor';
-import { useFindUi } from '@/features/editor/findUi';
+import { hasFindBar, useFindUi } from '@/features/editor/findUi';
 import { paletteInfo } from '@/features/theme/palettes';
 import { PRESETS } from '@/features/theme/tokens';
 import { backend } from '@/lib/backend';
@@ -381,7 +381,8 @@ function PaletteContent() {
         icon: <BookMarked size={16} />,
         run: () => useUiStore.getState().showGitHub('repos'),
       },
-      ...(editor
+      // Seulement devant un éditeur qui a une barre où l'afficher : pas le contenu d'une ligne.
+      ...(editor && hasFindBar(editor)
         ? [
             {
               // Recherche dans la page : s'ouvre au-dessus de la page, barre affichée ou non.

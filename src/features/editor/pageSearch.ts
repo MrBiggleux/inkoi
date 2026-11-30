@@ -2,7 +2,7 @@ import { Extension, type Editor } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, TextSelection, type EditorState } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
-import { useFindUi } from './findUi';
+import { hasFindBar, useFindUi } from './findUi';
 
 // Ouverture de la recherche : dans un module léger (`findUi.ts`), repris ici pour ses usages.
 export { useFindUi };
@@ -95,6 +95,8 @@ export const PageSearch = Extension.create({
     return {
       // Raccourci nommé `findInPage` (`lib/shortcuts.ts`) : la WebView n'a pas de recherche.
       'Mod-f': () => {
+        // Sans barre où l'afficher (contenu d'une ligne de base), rien ne s'ouvre.
+        if (!hasFindBar(this.editor)) return false;
         useFindUi.getState().open(this.editor);
         return true;
       },

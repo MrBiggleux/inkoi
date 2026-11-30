@@ -8,45 +8,26 @@ import { useWorkspace } from './workspace';
  * Les trois façons d'ouvrir une ligne de base (ADR 0021 §4). Une ligne se désigne par le couple
  * base et ligne (§1) ; elle n'entre pas dans `pages`, et c'est la vue de sa base qui l'affiche.
  *
- * Avant de changer de façon, ce qui attend d'être enregistré l'est (`settle`) : la fiche que l'on
- * quitte reste montée le temps de sa sortie, et la suivante lirait un contenu déjà dépassé.
+ * Changer de façon passe par `useWorkspace.open`, qui écrit d'abord ce qui attendait (titre ou
+ * cellule en cours de saisie, enregistrements retardés) et ferme le volet : la fiche que l'on
+ * quitte reste montée le temps de sa sortie, et la suivante lit la base après ces écritures.
  */
-
-/**
- * Écrit tout de suite ce qui attendait : le titre en cours de saisie dans une fiche (il s'écrit en
- * quittant son champ), le contenu, les cellules. Seul un champ d'une fiche perd le focus : celui
- * d'un bouton hors de la fiche (agenda, palette) reste où il est.
- */
-function settle() {
-  const active = document.activeElement;
-  if (active instanceof HTMLElement && active.closest('.row-sheet')) active.blur();
-  flushPendingSaves();
-}
-
-/** Ferme le volet s'il montre une ligne de cette base : elle va s'afficher autrement. */
-function closeDrawer(pageId: string) {
-  const { openRow, setOpenRow } = useUiStore.getState();
-  if (openRow?.pageId === pageId) setOpenRow(null);
-}
 
 /** En volet, par-dessus sa base : l'ouverture par défaut. */
 export function openRowInDrawer(pageId: string, rowId: string) {
-  settle();
+  // La saisie en cours, même si la base est déjà affichée (`open` ne fait alors rien de plus).
+  flushPendingSaves();
   useWorkspace.getState().open(pageId);
   useUiStore.getState().setOpenRow({ pageId, rowId });
 }
 
 /** En pleine page, à la place de ce que montre l'onglet courant (comme un lien). */
 export function openRowAsPage(pageId: string, rowId: string) {
-  settle();
-  closeDrawer(pageId);
   useWorkspace.getState().open(pageId, rowId);
 }
 
 /** Dans un nouvel onglet, à droite de l'onglet courant ; s'il existe déjà, il est affiché. */
 export function openRowInTab(pageId: string, rowId: string) {
-  settle();
-  closeDrawer(pageId);
   useTabs.getState().openInNewTab(pageId, rowId);
 }
 

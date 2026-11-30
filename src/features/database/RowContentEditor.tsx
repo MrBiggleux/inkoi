@@ -31,14 +31,6 @@ interface Props {
 }
 
 /**
- * Écritures du contenu en cours, par ligne. Une ligne passe du volet à la pleine page (ADR 0021
- * §4) : le nouvel éditeur lit le contenu pendant que l'ancien finit de l'écrire. Sa lecture attend
- * cette écriture, sinon il partirait d'un texte déjà dépassé et l'enregistrerait par-dessus.
- */
-const writing = new Map<string, Promise<unknown>>();
-const keyOf = (pageId: string, rowId: string) => `${pageId}/${rowId}`;
-
-/**
  * Contenu riche d'une ligne (#163) : l'éditeur des documents, avec toute la commande « / » (blocs
  * des connecteurs compris). Le contenu est lu à l'ouverture de la fiche, jamais avec la base.
  */
@@ -50,13 +42,20 @@ export function RowContentEditor({ pageId, rowId, onPreview, overlay }: Props) {
     // Astuce React : la réponse d'une lecture devenue inutile (autre ligne ouverte) est ignorée.
     // Une autre ligne remonte le composant (`key`) : pas d'état à remettre à zéro ici.
     let cancelled = false;
-    // « Alléger les pages » (ADR 0020 §4) : une fiche qui s'ouvre pendant que sa base est
-    // convertie attend la fin du gel, et relit si la base a été réécrite pendant sa lecture ;
-    // elle partirait sinon du contenu d'avant, qu'elle remettrait en base à la première frappe.
+    /*
+     * Deux attentes avant de lire, chacune à sa place :
+     * - une écriture en cours de la même base (du volet à la pleine page, ADR 0021 §4, l'ancien
+     *   éditeur finit d'écrire pendant que le nouveau lit) : le moteur fait attendre la lecture
+     *   (`backend/readAfterWrite.ts`), rien à faire ici ;
+     * - « Alléger les pages » (ADR 0020 §4) : une fiche qui s'ouvre pendant que sa base est
+     *   convertie attend la fin du gel, et relit si la base a été réécrite pendant sa lecture ;
+     *   elle partirait sinon du contenu d'avant, qu'elle remettrait en base à la première frappe.
+     *   Le gel retient des enregistrements qui ne sont pas encore partis : le moteur ne les
+     *   connaît pas, c'est donc bien ici qu'on l'attend.
+     */
     const read = async (): Promise<unknown> => {
       for (;;) {
         await freezeEnd(pageId);
-        await (writing.get(keyOf(pageId, rowId)) ?? Promise.resolve());
         const rewrites = rewritesOf(pageId);
         const loaded = await backend.getRowContent(pageId, rowId);
         if (rewrites === rewritesOf(pageId) && !isFrozen(pageId)) return loaded;
@@ -125,17 +124,16 @@ function Editor({
       if (live && !live.isDestroyed) returnPendingImages(live.view);
     };
   }, []);
+  // Dernière écriture émise par cette fiche ; elle ne rejette jamais (l'échec est dit par un
+  // message). Le gel l'attend avant de convertir la base (`settle`, plus bas).
+  const lastWrite = useRef<Promise<void>>(Promise.resolve());
   const save = useDebouncedCallback((doc: JSONContent) => {
     const send = () => {
-      const key = keyOf(pageId, rowId);
       const write = backend.setRowContent(pageId, rowId, isEmpty(doc) ? null : doc).then(
         (preview) => onPreview(preview),
         (error: unknown) => toast(describeError(error), 'error'),
       );
-      writing.set(key, write);
-      void write.finally(() => {
-        if (writing.get(key) === write) writing.delete(key);
-      });
+      lastWrite.current = write;
       return write;
     };
     // Garde à l'enregistrement (« Alléger les pages », ADR 0020 §4) : pendant que la base est
@@ -177,11 +175,10 @@ function Editor({
   useEffect(() => {
     if (!editor) return;
     return trackEditor(pageId, editor, {
-      settle: () =>
-        (writing.get(keyOf(pageId, rowId)) ?? Promise.resolve()).then(
-          () => undefined,
-          () => undefined,
-        ),
+      // Sa propre écriture, pas la table des écritures du moteur : le gel attend ce que cet
+      // éditeur a émis, et `backend.lightenPage` attend de son côté toute écriture en cours de la
+      // base (`readAfterWrite`), y compris celle d'une fiche déjà refermée.
+      settle: () => lastWrite.current,
       reload: async () => {
         const seen = changes.current;
         const content = (await backend.getRowContent(pageId, rowId)) as JSONContent | null;

@@ -71,7 +71,10 @@ export function RelationCell({
           >
             <ArrowUpRight size={11} aria-hidden />
             <RowIcon icon={r.icon} size={12} />
-            {(target && rowTitle(target, r)) || t('database.untitled')}
+            {/* Le nom dans son élément : lui seul se coupe, avec des points de suspension. */}
+            <span className="relation-chip-label">
+              {(target && rowTitle(target, r)) || t('database.untitled')}
+            </span>
           </button>
         ))}
         {!readOnly && (

@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { getFullPage } from '@/features/export/fullPage';
 import { create } from 'zustand';
-import { useDebouncedCallback } from '@/lib/hooks';
+import { flushPendingSaves, useDebouncedCallback } from '@/lib/hooks';
 import { backend } from '@/lib/backend';
 import { isDemo } from '@/lib/platform';
 import { isReadOnlyPage } from '@/lib/pageKinds';
@@ -169,12 +169,23 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
   },
 
   open(id, rowId = null) {
-    set({ currentId: id, currentRowId: id ? rowId || null : null });
+    const row = id ? rowId || null : null;
+    const same = get().currentId === id && get().currentRowId === row;
+    /*
+     * Avant de changer de page, d'onglet ou de ligne, ce qui attendait est écrit : une saisie en
+     * cours (titre d'une ligne, cellule : `usePendingEdit`) et les enregistrements retardés.
+     * Tout passe par ici (arbre, onglets, raccourcis, liens, palette). La lecture de la page
+     * suivante attend ensuite ces écritures (`backend/readAfterWrite.ts`) : elle ne peut pas
+     * rendre un contenu déjà dépassé, que la modification suivante enregistrerait par-dessus.
+     */
+    if (!same) flushPendingSaves();
+    set({ currentId: id, currentRowId: row });
     // Page d'un autre espace (lien, recherche, onglet) : l'arbre la suit dans son espace.
     const space = id ? get().pages.find((p) => p.id === id)?.spaceId : undefined;
     if (space) useSpaces.getState().select(space);
-    // Ouvrir une page quitte la bibliothèque (#84).
-    useUiStore.setState({ view: 'page' });
+    // Ouvrir une page quitte la bibliothèque (#84). Le volet d'une ligne ne suit pas : resté
+    // noté ouvert, il se rouvrirait en revenant sur sa base, ou dans un document qui l'intègre.
+    useUiStore.setState(same ? { view: 'page' } : { view: 'page', openRow: null });
     void backend.setSetting(LAST_PAGE_KEY, id);
   },
 

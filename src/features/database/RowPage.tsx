@@ -81,7 +81,7 @@ export function RowPage({ rowId }: { rowId: string }) {
                   {index + 1} / {count}
                 </span>
               )}
-              <RowNav row={row} directionRef={directionRef} />
+              <RowNav row={row} directionRef={directionRef} small />
             </div>
           }
           meta={

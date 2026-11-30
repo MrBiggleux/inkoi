@@ -62,6 +62,8 @@ import {
   useFindUi,
 } from './pageSearch';
 import { TextColorMenu } from './TextColorMenu';
+import { useActiveEditor } from './activeEditor';
+import { declareFindBar } from './findUi';
 import { useToolbarSlot } from './toolbarSlot';
 
 /**
@@ -474,6 +476,17 @@ export function DocumentToolbar({ editor }: { editor: Editor }) {
   const slot = useToolbarSlot((s) => s.element);
   const shown = useThemeStore((s) => s.formatBar);
   const finding = useFindUi((s) => s.editor === editor);
+  /*
+   * Une fiche ouverte par-dessus le document (vue d'une base dans la page) passe devant son
+   * éditeur : la barre, posée sur la coque hors du voile du volet, agirait sinon sur le document
+   * resté dessous. Elle reste à sa place, éteinte (`inert` : ni clic, ni clavier), le temps du
+   * volet.
+   */
+  const covered = useActiveEditor((s) => !!s.editor && s.editor !== editor);
+  // Cet éditeur a une barre : la recherche peut s'y ouvrir (palette, raccourci).
+  useEffect(() => {
+    return declareFindBar(editor);
+  }, [editor]);
   // Page quittée pendant une recherche : rien ne reste ouvert pour la suivante.
   useEffect(() => {
     return () => {
@@ -487,6 +500,7 @@ export function DocumentToolbar({ editor }: { editor: Editor }) {
       className="doc-bar"
       role="region"
       aria-label={t(shown ? 'editor.docBar.label' : 'editor.docBar.find')}
+      inert={covered}
       onMouseDown={keepFocus}
     >
       {shown && (

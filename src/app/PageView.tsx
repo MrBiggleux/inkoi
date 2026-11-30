@@ -147,6 +147,13 @@ export function PageView() {
   const update = useWorkspace((s) => s.update);
   const setTemplatesOpen = useUiStore((s) => s.setTemplatesOpen);
   const [loaded, setPage] = useState<Page | null>(null);
+  /*
+   * Révision de la page lue, au moment de sa lecture : c'est elle qui remonte l'article quand la
+   * page est rechargée. Celle de `currentId` ne convient pas : tant que la page suivante se
+   * charge, `page` est encore l'ancienne, et la révision de la suivante, si elle diffère,
+   * remonterait l'ancienne page avec le contenu lu à son ouverture, déjà dépassé.
+   */
+  const [loadedRevision, setLoadedRevision] = useState(0);
   // Sans page courante, rien n'est affiché : valeur dérivée, sans remise à zéro dans l'effet.
   const page = currentId ? loaded : null;
   // Échec d'ouverture de la page courante (contenu illisible, page disparue…).
@@ -169,6 +176,7 @@ export function PageView() {
         if (cancelled) return;
         setFailure(null);
         setPage(p);
+        setLoadedRevision(revision);
       },
       (error: unknown) => {
         if (cancelled) return;
@@ -207,14 +215,31 @@ export function PageView() {
    * et c'est elle qui affiche la ligne. Passer de la base à l'une de ses lignes ne relit rien :
    * la page, sa révision et l'article restent les mêmes.
    */
-  const rowId = page?.id === currentId ? currentRowId : null;
+  const onPage = !!page && page.id === currentId;
+  /*
+   * La ligne affichée va avec la page chargée, pas avec la page demandée. Tant que la suivante se
+   * charge, `page` est encore l'ancienne : sa ligne reste à l'écran. Sans cela, quitter l'onglet
+   * d'une ligne montait toute la vue de sa base le temps du chargement (20 000 lignes dans la
+   * base de référence), et la place de l'onglet était renotée d'après cette vue de passage.
+   *
+   * Astuce React : un état ajusté pendant le rendu (`if (…) set…`) relance aussitôt ce rendu avec
+   * la nouvelle valeur ; c'est la façon de garder « la dernière valeur valable » d'une prop.
+   */
+  const [shownRow, setShownRow] = useState<{ pageId: string; rowId: string | null } | null>(null);
+  if (page && onPage && (shownRow?.pageId !== page.id || shownRow.rowId !== currentRowId))
+    setShownRow({ pageId: page.id, rowId: currentRowId });
+  const rowId = onPage
+    ? currentRowId
+    : page && shownRow?.pageId === page.id
+      ? shownRow.rowId
+      : null;
   const rowPage = !!rowId && page?.kind === 'database' && !isReadOnlyPage(page);
   // Adresse d'une ligne là où aucune ne peut s'ouvrir : la page n'est pas une base, ou elle est
   // en lecture seule (schéma plus récent, #94) et rien ne s'y ouvre en écriture. La page s'affiche
   // elle-même, et l'onglet redevient le sien.
   useEffect(() => {
-    if (page && rowId && !rowPage) useWorkspace.getState().open(page.id);
-  }, [page, rowId, rowPage]);
+    if (page && onPage && rowId && !rowPage) useWorkspace.getState().open(page.id);
+  }, [page, onPage, rowId, rowPage]);
 
   // Onglets (#292) : défilement et sélection retrouvés en revenant sur la page, ou sur la ligne.
   const { scroller, restore, onScroll } = usePageViewMemory(
@@ -283,7 +308,7 @@ export function PageView() {
         <AnimatePresence mode="wait">
           {page ? (
             <motion.article
-              key={`${page.id}:${revision}`}
+              key={`${page.id}:${loadedRevision}`}
               ref={restore}
               // Ligne en pleine page : l'article n'est plus la colonne du texte, mais l'hôte de la
               // fiche, qui pose son bandeau sur toute la largeur et sa propre colonne (`.page`).

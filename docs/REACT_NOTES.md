@@ -123,8 +123,9 @@ Repères pour lire (et faire évoluer) le code d'Inkoi quand on vient d'Angular 
 - **Écrire en quittant, et au démontage** (`database/RowHead.tsx`) : le titre d'une fiche vit dans un `useState`
   pendant la frappe et n'est écrit dans la base qu'à la perte du focus (`onBlur`), car chaque écriture recalcule les
   lignes visibles. Un champ démonté ne reçoit pas toujours `blur` : le nettoyage d'un effet sans dépendance
-  (`useEffect(() => { return () => écrire(); }, [])`) écrit ce qui reste. Il lit la dernière valeur dans une `ref` mise à jour
-  après chaque rendu, sans quoi il verrait celle du premier. C'est le `ngOnDestroy` d'Angular, avec la contrainte
+  (`useLayoutEffect(() => { return () => écrire(); }, [])`) écrit ce qui reste. Il lit la dernière valeur dans une `ref`
+  mise à jour après chaque rendu, sans quoi il verrait celle du premier. `useLayoutEffect` plutôt que `useEffect` :
+  voir plus bas « Un composant est nettoyé avant ses enfants ». C'est le `ngOnDestroy` d'Angular, avec la contrainte
   des fermetures en plus.
 - **Enfants reçus en `children`** (`app/AppShell.tsx`) : le conteneur de la coque s'abonne à la teinte de la page,
   mais la barre de titre, les panneaux et la page sont créés par `App` et lui arrivent en `children`. Quand la teinte
@@ -410,3 +411,33 @@ document.activeElement)`, exécuté pendant le premier rendu, quand la page n'a 
   (`MenuItem`) prennent le rôle `menuitem` quand elles sont dans une `MenuList`, sans que chaque appel le précise.
   La liste fournit un contexte (`<InMenuList.Provider value>`), l'entrée le lit (`useContext`). C'est l'injection
   d'un service fourni par un composant parent (`providers` d'un composant Angular, lu par `inject()` chez l'enfant).
+- **Un champ démonté ne reçoit pas de `blur`** (`features/database/Cell.tsx`, `RowHead.tsx`) : valider une saisie
+  dans `onBlur` suppose que le champ perde le focus avant de disparaître. Un raccourci qui change de page ou ferme
+  l'onglet, ou un clic dont le `mousedown` est annulé, le démontent alors qu'il a encore le focus : rien n'est écrit.
+  Le champ écrit donc aussi dans le nettoyage d'un effet (au démontage), et se déclare en attente (`usePendingEdit`)
+  pour être écrit avant de changer de page. Côté Angular, c'est `ngOnDestroy` en plus de `(blur)`.
+- **Au démontage, la ref d'un élément est déjà détachée dans le nettoyage d'un `useEffect`**
+  (`features/database/Cell.tsx`) : React nettoie d'abord les `useLayoutEffect` et détache les refs, puis, plus tard,
+  les `useEffect`. Un nettoyage qui lit `input.current` pour écrire ce qui reste dans le champ y trouve `null`, et
+  n'écrit rien, sans erreur. Deux parades : garder l'élément dans l'effet à son montage
+  (`const field = input.current; return () => écrire(field);`), ou nettoyer dans un `useLayoutEffect`, où la ref est
+  encore posée. Côté Angular, c'est lire un `@ViewChild` dans `ngOnDestroy` : la vue est encore là, pas ici.
+- **Un composant est nettoyé avant ses enfants** (`lib/hooks.ts`, `useDebouncedCallback`) : au démontage d'un
+  sous-arbre, le nettoyage du parent passe avant celui de l'enfant, dans chaque famille d'effets ; et tous les
+  `useLayoutEffect` du sous-arbre sont nettoyés avant le premier `useEffect`. Un enfant qui confie à son parent, en
+  quittant l'écran, ce qu'il tenait encore (le titre d'une ligne, une cellule) le fait donc dans un
+  `useLayoutEffect` : le parent, qui envoie ce qui attend dans un `useEffect`, n'est pas encore passé. Dans un
+  `useEffect`, l'enfant arriverait après, et réarmerait un minuteur sur un composant démonté. Par sécurité, l'appel
+  retardé s'exécute tout de suite une fois son composant démonté. Un code qui dépend de l'ordre des nettoyages
+  le dit donc en commentaire, et un test le tient (`lib/hooks.debounce.test.tsx`).
+- **Un brouillon ne s'efface que lorsque la source l'a rejoint** (`features/database/RowHead.tsx`) : le titre saisi
+  vit dans un état, et le champ montre `brouillon ?? valeur de la base`. Vider le brouillon dès l'écriture suppose
+  que la prop suivante porte déjà la nouvelle valeur ; ce n'est pas vrai d'un composant qui sort sous
+  `AnimatePresence`, rendu avec ses props d'avant : l'ancien titre reparaissait le temps de la sortie. Le brouillon
+  est donc marqué « terminé », et retiré pendant le rendu où la prop lui devient égale.
+- **La dernière valeur valable d'une prop se garde par un état ajusté pendant le rendu** (`app/PageView.tsx`) : la
+  page affichée est celle qui a été lue, alors que `currentId` désigne déjà la suivante. Ce qui va avec la page lue
+  (la ligne affichée, la révision de son article) ne se dérive donc pas de l'état courant : on le range avec elle
+  (`if (page && onPage && …) setShownRow(…)`), et React relance aussitôt le rendu. Une ref lue pendant le rendu
+  ferait la même chose, mais les règles de React l'interdisent. Côté Angular, c'est un champ mis à jour dans
+  `ngOnChanges` seulement quand l'entrée est valable.

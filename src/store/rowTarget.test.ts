@@ -52,10 +52,42 @@ describe('trois façons d’ouvrir une ligne (ADR 0021 §4)', () => {
     expect(tabs()).toEqual(['a', 'a/r']);
   });
 
-  it('le volet ouvert sur une autre base n’est pas touché', () => {
+  it('ouvrir une ligne ailleurs ferme le volet, quelle que soit sa base', () => {
+    // Volet d'une vue de la base `b`, intégrée à la page affichée.
     useUiStore.getState().setOpenRow({ pageId: 'b', rowId: 'x' });
     openRowInTab('a', 'r');
-    expect(drawer()).toEqual({ pageId: 'b', rowId: 'x' });
+    expect(drawer()).toBeNull();
+  });
+
+  it('quitter la page ferme le volet : il ne se rouvre pas au retour', () => {
+    openRowInDrawer('a', 'r');
+    // Rouvrir la page où l'on est déjà (son onglet, son entrée dans l'arbre) ne le ferme pas.
+    useWorkspace.getState().open('a');
+    expect(drawer()).toEqual({ pageId: 'a', rowId: 'r' });
+    // Une autre page (onglet ou arbre, cliquables volet ouvert) : le volet n'est plus noté ouvert,
+    // ni pour le retour sur la base, ni pour un document qui l'intègre.
+    useWorkspace.getState().open('b');
+    expect(drawer()).toBeNull();
+    useWorkspace.getState().open('a');
+    expect(drawer()).toBeNull();
+  });
+
+  it('écrit ce qui attendait avant de changer de page', async () => {
+    const { usePendingEdit } = await import('@/lib/hooks');
+    const { renderHook } = await import('./testHooks');
+    const commit = vi.fn();
+    const unmount = renderHook(() => usePendingEdit(commit));
+    // Même page, même ligne : rien à écrire.
+    useWorkspace.getState().open('a');
+    expect(commit).not.toHaveBeenCalled();
+    useWorkspace.getState().open('b');
+    expect(commit).toHaveBeenCalledTimes(1);
+    // De la base à l'une de ses lignes aussi.
+    useWorkspace.getState().open('b', 'r');
+    expect(commit).toHaveBeenCalledTimes(2);
+    unmount();
+    useWorkspace.getState().open('a');
+    expect(commit).toHaveBeenCalledTimes(2);
   });
 
   it('depuis la recherche ou l’agenda : en volet, sauf si la ligne a déjà son onglet', () => {

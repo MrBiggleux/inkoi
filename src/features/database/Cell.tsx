@@ -1,5 +1,5 @@
 import { Bell, Check, ExternalLink } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Favicon, LinkHover } from '@/components/LinkCard';
 import { useAnchor } from '@/components/Popover';
 import { isError } from '@/lib/formula';
@@ -15,6 +15,7 @@ import { RowIcon } from './RowIcon';
 import { useRelationVersion } from './relations';
 import { setCell } from './ops';
 import { useDatabase } from './context';
+import { usePendingEdit } from '@/lib/hooks';
 import { cellText, cellValue, formatDate } from './values';
 import { useT } from '@/i18n';
 import { useNow } from '@/lib/useNow';
@@ -53,6 +54,96 @@ export function DateBadge({
       {formatDate(value, property.withTime)}
       {property.reminder && property.reminder !== 'none' && <Bell size={11} />}
     </span>
+  );
+}
+
+/**
+ * Champ de saisie d'une cellule de texte ou de nombre. La valeur s'écrit en quittant le champ
+ * (clic ailleurs, Entrée) ; Échap l'abandonne.
+ *
+ * Elle s'écrit aussi quand le champ disparaît sans avoir perdu le focus : le navigateur n'envoie
+ * pas de `blur` à un champ que l'on démonte. Deux chemins :
+ * - avant de changer de page ou d'onglet, la saisie déclarée en attente (`usePendingEdit`) est
+ *   écrite par `flushPendingSaves` (onglet fermé ou changé au clavier, clic du milieu) ;
+ * - au démontage, pour tout le reste : ligne sortie de la fenêtre du tableau, accueil ou
+ *   bibliothèque, page rechargée, verrou du journal.
+ */
+function CellInput({
+  number,
+  value,
+  onCommit,
+  onEnd,
+}: {
+  number: boolean;
+  value: CellValue;
+  onCommit: (value: CellValue) => void;
+  /** Saisie terminée ; `byKey` : au clavier, le focus revient alors à la cellule. */
+  onEnd: (byKey: boolean) => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  // Valeur d'avant la saisie. `value`, elle, change si la saisie est écrite en cours de route.
+  const [original] = useState(value);
+  const initial =
+    number && typeof original === 'number'
+      ? String(original).replace('.', ',')
+      : String(original ?? '');
+  // Dernier texte écrit, et saisie abandonnée (Échap) : ni l'un ni l'autre ne se réécrit.
+  const state = useRef({ written: initial.trim(), cancelled: false });
+  // Saisie terminée au clavier (Entrée, Échap).
+  const byKey = useRef(false);
+  const write = (raw: string) => {
+    state.current.written = raw;
+    if (number) {
+      const n = Number(raw.replace(/\s/g, '').replace(',', '.'));
+      onCommit(raw === '' || Number.isNaN(n) ? null : n);
+    } else onCommit(raw || null);
+  };
+  /** Écrit la saisie si elle a changé depuis la dernière écriture. */
+  const commit = (field: HTMLInputElement | null) => {
+    const raw = field?.value.trim();
+    if (raw === undefined || state.current.cancelled || raw === state.current.written) return;
+    write(raw);
+  };
+  usePendingEdit(() => commit(input.current));
+  /*
+   * Astuce React : au démontage, React détache la ref du champ avant de nettoyer les `useEffect` :
+   * `input.current` y vaut déjà `null`, et rien ne s'écrivait. Le champ est donc gardé par
+   * l'effet, à son montage. Et le nettoyage est celui d'un `useLayoutEffect` : il passe avant
+   * ceux des `useEffect`, donc avant que la vue de la base n'envoie ce qui attendait
+   * (`useDebouncedCallback`), et la saisie part dans la même écriture.
+   */
+  const onUnmount = useRef(commit);
+  useLayoutEffect(() => {
+    onUnmount.current = commit;
+  });
+  useLayoutEffect(() => {
+    const field = input.current;
+    return () => onUnmount.current(field);
+  }, []);
+  return (
+    <input
+      ref={input}
+      className="cell-input"
+      autoFocus
+      inputMode={number ? 'decimal' : undefined}
+      defaultValue={initial}
+      onBlur={(e) => {
+        // Quitter le champ écrit la valeur, changée ou non (comme avant ce composant).
+        if (!state.current.cancelled) write(e.target.value.trim());
+        onEnd(byKey.current);
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter' && e.key !== 'Escape') return;
+        byKey.current = true;
+        if (e.key === 'Enter') return e.currentTarget.blur();
+        // Échap : la saisie est abandonnée, rien ne s'écrit, pas même au démontage.
+        state.current.cancelled = true;
+        // Déjà écrite en cours de route (synchronisation, autre ligne ouverte : la purge écrit
+        // ce qui est tapé) : la valeur d'avant la saisie revient.
+        if (state.current.written !== initial.trim()) onCommit(original);
+        onEnd(true);
+      }}
+    />
   );
 }
 
@@ -171,28 +262,13 @@ export function Cell({ row, property, variant = 'table', autoEdit = false }: Cel
       const text = cellText(db, row, property);
       if (editing && !readOnly) {
         return (
-          <input
-            className="cell-input"
-            autoFocus
-            inputMode={property.type === 'number' ? 'decimal' : undefined}
-            defaultValue={
-              property.type === 'number' && typeof value === 'number'
-                ? String(value).replace('.', ',')
-                : String(value ?? '')
-            }
-            onBlur={(e) => {
+          <CellInput
+            number={property.type === 'number'}
+            value={value}
+            onCommit={set}
+            onEnd={(byKey) => {
+              if (byKey) endedByKey.current = true;
               setEditing(false);
-              const raw = e.target.value.trim();
-              if (property.type === 'number') {
-                const n = Number(raw.replace(/\s/g, '').replace(',', '.'));
-                set(raw === '' || Number.isNaN(n) ? null : n);
-              } else set(raw || null);
-            }}
-            onKeyDown={(e) => {
-              if (e.key !== 'Enter' && e.key !== 'Escape') return;
-              endedByKey.current = true;
-              if (e.key === 'Enter') e.currentTarget.blur();
-              else setEditing(false);
             }}
           />
         );

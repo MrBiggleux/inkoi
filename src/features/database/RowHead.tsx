@@ -1,5 +1,5 @@
 import { ImagePlus, SmilePlus } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { IconTile, PageTitleField } from '@/components/PageHead';
 import { Popover, useAnchor } from '@/components/Popover';
 import { CoverPicker, PageCover } from '@/features/cover/PageCover';
@@ -7,6 +7,7 @@ import { IconPicker } from '@/features/icons/IconPicker';
 import { describeError, useT } from '@/i18n';
 import type { PageCover as Cover } from '@/lib/types';
 import { toast } from '@/store/toasts';
+import { usePendingEdit } from '@/lib/hooks';
 import { useDatabase } from './context';
 import { useImageUrl } from './files';
 import type { Row } from './model';
@@ -88,32 +89,67 @@ export function RowHead({
   const changeCover = useRowCoverChange(row.id);
 
   /*
-   * Titre : gardé ici pendant la frappe, écrit dans la base en quittant le champ. Chaque lettre
-   * écrite dans la base referait le calcul de ses lignes visibles (20 000 dans la base de
+   * Titre : gardé ici pendant la frappe (`draft`), écrit dans la base en quittant le champ. Chaque
+   * lettre écrite dans la base referait le calcul de ses lignes visibles (20 000 dans la base de
    * référence) et pourrait déplacer la ligne dans une vue triée.
    *
-   * Astuce React : les `ref` gardent la dernière valeur pour le nettoyage de l'effet, qui écrit
-   * un titre encore en attente quand la fiche se ferme ou passe à une autre ligne (Échap ne fait
-   * pas toujours perdre le focus au champ avant de le démonter).
+   * Sans saisie en cours (`draft` vaut `null`), le champ montre le titre de la base, et le suit :
+   * un en-tête qui n'a rien saisi n'écrit jamais. La même ligne peut avoir deux en-têtes un
+   * instant (le volet qui sort, la pleine page qui entre) : celui qui garde un ancien titre en
+   * mémoire le réécrirait par-dessus le nouveau.
+   *
+   * Le champ quitté (`done`), le brouillon reste jusqu'à ce que la base l'ait rejoint.
+   * Astuce React : pendant sa sortie animée, l'enfant d'`AnimatePresence` garde les props de son
+   * dernier affichage. Le volet qui se ferme reçoit donc la ligne d'avant la saisie : un brouillon
+   * vidé dès l'écriture ferait reparaître l'ancien titre le temps de la sortie.
+   *
+   * Le titre en attente s'écrit aussi avant de changer de page ou d'onglet (`usePendingEdit`), et
+   * au démontage : Échap, un raccourci ou un changement d'onglet ne font pas perdre le focus au
+   * champ avant de le démonter.
    */
   const saved = String(row.cells[titleId] ?? '');
-  const [title, setTitle] = useState(saved);
-  const pending = useRef({ title, saved });
-  useEffect(() => {
-    pending.current = { title, saved };
-  });
+  const [draft, setDraft] = useState<{ text: string; done: boolean } | null>(null);
+  // Astuce React : un état ajusté pendant le rendu relance aussitôt ce rendu, avant tout affichage.
+  if (draft?.done && draft.text.trim() === saved) setDraft(null);
+  const title = draft ? draft.text : saved;
   const rowId = row.id;
-  const writeTitle = useRef(() => {});
-  useEffect(() => {
-    writeTitle.current = () => {
-      const value = pending.current.title.trim();
-      if (value === pending.current.saved) return;
-      pending.current.saved = value;
-      change((d) => setCell(d, rowId, titleId, value || null));
-    };
-  }, [change, rowId, titleId]);
-  useEffect(() => {
-    return () => writeTitle.current();
+  // Dernier titre écrit par cet en-tête, tant que la base reçue ne l'a pas rejoint (`null` : la
+  // comparaison se fait avec elle). Deux appels de suite, ou un en-tête qui sort avec une ligne
+  // figée, n'écrivent pas deux fois le même titre.
+  const sent = useRef<string | null>(null);
+  // Astuce React : la ref garde les valeurs du dernier rendu pour ce qui s'exécute hors de lui
+  // (enregistrement en attente, démontage).
+  const latest = useRef({ draft, saved });
+  useLayoutEffect(() => {
+    // Le titre de la base a changé, ou plus rien n'est saisi : on repart d'elle.
+    if (latest.current.saved !== saved || !draft) sent.current = null;
+    latest.current = { draft, saved };
+  });
+  /** Écrit le titre saisi s'il a changé ; `done` : le champ est quitté, il suivra la base. */
+  const writeTitle = (done: boolean) => {
+    const { draft: typed, saved: known } = latest.current;
+    if (!typed) return;
+    if (done && !typed.done) {
+      const left = { text: typed.text, done: true };
+      latest.current = { draft: left, saved: known };
+      setDraft(left);
+    }
+    const value = typed.text.trim();
+    if (value === (sent.current ?? known)) return;
+    sent.current = value;
+    change((d) => setCell(d, rowId, titleId, value || null));
+  };
+  const write = useRef(writeTitle);
+  useLayoutEffect(() => {
+    write.current = writeTitle;
+  });
+  // Avant de changer de page : écrit, sans retirer au champ ce que l'on y tape encore.
+  usePendingEdit(() => writeTitle(false));
+  // Au démontage. Astuce React : nettoyage d'un `useLayoutEffect`, exécuté avant ceux des
+  // `useEffect`, donc avant que la vue de la base n'envoie ce qui attendait
+  // (`useDebouncedCallback`) : le titre part dans la même écriture, pas dans une seconde.
+  useLayoutEffect(() => {
+    return () => write.current(true);
   }, []);
 
   const head = useRef<HTMLElement>(null);
@@ -242,8 +278,8 @@ export function RowHead({
         value={title}
         placeholder={t('database.untitled')}
         autoFocus={!saved}
-        onChange={setTitle}
-        onBlur={() => writeTitle.current()}
+        onChange={(text) => setDraft({ text, done: false })}
+        onBlur={() => writeTitle(true)}
         // Entrée ou flèche bas : du titre au contenu de la ligne, s'il est déjà chargé.
         editorOf={(field) =>
           field.closest('.row-sheet')?.querySelector<HTMLElement>('.ProseMirror.row-content')

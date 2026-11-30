@@ -338,6 +338,23 @@ lectures du moteur sont comptées pendant l'opération. Aucun changement dans le
 - **Onglets des lignes tenus à jour** (`useRowTabs`) : sans onglet de ligne sur la base, rien n'est parcouru ; avec,
   une recherche par onglet dans les lignes à chaque changement de la base, hors du rendu.
 
+Corrections de la relecture (30 novembre 2026), même méthode, deux passages : une lecture attend désormais les
+écritures en cours de la même page (`backend/readAfterWrite.ts`), et changer de page écrit d'abord ce qui attendait.
+Sans écriture en cours, la lecture part tout de suite : ouverture de la base 380 à 396 ms, puis 88 à 115 ms ; onglet
+de la base 112 à 138 ms ; onglet d'une ligne 131 à 159 ms ; mêmes lectures comptées. Avec une écriture en cours de
+la page que l'on ouvre, la lecture attend sa fin (32 à 36 ms pour une cellule de la base de 20 000 lignes, dans le
+cœur) : c'est le prix d'un contenu à jour. Quitter l'onglet d'une ligne pour une autre page ne monte plus la vue de
+sa base le temps du chargement ; ce gain n'a pas été mesuré.
+
+Seconde série de corrections (30 novembre 2026), même méthode, deux passages alternés avec le build précédent : les
+écritures d'une même page partent désormais dans l'ordre (une écriture attend celles de sa page émises avant elle),
+et la saisie d'un champ démonté part pendant le démontage, dans l'écriture de la base. Sans écriture en cours, rien
+n'attend, et les temps ne bougent pas : ouverture de la base 380 à 401 ms, puis 68 à 127 ms (avant : 387 à 396, puis
+93 à 122) ; volet 43 à 85 ms (47 à 81) ; pleine page 54 à 75 ms (62 à 87) ; retour à la base 30 à 56 ms (29 à 57) ;
+ligne suivante 54 à 73 ms (61 à 73) ; onglet de la base 95 à 122 ms (92 à 132) ; onglet d'une ligne 131 à 155 ms
+(105 à 157) ; mêmes lectures comptées. Deux écritures de la même page émises coup sur coup ne se chevauchent plus :
+la seconde part quand la première a répondu.
+
 ### Kanban et arbre des pages virtualisés (audit, lot 5)
 
 Moteur de démonstration, Chromium sans écran (Playwright, fenêtre de 1 400 × 900), même machine, 21 novembre 2026.

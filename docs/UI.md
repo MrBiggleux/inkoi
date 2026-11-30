@@ -151,6 +151,14 @@ Relevés par la chasse aux défauts du 27 novembre 2026 ; à vérifier sur tout 
   (`restFocus`) : `holdFocus` le reprendrait pour la page. Quand son contenu change (ligne suivante), le focus reste
   sur le bouton pressé, ou passe à son voisin s'il s'éteint : un bouton éteint qui garde le focus ne reçoit plus les
   touches.
+- **Une saisie ne se perd pas en changeant de page.** Un champ qui ne s'écrit qu'en le quittant (titre d'une
+  ligne, cellule) se déclare par `usePendingEdit` (`lib/hooks.ts`) : changer d'onglet ou le fermer au clavier, ouvrir
+  une ligne par le clic du milieu, ne lui font pas perdre le focus avant de le démonter, et le navigateur n'envoie
+  pas de `blur` à un champ que l'on retire. Tout changement de page écrit d'abord ce qui attendait
+  (`useWorkspace.open`). Le champ écrit aussi quand il disparaît autrement : ligne sortie de l'écran en défilant,
+  accueil, bibliothèque, page rechargée. Échap abandonne la saisie : la valeur d'avant revient, même si elle avait
+  déjà été écrite en cours de route. Un champ que l'on quitte garde à l'écran ce qui vient d'y être tapé, jamais
+  l'ancienne valeur le temps d'une animation.
 - **Un menu se parcourt au clavier.** Ouvert dans un `Popover`, ses entrées vont dans une `MenuList`
   (`components/ui.tsx`) : la première prend le focus, les flèches passent de l'une à l'autre, Tab et Échap
   referment et rendent le focus au bouton. Sans elle, le popover, rendu au bout du document, est hors d'atteinte.

@@ -76,6 +76,30 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
   (`src/i18n`), dans la langue choisie : un texte par code dans `locales/*/errors.ts`, exigé par le type. Le
   moteur du navigateur lève les mêmes codes (`BackendError`), et `unavailableInBrowser` pour ce qui demande le
   cœur Rust. `backend/errors.ts` reste sans dépendance : les moteurs l'importent (`check-bundle.mjs`).
+- **Une page se lit après ses écritures, qui partent dans l'ordre** (`backend/readAfterWrite.ts`, appliquée par
+  `backend/index.ts` au moteur choisi) : le cœur écrit par une connexion et lit par une autre, donc une lecture
+  émise juste après une écriture peut passer devant elle et rendre le contenu d'avant, que l'interface afficherait
+  puis enregistrerait par-dessus à la modification suivante. Sur le contrat, `getPage`, `getRowContent` et
+  `getRowContents` attendent les écritures en cours de la même page (`updatePage`, `updatePageFields`, `saveDoc`,
+  `mergeDocUpdate`, `setRowContent`, `lightenPage`, `movePage`, `movePageToSpace`, et `movePages` pour chaque page
+  déplacée) ; la lecture d'une autre page n'attend rien. Une écriture attend de même celles de sa page émises avant elle : chaque commande est une tâche
+  à part dans le cœur, qui prend l'écrivain quand elle l'atteint, et un contenu entier arrivé après un plus récent le
+  remplacerait. Sans écriture en cours, une commande part tout de suite. Aucune attente n'est bornée : une écriture
+  lente (grosse base, écrivain pris par une synchronisation) est le cas à couvrir, et une écriture qui ne finirait
+  jamais ne retient que sa page (ses lectures, ses écritures suivantes) : elle ne s'ouvre plus, rien n'est écrasé.
+  Ce qui n'est pas encore émis part avant de changer de page : `useWorkspace.open` appelle `flushPendingSaves` (`lib/hooks.ts`), qui écrit d'abord les
+  saisies en cours déclarées par `usePendingEdit` (titre d'une ligne, cellule d'une base : elles ne s'écrivent sinon
+  qu'en quittant leur champ), puis les enregistrements retardés (`useDebouncedCallback`). Ce qui démonte la page sans
+  passer par `open` (accueil, bibliothèque, verrou du journal, page rechargée) écrit pendant le démontage : un
+  enregistrement retardé part quand son composant quitte l'écran, et un appel fait après coup s'exécute sans délai
+  au lieu d'armer un minuteur que plus personne ne viderait. Le cas d'origine : une base modifiée dans la vue
+  intégrée à un document, puis ouverte. Un test qui simule le moteur le fait **sous** cette règle
+  (`vi.mock('@/lib/backend/demo')`), pas à sa place. Avec le gel d'une page (« Alléger les pages », plus bas) :
+  la conversion (`lightenPage`) attend les écritures en cours de sa page, y compris celle d'une fiche déjà
+  refermée que plus personne ne suit, et la page ne se lit pas pendant sa conversion. Un enregistrement retenu
+  par le gel (`holdSave`) n'est pas encore émis : la règle ne le connaît pas, la conversion ne l'attend donc pas
+  (pas d'attente mutuelle), et c'est le gel que l'éditeur attend (`freezeEnd`) avant de lire. `open` pendant un
+  gel déclenche les enregistrements différés, qui sont retenus comme les autres et repartent à la fin du gel.
 - **Langues** (F3) : moteur de la suite dans `src/bestiaire/i18n` (`createI18n`, clés typées `Paths<typeof fr>`,
   pluriels `Intl.PluralRules`, `few` en serbe), textes d'Inkoi dans `src/i18n/locales/{fr,en,sr}/` (un
   fichier par zone, le français est la référence typée). Composants : `useT()` et `useLocale()` ; stores et
@@ -490,13 +514,30 @@ data)`, une ligne JSON par ligne de la base. `pages.content` garde propriétés 
       `useWorkspace` porte `currentRowId` à côté de `currentId` ; `open(id, rowId?)` affiche la ligne seule, et
       `open(id)` la base : c'est ainsi que le fil d'Ariane ramène à la base. `store/rowTarget.ts` nomme les trois
       ouvertures (`openRowInDrawer`, `openRowAsPage`, `openRowInTab`) et celle d'un résultat de recherche ou de
-      l'agenda (`openRow` : en volet, ou dans son onglet si la ligne en a déjà un). Chacune écrit d'abord ce qui
-      attendait (`flushPendingSaves`) : la fiche quittée reste montée le temps de sa sortie, et la lecture du
-      contenu par la suivante attend l'écriture en cours de la même ligne (`RowContentEditor`, table `writing`).
+      l'agenda (`openRow` : en volet, ou dans son onglet si la ligne en a déjà un). `open` écrit d'abord ce qui
+      attendait, et la vue suivante lit la base et le contenu de la ligne après ces écritures (« Une page se lit
+      après ses écritures », plus haut) : la fiche quittée reste montée le temps de sa sortie. `open` ferme aussi
+      le volet (`ui.openRow`) dès que l'adresse change : il ne se rouvre pas au retour sur la base, ni dans un
+      document qui l'intègre.
+    - **Saisies d'une ligne** : le titre se garde en brouillon dans `RowHead` et s'écrit en quittant le champ ;
+      sans saisie en cours, le champ suit le titre de la base et l'en-tête n'écrit jamais (la même ligne a deux
+      en-têtes un instant, quand le volet sort et que la pleine page entre). Le brouillon ne s'efface que lorsque
+      la base l'a rejoint : le volet qui sort garde la ligne d'avant la saisie, et montrerait sinon l'ancien titre
+      le temps de sa sortie. Une cellule de texte (`CellInput`, `Cell.tsx`) s'écrit aussi quand son champ est
+      démonté sans avoir perdu le focus (ligne sortie de la fenêtre du tableau, accueil, page rechargée) ; Échap
+      rend la valeur d'avant la saisie, même si une purge l'avait déjà écrite. Les deux se déclarent par
+      `usePendingEdit` : un onglet changé ou fermé au clavier, un clic du milieu, ne perdent rien. Les deux
+      écrivent au démontage dans le nettoyage d'un `useLayoutEffect`, avant que la vue de la base n'envoie ce
+      qui attendait : la saisie part dans la même écriture.
     - **Pleine page** (`RowPage.tsx`) : `PageView` charge la base comme pour sa propre vue et passe `rowId` à
       `DatabaseView`, qui rend la ligne à la place de ses vues. De la base à l'une de ses lignes, la page, sa
       révision et l'article restent les mêmes : rien n'est relu, l'état de la base (modifications en attente
-      comprises) est gardé. La mise en page est celle d'une page : le bandeau (`RowCover`) sur toute la largeur de
+      comprises) est gardé. La ligne affichée et la révision de l'article vont avec la page **chargée**, pas avec
+      la page demandée : tant que la suivante se charge, l'ancienne reste telle quelle à l'écran (ni la vue de la
+      base à la place de la ligne, ni la base remontée avec le contenu lu à son ouverture). La vue d'une base
+      intégrée à un document (`editor/databaseView.tsx`) suit la même règle : sa clé porte la révision lue avec
+      la base, pas la révision courante, sans quoi elle repartait de l'ancien contenu quand la base changeait
+      ailleurs, et l'enregistrait par-dessus. La mise en page est celle d'une page : le bandeau (`RowCover`) sur toute la largeur de
       la surface, puis `.page.page-row`, la colonne du texte, avec `RowHead` (fil d'Ariane `PageBreadcrumb` jusqu'à
       la base, pastille « Fiche », menu), les propriétés et le contenu (`RowBody`, partagé avec le volet). À droite
       du fil d'Ariane, la place de la ligne dans la vue active et ses voisines. La coque garde la teinte de la base
@@ -522,7 +563,10 @@ data)`, une ligne JSON par ligne de la base. `pages.content` garde propriétés 
       `activateEditor`, en volet comme en pleine page. Les éditeurs ouverts forment une pile : une fiche ouverte
       par-dessus un document (vue d'une base dans la page) passe devant lui et le lui rend en se fermant. Insérer,
       Format, le sommaire et les compteurs suivent l'éditeur actif ; les composants qui lisent son état prennent
-      `editorKey(editor)` pour clé. Devant une ligne en pleine page, la section des rétroliens n'est pas montrée
+      `editorKey(editor)` pour clé. La barre de mise en forme du document (option), posée sur la coque hors du
+      voile, est éteinte (`inert`) tant qu'une fiche a la main ; « Rechercher dans la page » n'est proposée que
+      devant un éditeur qui a une barre où l'afficher (`declareFindBar`, `editor/findUi.ts`), pas devant le contenu
+      d'une ligne. Devant une ligne en pleine page, la section des rétroliens n'est pas montrée
       (ceux d'une ligne arrivent avec le lot R1.3) ; étiquettes, apparence et versions restent celles de la base.
     - **Défilement** (`app/pageViewMemory.ts`) : noté par clé d'onglet. De la base à l'une de ses lignes, la page
       ne se recharge pas : un effet note la place de la base et fait commencer la ligne en haut ; le fil d'Ariane

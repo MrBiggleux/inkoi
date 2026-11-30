@@ -110,6 +110,10 @@ describe('ligne en pleine page', () => {
     ]);
     expect(host.querySelector('.kind-pill')?.textContent).toBe('Fiche');
     expect(host.querySelector('.row-position')?.textContent).toBe('2 / 3');
+    // Les voisines : la commande de ligne de liste du système, pas une taille propre à l'écran.
+    expect(
+      [...host.querySelectorAll('.row-crumbs [data-row-nav]')].map((b) => b.className),
+    ).toEqual(['icon-btn small', 'icon-btn small']);
     expect(title()).toBe('Potager');
     expect(host.querySelector('.page.page-row .page-header')).toBeTruthy();
     // L'onglet porte la ligne, son titre et son icône.

@@ -171,7 +171,10 @@ export const useTabs = create<TabsState>((set, get) => {
       const tabs = get().tabs;
       const next = syncRows(tabs, pageId, label);
       if (next === tabs) return;
-      for (const tab of tabs) if (!next.includes(tab)) pageViewStates.delete(tabKey(tab));
+      // Par clé, pas par objet : un onglet seulement renommé est un nouvel objet, et garde sa
+      // place ; seul celui d'une ligne disparue la perd.
+      const kept = new Set(next.map(tabKey));
+      for (const tab of tabs) if (!kept.has(tabKey(tab))) pageViewStates.delete(tabKey(tab));
       set({ tabs: next });
     },
   };

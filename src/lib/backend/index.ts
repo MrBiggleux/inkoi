@@ -30,6 +30,7 @@ import type { RowPreview } from '../rowContent';
 import type { SearchHit } from '../searchText';
 import type { BackgroundSettings, ReminderNotice, ReminderTexts, TaskItem } from '../tasks';
 import type { InstallOutcome, UpdateInfo } from '../updates';
+import { readAfterWrite } from './readAfterWrite';
 import type {
   BookOutline,
   WritingStats,
@@ -649,6 +650,9 @@ export interface Backend {
  * modules s'attendent l'un l'autre et l'application reste blanche au démarrage (vérifié par
  * `scripts/check-bundle.mjs` à chaque build).
  */
-export const backend: Backend = isTauri
+const engine: Backend = isTauri
   ? (await import('./tauri')).tauriBackend
   : (await import('./demo')).demoBackend;
+
+/** Le moteur, sous la règle « une page se lit après ses écritures » (`readAfterWrite.ts`). */
+export const backend: Backend = readAfterWrite(engine);

@@ -1468,10 +1468,19 @@ tr:hover .cell-placeholder,
   color: var(--text);
   font: inherit;
   font-size: 0.8125rem;
-  text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;
   transition: border-color 0.15s ease;
+}
+/*
+ * Nom de la ligne liée : une pastille plus étroite que lui le coupe par des points de suspension.
+ * `text-overflow` ne vaut que pour un bloc de texte, pas pour la pastille (une rangée flexible),
+ * qui coupait le nom net.
+ */
+.relation-chip-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .relation-chip:hover {
   border-color: var(--accent);
@@ -1582,16 +1591,13 @@ tr:hover .cell-placeholder,
   flex: none;
   margin-right: 4px;
 }
-/* À la hauteur des maillons (commande de barre dense), pour que le titre d'une ligne soit à la
-   même hauteur que celui d'une page qui a un fil d'Ariane. */
-.row-crumbs .icon-btn {
-  width: var(--control-h-sm);
-  height: var(--control-h-sm);
-}
+/* Les voisines sont des `.icon-btn.small` (base.css), plus basses que les maillons : le titre
+   d'une ligne reste à la hauteur de celui d'une page qui a un fil d'Ariane. Au doigt, 44 px,
+   comme le menu de l'en-tête d'une page. */
 @media (pointer: coarse) {
   .row-crumbs .icon-btn {
-    width: 44px;
-    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
   }
   /* Volet au doigt : des commandes de 44 px, serrées pour tenir sur un téléphone. */
   .row-drawer .drawer-head {

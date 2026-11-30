@@ -49,8 +49,11 @@ const RowContentEditor = lazy(() =>
 export function RowNav({
   row,
   directionRef,
+  small = false,
 }: {
   row: Row;
+  /** Commande de ligne de liste (`.icon-btn.small`) : dans la rangée du fil d'Ariane. */
+  small?: boolean;
   /** Ref de `useRowFocus` : le sens du passage y est noté, pour y remettre le focus. */
   directionRef: RefObject<Direction | null>;
 }) {
@@ -65,7 +68,7 @@ export function RowNav({
   return (
     <>
       <button
-        className="icon-btn"
+        className={small ? 'icon-btn small' : 'icon-btn'}
         data-row-nav="previous"
         title={t('database.row.previous')}
         aria-label={t('database.row.previous')}
@@ -75,7 +78,7 @@ export function RowNav({
         <ChevronUp size={16} />
       </button>
       <button
-        className="icon-btn"
+        className={small ? 'icon-btn small' : 'icon-btn'}
         data-row-nav="next"
         title={t('database.row.next')}
         aria-label={t('database.row.next')}
