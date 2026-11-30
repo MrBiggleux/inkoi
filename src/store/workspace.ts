@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react';
+import { useRef } from 'react';
 import { getFullPage } from '@/features/export/fullPage';
 import { create } from 'zustand';
 import { flushPendingSaves, useDebouncedCallback } from '@/lib/hooks';
@@ -353,36 +353,29 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
  * Sauvegarde différée du contenu d'une page ouverte, protégée contre l'écrasement d'une
  * version plus récente (arrivée d'un autre appareil pendant la saisie).
  */
-export function usePageSaver<T>(page: Page, delay: number, after?: (content: T) => void) {
+export function usePageSaver<T>(
+  page: Page,
+  delay: number,
+  after?: (content: T) => void,
+  /**
+   * Retenue des enregistrements (base dont une ligne est réécrite par le cœur, `rowSync.ts`) :
+   * `wait` rend une promesse tant qu'il faut attendre ; l'enregistrement part ensuite avec
+   * `latest()`, l'état le plus récent, pas celui du moment où il a été demandé.
+   */
+  hold?: { wait: () => Promise<void> | null; latest: () => T },
+) {
   const update = useWorkspace((s) => s.update);
   // Révision au montage : l'éditeur est recréé quand elle change.
   const revision = useRef(useWorkspace.getState().revisions[page.id] ?? 0);
-  return useDebouncedCallback((content: T) => {
+  const send = (content: T) => {
     void update(page.id, { content }, { revision: revision.current, page });
     after?.(content);
+  };
+  return useDebouncedCallback((content: T) => {
+    const wait = hold?.wait();
+    if (wait && hold) void wait.then(() => send(hold.latest()));
+    else send(content);
   }, delay);
-}
-
-/**
- * Écriture immédiate et attendue du contenu d'une page, avec la garde de `usePageSaver` (révision
- * au montage). Pour un geste dont la suite dépend de l'écriture (déplacer une image entre le
- * contenu d'une ligne et sa couverture) : elle rejette si le moteur refuse, et aussi si la page a
- * été remplacée entre-temps (le contenu part alors dans une copie, comme une saisie périmée).
- */
-export function usePageWrite<T>(page: Page) {
-  // Même révision que `usePageSaver`, lue au même montage.
-  const revision = useRef(useWorkspace.getState().revisions[page.id] ?? 0);
-  return useCallback(
-    async (content: T) => {
-      const saved = await useWorkspace
-        .getState()
-        .update(page.id, { content }, { revision: revision.current, page });
-      // Page remplacée entre-temps : l'écriture est allée dans une copie (`keepStaleEdit`, qui
-      // le dit), la page elle-même n'a pas changé.
-      if (saved.id !== page.id) throw new Error(t('notices.staleEdit.notWritten'));
-    },
-    [page],
-  );
 }
 
 /** Saisie faite sur une version remplacée entre-temps : gardée dans une copie, rien n'est perdu. */

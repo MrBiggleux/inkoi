@@ -8,17 +8,6 @@ export interface DatabaseContextValue {
   /** Lignes visibles de la vue active (filtres, recherche, tris appliqués). */
   rows: Row[];
   change: (update: (db: DatabaseContent) => DatabaseContent) => void;
-  /**
-   * Comme `change`, mais écrit tout de suite et attend le moteur : la promesse rejette si
-   * l'écriture échoue. `row` : contenu riche d'une ligne écrit dans la même écriture, donc dans
-   * la même transaction du cœur que les lignes (déplacer une image entre le contenu d'une ligne
-   * et sa couverture, `useRowImageMove.ts`). En cas d'échec, la vue garde ce qu'elle affiche :
-   * à l'appelant de le défaire.
-   */
-  commit: (
-    update: (db: DatabaseContent) => DatabaseContent,
-    row?: { rowId: string; content: unknown },
-  ) => Promise<void>;
   /** Contenu riche à enregistrer pour une ligne (copie d'une ligne, #163). */
   stageContent: (rowId: string, content: unknown) => void;
   /** Aperçu d'une carte après l'enregistrement de son contenu (affichage seulement). */

@@ -504,16 +504,33 @@ data)`, une ligne JSON par ligne de la base. `pages.content` garde propriétés 
     - **Images** (`rowImages.ts`) : une image choisie pour la couverture ou l'icône est enregistrée en pièce jointe
       (ADR 0020), jamais en `data:` dans la ligne, relue en entier à chaque ouverture de la base. Une `data:` déjà
       là (recettes d'exemple, anciens imports) reste lue.
-    - **Image du contenu ↔ couverture** (`rowImageMove.ts`, `useRowImageMove.ts`, demande du 30 novembre 2026) :
-      « Mettre en couverture » sur une image du contenu d'une fiche (bouton de l'image, présent seulement quand
-      l'éditeur a l'extension `ImageCover`, que lui donne la fiche), « Déplacer dans le contenu » sur la couverture.
-      Seule la référence bouge (pièce jointe ou `https:` ; jamais une `data:`), aucun fichier n'est créé ni retiré.
-      La ligne et son contenu partent dans **une seule écriture** de la base (`commit` du contexte de la vue,
-      `pages_update`) : le cœur range la ligne et son contenu dans la même transaction (`store_rows`, test
-      `moving_an_image_between_content_and_cover_is_one_transaction`), l'image est donc toujours à un endroit au
-      moins. L'éditeur ne suit qu'après l'écriture ; le geste n'entre pas dans son historique, et le message du geste
-      porte « Annuler ». Une couverture image déjà en place prend la place de l'image dans le contenu ; légende,
-      texte de remplacement, largeur et proportions suivent la couverture dans `coverLook.image`.
+    - **Image du contenu ↔ couverture** (`rowImageMove.ts`, `useRowImageMove.ts`, `row_image.rs`, demande du
+      30 novembre 2026) : « Mettre en couverture » sur une image du contenu d'une fiche (bouton de l'image, présent
+      seulement quand l'éditeur a l'extension `ImageCover`, que lui donne la fiche ; au clavier, Tab sur l'image
+      sélectionnée), « Déplacer dans le contenu » sur la couverture. Seule la référence bouge, aucun fichier n'est
+      créé ni retiré.
+      - **Le cœur fait le déplacement** (`rows_image_move`, `SqliteStore::move_row_image`) : il lit la ligne et son
+        contenu, les change et les écrit dans une transaction. Il refuse sans rien écrire si la couverture (image et
+        allure) n'est plus celle que l'interface a vue (`rowImageChanged`), si une référence d'image présente avant ne
+        l'est plus après (`rowImageLost`) et si le contenu écrit n'a pas la forme d'un document. Une image remise
+        dans le contenu ne va que dans un bloc du schéma qui l'accepte (`IMAGE_PARENTS` : document, citation,
+        encadré, colonne, cellule, contenu d'un bloc repliable, élément de liste après son paragraphe), sinon en
+        tête. Le geste est décrit par son résultat (image qui sort, image qui entre, couverture) et
+        il est idempotent : le rejouer ne double rien. Le moteur de démonstration en a une copie
+        (`demoRowImage.ts`), tenue d'accord par une suite de cas partagée (`row_image_cases.json`), qui porte aussi
+        la liste des blocs admis (comparée au schéma de l'éditeur) et les identifiants de pièces jointes reconnus.
+      - **Rien ne repasse par-dessus** : pendant le geste, les fiches de la base sont gelées (`freezePage`) et les
+        vues de la base retiennent leurs enregistrements (`rowSync.ts`). Ce qu'une fiche de la ligne enregistrait
+        pendant ce temps n'est pas écrit tel quel : le cœur y applique le geste et l'écrit en une fois
+        (`rewritten(row, rewrite)` de `editorFreeze.ts`, champ `over`). Puis les vues reprennent de la ligne écrite
+        ce que le geste a changé (`rowWritten`, `withGesture` : couverture, date, aperçu ; une modification de la
+        même ligne faite pendant le geste reste), et les fiches relisent leur contenu hors historique. L'écriture
+        du cœur n'a pas de délai : son issue est toujours attendue (un message le dit passé `rewriteTimeout`), car
+        abandonnée en route elle aboutirait sans que fiches et vues la suivent.
+      - Une couverture image déjà en place prend la place de l'image dans le contenu (une `data:` ou une adresse
+        `http:` aussi, telle quelle) ; légende, texte de remplacement, largeur et proportions suivent la couverture
+        dans `coverLook.image`. « Annuler », dans le message du geste, refait l'inverse à partir de ce qui est
+        enregistré au moment d'annuler.
     - **Fiche** (`RowHead.tsx`) : de haut en bas, couverture, icône, titre, propriétés, contenu, avec les composants
       de l'en-tête d'une page : `PageCover` (qui reçoit l'adresse résolue de la pièce jointe et le rangement de
       l'image ; pas d'option « titre sur la couverture »), `IconTile` et `PageTitleField`

@@ -31,6 +31,7 @@ pub mod obsidian;
 pub mod offline;
 pub mod onenote;
 pub mod pool;
+pub mod row_image;
 #[cfg(test)]
 mod schema_tests;
 pub mod search;

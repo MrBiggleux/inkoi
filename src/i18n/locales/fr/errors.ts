@@ -16,6 +16,8 @@ export const errors = {
     'Page créée ou modifiée par une version plus récente d’Inkoi : mettez Inkoi à jour pour la modifier',
   unknownKind: 'Type de page inconnu de cette version d’Inkoi',
   invalidContent: 'Contenu refusé : il ne correspond pas au type de la page',
+  rowImageChanged: 'La couverture ou l’image a changé entre-temps : rien n’a été déplacé',
+  rowImageLost: 'Ce déplacement aurait fait disparaître une image : rien n’a été modifié',
   journalLocked: 'Le journal est verrouillé : déverrouillez-le pour lire ou modifier cette entrée',
   journalWrongPassphrase: 'Phrase secrète du journal incorrecte',
   journalWrongRecovery: 'Clé de secours incorrecte : vérifiez les 24 mots et leur ordre',

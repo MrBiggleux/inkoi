@@ -200,6 +200,10 @@
     transform: none;
   }
 }
+/* Éditeur en lecture seule (gel, version plus récente) : pas d'action sur l'image. */
+.ProseMirror[contenteditable='false'] .image-actions {
+  display: none;
+}
 /* Au doigt : 44 px de haut, comme toute commande (docs/UI.md §2). */
 @media (pointer: coarse) {
   .image-actions button {

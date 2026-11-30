@@ -26,6 +26,7 @@ use serde_json::{json, Map, Value};
 use crate::content;
 use crate::error::{CoreError, Result};
 use crate::model::{Page, PageKind};
+use crate::row_image;
 use crate::store::SqliteStore;
 
 /// Étiquette de la sauvegarde qui précède le rangement des lignes à l'ouverture
@@ -388,23 +389,7 @@ impl SqliteStore {
         }
         let preview = content.as_ref().and_then(preview);
         self.transaction(|s| {
-            // Ligne rangée dans `db_rows` : écriture ciblée, sans relire ni réécrire les autres,
-            // trouvée par l'index de leurs identifiants. Il dit aussi si la base a des lignes
-            // inhabituelles dont les liens ne sont pas dans `row_links` : une autre ligne au même
-            // identifiant (seule la première est écrite), ou une ligne sans identifiant qui a un
-            // contenu (ses liens sont au nom de la base).
-            let (found, unusual) = {
-                let mut stmt = s.conn.prepare_cached(ROWS_WITH_ID_SQL)?;
-                let same: Vec<(i64, String)> = stmt
-                    .query_map(params![page_id, row_id], |r| Ok((r.get(0)?, r.get(1)?)))?
-                    .collect::<std::result::Result<_, _>>()?;
-                let without_id: bool = s
-                    .conn
-                    .prepare_cached(ROW_WITHOUT_ID_SQL)?
-                    .query_row([page_id], |r| r.get(0))?;
-                let unusual = same.len() > 1 || without_id;
-                (same.into_iter().next(), unusual)
-            };
+            let (found, unusual) = s.stored_row(page_id, row_id)?;
             let Some((position, data)) = found else {
                 return s.set_inline_row_content(page_id, row_id, content);
             };
@@ -412,42 +397,130 @@ impl SqliteStore {
                 "UPDATE db_rows SET content = ?3 WHERE page_id = ?1 AND position = ?2",
                 params![page_id, position, content.as_ref().map(Value::to_string)],
             )?;
-            // La base a changé (synchronisation, récents) ; une image en pièce jointe dans cette
-            // fiche la fait passer au schéma 2 (ADR 0020 §7), les autres fiches n'étant pas relues.
-            s.conn.execute(
-                "UPDATE pages SET updated_at = ?2, content_schema = ?3 WHERE id = ?1",
-                params![
-                    page_id,
-                    chrono::Utc::now().to_rfc3339(),
-                    content::schema_after(&kind, schema, content.as_ref()),
-                ],
-            )?;
-            // Recherche : le bloc de cette ligne ; liens : ceux des contenus des fiches.
-            let properties: Value = s
-                .conn
-                .query_row(
-                    "SELECT json_extract(content, '$.properties') FROM pages WHERE id = ?1",
-                    [page_id],
-                    |r| r.get::<_, Option<String>>(0),
-                )?
-                .and_then(|p| serde_json::from_str(&p).ok())
-                .unwrap_or(Value::Null);
-            let mut row: Value = serde_json::from_str(&data).unwrap_or(Value::Null);
-            if let (Some(content), Some(object)) = (&content, row.as_object_mut()) {
-                object.insert("content".into(), content.clone());
-            }
-            s.index_search_row(page_id, properties.as_array().map_or(&[], Vec::as_slice), &row)?;
-            if unusual {
-                // Lignes inhabituelles : toute la base est relue, comme avant le lot R1.3.
-                s.reindex_links(page_id)?;
-                s.reindex_tasks(page_id)?;
-            } else {
-                // Les liens et les tâches de cette ligne seulement (ADR 0021 §5) : ceux des autres
-                // lignes sont déjà dans les index, leur contenu n'est pas relu.
-                s.index_row_links(page_id, row_id, content.as_ref())?;
-                s.index_row_tasks(page_id, row_id, content.as_ref())?;
-            }
+            s.row_written(page_id, row_id, (&kind, schema), &data, content.as_ref(), unusual)?;
             Ok(preview)
+        })
+    }
+
+    /// Ligne rangée dans `db_rows`, par son identifiant : sa position et son JSON (la première,
+    /// s'il y en a deux), et si la base a des lignes inhabituelles. Trouvée par l'index des
+    /// identifiants, sans relire les autres. Lignes inhabituelles : celles dont les liens ne sont
+    /// pas dans `row_links`, une autre ligne au même identifiant (seule la première est écrite) ou
+    /// une ligne sans identifiant qui a un contenu (ses liens sont au nom de la base).
+    fn stored_row(&self, page_id: &str, row_id: &str) -> Result<(Option<(i64, String)>, bool)> {
+        let mut stmt = self.conn.prepare_cached(ROWS_WITH_ID_SQL)?;
+        let same: Vec<(i64, String)> = stmt
+            .query_map(params![page_id, row_id], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<std::result::Result<_, _>>()?;
+        let without_id: bool = self
+            .conn
+            .prepare_cached(ROW_WITHOUT_ID_SQL)?
+            .query_row([page_id], |r| r.get(0))?;
+        let unusual = same.len() > 1 || without_id;
+        Ok((same.into_iter().next(), unusual))
+    }
+
+    /// Après l'écriture ciblée d'une ligne ou de son contenu, dans la même transaction : la date
+    /// et le schéma de la base, puis la recherche, les liens et les tâches de cette ligne.
+    fn row_written(
+        &self,
+        page_id: &str,
+        row_id: &str,
+        (kind, schema): (&PageKind, u16),
+        data: &str,
+        content: Option<&Value>,
+        unusual: bool,
+    ) -> Result<()> {
+        // La base a changé (synchronisation, récents) ; une image en pièce jointe dans cette
+        // fiche la fait passer au schéma 2 (ADR 0020 §7), les autres fiches n'étant pas relues.
+        self.conn.execute(
+            "UPDATE pages SET updated_at = ?2, content_schema = ?3 WHERE id = ?1",
+            params![
+                page_id,
+                chrono::Utc::now().to_rfc3339(),
+                content::schema_after(kind, schema, content),
+            ],
+        )?;
+        // Recherche : le bloc de cette ligne ; liens : ceux des contenus des fiches.
+        let properties: Value = self
+            .conn
+            .query_row(
+                "SELECT json_extract(content, '$.properties') FROM pages WHERE id = ?1",
+                [page_id],
+                |r| r.get::<_, Option<String>>(0),
+            )?
+            .and_then(|p| serde_json::from_str(&p).ok())
+            .unwrap_or(Value::Null);
+        let mut row: Value = serde_json::from_str(data).unwrap_or(Value::Null);
+        if let (Some(content), Some(object)) = (content, row.as_object_mut()) {
+            object.insert("content".into(), content.clone());
+        }
+        self.index_search_row(page_id, properties.as_array().map_or(&[], Vec::as_slice), &row)?;
+        if unusual {
+            // Lignes inhabituelles : toute la base est relue, comme avant le lot R1.3.
+            self.reindex_links(page_id)?;
+            self.reindex_tasks(page_id)?;
+        } else {
+            // Les liens et les tâches de cette ligne seulement (ADR 0021 §5) : ceux des autres
+            // lignes sont déjà dans les index, leur contenu n'est pas relu.
+            self.index_row_links(page_id, row_id, content)?;
+            self.index_row_tasks(page_id, row_id, content)?;
+        }
+        Ok(())
+    }
+
+    /// Déplace une image entre le contenu d'une ligne et sa couverture ([`row_image`]) : la ligne
+    /// et son contenu sont lus, changés et écrits dans **une** transaction. Refusé, sans rien
+    /// écrire, si la couverture n'est plus celle attendue, si l'image à retirer n'est plus là, ou
+    /// si une image disparaissait ; une ligne gardée dans le JSON de sa base (lignes
+    /// inhabituelles) n'est pas prise en charge.
+    pub fn move_row_image(
+        &self,
+        page_id: &str,
+        row_id: &str,
+        mv: &row_image::RowImageMove,
+    ) -> Result<row_image::RowImageMoved> {
+        let (kind, schema) = self.kind_and_schema(page_id)?;
+        if kind != PageKind::Database || !content::is_writable(&kind, schema) {
+            return Err(CoreError::ReadOnlyContent(page_id.to_owned()));
+        }
+        let subject = format!("{page_id}/{row_id}");
+        // Le geste est vérifié avant la version automatique : un refus ne laisse rien derrière lui.
+        let check = |s: &SqliteStore| -> Result<(i64, Value, Option<Value>, bool)> {
+            let (found, unusual) = s.stored_row(page_id, row_id)?;
+            let (position, data) = found.ok_or_else(|| CoreError::PageNotFound(subject.clone()))?;
+            let stored: Option<String> = s.conn.query_row(
+                "SELECT content FROM db_rows WHERE page_id = ?1 AND position = ?2",
+                params![page_id, position],
+                |r| r.get(0),
+            )?;
+            let mut row: Value = serde_json::from_str(&data)?;
+            // Le contenu donné par l'interface (`over`), s'il y en a un, remplace celui-ci dans `apply`.
+            let mut content: Option<Value> = stored.map(|c| serde_json::from_str(&c)).transpose()?;
+            // `apply` vérifie aussi la forme du contenu écrit.
+            row_image::apply(&mut row, &mut content, mv, &subject)?;
+            Ok((position, row, content, unusual))
+        };
+        check(self)?;
+        // Version automatique d'avant (V1.2) : au plus une toutes les 10 minutes par base.
+        self.auto_version(page_id)?;
+        self.transaction(|s| {
+            let (position, mut row, content, unusual) = check(s)?;
+            if let Some(object) = row.as_object_mut() {
+                let now = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
+                object.insert("updatedAt".into(), Value::String(now));
+            }
+            let data = row.to_string();
+            s.conn.execute(
+                "UPDATE db_rows SET data = ?3, content = ?4 WHERE page_id = ?1 AND position = ?2",
+                params![page_id, position, data, content.as_ref().map(Value::to_string)],
+            )?;
+            s.row_written(page_id, row_id, (&kind, schema), &data, content.as_ref(), unusual)?;
+            Ok(row_image::RowImageMoved {
+                preview: content.as_ref().and_then(preview),
+                row,
+                content,
+            })
         })
     }
 
@@ -1321,13 +1394,11 @@ mod tests {
         assert_eq!(other.get_page(&id).unwrap().content["rows"], json!(expected));
     }
 
-    /// Image déplacée entre le contenu d'une ligne et sa couverture (« Mettre en couverture »,
-    /// « Déplacer dans le contenu », `useRowImageMove.ts`) : l'interface envoie la ligne et son
-    /// contenu dans une seule écriture de la base. Le cœur les écrit dans une transaction : un
-    /// échec au milieu ne laisse pas la couverture écrite sans le contenu, donc jamais l'image à
-    /// aucun des deux endroits.
+    /// Image déplacée entre le contenu d'une ligne et sa couverture (`row_image.rs`) : la ligne et
+    /// son contenu changent dans une transaction ; un refus, ou un échec au milieu, n'écrit rien.
     #[test]
     fn moving_an_image_between_content_and_cover_is_one_transaction() {
+        use crate::row_image::{CoverState, PlacedImage, PutImage, RowImageMove};
         const PHOTO: &str = "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg";
         let store = SqliteStore::open_in_memory().unwrap();
         let id = base(&store);
@@ -1336,59 +1407,103 @@ mod tests {
         let mut first = row("r1", "Club photo");
         first["content"] = with_image.clone();
         write(&store, &id, content(vec![first]));
+        let data =
+            |store: &SqliteStore| -> Value { serde_json::from_str(&store.stored_rows(&id).unwrap()[0]).unwrap() };
         let schema = |store: &SqliteStore| -> u16 {
             store
                 .conn
                 .query_row("SELECT content_schema FROM pages WHERE id = ?1", [&id], |r| r.get(0))
                 .unwrap()
         };
-        // L'image citée en pièce jointe fait passer la base au schéma 2 (ADR 0020 §7).
         assert_eq!(schema(&store), 2);
+        let to_cover = RowImageMove {
+            expect: vec![CoverState::default()],
+            take: Some(PlacedImage {
+                value: PHOTO.into(),
+                path: vec![1],
+                optional: false,
+            }),
+            put: None,
+            cover: Some(PHOTO.into()),
+            cover_look: Some(json!({ "image": { "caption": "Quais" } })),
+            over: None,
+        };
 
-        // Vers la couverture : la ligne et son contenu, ensemble.
-        let mut moved = row("r1", "Club photo");
-        moved["cover"] = json!(PHOTO);
-        moved["coverLook"] = json!({ "image": { "caption": "Quais" } });
-        moved["content"] = doc("Avant");
-        write(&store, &id, content(vec![moved]));
-        let data =
-            |store: &SqliteStore| -> Value { serde_json::from_str(&store.stored_rows(&id).unwrap()[0]).unwrap() };
-        assert_eq!(data(&store)["cover"], json!(PHOTO));
-        assert_eq!(store.row_content(&id, "r1").unwrap(), Some(doc("Avant")));
-        // Le schéma ne redescend pas : une version de la base cite encore l'image dans le contenu.
-        assert_eq!(schema(&store), 2);
+        // Refusé (couverture attendue autre) : rien n'est écrit.
+        let mut stale = to_cover.clone();
+        stale.expect = vec![CoverState {
+            cover: json!("autre.png"),
+            ..CoverState::default()
+        }];
+        assert!(matches!(
+            store.move_row_image(&id, "r1", &stale),
+            Err(CoreError::RowImageChanged(_))
+        ));
+        assert!(data(&store).get("cover").is_none());
+        assert_eq!(store.row_content(&id, "r1").unwrap(), Some(with_image.clone()));
 
-        // Retour vers le contenu, avec un échec au milieu de la transaction : la ligne est écrite,
-        // puis l'écriture de son contenu est refusée. Rien ne reste de la ligne écrite.
+        // Un échec au milieu de la transaction, après l'écriture de la ligne et de son contenu
+        // (date de la base refusée par SQLite) : la transaction défait tout, rien n'est écrit.
         store
             .conn
             .execute_batch(
-                "CREATE TEMP TRIGGER refuse_content BEFORE UPDATE OF content ON db_rows
+                "CREATE TEMP TRIGGER refuse_row BEFORE UPDATE OF updated_at ON pages
                  BEGIN SELECT RAISE(ABORT, 'disque plein'); END;",
             )
             .unwrap();
-        let mut back = row("r1", "Club photo");
-        back["content"] = with_image.clone();
-        let failed = store.update_page(
-            &id,
-            PagePatch {
-                content: Some(content(vec![back.clone()])),
-                ..Default::default()
-            },
-        );
-        assert!(failed.is_err());
-        assert_eq!(
-            data(&store)["cover"],
-            json!(PHOTO),
-            "la couverture n'a pas été retirée seule"
-        );
-        assert_eq!(store.row_content(&id, "r1").unwrap(), Some(doc("Avant")));
-
-        // Sans l'échec, le retour se fait entier.
-        store.conn.execute_batch("DROP TRIGGER refuse_content;").unwrap();
-        write(&store, &id, content(vec![back]));
+        assert!(store.move_row_image(&id, "r1", &to_cover).is_err());
         assert!(data(&store).get("cover").is_none());
-        assert_eq!(store.row_content(&id, "r1").unwrap(), Some(with_image));
+        assert_eq!(store.row_content(&id, "r1").unwrap(), Some(with_image.clone()));
+        store.conn.execute_batch("DROP TRIGGER refuse_row;").unwrap();
+
+        // Le geste : la ligne et son contenu ensemble, rendus tels qu'écrits.
+        let moved = store.move_row_image(&id, "r1", &to_cover).unwrap();
+        assert_eq!(data(&store)["cover"], json!(PHOTO));
+        assert_eq!(data(&store)["coverLook"], json!({ "image": { "caption": "Quais" } }));
+        assert_eq!(store.row_content(&id, "r1").unwrap(), Some(doc("Avant")));
+        assert_eq!(moved.row, data(&store));
+        assert_eq!(moved.content, Some(doc("Avant")));
+        assert_eq!(moved.preview, Some(json!({ "text": "Avant" })));
+        // Le schéma ne redescend pas (ADR 0020 §7).
+        assert_eq!(schema(&store), 2);
+
+        // Retour, puis l'ancien contenu remis par une fiche ouverte : rejoué, l'image revient.
+        let node = json!({ "type": "image", "attrs": { "attachment": PHOTO, "caption": "Quais" } });
+        let back = RowImageMove {
+            expect: vec![
+                CoverState {
+                    cover: json!(PHOTO),
+                    cover_look: json!({ "image": { "caption": "Quais" } }),
+                },
+                CoverState::default(),
+            ],
+            take: None,
+            put: Some(PutImage {
+                node: node.clone(),
+                path: vec![1],
+            }),
+            cover: None,
+            cover_look: None,
+            over: None,
+        };
+        store.move_row_image(&id, "r1", &back).unwrap();
+        assert!(data(&store).get("cover").is_none());
+        store.set_row_content(&id, "r1", Some(doc("Avant"))).unwrap();
+        store.move_row_image(&id, "r1", &back).unwrap();
+        assert_eq!(store.row_content(&id, "r1").unwrap(), Some(with_image.clone()));
+
+        // Le contenu qu'une fiche enregistrait pendant le geste (sans l'image, avec une frappe) :
+        // écrit changé par le geste, en une écriture ; l'ancien n'est jamais enregistré seul.
+        let typed = json!({ "type": "doc", "content": [doc("Avant")["content"][0], doc("frappe")["content"][0]] });
+        let over = RowImageMove {
+            over: Some(crate::row_image::Over { content: typed }),
+            ..back.clone()
+        };
+        store.move_row_image(&id, "r1", &over).unwrap();
+        assert_eq!(
+            store.row_content(&id, "r1").unwrap(),
+            Some(json!({ "type": "doc", "content": [doc("Avant")["content"][0], node, doc("frappe")["content"][0]] }))
+        );
     }
 
     /// Une base écrite par l'interface avec le contenu d'une ligne (copie d'une ligne, #163) : ce

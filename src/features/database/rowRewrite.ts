@@ -33,7 +33,8 @@ export class RowRewriteTimeout extends Error {
   }
 }
 
-function bounded<T>(step: Promise<T>): Promise<T> {
+/** Une étape bornée par `rewriteTimeout` ; sert aussi au déplacement d'une image (`useRowImageMove`). */
+export function bounded<T>(step: Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const limit = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(new RowRewriteTimeout()), rewriteTimeout.ms);

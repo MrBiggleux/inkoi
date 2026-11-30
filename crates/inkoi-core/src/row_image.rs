@@ -1,0 +1,355 @@
+//! Image déplacée entre le contenu d'une ligne de base et sa couverture (« Mettre en couverture »,
+//! « Déplacer dans le contenu », demande du 30 novembre 2026).
+//!
+//! La couverture est un champ du JSON de la ligne (`cover`, `coverLook`, ADR 0021 §2) ; le contenu,
+//! un document ProseMirror rangé dans la même ligne de `db_rows` (#163). Le déplacement les change
+//! ensemble, dans une transaction ([`SqliteStore::move_row_image`](crate::store::SqliteStore)), et
+//! tient une règle : **une image ne disparaît jamais**. Toute référence d'image présente avant
+//! (couverture, blocs image du contenu) l'est encore après, sinon rien n'est écrit
+//! ([`CoreError::RowImageLost`]). Seule la référence bouge : aucun fichier n'est créé ni retiré.
+//!
+//! L'interface décrit le résultat voulu ([`RowImageMove`]) ; le cœur l'applique sur ce qui est
+//! enregistré, au moment de l'écrire. Le geste est **idempotent** : le rejouer sur son propre
+//! résultat ne change rien, et le rejouer après qu'une fiche ouverte a remis l'ancien contenu le
+//! refait. Une couverture qui n'est plus celle que l'interface a vue est refusée
+//! ([`CoreError::RowImageChanged`]) : un autre appareil ou une autre vue l'a changée entre-temps.
+
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Map, Value};
+
+use crate::error::CoreError;
+use crate::model::is_attachment_id;
+
+/// Un bloc image du contenu, désigné par sa référence (pièce jointe ou adresse) et sa place
+/// probable : chemin d'indices depuis la racine du document. Le texte a pu bouger depuis que
+/// l'interface l'a désigné : sa place n'est qu'une indication, la référence fait foi.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlacedImage {
+    pub value: String,
+    #[serde(default)]
+    pub path: Vec<usize>,
+    /// Le bloc peut manquer (reprise du geste : déjà retiré). Sinon, son absence refuse le geste.
+    #[serde(default)]
+    pub optional: bool,
+}
+
+/// Bloc image à mettre dans le contenu, et sa place : celle du bloc retiré s'il y en a un, sinon
+/// `path` s'il désigne une place entre deux blocs, sinon la tête du document.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PutImage {
+    pub node: Value,
+    #[serde(default)]
+    pub path: Vec<usize>,
+}
+
+/// Le déplacement voulu, décrit par son résultat.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RowImageMove {
+    /// Couvertures acceptées avant le geste, image **et** allure (cadrage, hauteur, dégradé) :
+    /// une autre, posée entre-temps par une autre vue ou un autre appareil, refuse le geste au lieu
+    /// d'être écrasée. Celle d'après y figure pour une reprise.
+    pub expect: Vec<CoverState>,
+    /// Bloc image qui quitte le contenu.
+    #[serde(default)]
+    pub take: Option<PlacedImage>,
+    /// Bloc image qui entre dans le contenu, s'il n'y est pas déjà.
+    #[serde(default)]
+    pub put: Option<PutImage>,
+    /// Couverture après le geste : l'image (`cover`) et son allure (`coverLook`) ; absentes, la
+    /// ligne n'en porte pas la clé.
+    #[serde(default)]
+    pub cover: Option<String>,
+    #[serde(default)]
+    pub cover_look: Option<Value>,
+    /// Contenu sur lequel appliquer le geste, à la place de celui enregistré : celui qu'une fiche
+    /// ouverte enregistrait pendant le geste (retenu par le gel des éditeurs). Il est écrit changé,
+    /// en une seule écriture : l'ancien contenu n'est jamais enregistré seul.
+    #[serde(default)]
+    pub over: Option<Over>,
+}
+
+/// Couverture d'une ligne telle qu'enregistrée : ses deux champs (`null` : absent).
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CoverState {
+    #[serde(default)]
+    pub cover: Value,
+    #[serde(default)]
+    pub cover_look: Value,
+}
+
+impl CoverState {
+    /// La couverture d'une ligne enregistrée.
+    pub fn of(row: &Value) -> Self {
+        let field = |key: &str| row.get(key).cloned().unwrap_or(Value::Null);
+        Self {
+            cover: field("cover"),
+            cover_look: field("coverLook"),
+        }
+    }
+}
+
+/// Contenu donné par l'interface ; `null` : la fiche était vide.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Over {
+    pub content: Value,
+}
+
+/// Ce que le geste a écrit : la ligne (sans son contenu), son contenu et l'aperçu de sa carte.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RowImageMoved {
+    pub row: Value,
+    pub content: Option<Value>,
+    pub preview: Option<Value>,
+}
+
+/// Référence d'un bloc image : sa pièce jointe si elle en a la forme, sinon son adresse (`https:`,
+/// `http:`, `data:`). Même ordre que l'affichage (`imageSource.ts`).
+pub fn image_ref(node: &Value) -> Option<String> {
+    if node.get("type").and_then(Value::as_str) != Some("image") {
+        return None;
+    }
+    let attrs = node.get("attrs")?;
+    let text = |key: &str| attrs.get(key).and_then(Value::as_str).filter(|v| !v.is_empty());
+    if let Some(id) = text("attachment").filter(|id| is_attachment_id(id)) {
+        return Some(id.to_owned());
+    }
+    text("src").map(str::to_owned)
+}
+
+/// Image de couverture d'une ligne : la chaîne `cover`, ou une couverture de page rangée là
+/// (`{ type: "image", value }`, lue par `rowCover`). `None` sans image (dégradé, couleur, rien).
+pub fn cover_ref(row: &Value) -> Option<String> {
+    match row.get("cover")? {
+        Value::String(value) if !value.is_empty() => Some(value.clone()),
+        Value::Object(cover) if cover.get("type").and_then(Value::as_str) == Some("image") => cover
+            .get("value")
+            .and_then(Value::as_str)
+            .filter(|v| !v.is_empty())
+            .map(str::to_owned),
+        _ => None,
+    }
+}
+
+/// Toutes les références d'image d'un contenu, dans l'ordre du document.
+fn content_refs(node: &Value, out: &mut Vec<String>) {
+    if let Some(value) = image_ref(node) {
+        out.push(value);
+    }
+    for child in node.get("content").and_then(Value::as_array).into_iter().flatten() {
+        content_refs(child, out);
+    }
+}
+
+/// Références d'une ligne et de son contenu.
+fn refs(row: &Value, content: Option<&Value>) -> Vec<String> {
+    let mut all: Vec<String> = cover_ref(row).into_iter().collect();
+    if let Some(content) = content {
+        content_refs(content, &mut all);
+    }
+    all
+}
+
+/// Bloc au bout d'un chemin.
+fn at<'a>(root: &'a Value, path: &[usize]) -> Option<&'a Value> {
+    path.iter()
+        .try_fold(root, |node, &i| node.get("content")?.as_array()?.get(i))
+}
+
+/// Enfants du bloc au bout d'un chemin, à modifier.
+fn children_mut<'a>(root: &'a mut Value, path: &[usize]) -> Option<&'a mut Vec<Value>> {
+    let mut node = root;
+    for &i in path {
+        node = node.get_mut("content")?.as_array_mut()?.get_mut(i)?;
+    }
+    node.get_mut("content")?.as_array_mut()
+}
+
+/// Chemin du bloc image de cette référence : à `hint` s'il y est, sinon le plus proche de `hint`
+/// dans l'ordre du document (le premier à égalité).
+fn find(root: &Value, value: &str, hint: &[usize]) -> Option<Vec<usize>> {
+    if !hint.is_empty() && at(root, hint).and_then(image_ref).as_deref() == Some(value) {
+        return Some(hint.to_vec());
+    }
+    fn walk(node: &Value, path: &mut Vec<usize>, value: &str, found: &mut Vec<Vec<usize>>) {
+        for (i, child) in node
+            .get("content")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .enumerate()
+        {
+            path.push(i);
+            if image_ref(child).as_deref() == Some(value) {
+                found.push(path.clone());
+            } else {
+                walk(child, path, value, found);
+            }
+            path.pop();
+        }
+    }
+    let mut found = Vec::new();
+    walk(root, &mut Vec::new(), value, &mut found);
+    // Le plus proche de l'indication : le plus long préfixe commun, puis l'écart au dernier niveau.
+    found.into_iter().min_by_key(|path| {
+        let common = path.iter().zip(hint).take_while(|(a, b)| a == b).count();
+        let gap = match (path.get(common), hint.get(common)) {
+            (Some(a), Some(b)) => a.abs_diff(*b),
+            _ => 0,
+        };
+        (usize::MAX - common, gap)
+    })
+}
+
+/// Blocs du schéma des documents où une image peut entrer, et la première place qu'elle peut y
+/// prendre : un élément de liste commence toujours par un paragraphe. Tirée du schéma de l'éditeur
+/// et tenue d'accord avec lui par la suite partagée (`row_image_cases.json`, `image_parents`) : un
+/// essai de l'interface la compare au schéma, un essai du cœur à cette liste.
+pub const IMAGE_PARENTS: &[(&str, usize)] = &[
+    ("doc", 0),
+    ("blockquote", 0),
+    ("listItem", 1),
+    ("taskItem", 1),
+    ("bulletEntry", 1),
+    ("detailsContent", 0),
+    ("callout", 0),
+    ("column", 0),
+    ("tableCell", 0),
+    ("tableHeader", 0),
+];
+
+/// Une image peut-elle entrer dans ce bloc, à cette place ? Un tableau, une rangée, un bloc de
+/// colonnes ou une liste n'en acceptent pas : l'éditeur la jetterait à la relecture.
+fn accepts_image(holder: &Value, index: usize) -> bool {
+    let len = holder.get("content").and_then(Value::as_array).map_or(0, Vec::len);
+    let kind = holder.get("type").and_then(Value::as_str);
+    IMAGE_PARENTS
+        .iter()
+        .any(|(name, first)| kind == Some(name) && index >= *first && index <= len)
+}
+
+/// Paragraphe vide, ce que garde un conteneur dont on retire le dernier bloc.
+fn empty_paragraph() -> Value {
+    json!({ "type": "paragraph" })
+}
+
+/// Document sans contenu : rien, ou un seul paragraphe vide. La ligne n'a alors pas de contenu.
+fn is_empty(doc: &Value) -> bool {
+    let blocks = doc.get("content").and_then(Value::as_array);
+    match blocks.map(Vec::as_slice) {
+        None | Some([]) => true,
+        Some([only]) => {
+            only.get("type").and_then(Value::as_str) == Some("paragraph")
+                && only.get("content").and_then(Value::as_array).is_none_or(Vec::is_empty)
+        }
+        _ => false,
+    }
+}
+
+/// Applique le geste à une ligne et à son contenu, sans rien écrire. Refuse si la couverture
+/// n'est pas celle attendue, si le bloc à retirer n'est plus là, ou si une image disparaissait.
+pub fn apply(row: &mut Value, content: &mut Option<Value>, mv: &RowImageMove, subject: &str) -> Result<(), CoreError> {
+    let changed = || CoreError::RowImageChanged(subject.to_owned());
+    if !mv.expect.contains(&CoverState::of(row)) {
+        return Err(changed());
+    }
+    // Le contenu d'une fiche retenu pendant le geste, s'il est donné, à la place de l'enregistré.
+    if let Some(over) = &mv.over {
+        *content = Some(over.content.clone()).filter(|c| !c.is_null());
+    }
+    let before = refs(row, content.as_ref());
+
+    let mut doc = content
+        .take()
+        .unwrap_or_else(|| json!({ "type": "doc", "content": [empty_paragraph()] }));
+    if doc.get("content").and_then(Value::as_array).is_none() {
+        doc["content"] = json!([]);
+    }
+    let put = mv.put.as_ref().filter(|put| {
+        // Déjà dans le contenu (reprise, double appel) : rien à mettre.
+        let value = image_ref(&put.node);
+        let mut present = Vec::new();
+        content_refs(&doc, &mut present);
+        value.is_some_and(|v| !present.contains(&v))
+    });
+    let mut placed = false;
+    if let Some(take) = &mv.take {
+        match find(&doc, &take.value, &take.path) {
+            Some(path) => {
+                let (index, parent) = path.split_last().map(|(i, p)| (*i, p)).ok_or_else(changed)?;
+                let siblings = children_mut(&mut doc, parent).ok_or_else(changed)?;
+                if let Some(put) = put {
+                    // L'image qui entre prend la place de celle qui sort (échange).
+                    siblings[index] = put.node.clone();
+                    placed = true;
+                } else if siblings.len() == 1 && !parent.is_empty() {
+                    siblings[index] = empty_paragraph();
+                } else {
+                    siblings.remove(index);
+                }
+            }
+            None if take.optional => {}
+            None => return Err(changed()),
+        }
+    }
+    if let (Some(put), false) = (put, placed) {
+        // La place demandée si le bloc y accepte une image, sinon la tête du document.
+        let target = put
+            .path
+            .split_last()
+            .filter(|(index, parent)| at(&doc, parent).is_some_and(|holder| accepts_image(holder, **index)))
+            .map(|(index, parent)| (parent.to_vec(), *index));
+        let (parent, index) = target.unwrap_or((Vec::new(), 0));
+        let siblings = children_mut(&mut doc, &parent).ok_or_else(changed)?;
+        // Un paragraphe vide à cette place (laissé par un retrait) cède la sienne.
+        if siblings.len() == 1 && siblings.get(index).is_some_and(is_empty_paragraph) {
+            siblings[index] = put.node.clone();
+        } else {
+            siblings.insert(index, put.node.clone());
+        }
+    }
+    let doc_root = doc.as_object_mut().ok_or_else(changed)?;
+    if doc_root
+        .get("content")
+        .and_then(Value::as_array)
+        .is_some_and(Vec::is_empty)
+    {
+        doc_root.insert("content".into(), json!([empty_paragraph()]));
+    }
+    // Le cœur vérifie la forme de ce qu'il écrit, comme pour une fiche (`set_row_content`).
+    crate::content::validate(&crate::model::PageKind::Document, &doc).map_err(|e| CoreError::InvalidContent {
+        page: subject.to_owned(),
+        reason: e.0,
+    })?;
+    *content = (!is_empty(&doc)).then_some(doc);
+
+    let object: &mut Map<String, Value> = row.as_object_mut().ok_or_else(changed)?;
+    object.remove("cover");
+    object.remove("coverLook");
+    if let Some(cover) = mv.cover.as_ref().filter(|c| !c.is_empty()) {
+        object.insert("cover".into(), Value::String(cover.clone()));
+    }
+    if let Some(look) = mv.cover_look.as_ref().filter(|l| l.is_object()) {
+        object.insert("coverLook".into(), look.clone());
+    }
+
+    // La règle du geste : toute image d'avant est encore là, en couverture ou dans le contenu.
+    let after = refs(row, content.as_ref());
+    if before.iter().any(|r| !after.contains(r)) {
+        return Err(CoreError::RowImageLost(subject.to_owned()));
+    }
+    Ok(())
+}
+
+/// Paragraphe sans texte, attributs compris (ce qu'écrit l'éditeur).
+fn is_empty_paragraph(block: &Value) -> bool {
+    block.get("type").and_then(Value::as_str) == Some("paragraph")
+        && block.get("content").and_then(Value::as_array).is_none_or(Vec::is_empty)
+}
+
+#[cfg(test)]
+mod tests;

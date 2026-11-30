@@ -231,8 +231,10 @@ function ImageView({
   // Image collée dont la pièce jointe s'enregistre encore (`imagePending.ts`).
   const pending = decorations.some((decoration) => decoration.spec?.imagePending === true);
   // « Mettre en couverture » : seulement si l'éditeur a un hôte qui sait le faire (contenu d'une
-  // ligne de base, `imageCover.ts`).
-  const toCover = editor.isEditable ? imageCoverAction(editor) : null;
+  // ligne de base, `imageCover.ts`). En lecture seule (gel pendant une réécriture, base d'une
+  // version plus récente), le bouton est masqué par la feuille de style, qui suit l'attribut
+  // `contenteditable` de l'éditeur : ce composant n'est pas redessiné quand il change.
+  const toCover = imageCoverAction(editor);
 
   /**
    * La commande qui avait le focus (bouton « Importer », champ d'adresse) disparaît avec la zone
@@ -379,7 +381,7 @@ function ImageView({
                   tabIndex={0}
                   onClick={() => {
                     const pos = getPos();
-                    if (typeof pos === 'number') toCover(pos);
+                    if (typeof pos === 'number' && editor.isEditable) toCover(pos);
                   }}
                 >
                   <PanelTop size={13} aria-hidden /> {t('editor.media.toCover')}

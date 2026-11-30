@@ -333,6 +333,10 @@ export const database = {
       swapped: 'Image mise en couverture ; l’ancienne couverture a pris sa place dans le contenu.',
       toContent: 'Couverture déplacée en tête du contenu.',
       failed: 'L’image n’a pas été déplacée : {error}',
+      conflict: 'la fiche enregistrait en même temps à chaque essai. Réessayez',
+      timeout: 'la fiche ou la base ne répond pas. Rien n’a été écrit ; réessayez',
+      waiting:
+        'Le déplacement de l’image attend la base de données : la fiche reste en lecture seule jusqu’à la fin.',
       undo: 'Annuler',
       undoGone: 'Rien à annuler : l’image a changé de place depuis, ou la fiche est fermée.',
     },

@@ -51,14 +51,24 @@ interface Tracked extends EditorHooks {
 
 type Write = (outcome: FreezeOutcome) => unknown;
 
+/** Enregistrement retenu : l'écriture, et ce qu'on sait de lui pour la fin du gel. */
+interface Held {
+  write: Write;
+  /** Contenu d'avant (sans fusion) : la ligne qu'il écrit, ou `WHOLE_PAGE`. */
+  redo?: string | typeof WHOLE_PAGE;
+  /** Contenu écrit, quand l'appelant le donne (fiche d'une ligne) ; voir `rewritten`. */
+  content?: unknown;
+  row?: string;
+}
+
 /** Enregistrement retenu sans ligne : il vaut pour toute la page. */
 const WHOLE_PAGE = Symbol('page');
 
 interface Freeze {
   /** Enregistrements retenus, dans l'ordre où ils se sont présentés. */
-  held: Write[];
+  held: Held[];
   /**
-   * Enregistrements retenus qui écrivent un contenu d'avant par-dessus la page réécrite : la
+   * Enregistrements repartis qui ont écrit un contenu d'avant par-dessus la page réécrite : la
    * ligne de chacun (fiche), ou `WHOLE_PAGE`.
    */
   redo: Set<string | typeof WHOLE_PAGE>;
@@ -114,12 +124,24 @@ export function trackEditor(pageId: string, editor: Editor, hooks: EditorHooks =
 export function holdSave(
   pageId: string,
   write: Write,
-  { redo = false, row }: { redo?: boolean; row?: string } = {},
+  {
+    redo = false,
+    row,
+    content,
+  }: {
+    redo?: boolean;
+    row?: string;
+    /**
+     * Le contenu que `write` écrit (fiche d'une ligne ; `null` : vide). La réécriture peut alors
+     * l'écrire elle-même, changé comme elle a changé la ligne (`rewritten`), au lieu de le laisser
+     * remettre l'ancien.
+     */
+    content?: unknown;
+  } = {},
 ): boolean {
   const freeze = freezes.get(pageId);
   if (!freeze) return false;
-  if (redo) freeze.redo.add(row ?? WHOLE_PAGE);
-  freeze.held.push(write);
+  freeze.held.push({ write, redo: redo ? (row ?? WHOLE_PAGE) : undefined, content, row });
   return true;
 }
 
@@ -137,8 +159,14 @@ export interface FrozenPage {
    * `row` : seul le contenu de cette ligne a été réécrit. Seules ses fiches le relisent, et seul
    * un contenu d'avant de cette ligne demande de refaire la réécriture : une fiche d'une autre
    * ligne qui écrivait pendant le gel n'a rien écrasé.
+   *
+   * `rewrite` : un contenu retenu de cette ligne dont la fiche a donné le contenu (`holdSave`)
+   * n'est pas écrit tel quel : `rewrite` l'écrit, changé comme la réécriture a changé la ligne, en
+   * une seule écriture. L'ancien contenu n'est alors jamais enregistré, et il n'y a rien à refaire
+   * pour lui. Si `rewrite` échoue, il part tel quel (rien de ce qui a été saisi n'est perdu), et
+   * la réécriture est à refaire.
    */
-  rewritten: (row?: string) => Promise<boolean>;
+  rewritten: (row?: string, rewrite?: (content: unknown) => Promise<unknown>) => Promise<boolean>;
 }
 
 /**
@@ -162,11 +190,23 @@ export function freezePage(pageId: string): FrozenPage {
     if (!editor.isDestroyed) editor.setEditable(true, false);
   };
   /** Les enregistrements retenus repartent un par un ; ceux qui arrivent entre-temps suivent. */
-  const drain = async (outcome: FreezeOutcome) => {
-    for (let write = freeze.held.shift(); write; write = freeze.held.shift()) {
+  const drain = async (
+    outcome: FreezeOutcome,
+    rewrite?: { row: string; write: (content: unknown) => Promise<unknown> },
+  ) => {
+    for (let held = freeze.held.shift(); held; held = freeze.held.shift()) {
+      const entry = held;
+      if (rewrite && entry.row === rewrite.row && entry.content !== undefined) {
+        const done = await rewrite.write(entry.content).then(
+          () => true,
+          () => false,
+        );
+        if (done) continue;
+      }
+      if (outcome === 'rewritten' && entry.redo) freeze.redo.add(entry.redo);
       // Une écriture en échec le dit elle-même ; les suivantes partent quand même.
       await Promise.resolve()
-        .then(() => write?.(outcome))
+        .then(() => entry.write(outcome))
         .catch(() => undefined);
     }
     if (freezes.get(pageId) === freeze) freezes.delete(pageId);
@@ -180,13 +220,13 @@ export function freezePage(pageId: string): FrozenPage {
       frozen.forEach(({ editor }) => release(editor));
       void drain('thawed');
     },
-    rewritten: async (row?: string) => {
+    rewritten: async (row?: string, rewrite?: (content: unknown) => Promise<unknown>) => {
       // Un enregistrement différé pas encore parti (saisie de moins d'une seconde) partirait
       // après le gel, avec le contenu d'avant : il part maintenant, donc retenu comme les autres.
       flushPendingSaves();
       // Compté avant que les enregistrements retenus ne repartent : ils se savent dépassés.
       rewrites.set(pageId, rewritesOf(pageId) + 1);
-      await drain('rewritten');
+      await drain('rewritten', rewrite && row !== undefined ? { row, write: rewrite } : undefined);
       // Contenus d'avant repartis qui écrasent ce qui a été réécrit : toute la page, ou la ligne.
       let redo =
         row === undefined

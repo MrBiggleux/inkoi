@@ -1,0 +1,2460 @@
+{
+ "_comment": "Déplacement d'une image entre le contenu d'une ligne et sa couverture : mêmes cas pour le cœur (row_image.rs) et le moteur de démonstration (demoRowImage.ts). `image_parents` : blocs du schéma où une image peut entrer, et sa première place possible (comparé au schéma de l'éditeur par demoRowImage.test.ts). `attachment_ids` : identifiants reconnus par is_attachment_id et isAttachmentId.",
+ "image_parents": {
+  "doc": 0,
+  "blockquote": 0,
+  "listItem": 1,
+  "taskItem": 1,
+  "bulletEntry": 1,
+  "detailsContent": 0,
+  "callout": 0,
+  "column": 0,
+  "tableCell": 0,
+  "tableHeader": 0
+ },
+ "attachment_ids": [
+  [
+   "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+   true
+  ],
+  [
+   "a1b2c3d4.svg",
+   true
+  ],
+  [
+   "x",
+   true
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   ".cache",
+   false
+  ],
+  [
+   "a/../b.png",
+   false
+  ],
+  [
+   "a..b",
+   false
+  ],
+  [
+   "a/b.png",
+   false
+  ],
+  [
+   "é.png",
+   false
+  ],
+  [
+   "a b.png",
+   false
+  ],
+  [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   true
+  ],
+  [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   false
+  ],
+  [
+   "https://exemple.org/a.jpg",
+   false
+  ],
+  [
+   "data:image/png;base64,iVBORw0KGgo=",
+   false
+  ]
+ ],
+ "cases": [
+  {
+   "name": "vers la couverture : l'image quitte le contenu",
+   "row": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    }
+   },
+   "content": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Avant"
+       }
+      ]
+     },
+     {
+      "type": "image",
+      "attrs": {
+       "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+       "caption": "Quais"
+      }
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Après"
+       }
+      ]
+     }
+    ]
+   },
+   "move": {
+    "expect": [
+     {
+      "cover": null,
+      "coverLook": null
+     }
+    ],
+    "take": {
+     "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+     "path": [
+      1
+     ]
+    },
+    "cover": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+    "coverLook": {
+     "image": {
+      "caption": "Quais"
+     }
+    }
+   },
+   "row_after": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    },
+    "cover": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+    "coverLook": {
+     "image": {
+      "caption": "Quais"
+     }
+    }
+   },
+   "content_after": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Avant"
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Après"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "échange avec une couverture en pièce jointe",
+   "row": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    },
+    "cover": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png",
+    "coverLook": {
+     "y": 20
+    }
+   },
+   "content": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "image",
+      "attrs": {
+       "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+      }
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Texte"
+       }
+      ]
+     }
+    ]
+   },
+   "move": {
+    "expect": [
+     {
+      "cover": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png",
+      "coverLook": {
+       "y": 20
+      }
+     }
+    ],
+    "take": {
+     "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+     "path": [
+      0
+     ]
+    },
+    "cover": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+    "put": {
+     "node": {
+      "type": "image",
+      "attrs": {
+       "attachment": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+      }
+     },
+     "path": [
+      0
+     ]
+    }
+   },
+   "row_after": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    },
+    "cover": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+   },
+   "content_after": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "image",
+      "attrs": {
+       "attachment": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+      }
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Texte"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "échange avec une couverture data: (elle va dans le contenu telle quelle)",
+   "row": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    },
+    "cover": "data:image/png;base64,iVBORw0KGgo="
+   },
+   "content": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "image",
+      "attrs": {
+       "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+      }
+     }
+    ]
+   },
+   "move": {
+    "expect": [
+     {
+      "cover": "data:image/png;base64,iVBORw0KGgo=",
+      "coverLook": null
+     }
+    ],
+    "take": {
+     "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+     "path": [
+      0
+     ]
+    },
+    "cover": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+    "put": {
+     "node": {
+      "type": "image",
+      "attrs": {
+       "src": "data:image/png;base64,iVBORw0KGgo="
+      }
+     },
+     "path": [
+      0
+     ]
+    }
+   },
+   "row_after": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    },
+    "cover": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+   },
+   "content_after": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "image",
+      "attrs": {
+       "src": "data:image/png;base64,iVBORw0KGgo="
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "échange avec une couverture http:",
+   "row": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    },
+    "cover": "http://exemple.org/a.jpg"
+   },
+   "content": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "image",
+      "attrs": {
+       "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+      }
+     }
+    ]
+   },
+   "move": {
+    "expect": [
+     {
+      "cover": "http://exemple.org/a.jpg",
+      "coverLook": null
+     }
+    ],
+    "take": {
+     "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+     "path": [
+      0
+     ]
+    },
+    "cover": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+    "put": {
+     "node": {
+      "type": "image",
+      "attrs": {
+       "src": "http://exemple.org/a.jpg"
+      }
+     },
+     "path": [
+      0
+     ]
+    }
+   },
+   "row_after": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    },
+    "cover": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+   },
+   "content_after": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "image",
+      "attrs": {
+       "src": "http://exemple.org/a.jpg"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "couverture data: remplacée sans place pour elle : refusé",
+   "row": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    },
+    "cover": "data:image/png;base64,iVBORw0KGgo="
+   },
+   "content": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "image",
+      "attrs": {
+       "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+      }
+     }
+    ]
+   },
+   "move": {
+    "expect": [
+     {
+      "cover": "data:image/png;base64,iVBORw0KGgo=",
+      "coverLook": null
+     }
+    ],
+    "take": {
+     "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+     "path": [
+      0
+     ]
+    },
+    "cover": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+   },
+   "error": "rowImageLost"
+  },
+  {
+   "name": "couverture qui a changé entre-temps : refusé",
+   "row": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    },
+    "cover": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+   },
+   "content": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "image",
+      "attrs": {
+       "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+      }
+     }
+    ]
+   },
+   "move": {
+    "expect": [
+     {
+      "cover": null,
+      "coverLook": null
+     }
+    ],
+    "take": {
+     "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+     "path": [
+      0
+     ]
+    },
+    "cover": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+   },
+   "error": "rowImageChanged"
+  },
+  {
+   "name": "allure de la couverture changée entre-temps (cadrage) : refusé",
+   "row": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    },
+    "cover": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png",
+    "coverLook": {
+     "y": 20
+    }
+   },
+   "content": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "image",
+      "attrs": {
+       "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+      }
+     }
+    ]
+   },
+   "move": {
+    "expect": [
+     {
+      "cover": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png",
+      "coverLook": null
+     }
+    ],
+    "take": {
+     "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+     "path": [
+      0
+     ]
+    },
+    "cover": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+    "put": {
+     "node": {
+      "type": "image",
+      "attrs": {
+       "attachment": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+      }
+     },
+     "path": [
+      0
+     ]
+    }
+   },
+   "error": "rowImageChanged"
+  },
+  {
+   "name": "dégradé posé entre-temps : refusé",
+   "row": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    },
+    "coverLook": {
+     "type": "gradient",
+     "value": "aurore"
+    }
+   },
+   "content": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "image",
+      "attrs": {
+       "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+      }
+     }
+    ]
+   },
+   "move": {
+    "expect": [
+     {
+      "cover": null,
+      "coverLook": null
+     }
+    ],
+    "take": {
+     "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+     "path": [
+      0
+     ]
+    },
+    "cover": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+   },
+   "error": "rowImageChanged"
+  },
+  {
+   "name": "image à retirer qui n'est plus là : refusé",
+   "row": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    }
+   },
+   "content": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Plus d'image"
+       }
+      ]
+     }
+    ]
+   },
+   "move": {
+    "expect": [
+     {
+      "cover": null,
+      "coverLook": null
+     }
+    ],
+    "take": {
+     "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+     "path": [
+      0
+     ]
+    },
+    "cover": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+   },
+   "error": "rowImageChanged"
+  },
+  {
+   "name": "vers le contenu : en tête, la ligne sans couverture",
+   "row": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    },
+    "cover": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png",
+    "coverLook": {
+     "y": 30,
+     "height": "large"
+    }
+   },
+   "content": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Texte"
+       }
+      ]
+     }
+    ]
+   },
+   "move": {
+    "expect": [
+     {
+      "cover": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png",
+      "coverLook": {
+       "y": 30,
+       "height": "large"
+      }
+     }
+    ],
+    "put": {
+     "node": {
+      "type": "image",
+      "attrs": {
+       "attachment": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png",
+       "caption": "Gardée"
+      }
+     },
+     "path": [
+      0
+     ]
+    }
+   },
+   "row_after": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    }
+   },
+   "content_after": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "image",
+      "attrs": {
+       "attachment": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png",
+       "caption": "Gardée"
+      }
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Texte"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "vers le contenu d'une ligne sans contenu",
+   "row": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    },
+    "cover": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+   },
+   "content": null,
+   "move": {
+    "expect": [
+     {
+      "cover": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png",
+      "coverLook": null
+     }
+    ],
+    "put": {
+     "node": {
+      "type": "image",
+      "attrs": {
+       "attachment": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+      }
+     },
+     "path": [
+      0
+     ]
+    }
+   },
+   "row_after": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    }
+   },
+   "content_after": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "image",
+      "attrs": {
+       "attachment": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "rejoué sur son résultat : une seule image",
+   "row": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    }
+   },
+   "content": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "image",
+      "attrs": {
+       "attachment": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+      }
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Texte"
+       }
+      ]
+     }
+    ]
+   },
+   "move": {
+    "expect": [
+     {
+      "cover": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png",
+      "coverLook": null
+     },
+     {
+      "cover": null,
+      "coverLook": null
+     }
+    ],
+    "put": {
+     "node": {
+      "type": "image",
+      "attrs": {
+       "attachment": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+      }
+     },
+     "path": [
+      0
+     ]
+    }
+   },
+   "row_after": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    }
+   },
+   "content_after": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "image",
+      "attrs": {
+       "attachment": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+      }
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Texte"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "rejoué sur l'ancien contenu remis par une fiche : l'image revient",
+   "row": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    }
+   },
+   "content": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Texte"
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "frappe"
+       }
+      ]
+     }
+    ]
+   },
+   "move": {
+    "expect": [
+     {
+      "cover": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png",
+      "coverLook": null
+     },
+     {
+      "cover": null,
+      "coverLook": null
+     }
+    ],
+    "put": {
+     "node": {
+      "type": "image",
+      "attrs": {
+       "attachment": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+      }
+     },
+     "path": [
+      0
+     ]
+    }
+   },
+   "row_after": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    }
+   },
+   "content_after": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "image",
+      "attrs": {
+       "attachment": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+      }
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Texte"
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "frappe"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "échange rejoué sur l'ancien contenu : l'ancienne couverture revient à sa place",
+   "row": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    },
+    "cover": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+   },
+   "content": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "image",
+      "attrs": {
+       "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+       "caption": "Quais"
+      }
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Texte"
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "frappe"
+       }
+      ]
+     }
+    ]
+   },
+   "move": {
+    "expect": [
+     {
+      "cover": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png",
+      "coverLook": null
+     },
+     {
+      "cover": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+      "coverLook": null
+     }
+    ],
+    "take": {
+     "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+     "path": [
+      0
+     ],
+     "optional": true
+    },
+    "cover": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+    "put": {
+     "node": {
+      "type": "image",
+      "attrs": {
+       "attachment": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+      }
+     },
+     "path": [
+      0
+     ]
+    }
+   },
+   "row_after": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    },
+    "cover": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+   },
+   "content_after": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "image",
+      "attrs": {
+       "attachment": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+      }
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Texte"
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "frappe"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "contenu d'une fiche donné (over) : le geste s'y applique, l'enregistré est ignoré",
+   "row": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    },
+    "cover": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+   },
+   "content": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Enregistré"
+       }
+      ]
+     }
+    ]
+   },
+   "move": {
+    "expect": [
+     {
+      "cover": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png",
+      "coverLook": null
+     },
+     {
+      "cover": null,
+      "coverLook": null
+     }
+    ],
+    "put": {
+     "node": {
+      "type": "image",
+      "attrs": {
+       "attachment": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+      }
+     },
+     "path": [
+      0
+     ]
+    },
+    "over": {
+     "content": {
+      "type": "doc",
+      "content": [
+       {
+        "type": "paragraph",
+        "content": [
+         {
+          "type": "text",
+          "text": "Enregistré"
+         }
+        ]
+       },
+       {
+        "type": "paragraph",
+        "content": [
+         {
+          "type": "text",
+          "text": "frappe"
+         }
+        ]
+       }
+      ]
+     }
+    }
+   },
+   "row_after": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    }
+   },
+   "content_after": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "image",
+      "attrs": {
+       "attachment": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+      }
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Enregistré"
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "frappe"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "contenu donné vide (null) : l'image seule",
+   "row": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    },
+    "cover": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+   },
+   "content": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Enregistré"
+       }
+      ]
+     }
+    ]
+   },
+   "move": {
+    "expect": [
+     {
+      "cover": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png",
+      "coverLook": null
+     }
+    ],
+    "put": {
+     "node": {
+      "type": "image",
+      "attrs": {
+       "attachment": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+      }
+     },
+     "path": [
+      0
+     ]
+    },
+    "over": {
+     "content": null
+    }
+   },
+   "row_after": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    }
+   },
+   "content_after": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "image",
+      "attrs": {
+       "attachment": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "contenu donné à la racine invalide : refusé",
+   "row": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    },
+    "cover": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+   },
+   "content": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Texte"
+       }
+      ]
+     }
+    ]
+   },
+   "move": {
+    "expect": [
+     {
+      "cover": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png",
+      "coverLook": null
+     }
+    ],
+    "put": {
+     "node": {
+      "type": "image",
+      "attrs": {
+       "attachment": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+      }
+     },
+     "path": [
+      0
+     ]
+    },
+    "over": {
+     "content": {
+      "type": "paragraph"
+     }
+    }
+   },
+   "error": "invalidContent"
+  },
+  {
+   "name": "même image deux fois : seule celle désignée part",
+   "row": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    }
+   },
+   "content": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "image",
+      "attrs": {
+       "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+       "caption": "un"
+      }
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Texte"
+       }
+      ]
+     },
+     {
+      "type": "image",
+      "attrs": {
+       "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+       "caption": "deux"
+      }
+     }
+    ]
+   },
+   "move": {
+    "expect": [
+     {
+      "cover": null,
+      "coverLook": null
+     }
+    ],
+    "take": {
+     "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+     "path": [
+      2
+     ]
+    },
+    "cover": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+   },
+   "row_after": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    },
+    "cover": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+   },
+   "content_after": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "image",
+      "attrs": {
+       "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+       "caption": "un"
+      }
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Texte"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "seule dans une colonne : un paragraphe reste ; place indiquée fausse",
+   "row": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    }
+   },
+   "content": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "columns",
+      "content": [
+       {
+        "type": "column",
+        "content": [
+         {
+          "type": "image",
+          "attrs": {
+           "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+          }
+         }
+        ]
+       },
+       {
+        "type": "column",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "Droite"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "move": {
+    "expect": [
+     {
+      "cover": null,
+      "coverLook": null
+     }
+    ],
+    "take": {
+     "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+     "path": [
+      3
+     ]
+    },
+    "cover": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+   },
+   "row_after": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    },
+    "cover": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+   },
+   "content_after": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "columns",
+      "content": [
+       {
+        "type": "column",
+        "content": [
+         {
+          "type": "paragraph"
+         }
+        ]
+       },
+       {
+        "type": "column",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "Droite"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "seule dans le document : la ligne n'a plus de contenu",
+   "row": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    }
+   },
+   "content": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "image",
+      "attrs": {
+       "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+      }
+     }
+    ]
+   },
+   "move": {
+    "expect": [
+     {
+      "cover": null,
+      "coverLook": null
+     }
+    ],
+    "take": {
+     "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+     "path": [
+      0
+     ]
+    },
+    "cover": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+   },
+   "row_after": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    },
+    "cover": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+   },
+   "content_after": null
+  },
+  {
+   "name": "remise à sa place entre deux blocs",
+   "row": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    },
+    "cover": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+   },
+   "content": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Un"
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Deux"
+       }
+      ]
+     }
+    ]
+   },
+   "move": {
+    "expect": [
+     {
+      "cover": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png",
+      "coverLook": null
+     }
+    ],
+    "put": {
+     "node": {
+      "type": "image",
+      "attrs": {
+       "attachment": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+      }
+     },
+     "path": [
+      1
+     ]
+    }
+   },
+   "row_after": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    }
+   },
+   "content_after": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Un"
+       }
+      ]
+     },
+     {
+      "type": "image",
+      "attrs": {
+       "attachment": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+      }
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Deux"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "place dans un paragraphe (texte changé depuis) : en tête",
+   "row": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    },
+    "cover": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+   },
+   "content": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Un"
+       }
+      ]
+     }
+    ]
+   },
+   "move": {
+    "expect": [
+     {
+      "cover": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png",
+      "coverLook": null
+     }
+    ],
+    "put": {
+     "node": {
+      "type": "image",
+      "attrs": {
+       "attachment": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+      }
+     },
+     "path": [
+      0,
+      0
+     ]
+    }
+   },
+   "row_after": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    }
+   },
+   "content_after": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "image",
+      "attrs": {
+       "attachment": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+      }
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Un"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "place dans une rangée de tableau (contenu changé depuis) : en tête, jamais dans la rangée",
+   "row": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    },
+    "cover": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+   },
+   "content": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Haut"
+       }
+      ]
+     },
+     {
+      "type": "table",
+      "content": [
+       {
+        "type": "tableRow",
+        "content": [
+         {
+          "type": "tableCell",
+          "content": [
+           {
+            "type": "paragraph",
+            "content": [
+             {
+              "type": "text",
+              "text": "a"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "tableRow",
+        "content": [
+         {
+          "type": "tableCell",
+          "content": [
+           {
+            "type": "paragraph",
+            "content": [
+             {
+              "type": "text",
+              "text": "c"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "move": {
+    "expect": [
+     {
+      "cover": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png",
+      "coverLook": null
+     }
+    ],
+    "put": {
+     "node": {
+      "type": "image",
+      "attrs": {
+       "attachment": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+      }
+     },
+     "path": [
+      1,
+      1,
+      0
+     ]
+    }
+   },
+   "row_after": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    }
+   },
+   "content_after": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "image",
+      "attrs": {
+       "attachment": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+      }
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Haut"
+       }
+      ]
+     },
+     {
+      "type": "table",
+      "content": [
+       {
+        "type": "tableRow",
+        "content": [
+         {
+          "type": "tableCell",
+          "content": [
+           {
+            "type": "paragraph",
+            "content": [
+             {
+              "type": "text",
+              "text": "a"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "tableRow",
+        "content": [
+         {
+          "type": "tableCell",
+          "content": [
+           {
+            "type": "paragraph",
+            "content": [
+             {
+              "type": "text",
+              "text": "c"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "place dans un tableau : en tête",
+   "row": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    },
+    "cover": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+   },
+   "content": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Haut"
+       }
+      ]
+     },
+     {
+      "type": "table",
+      "content": [
+       {
+        "type": "tableRow",
+        "content": [
+         {
+          "type": "tableCell",
+          "content": [
+           {
+            "type": "paragraph",
+            "content": [
+             {
+              "type": "text",
+              "text": "a"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "tableRow",
+        "content": [
+         {
+          "type": "tableCell",
+          "content": [
+           {
+            "type": "paragraph",
+            "content": [
+             {
+              "type": "text",
+              "text": "c"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "move": {
+    "expect": [
+     {
+      "cover": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png",
+      "coverLook": null
+     }
+    ],
+    "put": {
+     "node": {
+      "type": "image",
+      "attrs": {
+       "attachment": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+      }
+     },
+     "path": [
+      1,
+      1
+     ]
+    }
+   },
+   "row_after": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    }
+   },
+   "content_after": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "image",
+      "attrs": {
+       "attachment": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+      }
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Haut"
+       }
+      ]
+     },
+     {
+      "type": "table",
+      "content": [
+       {
+        "type": "tableRow",
+        "content": [
+         {
+          "type": "tableCell",
+          "content": [
+           {
+            "type": "paragraph",
+            "content": [
+             {
+              "type": "text",
+              "text": "a"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "tableRow",
+        "content": [
+         {
+          "type": "tableCell",
+          "content": [
+           {
+            "type": "paragraph",
+            "content": [
+             {
+              "type": "text",
+              "text": "c"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "place dans une cellule : gardée",
+   "row": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    },
+    "cover": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+   },
+   "content": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Haut"
+       }
+      ]
+     },
+     {
+      "type": "table",
+      "content": [
+       {
+        "type": "tableRow",
+        "content": [
+         {
+          "type": "tableCell",
+          "content": [
+           {
+            "type": "paragraph",
+            "content": [
+             {
+              "type": "text",
+              "text": "a"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "tableRow",
+        "content": [
+         {
+          "type": "tableCell",
+          "content": [
+           {
+            "type": "paragraph",
+            "content": [
+             {
+              "type": "text",
+              "text": "c"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "move": {
+    "expect": [
+     {
+      "cover": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png",
+      "coverLook": null
+     }
+    ],
+    "put": {
+     "node": {
+      "type": "image",
+      "attrs": {
+       "attachment": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+      }
+     },
+     "path": [
+      1,
+      1,
+      0,
+      1
+     ]
+    }
+   },
+   "row_after": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    }
+   },
+   "content_after": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Haut"
+       }
+      ]
+     },
+     {
+      "type": "table",
+      "content": [
+       {
+        "type": "tableRow",
+        "content": [
+         {
+          "type": "tableCell",
+          "content": [
+           {
+            "type": "paragraph",
+            "content": [
+             {
+              "type": "text",
+              "text": "a"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "tableRow",
+        "content": [
+         {
+          "type": "tableCell",
+          "content": [
+           {
+            "type": "paragraph",
+            "content": [
+             {
+              "type": "text",
+              "text": "c"
+             }
+            ]
+           },
+           {
+            "type": "image",
+            "attrs": {
+             "attachment": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+            }
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "place dans une liste (entre deux éléments) : en tête",
+   "row": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    },
+    "cover": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+   },
+   "content": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Haut"
+       }
+      ]
+     },
+     {
+      "type": "bulletList",
+      "content": [
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "élément"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "move": {
+    "expect": [
+     {
+      "cover": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png",
+      "coverLook": null
+     }
+    ],
+    "put": {
+     "node": {
+      "type": "image",
+      "attrs": {
+       "attachment": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+      }
+     },
+     "path": [
+      1,
+      0
+     ]
+    }
+   },
+   "row_after": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    }
+   },
+   "content_after": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "image",
+      "attrs": {
+       "attachment": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+      }
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Haut"
+       }
+      ]
+     },
+     {
+      "type": "bulletList",
+      "content": [
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "élément"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "place en tête d'un élément de liste (avant son paragraphe) : en tête du document",
+   "row": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    },
+    "cover": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+   },
+   "content": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Haut"
+       }
+      ]
+     },
+     {
+      "type": "bulletList",
+      "content": [
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "élément"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "move": {
+    "expect": [
+     {
+      "cover": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png",
+      "coverLook": null
+     }
+    ],
+    "put": {
+     "node": {
+      "type": "image",
+      "attrs": {
+       "attachment": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+      }
+     },
+     "path": [
+      1,
+      0,
+      0
+     ]
+    }
+   },
+   "row_after": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    }
+   },
+   "content_after": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "image",
+      "attrs": {
+       "attachment": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+      }
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Haut"
+       }
+      ]
+     },
+     {
+      "type": "bulletList",
+      "content": [
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "élément"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "place dans un élément de liste, après son paragraphe : gardée",
+   "row": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    },
+    "cover": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+   },
+   "content": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Haut"
+       }
+      ]
+     },
+     {
+      "type": "bulletList",
+      "content": [
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "élément"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "move": {
+    "expect": [
+     {
+      "cover": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png",
+      "coverLook": null
+     }
+    ],
+    "put": {
+     "node": {
+      "type": "image",
+      "attrs": {
+       "attachment": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+      }
+     },
+     "path": [
+      1,
+      0,
+      1
+     ]
+    }
+   },
+   "row_after": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    }
+   },
+   "content_after": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Haut"
+       }
+      ]
+     },
+     {
+      "type": "bulletList",
+      "content": [
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "élément"
+           }
+          ]
+         },
+         {
+          "type": "image",
+          "attrs": {
+           "attachment": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "couverture rangée en objet (couverture de page)",
+   "row": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    },
+    "cover": {
+     "type": "image",
+     "value": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+    }
+   },
+   "content": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Texte"
+       }
+      ]
+     }
+    ]
+   },
+   "move": {
+    "expect": [
+     {
+      "cover": {
+       "type": "image",
+       "value": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+      },
+      "coverLook": null
+     }
+    ],
+    "put": {
+     "node": {
+      "type": "image",
+      "attrs": {
+       "attachment": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+      }
+     },
+     "path": [
+      0
+     ]
+    }
+   },
+   "row_after": {
+    "id": "r1",
+    "cells": {
+     "t": "Club"
+    }
+   },
+   "content_after": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "image",
+      "attrs": {
+       "attachment": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+      }
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Texte"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

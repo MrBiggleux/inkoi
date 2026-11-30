@@ -319,6 +319,10 @@ export const database: Messages['database'] = {
       swapped: 'Image made the cover; the previous cover took its place in the content.',
       toContent: 'Cover moved to the top of the content.',
       failed: 'The image was not moved: {error}',
+      conflict: 'the record was saving at the same time on every try. Try again',
+      timeout: 'the record or the database is not responding. Nothing was written; try again',
+      waiting:
+        'Moving the image is waiting for the database: the record stays read-only until it is done.',
       undo: 'Undo',
       undoGone: 'Nothing to undo: the image has moved since, or the record is closed.',
     },

@@ -46,7 +46,6 @@ const context: DatabaseContextValue = {
   view: db.views[0],
   rows: db.rows,
   change: () => {},
-  commit: async () => {},
   stageContent: () => {},
   showPreview: () => {},
   openRow: () => {},

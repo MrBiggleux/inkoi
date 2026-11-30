@@ -41,6 +41,13 @@ pub enum CoreError {
     /// Contenu dont la forme ne correspond pas à son type (document sans nœud `doc`…).
     #[error("contenu invalide pour la page {page} : {reason}")]
     InvalidContent { page: String, reason: String },
+    /// Image à déplacer entre le contenu d'une ligne et sa couverture : la couverture ou l'image
+    /// a changé entre-temps (`<base>/<ligne>`) ; rien n'est écrit.
+    #[error("la couverture ou l'image a changé entre-temps : {0}")]
+    RowImageChanged(String),
+    /// Ce déplacement ferait disparaître une image de la ligne (`<base>/<ligne>`) : refusé.
+    #[error("une image disparaîtrait de la ligne : {0}")]
+    RowImageLost(String),
     /// Entrée du journal lue ou écrite alors qu'il est verrouillé (#111) ; vide : le journal.
     #[error("journal verrouillé : {0}")]
     JournalLocked(String),

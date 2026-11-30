@@ -181,7 +181,8 @@ function Editor({
     // convertie, rien ne part de cette fiche. Ce contenu n'a pas de fusion : s'il repart après la
     // conversion, il remet l'ancien avec ce qui a été saisi entre-temps (rien n'est perdu), et
     // l'action reconvertit la base (`redo`).
-    if (!holdSave(pageId, send, { redo: true, row: rowId })) void send();
+    if (!holdSave(pageId, send, { redo: true, row: rowId, content: isEmpty(doc) ? null : doc }))
+      void send();
   }, 600);
   // Modifications de cet éditeur, comptées : une relecture ne remplace pas ce qui vient de changer.
   const changes = useRef(0);
@@ -273,7 +274,13 @@ function Editor({
         // Modifiée pendant la relecture : elle garde son contenu, qui repartira avec ce qui
         // vient d'y être saisi, et la base sera reconvertie.
         if (changes.current !== seen) return true;
-        editor.commands.setContent(content ?? '', { emitUpdate: false });
+        // Hors de l'historique : ⌘/Ctrl + Z ne remet pas le contenu d'avant la réécriture (une
+        // image déplacée vers la couverture reviendrait sinon aux deux endroits).
+        editor
+          .chain()
+          .setMeta('addToHistory', false)
+          .setContent(content ?? '', { emitUpdate: false })
+          .run();
         return false;
       },
     });

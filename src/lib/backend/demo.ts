@@ -49,6 +49,7 @@ import { bookContentError, bookOutline, countWords } from '../book';
 import { localDay, recordWriting, writingStats, type WritingRecord } from '../writing';
 import { pageTasks } from '../tasks';
 import { lightRows, notesToDoc, rowPreview } from '../rowContent';
+import { applyRowImageMove } from './demoRowImage';
 import {
   foldText,
   MARK_END,
@@ -1894,6 +1895,31 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
           .filter((p) => wanted.has(p.id))
           .map((p) => [p.id, p.strokes ?? []]),
       );
+    },
+
+    async moveRowImage(pageId, rowId, request) {
+      const page = await getPage(pageId);
+      // Mêmes refus que le cœur : base d'une version plus récente, ligne inconnue.
+      if (page.kind !== 'database' || isReadOnlyPage(page))
+        throw new BackendError('readOnlyContent', pageId);
+      // Une base dont une ligne n'est pas un objet garde ses lignes dans son JSON : le cœur n'y
+      // déplace rien (`move_row_image`), la démo non plus.
+      const rows =
+        isRecord(page.content) && Array.isArray(page.content.rows) ? page.content.rows : [];
+      const row = rows.every(isRecord) ? findRow(page, rowId) : undefined;
+      if (!row) throw new BackendError('pageNotFound', `${pageId}/${rowId}`);
+      const { content, ...data } = row;
+      const moved = applyRowImageMove(data, content ?? null, request, `${pageId}/${rowId}`);
+      const written = { ...moved.row, updatedAt: new Date().toISOString() };
+      // La ligne est remplacée à sa place, avec son contenu, d'un seul coup.
+      for (const key of Object.keys(row)) delete row[key];
+      Object.assign(row, written, moved.content === null ? {} : { content: moved.content });
+      pages.set(pageId, { ...page, updatedAt: new Date().toISOString() });
+      return {
+        row: structuredClone(written),
+        content: structuredClone(moved.content),
+        preview: moved.content === null ? null : rowPreview(moved.content),
+      };
     },
 
     async getRowContents(pageId) {

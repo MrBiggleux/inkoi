@@ -1,4 +1,5 @@
 import { Extension, type Editor } from '@tiptap/core';
+import { NodeSelection } from '@tiptap/pm/state';
 
 /**
  * « Mettre en couverture » sur une image du document : l'éditeur ne sait pas ce qu'est une
@@ -23,6 +24,34 @@ export const ImageCover = Extension.create<ImageCoverOptions>({
 
   addOptions() {
     return { toCover: null, onEditor: undefined };
+  },
+
+  // Avant les raccourcis des listes (Tab y décale l'élément) : une image sélectionnée garde Tab.
+  priority: 1000,
+
+  /*
+   * Clavier : l'image sélectionnée (flèches), Tab donne le focus à **son** bouton « Mettre en
+   * couverture », puis Entrée. Sans cela, Tab irait au premier élément du document qui prend le
+   * focus (le bouton d'une autre image, une case à cocher), et Entrée déplacerait une autre image.
+   */
+  addKeyboardShortcuts() {
+    return {
+      Tab: ({ editor }) => {
+        const { selection } = editor.state;
+        if (!(selection instanceof NodeSelection) || selection.node.type.name !== 'image')
+          return false;
+        const dom = editor.view.nodeDOM(selection.from);
+        const button =
+          dom instanceof HTMLElement
+            ? dom.querySelector<HTMLElement>('.image-actions button')
+            : null;
+        if (!button || !this.options.toCover || !editor.isEditable) return false;
+        // Après l'évènement : dans un tableau, l'éditeur reprend le focus à la fin de son
+        // traitement de la touche, et le bouton le perdrait aussitôt.
+        setTimeout(() => button.isConnected && button.focus());
+        return true;
+      },
+    };
   },
 
   onCreate() {

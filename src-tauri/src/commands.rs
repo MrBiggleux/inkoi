@@ -169,6 +169,19 @@ pub async fn rows_content_set(
     write(&state, move |s| s.set_row_content(&page_id, &row_id, content)).await
 }
 
+/// Déplace une image entre le contenu d'une ligne et sa couverture, en une transaction du cœur
+/// (`inkoi_core::row_image`) : rend la ligne, son contenu et l'aperçu de sa carte tels qu'écrits.
+/// Refusé sans rien écrire si la couverture a changé entre-temps ou si une image disparaissait.
+#[tauri::command]
+pub async fn rows_image_move(
+    state: State<'_, AppState>,
+    page_id: String,
+    row_id: String,
+    request: inkoi_core::row_image::RowImageMove,
+) -> CmdResult<inkoi_core::row_image::RowImageMoved> {
+    write(&state, move |s| s.move_row_image(&page_id, &row_id, &request)).await
+}
+
 /// Ligne d'une base, désignée par sa base et son identifiant (ADR 0021 §1).
 #[derive(Debug, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]

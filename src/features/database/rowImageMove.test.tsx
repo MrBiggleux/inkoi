@@ -1,15 +1,20 @@
 // Image déplacée entre le contenu d'une ligne et sa couverture, geste complet : vraie vue de la
-// base (ligne en pleine page), vraie fiche (`RowContentEditor`), moteur de démonstration. Une
-// seule écriture porte la couverture et le contenu ; l'éditeur ne suit qu'après elle.
+// base (ligne en pleine page), vraie fiche (`RowContentEditor`), moteur de démonstration. Le cœur
+// fait le déplacement (`moveRowImage`) ; les fiches sont gelées et les vues retenues pendant ce
+// temps. Les écritures lentes sont simulées **dans le moteur** (`demoBackend`), sous la règle
+// d'ordre des écritures (`readAfterWrite`) : un espion posé sur `backend` la contournerait.
 import type { Editor, JSONContent } from '@tiptap/core';
+import { NodeSelection } from '@tiptap/pm/state';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { imageCoverAction } from '@/features/editor/imageCover';
 import { settle } from '@/features/lighten/testEditors';
 import { backend } from '@/lib/backend';
+import { demoBackend } from '@/lib/backend/demo';
 import type { Page } from '@/lib/types';
 import { useToasts } from '@/store/toasts';
+import { rewriteTimeout } from './rowRewrite';
 import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
 import { DatabaseView } from './DatabaseView';
@@ -19,24 +24,32 @@ import type { Row } from './model';
 
 const PHOTO = '3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg';
 const OLD = '9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png';
+const DATA = 'data:image/png;base64,iVBORw0KGgo=';
 const at = '2026-11-20T08:00:00.000Z';
 const text = (value: string): JSONContent => ({
   type: 'paragraph',
   content: [{ type: 'text', text: value }],
 });
 const photo = { attachment: PHOTO, alt: 'Quais', caption: 'Au lever du jour', width: 60 };
-const body = {
-  type: 'doc',
-  content: [text('Avant'), { type: 'image', attrs: photo }, text('Après')],
-};
+const doc = (...content: JSONContent[]) => ({ type: 'doc', content });
+const body = doc(text('Avant'), { type: 'image', attrs: photo }, text('Après'));
 
 let id = '';
-let root: Root;
+const views: { root: Root; host: HTMLDivElement }[] = [];
 let host: HTMLDivElement;
-let mounted = false;
 
-/** La ligne `r1` en pleine page, telle que l'affiche `PageView`. */
-async function mount(look: Partial<Row> = {}) {
+/** Une vue de la base, la ligne `rowId` en pleine page, telle que l'affiche `PageView`. */
+async function show(rowId: string) {
+  const page = (await backend.getPage(id)) as Page;
+  const view = { host: document.body.appendChild(document.createElement('div')), root: null! };
+  view.root = createRoot(view.host);
+  views.push(view as { root: Root; host: HTMLDivElement });
+  await act(async () => view.root.render(<DatabaseView page={page} rowId={rowId} />));
+  return view.host;
+}
+
+/** La base, puis la ligne `r1` en pleine page. */
+async function mount(look: Partial<Row> = {}, content: unknown = body) {
   const created = await backend.createPage(
     { kind: 'database', parentId: null, title: 'Carnet', icon: null },
     null,
@@ -46,14 +59,7 @@ async function mount(look: Partial<Row> = {}) {
     content: {
       properties: [{ id: 't', name: 'Note', type: 'title' }],
       rows: [
-        {
-          id: 'r1',
-          cells: { t: 'Club photo' },
-          createdAt: at,
-          updatedAt: at,
-          content: body,
-          ...look,
-        },
+        { id: 'r1', cells: { t: 'Club photo' }, createdAt: at, updatedAt: at, content, ...look },
         { id: 'r2', cells: { t: 'Potager' }, createdAt: at, updatedAt: at },
       ],
       views: [{ id: 'v', name: 'Tableau', type: 'table' }],
@@ -61,21 +67,18 @@ async function mount(look: Partial<Row> = {}) {
     },
   });
   useWorkspace.setState({ pages: await backend.listPages(), currentId: id, currentRowId: 'r1' });
-  const page = (await backend.getPage(id)) as Page;
-  host = document.body.appendChild(document.createElement('div'));
-  root = createRoot(host);
-  mounted = true;
-  await act(async () => root.render(<DatabaseView page={page} rowId="r1" />));
+  host = await show('r1');
   // L'éditeur de la fiche est chargé à la demande, puis son contenu lu.
   for (let i = 0; i < 100 && !editor()?.isInitialized; i++) await settle(20);
   await settle(20);
 }
 
-function unmount() {
-  if (!mounted) return;
-  mounted = false;
-  act(() => root.unmount());
-  host.remove();
+/** Ferme les vues (la fiche avec). */
+function close() {
+  for (const view of views.splice(0)) {
+    act(() => view.root.unmount());
+    view.host.remove();
+  }
 }
 
 beforeEach(() => {
@@ -83,99 +86,149 @@ beforeEach(() => {
   useToasts.setState({ toasts: [] });
 });
 afterEach(() => {
-  unmount();
+  close();
   vi.restoreAllMocks();
 });
 
-const editor = () =>
-  (host.querySelector('.ProseMirror.row-content') as (HTMLElement & { editor?: Editor }) | null)
+const editor = (scope: HTMLElement = host) =>
+  (scope?.querySelector('.ProseMirror.row-content') as (HTMLElement & { editor?: Editor }) | null)
     ?.editor ?? null;
-const blocks = () => editor()!.getJSON().content ?? [];
-const imagesIn = (doc: unknown) =>
-  JSON.stringify(doc ?? null).match(/"type":"image"/g)?.length ?? 0;
-const stored = async () => {
-  const rows = (await backend.getPage(id)).content as { rows: Row[] };
+/** Références d'image d'un contenu, dans l'ordre. */
+const refsIn = (content: unknown) =>
+  [...JSON.stringify(content ?? null).matchAll(/"(?:attachment|src)":"([^"]+)"/g)].map((m) => m[1]);
+/**
+ * Ce qui est enregistré pour `r1`. `engine` : lu dans le moteur même, sans attendre les écritures
+ * en cours (depuis une écriture du moteur, attendre les écritures attendrait celle-ci).
+ */
+const stored = async (engine = false) => {
+  const source = engine ? demoBackend : backend;
+  const rows = (await source.getPage(id)).content as { rows: Row[] };
   const row = rows.rows.find((r) => r.id === 'r1')!;
-  return { row, content: (await backend.getRowContent(id, 'r1')) as JSONContent | null };
+  return { row, content: (await source.getRowContent(id, 'r1')) as JSONContent | null };
 };
-const imagePos = () => {
+/** Où est l'image `value` dans ce qui est enregistré : couverture, contenu (combien de fois). */
+const whereIs = async (value: string, engine = false) => {
+  const { row, content } = await stored(engine);
+  return {
+    cover: row.cover === value,
+    inContent: refsIn(content).filter((r) => r === value).length,
+  };
+};
+const imagePos = (value = PHOTO) => {
   let pos = -1;
   editor()!.state.doc.descendants((node, at) => {
-    if (node.type.name === 'image' && pos < 0) pos = at;
+    if (
+      pos < 0 &&
+      node.type.name === 'image' &&
+      (node.attrs.attachment ?? node.attrs.src) === value
+    )
+      pos = at;
     return pos < 0;
   });
   return pos;
 };
-/** « Mettre en couverture » sur la première image, comme le bouton de l'image. */
-async function toCover() {
-  await act(async () => imageCoverAction(editor()!)!(imagePos()));
+/** « Mettre en couverture » sur une image, comme son bouton. */
+async function toCover(value = PHOTO) {
+  await act(async () => imageCoverAction(editor()!)!(imagePos(value)));
   await settle(50);
 }
-/** « Déplacer dans le contenu », le bouton de la couverture. */
-async function toContent() {
-  const button = host.querySelector<HTMLButtonElement>(
+const toContentButton = () =>
+  host.querySelector<HTMLButtonElement>(
     '.page-cover .cover-actions button[aria-label="Déplacer dans le contenu"]',
   );
-  expect(button).toBeTruthy();
-  await act(async () => button!.click());
+/** « Déplacer dans le contenu », le bouton de la couverture. */
+async function toContent() {
+  expect(toContentButton()).toBeTruthy();
+  await act(async () => toContentButton()!.click());
   await settle(50);
 }
 const lastToast = () => useToasts.getState().toasts.at(-1);
 async function undo() {
   await act(async () => lastToast()!.action!.run());
-  await settle(50);
+  await settle(80);
+}
+/** Frappe dans la fiche, comme le fait une commande (le gel n'arrête pas les commandes). */
+const typeInFiche = (value: string) =>
+  act(async () => {
+    editor()?.commands.insertContentAt(editor()!.state.doc.content.size, text(value));
+  });
+/** Écriture du cœur retenue jusqu'à `release` : une grosse base, l'écrivain pris ailleurs. */
+function slowMove() {
+  const control = { release: () => {} };
+  const real = demoBackend.moveRowImage.bind(demoBackend);
+  vi.spyOn(demoBackend, 'moveRowImage').mockImplementationOnce(
+    (...args) =>
+      new Promise((resolve, reject) => {
+        control.release = () => void real(...args).then(resolve, reject);
+      }),
+  );
+  return control;
 }
 
 describe('du contenu vers la couverture', () => {
-  it('l’image devient la couverture et quitte le contenu, en une écriture', async () => {
+  it('le cœur déplace l’image : couverture posée, contenu sans elle, fiche relue', async () => {
     await mount();
     expect(host.querySelector('.page-cover')).toBeNull();
-    const writes = vi.spyOn(backend, 'updatePage');
-    const saved = vi.spyOn(backend, 'saveAttachment');
+    const move = vi.spyOn(demoBackend, 'moveRowImage');
+    const writes = vi.spyOn(demoBackend, 'updatePage');
+    const saved = vi.spyOn(demoBackend, 'saveAttachment');
     await toCover();
 
-    // Une seule écriture de la base, qui porte la couverture et le contenu de la ligne.
-    expect(writes).toHaveBeenCalledTimes(1);
-    const sent = (writes.mock.calls[0][1].content as { rows: Row[] }).rows[0];
-    expect(sent.cover).toBe(PHOTO);
-    expect(imagesIn(sent.content)).toBe(0);
-    // Aucun fichier créé : seule la référence bouge.
+    expect(move).toHaveBeenCalledTimes(1);
+    // Ni écriture de la base entière, ni fichier : seule la référence bouge.
+    expect(writes).not.toHaveBeenCalled();
     expect(saved).not.toHaveBeenCalled();
-
     const { row, content } = await stored();
     expect(row.cover).toBe(PHOTO);
     expect(row.coverLook).toEqual({
       image: { alt: 'Quais', caption: 'Au lever du jour', width: 60 },
     });
-    expect(imagesIn(content)).toBe(0);
-    expect(blocks().map((b) => b.type)).toEqual(['paragraph', 'paragraph']);
+    expect(refsIn(content)).toEqual([]);
+    expect(refsIn(editor()!.getJSON())).toEqual([]);
     expect(host.querySelector('.page-cover')).toBeTruthy();
     expect(lastToast()).toMatchObject({ kind: 'success', message: 'Image mise en couverture.' });
     // Le focus reste dans le contenu (docs/UI.md §4).
     expect(document.activeElement).toBe(host.querySelector('.ProseMirror.row-content'));
   });
 
-  it('⌘/Ctrl + Z ne ramène pas l’image dans le contenu : elle n’y serait qu’en double', async () => {
+  it('⌘/Ctrl + Z ne ramène pas l’image dans le contenu', async () => {
     await mount();
+    await typeInFiche('avant le geste');
+    await settle(700);
     await toCover();
     await act(async () => editor()!.commands.undo());
     await settle(700);
-    expect(imagesIn(editor()!.getJSON())).toBe(0);
-    expect(imagesIn((await stored()).content)).toBe(0);
-    expect((await stored()).row.cover).toBe(PHOTO);
+    expect(refsIn(editor()!.getJSON())).toEqual([]);
+    expect(await whereIs(PHOTO)).toEqual({ cover: true, inContent: 0 });
   });
 
-  it('une couverture image déjà en place prend la place de l’image dans le contenu', async () => {
-    await mount({ cover: OLD, coverLook: { y: 20, height: 'small' } });
+  it('une couverture image prend sa place, même intégrée en data: (sonde S12)', async () => {
+    for (const old of [OLD, DATA]) {
+      close();
+      await mount({ cover: old, coverLook: { y: 20, height: 'small' } });
+      await toCover();
+      const { row, content } = await stored();
+      expect(row.cover).toBe(PHOTO);
+      expect(row.coverLook).toMatchObject({ height: 'small' });
+      expect(refsIn(content)).toEqual([old]);
+      expect(lastToast()?.message).toMatch(/l’ancienne couverture a pris sa place/);
+    }
+  });
+
+  it('déjà la couverture : l’image quitte le contenu, rien ne s’échange (sonde S10)', async () => {
+    await mount({ cover: PHOTO, coverLook: { y: 30, image: { caption: 'ancienne' } } });
     await toCover();
     const { row, content } = await stored();
     expect(row.cover).toBe(PHOTO);
-    expect(row.coverLook).toMatchObject({ height: 'small' });
-    expect(content?.content?.[1]).toMatchObject({ type: 'image', attrs: { attachment: OLD } });
-    expect(lastToast()?.message).toMatch(/l’ancienne couverture a pris sa place/);
+    expect(row.coverLook).toEqual({
+      y: 30,
+      image: { alt: 'Quais', caption: 'Au lever du jour', width: 60 },
+    });
+    expect(refsIn(content)).toEqual([]);
+    expect(lastToast()?.message).toBe('Image mise en couverture.');
   });
 
-  it('« Annuler » remet tout comme avant : couverture d’avant, image à sa place avec sa légende', async () => {
+  it('« Annuler » : couverture d’avant et image à sa place ; une seconde fois, rien', async () => {
     await mount({ coverLook: { type: 'gradient', value: 'aurore', height: 'large' } });
     await toCover();
     await undo();
@@ -184,120 +237,487 @@ describe('du contenu vers la couverture', () => {
     expect(row.coverLook).toEqual({ type: 'gradient', value: 'aurore', height: 'large' });
     expect(content?.content?.map((b) => b.type)).toEqual(['paragraph', 'image', 'paragraph']);
     expect(content?.content?.[1].attrs).toMatchObject(photo);
-    // Une seconde fois (le bouton du même message, ou de la cloche) : plus rien à annuler, et
-    // c'est dit.
     await undo();
     expect(lastToast()?.message).toMatch(/Rien à annuler/);
-    expect(imagesIn((await stored()).content)).toBe(1);
+    expect(await whereIs(PHOTO)).toEqual({ cover: false, inContent: 1 });
+  });
+
+  it('« Annuler » d’un échange : chaque image reprend sa place', async () => {
+    await mount({ cover: OLD, coverLook: { y: 20, height: 'small' } });
+    await toCover();
+    await undo();
+    const { row, content } = await stored();
+    expect(row.cover).toBe(OLD);
+    expect(row.coverLook).toMatchObject({ y: 20, height: 'small' });
+    expect(refsIn(content)).toEqual([PHOTO]);
+    expect(content?.content?.[1].attrs).toMatchObject(photo);
   });
 });
 
 describe('de la couverture vers le contenu', () => {
-  it('l’image arrive en tête du contenu, la couverture est retirée', async () => {
+  it('l’image arrive en tête du contenu, la couverture est retirée ; « Annuler » la rend', async () => {
     await mount({ cover: OLD, coverLook: { y: 30, height: 'large' } });
     await toContent();
     const { row, content } = await stored();
     expect(row.cover).toBeUndefined();
     expect(row.coverLook).toBeUndefined();
     expect(content?.content?.[0]).toMatchObject({ type: 'image', attrs: { attachment: OLD } });
-    expect(imagesIn(content)).toBe(2);
+    expect(refsIn(content)).toEqual([OLD, PHOTO]);
     expect(host.querySelector('.page-cover')).toBeNull();
     // Le focus va à l'image arrivée, pas sur <body>.
     expect(document.activeElement).toBe(host.querySelector('.ProseMirror.row-content'));
-    expect(editor()!.state.selection.from).toBe(0);
-    // « Annuler » : la couverture revient, position et hauteur comprises.
+    expect(editor()!.state.selection).toBeInstanceOf(NodeSelection);
     await undo();
     const back = await stored();
     expect(back.row).toMatchObject({ cover: OLD, coverLook: { y: 30, height: 'large' } });
-    expect(imagesIn(back.content)).toBe(1);
+    expect(refsIn(back.content)).toEqual([PHOTO]);
   });
 
-  it('pas d’entrée pour un dégradé, une couleur ou une image intégrée', async () => {
+  it('« Annuler » ne fait rien si la ligne a repris une couverture depuis', async () => {
+    await mount({ cover: OLD });
+    await toContent();
+    const action = lastToast()!.action!;
+    // Une autre couverture choisie entre-temps (un dégradé).
+    await act(async () => {
+      [...host.querySelectorAll<HTMLButtonElement>('button.add-cover')]
+        .find((b) => b.textContent?.includes('Ajouter une couverture'))
+        ?.click();
+    });
+    await act(async () => {
+      document.querySelector<HTMLButtonElement>('.cover-picker .cover-tile')?.click();
+    });
+    await settle(800);
+    expect((await stored()).row.coverLook).toMatchObject({ type: 'gradient' });
+    await act(async () => action.run());
+    await settle(80);
+    expect(lastToast()?.message).toMatch(/Rien à annuler/);
+    expect(await whereIs(OLD)).toEqual({ cover: false, inContent: 1 });
+  });
+
+  it('« Annuler » garde ce qui a été saisi sur l’image entre-temps (sonde S9)', async () => {
+    await mount({ cover: OLD, coverLook: { y: 30, height: 'large' } });
+    await toContent();
+    await act(async () => {
+      editor()!
+        .chain()
+        .setNodeSelection(0)
+        .updateAttributes('image', { caption: 'LÉGENDE TAPÉE' })
+        .run();
+    });
+    await settle(700);
+    await undo();
+    const { row } = await stored();
+    expect(row).toMatchObject({
+      cover: OLD,
+      coverLook: { y: 30, height: 'large', image: { caption: 'LÉGENDE TAPÉE' } },
+    });
+  });
+
+  it('une couverture data: se déplace aussi, telle quelle ; pas d’entrée pour un dégradé', async () => {
+    await mount({ cover: DATA });
+    await toContent();
+    expect(refsIn((await stored()).content)).toEqual([DATA, PHOTO]);
+    close();
     await mount({ coverLook: { type: 'gradient', value: 'aurore' } });
     expect(host.querySelector('.page-cover')).toBeTruthy();
-    expect(host.querySelector('[aria-label="Déplacer dans le contenu"]')).toBeNull();
-    unmount();
-    await mount({ cover: 'data:image/png;base64,iVBORw0KGgo=' });
-    expect(host.querySelector('[aria-label="Déplacer dans le contenu"]')).toBeNull();
+    expect(toContentButton()).toBeNull();
+  });
+
+  it('deux appels avant le rendu suivant : une seule image (sonde S7)', async () => {
+    await mount({ cover: OLD });
+    const button = toContentButton()!;
+    await act(async () => {
+      button.click();
+      button.click();
+    });
+    await settle(100);
+    expect(await whereIs(OLD)).toEqual({ cover: false, inContent: 1 });
+    // Le second appel attend le premier, puis n'a plus rien à faire : aucun message d'erreur.
+    expect(useToasts.getState().toasts.filter((t) => t.kind === 'error')).toEqual([]);
   });
 
   it('aller-retour : la même image, une seule fois, avec sa légende et sa largeur ; aucun fichier', async () => {
     await mount();
-    const saved = vi.spyOn(backend, 'saveAttachment');
+    const saved = vi.spyOn(demoBackend, 'saveAttachment');
     await toCover();
     await toContent();
     await settle(700);
     const { row, content } = await stored();
     expect(row.cover).toBeUndefined();
     expect(row.coverLook).toBeUndefined();
-    expect(imagesIn(content)).toBe(1);
+    expect(refsIn(content)).toEqual([PHOTO]);
     expect(content?.content?.[0]).toMatchObject({ type: 'image', attrs: photo });
     expect(saved).not.toHaveBeenCalled();
   });
 });
 
-describe('aucune perte', () => {
-  it('l’écriture refusée : rien ne bouge, ni à l’écran ni en base, et le message le dit', async () => {
-    await mount();
-    vi.spyOn(backend, 'updatePage').mockRejectedValueOnce(new Error('disque plein'));
+describe('aucune perte, même avec une écriture lente', () => {
+  it('frappe pendant l’écriture puis fiche fermée : l’image reste dans le contenu (sonde S1)', async () => {
+    await mount({ cover: OLD });
+    const slow = slowMove();
+    await act(async () => toContentButton()!.click());
+    await settle(10);
+    await typeInFiche('frappe');
+    close();
+    await settle(300);
+    slow.release();
+    await settle(800);
+    expect(await whereIs(OLD)).toEqual({ cover: false, inContent: 1 });
+    expect(JSON.stringify((await stored()).content)).toContain('frappe');
+  });
+
+  it('échange, frappe pendant l’écriture puis fiche fermée : chaque image à un endroit (sonde S11)', async () => {
+    await mount({ cover: OLD });
+    const slow = slowMove();
+    await act(async () => imageCoverAction(editor()!)!(imagePos()));
+    await settle(10);
+    await typeInFiche('frappe');
+    close();
+    await settle(300);
+    slow.release();
+    await settle(800);
+    expect(await whereIs(PHOTO)).toEqual({ cover: true, inContent: 0 });
+    expect(await whereIs(OLD)).toEqual({ cover: false, inContent: 1 });
+    expect(JSON.stringify((await stored()).content)).toContain('frappe');
+  });
+
+  it(
+    'fiche ouverte, écriture de plus de 600 ms : à chaque écriture, l’image est quelque part (sonde S2)',
+    { timeout: 10_000 },
+    async () => {
+      await mount({ cover: OLD });
+      // Après chaque écriture du moteur sur cette ligne : où est l'image ?
+      const seen: { cover: boolean; inContent: number }[] = [];
+      const overs: unknown[] = [];
+      const realSet = demoBackend.setRowContent.bind(demoBackend);
+      vi.spyOn(demoBackend, 'setRowContent').mockImplementation(async (...args) => {
+        const preview = await realSet(...args);
+        seen.push(await whereIs(OLD, true));
+        return preview;
+      });
+      // La première écriture du geste attend `release` (écriture lente).
+      let release = () => {};
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      let first = true;
+      const realMove = demoBackend.moveRowImage.bind(demoBackend);
+      vi.spyOn(demoBackend, 'moveRowImage').mockImplementation(async (...args) => {
+        if (first) {
+          first = false;
+          await gate;
+        }
+        if (args[2].over) overs.push(args[2].over.content);
+        const moved = await realMove(...args);
+        seen.push(await whereIs(OLD, true));
+        return moved;
+      });
+      await act(async () => toContentButton()!.click());
+      await settle(10);
+      await typeInFiche('frappe');
+      await settle(900);
+      release();
+      await settle(900);
+      // La saisie retenue pendant le geste a été écrite par le cœur, geste appliqué.
+      expect(overs).toHaveLength(1);
+      expect(JSON.stringify(overs[0])).toContain('frappe');
+      expect(seen.length).toBeGreaterThan(1);
+      expect(seen.every((s) => s.cover || s.inContent > 0)).toBe(true);
+      expect(await whereIs(OLD)).toEqual({ cover: false, inContent: 1 });
+      expect(refsIn(editor()!.getJSON())).toEqual([OLD, PHOTO]);
+      expect(JSON.stringify(editor()!.getJSON())).toContain('frappe');
+    },
+  );
+
+  it(
+    'la vue « Pièces jointes » voit chaque fichier cité par la ligne à chaque écriture du geste',
+    { timeout: 20_000 },
+    async () => {
+      // De vraies pièces jointes : l'inventaire ne parle que des fichiers du dossier.
+      const save = (name: string) =>
+        backend.saveAttachment(new Blob(['x'], { type: 'image/png' }), name);
+      const cover = await save('couverture.png');
+      const image = await save('image.png');
+      await mount({ cover }, doc(text('Avant'), { type: 'image', attrs: { attachment: image } }));
+      /** Les deux fichiers, cités par la ligne `r1`, après chaque écriture du moteur. */
+      const seen: string[] = [];
+      const look = async (when: string) => {
+        const inventory = await demoBackend.attachmentInventory();
+        for (const id of [cover, image]) {
+          const use = inventory.files.find((f) => f.id === id);
+          const byRow = use?.citations.some((c) => c.place === 'row' && c.rowId === 'r1');
+          if (use?.status !== 'cited' || !byRow) seen.push(`${when} : ${id} ${use?.status}`);
+        }
+      };
+      const realSet = demoBackend.setRowContent.bind(demoBackend);
+      vi.spyOn(demoBackend, 'setRowContent').mockImplementation(async (...args) => {
+        const preview = await realSet(...args);
+        await look('setRowContent');
+        return preview;
+      });
+      let release = () => {};
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      let first = true;
+      const realMove = demoBackend.moveRowImage.bind(demoBackend);
+      vi.spyOn(demoBackend, 'moveRowImage').mockImplementation(async (...args) => {
+        if (first) {
+          first = false;
+          await gate;
+        }
+        const moved = await realMove(...args);
+        await look('moveRowImage');
+        return moved;
+      });
+      // Vers la couverture, avec échange, frappe pendant l'écriture, puis retour et « Annuler ».
+      await act(async () => imageCoverAction(editor()!)!(imagePos(image)));
+      await settle(10);
+      await typeInFiche('frappe');
+      await settle(700);
+      release();
+      await settle(1500);
+      await toContent();
+      await settle(800);
+      await undo();
+      await settle(800);
+      await look('fin');
+      expect(seen).toEqual([]);
+      expect(await whereIs(image)).toEqual({ cover: true, inContent: 0 });
+      expect(await whereIs(cover)).toEqual({ cover: false, inContent: 1 });
+    },
+  );
+
+  it('« Annuler » après un changement du contenu : jamais dans un tableau, l’image reste (sonde S20)', async () => {
+    const table = {
+      type: 'table',
+      content: [
+        { type: 'tableRow', content: [{ type: 'tableCell', content: [text('a')] }] },
+        { type: 'tableRow', content: [{ type: 'tableCell', content: [text('c')] }] },
+      ],
+    };
+    const columns = {
+      type: 'columns',
+      content: [
+        { type: 'column', content: [text('Gauche')] },
+        { type: 'column', content: [{ type: 'image', attrs: photo }] },
+      ],
+    };
+    await mount({}, doc(columns, table));
     await toCover();
+    // Le bloc de colonnes supprimé : le tableau prend sa place, à l'indice où était l'image.
+    await act(async () => {
+      editor()!.commands.deleteRange({ from: 0, to: editor()!.state.doc.child(0).nodeSize });
+    });
+    await settle(700);
+    await undo();
     const { row, content } = await stored();
     expect(row.cover).toBeUndefined();
-    expect(imagesIn(content)).toBe(1);
-    expect(imagesIn(editor()!.getJSON())).toBe(1);
+    // En tête du document, pas dans une rangée du tableau ; l'éditeur l'a gardée.
+    expect(content?.content?.[0]).toMatchObject({ type: 'image', attrs: photo });
+    expect(refsIn(editor()!.getJSON())).toEqual([PHOTO]);
+    // La frappe suivante l'enregistre telle quelle.
+    await typeInFiche('après');
+    await settle(700);
+    expect(await whereIs(PHOTO)).toEqual({ cover: false, inContent: 1 });
+  });
+
+  it('délai dépassé pendant l’écriture du cœur : son issue est attendue, rien n’est perdu (sonde S15)', async () => {
+    const delay = rewriteTimeout.ms;
+    rewriteTimeout.ms = 300;
+    try {
+      await mount({ cover: OLD });
+      let release = () => {};
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      const real = demoBackend.moveRowImage.bind(demoBackend);
+      vi.spyOn(demoBackend, 'moveRowImage').mockImplementationOnce(async (...args) => {
+        await gate;
+        return real(...args);
+      });
+      await act(async () => toContentButton()!.click());
+      await settle(500);
+      // Le délai est passé : le geste attend, et le dit ; aucun échec annoncé.
+      expect(lastToast()?.message).toMatch(/attend la base de données/);
+      expect(useToasts.getState().toasts.some((t) => t.kind === 'error')).toBe(false);
+      await typeInFiche('frappe');
+      release();
+      await settle(900);
+      expect(await whereIs(OLD)).toEqual({ cover: false, inContent: 1 });
+      expect(refsIn(editor()!.getJSON())).toEqual([OLD, PHOTO]);
+      expect(host.querySelector('.page-cover')).toBeNull();
+      await typeInFiche('encore');
+      await settle(700);
+      expect(await whereIs(OLD)).toEqual({ cover: false, inContent: 1 });
+      expect(JSON.stringify((await stored()).content)).toContain('encore');
+    } finally {
+      rewriteTimeout.ms = delay;
+    }
+  });
+
+  /** Renomme la ligne affichée dans `scope` par son champ de titre, puis le quitte. */
+  const rename = async (scope: HTMLElement, title: string) => {
+    const field = scope.querySelector<HTMLTextAreaElement>('textarea.page-title')!;
+    await act(async () => {
+      field.focus();
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(
+        field,
+        title,
+      );
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => field.blur());
+  };
+
+  it('la ligne renommée dans la fiche pendant l’écriture garde son nouveau titre (sonde S13)', async () => {
+    await mount();
+    const slow = slowMove();
+    await act(async () => imageCoverAction(editor()!)!(imagePos()));
+    await settle(10);
+    await rename(host, 'Club photo renommé');
+    await settle(700);
+    slow.release();
+    await settle(900);
+    const { row } = await stored();
+    expect(row.cover).toBe(PHOTO);
+    expect(row.cells.t).toBe('Club photo renommé');
+    expect(host.querySelector<HTMLTextAreaElement>('textarea.page-title')!.value).toBe(
+      'Club photo renommé',
+    );
+  });
+
+  it('la même ligne renommée depuis une autre vue pendant l’écriture garde son titre (sonde S14)', async () => {
+    await mount();
+    const other = await show('r1');
+    await settle(80);
+    const slow = slowMove();
+    await act(async () => imageCoverAction(editor()!)!(imagePos()));
+    await settle(10);
+    await rename(other, 'Renommé ailleurs');
+    await settle(700);
+    slow.release();
+    await settle(900);
+    const { row } = await stored();
+    expect(row.cover).toBe(PHOTO);
+    expect(row.cells.t).toBe('Renommé ailleurs');
+  });
+
+  it('le cœur refuse : rien ne bouge, ni à l’écran ni en base, et le message le dit', async () => {
+    await mount();
+    vi.spyOn(demoBackend, 'moveRowImage').mockRejectedValueOnce(new Error('disque plein'));
+    await toCover();
+    expect(await whereIs(PHOTO)).toEqual({ cover: false, inContent: 1 });
+    expect(refsIn(editor()!.getJSON())).toEqual([PHOTO]);
     expect(host.querySelector('.page-cover')).toBeNull();
     expect(lastToast()).toMatchObject({
       kind: 'error',
       message: 'L’image n’a pas été déplacée : disque plein',
     });
-    // Ce que la vue réécrit ensuite n'ajoute pas la couverture refusée.
-    await settle(700);
-    expect((await stored()).row.cover).toBeUndefined();
+    // La fiche n'est pas restée gelée.
+    expect(editor()!.isEditable).toBe(true);
   });
 
-  it('l’enregistrement de la fiche qui suit échoue : la base a déjà le geste entier', async () => {
+  it('une autre vue de la même base ne remet pas la ligne d’avant (point 4)', async () => {
     await mount();
-    vi.spyOn(backend, 'setRowContent').mockRejectedValue(new Error('disque plein'));
+    // Une seconde vue de la base, ouverte avant le geste, sur l'autre ligne.
+    const other = await show('r2');
+    await settle(50);
     await toCover();
-    await settle(700);
-    const { row, content } = await stored();
-    expect(row.cover).toBe(PHOTO);
-    expect(imagesIn(content)).toBe(0);
-  });
-
-  it('la fiche fermée pendant l’écriture : le geste est entier en base, l’image à un seul endroit', async () => {
-    await mount();
-    let release = () => {};
-    const real = backend.updatePage.bind(backend);
-    vi.spyOn(backend, 'updatePage').mockImplementationOnce(
-      (...args) =>
-        new Promise((resolve, reject) => {
-          release = () => void real(...args).then(resolve, reject);
-        }),
-    );
-    let gesture: Promise<void> = Promise.resolve();
+    // Elle modifie la base (titre de sa ligne) : la base entière part de sa mémoire.
+    const title = other.querySelector<HTMLTextAreaElement>('textarea.page-title')!;
     await act(async () => {
-      gesture = Promise.resolve(imageCoverAction(editor()!)!(imagePos()));
+      title.focus();
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(
+        title,
+        'Potager renommé',
+      );
+      title.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => title.blur());
+    await settle(800);
+    const { row } = await stored();
+    expect(row.cover).toBe(PHOTO);
+    expect(((await backend.getPage(id)).content as { rows: Row[] }).rows[1].cells.t).toBe(
+      'Potager renommé',
+    );
+  });
+});
+
+describe('clavier et bouton', () => {
+  const WEB = 'https://exemple.org/a.jpg';
+  const WEB2 = 'https://exemple.org/b.jpg';
+  const imageAt = (src: string): JSONContent => ({ type: 'image', attrs: { src } });
+
+  it('Tab sur une image sélectionnée va à son bouton, pas à celui d’une autre image', async () => {
+    await mount(
+      {},
+      doc(imageAt(WEB), text('Entre'), {
+        type: 'bulletList',
+        content: [
+          { type: 'listItem', content: [text('Premier')] },
+          // Le second élément peut être décalé : Tab le ferait sans le raccourci de l'image.
+          { type: 'listItem', content: [text('Élément'), imageAt(WEB2)] },
+        ],
+      }),
+    );
+    const buttons = () => [...host.querySelectorAll<HTMLButtonElement>('.image-actions button')];
+    expect(buttons()).toHaveLength(2);
+    // La seconde image, dans un élément de liste : Tab ne décale pas l'élément.
+    const before = JSON.stringify(editor()!.getJSON());
+    await act(async () => {
+      editor()!.chain().setNodeSelection(imagePos(WEB2)).focus().run();
+    });
+    await act(async () => {
+      editor()!.view.dom.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Tab', keyCode: 9, bubbles: true, cancelable: true }),
+      );
     });
     await settle(10);
-    unmount();
-    release();
-    await gesture;
-    await settle(50);
-    const { row, content } = await stored();
-    expect(row.cover).toBe(PHOTO);
-    expect(imagesIn(content)).toBe(0);
+    expect(document.activeElement).toBe(buttons()[1]);
+    expect(JSON.stringify(editor()!.getJSON())).toBe(before);
   });
 
-  it('une image déjà écrite par le contenu, puis frappe pendant l’écriture : rien n’est perdu', async () => {
-    await mount();
-    // Une saisie en attente d'enregistrement part avant le geste, dans l'ordre.
-    await act(async () => editor()!.chain().focus('end').insertContent(' encore').run());
-    await toCover();
-    await settle(700);
-    const { row, content } = await stored();
-    expect(row.cover).toBe(PHOTO);
-    expect(imagesIn(content)).toBe(0);
-    expect(JSON.stringify(content)).toContain('Après encore');
+  it('dans une cellule de tableau, Tab va aussi au bouton de l’image, pas à la cellule suivante', async () => {
+    await mount(
+      {},
+      doc({
+        type: 'table',
+        content: [
+          {
+            type: 'tableRow',
+            content: [
+              { type: 'tableCell', content: [text('Photo'), imageAt(WEB)] },
+              { type: 'tableCell', content: [text('Suivante')] },
+            ],
+          },
+        ],
+      }),
+    );
+    await act(async () => {
+      editor()!.chain().setNodeSelection(imagePos(WEB)).focus().run();
+    });
+    await act(async () => {
+      editor()!.view.dom.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Tab', keyCode: 9, bubbles: true, cancelable: true }),
+      );
+    });
+    await settle(10);
+    expect(document.activeElement).toBe(host.querySelector('.image-actions button'));
+    expect(editor()!.state.selection).toBeInstanceOf(NodeSelection);
+  });
+
+  it('fiche en lecture seule : les deux boutons ne font rien', async () => {
+    await mount({ cover: OLD }, doc(imageAt(WEB)));
+    const move = vi.spyOn(demoBackend, 'moveRowImage');
+    act(() => editor()!.setEditable(false, false));
+    await act(async () => host.querySelector<HTMLButtonElement>('.image-actions button')!.click());
+    await act(async () => toContentButton()!.click());
+    await settle(100);
+    expect(move).not.toHaveBeenCalled();
+    expect(await whereIs(OLD)).toEqual({ cover: true, inContent: 0 });
+    act(() => editor()!.setEditable(true, false));
+  });
+
+  it('bouton pour une adresse https:, pas pour une image intégrée ni http:', async () => {
+    await mount({}, doc(imageAt(WEB), imageAt(DATA), imageAt('http://exemple.org/c.jpg')));
+    const offered = [...host.querySelectorAll('.media-block')].map(
+      (block) => !!block.querySelector('.image-actions button'),
+    );
+    expect(offered).toEqual([true, false, false]);
   });
 });

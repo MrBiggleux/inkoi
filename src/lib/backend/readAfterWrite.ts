@@ -53,6 +53,7 @@ const WRITES = [
   'saveDoc',
   'mergeDocUpdate',
   'setRowContent',
+  'moveRowImage',
   'lightenPage',
   'movePage',
   'movePages',
@@ -72,7 +73,13 @@ const READS = ['getPage', 'getRowContent', 'getRowContents'] as const;
  */
 const INDEX_READS = ['backlinks', 'linkSources', 'rowLabels', 'searchRows'] as const;
 /** Écritures qui changent ce que lisent les index : le contenu d'une page ou d'une ligne. */
-const INDEX_WRITES = new Set<string>(['updatePage', 'saveDoc', 'mergeDocUpdate', 'setRowContent']);
+const INDEX_WRITES = new Set<string>([
+  'updatePage',
+  'saveDoc',
+  'mergeDocUpdate',
+  'setRowContent',
+  'moveRowImage',
+]);
 
 /** Commandes suivies, pour un test : une commande renommée sortirait de la règle sans bruit. */
 export const TRACKED: {

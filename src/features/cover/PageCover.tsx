@@ -417,8 +417,11 @@ export function PageCover({
           </button>
           {onMoveToContent && (
             <button
+              className="cover-to-content"
               title={t('cover.toContent')}
               aria-label={t('cover.toContent')}
+              // Explicite : sans lui, Tab saute les boutons dans WebKit (WKWebView de macOS).
+              tabIndex={0}
               onClick={onMoveToContent}
             >
               <ArrowDownToLine size={13} />

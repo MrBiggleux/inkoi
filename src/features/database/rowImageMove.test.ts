@@ -1,27 +1,26 @@
-// Image déplacée entre le contenu d'une ligne et sa couverture : règles du geste, en fonctions
-// pures (`rowImageMove.ts`). Le geste complet, avec l'écriture et l'éditeur : `rowImageMove.test.tsx`.
+// Image déplacée entre le contenu d'une ligne et sa couverture : le geste voulu, en fonctions
+// pures (`rowImageMove.ts`). Le déplacement lui-même est fait par le cœur (`row_image.rs`, et sa
+// copie du moteur de démonstration : `demoRowImage.test.ts`) ; le geste complet :
+// `rowImageMove.test.tsx`.
 import { getSchema, type JSONContent } from '@tiptap/core';
-import { EditorState } from '@tiptap/pm/state';
 import { describe, expect, it } from 'vitest';
 import { documentExtensions } from '@/features/editor/extensions';
 import type { Row } from './model';
 import {
   coverValueOfImage,
-  findImage,
+  imageInContent,
   imageOfCover,
   keptImageAttrs,
-  lookOf,
-  putBlockBack,
-  rowContentOf,
-  rowWithImageCover,
-  sameLook,
-  takeBlock,
-  withLook,
+  lookForImage,
+  moveToContent,
+  moveToCover,
+  pathAt,
+  replayOf,
 } from './rowImageMove';
-import { rowCover, withRowCover } from './rowLook';
+import { withRowCover } from './rowLook';
 
 const PHOTO = '3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg';
-const OTHER = '9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png';
+const OLD = '9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png';
 const WEB = 'https://exemple.org/photo.jpg';
 const DATA = 'data:image/png;base64,iVBORw0KGgo=';
 
@@ -32,7 +31,6 @@ const row = (extra: Partial<Row> = {}): Row => ({
   updatedAt: '2026-11-20T08:00:00.000Z',
   ...extra,
 });
-
 const full = {
   attachment: PHOTO,
   alt: 'Quais',
@@ -40,223 +38,158 @@ const full = {
   width: 60,
   ratio: 0.5,
 };
+const kept = { alt: 'Quais', caption: 'Au lever du jour', width: 60, ratio: 0.5 };
 
-describe('ce qui peut passer du contenu à la couverture', () => {
+describe('ce qui peut devenir une couverture', () => {
   it('une pièce jointe, ou une adresse https:', () => {
     expect(coverValueOfImage({ attachment: PHOTO })).toBe(PHOTO);
     expect(coverValueOfImage({ src: WEB })).toBe(WEB);
-    // Les deux : la pièce jointe d'abord, comme à l'affichage (`imageSource.ts`).
     expect(coverValueOfImage({ attachment: PHOTO, src: WEB })).toBe(PHOTO);
   });
 
-  it('ni une image intégrée, ni une adresse http:, ni un bloc en attente, ni un identifiant douteux', () => {
+  it('ni une image intégrée, ni une adresse http:, ni un bloc en attente', () => {
     expect(coverValueOfImage({ src: DATA })).toBeNull();
     expect(coverValueOfImage({ src: 'http://exemple.org/a.jpg' })).toBeNull();
     expect(coverValueOfImage({ src: null, attachment: null })).toBeNull();
     expect(coverValueOfImage({ attachment: '../../etc/passwd' })).toBeNull();
-    expect(coverValueOfImage(null)).toBeNull();
+    expect(moveToCover(row(), { src: DATA }, [0])).toBeNull();
   });
 
   it('les attributs sans place sur une couverture sont triés', () => {
-    expect(keptImageAttrs({ ...full, src: null, blockId: 'abc' })).toEqual({
-      alt: 'Quais',
-      caption: 'Au lever du jour',
-      width: 60,
-      ratio: 0.5,
-    });
+    expect(keptImageAttrs({ ...full, src: null, blockId: 'abc' })).toEqual(kept);
     expect(keptImageAttrs({ alt: '', caption: 3, width: 400, ratio: -1 })).toEqual({});
   });
 });
 
-describe('aller : l’image devient la couverture', () => {
-  it('l’image, centrée, et ce qu’elle avait en plus, gardé sans s’afficher', () => {
-    const moved = rowWithImageCover(row(), full);
-    expect(moved.cover).toBe(PHOTO);
-    expect(moved.coverLook).toEqual({
-      image: { alt: 'Quais', caption: 'Au lever du jour', width: 60, ratio: 0.5 },
-    });
-    expect(rowCover(moved)).toEqual({ type: 'image', value: PHOTO });
-  });
-
-  it('sans rien en plus, la ligne n’a pas de `coverLook`', () => {
-    const moved = rowWithImageCover(row(), { src: WEB });
-    expect(moved).toMatchObject({ cover: WEB });
-    expect(moved.coverLook).toBeUndefined();
-  });
-
-  it('la hauteur d’une couverture en place reste, sa position et son dégradé non', () => {
-    const gradient = row({ coverLook: { type: 'gradient', value: 'aurore', height: 'large' } });
-    expect(rowCover(rowWithImageCover(gradient, { attachment: PHOTO }))).toEqual({
-      type: 'image',
-      value: PHOTO,
-      height: 'large',
-    });
-    const image = row({ cover: OTHER, coverLook: { y: 20, height: 'small' } });
-    expect(rowCover(rowWithImageCover(image, { attachment: PHOTO }))).toEqual({
-      type: 'image',
-      value: PHOTO,
-      height: 'small',
+describe('vers la couverture', () => {
+  it('sans couverture : l’image quitte le contenu, ce qu’elle avait est gardé', () => {
+    expect(moveToCover(row(), full, [1])).toEqual({
+      expect: [{ cover: null, coverLook: null }],
+      take: { value: PHOTO, path: [1] },
+      put: null,
+      cover: PHOTO,
+      coverLook: { image: kept },
     });
   });
 
-  it('une image qui ne peut pas être une couverture laisse la ligne telle quelle', () => {
-    const before = row({ coverLook: { type: 'color', value: '#3f5170' } });
-    expect(rowWithImageCover(before, { src: DATA })).toBe(before);
+  it('une image de couverture, même intégrée ou en http:, prend sa place', () => {
+    for (const old of [OLD, DATA, 'http://exemple.org/a.jpg']) {
+      const move = moveToCover(
+        row({ cover: old, coverLook: { y: 20, height: 'small' } }),
+        full,
+        [1],
+      );
+      expect(move?.expect).toEqual([{ cover: old, coverLook: { y: 20, height: 'small' } }]);
+      expect(move?.put).toEqual({
+        node: { type: 'image', attrs: old === OLD ? { attachment: OLD } : { src: old } },
+        path: [1],
+      });
+      // La hauteur reste, la position de l'ancienne image non.
+      expect(move?.coverLook).toEqual({ height: 'small', image: kept });
+    }
   });
 
-  it('repositionner la couverture ou changer sa hauteur garde ce qui vient de l’image', () => {
-    const moved = rowWithImageCover(row(), full);
-    const moved2 = withRowCover(moved, { type: 'image', value: PHOTO, y: 30, height: 'large' });
-    expect(moved2.coverLook?.image).toEqual(moved.coverLook?.image);
-    // Une autre image à la place : plus rien à garder.
-    expect(withRowCover(moved, { type: 'image', value: OTHER }).coverLook).toBeUndefined();
-    expect(withRowCover(moved, { type: 'gradient', value: 'aurore' }).coverLook).toEqual({
-      type: 'gradient',
-      value: 'aurore',
+  it('un dégradé est remplacé, sa hauteur reste', () => {
+    const move = moveToCover(
+      row({ coverLook: { type: 'gradient', value: 'aurore', height: 'large' } }),
+      { attachment: PHOTO },
+      [0],
+    );
+    expect(move).toMatchObject({
+      expect: [{ cover: null, coverLook: { type: 'gradient', value: 'aurore', height: 'large' } }],
+      put: null,
+      coverLook: { height: 'large' },
+    });
+  });
+
+  it('déjà la couverture : rien ne s’échange, son cadrage reste', () => {
+    const move = moveToCover(
+      row({ cover: PHOTO, coverLook: { y: 30, image: { caption: 'Ancienne' } } }),
+      full,
+      [0],
+    );
+    expect(move).toMatchObject({
+      expect: [{ cover: PHOTO, coverLook: { y: 30, image: { caption: 'Ancienne' } } }],
+      put: null,
+      coverLook: { y: 30, image: kept },
     });
   });
 });
 
-describe('retour : la couverture redevient une image du contenu', () => {
-  it('pièce jointe ou adresse, avec ce qui avait été gardé', () => {
-    expect(imageOfCover(rowWithImageCover(row(), full))).toEqual(full);
-    expect(imageOfCover(row({ cover: WEB, coverLook: { y: 10 } }))).toEqual({ src: WEB });
+describe('vers le contenu', () => {
+  it('toute image de couverture, avec ce qui avait été gardé', () => {
+    const there = row({ cover: PHOTO, coverLook: { y: 80, image: kept } });
+    expect(imageOfCover(there)).toEqual(full);
+    expect(moveToContent(there)).toEqual({
+      expect: [{ cover: PHOTO, coverLook: { y: 80, image: kept } }],
+      take: null,
+      put: { node: { type: 'image', attrs: full }, path: [0] },
+      cover: null,
+    });
+    for (const old of [WEB, DATA, 'http://exemple.org/a.jpg'])
+      expect(moveToContent(row({ cover: old }))?.put).toEqual({
+        node: { type: 'image', attrs: { src: old } },
+        path: [0],
+      });
+  });
+
+  it('rien pour un dégradé, une couleur ou sans couverture', () => {
+    expect(moveToContent(row({ coverLook: { type: 'gradient', value: 'aurore' } }))).toBeNull();
+    expect(moveToContent(row({ coverLook: { type: 'color', value: '#3f5170' } }))).toBeNull();
+    expect(moveToContent(row())).toBeNull();
   });
 
   it('aller-retour : la même image, avec sa légende, sa largeur et son texte de remplacement', () => {
-    const there = rowWithImageCover(row(), full);
-    expect(imageOfCover(there)).toEqual(full);
-    // Le bandeau a été repositionné entre-temps : sa position ne passe pas sur l'image.
-    const moved = withRowCover(there, { type: 'image', value: PHOTO, y: 80 });
-    expect(imageOfCover(moved)).toEqual(full);
-  });
-
-  it('rien pour un dégradé, une couleur, une image intégrée ou sans couverture', () => {
-    expect(imageOfCover(row({ coverLook: { type: 'gradient', value: 'aurore' } }))).toBeNull();
-    expect(imageOfCover(row({ coverLook: { type: 'color', value: '#3f5170' } }))).toBeNull();
-    expect(imageOfCover(row({ cover: DATA }))).toBeNull();
-    expect(imageOfCover(row({ cover: 'http://exemple.org/a.jpg' }))).toBeNull();
-    expect(imageOfCover(row())).toBeNull();
+    const there = withRowCover(row(), { type: 'image', value: PHOTO });
+    const moved = { ...there, coverLook: moveToCover(row(), full, [0])!.coverLook } as Row;
+    // Le bandeau a été repositionné entre-temps : ce qui vient de l'image reste.
+    const repositioned = withRowCover(moved, { type: 'image', value: PHOTO, y: 80 });
+    expect(moveToContent(repositioned)?.put?.node).toEqual({ type: 'image', attrs: full });
   });
 });
 
-describe('couverture d’avant, remise à l’identique', () => {
-  it('les deux champs, ou leur absence', () => {
-    const before = row({ cover: OTHER, coverLook: { y: 20, height: 'small' } });
-    const look = lookOf(before);
-    const after = rowWithImageCover(before, full);
-    expect(sameLook(after, look)).toBe(false);
-    const back = withLook(after, look);
-    expect(back.cover).toBe(OTHER);
-    expect(back.coverLook).toEqual({ y: 20, height: 'small' });
-    const bare = withLook(after, lookOf(row()));
-    expect('cover' in bare || 'coverLook' in bare).toBe(false);
-  });
-});
-
-// --- Le contenu ----------------------------------------------------------------------------------
-
-const schema = getSchema(documentExtensions('page', true));
-const p = (text = ''): JSONContent =>
-  text ? { type: 'paragraph', content: [{ type: 'text', text }] } : { type: 'paragraph' };
-const img = (attrs: Record<string, unknown> = { attachment: PHOTO }): JSONContent => ({
-  type: 'image',
-  attrs,
-});
-const stateOf = (...content: JSONContent[]) =>
-  EditorState.create({ schema, doc: schema.nodeFromJSON({ type: 'doc', content }) });
-/** Forme d'un bloc : son type, son texte et ses enfants, sans les attributs par défaut. */
-const shape = (node: JSONContent | undefined): unknown =>
-  node && {
-    type: node.type,
-    ...(node.text ? { text: node.text } : {}),
-    ...(node.content ? { content: node.content.map(shape) } : {}),
-  };
-/** Position du premier bloc image du document. */
-const firstImage = (state: EditorState) => findImage(state.doc, 0, PHOTO);
-/** Retire l'image et rend le document obtenu, après vérification de son schéma. */
-const withoutImage = (state: EditorState) => {
-  const tr = state.tr;
-  takeBlock(tr, firstImage(state)!, null);
-  tr.doc.check();
-  return tr.doc.toJSON() as JSONContent;
-};
-
-describe('l’image quitte le contenu', () => {
-  it('au milieu du texte : le bloc seul part', () => {
-    expect(shape(withoutImage(stateOf(p('Avant'), img(), p('Après'))))).toEqual(
-      shape({ type: 'doc', content: [p('Avant'), p('Après')] }),
-    );
-  });
-
-  it('seule dans le document : un paragraphe vide reste, et la ligne n’a plus de contenu', () => {
-    const tr = stateOf(img()).tr;
-    takeBlock(tr, 0, null);
-    expect(rowContentOf(tr.doc)).toBeNull();
-  });
-
-  it('seule dans une colonne, un bloc repliable ou une cellule : le conteneur garde un paragraphe', () => {
-    const columns: JSONContent = {
-      type: 'columns',
-      content: [
-        { type: 'column', content: [img()] },
-        { type: 'column', content: [p('Droite')] },
+describe('reprise et repères', () => {
+  it('rejoué : la couverture d’après est acceptée, l’image peut déjà manquer', () => {
+    const move = moveToCover(row({ cover: OLD }), full, [1])!;
+    expect(replayOf(move)).toMatchObject({
+      expect: [
+        { cover: OLD, coverLook: null },
+        { cover: PHOTO, coverLook: { image: kept } },
       ],
-    };
-    const left = withoutImage(stateOf(columns)).content?.[0].content?.[0];
-    expect(shape(left)).toEqual(shape({ type: 'column', content: [p()] }));
-
-    const details: JSONContent = {
-      type: 'details',
-      content: [
-        { type: 'detailsSummary', content: [{ type: 'text', text: 'Titre' }] },
-        { type: 'detailsContent', content: [img()] },
-      ],
-    };
-    const inside = withoutImage(stateOf(details)).content?.[0].content?.[1];
-    expect(shape(inside)).toEqual(shape({ type: 'detailsContent', content: [p()] }));
-
-    const table: JSONContent = {
-      type: 'table',
-      content: [{ type: 'tableRow', content: [{ type: 'tableCell', content: [img()] }] }],
-    };
-    const cell = withoutImage(stateOf(table)).content?.[0].content?.[0].content?.[0];
-    expect(shape(cell)).toEqual(shape({ type: 'tableCell', content: [p()] }));
-  });
-
-  it('une image de couverture prend sa place', () => {
-    const state = stateOf(p('Avant'), img(full), p('Après'));
-    const tr = state.tr;
-    takeBlock(tr, firstImage(state)!, schema.nodes.image.create({ attachment: OTHER }));
-    expect(tr.doc.child(1).attrs.attachment).toBe(OTHER);
-    expect(tr.doc.childCount).toBe(3);
-  });
-});
-
-describe('retrouver et remettre un bloc', () => {
-  it('l’image est cherchée à sa place, sinon la plus proche', () => {
-    const state = stateOf(img(), p('Texte'), img());
-    expect(findImage(state.doc, 0, PHOTO)).toBe(0);
-    const second = state.doc.child(0).nodeSize + state.doc.child(1).nodeSize;
-    expect(findImage(state.doc, second - 2, PHOTO)).toBe(second);
-    expect(findImage(state.doc, 0, OTHER)).toBeNull();
-  });
-
-  it('remis à la place d’un paragraphe vide laissé par le retrait, sinon au plus près', () => {
-    const block = schema.nodes.image.create(full);
-    const empty = stateOf(p());
-    const tr = empty.tr;
-    putBlockBack(tr, 0, block);
-    expect(tr.doc.childCount).toBe(1);
-    expect(tr.doc.child(0).attrs).toMatchObject(full);
-
-    const text = stateOf(p('Avant'), p('Après'));
-    const tr2 = text.tr;
-    putBlockBack(tr2, text.doc.child(0).nodeSize, block);
-    expect(tr2.doc.toJSON().content.map((b: JSONContent) => b.type)).toEqual([
-      'paragraph',
-      'image',
-      'paragraph',
+      take: { value: PHOTO, path: [1], optional: true },
+    });
+    expect(replayOf(moveToContent(row({ cover: OLD }))!).expect).toEqual([
+      { cover: OLD, coverLook: null },
+      { cover: null, coverLook: null },
     ]);
+  });
+
+  it('la place d’un bloc, et une image retrouvée dans un contenu enregistré', () => {
+    const schema = getSchema(documentExtensions('page', true));
+    const content: JSONContent = {
+      type: 'doc',
+      content: [
+        { type: 'paragraph', content: [{ type: 'text', text: 'Avant' }] },
+        {
+          type: 'columns',
+          content: [
+            { type: 'column', content: [{ type: 'image', attrs: full }] },
+            { type: 'column', content: [{ type: 'paragraph' }] },
+          ],
+        },
+      ],
+    };
+    const doc = schema.nodeFromJSON(content);
+    let pos = -1;
+    doc.descendants((node, at) => {
+      if (node.type.name === 'image') pos = at;
+    });
+    expect(pathAt(doc, pos)).toEqual([1, 0, 0]);
+    expect(imageInContent(content, PHOTO)).toEqual({ attrs: full, path: [1, 0, 0] });
+    expect(imageInContent(content, OLD)).toBeNull();
+  });
+
+  it('allure d’une image qui devient la couverture', () => {
+    expect(lookForImage(row(), { attachment: PHOTO })).toBeNull();
   });
 });

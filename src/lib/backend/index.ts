@@ -308,6 +308,13 @@ export interface Backend {
   /** Contenu de chaque ligne qui en a, par identifiant (exports). */
   getRowContents(pageId: string): Promise<Record<string, unknown>>;
   /**
+   * Déplace une image entre le contenu d'une ligne et sa couverture, en une transaction du cœur
+   * (`crates/inkoi-core/src/row_image.rs`) : rend la ligne, son contenu et son aperçu tels
+   * qu'écrits. Refusé sans rien écrire (`rowImageChanged`) si la couverture n'est plus celle
+   * attendue ou si l'image à retirer n'est plus là, et (`rowImageLost`) si une image disparaissait.
+   */
+  moveRowImage(pageId: string, rowId: string, request: RowImageMove): Promise<RowImageMoved>;
+  /**
    * Tracés des pages d'un carnet (#2), lus à leur affichage : la page ouverte (`getPage`) n'a que
    * ceux de sa première page. Identifiant de page → tracés ; les inconnus sont omis.
    */
@@ -713,3 +720,39 @@ const engine: Backend = isTauri
  * écritures locales suivies pour quitter sans rien perdre (`writesInFlight.ts`).
  */
 export const backend: Backend = trackWrites(readAfterWrite(engine));
+
+/** Bloc image du contenu d'une ligne : sa référence et sa place probable (chemin d'indices). */
+export interface PlacedImage {
+  value: string;
+  path: number[];
+  /** Le bloc peut manquer (reprise : déjà retiré). */
+  optional?: boolean;
+}
+
+/** Déplacement d'une image entre le contenu d'une ligne et sa couverture, décrit par son résultat. */
+export interface RowImageMove {
+  /**
+   * Couvertures acceptées avant le geste, image et allure (`null` : absent) : une autre, posée
+   * entre-temps, refuse le geste. Celle d'après y figure pour une reprise.
+   */
+  expect: { cover?: unknown; coverLook?: unknown }[];
+  /** Bloc image qui quitte le contenu. */
+  take?: PlacedImage | null;
+  /** Bloc image (JSON) qui entre dans le contenu, s'il n'y est pas déjà, et sa place. */
+  put?: { node: unknown; path: number[] } | null;
+  /** Couverture après le geste ; absente, la ligne n'en porte pas la clé. */
+  cover?: string | null;
+  coverLook?: unknown;
+  /**
+   * Contenu sur lequel appliquer le geste, à la place de celui enregistré : celui qu'une fiche
+   * enregistrait pendant le geste (`null` : vide). Écrit changé, en une écriture.
+   */
+  over?: { content: unknown } | null;
+}
+
+/** Ce que le geste a écrit : la ligne (sans son contenu), son contenu et l'aperçu de sa carte. */
+export interface RowImageMoved {
+  row: Record<string, unknown>;
+  content: unknown;
+  preview: RowPreview | null;
+}

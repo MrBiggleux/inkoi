@@ -279,7 +279,6 @@ describe('cellule du tableau en saisie, une autre ligne ouverte par le clic du m
       view: content.views[0],
       rows: content.rows,
       change,
-      commit: async () => {},
       stageContent: () => {},
       showPreview: () => {},
       // Comme `DatabaseView` : le clic du milieu ouvre la ligne dans un onglet.
@@ -332,7 +331,6 @@ function LiveCell({ initial }: { initial: DatabaseContent }) {
     view: db.views[0],
     rows: db.rows,
     change,
-    commit: async () => {},
     stageContent: () => {},
     showPreview: () => {},
     openRow: () => {},

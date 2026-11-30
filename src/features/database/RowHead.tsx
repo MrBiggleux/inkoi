@@ -46,11 +46,13 @@ export function RowCover({ row }: { row: Row }) {
   // Image de la couverture : une pièce jointe est résolue par le moteur, une adresse reste telle quelle.
   const coverUrl = useImageUrl(cover?.type === 'image' ? cover.value : null);
   const changeCover = useRowCoverChange(row.id);
-  // « Déplacer dans le contenu » : une image (pièce jointe ou `https:`), une fois le contenu de la
-  // fiche chargé et modifiable. Pas pour un dégradé ou une couleur, ni pour une image `data:`.
+  // « Déplacer dans le contenu » : une image de couverture, quelle qu'elle soit, une fois le
+  // contenu de la fiche chargé. Pas pour un dégradé ou une couleur. Fiche en lecture seule (gel
+  // pendant une réécriture, base d'une version plus récente) : le bouton est masqué par la
+  // feuille de style (`database.css`), qui suit l'éditeur sans attendre un nouveau rendu.
   const { toContent } = useRowImageMove(row.id);
   const editor = useRowEditor(pageId, row.id);
-  const movable = !!editor?.isEditable && !!imageOfCover(row);
+  const movable = !!editor && !!imageOfCover(row);
   if (!cover) return null;
   return (
     <PageCover
@@ -59,7 +61,7 @@ export function RowCover({ row }: { row: Row }) {
       onChange={changeCover}
       saveImage={saveRowCoverImage}
       titleOption={false}
-      onMoveToContent={movable && editor ? () => void toContent(editor) : undefined}
+      onMoveToContent={movable ? () => void (editor?.isEditable && toContent()) : undefined}
     />
   );
 }

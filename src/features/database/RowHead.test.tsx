@@ -70,7 +70,6 @@ function Harness({ initial, children }: { initial: DatabaseContent; children?: R
       view,
       rows: db.rows,
       change,
-      commit: async () => {},
       stageContent: () => {},
       showPreview: () => {},
       openRow: () => {},

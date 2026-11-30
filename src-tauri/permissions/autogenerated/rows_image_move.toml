@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rows-image-move"
+description = "Enables the rows_image_move command without any pre-configured scope."
+commands.allow = ["rows_image_move"]
+
+[[permission]]
+identifier = "deny-rows-image-move"
+description = "Denies the rows_image_move command without any pre-configured scope."
+commands.deny = ["rows_image_move"]

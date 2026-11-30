@@ -44,6 +44,7 @@ permissions = [
   "allow-pages-lighten",
   "allow-rows-content-get",
   "allow-rows-content-set",
+  "allow-rows-image-move",
   "allow-rows-contents",
   "allow-rows-labels",
   "allow-rows-search",

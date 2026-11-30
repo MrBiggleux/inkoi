@@ -11,6 +11,8 @@ export const errors: Messages['errors'] = {
   readOnlyContent: 'Page created or edited by a newer version of Inkoi: update Inkoi to edit it',
   unknownKind: 'Page type unknown to this version of Inkoi',
   invalidContent: 'Content rejected: it does not match the page type',
+  rowImageChanged: 'The cover or the image changed in the meantime: nothing was moved',
+  rowImageLost: 'This move would have lost an image: nothing was changed',
   journalLocked: 'The journal is locked: unlock it to read or edit this entry',
   journalWrongPassphrase: 'Wrong journal passphrase',
   journalWrongRecovery: 'Wrong recovery key: check the 24 words and their order',

@@ -324,6 +324,9 @@ export const database: Messages['database'] = {
         'Slika je postavljena kao naslovna; prethodna naslovna slika je zauzela njeno mesto u sadržaju.',
       toContent: 'Naslovna slika je premeštena na početak sadržaja.',
       failed: 'Slika nije premeštena: {error}',
+      conflict: 'kartica se svaki put istovremeno čuvala. Pokušajte ponovo',
+      timeout: 'kartica ili baza ne odgovara. Ništa nije upisano; pokušajte ponovo',
+      waiting: 'Premeštanje slike čeka bazu podataka: kartica ostaje samo za čitanje do kraja.',
       undo: 'Poništi',
       undoGone:
         'Nema šta da se poništi: slika je u međuvremenu premeštena, ili je kartica zatvorena.',

@@ -16,6 +16,8 @@ export type ErrorCode =
   | 'readOnlyContent'
   | 'unknownKind'
   | 'invalidContent'
+  | 'rowImageChanged'
+  | 'rowImageLost'
   | 'pageExists'
   | 'settingNotAllowed'
   /* Compactage de la base (M2.1) */

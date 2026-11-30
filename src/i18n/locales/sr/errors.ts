@@ -12,6 +12,8 @@ export const errors: Messages['errors'] = {
     'Stranicu je napravila ili izmenila novija verzija Inkoija: ažurirajte Inkoi da biste je menjali',
   unknownKind: 'Ova verzija Inkoija ne poznaje ovaj tip stranice',
   invalidContent: 'Sadržaj odbijen: ne odgovara tipu stranice',
+  rowImageChanged: 'Naslovna slika ili slika se u međuvremenu promenila: ništa nije premešteno',
+  rowImageLost: 'Ovo premeštanje bi izgubilo sliku: ništa nije izmenjeno',
   journalLocked: 'Dnevnik je zaključan: otključajte ga da biste čitali ili menjali ovaj unos',
   journalWrongPassphrase: 'Pogrešna tajna fraza dnevnika',
   journalWrongRecovery: 'Pogrešan ključ za oporavak: proverite 24 reči i njihov redosled',

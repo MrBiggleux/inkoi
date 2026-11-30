@@ -1674,3 +1674,9 @@ tr:hover .cell-placeholder,
     height: 44px;
   }
 }
+
+/* Fiche en lecture seule (gel pendant une réécriture, base d'une version plus récente) : pas de
+   « Déplacer dans le contenu » sur sa couverture (`RowHead.tsx`). */
+.row-sheet:has(.ProseMirror.row-content[contenteditable='false']) .cover-to-content {
+  display: none;
+}

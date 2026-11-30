@@ -58,6 +58,11 @@ pub enum ErrorCode {
     UnknownKind,
     /// Contenu dont la forme ne correspond pas au type de la page ; `subject` : la page, `detail`.
     InvalidContent,
+    /// Image entre le contenu d'une ligne et sa couverture : la couverture ou l'image a changé
+    /// entre-temps, rien n'est écrit ; `subject` : `<base>/<ligne>`.
+    RowImageChanged,
+    /// Le déplacement ferait disparaître une image de la ligne : refusé ; `subject` : la ligne.
+    RowImageLost,
     /// Réglage absent de la liste de `settings_access` ; `subject` : la clé.
     SettingNotAllowed,
     /* Compactage de la base (M2.1) */
@@ -350,6 +355,8 @@ impl From<CoreError> for Error {
             CoreError::ReadOnlyContent(id) => err!(ReadOnlyContent, id),
             CoreError::UnknownKind(kind) => err!(UnknownKind, kind),
             CoreError::InvalidContent { page, reason } => err!(InvalidContent, page).detail(reason),
+            CoreError::RowImageChanged(row) => err!(RowImageChanged, row),
+            CoreError::RowImageLost(row) => err!(RowImageLost, row),
             CoreError::JournalLocked(id) => err!(JournalLocked, id),
             CoreError::JournalWrongPassphrase => err!(JournalWrongPassphrase),
             CoreError::JournalWrongRecovery => err!(JournalWrongRecovery),

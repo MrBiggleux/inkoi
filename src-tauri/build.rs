@@ -36,6 +36,7 @@ const COMMANDS: &[&str] = &[
     "pages_lighten",
     "rows_content_get",
     "rows_content_set",
+    "rows_image_move",
     "rows_contents",
     "rows_labels",
     "rows_search",

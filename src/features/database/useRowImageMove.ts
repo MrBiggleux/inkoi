@@ -1,60 +1,65 @@
 import type { Editor } from '@tiptap/core';
-import { NodeSelection, Selection, type EditorState, type Transaction } from '@tiptap/pm/state';
-import { Mapping } from '@tiptap/pm/transform';
+import { NodeSelection, Selection } from '@tiptap/pm/state';
 import { useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
-import { freezeEnd } from '@/features/editor/editorFreeze';
+import { freezeEnd, freezePage, isFrozen } from '@/features/editor/editorFreeze';
 import type { ImageCoverOptions } from '@/features/editor/imageCover';
-import { describeError, useT } from '@/i18n';
+import { describeError, t as translate, useT } from '@/i18n';
+import { backend, type RowImageMove, type RowImageMoved } from '@/lib/backend';
+import { flushPendingSaves } from '@/lib/hooks';
 import { scrollBehavior } from '@/lib/motion';
+import { useAgenda } from '@/store/agenda';
+import { linksMayHaveChanged } from '@/store/linkIndex';
 import { toast, useToasts } from '@/store/toasts';
+import { useWorkspace } from '@/store/workspace';
 import { useDatabase } from './context';
-import type { DatabaseContent, Row } from './model';
-import { changeRow } from './ops';
+import type { Row, RowCoverLook } from './model';
 import {
-  coverValueOfImage,
-  findImage,
+  coverStateOf,
+  imageInContent,
+  imageRefOf,
   imageOfCover,
-  lookOf,
-  putBlockBack,
-  rowContentOf,
-  rowWithImageCover,
-  sameLook,
-  takeBlock,
-  withLook,
-  type RowLook,
+  keptImageAttrs,
+  moveToContent,
+  moveToCover,
+  pathAt,
+  replayOf,
 } from './rowImageMove';
 import { rowCoverImage } from './rowLook';
+import { rewriteTimeout } from './rowRewrite';
+import { holdBase, rowWritten } from './rowSync';
 
 /*
  * Déplacer une image entre le contenu d'une ligne et sa couverture (règles : `rowImageMove.ts`).
  *
- * **Une seule écriture.** La couverture est un champ de la ligne, son contenu un document
- * ProseMirror rangé dans la même ligne de `db_rows` (#163). Le geste les envoie ensemble, dans une
- * écriture de la base (`commit`, `pages_update`) que le cœur fait en une transaction : la ligne
- * a ses deux champs d'avant ou ses deux champs d'après, jamais l'image à aucun des deux endroits,
- * même si l'application se ferme au milieu (`db_rows.rs`, test
- * `moving_an_image_between_content_and_cover_is_one_transaction`).
+ * **Le cœur fait le déplacement** (`rows_image_move`, `crates/inkoi-core/src/row_image.rs`) : il
+ * lit la ligne et son contenu, les change et les écrit dans une transaction, et refuse sans rien
+ * écrire si la couverture n'est plus celle attendue ou si une image disparaissait. L'image est
+ * donc toujours à un endroit au moins dans ce qui est enregistré, même si l'application se ferme
+ * au milieu.
  *
- * **L'éditeur suit, après.** L'image ne quitte l'éditeur (ou n'y entre) qu'une fois l'écriture
- * faite. Si elle échoue, rien n'a bougé, ni à l'écran ni en base, et le message le dit. Ce que
- * l'éditeur enregistre ensuite de lui-même (`rows_content_set`) réécrit le même contenu ; s'il
- * échoue, la base a déjà le bon.
+ * **Rien ne repasse par-dessus.** Le contenu d'une fiche ouverte s'enregistre aussi de lui-même
+ * (`RowContentEditor`), et chaque vue de la base enregistre la base entière. Pendant le geste :
+ * - les fiches de la base sont gelées (`freezePage`, comme pour une tâche cochée depuis la vue
+ *   Tâches) : ce qu'elles avaient à écrire part d'abord, ce qu'elles écriraient ensuite est
+ *   retenu, puis elles relisent leur contenu. Si une fiche a remis l'ancien contenu malgré tout,
+ *   le geste est rejoué sur ce qu'elle a écrit (il est idempotent) ;
+ * - les vues de la base retiennent leurs enregistrements (`holdBase`), reçoivent la ligne telle
+ *   que le cœur l'a écrite (`rowWritten`), puis enregistrent leur état d'alors.
  *
- * **Annuler.** Le geste n'entre pas dans l'historique de l'éditeur (⌘/Ctrl + Z) : annuler la
- * frappe ne ramène pas l'image dans le contenu alors qu'elle est en couverture, et ne l'en retire
- * pas. Le message du geste a un bouton « Annuler », qui refait l'inverse par le même chemin : la
- * couverture d'avant à l'identique (position, hauteur, dégradé), l'image à sa place d'origine
- * avec sa légende et sa largeur. Il ne fait rien (et le dit) si l'image a bougé depuis, ou si la
- * fiche est fermée.
+ * **Annuler.** Le geste n'entre pas dans l'historique de l'éditeur (⌘/Ctrl + Z) : la fiche relit
+ * son contenu hors historique. Le message du geste a un bouton « Annuler », qui refait l'inverse
+ * par le même chemin, à partir de ce qui est enregistré **au moment d'annuler** : l'image telle
+ * qu'elle est alors (une légende tapée entre-temps reste), la couverture d'avant avec son cadrage.
+ * Il ne fait rien, et le dit, si la couverture ou l'image a changé depuis.
  */
 
 // --- Éditeurs des fiches ouvertes -------------------------------------------------------------
 
 /**
- * Éditeurs du contenu de chaque ligne ouverte (`base/ligne`) : la couverture y renvoie l'image.
- * Une liste : la même ligne peut avoir deux éditeurs un instant (le volet qui sort, la pleine page
- * qui entre ; en développement, React en crée un second qu'il détruit aussitôt). Le dernier créé
- * encore en vie sert.
+ * Éditeurs du contenu de chaque ligne ouverte (`base/ligne`) : la couverture y voit si le contenu
+ * est chargé et modifiable, et le geste y rend le focus. Une liste : la même ligne peut avoir deux
+ * éditeurs un instant (le volet qui sort, la pleine page qui entre ; en développement, React en
+ * crée un second qu'il détruit aussitôt). Le dernier créé encore en vie sert.
  */
 const editors = new Map<string, Editor[]>();
 const listeners = new Set<() => void>();
@@ -73,236 +78,293 @@ const subscribe = (listener: () => void) => {
   return () => listeners.delete(listener);
 };
 
+const rowEditor = (pageId: string, rowId: string) =>
+  editors.get(keyOf(pageId, rowId))?.findLast((e) => !e.isDestroyed) ?? null;
+
 /** Éditeur du contenu de cette ligne, s'il est ouvert. */
 export function useRowEditor(pageId: string, rowId: string): Editor | null {
-  return useSyncExternalStore(subscribe, () => editors.get(keyOf(pageId, rowId))?.at(-1) ?? null);
+  return useSyncExternalStore(subscribe, () => rowEditor(pageId, rowId));
 }
 
 // --- Le geste ---------------------------------------------------------------------------------
 
-/**
- * Ce que fait un geste : sur l'éditeur (`null` : plus rien à faire), et sur la ligne. `at` : la
- * place du bloc touché, suivie ensuite pour « Annuler » ; `select` : ce qui prend le focus.
- */
-interface Plan {
-  edit: (
-    state: EditorState,
-  ) => { tr: Transaction; at: number; select: (tr: Transaction) => void } | null;
-  look: (row: Row) => Row;
+/** Reprises quand une fiche ouverte remet l'ancien contenu pendant le geste. */
+const ATTEMPTS = 3;
+
+/** Gestes de chaque base, l'un après l'autre : deux clics de suite ne se croisent pas. */
+const queues = new Map<string, Promise<unknown>>();
+
+function queued<T>(pageId: string, run: () => Promise<T>): Promise<T> {
+  const next = (queues.get(pageId) ?? Promise.resolve()).then(run);
+  const tail = next.catch(() => undefined);
+  queues.set(pageId, tail);
+  void tail.then(() => {
+    if (queues.get(pageId) === tail) queues.delete(pageId);
+  });
+  return next;
 }
 
-/** Position suivie dans l'éditeur à travers ses modifications, pour « Annuler ». */
-function follow(editor: Editor, pos: number) {
-  const mapping = new Mapping();
-  let alive = true;
-  const onTransaction = ({ transaction }: { transaction: Transaction }) =>
-    mapping.appendMapping(transaction.mapping);
-  const stop = () => {
-    alive = false;
-    editor.off('transaction', onTransaction);
-    editor.off('destroy', stop);
-  };
-  editor.on('transaction', onTransaction);
-  editor.on('destroy', stop);
-  return { at: () => (alive && !editor.isDestroyed ? mapping.map(pos) : null), stop };
+/** Ce que construit un geste, à partir de la ligne et du contenu enregistrés à cet instant. */
+type Build = (row: Row, content: unknown) => RowImageMove | null;
+
+/**
+ * Une étape d'avant l'écriture (écriture en cours des fiches, lecture du contenu) qui ne finit pas
+ * dans le délai (`rewriteTimeout`) : rien n'a été écrit, la base est dégelée.
+ */
+class MoveTimeout extends Error {
+  constructor() {
+    super(translate('database.row.imageMove.timeout'));
+  }
 }
+
+function limited<T>(step: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new MoveTimeout()), rewriteTimeout.ms);
+  });
+  return Promise.race([step, limit]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * L'écriture du cœur, elle, n'a pas de délai : abandonnée en route, elle aboutirait quand même,
+ * sans que la fiche relise son contenu ni que les vues reçoivent la ligne, et la première frappe
+ * remettrait le contenu d'avant (l'image à aucun des deux endroits). Son issue réelle est donc
+ * attendue ; passé le délai, un message dit que le geste attend la base.
+ */
+async function outcome<T>(write: Promise<T>): Promise<T> {
+  const timer = setTimeout(
+    () => toast(translate('database.row.imageMove.waiting')),
+    rewriteTimeout.ms,
+  );
+  try {
+    return await write;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Une fiche a remis l'ancien contenu à chaque reprise : le geste n'a pas pu se faire. */
+class MoveConflict extends Error {
+  constructor() {
+    super(translate('database.row.imageMove.conflict'));
+  }
+}
+
+/**
+ * Le geste, du gel des fiches à leur relecture. Rend ce que le cœur a écrit, ou `null` si le geste
+ * n'a plus d'objet (`build` rend `null`). Rejette si le cœur refuse ou si une étape n'aboutit pas ;
+ * la base est alors dégelée et rien n'a été écrit par ce geste.
+ */
+async function moveImage(
+  pageId: string,
+  rowId: string,
+  rowOf: () => Row | null,
+  build: Build,
+): Promise<{ moved: RowImageMoved; request: RowImageMove } | null> {
+  let request: RowImageMove | null = null;
+  let moved: RowImageMoved | null = null;
+  for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
+    // Une autre réécriture de la base (tâche cochée, allègement) passe d'abord.
+    while (isFrozen(pageId)) await freezeEnd(pageId);
+    // Ce qui attendait (saisie de la fiche, base) part avant le geste, dans l'ordre d'envoi.
+    flushPendingSaves();
+    const release = holdBase(pageId);
+    const frozen = freezePage(pageId);
+    try {
+      await limited(frozen.settled());
+      const row = rowOf();
+      if (!request) {
+        const content = row ? await limited(backend.getRowContent(pageId, rowId)) : null;
+        request = row ? build(row, content) : null;
+        if (!request) {
+          frozen.thaw();
+          release();
+          return null;
+        }
+      }
+      moved = await outcome(
+        backend.moveRowImage(pageId, rowId, attempt === 1 ? request : replayOf(request)),
+      );
+    } catch (error) {
+      frozen.thaw();
+      release();
+      throw error;
+    }
+    const written = (result: RowImageMoved) => {
+      rowWritten(pageId, { ...(result.row as unknown as Row), preview: result.preview });
+      useAgenda.getState().updateRow(pageId, rowId, result.content);
+    };
+    // Les vues reçoivent la ligne écrite, puis les fiches relisent leur contenu. Ce qu'une fiche
+    // de cette ligne enregistrait pendant le geste n'est pas écrit tel quel (il remettrait
+    // l'ancien contenu, l'image à aucun des deux endroits un instant) : le cœur y applique le
+    // geste et l'écrit, en une fois.
+    written(moved);
+    const replay = replayOf(request);
+    const redo = await frozen.rewritten(rowId, async (content) => {
+      moved = await outcome(backend.moveRowImage(pageId, rowId, { ...replay, over: { content } }));
+      written(moved);
+    });
+    release();
+    linksMayHaveChanged();
+    useWorkspace.getState().rowContentSaved(pageId);
+    if (!redo) return { moved, request };
+  }
+  throw new MoveConflict();
+}
+
+/** Allure d'une couverture : seulement son cadrage (position, hauteur), pour la rendre. */
+const layoutOf = (look: RowCoverLook | null | undefined): RowCoverLook => ({
+  ...(typeof look?.y === 'number' ? { y: look.y } : {}),
+  ...(look?.height ? { height: look.height } : {}),
+});
 
 /**
  * Les deux sens du geste pour une ligne : `toCover` (option de l'éditeur de son contenu,
  * `imageCover.ts`) et `toContent` (bouton de sa couverture).
  */
 export function useRowImageMove(rowId: string) {
-  const { pageId, db, commit, change } = useDatabase();
+  const { pageId, db } = useDatabase();
   const t = useT();
   // Astuce React : les fonctions rendues ici sont gardées par l'éditeur à sa création ; elles
   // lisent la base et la traduction du dernier rendu par cette ref, mise à jour après chaque rendu.
-  const latest = useRef({ db, commit, change, t });
+  const latest = useRef({ db, t });
   useLayoutEffect(() => {
-    latest.current = { db, commit, change, t };
+    latest.current = { db, t };
   });
 
   return useMemo(() => {
     const rowOf = () => latest.current.db.rows.find((r) => r.id === rowId) ?? null;
-
-    /**
-     * Le geste : l'écriture d'abord, l'éditeur ensuite. Rend la place du bloc touché dans
-     * l'éditeur, ou `null` si rien n'a été fait.
-     */
-    const run = async (editor: Editor, plan: Plan): Promise<number | null> => {
-      const { commit, change, t } = latest.current;
-      // « Alléger les pages » réécrit cette base : le geste attend la fin, comme une fiche.
-      await freezeEnd(pageId);
-      if (editor.isDestroyed) return null;
-      const planned = plan.edit(editor.state);
-      if (!planned) return null;
-      let before: RowLook | null = null;
-      let after: RowLook | null = null;
-      try {
-        await commit(
-          (d: DatabaseContent) =>
-            changeRow(d, rowId, (row) => {
-              before = lookOf(row);
-              const next = plan.look(row);
-              after = lookOf(next);
-              return next;
-            }),
-          { rowId, content: rowContentOf(planned.tr.doc) },
-        );
-      } catch (error) {
-        // Rien n'a été écrit : la couverture affichée redevient celle d'avant, si personne ne l'a
-        // changée entre-temps ; le contenu, lui, n'a pas bougé.
-        const [was, set] = [before as RowLook | null, after as RowLook | null];
-        if (was && set)
-          change((d) =>
-            changeRow(d, rowId, (row) => (sameLook(row, set) ? withLook(row, was) : row)),
-          );
-        toast(t('database.row.imageMove.failed', { error: describeError(error) }), 'error');
+    const fail = (error: unknown) =>
+      toast(
+        latest.current.t('database.row.imageMove.failed', { error: describeError(error) }),
+        'error',
+      );
+    const attempt = (build: Build) => queued(pageId, () => moveImage(pageId, rowId, rowOf, build));
+    const run = (build: Build) =>
+      attempt(build).catch((error: unknown) => {
+        fail(error);
         return null;
-      }
-      // Fiche fermée pendant l'écriture : la base a le geste, l'éditeur n'est plus là.
-      if (editor.isDestroyed) return null;
-      // L'éditeur a pu changer pendant l'écriture (frappe) : le geste est refait sur son état.
-      const now = plan.edit(editor.state);
-      if (!now) return null;
-      now.tr.setMeta('addToHistory', false);
-      now.select(now.tr);
-      editor.view.dispatch(now.tr.scrollIntoView());
-      editor.view.focus();
-      return now.at;
-    };
-
-    const offerUndo = (message: string, undo: () => Promise<void>) =>
+      });
+    const offerUndo = (message: string, undo: Build) =>
       useToasts.getState().push(
         {
           kind: 'success',
           message,
           action: {
             label: latest.current.t('database.row.imageMove.undo'),
-            run: () => void undo(),
+            run: () =>
+              void attempt(undo).then((done) => {
+                if (!done) toast(latest.current.t('database.row.imageMove.undoGone'));
+              }, fail),
           },
         },
         8000,
       );
-    const nothingToUndo = () => toast(latest.current.t('database.row.imageMove.undoGone'));
+    /** Le focus revient à la fiche (docs/UI.md §4) : à la place de l'image, ou sur elle. */
+    const focus = (select: (editor: Editor) => void) => {
+      const editor = rowEditor(pageId, rowId);
+      if (!editor || !editor.isEditable) return;
+      select(editor);
+      editor.view.focus();
+    };
 
     /** Image du bloc en `pos` vers la couverture ; une image de couverture prend sa place. */
     const toCover = async (editor: Editor, pos: number) => {
       const node = editor.state.doc.nodeAt(pos);
-      const value = node?.type.name === 'image' ? coverValueOfImage(node.attrs) : null;
-      const row = rowOf();
-      if (!node || !value || !row) return;
-      const removed = node.toJSON();
-      const previous = lookOf(row);
-      const swapped = imageOfCover(row);
-      const swappedValue = swapped ? coverValueOfImage(swapped) : null;
-      const at = await run(editor, {
-        edit: (state) => {
-          const at = findImage(state.doc, pos, value);
-          if (at === null) return null;
-          const tr = state.tr;
-          takeBlock(tr, at, swapped ? state.schema.nodes.image.create(swapped) : null);
-          return {
-            tr,
-            at,
-            // Le focus reste dans le contenu, là où était l'image (docs/UI.md §4).
-            select: (tr) =>
-              tr.setSelection(
-                swapped ? NodeSelection.create(tr.doc, at) : Selection.near(tr.doc.resolve(at)),
-              ),
-          };
-        },
-        look: (r) => rowWithImageCover(r, node.attrs),
+      if (node?.type.name !== 'image') return;
+      const attrs = { ...node.attrs };
+      const path = pathAt(editor.state.doc, pos);
+      const before = rowOf();
+      const done = await run((row) => moveToCover(row, attrs, path));
+      if (!done) return;
+      const { request } = done;
+      const value = request.cover!;
+      // Une image de couverture a pris la place de celle-ci dans le contenu.
+      const swappedValue = request.put
+        ? imageRefOf((request.put.node as { attrs?: Record<string, unknown> }).attrs)
+        : null;
+      const swapped = !!swappedValue;
+      focus((e) => {
+        const at = Math.min(pos, e.state.doc.content.size);
+        const tr = e.state.tr.setSelection(
+          swapped && e.state.doc.nodeAt(at)?.type.name === 'image'
+            ? NodeSelection.create(e.state.doc, at)
+            : Selection.near(e.state.doc.resolve(at)),
+        );
+        e.view.dispatch(tr.setMeta('addToHistory', false));
+        // La nouvelle couverture se montre, au plus court.
+        e.view.dom
+          .closest('.row-sheet')
+          ?.querySelector('.page-cover')
+          ?.scrollIntoView?.({ block: 'nearest', behavior: scrollBehavior() });
       });
-      if (at === null) return;
-      // La nouvelle couverture se montre, au plus court : le texte qui avait l'image reste en vue
-      // dans une fiche courte.
-      editor.view.dom
-        .closest('.row-sheet')
-        ?.querySelector('.page-cover')
-        ?.scrollIntoView?.({ block: 'nearest', behavior: scrollBehavior() });
-      const place = follow(editor, at);
-      const { t } = latest.current;
+      const previous = before ? { cover: before.cover, coverLook: before.coverLook } : {};
       offerUndo(
-        t(swapped ? 'database.row.imageMove.swapped' : 'database.row.imageMove.toCover'),
-        async () => {
-          const current = rowOf();
-          // Rien à annuler si la couverture a changé depuis, ou si la fiche est fermée.
-          if (place.at() === null || !current || rowCoverImage(current) !== value)
-            return nothingToUndo();
-          const back = editor.state.schema.nodeFromJSON(removed);
-          const done = await run(editor, {
-            edit: (state) => {
-              const at = place.at();
-              if (at === null) return null;
-              const tr = state.tr;
-              // L'ancienne couverture, si elle est venue à cette place, la rend ; sinon l'image
-              // revient là où elle était.
-              const here = swappedValue ? findImage(state.doc, at, swappedValue) : null;
-              if (here !== null) takeBlock(tr, here, back);
-              else putBlockBack(tr, at, back);
-              const near = tr.mapping.map(here ?? at, -1);
-              const image = findImage(tr.doc, near, value) ?? near;
-              return {
-                tr,
-                at: image,
-                select: (tr) => {
-                  if (tr.doc.nodeAt(image)) tr.setSelection(NodeSelection.create(tr.doc, image));
-                },
-              };
-            },
-            look: (r) => withLook(r, previous),
-          });
-          if (done !== null) place.stop();
+        latest.current.t(
+          swapped ? 'database.row.imageMove.swapped' : 'database.row.imageMove.toCover',
+        ),
+        (row, content) => {
+          // La couverture a changé depuis : plus rien à annuler.
+          if (rowCoverImage(row) !== value) return null;
+          const back = imageOfCover(row);
+          if (!back) return null;
+          if (swappedValue) {
+            // L'ancienne couverture, telle qu'elle est maintenant dans le contenu, y revient.
+            const old = imageInContent(content, swappedValue);
+            if (!old) return null;
+            const look = { ...layoutOf(previous.coverLook), image: keptImageAttrs(old.attrs) };
+            return {
+              expect: [coverStateOf(row)],
+              take: { value: swappedValue, path: old.path },
+              put: { node: { type: 'image', attrs: back }, path: old.path },
+              cover: swappedValue,
+              coverLook: Object.keys(look.image).length ? look : layoutOf(previous.coverLook),
+            };
+          }
+          // Sinon l'image retourne à sa place, et la couverture d'avant (dégradé, couleur) revient.
+          return {
+            expect: [coverStateOf(row)],
+            take: null,
+            put: { node: { type: 'image', attrs: back }, path },
+            cover: previous.cover ?? null,
+            coverLook: previous.coverLook ?? null,
+          };
         },
       );
     };
 
     /** Couverture de la ligne vers la tête de son contenu ; la ligne n'a plus de couverture. */
-    const toContent = async (editor: Editor) => {
-      const row = rowOf();
-      const attrs = row ? imageOfCover(row) : null;
-      const value = attrs ? coverValueOfImage(attrs) : null;
-      if (!row || !attrs || !value) return;
-      const previous = lookOf(row);
-      const at = await run(editor, {
-        edit: (state) => ({
-          tr: state.tr.insert(0, state.schema.nodes.image.create(attrs)),
-          at: 0,
-          // Le focus va à l'image arrivée : le bouton de la couverture disparaît avec elle.
-          select: (tr) => tr.setSelection(NodeSelection.create(tr.doc, 0)),
-        }),
-        look: (r) => withLook(r, {}),
+    const toContent = async () => {
+      const before = rowOf();
+      const done = await run((row) => moveToContent(row));
+      if (!done) return;
+      const value = imageRefOf(
+        (done.request.put?.node as { attrs?: Record<string, unknown> } | undefined)?.attrs,
+      )!;
+      // Le focus va à l'image arrivée : le bouton de la couverture disparaît avec elle.
+      focus((e) => {
+        if (e.state.doc.firstChild?.type.name !== 'image') return;
+        e.view.dispatch(
+          e.state.tr
+            .setSelection(NodeSelection.create(e.state.doc, 0))
+            .setMeta('addToHistory', false),
+        );
       });
-      if (at === null) return;
-      const place = follow(editor, at);
-      offerUndo(latest.current.t('database.row.imageMove.toContent'), async () => {
-        const current = rowOf();
-        const at = place.at();
-        // Rien à annuler si la ligne a repris une couverture, ou si l'image a quitté le contenu.
-        if (
-          at === null ||
-          !current ||
-          current.cover ||
-          current.coverLook ||
-          findImage(editor.state.doc, at, value) === null
-        )
-          return nothingToUndo();
-        const done = await run(editor, {
-          edit: (state) => {
-            const from = place.at();
-            const image = from === null ? null : findImage(state.doc, from, value);
-            if (image === null) return null;
-            const tr = state.tr;
-            takeBlock(tr, image, null);
-            return {
-              tr,
-              at: image,
-              select: (tr) => tr.setSelection(Selection.near(tr.doc.resolve(image))),
-            };
-          },
-          look: (r) => withLook(r, previous),
-        });
-        if (done !== null) place.stop();
+      const previous = layoutOf(before?.coverLook);
+      offerUndo(latest.current.t('database.row.imageMove.toContent'), (row, content) => {
+        // La ligne a repris une couverture, ou l'image a quitté le contenu : rien à annuler.
+        if (row.cover || row.coverLook) return null;
+        const image = imageInContent(content, value);
+        if (!image) return null;
+        const keep = keptImageAttrs(image.attrs);
+        const look = { ...previous, ...(Object.keys(keep).length ? { image: keep } : {}) };
+        return {
+          expect: [coverStateOf(row)],
+          take: { value, path: image.path },
+          put: null,
+          cover: value,
+          coverLook: Object.keys(look).length ? look : null,
+        };
       });
     };
 

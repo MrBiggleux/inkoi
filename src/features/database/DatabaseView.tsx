@@ -12,8 +12,7 @@ import type { Page } from '@/lib/types';
 import { useAgenda } from '@/store/agenda';
 import { openRowAsPage, openRowInTab } from '@/store/rowTarget';
 import { useUiStore } from '@/store/ui';
-import { flushPendingSaves } from '@/lib/hooks';
-import { usePageSaver, usePageWrite } from '@/store/workspace';
+import { usePageSaver } from '@/store/workspace';
 import { BoardView } from './BoardView';
 import { FormView } from './FormView';
 import { CalendarView } from './CalendarView';
@@ -22,6 +21,7 @@ import type { DatabaseContent, Row } from './model';
 import { activeView, readDatabase, setRowPreview, visibleRows } from './ops';
 import { RowDrawer } from './RowDrawer';
 import { RowPage } from './RowPage';
+import { baseHeld, onRowWritten, withGesture } from './rowSync';
 import { useRowTabs } from './rowTabs';
 import { TableView } from './TableView';
 import { Toolbar } from './Toolbar';
@@ -75,10 +75,17 @@ export function DatabaseView({ page, viewId, onViewChange, rowId = null }: Datab
   // Contenus riches de lignes copiées (#163), joints à la prochaine sauvegarde envoyée puis
   // oubliés : la vue ne garde jamais le contenu des lignes (il serait vite périmé).
   const staged = useRef(new Map<string, unknown>());
-  const save = usePageSaver<DatabaseContent>(page, 500, (content) => {
-    for (const row of content.rows) if (row.content !== undefined) staged.current.delete(row.id);
-    useAgenda.getState().updateDatabase(page.id, content);
-  });
+  // Pendant qu'une ligne est réécrite par le cœur (`rowSync.ts`), l'enregistrement attend, puis
+  // part avec la base telle qu'elle est alors : la ligne réécrite comprise.
+  const save = usePageSaver<DatabaseContent>(
+    page,
+    500,
+    (content) => {
+      for (const row of content.rows) if (row.content !== undefined) staged.current.delete(row.id);
+      useAgenda.getState().updateDatabase(page.id, content);
+    },
+    { wait: () => baseHeld(page.id), latest: () => withStaged(dbRef.current) },
+  );
   const withStaged = useCallback((db: DatabaseContent): DatabaseContent => {
     if (!staged.current.size) return db;
     return {
@@ -119,39 +126,6 @@ export function DatabaseView({ page, viewId, onViewChange, rowId = null }: Datab
     },
     [save, onViewChange, withStaged],
   );
-  /*
-   * Écriture immédiate et attendue (`commit`). Ce qui attendait part d'abord (`flushPendingSaves` :
-   * la base, le contenu d'une fiche ouverte) : le moteur écrit une page dans l'ordre d'envoi
-   * (`backend/readAfterWrite.ts`), une ancienne version ne passe donc pas après celle-ci. La vue
-   * prend le nouvel état avant l'envoi : une modification faite pendant l'attente part de lui, et
-   * ne réécrit pas la ligne comme avant.
-   */
-  const writeNow = usePageWrite<DatabaseContent>(page);
-  const commit = useCallback(
-    async (
-      fn: (current: DatabaseContent) => DatabaseContent,
-      row?: { rowId: string; content: unknown },
-    ) => {
-      flushPendingSaves();
-      const next = fn(dbRef.current);
-      if (next !== dbRef.current) {
-        dbRef.current = next;
-        setDb(next);
-      }
-      const sent = withStaged(next);
-      await writeNow(
-        row
-          ? {
-              ...sent,
-              rows: sent.rows.map((r) => (r.id === row.rowId ? { ...r, content: row.content } : r)),
-            }
-          : sent,
-      );
-      for (const r of sent.rows) if (r.content !== undefined) staged.current.delete(r.id);
-      useAgenda.getState().updateDatabase(page.id, next);
-    },
-    [page.id, writeNow, withStaged],
-  );
   // Contenu riche d'une ligne (copie) à enregistrer avec la base.
   const stageContent = useCallback(
     (rowId: string, content: unknown) => {
@@ -160,6 +134,22 @@ export function DatabaseView({ page, viewId, onViewChange, rowId = null }: Datab
     },
     [save, withStaged],
   );
+  // Ligne réécrite par le cœur (image déplacée entre son contenu et sa couverture), dans cette vue
+  // comme dans toute autre de la même base, sans rien enregistrer. Seul ce que le geste a changé
+  // est repris (couverture, date, aperçu) : une modification de la même ligne faite pendant le
+  // geste (titre renommé, cellule), encore à enregistrer, reste.
+  useEffect(() => {
+    return onRowWritten(page.id, (written) => {
+      const current = dbRef.current;
+      if (!current.rows.some((r) => r.id === written.id)) return;
+      const next = {
+        ...current,
+        rows: current.rows.map((r) => (r.id === written.id ? withGesture(r, written) : r)),
+      };
+      dbRef.current = next;
+      setDb(next);
+    });
+  }, [page.id]);
   // Aperçu d'une carte après l'enregistrement de son contenu : affiché, rien à enregistrer.
   const showPreview = useCallback((rowId: string, preview: Row['preview']) => {
     const next = setRowPreview(dbRef.current, rowId, preview);
@@ -191,7 +181,6 @@ export function DatabaseView({ page, viewId, onViewChange, rowId = null }: Datab
       view,
       rows,
       change,
-      commit,
       stageContent,
       showPreview,
       openRow: (id, how) => {
@@ -201,7 +190,7 @@ export function DatabaseView({ page, viewId, onViewChange, rowId = null }: Datab
         else setOpenRow({ pageId: page.id, rowId: id });
       },
     }),
-    [page.id, db, view, rows, change, commit, stageContent, showPreview, setOpenRow, rowPage],
+    [page.id, db, view, rows, change, stageContent, showPreview, setOpenRow, rowPage],
   );
 
   // Ligne en pleine page : elle seule, sans la barre ni les vues de la base, ni le volet.

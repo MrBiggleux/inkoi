@@ -34,6 +34,8 @@ const WRITES = [
   'mergeDocUpdate',
   'lightenPage',
   'setRowContent',
+  // Image déplacée entre le contenu d'une ligne et sa couverture : une transaction du cœur.
+  'moveRowImage',
   'updatePageMeta',
   'renameTag',
   // Corbeille
