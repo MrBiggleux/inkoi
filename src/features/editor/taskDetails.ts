@@ -110,13 +110,48 @@ interface JsonNode {
  * document mis à jour. Cochée alors qu'elle se répète, elle passe à l'échéance suivante.
  */
 export function setTaskDone(content: unknown, id: string, done: boolean): unknown {
+  const patch = taskDonePatch(content, id, done);
+  return patch ? setTaskAttrs(content, id, patch) : content;
+}
+
+/** Première case `task` d'identifiant `id` du contenu, `null` si elle n'y est pas. */
+function findTask(node: JsonNode, id: string): JsonNode | null {
+  if (!node || typeof node !== 'object') return null;
+  if (node.type === 'taskItem' && node.attrs?.id === id) return node;
+  for (const child of node.content ?? []) {
+    const found = findTask(child, id);
+    if (found) return found;
+  }
+  return null;
+}
+
+/**
+ * Ce que cocher (ou décocher) la case `id` change à ses attributs : `checked`, ou, pour une
+ * tâche répétée qu'on coche, l'échéance suivante. `null` si la case n'est pas dans le contenu.
+ * Calculé une fois puis posé tel quel (`setTaskAttrs`), il peut s'appliquer deux fois sans
+ * faire avancer deux fois une tâche répétée.
+ */
+export function taskDonePatch(
+  content: unknown,
+  id: string,
+  done: boolean,
+): Record<string, unknown> | null {
+  const node = findTask(content as JsonNode, id);
+  if (!node) return null;
+  return (done ? rolledOver(readTaskDetails(node.attrs)) : null) ?? { checked: done };
+}
+
+/** Pose `attrs` sur la case `task` d'identifiant `id` : contenu mis à jour. */
+export function setTaskAttrs(
+  content: unknown,
+  id: string,
+  attrs: Record<string, unknown>,
+): unknown {
   const update = (node: JsonNode): JsonNode => {
     if (!node || typeof node !== 'object') return node;
     let next = node;
-    if (node.type === 'taskItem' && node.attrs?.id === id) {
-      const roll = done ? rolledOver(readTaskDetails(node.attrs)) : null;
-      next = { ...node, attrs: { ...node.attrs, ...(roll ?? { checked: done }) } };
-    }
+    if (node.type === 'taskItem' && node.attrs?.id === id)
+      next = { ...node, attrs: { ...node.attrs, ...attrs } };
     return next.content ? { ...next, content: next.content.map(update) } : next;
   };
   return update(content as JsonNode);

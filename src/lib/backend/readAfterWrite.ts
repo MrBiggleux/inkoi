@@ -20,9 +20,10 @@ import type { Backend } from './index';
  * Aucune attente n'est bornée. Une écriture lente (une grosse base, l'écrivain pris par une
  * synchronisation) est justement le cas à couvrir : laisser passer la lecture après un délai
  * ramènerait le défaut au moment où il est le plus probable. Une écriture qui ne se termine
- * jamais retient donc les lectures et les écritures suivantes de sa page, et d'elle seule : la
- * page ne s'ouvre plus, rien n'est écrasé. Le cœur n'a qu'un écrivain : s'il ne répond plus,
- * aucun autre enregistrement n'aboutit non plus.
+ * jamais retient donc les lectures et les écritures suivantes de sa page : la page ne s'ouvre
+ * plus, rien n'est écrasé. Si c'est une écriture de contenu, elle retient aussi les lectures des
+ * index (`INDEX_READS`, plus bas). Le cœur n'a qu'un écrivain : s'il ne répond plus, aucun autre
+ * enregistrement n'aboutit non plus.
  *
  * La règle est posée ici, sur le contrat, pour valoir d'où que parte la commande. Ce qui n'a pas
  * encore été émis (enregistrement retardé, saisie en cours) l'est avant de changer de page
@@ -64,10 +65,14 @@ const READS = ['getPage', 'getRowContent', 'getRowContents'] as const;
  * Lectures des index du cœur (ADR 0021 §5) : ce qui cite une page ou une ligne, le titre d'une
  * ligne citée, les lignes proposées par « [[ ». Elles ne désignent pas la page écrite (une mention
  * tapée dans la fiche d'une base change les rétroliens d'une autre page) : elles attendent donc
- * les écritures en cours **de toute page** au moment où elles partent, et seulement celles-là.
- * Une saisie continue ailleurs ne les retient pas plus longtemps.
+ * les écritures de contenu en cours **de toute page** au moment où elles partent (`INDEX_WRITES`),
+ * et seulement celles-là. Une saisie continue ailleurs ne les retient pas plus longtemps ; un
+ * déplacement, un renommage ou la conversion des images (« Alléger les pages »), qui ne changent
+ * ni les liens ni les titres des lignes, ne les retiennent pas du tout.
  */
 const INDEX_READS = ['backlinks', 'linkSources', 'rowLabels', 'searchRows'] as const;
+/** Écritures qui changent ce que lisent les index : le contenu d'une page ou d'une ligne. */
+const INDEX_WRITES = new Set<string>(['updatePage', 'saveDoc', 'mergeDocUpdate', 'setRowContent']);
 
 /** Commandes suivies, pour un test : une commande renommée sortirait de la règle sans bruit. */
 export const TRACKED: {
@@ -85,6 +90,8 @@ type AnyCall = (target: string | string[], ...rest: unknown[]) => Promise<unknow
 export function readAfterWrite(engine: Backend): Backend {
   /** Écritures en cours, par page. */
   const writing = new Map<string, Set<Promise<unknown>>>();
+  /** Écritures de contenu en cours, toutes pages : ce qu'attendent les lectures des index. */
+  const indexing = new Set<Promise<unknown>>();
   const guarded: Record<string, AnyCall> = {};
   // La commande du moteur est prise à chaque appel, pas une fois pour toutes : un moteur dont une
   // commande est remplacée après coup (sonde, mesure) reste suivi.
@@ -107,12 +114,14 @@ export function readAfterWrite(engine: Backend): Backend {
         writing.set(id, set);
         set.add(pending);
       }
+      if (INDEX_WRITES.has(name)) indexing.add(pending);
       const done = () => {
         for (const id of ids) {
           const set = writing.get(id);
           set?.delete(pending);
           if (set && !set.size) writing.delete(id);
         }
+        indexing.delete(pending);
       };
       // Réussie ou non, l'écriture ne retient plus personne.
       pending.then(done, done);
@@ -136,8 +145,7 @@ export function readAfterWrite(engine: Backend): Backend {
   for (const name of INDEX_READS) {
     const read = call(name);
     guarded[name] = async (target, ...rest) => {
-      const pending = [...writing.values()].flatMap((set) => [...set]);
-      if (pending.length) await Promise.allSettled(pending);
+      if (indexing.size) await Promise.allSettled([...indexing]);
       return read(target, ...rest);
     };
   }

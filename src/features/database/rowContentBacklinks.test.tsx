@@ -66,8 +66,12 @@ describe('rétroliens d’une ligne après l’écriture d’une fiche', () => {
         attrs: { pageId: id, rowId: 'r1', title: 'Un' },
       });
     });
+    const stamp = useWorkspace.getState().pages.find((p) => p.id === id)?.updatedAt;
     // L'enregistrement différé de la fiche (600 ms), puis la relecture.
     await settle(800);
     expect(shown()).toBe(`${id}/r2`);
+    // La date de la base, elle, ne bouge pas : une base ouverte qui a une relation vers celle-ci
+    // la relirait en entier (`useRelatedDatabases`) à chaque enregistrement de la fiche.
+    expect(useWorkspace.getState().pages.find((p) => p.id === id)?.updatedAt).toBe(stamp);
   });
 });

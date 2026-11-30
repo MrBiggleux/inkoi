@@ -20,7 +20,7 @@ use std::time::Instant;
 
 use inkoi_core::database::RowQuery;
 use inkoi_core::storage::CompactOptions;
-use inkoi_core::{Database, PageKind, PagePatch, SqliteStore};
+use inkoi_core::{Database, NewPage, PageKind, PagePatch, SqliteStore};
 use serde_json::Value;
 
 use generate::Landmarks;
@@ -845,6 +845,50 @@ fn run(dir: &Path) {
         Some(100.0),
         "le début de la saisie, les candidates les plus nombreuses",
     );
+    // Pire cas relevé à la relecture de la PR 510 : un mot porté par toutes les lignes d'une base
+    // de 20 000 lignes (une option « Lecture »), et par un seul titre. Base faite ici, à part.
+    let worst = store
+        .create_page(NewPage {
+            parent_id: None,
+            title: "Lectures (perf)".into(),
+            icon: None,
+            kind: PageKind::Database,
+        })
+        .expect("base du pire cas")
+        .id;
+    let mut worst_rows: Vec<serde_json::Value> = (0..20_000)
+        .map(|n| serde_json::json!({ "id": format!("w{n}"), "cells": { "t": format!("Note numéro {n}"), "c": "o1" } }))
+        .collect();
+    worst_rows.push(serde_json::json!({ "id": "ete", "cells": { "t": "Lectures d'été", "c": "o1" } }));
+    store
+        .update_page(
+            &worst,
+            PagePatch {
+                content: Some(serde_json::json!({
+                    "properties": [
+                        { "id": "t", "name": "Nom", "type": "title" },
+                        { "id": "c", "name": "Catégorie", "type": "select", "options": [{ "id": "o1", "name": "Lecture" }] },
+                    ],
+                    "rows": worst_rows,
+                    "views": [],
+                })),
+                ..Default::default()
+            },
+        )
+        .expect("lignes du pire cas");
+    for (query, label) in [
+        ("le", "« [[ » : « le », porté par 20 000 lignes, un seul titre"),
+        ("lec", "« [[ » : « lec », porté par 20 000 lignes, un seul titre"),
+    ] {
+        // Le coût seulement : d'autres bases ont aussi des titres en « le… », mieux classés.
+        let (cold, warm, _) = twice(|| store.search_rows(query, 5).expect("lignes à citer"));
+        add(
+            label,
+            (cold, warm),
+            Some(100.0),
+            "le mot dans une option de chaque ligne, pas dans leur titre",
+        );
+    }
     // --- R1.3, lectures nouvelles : fin
 
     // Filtres et tris côté cœur (#97) : SQLite ne sort que les cellules utiles.

@@ -16,8 +16,8 @@ import { KIND_INFO } from '@/components/kinds';
 import { PageIcon } from '@/components/PageIcon';
 import { Popover } from '@/components/Popover';
 import { MenuItem } from '@/components/ui';
-import { toggleAgendaItem, useAgenda } from '@/store/agenda';
-import type { AgendaItem } from '@/features/database/agenda';
+import { toggleOrReport, useAgenda } from '@/store/agenda';
+import { agendaItemKey, type AgendaItem } from '@/features/database/agenda';
 import { describeError, useLocale, useT } from '@/i18n';
 import { backend } from '@/lib/backend';
 import type { Page, PageKind, PageSummary } from '@/lib/types';
@@ -606,19 +606,12 @@ function Tasks({ pageIds }: { pageIds: Set<string> }) {
       {open.length === 0 && <p className="project-empty">{t('project.tasks.empty')}</p>}
       <ul className="project-tasks">
         {open.slice(0, TASK_LIMIT).map((item) => (
-          <li
-            key={`${item.pageId}:${item.rowId}:${item.propertyId}`}
-            className={item.date.slice(0, 10) < today ? 'is-late' : ''}
-          >
+          <li key={agendaItemKey(item)} className={item.date.slice(0, 10) < today ? 'is-late' : ''}>
             <input
               type="checkbox"
               checked={item.done}
               aria-label={t('project.tasks.toggle', { title: item.title })}
-              onChange={() =>
-                void toggleAgendaItem(item).catch((error: unknown) =>
-                  toast(describeError(error), 'error'),
-                )
-              }
+              onChange={() => void toggleOrReport(item)}
             />
             <button
               type="button"

@@ -327,6 +327,14 @@ export const database = {
     addIcon: 'Ajouter une icône',
     iconTitle: 'Icône de la ligne',
     removeIcon: "Retirer l'icône",
+    /**
+     * Tâche du contenu d'une ligne cochée depuis la vue Tâches (ADR 0021 §5) : la fiche ouverte
+     * de cette ligne a écrit par-dessus à chaque reprise.
+     */
+    taskConflict:
+      'La tâche n’a pas été modifiée : la fiche de sa ligne enregistrait en même temps. Réessayez.',
+    /** La tâche n'est plus dans le contenu de sa ligne (effacée ou déplacée entre-temps). */
+    taskGone: 'Cette tâche n’est plus dans la fiche de sa ligne.',
   },
   views: {
     table: 'Tableau',

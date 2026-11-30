@@ -182,16 +182,58 @@ export const foldText = (s: string) =>
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase();
 
-/** Mots d'un texte comme l'index les découpe : sans accents ni casse, coupés à tout le reste. */
+/**
+ * Lettre latine, dont les accents s'effacent dans la recherche des lignes comme dans l'index
+ * (`remove_diacritics`, qui ne touche qu'à l'écriture latine). Mêmes plages que
+ * `is_latin_letter` dans le cœur (`search.rs`).
+ */
+const isLatinLetter = (code: number) =>
+  (code >= 0x41 && code <= 0x5a) ||
+  (code >= 0x61 && code <= 0x7a) ||
+  (code >= 0xc0 && code <= 0xd6) ||
+  (code >= 0xd8 && code <= 0xf6) ||
+  (code >= 0xf8 && code <= 0x24f) ||
+  (code >= 0x1e00 && code <= 0x1eff) ||
+  (code >= 0x2c60 && code <= 0x2c7f) ||
+  (code >= 0xa720 && code <= 0xa7ff) ||
+  (code >= 0xab30 && code <= 0xab6f) ||
+  (code >= 0xff21 && code <= 0xff3a) ||
+  (code >= 0xff41 && code <= 0xff5a);
+
+/**
+ * Forme comparée d'un mot : sans les accents de ses lettres latines, recomposé, en minuscules.
+ * Les signes des autres écritures (devanagari, voyelles arabes, accents grecs) restent, comme
+ * dans l'index ; recomposé comme l'index compare (« ελληνικα » ne commence pas « ελληνικά »).
+ */
+function foldRowWord(word: string): string {
+  let folded = '';
+  let latin = false;
+  for (const char of word.normalize('NFD')) {
+    if (/\p{M}/u.test(char)) {
+      if (!latin) folded += char;
+      continue;
+    }
+    latin = isLatinLetter(char.codePointAt(0) ?? 0);
+    folded += char;
+  }
+  return folded.normalize('NFC').toLowerCase();
+}
+
+/**
+ * Mots d'un texte pour la recherche des lignes, sous leur forme comparée : coupés à tout ce qui
+ * n'est ni lettre, ni chiffre, ni signe combinant (« Col·lecció » : « col », « leccio »), sans
+ * les morceaux faits de signes seuls. Miroir de `title_words` dans le cœur.
+ */
 export const titleWords = (s: string) =>
-  foldText(s)
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter(Boolean);
+  (s.match(/[\p{Alphabetic}\p{N}\p{M}]+/gu) ?? [])
+    .filter((word) => /[\p{Alphabetic}\p{N}]/u.test(word))
+    .map(foldRowWord);
 
 /**
  * Le titre d'une ligne porte-t-il chaque mot de la saisie, au début d'un des siens ? Règle des
  * lignes proposées par « [[ » (ADR 0021 §5), miroir de `title_has_words` dans le cœur (suite
- * partagée `row_search_cases.json`).
+ * partagée `row_search_cases.json`) : casse et accents des lettres latines ignorés, les autres
+ * signes comptent.
  */
 export function rowTitleMatches(title: string, query: string): boolean {
   const words = titleWords(query);

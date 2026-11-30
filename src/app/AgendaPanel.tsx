@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { PageIcon } from '@/components/PageIcon';
-import { BUCKET_LABELS } from '@/features/database/agenda';
+import { agendaItemKey, BUCKET_LABELS } from '@/features/database/agenda';
 import {
   groupList,
   isTaskList,
@@ -42,7 +42,7 @@ import type { JiraIssue } from '@/lib/jira';
 import { useGoogleCalendarWatch } from '@/store/googleCalendarWatch';
 import { issueId, useJiraWatch } from '@/store/jiraWatch';
 import { RowIcon } from '@/features/database/RowIcon';
-import { openAgendaItem, toggleAgendaItem, useAgenda } from '@/store/agenda';
+import { openAgendaItem, toggleOrReport, useAgenda } from '@/store/agenda';
 import { useRowLabel } from '@/store/rowLabels';
 import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
@@ -205,7 +205,8 @@ export function AgendaPanel() {
     );
   };
 
-  const toggleDone = toggleAgendaItem;
+  // Un échec (ligne supprimée, base d'une version plus récente) est dit, et la liste relue.
+  const toggleDone = toggleOrReport;
 
   return (
     <div className="side-panel">
@@ -297,10 +298,7 @@ export function AgendaPanel() {
               }
               const page = pages.find((p) => p.id === item.pageId);
               return (
-                <div
-                  key={`${item.rowId}:${item.propertyId}`}
-                  className={`agenda-item${item.done ? ' done' : ''}`}
-                >
+                <div key={agendaItemKey(item)} className={`agenda-item${item.done ? ' done' : ''}`}>
                   <button
                     className="check"
                     aria-label={

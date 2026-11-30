@@ -89,8 +89,22 @@ export function reminderTime(item: AgendaItem): Date | null {
   return new Date(date.getTime() - Number(item.reminder) * 60_000);
 }
 
+/**
+ * Ligne qui porte une tâche de fiche, devant son identifiant : deux lignes au contenu copié
+ * (ligne dupliquée) portent des tâches de mêmes identifiants. Rien pour les autres tâches, dont
+ * les clés ne changent pas.
+ */
+const inRow = (item: Pick<AgendaItem, 'rowId' | 'sourceRow'>) =>
+  item.sourceRow === undefined ? item.rowId : `${item.sourceRow}/${item.rowId}`;
+
+/** Clé d'une tâche dans une liste (React), unique même entre deux lignes au contenu copié. */
+export const agendaItemKey = (
+  item: Pick<AgendaItem, 'pageId' | 'rowId' | 'propertyId' | 'sourceRow'>,
+) => `${item.pageId}:${inRow(item)}:${item.propertyId}`;
+
+/** Clé d'un rappel envoyé, la même que celle du cœur (`Task::reminder_key`). */
 export const reminderKey = (item: AgendaItem) =>
-  `${item.pageId}:${item.rowId}:${item.propertyId}:${item.date}:${item.reminder}`;
+  `${item.pageId}:${inRow(item)}:${item.propertyId}:${item.date}:${item.reminder}`;
 
 /** Rappels à déclencher : échus depuis moins d'un jour, non terminés, pas encore envoyés. */
 export function dueReminders(items: AgendaItem[], now: Date, fired: Set<string>): AgendaItem[] {

@@ -48,11 +48,18 @@ pub struct Task {
 }
 
 impl Task {
-    /// Clé d'un rappel envoyé : change si la date ou le délai change (il sonne de nouveau).
+    /// Clé d'un rappel envoyé : change si la date ou le délai change (il sonne de nouveau). Une
+    /// tâche du contenu d'une ligne y met sa ligne, devant son identifiant : deux lignes au
+    /// contenu copié (ligne dupliquée) ont des tâches de mêmes identifiants, chacune son rappel.
+    /// Les autres tâches gardent leur clé d'avant (`reminderKey` de l'interface, la même).
     pub fn reminder_key(&self) -> String {
+        let row = match &self.source_row {
+            Some(source) => format!("{source}/{}", self.row_id),
+            None => self.row_id.clone(),
+        };
         format!(
             "{}:{}:{}:{}:{}",
-            self.page_id, self.row_id, self.property_id, self.date, self.reminder
+            self.page_id, row, self.property_id, self.date, self.reminder
         )
     }
 
@@ -1047,6 +1054,89 @@ mod tests {
             row_tasks(&store, &base),
             [some("r1", "b", false), some("r1", "c", false)]
         );
+    }
+
+    /// Relecture de la PR 511, point 7 : une ligne dupliquée porte des tâches de mêmes
+    /// identifiants. Chacune a son rappel, qui dit sa ligne (`DueReminder`, puis `ReminderEvent`),
+    /// et sonne une fois. Les tâches hors des fiches gardent leur clé d'avant.
+    #[test]
+    fn tasks_of_a_duplicated_row_each_have_their_reminder() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let base = page(&store, PageKind::Database, &rows_base());
+        let mut task = checkbox("t1", "2026-12-03", false, "Rendre");
+        task["content"][0]["attrs"]["reminder"] = Value::from("15");
+        for row in ["r1", "r2"] {
+            store
+                .set_row_content(&base, row, Some(sheet(vec![task.clone()])))
+                .unwrap();
+        }
+        let due = store.due_reminders(at("2026-12-03T08:50")).unwrap();
+        let mut seen: Vec<_> = due.iter().map(|d| (d.task.source_row.clone(), d.key.clone())).collect();
+        seen.sort();
+        assert_eq!(
+            seen,
+            [
+                (Some("r1".into()), format!("{base}:r1/t1:task:2026-12-03:15")),
+                (Some("r2".into()), format!("{base}:r2/t1:task:2026-12-03:15")),
+            ]
+        );
+        // Le rappel de r1 envoyé : celui de r2 sonne encore.
+        store
+            .mark_reminders_fired(&[seen[0].1.clone()], chrono::Utc::now())
+            .unwrap();
+        let left = store.due_reminders(at("2026-12-03T08:55")).unwrap();
+        assert_eq!(left.len(), 1);
+        assert_eq!(left[0].task.source_row.as_deref(), Some("r2"));
+        // Hors des fiches : la clé d'avant (rappels déjà envoyés, interface de démonstration).
+        let cell = Task {
+            page_id: "p".into(),
+            row_id: "r".into(),
+            property_id: "d".into(),
+            date: "2026-12-03".into(),
+            reminder: "0".into(),
+            ..Task::default()
+        };
+        assert_eq!(cell.reminder_key(), "p:r:d:2026-12-03:0");
+    }
+
+    /// Relecture de la PR 511, point 8 : après la migration n° 26, les tâches des fiches déjà
+    /// écrites rejoignent l'index une fois, et le drapeau `core.rowTasks` est retiré.
+    #[test]
+    fn row_tasks_are_indexed_once_after_the_migration() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("notylus.db");
+        let base;
+        {
+            let store = SqliteStore::open(&path).unwrap();
+            base = page(&store, PageKind::Database, &rows_base());
+            store
+                .set_row_content(
+                    &base,
+                    "r2",
+                    Some(sheet(vec![checkbox("t1", "2026-12-03", false, "Rendre")])),
+                )
+                .unwrap();
+            // Comme juste après la migration : aucune tâche de fiche dans l'index, drapeau posé.
+            store
+                .conn
+                .execute("DELETE FROM tasks WHERE source_row IS NOT NULL", [])
+                .unwrap();
+            store
+                .conn
+                .execute("INSERT INTO settings (key, value) VALUES (?1, 'true')", [ROW_TASKS_KEY])
+                .unwrap();
+        }
+        let store = SqliteStore::open(&path).unwrap();
+        assert_eq!(
+            row_tasks(&store, &base),
+            [(None, "r1".to_owned(), false), some("r2", "t1", false)]
+        );
+        assert!(store.get_setting(ROW_TASKS_KEY).unwrap().is_none());
+        // Une fois : une tâche retirée de l'index après coup ne revient pas à l'ouverture suivante.
+        store.conn.execute("DELETE FROM tasks WHERE row_id = 't1'", []).unwrap();
+        drop(store);
+        let store = SqliteStore::open(&path).unwrap();
+        assert_eq!(row_tasks(&store, &base).len(), 1);
     }
 
     /// Base au schéma 8 : la migration n° 9 reprend les rappels déjà envoyés par l'interface

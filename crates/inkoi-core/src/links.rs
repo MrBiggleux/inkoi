@@ -1189,6 +1189,51 @@ mod tests {
         assert_eq!((rows(&store), row_rows(&store)), (pages, by_row));
     }
 
+    /// Relecture de la PR 510, point 6 : une réparation qui échoue n'empêche pas d'ouvrir la base.
+    /// Son drapeau reste, elle reprend au lancement suivant.
+    #[test]
+    fn a_failing_repair_does_not_block_opening() {
+        use crate::store::{migrate, MIGRATIONS};
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("notylus.db");
+        {
+            let mut conn = rusqlite::Connection::open(&path).unwrap();
+            migrate(&mut conn, MIGRATIONS, None).unwrap();
+            let insert = "INSERT INTO pages (id, parent_id, title, icon, kind, content, position, created_at, updated_at)
+                          VALUES (?1, NULL, ?1, NULL, 'database', ?2, 1, '2026-11-01T00:00:00+00:00', '2026-11-01T00:00:00+00:00')";
+            conn.execute(insert, params!["auteurs", r#"{"properties":[],"rows":[],"views":[]}"#])
+                .unwrap();
+            conn.execute(
+                insert,
+                params![
+                    "base",
+                    r#"{"properties":[{"id":"a","type":"relation","relation":{"databaseId":"auteurs"}}],"rows":[],"views":[]}"#
+                ],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT OR REPLACE INTO settings (key, value) VALUES (?1, 'true')",
+                [ROW_LINKS_REPAIR_KEY],
+            )
+            .unwrap();
+            conn.execute_batch(
+                "CREATE TRIGGER essai_echec BEFORE INSERT ON links BEGIN SELECT RAISE(ABORT, 'essai'); END;",
+            )
+            .unwrap();
+        }
+        let store = SqliteStore::open(&path).unwrap();
+        assert!(store.backlinks("auteurs").unwrap().is_empty());
+        assert!(
+            store.get_setting(ROW_LINKS_REPAIR_KEY).unwrap().is_some(),
+            "drapeau gardé"
+        );
+        store.conn.execute_batch("DROP TRIGGER essai_echec;").unwrap();
+        drop(store);
+        let store = SqliteStore::open(&path).unwrap();
+        assert_eq!(store.backlinks("auteurs").unwrap(), ["base"]);
+        assert!(store.get_setting(ROW_LINKS_REPAIR_KEY).unwrap().is_none());
+    }
+
     /// Relecture de la PR 508, points 3 et 5 : une base déjà passée au schéma 23 (son rattrapage
     /// fait) est réparée une fois à l'ouverture suivante. La base est amenée au schéma 23 par les
     /// 23 premières migrations : le test ne dépend pas de celles qui viennent après.
@@ -1243,6 +1288,68 @@ mod tests {
             .unwrap();
         let store = SqliteStore::open(&path).unwrap();
         assert!(store.backlinks("auteurs").unwrap().is_empty());
+    }
+
+    /// Relecture de la PR 511, point 9 : la même réparation sur une **vraie** base, celle d'avant
+    /// le lot R1.3 (`avant-r1.3.db`, schéma 22), que le cœur amène au schéma 23 par ses 23
+    /// premières migrations, rattrapage de la n° 23 compris. Ne dépend pas des migrations suivantes.
+    #[test]
+    fn a_real_base_left_at_schema_23_is_repaired_once() {
+        use crate::store::MIGRATIONS;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("notylus.db");
+        std::fs::copy(
+            concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/avant-r1.3.db"),
+            &path,
+        )
+        .unwrap();
+        let store = SqliteStore::open_with_migrations(&path, &MIGRATIONS[..23]).unwrap();
+        assert_eq!(store.schema_version().unwrap(), 23);
+        assert!(store.get_setting(ROW_LINKS_KEY).unwrap().is_none(), "rattrapage fait");
+        // Ce qu'un appareil d'avant le lot a pu laisser ensuite : un document reçu qui cite une
+        // ligne, indexé comme citant la base, et la relation de « Courses » effacée de `links` par
+        // l'ancien `set_row_content` (le contenu de ses lignes ne cite plus rien).
+        store
+            .conn
+            .execute(
+                "INSERT INTO pages (id, parent_id, title, icon, kind, content, position, created_at, updated_at)
+                 VALUES ('recu', NULL, 'Reçu', NULL, 'document', ?1, 99, '2026-11-01T00:00:00+00:00', '2026-11-01T00:00:00+00:00')",
+                [doc(vec![row_mention("lectures", "r1")]).to_string()],
+            )
+            .unwrap();
+        store
+            .conn
+            .execute_batch(
+                "INSERT INTO links (source, target, kind) VALUES ('recu', 'lectures', 'pageMention');
+                 DELETE FROM links WHERE source = 'courses';
+                 DELETE FROM row_links WHERE source = 'courses';",
+            )
+            .unwrap();
+        let text = doc(vec![
+            serde_json::json!({ "type": "text", "text": "du texte seulement" }),
+        ]);
+        let changed = store
+            .conn
+            .execute(
+                "UPDATE db_rows SET content = ?1 WHERE page_id = 'courses' AND content IS NOT NULL",
+                [text.to_string()],
+            )
+            .unwrap();
+        assert!(changed > 0);
+        drop(store);
+
+        let store = SqliteStore::open(&path).unwrap();
+        assert_eq!(store.backlinks_of("lectures", Some("r1")).unwrap(), [from_page("recu")]);
+        assert_eq!(store.backlinks("auteurs").unwrap(), ["lectures", "courses"]);
+        drop(store);
+
+        // Une fois : un lien abîmé après coup n'est plus réparé à l'ouverture suivante.
+        rusqlite::Connection::open(&path)
+            .unwrap()
+            .execute("DELETE FROM links WHERE source = 'courses'", [])
+            .unwrap();
+        let store = SqliteStore::open(&path).unwrap();
+        assert_eq!(store.backlinks("auteurs").unwrap(), ["lectures"]);
     }
 
     /// Une base reliée à la page qu'une de ses lignes cite : la base en son nom, et la ligne.

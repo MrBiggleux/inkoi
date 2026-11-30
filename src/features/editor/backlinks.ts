@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { backend } from '@/lib/backend';
 import type { LinkSource } from '@/lib/pageLinks';
+import { useLinkIndex } from '@/store/linkIndex';
 import { useWorkspace } from '@/store/workspace';
 
 export { linkedPageIds } from '@/lib/pageLinks';
@@ -15,8 +16,11 @@ export function useBacklinkSources(
   pageId: string | null,
   rowId: string | null = null,
 ): LinkSource[] | null {
-  // Empreinte des pages (ajout, suppression, modification) : un seul texte, sélecteur étroit.
+  // Empreinte des pages (ajout, suppression, modification) : un seul texte, sélecteur étroit ;
+  // et la révision de l'index des liens, que l'écriture d'une fiche augmente sans toucher aux
+  // pages (`store/linkIndex.ts`).
   const stamp = useWorkspace((s) => s.pages.map((p) => p.updatedAt).join());
+  const revision = useLinkIndex((s) => s.revision);
   const [result, setResult] = useState<{ key: string; sources: LinkSource[] } | null>(null);
   const key = pageId ? `${pageId}/${rowId ?? ''}` : null;
 
@@ -30,7 +34,7 @@ export function useBacklinkSources(
     return () => {
       cancelled = true;
     };
-  }, [pageId, rowId, key, stamp]);
+  }, [pageId, rowId, key, stamp, revision]);
   // Résultat d'une autre page ou d'une autre ligne (changement en cours) : « en cours de lecture ».
   return key && result?.key === key ? result.sources : null;
 }

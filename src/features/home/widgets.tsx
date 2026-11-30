@@ -1,6 +1,7 @@
 import { Check, ExternalLink, Pin, RefreshCw } from 'lucide-react';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { PageIcon } from '@/components/PageIcon';
+import { agendaItemKey } from '@/features/database/agenda';
 import { bookCover, documentLines, recentOf, type ThumbLine } from '@/features/library/model';
 import { StatusPill, TypeIcon } from '@/features/jira/JiraCard';
 import { useLocale, useT } from '@/i18n';
@@ -9,7 +10,7 @@ import { MY_ISSUES_JQL, useJira, type JiraIssue } from '@/lib/jira';
 import { openExternal } from '@/lib/links';
 import { relativeTime } from '@/lib/time';
 import { useNow } from '@/lib/useNow';
-import { allAgendaItems, toggleAgendaItem, useAgenda } from '@/store/agenda';
+import { allAgendaItems, toggleOrReport, useAgenda } from '@/store/agenda';
 import { SpaceTag } from '@/features/spaces/SpaceFilter';
 import { openDailyPage } from '@/store/home';
 import { useJiraWatch } from '@/store/jiraWatch';
@@ -189,7 +190,7 @@ export function TasksWidget() {
           {shown.map((item) => {
             const late = !item.done && item.date.slice(0, 10) < dayKey(new Date(now));
             return (
-              <li key={`${item.pageId}:${item.rowId}`} className={item.done ? 'done' : ''}>
+              <li key={agendaItemKey(item)} className={item.done ? 'done' : ''}>
                 {item.jira ? (
                   <button
                     type="button"
@@ -206,7 +207,7 @@ export function TasksWidget() {
                     role="checkbox"
                     aria-checked={item.done}
                     aria-label={item.title}
-                    onClick={() => void toggleAgendaItem(item)}
+                    onClick={() => void toggleOrReport(item)}
                   >
                     {item.done && <Check size={12} className="check-pop" aria-hidden />}
                   </button>

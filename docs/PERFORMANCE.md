@@ -799,6 +799,42 @@ porte ce qui est tapé (le cœur filtre) ; la mesure d'avant fait la même deman
   n'a pas changé ici ; l'écart n'est pas expliqué (un écart de même sens, plus petit, se voyait déjà aux mesures
   du lot R1.3).
 
+#### Seconde relecture : index des titres des lignes (migration n° 27)
+
+Le pire cas de « [[ » n'était pas mesuré : un mot que portent toutes les lignes ailleurs que dans leur titre (une
+option partagée), et qu'un seul titre porte. La mesure ajoute une base de 20 000 lignes dont chacune a l'option
+« Lecture », et une seule le titre « Lectures d'été ». Base de référence générée par le cœur de `main` (`85ec213`,
+schéma 26), puis mesurée par les deux cœurs, `--release`, Apple M4 Pro, deux passages alternés.
+
+| Opération                                                   | Avant, froid (ms) | Avant, chaud (ms) | Après, froid (ms) | Après, chaud (ms) |
+| ----------------------------------------------------------- | ----------------: | ----------------: | ----------------: | ----------------: |
+| Ouverture de la base, arborescence et métadonnées           |       84,0 à 87,5 |         9,2 à 9,7 |     742,3 à 768,8 |        9,5 à 10,0 |
+| « [[ » : cinq lignes proposées, un mot entier               |       17,1 à 17,4 |              10,2 |         1,4 à 1,5 |               1,1 |
+| « [[ » : cinq lignes proposées, deux lettres                |       10,2 à 10,5 |        9,8 à 10,3 |               1,1 |               1,1 |
+| « [[ » : « le », porté par 20 000 lignes, un seul titre     |       18,9 à 19,6 |       17,2 à 17,5 |               1,7 |         1,2 à 1,3 |
+| « [[ » : « lec », porté par 20 000 lignes, un seul titre    |              16,8 |              17,1 |         1,1 à 1,2 |         1,1 à 1,2 |
+| Recherche d'une ligne de la base de 20 000 lignes (palette) |        9,4 à 11,1 |         5,6 à 6,1 |         6,1 à 6,2 |         5,7 à 5,9 |
+| Enregistrement d'une cellule de la base de 20 000 lignes    |       42,3 à 45,8 |       34,7 à 35,9 |       43,5 à 44,4 |       35,2 à 38,5 |
+| Insertion puis suppression d'une ligne au milieu de la base |     210,5 à 221,1 |     215,1 à 220,7 |     220,6 à 230,1 |     216,2 à 231,7 |
+
+- **Borne choisie** : « [[ » ne cherche plus dans le texte des lignes (titre, cellules, options) mais dans un index
+  des seuls titres (`row_titles` et son index plein texte, tenus à chaque écriture de ligne). Son coût suit le
+  nombre de titres qui portent ce qui est tapé, plus celui des lignes qui le portent ailleurs : « le » passe de
+  17 à 1,2 ms, quel que soit le nombre de lignes qui ont « Lecture » en option. Les 40 premières candidates
+  (cinq demandées × 8) sont lues dans l'ordre de pertinence ; s'il en manque après le filtre du titre (la règle
+  des mots, plus stricte que l'index sur les signes), un second passage lit les autres. Rien n'est manqué.
+- **Ce qu'elle laisse** : un mot que des milliers de titres portent (« Note » dans 20 000 titres « Note n° … »)
+  se lit encore titre par titre au second passage, si les premières candidates ne passent pas le filtre ; la
+  pertinence (bm25) les range d'abord, et le premier passage suffit dans les mesures.
+- **Première ouverture après la mise à jour** : 742 à 769 ms, une seule fois, sous la cible du démarrage
+  (800 ms). La sauvegarde qui précède la migration en prend 267 (`VACUUM INTO` de 113 Mo, comme à chaque
+  migration), les titres des 30 470 lignes des 350 bases le reste. Ce rattrapage ne bloque plus l'ouverture
+  s'il échoue : la base s'ouvre, le rattrapage est retenté au lancement suivant.
+- Place : l'index des titres ajoute une dizaine de mégaoctets à la base de travail (245 → 255 Mo avant
+  compactage, 165,5 → 174,8 Mo après).
+- Écriture d'une cellule, insertion d'une ligne : dans le bruit des deux passages ; l'index des titres n'est
+  réécrit que pour les lignes dont le titre change.
+
 ### Tâches du contenu d'une ligne (ADR 0021 §5, lot R1.4, 30 novembre 2026)
 
 Base de référence générée par le cœur d'avant le lot (branche de la PR 510, schéma 25), puis mesurée par les deux

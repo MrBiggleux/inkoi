@@ -261,6 +261,19 @@ struct ReminderEvent {
     source_row: Option<String>,
 }
 
+impl ReminderEvent {
+    /// Rappel d'une tâche : une tâche de fiche dit sa tâche et sa ligne, les autres n'en disent rien.
+    fn of(task: &inkoi_core::tasks::Task, title: String, body: String) -> Self {
+        Self {
+            page_id: task.page_id.clone(),
+            title,
+            body,
+            row_id: task.source_row.as_ref().map(|_| task.row_id.clone()),
+            source_row: task.source_row.clone(),
+        }
+    }
+}
+
 fn check_reminders(app: &AppHandle) {
     let state = app.state::<AppState>();
     let now = chrono::Local::now().naive_local();
@@ -300,13 +313,7 @@ fn check_reminders(app: &AppHandle) {
         let _ = app.notification().builder().title(&heading).body(&body).show();
         let _ = app.emit(
             "inkoi://reminder",
-            ReminderEvent {
-                page_id: task.page_id.clone(),
-                title: format!("{title}{when}"),
-                body,
-                row_id: task.source_row.as_ref().map(|_| task.row_id.clone()),
-                source_row: task.source_row.clone(),
-            },
+            ReminderEvent::of(task, format!("{title}{when}"), body),
         );
     }
     let now = chrono::Utc::now();
@@ -380,4 +387,39 @@ pub async fn system_background_set(app: AppHandle, patch: BackgroundPatch) -> Cm
     .await?;
     refresh_tray(&app);
     Ok(settings)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use inkoi_core::tasks::Task;
+
+    /// Relecture de la PR 511, point 8 : le rappel d'une tâche de fiche dit sa tâche et sa ligne
+    /// à l'interface (« Ouvrir » mène à la fiche, sur la case) ; celui d'une autre tâche, non.
+    #[test]
+    fn a_row_task_reminder_names_its_task_and_its_row() {
+        let task = Task {
+            page_id: "base".into(),
+            row_id: "semis".into(),
+            property_id: "task".into(),
+            source_row: Some("r2".into()),
+            ..Task::default()
+        };
+        let event = serde_json::to_value(ReminderEvent::of(&task, "Semer".into(), "Jardin".into())).unwrap();
+        assert_eq!(
+            event,
+            serde_json::json!({
+                "pageId": "base", "title": "Semer", "body": "Jardin", "rowId": "semis", "sourceRow": "r2"
+            })
+        );
+        let cell = Task {
+            source_row: None,
+            ..task
+        };
+        let event = serde_json::to_value(ReminderEvent::of(&cell, "Semer".into(), "Jardin".into())).unwrap();
+        assert_eq!(
+            event,
+            serde_json::json!({ "pageId": "base", "title": "Semer", "body": "Jardin" })
+        );
+    }
 }

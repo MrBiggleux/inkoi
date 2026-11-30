@@ -256,6 +256,21 @@ describe('lectures des index du cœur (ADR 0021 §5)', () => {
     expect(log).toEqual(['rétroliens cible/r1']);
   });
 
+  it('un déplacement ou une conversion en cours, longs, ne retiennent pas ces lectures', async () => {
+    const { backend } = engine();
+    const slow = (ms: number) => new Promise<unknown>((done) => setTimeout(done, ms));
+    const raw = backend as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>;
+    const engineMoves = { movePages: () => slow(500), lightenPage: () => slow(500) };
+    const guarded = readAfterWrite({ ...raw, ...engineMoves } as unknown as Backend);
+    void guarded.movePages(['a', 'b'], null, null);
+    void guarded.lightenPage('c');
+    const first = await Promise.race([
+      guarded.linkSources('cible', 'r1').then(() => 'lu'),
+      new Promise((done) => setTimeout(() => done('retenu'), 100)),
+    ]);
+    expect(first).toBe('lu');
+  });
+
   it('une écriture émise après la lecture ne la retient pas', async () => {
     const { backend } = engine(200);
     const sources = backend.linkSources('cible', 'r1');

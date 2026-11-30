@@ -35,6 +35,13 @@ import { documentExtensions } from './extensions';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+// jsdom ne mesure rien : ProseMirror fait défiler jusqu'à la sélection après Entrée
+// (`scrollToSelection`), avec des rectangles vides, comme dans `imageUpload.test.tsx`.
+const noRects = () => [] as unknown as DOMRectList;
+Range.prototype.getClientRects ??= noRects;
+Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+Element.prototype.getClientRects ??= noRects;
+
 const summary = (id: string, kind: PageSummary['kind'], title: string) =>
   ({
     id,

@@ -1,5 +1,5 @@
 {
-  "about": "Lignes proposées par « [[ » (ADR 0021 §5) : celles dont le titre porte chaque mot tapé, en début de mot, sans tenir compte des accents ni de la casse. Le titre est la première propriété `title` de la base, sinon sa première propriété. Une cellule, une option ou le contenu de la ligne ne comptent pas. Suite partagée entre le cœur (`search_rows`, `search.rs`) et le moteur de démonstration (`searchRows`, `src/lib/backend/rowSearch.test.ts`). `expected` : lignes trouvées, `base/ligne`, sans ordre (le cœur classe par pertinence, la démonstration dans l'ordre des pages).",
+  "about": "Lignes proposées par « [[ » (ADR 0021 §5) : celles dont le titre porte chaque mot tapé, en début de mot. La casse et les accents des lettres latines sont ignorés ; les autres signes (devanagari, voyelles arabes, accents grecs) comptent, comme dans l'index ; tout ce qui n'est ni lettre, ni chiffre, ni signe sépare les mots (« Col·lecció » : « col », « lecció »). Le titre est la première propriété `title` de la base, sinon sa première propriété. Une cellule, une option ou le contenu de la ligne ne comptent pas. Suite partagée entre le cœur (`search_rows`, `search.rs`) et le moteur de démonstration (`searchRows`, `src/lib/backend/rowSearch.test.ts`). `expected` : lignes trouvées, `base/ligne`, sans ordre (le cœur classe par pertinence, la démonstration dans l'ordre des pages).",
   "bases": [
     {
       "id": "carnet",
@@ -160,6 +160,55 @@
           }
         }
       ]
+    },
+    {
+      "id": "ecritures",
+      "title": "Écritures",
+      "properties": [
+        {
+          "id": "t",
+          "name": "Titre",
+          "type": "title"
+        }
+      ],
+      "rows": [
+        {
+          "id": "hi",
+          "cells": {
+            "t": "हिन्दी पुस्तक"
+          }
+        },
+        {
+          "id": "ar",
+          "cells": {
+            "t": "كِتَاب"
+          }
+        },
+        {
+          "id": "ca",
+          "cells": {
+            "t": "Col·lecció"
+          }
+        },
+        {
+          "id": "nfd",
+          "cells": {
+            "t": "Ébène"
+          }
+        },
+        {
+          "id": "kb",
+          "cells": {
+            "t": "København"
+          }
+        },
+        {
+          "id": "gr",
+          "cells": {
+            "t": "Ελληνικά"
+          }
+        }
+      ]
     }
   ],
   "cases": [
@@ -289,6 +338,101 @@
       "name": "sans mot",
       "query": " ' - ",
       "expected": []
+    },
+    {
+      "name": "devanagari : le mot entier",
+      "query": "हिन्दी",
+      "expected": [
+        "ecritures/hi"
+      ]
+    },
+    {
+      "name": "devanagari : son début",
+      "query": "हि",
+      "expected": [
+        "ecritures/hi"
+      ]
+    },
+    {
+      "name": "devanagari : le début du second mot",
+      "query": "पुस्त",
+      "expected": [
+        "ecritures/hi"
+      ]
+    },
+    {
+      "name": "devanagari : le milieu d'un mot ne suffit pas",
+      "query": "न्दी",
+      "expected": []
+    },
+    {
+      "name": "arabe vocalisé",
+      "query": "كِتَاب",
+      "expected": [
+        "ecritures/ar"
+      ]
+    },
+    {
+      "name": "arabe sans ses voyelles : elles comptent",
+      "query": "كتاب",
+      "expected": []
+    },
+    {
+      "name": "grec sans ses accents : ils comptent",
+      "query": "ελληνικα",
+      "expected": []
+    },
+    {
+      "name": "grec avec ses accents",
+      "query": "ελληνικά",
+      "expected": [
+        "ecritures/gr"
+      ]
+    },
+    {
+      "name": "point médian : deux mots",
+      "query": "leccio",
+      "expected": [
+        "ecritures/ca"
+      ]
+    },
+    {
+      "name": "point médian : pas un seul mot",
+      "query": "colleccio",
+      "expected": []
+    },
+    {
+      "name": "point médian dans la saisie",
+      "query": "col·lecció",
+      "expected": [
+        "ecritures/ca"
+      ]
+    },
+    {
+      "name": "titre en forme décomposée",
+      "query": "ébène",
+      "expected": [
+        "ecritures/nfd"
+      ]
+    },
+    {
+      "name": "titre en forme décomposée, sans accents",
+      "query": "ebene",
+      "expected": [
+        "ecritures/nfd"
+      ]
+    },
+    {
+      "name": "lettre barrée : pas un accent",
+      "query": "kobenhavn",
+      "expected": []
+    },
+    {
+      "name": "lettre barrée tapée",
+      "query": "københavn",
+      "expected": [
+        "ecritures/kb"
+      ]
     }
   ]
 }

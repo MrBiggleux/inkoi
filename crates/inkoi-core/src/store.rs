@@ -128,6 +128,8 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     crate::links::MIGRATION_ROWS_REPAIR,
     // Tâches du contenu des lignes (R1.4, ADR 0021 §5) : la ligne qui porte chaque tâche.
     crate::tasks::MIGRATION_ROWS,
+    // Titres des lignes et leur index plein texte, pour « [[ » (relecture de la PR 510).
+    crate::search::MIGRATION_ROW_TITLES,
 ];
 
 /// Nombre de sauvegardes d'avant migration gardées dans `backups/` ; les plus anciennes partent.
@@ -242,7 +244,14 @@ impl SqliteStore {
     pub fn open(path: impl AsRef<Path>) -> Result<Self> {
         let path = path.as_ref();
         let backups = path.parent().map(|dir| dir.join("backups"));
-        Self::init(Connection::open(path)?, backups.as_deref())
+        Self::init(Connection::open(path)?, MIGRATIONS, backups.as_deref())
+    }
+
+    /// Base ouverte par un cœur qui ne connaît que les `migrations` données, rattrapages compris :
+    /// une vraie base laissée à un schéma d'avant (tests).
+    #[cfg(test)]
+    pub(crate) fn open_with_migrations(path: impl AsRef<Path>, migrations: &[&str]) -> Result<Self> {
+        Self::init(Connection::open(path)?, migrations, None)
     }
 
     /// Connexion de lecture seule sur une base déjà ouverte (et migrée) par un écrivain. En WAL,
@@ -273,13 +282,13 @@ impl SqliteStore {
     }
 
     pub fn open_in_memory() -> Result<Self> {
-        Self::init(Connection::open_in_memory()?, None)
+        Self::init(Connection::open_in_memory()?, MIGRATIONS, None)
     }
 
-    fn init(mut conn: Connection, backups: Option<&Path>) -> Result<Self> {
+    fn init(mut conn: Connection, migrations: &[&str], backups: Option<&Path>) -> Result<Self> {
         conn.execute_batch("PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;")?;
         // Sauvegardée ici même avant une migration : cette copie vaut pour toute l'ouverture.
-        let saved = migrate(&mut conn, MIGRATIONS, backups)?.is_some();
+        let saved = migrate(&mut conn, migrations, backups)?.is_some();
         let store = Self {
             conn,
             read_only: false,
@@ -300,15 +309,18 @@ impl SqliteStore {
         let _ = store.settle_inline_rows(crate::db_rows::RowsBackup::before_settling(backups, saved));
         // Carnets d'une page (schéma 1) devenus des carnets de plusieurs pages (#2).
         store.upgrade_notebooks()?;
-        // Liens par ligne des bases existantes (ADR 0021 §5), après le rangement de leurs lignes,
-        // puis les documents qui citent une ligne et les relations effacées par le passé.
-        store.reindex_row_links_if_needed()?;
-        store.repair_row_links_if_needed()?;
-        // Données dérivées à recalculer après une migration (tâches, #98), puis les tâches du
-        // contenu des lignes des bases existantes (ADR 0021 §5).
-        store.reindex_tasks_if_needed()?;
-        store.reindex_row_tasks_if_needed()?;
-        store.reindex_search_if_needed()?;
+        // Index dérivés à recalculer après une migration : liens par ligne des bases existantes
+        // (ADR 0021 §5), après le rangement de leurs lignes, puis les documents qui citent une
+        // ligne et les relations effacées par le passé ; tâches (#98), puis celles du contenu des
+        // lignes ; texte cherché ; titres des lignes. Chacun dans sa transaction : un échec ne
+        // ferme pas la base à son utilisateur (ce ne sont que des index), son drapeau reste, et
+        // l'essai reprend au lancement suivant.
+        let _ = store.reindex_row_links_if_needed();
+        let _ = store.repair_row_links_if_needed();
+        let _ = store.reindex_tasks_if_needed();
+        let _ = store.reindex_row_tasks_if_needed();
+        let _ = store.reindex_search_if_needed();
+        let _ = store.reindex_row_titles_if_needed();
         Ok(store)
     }
 

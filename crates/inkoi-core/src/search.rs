@@ -11,6 +11,8 @@ use std::collections::{HashMap, HashSet};
 use rusqlite::{params, OptionalExtension};
 use serde::Serialize;
 use serde_json::{Map, Value};
+use unicode_normalization::char::is_combining_mark;
+use unicode_normalization::UnicodeNormalization;
 
 use crate::database::js_string;
 use crate::db_rows::RowsDiff;
@@ -352,18 +354,61 @@ pub struct RowHit {
 /// ([`SqliteStore::row_labels`]) ; au-delà, un passage sur ses lignes.
 const ROW_LOOKUPS_MAX: usize = 250;
 
-/// Lignes candidates dont le titre est lu en premier par [`SqliteStore::search_rows`] : les
-/// mieux classées par l'index, qui portent le plus souvent les mots dans leur titre.
-const ROW_SEARCH_FIRST_BATCH: usize = 200;
+/// Candidates lues d'abord par [`SqliteStore::search_rows`], par ligne demandée : les titres les
+/// mieux classés par l'index des titres. Elles suffisent presque toujours ; sinon, toutes.
+const ROW_SEARCH_BATCH: usize = 8;
 
-/// Mots d'un texte comme l'index les découpe : sans accents ni casse (`normalize`, celui de
-/// l'interface), coupés à tout ce qui n'est ni lettre ni chiffre (« l'été » : « l », « ete »).
+/// Lettre latine, dont les accents s'effacent dans la recherche des lignes comme dans l'index
+/// (`remove_diacritics`, qui ne touche qu'à l'écriture latine). Mêmes plages que `isLatinLetter`
+/// (`src/lib/searchText.ts`).
+fn is_latin_letter(c: char) -> bool {
+    matches!(
+        c as u32,
+        0x41..=0x5A
+            | 0x61..=0x7A
+            | 0xC0..=0xD6
+            | 0xD8..=0xF6
+            | 0xF8..=0x24F
+            | 0x1E00..=0x1EFF
+            | 0x2C60..=0x2C7F
+            | 0xA720..=0xA7FF
+            | 0xAB30..=0xAB6F
+            | 0xFF21..=0xFF3A
+            | 0xFF41..=0xFF5A
+    )
+}
+
+/// Mots d'un texte tels qu'écrits, pour la recherche des lignes : coupés à tout ce qui n'est ni
+/// lettre, ni chiffre, ni signe combinant (« Col·lecció » : « Col », « lecció » ; « हिन्दी »
+/// reste entier), sans les morceaux faits de signes seuls.
+fn row_raw_words(text: &str) -> impl Iterator<Item = &str> {
+    text.split(|c: char| !(c.is_alphanumeric() || is_combining_mark(c)))
+        .filter(|word| word.chars().any(char::is_alphanumeric))
+}
+
+/// Forme comparée d'un mot : sans les accents de ses lettres latines, recomposé, en minuscules.
+/// Les signes des autres écritures (devanagari, voyelles arabes, accents grecs) restent : l'index
+/// les garde aussi, et un titre ne se trouve que par ce qu'il trouve. Recomposé comme l'index
+/// compare : « ελληνικα » n'est pas le début de « ελληνικά », dont le α porte son accent.
+fn fold_row_word(word: &str) -> String {
+    let mut folded = String::with_capacity(word.len());
+    let mut latin = false;
+    for c in word.nfd() {
+        if is_combining_mark(c) {
+            if !latin {
+                folded.push(c);
+            }
+            continue;
+        }
+        latin = is_latin_letter(c);
+        folded.push(c);
+    }
+    folded.nfc().collect::<String>().to_lowercase()
+}
+
+/// Mots d'un texte sous leur forme comparée ([`row_raw_words`], [`fold_row_word`]).
 fn title_words(text: &str) -> Vec<String> {
-    crate::database::normalize(text)
-        .split(|c: char| !c.is_alphanumeric())
-        .filter(|word| !word.is_empty())
-        .map(str::to_owned)
-        .collect()
+    row_raw_words(text).map(fold_row_word).collect()
 }
 
 /// Le titre porte-t-il chacun des mots `words` ([`title_words`] d'une saisie) au début d'un des
@@ -375,6 +420,70 @@ fn title_has_words(title: &str, words: &[String]) -> bool {
         .iter()
         .all(|word| title.iter().any(|own| own.starts_with(word.as_str())))
 }
+
+/// Requête FTS5 de [`SqliteStore::search_rows`] : chaque mot tel qu'écrit, entre guillemets, en
+/// début de mot. L'index le découpe et l'efface comme le titre : tout titre qui porte les mots
+/// (règle de [`title_has_words`]) en est candidat.
+fn row_fts_query(query: &str) -> String {
+    row_raw_words(query)
+        .map(|word| format!("\"{word}\"*"))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// Titre d'une ligne : la première propriété `title`, sinon la première (`titleProperty` de
+/// l'interface, et [`row_label`]).
+fn title_property(properties: &[Value]) -> Option<&str> {
+    properties
+        .iter()
+        .find(|p| p.get("type").and_then(Value::as_str) == Some("title"))
+        .or_else(|| properties.first())
+        .and_then(|p| p.get("id"))
+        .and_then(Value::as_str)
+}
+
+/// Titre d'une ligne de base, s'il en a un (texte non vide), avec son identifiant.
+fn row_title<'a>(title: Option<&str>, row: &'a Value) -> Option<(&'a str, &'a str)> {
+    let id = row.get("id").and_then(Value::as_str)?;
+    let text = row
+        .get("cells")?
+        .get(title?)?
+        .as_str()
+        .filter(|t| !t.trim().is_empty())?;
+    Some((id, text))
+}
+
+/// Migration n° 27 (relecture de la PR 510) : les titres des lignes de base, et leur index plein
+/// texte. « [[ » cherche là, et non dans tout le texte des lignes : son coût suit le nombre de
+/// titres qui portent le mot, pas celui des lignes qui le portent ailleurs (une option partagée
+/// par 20 000 lignes). Ajout seulement ; les bases existantes sont indexées au premier lancement
+/// ([`SqliteStore::reindex_row_titles_if_needed`]).
+pub(crate) const MIGRATION_ROW_TITLES: &str = r#"
+    CREATE TABLE row_titles (
+        id       INTEGER PRIMARY KEY,
+        page_id  TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,
+        row_id   TEXT NOT NULL,
+        title    TEXT NOT NULL
+    );
+    CREATE INDEX row_titles_row ON row_titles(page_id, row_id);
+    CREATE VIRTUAL TABLE row_title_search USING fts5(
+        title, content = 'row_titles', content_rowid = 'id',
+        tokenize = 'unicode61 remove_diacritics 2'
+    );
+    CREATE TRIGGER row_titles_insert AFTER INSERT ON row_titles BEGIN
+        INSERT INTO row_title_search (rowid, title) VALUES (new.id, new.title);
+    END;
+    CREATE TRIGGER row_titles_delete AFTER DELETE ON row_titles BEGIN
+        INSERT INTO row_title_search (row_title_search, rowid, title) VALUES ('delete', old.id, old.title);
+    END;
+    CREATE TRIGGER row_titles_update AFTER UPDATE OF title ON row_titles BEGIN
+        INSERT INTO row_title_search (row_title_search, rowid, title) VALUES ('delete', old.id, old.title);
+        INSERT INTO row_title_search (rowid, title) VALUES (new.id, new.title);
+    END;
+    INSERT OR REPLACE INTO settings (key, value) VALUES ('core.rowTitles', 'true');
+"#;
+
+const ROW_TITLES_KEY: &str = "core.rowTitles";
 
 /// Requête FTS5 à partir d'une saisie libre : chaque mot entre guillemets (aucun opérateur
 /// interprété), le dernier en préfixe pour chercher pendant la frappe. `None` sans mot.
@@ -404,6 +513,9 @@ pub fn fts_query(input: &str) -> Option<String> {
 impl SqliteStore {
     /// Remplace le texte cherché d'une page (hors titre) ; seuls les blocs changés sont réécrits.
     pub(crate) fn index_search(&self, page_id: &str, kind: &PageKind, content: &Value) -> Result<()> {
+        if *kind == PageKind::Database {
+            self.index_row_titles(page_id, content)?;
+        }
         // Dernier bloc d'un même nom gardé, comme avant (une ligne en double dans une base).
         let wanted: HashMap<String, String> = extract(kind, content).into_iter().map(|b| (b.block, b.text)).collect();
         let current: Vec<(i64, String, String)> = {
@@ -496,9 +608,23 @@ impl SqliteStore {
         let mut delete = self
             .conn
             .prepare_cached("DELETE FROM search_text WHERE page_id = ?1 AND block = ?2")?;
-        for id in gone {
+        let gone: Vec<String> = gone.collect();
+        for id in &gone {
             delete.execute(params![page_id, format!("r:{id}")])?;
         }
+        // Titres des lignes : ceux des lignes changées, ceux des lignes retirées.
+        let title = title_property(properties);
+        let changed: Vec<(&str, Option<&str>)> = diff
+            .changed
+            .iter()
+            .filter_map(|(position, _)| {
+                let row = rows.get(*position)?;
+                let id = row.get("id").and_then(Value::as_str)?;
+                Some((id, row_title(title, row).map(|(_, text)| text)))
+            })
+            .chain(gone.iter().map(|id| (id.as_str(), None)))
+            .collect();
+        self.set_row_titles(page_id, &changed)?;
         let mut update = self
             .conn
             .prepare_cached("UPDATE search_text SET text = ?3 WHERE page_id = ?1 AND block = ?2")?;
@@ -552,6 +678,101 @@ impl SqliteStore {
             }
         }
         Ok(())
+    }
+
+    /// Titres des lignes d'une base (`row_titles`), remplacés par ceux de `content` : seuls les
+    /// titres changés sont réécrits.
+    fn index_row_titles(&self, page_id: &str, content: &Value) -> Result<()> {
+        let empty = Vec::new();
+        let properties = content.get("properties").and_then(Value::as_array).unwrap_or(&empty);
+        let rows = content.get("rows").and_then(Value::as_array).unwrap_or(&empty);
+        let title = title_property(properties);
+        let wanted: HashMap<&str, &str> = rows.iter().filter_map(|row| row_title(title, row)).collect();
+        let current: Vec<(i64, String, String)> = {
+            let mut stmt = self
+                .conn
+                .prepare_cached("SELECT id, row_id, title FROM row_titles WHERE page_id = ?1")?;
+            let found = stmt.query_map([page_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+            found.collect::<std::result::Result<_, _>>()?
+        };
+        let mut kept: HashSet<&str> = HashSet::new();
+        let mut delete = self.conn.prepare_cached("DELETE FROM row_titles WHERE id = ?1")?;
+        let mut update = self
+            .conn
+            .prepare_cached("UPDATE row_titles SET title = ?2 WHERE id = ?1")?;
+        for (id, row_id, title) in &current {
+            match wanted.get(row_id.as_str()) {
+                // Une seule entrée par ligne : un doublon d'avant part.
+                Some(text) if kept.insert(row_id.as_str()) => {
+                    if text != title {
+                        update.execute(params![id, text])?;
+                    }
+                }
+                _ => {
+                    delete.execute([id])?;
+                }
+            }
+        }
+        let mut insert = self
+            .conn
+            .prepare_cached("INSERT INTO row_titles (page_id, row_id, title) VALUES (?1, ?2, ?3)")?;
+        for (row_id, text) in wanted {
+            if !kept.contains(row_id) {
+                insert.execute(params![page_id, row_id, text])?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Titres de quelques lignes : posé, changé, ou retiré (`None`).
+    fn set_row_titles(&self, page_id: &str, rows: &[(&str, Option<&str>)]) -> Result<()> {
+        let mut update = self
+            .conn
+            .prepare_cached("UPDATE row_titles SET title = ?3 WHERE page_id = ?1 AND row_id = ?2")?;
+        let mut insert = self
+            .conn
+            .prepare_cached("INSERT INTO row_titles (page_id, row_id, title) VALUES (?1, ?2, ?3)")?;
+        let mut delete = self
+            .conn
+            .prepare_cached("DELETE FROM row_titles WHERE page_id = ?1 AND row_id = ?2")?;
+        for (row_id, title) in rows {
+            match title {
+                Some(title) => {
+                    if update.execute(params![page_id, row_id, title])? == 0 {
+                        insert.execute(params![page_id, row_id, title])?;
+                    }
+                }
+                None => {
+                    delete.execute(params![page_id, row_id])?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Après la migration n° 27 : les titres des lignes de toutes les bases, une fois, en une
+    /// transaction. Une base illisible est passée (elle sera indexée à sa prochaine écriture).
+    pub(crate) fn reindex_row_titles_if_needed(&self) -> Result<()> {
+        if self.get_setting(ROW_TITLES_KEY)?.is_none() {
+            return Ok(());
+        }
+        self.transaction(|s| {
+            let ids: Vec<String> = {
+                let mut stmt = s.conn.prepare("SELECT id FROM pages WHERE kind = 'database'")?;
+                let found = stmt.query_map([], |r| r.get(0))?;
+                found.collect::<std::result::Result<_, _>>()?
+            };
+            for id in ids {
+                match s.get_page_stored(&id) {
+                    Ok(page) => s.index_row_titles(&id, &page.content)?,
+                    Err(crate::CoreError::CorruptContent(_)) => {}
+                    Err(e) => return Err(e),
+                }
+            }
+            s.conn
+                .execute("DELETE FROM settings WHERE key = ?1", [ROW_TITLES_KEY])?;
+            Ok(())
+        })
     }
 
     /// Recalcule le texte cherché d'une page enregistrée (restauration). Contenu illisible : rien.
@@ -634,65 +855,60 @@ impl SqliteStore {
         Ok(hits)
     }
 
-    /// Lignes de base dont le **titre** porte chaque mot de `query`, en début de mot, sans tenir
-    /// compte des accents ni de la casse ([`title_has_words`]) : ce que « [[ » propose de citer
-    /// (ADR 0021 §5). Plusieurs lignes d'une même base, là où [`search`](Self::search) ne garde
-    /// qu'un passage par page ; les mieux classées d'abord, au plus `limit`.
+    /// Lignes de base dont le **titre** porte chaque mot de `query`, en début de mot
+    /// ([`title_has_words`]) : ce que « [[ » propose de citer (ADR 0021 §5). Plusieurs lignes
+    /// d'une même base, là où [`search`](Self::search) ne garde qu'un passage par page ; les
+    /// mieux classées d'abord, au plus `limit`.
     ///
-    /// L'index cherche dans tout le texte d'une ligne (cellules, options, contenu) : il donne les
-    /// lignes candidates, toutes, et le titre de chacune décide. Les mieux classées sont lues
-    /// d'abord ([`row_labels`](Self::row_labels), un passage par base) et suffisent le plus
-    /// souvent ; sinon les autres le sont, en un second passage. Une limite sur les candidates
-    /// ferait manquer la ligne voulue dès que d'autres portent le mot ailleurs que dans leur titre.
+    /// Cherché dans l'index des seuls titres (`row_title_search`) : le coût suit le nombre de
+    /// titres qui portent les mots, pas celui des lignes qui les portent ailleurs. L'index en
+    /// donne les candidats, et la règle du titre décide ; les `limit × 8` mieux classés sont lus
+    /// d'abord et suffisent presque toujours, sinon tous les autres le sont (rien n'est manqué).
     pub fn search_rows(&self, query: &str, limit: usize) -> Result<Vec<RowHit>> {
         let words = title_words(query);
         if words.is_empty() || limit == 0 {
             return Ok(Vec::new());
         }
-        // Chaque mot en début de mot : une ligne dont le titre les porte est toujours candidate.
-        let fts = words
-            .iter()
-            .map(|word| format!("\"{word}\"*"))
-            .collect::<Vec<_>>()
-            .join(" ");
+        let fts = row_fts_query(query);
         let mut stmt = self.conn.prepare_cached(
-            "SELECT t.page_id, substr(t.block, 3)
-             FROM search JOIN search_text t ON t.id = search.rowid
-             WHERE search MATCH ?1 AND substr(t.block, 1, 2) = 'r:'
-             ORDER BY rank",
+            "SELECT t.page_id, t.row_id, t.title
+             FROM row_title_search JOIN row_titles t ON t.id = row_title_search.rowid
+             WHERE row_title_search MATCH ?1
+             ORDER BY rank
+             LIMIT ?2",
         )?;
-        let mut found = stmt.query_map([fts], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
-        // Les mieux classées d'abord ; les autres ne sont lues que s'il en manque.
-        let first: Vec<(String, String)> = found
-            .by_ref()
-            .take(ROW_SEARCH_FIRST_BATCH)
-            .collect::<std::result::Result<_, _>>()?;
+        let mut seen: HashSet<(String, String)> = HashSet::new();
         let mut hits = Vec::new();
-        if self.titled_rows(&first, &words, limit, &mut hits)? {
-            return Ok(hits);
+        // Les mieux classés d'abord ; s'il en manque, tous (`LIMIT -1` : sans limite).
+        for batch in [(limit * ROW_SEARCH_BATCH) as i64, -1] {
+            let found: Vec<(String, String, String)> = stmt
+                .query_map(params![fts, batch], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+                .collect::<std::result::Result<_, _>>()?;
+            let exhausted = batch < 0 || (found.len() as i64) < batch;
+            let titled: Vec<(String, String)> = found
+                .into_iter()
+                .filter(|(page_id, row_id, title)| {
+                    seen.insert((page_id.clone(), row_id.clone())) && title_has_words(title, &words)
+                })
+                .map(|(page_id, row_id, _)| (page_id, row_id))
+                .collect();
+            if self.titled_rows(&titled, limit, &mut hits)? || exhausted {
+                break;
+            }
         }
-        let rest: Vec<(String, String)> = found.collect::<std::result::Result<_, _>>()?;
-        self.titled_rows(&rest, &words, limit, &mut hits)?;
         Ok(hits)
     }
 
-    /// Ajoute à `hits`, dans l'ordre, les lignes de `batch` dont le titre porte `words`, jusqu'à
-    /// `limit` ; vrai quand la limite est atteinte. Une ligne gardée dans le JSON de sa base
-    /// (inhabituelle) n'a pas de libellé : elle n'est pas proposée.
-    fn titled_rows(
-        &self,
-        batch: &[(String, String)],
-        words: &[String],
-        limit: usize,
-        hits: &mut Vec<RowHit>,
-    ) -> Result<bool> {
-        if batch.is_empty() {
-            return Ok(hits.len() >= limit);
+    /// Ajoute à `hits`, dans l'ordre, les lignes de `batch` avec leur libellé, jusqu'à `limit` ;
+    /// vrai quand la limite est atteinte. Une ligne gardée dans le JSON de sa base (inhabituelle)
+    /// n'a pas de libellé : elle n'est pas proposée.
+    fn titled_rows(&self, batch: &[(String, String)], limit: usize, hits: &mut Vec<RowHit>) -> Result<bool> {
+        if hits.len() >= limit {
+            return Ok(true);
         }
-        for ((page_id, row_id), label) in batch.iter().zip(self.row_labels(batch)?) {
-            let Some(label) = label.filter(|label| title_has_words(&label.title, words)) else {
-                continue;
-            };
+        let wanted = &batch[..batch.len().min(limit * ROW_SEARCH_BATCH)];
+        for ((page_id, row_id), label) in wanted.iter().zip(self.row_labels(wanted)?) {
+            let Some(label) = label else { continue };
             hits.push(RowHit {
                 page_id: page_id.clone(),
                 row_id: row_id.clone(),
@@ -702,6 +918,10 @@ impl SqliteStore {
             if hits.len() >= limit {
                 return Ok(true);
             }
+        }
+        // Libellés manquants (lignes inhabituelles) : les suivantes, par lots.
+        if wanted.len() < batch.len() {
+            return self.titled_rows(&batch[wanted.len()..], limit, hits);
         }
         Ok(false)
     }
@@ -1244,6 +1464,230 @@ mod tests {
         // Le mot dans les titres de beaucoup de lignes : la limite est tenue.
         assert_eq!(rows_of("note", 5).len(), 5);
         assert_eq!(rows_of("note", 100).len(), 60);
+    }
+
+    /// Relecture de la PR 510, point 4 : un mot porté par toutes les lignes, sauf dans leur titre
+    /// (une option « Lecture » sur 2 000 lignes), ne rend pas « [[ » plus lent : seuls les titres
+    /// sont cherchés. Le coût se compte en titres lus.
+    #[test]
+    fn row_search_only_reads_titles() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let mut rows: Vec<Value> = (0..2_000)
+            .map(|n| json!({ "id": format!("r{n}"), "cells": { "t": format!("Note numéro {n}"), "c": "o1" } }))
+            .collect();
+        rows.push(json!({ "id": "ete", "cells": { "t": "Lectures d'été", "c": "o1" } }));
+        page(
+            &store,
+            "Carnet",
+            PageKind::Database,
+            json!({
+                "properties": [
+                    { "id": "t", "name": "Nom", "type": "title" },
+                    { "id": "c", "name": "Catégorie", "type": "select", "options": [{ "id": "o1", "name": "Lecture" }] },
+                ],
+                "rows": rows,
+                "views": [],
+            }),
+        );
+        let titles: i64 = store
+            .conn
+            .query_row(
+                "SELECT count(*) FROM row_title_search WHERE row_title_search MATCH ?1",
+                [row_fts_query("lec")],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(titles, 1, "un seul titre candidat, pas 2 001 lignes");
+        for query in ["l", "le", "lec", "lectures"] {
+            let found: Vec<String> = store
+                .search_rows(query, 5)
+                .unwrap()
+                .into_iter()
+                .map(|h| h.row_id)
+                .collect();
+            assert_eq!(found, ["ete"], "{query}");
+        }
+    }
+
+    /// Point 5 : le premier lot de candidats ne suffit pas (ses lignes n'ont pas de libellé :
+    /// base gardée dans son JSON), le second passage trouve la ligne voulue.
+    #[test]
+    fn row_search_reads_further_when_the_first_batch_is_not_enough() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        // Une ligne qui n'est pas un objet : la base garde ses lignes dans son JSON, et aucune
+        // n'a de libellé (`row_labels` lit `db_rows`). Leurs titres courts sont les mieux classés.
+        let mut inline: Vec<Value> = (0..20)
+            .map(|n| json!({ "id": format!("i{n}"), "cells": { "t": format!("Lecture {n}") } }))
+            .collect();
+        inline.push(json!("pas une ligne"));
+        page(
+            &store,
+            "Gardée",
+            PageKind::Database,
+            json!({ "properties": [{ "id": "t", "type": "title" }], "rows": inline, "views": [] }),
+        );
+        page(
+            &store,
+            "Carnet",
+            PageKind::Database,
+            json!({
+                "properties": [{ "id": "t", "type": "title" }],
+                "rows": [{ "id": "voulue", "cells": { "t": "Lectures d'été pour la plage et la montagne" } }],
+                "views": [],
+            }),
+        );
+        let ranked: Vec<String> = {
+            let mut stmt = store
+                .conn
+                .prepare(
+                    "SELECT t.row_id FROM row_title_search JOIN row_titles t ON t.id = row_title_search.rowid
+                     WHERE row_title_search MATCH ?1 ORDER BY rank",
+                )
+                .unwrap();
+            stmt.query_map([row_fts_query("lecture")], |r| r.get(0))
+                .unwrap()
+                .collect::<std::result::Result<_, _>>()
+                .unwrap()
+        };
+        assert!(
+            ranked.iter().position(|id| id == "voulue").unwrap() >= ROW_SEARCH_BATCH,
+            "la ligne voulue est hors du premier lot : {ranked:?}"
+        );
+        let found: Vec<String> = store
+            .search_rows("lecture", 1)
+            .unwrap()
+            .into_iter()
+            .map(|h| h.row_id)
+            .collect();
+        assert_eq!(found, ["voulue"]);
+    }
+
+    /// Point 5 : au-delà de 250 lignes d'une même base, les libellés sont lus en un passage sur
+    /// ses lignes ; même réponse qu'une ligne à la fois.
+    #[test]
+    fn row_labels_of_many_rows_are_read_in_one_pass() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let rows: Vec<Value> = (0..300)
+            .map(|n| json!({ "id": format!("r{n}"), "cells": { "t": format!("Ligne {n}") }, "icon": if n % 7 == 0 { json!("🌱") } else { Value::Null } }))
+            .collect();
+        let base = page(
+            &store,
+            "Grande",
+            PageKind::Database,
+            json!({ "properties": [{ "id": "t", "type": "title" }], "rows": rows, "views": [] }),
+        );
+        let mut wanted: Vec<(String, String)> = (0..300).rev().map(|n| (base.clone(), format!("r{n}"))).collect();
+        wanted.push((base.clone(), "absente".into()));
+        assert!(wanted.len() > ROW_LOOKUPS_MAX);
+        let together = store.row_labels(&wanted).unwrap();
+        let one_by_one: Vec<Option<SearchRow>> = wanted
+            .iter()
+            .map(|(page, row)| store.row_labels(&[(page.clone(), row.clone())]).unwrap().remove(0))
+            .collect();
+        assert_eq!(together, one_by_one);
+        assert_eq!(together[0].as_ref().map(|l| l.title.as_str()), Some("Ligne 299"));
+        assert_eq!(together[300], None);
+    }
+
+    /// Migration n° 27 : les titres des bases existantes sont indexés au premier lancement, une
+    /// fois. Et un rattrapage qui échoue n'empêche pas d'ouvrir la base : son drapeau reste, il
+    /// reprend au lancement suivant (point 6).
+    #[test]
+    fn row_titles_are_indexed_once_and_a_failure_does_not_block_opening() {
+        use crate::store::{migrate, MIGRATIONS};
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("notylus.db");
+        {
+            let mut conn = rusqlite::Connection::open(&path).unwrap();
+            migrate(&mut conn, &MIGRATIONS[..26], None).unwrap();
+            conn.execute(
+                "INSERT INTO pages (id, parent_id, title, icon, kind, content, position, created_at, updated_at)
+                 VALUES ('base', NULL, 'Base', NULL, 'database', ?1, 1, '2026-11-01T00:00:00+00:00', '2026-11-01T00:00:00+00:00')",
+                [r#"{"properties":[{"id":"t","type":"title"}],"rows":[],"views":[]}"#],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO db_rows (page_id, position, data) VALUES ('base', 0, ?1)",
+                [r#"{"id":"r1","cells":{"t":"Plan du potager"}}"#],
+            )
+            .unwrap();
+            // Le rattrapage échouera : un déclencheur refuse toute écriture de titre.
+            migrate(&mut conn, MIGRATIONS, None).unwrap();
+            conn.execute_batch(
+                "CREATE TRIGGER essai_echec BEFORE INSERT ON row_titles BEGIN SELECT RAISE(ABORT, 'essai'); END;",
+            )
+            .unwrap();
+        }
+        let store = SqliteStore::open(&path).unwrap();
+        assert!(store.search_rows("potager", 5).unwrap().is_empty());
+        assert!(store.get_setting(ROW_TITLES_KEY).unwrap().is_some(), "drapeau gardé");
+        store.conn.execute_batch("DROP TRIGGER essai_echec;").unwrap();
+        drop(store);
+        let store = SqliteStore::open(&path).unwrap();
+        let found: Vec<String> = store
+            .search_rows("potager", 5)
+            .unwrap()
+            .into_iter()
+            .map(|h| h.row_id)
+            .collect();
+        assert_eq!(found, ["r1"]);
+        assert!(store.get_setting(ROW_TITLES_KEY).unwrap().is_none(), "une fois");
+    }
+
+    /// Les titres suivent chaque écriture : cellule modifiée, ligne retirée, propriété titre
+    /// changée, base à la corbeille.
+    #[test]
+    fn row_titles_follow_every_write() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let content = |rows: Value, title: &str| json!({ "properties": [{ "id": "a", "type": "text" }, { "id": "b", "type": title }], "rows": rows, "views": [] });
+        let base = page(
+            &store,
+            "Base",
+            PageKind::Database,
+            content(
+                json!([{ "id": "r1", "cells": { "a": "Alpha", "b": "Bêta" } }, { "id": "r2", "cells": { "a": "Gamma", "b": "Delta" } }]),
+                "title",
+            ),
+        );
+        let found =
+            |q: &str| -> Vec<String> { store.search_rows(q, 5).unwrap().into_iter().map(|h| h.row_id).collect() };
+        assert_eq!(found("beta"), ["r1"]);
+        assert!(found("alpha").is_empty(), "une autre propriété n'est pas le titre");
+        // Cellule du titre modifiée (lignes changées seulement), puis une ligne retirée.
+        let write = |rows: Value, title: &str| {
+            store
+                .update_page(
+                    &base,
+                    PagePatch {
+                        content: Some(content(rows, title)),
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+        };
+        write(
+            json!([{ "id": "r1", "cells": { "a": "Alpha", "b": "Epsilon" } }, { "id": "r2", "cells": { "a": "Gamma", "b": "Delta" } }]),
+            "title",
+        );
+        assert!(found("beta").is_empty());
+        assert_eq!(found("epsilon"), ["r1"]);
+        write(
+            json!([{ "id": "r1", "cells": { "a": "Alpha", "b": "Epsilon" } }]),
+            "title",
+        );
+        assert!(found("delta").is_empty());
+        // Plus de propriété `title` : la première propriété devient le titre.
+        write(
+            json!([{ "id": "r1", "cells": { "a": "Alpha", "b": "Epsilon" } }]),
+            "text",
+        );
+        assert_eq!(found("alpha"), ["r1"]);
+        assert!(found("epsilon").is_empty());
+        // Corbeille : les titres partent avec la base et reviennent avec elle.
+        store.trash_page(&base).unwrap();
+        assert!(found("alpha").is_empty());
+        store.trash_restore(&base, None).unwrap();
+        assert_eq!(found("alpha"), ["r1"]);
     }
 
     #[test]

@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import {
+  agendaItemKey,
   agendaItems,
   bucketOf,
   dueReminders,
@@ -9,9 +10,10 @@ import {
   type AgendaItem,
 } from '@/features/database/agenda';
 import type { DatabaseContent } from '@/features/database/model';
-import { rewriteRowContent } from '@/features/database/rowRewrite';
+import { rewriteRowContent, RowRewriteConflict } from '@/features/database/rowRewrite';
 import { documentAgendaItems, setBulletDone, setMentionDone } from '@/features/editor/docAgenda';
-import { setTaskDone } from '@/features/editor/taskDetails';
+import { setTaskAttrs, setTaskDone, taskDonePatch } from '@/features/editor/taskDetails';
+import { describeError } from '@/i18n/errors';
 import { logDay, rowContentTasks } from '@/lib/tasks';
 import { useLibrary } from './library';
 import {
@@ -28,7 +30,7 @@ import { isDemo } from '@/lib/platform';
 import { useLanguageStore } from './language';
 import { useGoogleCalendarWatch } from './googleCalendarWatch';
 import { playSound } from './sounds';
-import { useToasts } from './toasts';
+import { toast, useToasts } from './toasts';
 import { openRow } from './rowTarget';
 import { openRowAt } from './searchTarget';
 import { useWorkspace } from './workspace';
@@ -117,23 +119,64 @@ export const useAgenda = create<AgendaState>((set, get) => ({
 }));
 
 /**
+ * Tâches de fiche dont une réécriture est en file : l'état que la dernière posera (cochée ou
+ * non), et combien sont en cours. Un second clic part de cet état, pas de celui que la liste
+ * montre encore : cocher puis décocher aussitôt finit décoché.
+ */
+const pending = new Map<string, { done: boolean; count: number }>();
+
+/** Le nœud d'identifiant `id` (case à cocher, date écrite) est-il dans ce contenu ? */
+function holdsNode(node: unknown, id: string): boolean {
+  if (!node || typeof node !== 'object') return false;
+  const { attrs, content } = node as { attrs?: { id?: unknown }; content?: unknown[] };
+  return attrs?.id === id || (content ?? []).some((child) => holdsNode(child, id));
+}
+
+/**
+ * Tâche du contenu d'une ligne (ADR 0021 §5) : ce contenu seul est réécrit, sans lire la base,
+ * et une fiche ouverte sur cette ligne le relit (`rewriteRowContent`).
+ */
+async function toggleRowTask(item: AgendaItem, sourceRow: string): Promise<void> {
+  const key = agendaItemKey(item);
+  const queued = pending.get(key);
+  const done = !(queued ? queued.done : item.done);
+  // Une tâche répétée qu'on coche reste à faire : elle passe à l'échéance suivante.
+  const after = done && !item.repeat;
+  pending.set(key, { done: after, count: (queued?.count ?? 0) + 1 });
+  if (done) playSound('check');
+  // Calculé une fois, sur le contenu lu à la première reprise : une reprise pose le même état,
+  // une tâche répétée n'avance que d'une échéance.
+  let patch: Record<string, unknown> | null = null;
+  const change = (current: unknown) => {
+    if (!holdsNode(current, item.rowId)) throw new Error(t('database.row.taskGone'));
+    if (item.propertyId !== 'task') return setMentionDone(current, item.rowId, done);
+    patch ??= taskDonePatch(current, item.rowId, done);
+    return patch ? setTaskAttrs(current, item.rowId, patch) : current;
+  };
+  try {
+    const content = await rewriteRowContent(item.pageId, sourceRow, change);
+    useAgenda.getState().updateRow(item.pageId, sourceRow, content);
+  } catch (error) {
+    // Reprises épuisées : la vue montre ce qui est enregistré, et l'échec est rendu.
+    if (error instanceof RowRewriteConflict)
+      useAgenda.getState().updateRow(item.pageId, sourceRow, error.stored);
+    throw error;
+  } finally {
+    const left = pending.get(key);
+    if (left && left.count > 1) pending.set(key, { ...left, count: left.count - 1 });
+    else pending.delete(key);
+  }
+}
+
+/**
  * Coche ou décoche une tâche d'une page (ligne de base ou tâche d'un document qui porte une
- * date), depuis le panneau Tâches ou l'accueil (#88).
+ * date), depuis le panneau Tâches ou l'accueil (#88). Rejette en cas d'échec : une liste passe
+ * plutôt par `toggleOrReport`, qui le dit.
  */
 export async function toggleAgendaItem(item: AgendaItem): Promise<void> {
-  if (!item.done) playSound('check');
-  // Tâche du contenu d'une ligne (ADR 0021 §5) : ce contenu seul est réécrit, sans lire la base,
-  // et une fiche ouverte sur cette ligne le relit (`rewriteRowContent`).
   const { sourceRow } = item;
-  if (sourceRow !== undefined) {
-    const content = await rewriteRowContent(item.pageId, sourceRow, (current) =>
-      item.propertyId === 'task'
-        ? setTaskDone(current, item.rowId, !item.done)
-        : setMentionDone(current, item.rowId, !item.done),
-    );
-    useAgenda.getState().updateRow(item.pageId, sourceRow, content);
-    return;
-  }
+  if (sourceRow !== undefined) return toggleRowTask(item, sourceRow);
+  if (!item.done) playSound('check');
   const page = await backend.getPage(item.pageId);
   const { updateContent } = useWorkspace.getState();
   // Date écrite dans un document : la tâche qui la contient est cochée. Puce du bullet journal
@@ -153,6 +196,23 @@ export async function toggleAgendaItem(item: AgendaItem): Promise<void> {
   const db = setRowDone(page.content as DatabaseContent, item.rowId, !item.done);
   await updateContent(item.pageId, db);
   useAgenda.getState().updateDatabase(item.pageId, db);
+}
+
+/**
+ * Coche ou décoche depuis une liste (vue Tâches, accueil, projet) : un échec est dit (ligne
+ * supprimée, base d'une version plus récente, fiche qui enregistrait en même temps) et les tâches
+ * sont relues, pour que la liste montre ce qui est enregistré.
+ */
+export async function toggleOrReport(item: AgendaItem): Promise<void> {
+  try {
+    await toggleAgendaItem(item);
+  } catch (error) {
+    toast(describeError(error), 'error');
+    await useAgenda
+      .getState()
+      .loadAll()
+      .catch(() => undefined);
+  }
 }
 
 /** Rappel d'un ticket Jira : notification système, et toast qui ouvre le ticket. */

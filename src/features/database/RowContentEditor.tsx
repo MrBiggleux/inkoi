@@ -18,11 +18,12 @@ import { useT } from '@/i18n';
 import { describeError } from '@/i18n/errors';
 import { backend } from '@/lib/backend';
 import { useDebouncedCallback } from '@/lib/hooks';
+import { scrollBehavior } from '@/lib/motion';
 import type { RowPreview } from '@/lib/rowContent';
 import { useAgenda } from '@/store/agenda';
+import { linksMayHaveChanged } from '@/store/linkIndex';
 import { useSearchTarget } from '@/store/searchTarget';
 import { toast } from '@/store/toasts';
-import { useWorkspace } from '@/store/workspace';
 import '@/features/editor/editor.css';
 import '@/features/editor/rich.css';
 
@@ -156,9 +157,10 @@ function Editor({
       const write = backend.setRowContent(pageId, rowId, isEmpty(doc) ? null : doc).then(
         (preview) => {
           onPreview(preview);
-          // La base a changé (ADR 0021 §5) : rétroliens et libellés qui la suivent sont relus,
-          // et les tâches de ce contenu rejoignent la vue Tâches.
-          useWorkspace.getState().touched(pageId);
+          // Ce qui cite quoi a pu changer (ADR 0021 §5) : les rétroliens affichés se relisent,
+          // sans toucher à la date de la base (`store/linkIndex.ts`). Les tâches de ce contenu
+          // rejoignent la vue Tâches.
+          linksMayHaveChanged();
           useAgenda.getState().updateRow(pageId, rowId, isEmpty(doc) ? null : doc);
         },
         (error: unknown) => toast(describeError(error), 'error'),
@@ -170,7 +172,7 @@ function Editor({
     // convertie, rien ne part de cette fiche. Ce contenu n'a pas de fusion : s'il repart après la
     // conversion, il remet l'ancien avec ce qui a été saisi entre-temps (rien n'est perdu), et
     // l'action reconvertit la base (`redo`).
-    if (!holdSave(pageId, send, { redo: true })) void send();
+    if (!holdSave(pageId, send, { redo: true, row: rowId })) void send();
   }, 600);
   // Modifications de cet éditeur, comptées : une relecture ne remplace pas ce qui vient de changer.
   const changes = useRef(0);
@@ -200,12 +202,22 @@ function Editor({
     return activateEditor(editor, { overlay });
   }, [editor, overlay]);
   // Tâche ouverte depuis la vue Tâches (ADR 0021 §5) : la case est sélectionnée, montrée et mise
-  // en valeur, une fois la vue de l'éditeur montée.
+  // en valeur, une fois la vue de l'éditeur montée. Suivie, et non lue une fois : la fiche déjà
+  // ouverte sur cette ligne va aussi à la tâche (la rouvrir ne la remonte pas).
+  // Astuce React : un sélecteur qui rend une chaîne ou `null` ne fait rendre la fiche que si la
+  // cible de cette ligne change, pas à chaque recherche ailleurs.
+  const target = useSearchTarget((s) =>
+    s.rowTarget?.pageId === pageId && s.rowTarget.rowId === rowId ? s.rowTarget.nodeId : null,
+  );
+  // Fin de la mise en valeur : gardée hors de l'effet, que la cible consommée relance.
+  const flashTimer = useRef(0);
   useEffect(() => {
-    if (!editor) return;
-    const nodeId = useSearchTarget.getState().peekRow(pageId, rowId);
-    if (nodeId === null) return;
-    let timer = 0;
+    const flash = flashTimer;
+    return () => window.clearTimeout(flash.current);
+  }, []);
+  useEffect(() => {
+    if (!editor || target === null) return;
+    const nodeId = target;
     const show = () => {
       if (editor.isDestroyed) return;
       useSearchTarget.getState().doneRow();
@@ -214,23 +226,29 @@ function Editor({
       editor
         .chain()
         .focus(range.from + 1)
-        .scrollIntoView()
         .run();
-      timer = flashBlock(editor.view, range.from, range.to);
+      // Au milieu de la fiche, comme une note de bas de page : au bord, la case passerait sous le
+      // pied de la fiche (« Nouvelle ligne »).
+      const dom = editor.view.nodeDOM(range.from);
+      if (dom instanceof HTMLElement)
+        dom.scrollIntoView?.({ behavior: scrollBehavior(), block: 'center' });
+      window.clearTimeout(flashTimer.current);
+      flashTimer.current = flashBlock(editor.view, range.from, range.to);
     };
     if (editor.isInitialized) show();
     else editor.on('create', show);
     return () => {
       editor.off('create', show);
-      window.clearTimeout(timer);
     };
-  }, [editor, pageId, rowId]);
+  }, [editor, target]);
   // « Alléger les pages » (ADR 0020 §4) réécrit cette fiche hors de l'éditeur : il est gelé le
   // temps de la conversion, son écriture en cours est attendue, puis il relit son contenu sans
   // rien enregistrer (sauf s'il a été modifié entre-temps : il garde alors le sien, voir `save`).
   useEffect(() => {
     if (!editor) return;
     return trackEditor(pageId, editor, {
+      // Une tâche cochée depuis la vue Tâches ne réécrit que sa ligne : seules ses fiches relisent.
+      row: rowId,
       // Sa propre écriture, pas la table des écritures du moteur : le gel attend ce que cet
       // éditeur a émis, et `backend.lightenPage` attend de son côté toute écriture en cours de la
       // base (`readAfterWrite`), y compris celle d'une fiche déjà refermée.

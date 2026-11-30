@@ -5,7 +5,9 @@ import {
   readTaskDetails,
   reminderIn,
   rolledOver,
+  setTaskAttrs,
   setTaskDone,
+  taskDonePatch,
   type TaskDetails,
 } from './taskDetails';
 
@@ -94,5 +96,13 @@ describe('détails des tâches', () => {
     const b = items(setTaskDone(doc, 'b', true));
     expect(b[1]).toMatchObject({ checked: false, due: '2026-11-24' });
     expect(items(setTaskDone(doc, 'zzz', true))).toEqual(items(doc));
+
+    // Relecture de la PR 511 : l'état calculé une fois et posé deux fois (réécriture reprise)
+    // ne fait avancer une tâche répétée que d'une échéance ; `setTaskDone` deux fois l'avancerait.
+    const patch = taskDonePatch(doc, 'b', true)!;
+    const twice = setTaskAttrs(setTaskAttrs(doc, 'b', patch), 'b', patch);
+    expect(items(twice)[1]).toMatchObject({ checked: false, due: '2026-11-24' });
+    expect(items(setTaskDone(setTaskDone(doc, 'b', true), 'b', true))[1].due).toBe('2026-11-25');
+    expect(taskDonePatch(doc, 'zzz', true)).toBeNull();
   });
 });

@@ -175,4 +175,28 @@ describe('garde à l’enregistrement', () => {
     expect(sheet.isEditable).toBe(true);
     untrack();
   });
+
+  it('une ligne réécrite : seules ses fiches relisent, et seule l’une d’elles fait refaire', async () => {
+    const [mine, other] = [editor(), editor()];
+    const reloaded: string[] = [];
+    const untrack = [
+      trackEditor('lignes', mine, { row: 'r2', reload: async () => void reloaded.push('r2') }),
+      trackEditor('lignes', other, { row: 'r1', reload: async () => void reloaded.push('r1') }),
+    ];
+    // La fiche de r1 écrivait pendant le gel : son contenu repart, mais r2 n'est pas écrasée.
+    let frozen = freezePage('lignes');
+    holdSave('lignes', () => {}, { redo: true, row: 'r1' });
+    expect(await frozen.rewritten('r2')).toBe(false);
+    expect(reloaded).toEqual(['r2']);
+    expect([mine.isEditable, other.isEditable]).toEqual([true, true]);
+    // La fiche de r2 écrivait : son contenu d'avant écrase la réécriture, elle est à refaire.
+    frozen = freezePage('lignes');
+    holdSave('lignes', () => {}, { redo: true, row: 'r2' });
+    expect(await frozen.rewritten('r2')).toBe(true);
+    // Toute la page réécrite (« Alléger les pages ») : n'importe quelle fiche fait refaire.
+    frozen = freezePage('lignes');
+    holdSave('lignes', () => {}, { redo: true, row: 'r1' });
+    expect(await frozen.rewritten()).toBe(true);
+    untrack.forEach((stop) => stop());
+  });
 });

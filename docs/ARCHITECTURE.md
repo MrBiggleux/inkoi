@@ -86,7 +86,9 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
   à part dans le cœur, qui prend l'écrivain quand elle l'atteint, et un contenu entier arrivé après un plus récent le
   remplacerait. Les lectures des index du cœur (`backlinks`, `linkSources`, `rowLabels`, `searchRows`) ne
   désignent pas la page écrite (une mention tapée dans la fiche d'une base change les rétroliens d'une autre page) :
-  elles attendent les écritures en cours de toute page au moment où elles partent, et seulement celles-là. Sans
+  elles attendent les écritures de contenu en cours de toute page au moment où elles partent (`updatePage`, `saveDoc`,
+  `mergeDocUpdate`, `setRowContent`), et seulement celles-là ; un déplacement, un renommage ou la conversion des
+  images, qui ne changent ni les liens ni les titres des lignes, ne les retiennent pas. Sans
   écriture en cours, une commande part tout de suite. Aucune attente n'est bornée : une écriture
   lente (grosse base, écrivain pris par une synchronisation) est le cas à couvrir, et une écriture qui ne finirait
   jamais ne retient que sa page (ses lectures, ses écritures suivantes) : elle ne s'ouvre plus, rien n'est écrasé.
@@ -592,7 +594,7 @@ data)`, une ligne JSON par ligne de la base. `pages.content` garde propriétés 
       titre. Une ligne n'est pas dans la liste des pages : son libellé se lit dans le cœur
       (`rows_labels` → `backend.rowLabels`), par `useRowLabel` (`store/rowLabels.ts`). Les demandes d'un même tour
       partent en **un appel** (toutes les mentions d'un document qui s'ouvre), et un libellé est relu quand la
-      date de modification de sa base bouge (l'écriture d'une fiche la relève aussi : `useWorkspace.touched`).
+      date de modification de sa base bouge.
       Deux lectures qui se croisent : seule la réponse à la dernière demande est gardée. Une ligne que plus rien
       n'affiche quitte le cache. Le titre est recopié dans le nœud (`title`), comme pour une page :
       les exports l'utilisent, et une ligne supprimée laisse une mention lisible, qui ne mène nulle part.
@@ -600,15 +602,20 @@ data)`, une ligne JSON par ligne de la base. `pages.content` garde propriétés 
       dans son onglet si elle en a un.
     - **« [[ »** propose les pages tout de suite, puis les lignes que choisit le cœur (`rows_search` →
       `backend.searchRows`, plusieurs lignes par base là où `searchPages` garde un passage par page) : celles dont
-      le **titre** porte chaque mot tapé, en début de mot, sans accents ni casse, cinq au plus, à partir de deux
-      caractères. Les pages, connues de l'interface, ne suivent pas cette règle : elles se cherchent par
-      sous-chaîne. Pendant que le cœur répond, le menu montre déjà les pages (`floatingMenu`, `instant`) :
+      le **titre** porte chaque mot tapé, en début de mot, cinq au plus, à partir de deux caractères. La casse et
+      les accents des lettres latines sont ignorés ; les autres signes (devanagari, voyelles arabes, accents grecs)
+      comptent, comme dans l'index ; tout ce qui n'est ni lettre, ni chiffre, ni signe sépare les mots
+      (« Col·lecció » : « col », « lecció »). Les pages, connues de l'interface, ne suivent pas cette règle : elles
+      se cherchent par sous-chaîne. Pendant que le cœur répond, le menu montre déjà les pages (`floatingMenu`, `instant`) :
       Entrée choisit, et les lignes s'ajoutent à l'arrivée sans changer le choix fait au clavier.
     - **« Copier le lien »** dans le menu d'une ligne (`copyRowLink`, `app/pageLink.ts`) : une mention en HTML
       (`span[data-page-mention][data-row]`), collée telle quelle dans un document ou dans une autre ligne.
     - **Rétroliens** : `links_sources` → `backend.linkSources(pageId, rowId?)`, lu par `useBacklinkSources`. Une
       source est une page, ou la ligne d'une base dont le contenu porte le lien : elle est nommée, avec sa base.
       Le panneau Rétroliens et l'onglet Infos montrent ceux de la ligne ouverte, en pleine page comme en volet.
+      Ils se relisent quand une page change, et quand une fiche est enregistrée : la révision de l'index des liens
+      (`store/linkIndex.ts`), et non la date de la base, qu'une base ouverte reliée à celle-ci suit pour la relire
+      en entier (`useRelatedDatabases`).
     - **Un appareil resté sur une version d'avant** ne connaît pas `rowId` : il affiche une mention de la base,
       au titre de la ligne. Ouvrir le document n'y change rien. Mais à sa première modification, où que ce soit
       dans le document, toutes les mentions de ligne y perdent leur ligne (la liaison Yjs de l'éditeur recrée les
@@ -791,10 +798,29 @@ identifiant n'en donne pas.
   à chaque enregistrement (`useAgenda.updateRow`).
 - **Vue Tâches** : la tâche nomme sa base et sa ligne (`TaskSource`, libellé de la ligne lu par `useRowLabel`), et
   s'ouvre sur la case (`openAgendaItem` → `openRowAt` : la fiche de la ligne, en volet ou dans son onglet, sélectionne
-  et met en valeur le nœud de cet identifiant). Cocher réécrit le contenu de la ligne seul (`rewriteRowContent`,
-  `features/database/rowRewrite.ts`), sous le gel des éditeurs de la base (`editorFreeze.ts`) : une fiche ouverte sur
-  cette ligne finit d'écrire, puis relit ; une saisie retenue pendant le gel repart après, et la coche est alors
-  refaite par-dessus. Le rappel d'une telle tâche ouvre la fiche (`ReminderEvent.sourceRow`).
+  et met en valeur le nœud de cet identifiant ; une fiche déjà ouverte sur la ligne suit la cible et y va aussi).
+  Cocher réécrit le contenu de la ligne seul (`rewriteRowContent`, `features/database/rowRewrite.ts`), sous le gel
+  des éditeurs de la base (`editorFreeze.ts`) : une fiche ouverte sur cette ligne finit d'écrire, puis relit ; une
+  saisie retenue pendant le gel dans une fiche de **cette ligne** repart après, et la coche est alors refaite
+  par-dessus. Le gel connaît la ligne de chaque fiche (`trackEditor(…, { row })`, `holdSave(…, { row })`) : une
+  fiche d'une autre ligne qui écrivait ne relit rien et ne fait rien refaire (`rewritten(row)`). Précisions de la
+  relecture de la PR 511 :
+  - **Une réécriture à la fois par base** : deux réécritures en même temps gèleraient la base chacune de son côté et
+    la seconde effacerait la première ; elles passent en file, et attendent aussi une conversion d'images en cours.
+  - **État calculé une fois** : ce que cocher change (`taskDonePatch` : `checked`, ou l'échéance suivante d'une
+    tâche répétée) est calculé à la première lecture, puis posé tel quel (`setTaskAttrs`) à chaque reprise : une
+    tâche répétée n'avance que d'une échéance.
+  - **Trois reprises au plus** : si la fiche de la ligne a écrit par-dessus à chaque fois, `RowRewriteConflict`
+    porte ce qui est enregistré ; la vue Tâches le montre et le dit (« Réessayez »).
+  - **Double clic** : un second clic part de l'état que la réécriture en file va poser, pas de celui que la liste
+    montre encore (`toggleRowTask`) ; cocher puis décocher aussitôt finit décoché.
+  - **Échecs dits** : la vue Tâches, l'accueil et le projet cochent par `toggleOrReport`, qui affiche l'erreur
+    (ligne supprimée, tâche qui n'est plus dans la fiche, base d'une version plus récente) et relit les tâches.
+  - **Ligne dupliquée** : son contenu copié porte des tâches de mêmes identifiants. Leurs clés disent leur ligne
+    (`agendaItemKey` dans les listes ; `reminderKey` et `Task::reminder_key`, `<base>:<ligne>/<tâche>:…`) : chacune
+    son rappel. Les clés des autres tâches n'ont pas changé.
+
+  Le rappel d'une telle tâche ouvre la fiche (`ReminderEvent.sourceRow`).
 
 **Tâches enrichies** (migration `tasks::MIGRATION_DETAILS`) : une case à cocher porte ses détails dans les attributs
 du `taskItem` : `id`, `due` (`YYYY-MM-DD`), `time` (`HH:mm`), `reminder` (`none`, minutes avant l'échéance, ou
@@ -935,12 +961,17 @@ recopiées) : pièce jointe d'abord, `src` en secours, identifiant invalide jama
     préfère la clé primaire d'une table `WITHOUT ROWID`. Test `row_lookups_use_the_id_index`.
   - `row_labels` (commande `rows_labels`) : titre et icône de lignes citées, en un appel ; chacune par l'index des
     identifiants, ou, au-delà de 250 lignes d'une même base, en un passage sur ses lignes dont seul l'identifiant
-    est analysé. `search_rows` (commande
-    `rows_search`) : les lignes dont le titre porte chaque mot (`title_has_words`). L'index, qui cherche dans tout
-    le texte d'une ligne, donne les candidates, toutes, dans l'ordre de pertinence ; le titre de chacune décide.
-    Les 200 premières sont lues d'abord, les autres seulement s'il en manque : une limite sur les candidates
-    ferait manquer la ligne voulue dès que d'autres portent le mot ailleurs que dans leur titre (une option
-    partagée, une cellule). Suite partagée avec le moteur de démonstration : `row_search_cases.json`.
+    est analysé. `search_rows` (commande `rows_search`) : les lignes dont le titre porte chaque mot
+    (`title_has_words`), cherchées dans un **index des seuls titres** (migration n° 27 : `row_titles` et son index
+    plein texte `row_title_search`, entretenus par `index_search` et `index_search_rows`, comme le texte cherché ;
+    les bases existantes au premier lancement). Le coût suit le nombre de titres qui portent les mots, pas celui
+    des lignes qui les portent ailleurs (une option partagée par 20 000 lignes). L'index donne les candidats,
+    tels qu'écrits dans la saisie (`row_fts_query`), et la règle du titre décide ; les `limit × 8` mieux classés
+    sont lus d'abord, les autres seulement s'il en manque : rien n'est manqué. Suite partagée avec le moteur de
+    démonstration : `row_search_cases.json`.
+  - **Index dérivés à l'ouverture** : les rattrapages d'après migration (liens par ligne, réparation, tâches,
+    texte cherché, titres des lignes) tournent chacun dans sa transaction ; un échec n'empêche pas d'ouvrir la
+    base, le drapeau reste et l'essai reprend au lancement suivant.
   - Miroir du moteur de démonstration : `src/lib/pageLinks.ts` (`extractLinks`, `linkSources`, `citingPages`),
     vérifié par la suite de cas partagée `crates/inkoi-core/tests/fixtures/links_cases.json`.
 - **Place sur le disque et compactage** (lot M2.1, `crates/inkoi-core/src/storage.rs`, `src-tauri/src/storage.rs`,

@@ -37,6 +37,12 @@ export interface EditorHooks {
    * il reste en lecture seule jusqu'à son démontage.
    */
   replaced?: boolean;
+  /**
+   * Fiche d'une ligne : la ligne qu'elle écrit. Une réécriture d'une seule ligne (tâche cochée
+   * depuis la vue Tâches) ne relit que les fiches de cette ligne, et seule une fiche de cette
+   * ligne peut demander de la refaire.
+   */
+  row?: string;
 }
 
 interface Tracked extends EditorHooks {
@@ -45,11 +51,17 @@ interface Tracked extends EditorHooks {
 
 type Write = (outcome: FreezeOutcome) => unknown;
 
+/** Enregistrement retenu sans ligne : il vaut pour toute la page. */
+const WHOLE_PAGE = Symbol('page');
+
 interface Freeze {
   /** Enregistrements retenus, dans l'ordre où ils se sont présentés. */
   held: Write[];
-  /** Un enregistrement retenu écrit un contenu d'avant par-dessus la page réécrite. */
-  redo: boolean;
+  /**
+   * Enregistrements retenus qui écrivent un contenu d'avant par-dessus la page réécrite : la
+   * ligne de chacun (fiche), ou `WHOLE_PAGE`.
+   */
+  redo: Set<string | typeof WHOLE_PAGE>;
   /** Fin du gel : tous les enregistrements retenus sont repartis. */
   over: Promise<void>;
   finish: () => void;
@@ -96,12 +108,17 @@ export function trackEditor(pageId: string, editor: Editor, hooks: EditorHooks =
  *
  * `redo` : ce qui est retenu est un contenu entier, sans fusion possible. S'il part après une
  * réécriture, il remet l'ancien contenu (avec ce qui a été saisi pendant le gel) : rien n'est
- * perdu, et l'action reconvertit la page.
+ * perdu, et l'action reconvertit la page. `row` : la ligne de base dont c'est le contenu (fiche) ;
+ * il ne remet alors l'ancien que pour elle.
  */
-export function holdSave(pageId: string, write: Write, { redo = false } = {}): boolean {
+export function holdSave(
+  pageId: string,
+  write: Write,
+  { redo = false, row }: { redo?: boolean; row?: string } = {},
+): boolean {
   const freeze = freezes.get(pageId);
   if (!freeze) return false;
-  if (redo) freeze.redo = true;
+  if (redo) freeze.redo.add(row ?? WHOLE_PAGE);
   freeze.held.push(write);
   return true;
 }
@@ -116,8 +133,12 @@ export interface FrozenPage {
    * Rend vrai si l'un d'eux a remis un contenu d'avant (`redo`) : la page est à reconvertir.
    * Sinon, une fiche relit son contenu puis reprend la saisie ; l'éditeur du document reste gelé,
    * la révision de la page le remplace par un neuf.
+   *
+   * `row` : seul le contenu de cette ligne a été réécrit. Seules ses fiches le relisent, et seul
+   * un contenu d'avant de cette ligne demande de refaire la réécriture : une fiche d'une autre
+   * ligne qui écrivait pendant le gel n'a rien écrasé.
    */
-  rewritten: () => Promise<boolean>;
+  rewritten: (row?: string) => Promise<boolean>;
 }
 
 /**
@@ -128,7 +149,7 @@ export function freezePage(pageId: string): FrozenPage {
   let finish = () => {};
   const freeze: Freeze = {
     held: [],
-    redo: false,
+    redo: new Set(),
     over: new Promise<void>((resolve) => (finish = resolve)),
     finish: () => finish(),
   };
@@ -159,16 +180,22 @@ export function freezePage(pageId: string): FrozenPage {
       frozen.forEach(({ editor }) => release(editor));
       void drain('thawed');
     },
-    rewritten: async () => {
+    rewritten: async (row?: string) => {
       // Un enregistrement différé pas encore parti (saisie de moins d'une seconde) partirait
       // après le gel, avec le contenu d'avant : il part maintenant, donc retenu comme les autres.
       flushPendingSaves();
       // Compté avant que les enregistrements retenus ne repartent : ils se savent dépassés.
       rewrites.set(pageId, rewritesOf(pageId) + 1);
       await drain('rewritten');
-      let redo = freeze.redo;
+      // Contenus d'avant repartis qui écrasent ce qui a été réécrit : toute la page, ou la ligne.
+      let redo =
+        row === undefined
+          ? freeze.redo.size > 0
+          : freeze.redo.has(row) || freeze.redo.has(WHOLE_PAGE);
       const unread = new Set<Editor>();
-      for (const { editor, reload, replaced } of tracked) {
+      for (const { editor, reload, replaced, row: of } of tracked) {
+        // Une ligne seule réécrite : les fiches des autres lignes n'ont rien à relire.
+        if (row !== undefined && of !== row) continue;
         // Un contenu d'avant vient de repartir : cet éditeur le porte, il n'a rien à relire.
         if (redo || replaced || !reload || editor.isDestroyed) continue;
         // Relecture en échec : la fiche reste en lecture seule plutôt que d'enregistrer l'ancien

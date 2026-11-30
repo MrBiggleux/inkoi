@@ -13,6 +13,14 @@ Range.prototype.getClientRects ??= noRects;
 Range.prototype.getBoundingClientRect ??= () => new DOMRect();
 Element.prototype.getClientRects ??= noRects;
 Element.prototype.scrollIntoView ??= () => {};
+// Animations réduites ou non (`lib/motion.ts`) : la fiche défile jusqu'à la tâche qu'on ouvre.
+window.matchMedia ??= (query: string) =>
+  ({
+    matches: false,
+    media: query,
+    addEventListener() {},
+    removeEventListener() {},
+  }) as unknown as MediaQueryList;
 class Observer {
   observe() {}
   unobserve() {}
