@@ -154,7 +154,7 @@ pub(crate) fn any_to_json(any: &Any) -> Value {
 }
 
 /// Un nombre entier s'écrit comme en JavaScript (`2`, pas `2.0`) : même JSON des deux côtés.
-fn number(f: f64) -> Value {
+pub(crate) fn number(f: f64) -> Value {
     if f.fract() == 0.0 && f.abs() <= 9_007_199_254_740_991.0 {
         Value::from(f as i64)
     } else {
@@ -275,22 +275,27 @@ pub fn to_json(update: &[u8]) -> Result<Value> {
     let fragment = doc.get_or_insert_xml_fragment(FRAGMENT);
     let attrs_map = doc.get_or_insert_map(DOC_ATTRS);
     let txn = doc.transact();
+    Ok(doc_json(&fragment, &attrs_map, &txn))
+}
+
+/// JSON ProseMirror d'un document Yjs déjà ouvert.
+fn doc_json<T: ReadTxn>(fragment: &yrs::XmlFragmentRef, attrs_map: &yrs::MapRef, txn: &T) -> Value {
     let mut content = Vec::new();
-    for child in fragment.children(&txn) {
-        node_to_json(&child, &txn, &mut content);
+    for child in fragment.children(txn) {
+        node_to_json(&child, txn, &mut content);
     }
     let mut json = Map::new();
     json.insert("type".into(), "doc".into());
     let attrs: Map<String, Value> = attrs_map
-        .iter(&txn)
-        .map(|(k, v)| (k.to_owned(), out_to_json(&v, &txn)))
+        .iter(txn)
+        .map(|(k, v)| (k.to_owned(), out_to_json(&v, txn)))
         .filter(|(_, v)| !v.is_null())
         .collect();
     if !attrs.is_empty() {
         json.insert("attrs".into(), Value::Object(sorted(attrs)));
     }
     json.insert("content".into(), Value::Array(content));
-    Ok(Value::Object(json))
+    Value::Object(json)
 }
 
 /// Nœuds texte voisins aux mêmes marques réunis, comme ProseMirror le fait toujours (un JSON écrit
@@ -498,6 +503,12 @@ pub fn seed(content: &Value, client: u64) -> Vec<u8> {
     txn.encode_update_v1()
 }
 
+/// État Yjs qu'aurait un document à sa première ouverture : son amorce, la même sur tous les
+/// appareils pour la même page au même contenu.
+pub(crate) fn seed_state(page_id: &str, content: &Value) -> Result<Vec<u8>> {
+    apply(&seed(content, seed_client(page_id, content)), &[])
+}
+
 /// Identifiant de client pour une modification faite par le cœur : tiré au hasard (comme `yjs`),
 /// hors de la plage des amorces.
 pub(crate) fn random_client() -> u64 {
@@ -615,6 +626,78 @@ pub fn replace_update(
     Ok(Some((update, state)))
 }
 
+/// Changement d'un attribut d'un nœud : sa nouvelle valeur, ou `None` pour le retirer.
+pub(crate) type AttrChange = (String, Option<Value>);
+
+fn collect_elements<T: ReadTxn>(node: &XmlOut, txn: &T, tag: &str, out: &mut Vec<yrs::XmlElementRef>) {
+    if let XmlOut::Element(element) = node {
+        if element.tag().as_ref() == tag {
+            out.push(element.clone());
+        }
+        for child in element.children(txn) {
+            collect_elements(&child, txn, tag, out);
+        }
+    }
+}
+
+/// Mise à jour qui change **en place** des attributs des nœuds `tag` du document `state`, où
+/// qu'ils soient (liste, tableau), dans l'ordre du document. `edit` reçoit les attributs d'un
+/// nœud et rend ce qui change. Aucun bloc n'est retiré ni réinséré : une modification faite
+/// ailleurs en même temps, dans le même bloc ou dans un bloc voisin, est gardée à la fusion, et
+/// deux appareils qui posent la même valeur convergent sans rien dupliquer ([`replace_update`],
+/// lui, remplace les blocs du premier au dernier changé).
+///
+/// Renvoie le nouvel état complet et le JSON du document qui en résulte ; `None` si rien ne
+/// change. L'état rendu ne porte plus les valeurs retirées (Yjs ne garde que leur trace) : c'est
+/// lui qu'il faut garder, pas l'ancien suivi d'une mise à jour, qui les porterait encore.
+pub(crate) fn edit_attrs_update(
+    state: &[u8],
+    tag: &str,
+    client: u64,
+    mut edit: impl FnMut(&Map<String, Value>) -> Result<Vec<AttrChange>>,
+) -> Result<Option<(Vec<u8>, Value)>> {
+    let doc = Doc::with_options(Options {
+        client_id: yrs::block::ClientID::new(client),
+        offset_kind: yrs::OffsetKind::Utf16,
+        ..Options::default()
+    });
+    let decoded = Update::decode_v1(state).map_err(|_| invalid("mise à jour Yjs illisible"))?;
+    doc.transact_mut()
+        .apply_update(decoded)
+        .map_err(|e| invalid(format!("mise à jour Yjs : {e}")))?;
+    let fragment = doc.get_or_insert_xml_fragment(FRAGMENT);
+    let attrs_map = doc.get_or_insert_map(DOC_ATTRS);
+    let mut txn = doc.transact_mut();
+    let mut elements = Vec::new();
+    for child in fragment.children(&txn) {
+        collect_elements(&child, &txn, tag, &mut elements);
+    }
+    let mut changed = false;
+    for element in elements {
+        let attrs: Map<String, Value> = element
+            .attributes(&txn)
+            .map(|(k, v)| (k.to_owned(), out_to_json(&v, &txn)))
+            .filter(|(_, v)| !v.is_null())
+            .collect();
+        for (key, value) in edit(&attrs)? {
+            match value {
+                Some(value) => {
+                    element.insert_attribute(&mut txn, key.as_str(), json_to_any(&value));
+                }
+                None => element.remove_attribute(&mut txn, &key),
+            }
+            changed = true;
+        }
+    }
+    if !changed {
+        return Ok(None);
+    }
+    drop(txn);
+    let txn = doc.transact();
+    let state = txn.encode_state_as_update_v1(&StateVector::default());
+    Ok(Some((state, doc_json(&fragment, &attrs_map, &txn))))
+}
+
 /// Texte brut d'un document Yjs (tests et vérifications).
 pub fn plain_text(update: &[u8]) -> Result<String> {
     let doc = load(update)?;
@@ -691,6 +774,16 @@ impl SqliteStore {
             s.resync_page(id)?;
             Ok(DocState { state, awaiting: false })
         })
+    }
+
+    /// Garde le premier état Yjs d'une page qui n'en avait pas (rien n'en est encore dans le
+    /// coffre) : la page devient tenue en Yjs, à publier.
+    pub(crate) fn insert_doc_state(&self, id: &str, state: &[u8]) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO doc_states (page_id, state, shared, dirty) VALUES (?1, ?2, ?3, 1)",
+            params![id, state, empty_update()],
+        )?;
+        self.resync_page(id)
     }
 
     /// État complet : l'état gardé et les mises à jour ajoutées depuis.
@@ -814,6 +907,42 @@ impl SqliteStore {
             if !sealed {
                 s.record_writing(id, day, before)?;
             }
+            Ok(page)
+        })
+    }
+
+    /// Modification d'un éditeur dont le JSON n'est plus sûr : sa page a été réécrite hors de lui
+    /// depuis qu'il l'a ouverte (« Alléger les pages », ADR 0020 §4). Sa mise à jour Yjs rejoint
+    /// l'état, où elle se fusionne avec ce qui a changé entre-temps, et le contenu de la page est
+    /// relu de l'état : le JSON de cet éditeur, resté à l'état d'avant, n'est jamais écrit.
+    ///
+    /// Plus coûteuse que [`save_doc`] (tout l'état est relu) : pour ce cas seulement.
+    pub fn merge_doc_update(&self, id: &str, update: &[u8]) -> Result<Page> {
+        check_update(update)?;
+        self.transaction(|s| {
+            s.ensure_document_id(id)?;
+            // Le contenu sera relu de l'état : il en faut un, complet. Sans état (page jamais
+            // ouverte, entrée scellée du journal, qui n'en garde pas) ou avec un état attendu
+            // d'un autre appareil, rien n'est écrit : ajouter la mise à jour créerait un état
+            // vide, et le contenu de la page serait remplacé par ce seul ajout.
+            if s.doc_awaiting(id)? != Some(false) || s.journal_is_sealed_id(id)? {
+                return Err(CoreError::ReadOnlyContent(id.to_owned()));
+            }
+            s.auto_version(id)?;
+            s.append_doc_update(id, update)?;
+            let state = s
+                .read_doc_state(id)?
+                .ok_or_else(|| CoreError::ReadOnlyContent(id.to_owned()))?;
+            let day = crate::writing::today_local();
+            let before = s.writing_before(id, day)?;
+            let page = s.update_page_from_doc(
+                id,
+                PagePatch {
+                    content: Some(to_json(&state.state)?),
+                    ..PagePatch::default()
+                },
+            )?;
+            s.record_writing(id, day, before)?;
             Ok(page)
         })
     }
@@ -993,8 +1122,8 @@ impl SqliteStore {
             }
             // Document qui perd beaucoup de contenu d'un autre appareil : version d'avant (V1.2).
             if s.auto_versions_on() {
-                let incoming = to_json(&state)?.to_string().len() as u64;
-                s.version_before_shrink(id, incoming, crate::versions::VersionOrigin::BeforeSync)?;
+                let incoming = to_json(&state)?.to_string();
+                s.version_before_shrink(id, &incoming, crate::versions::VersionOrigin::BeforeSync)?;
             }
             s.refresh_doc_content(id, &state)
         })
@@ -1385,6 +1514,58 @@ mod tests {
             )
             .unwrap();
         assert_eq!(store.doc_pushes().unwrap()[0].generation, before);
+    }
+
+    /// Éditeur resté à l'état d'avant une réécriture de sa page : sa mise à jour est fusionnée
+    /// et le contenu relu de l'état ; le JSON de cet éditeur n'entre jamais dans la page.
+    #[test]
+    fn an_outdated_editor_merges_its_update_and_the_content_is_read_from_the_state() {
+        let (store, id) = store_with_doc(doc());
+        let opened = store.doc_state(&id).unwrap().state;
+        // La page est réécrite hors de l'éditeur (ici : une saisie arrivée d'ailleurs).
+        store.apply_remote_doc(&id, &edit(&opened, 7, "Ailleurs. ")).unwrap();
+        let elsewhere = store.get_page(&id).unwrap().content;
+        // L'éditeur, qui ne l'a pas vue, envoie sa mise à jour seule.
+        let page = store.merge_doc_update(&id, &edit(&opened, 9, "Ici. ")).unwrap();
+        let text = plain_text(&store.doc_state(&id).unwrap().state).unwrap();
+        assert!(text.contains("Ailleurs. ") && text.contains("Ici. "), "{text}");
+        assert_ne!(page.content, elsewhere);
+        assert_eq!(page.content, store.get_page(&id).unwrap().content);
+        assert_eq!(store.doc_content(&id).unwrap().unwrap(), page.content);
+        // À publier, comme toute saisie.
+        assert!(store.doc_pushes().unwrap().iter().any(|push| push.page_id == id));
+        assert!(store.merge_doc_update(&id, b"pas du Yjs").is_err());
+    }
+
+    /// Sans état Yjs complet d'où relire le contenu, la fusion ne touche à rien : ajouter la
+    /// mise à jour créerait un état vide, et la page ne garderait que cet ajout.
+    #[test]
+    fn merging_without_a_state_to_read_from_changes_nothing() {
+        let update = edit(&seed(&doc(), 3), 9, "Ici. ");
+        let refused = |store: &SqliteStore, id: &str| {
+            let before = store.get_page(id).unwrap().content;
+            let result = store.merge_doc_update(id, &update);
+            assert!(matches!(result, Err(CoreError::ReadOnlyContent(_))), "{result:?}");
+            assert_eq!(store.get_page(id).unwrap().content, before);
+        };
+        // Page jamais ouverte : aucun état, et aucun n'est créé.
+        let (store, id) = store_with_doc(doc());
+        refused(&store, &id);
+        assert_eq!(store.doc_awaiting(&id).unwrap(), None);
+        // Page qui attend son journal.
+        store.await_doc_state(&id).unwrap();
+        refused(&store, &id);
+        assert!(store.pending_updates(&id).unwrap().is_empty());
+        // Entrée scellée du journal : son état n'est jamais gardé.
+        let (store, id) = store_with_doc(doc());
+        let journal = crate::model::PageMetaPatch {
+            appearance: Some(Some(serde_json::json!({ "journal": { "date": "2026-11-30" } }))),
+            ..Default::default()
+        };
+        store.update_page_meta(&id, journal).unwrap();
+        store.journal_enable("une phrase longue et secrète", "fr").unwrap();
+        let result = store.merge_doc_update(&id, &update);
+        assert!(result.is_err(), "{result:?}");
     }
 
     #[test]

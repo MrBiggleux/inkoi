@@ -1006,3 +1006,236 @@ fn the_first_image_added_in_the_editor_goes_out_in_journal_format_2() {
     let attachment = content["content"][0]["attrs"]["attachment"].as_str().unwrap();
     assert!(!older.content().to_string().contains(attachment), "{}", older.content());
 }
+
+/// « Alléger les pages » (ADR 0020 §4, lot M1.5) est une modification ordinaire : la page
+/// allégée sur un appareil arrive sur l'autre par le journal du document, au format 2, et la
+/// base par sa ligne de page. L'autre appareil garde sa version d'avant, images incorporées
+/// comprises, même quand la page ne rétrécit presque pas (une petite image dans un long texte).
+#[test]
+fn a_lightened_page_reaches_the_other_device_which_keeps_its_previous_version() {
+    const SVG: &str = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnLz4=";
+    let (folder, a, b, id) = shared_document();
+    let root = folder.path();
+    // Comme dans l'application : les versions automatiques sont actives sur l'appareil qui reçoit.
+    b.store.lock().unwrap().set_auto_versions(true);
+    let embedded = json!({ "type": "image", "attrs": { "src": SVG, "alt": "Plan", "caption": "Le plan" } });
+    let long = "Une escale racontée longuement. ".repeat(120);
+    a.edit(
+        &id,
+        doc(&[text(&long), embedded.clone(), text("Escale"), text("Retour")]),
+    );
+    // Une base aussi, l'image dans le contenu d'une de ses lignes.
+    let base = a.create(
+        PageKind::Database,
+        json!({
+            "properties": [{ "id": "t", "name": "Nom", "type": "title" }],
+            "rows": [{ "id": "r1", "cells": { "t": "Escale" }, "content": doc(&[text(&long), embedded]) }],
+            "views": [],
+            "activeViewId": "v",
+        }),
+    );
+    settle(root, &[&a, &b]);
+    assert_eq!((a.page(&id).schema, b.page(&id).schema), (1, 1));
+    assert!(b.page(&id).content.to_string().contains(SVG));
+    assert!(b.page(&base).content.to_string().contains(SVG));
+    assert!(b.origins(&id).is_empty() && b.origins(&base).is_empty());
+
+    let files = TempDir::new().unwrap();
+    for page in [&id, &base] {
+        let done = a.store.lock().unwrap().lighten_page(page, files.path()).unwrap();
+        assert_eq!(done.images, 1, "{done:?}");
+    }
+    // Les deux pages portaient la même image : un seul fichier.
+    assert_eq!(std::fs::read_dir(files.path()).unwrap().count(), 1);
+    let reports = settle(root, &[&a, &b]);
+    assert!(reports.iter().all(|r| r.conflicts.is_empty()));
+    for device in [&a, &b] {
+        let page = device.page(&id);
+        assert_eq!(page.schema, ATTACHMENT_IMAGE_SCHEMA);
+        let image = &page.content["content"][1]["attrs"];
+        assert!(
+            image["attachment"].as_str().is_some_and(|file| file.ends_with(".svg")),
+            "{image}"
+        );
+        assert!(image.get("src").is_none(), "{image}");
+        assert_eq!(image["caption"], "Le plan");
+        assert!(!page.content.to_string().contains("data:"));
+        assert_eq!(device.yjs(&id)["content"][1]["attrs"], *image);
+        // La base : la même pièce jointe, citée par le contenu de sa ligne.
+        let sheet = device.page(&base);
+        assert_eq!(sheet.schema, ATTACHMENT_IMAGE_SCHEMA);
+        let cited = &sheet.content["rows"][0]["content"]["content"][1]["attrs"];
+        assert_eq!(cited["attachment"], image["attachment"]);
+        assert_eq!(cited["caption"], "Le plan");
+        assert!(!sheet.content.to_string().contains("data:"));
+        assert!(device.titles().iter().all(|t| !t.ends_with(CONFLICT_SUFFIX)));
+    }
+    // L'appareil qui reçoit garde une version d'avant de chaque page, avec l'image dans le contenu.
+    let store = b.store.lock().unwrap();
+    for page in [&id, &base] {
+        let versions = store.list_versions(page).unwrap();
+        let before: Vec<_> = versions
+            .iter()
+            .filter(|v| v.origin == VersionOrigin::BeforeSync)
+            .collect();
+        assert_eq!(before.len(), 1, "une version « avant synchronisation » : {versions:?}");
+        let kept = store.get_version(&before[0].id).unwrap().page.content.to_string();
+        assert!(kept.contains(SVG), "la version d'avant garde l'image");
+    }
+}
+
+/// Document partagé par les deux appareils, deux images incorporées et des paragraphes autour.
+fn shared_with_two_images() -> (TempDir, Device, Device, String) {
+    const SVG: &str = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnLz4=";
+    const DOT: &str = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnPjxjaXJjbGUgcj0nMScvPjwvc3ZnPg==";
+    let embedded =
+        |src: &str, alt: &str| json!({ "type": "image", "attrs": { "src": src, "alt": alt, "caption": alt } });
+    let (folder, a, b, id) = shared_document();
+    a.edit(
+        &id,
+        doc(&[
+            text("Un"),
+            embedded(SVG, "A"),
+            text("Deux"),
+            text("Trois"),
+            embedded(DOT, "B"),
+            text("Quatre"),
+        ]),
+    );
+    settle(folder.path(), &[&a, &b]);
+    assert_eq!(a.page(&id).content, b.page(&id).content);
+    (folder, a, b, id)
+}
+
+/// Un mot par bloc : texte d'un paragraphe, ou `image <alt> jointe | incorporée`.
+fn outline(content: &Value) -> Vec<String> {
+    let blocks = content["content"].as_array().into_iter().flatten();
+    blocks
+        .map(|block| match block["type"].as_str() {
+            Some("image") => format!(
+                "image {} {}",
+                block["attrs"]["alt"].as_str().unwrap_or("?"),
+                match (
+                    block["attrs"]["attachment"].is_string(),
+                    block["attrs"]["src"].is_string()
+                ) {
+                    (true, false) => "jointe",
+                    (false, true) => "incorporée",
+                    _ => "?",
+                }
+            ),
+            _ => block["content"][0]["text"].as_str().unwrap_or("").to_owned(),
+        })
+        .collect()
+}
+
+/// Ce que fait l'éditeur quand on tape : du texte ajouté à la fin du paragraphe de rang `index`,
+/// dans son texte Yjs (aucun bloc remplacé), enregistré avec le JSON qui en résulte.
+fn type_at_end(device: &Device, id: &str, index: u32, suffix: &str) {
+    use yrs::updates::decoder::Decode;
+    use yrs::{GetString, ReadTxn, Text, Transact, XmlFragment};
+    let store = device.store.lock().unwrap();
+    let state = store.doc_state(id).unwrap().state;
+    let doc = yrs::Doc::with_options(yrs::Options {
+        client_id: yrs::block::ClientID::new(device.client),
+        offset_kind: yrs::OffsetKind::Utf16,
+        ..yrs::Options::default()
+    });
+    doc.transact_mut()
+        .apply_update(yrs::Update::decode_v1(&state).unwrap())
+        .unwrap();
+    let fragment = doc.get_or_insert_xml_fragment(ydoc::FRAGMENT);
+    let update = {
+        let mut txn = doc.transact_mut();
+        let Some(yrs::XmlOut::Element(paragraph)) = fragment.get(&txn, index) else {
+            panic!("pas de paragraphe au rang {index}");
+        };
+        let Some(yrs::XmlOut::Text(text)) = paragraph.get(&txn, 0) else {
+            panic!("paragraphe sans texte");
+        };
+        let len = text.get_string(&txn).encode_utf16().count() as u32;
+        text.insert(&mut txn, len, suffix);
+        txn.encode_update_v1()
+    };
+    let full = doc.transact().encode_state_as_update_v1(&yrs::StateVector::default());
+    store.save_doc(id, &update, ydoc::to_json(&full).unwrap()).unwrap();
+}
+
+/// Deux appareils allègent la même page avant d'avoir échangé (l'avis de page lourde invite à
+/// cliquer sur chacun) : après la synchronisation, la page est celle d'un seul allègement, sans
+/// bloc en double, dans le JSON comme dans l'état Yjs.
+#[test]
+fn two_devices_lightening_the_same_page_end_with_one_copy_of_each_block() {
+    let (folder, a, b, id) = shared_with_two_images();
+    let (files_a, files_b) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    for (device, files) in [(&a, &files_a), (&b, &files_b)] {
+        let done = device.store.lock().unwrap().lighten_page(&id, files.path()).unwrap();
+        assert_eq!(done.images, 2, "{done:?}");
+    }
+    let reports = settle(folder.path(), &[&a, &b]);
+    assert!(reports.iter().all(|r| r.conflicts.is_empty()));
+    let expected = ["Un", "image A jointe", "Deux", "Trois", "image B jointe", "Quatre"];
+    for device in [&a, &b] {
+        assert_eq!(outline(&device.page(&id).content), expected);
+        assert_eq!(device.yjs(&id), device.page(&id).content);
+        assert!(device.titles().iter().all(|t| !t.ends_with(CONFLICT_SUFFIX)));
+    }
+    assert_eq!(a.page(&id).content, b.page(&id).content);
+}
+
+/// Un appareil allège la page ; l'autre, pas encore synchronisé, a tapé dans un paragraphe situé
+/// entre les deux images et dans un autre après la dernière : les deux saisies sont gardées.
+#[test]
+fn typing_on_another_device_between_two_images_survives_the_lightening() {
+    let (folder, a, b, id) = shared_with_two_images();
+    let files = TempDir::new().unwrap();
+    assert_eq!(
+        a.store.lock().unwrap().lighten_page(&id, files.path()).unwrap().images,
+        2
+    );
+    type_at_end(&b, &id, 2, ", complété sur B");
+    type_at_end(&b, &id, 5, ", complété sur B");
+    let reports = settle(folder.path(), &[&a, &b]);
+    assert!(reports.iter().all(|r| r.conflicts.is_empty()));
+    let expected = [
+        "Un",
+        "image A jointe",
+        "Deux, complété sur B",
+        "Trois",
+        "image B jointe",
+        "Quatre, complété sur B",
+    ];
+    for device in [&a, &b] {
+        assert_eq!(outline(&device.page(&id).content), expected);
+        assert_eq!(device.yjs(&id), device.page(&id).content);
+    }
+}
+
+/// Un appareil n'a jamais ouvert le document, l'autre vient de l'ouvrir (son état Yjs n'est pas
+/// encore parti), et les deux l'allègent : le premier part de l'état que le document aurait eu à
+/// sa première ouverture, le même que celui du second. Même contenu partout, sans conflit
+/// annoncé ni copie.
+#[test]
+fn a_device_that_never_opened_the_document_and_one_that_did_lighten_it_without_conflict() {
+    const SVG: &str = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnLz4=";
+    let (folder, a, b) = setup();
+    let root = folder.path();
+    let embedded = json!({ "type": "image", "attrs": { "src": SVG, "alt": "A", "caption": "A" } });
+    let id = a.create(PageKind::Document, doc(&[text("Un"), embedded, text("Deux")]));
+    settle(root, &[&a, &b]);
+    // B ouvre le document (amorce), sans rien taper ; A ne l'ouvre pas.
+    b.store.lock().unwrap().doc_state(&id).unwrap();
+    assert_eq!(a.store.lock().unwrap().doc_awaiting(&id).unwrap(), None);
+    let (files_a, files_b) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    for (device, files) in [(&a, &files_a), (&b, &files_b)] {
+        let done = device.store.lock().unwrap().lighten_page(&id, files.path()).unwrap();
+        assert_eq!(done.images, 1, "{done:?}");
+    }
+    let reports = settle(root, &[&a, &b]);
+    assert!(reports.iter().all(|r| r.conflicts.is_empty()), "conflit annoncé");
+    for device in [&a, &b] {
+        assert_eq!(outline(&device.page(&id).content), ["Un", "image A jointe", "Deux"]);
+        assert_eq!(device.yjs(&id), device.page(&id).content);
+        assert!(device.titles().iter().all(|t| !t.ends_with(CONFLICT_SUFFIX)));
+    }
+}

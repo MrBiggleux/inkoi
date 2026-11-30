@@ -9,6 +9,7 @@ import { toast } from '@/store/toasts';
 import { useWorkspace } from '@/store/workspace';
 import { currentSpace } from '@/store/spaces';
 import { useUiStore } from '@/store/ui';
+import { LightenSettings } from '@/features/lighten/LightenSettings';
 import { VersionSettings } from './VersionSettings';
 
 /**
@@ -107,6 +108,7 @@ export function DataSettings() {
       <p className="hint">{t('settings.data.importHint')}</p>
 
       <VersionSettings />
+      <LightenSettings />
 
       <p className="hint">
         {t('settings.data.importsMoved')}{' '}

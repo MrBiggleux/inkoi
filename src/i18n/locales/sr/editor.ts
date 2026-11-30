@@ -10,6 +10,14 @@ export const editor: Messages['editor'] = {
     invalid:
       'Ovaj dokument sadrži elemente koje ova verzija Inkoija ne ume da prikaže: ostaje samo za čitanje da se ništa ne bi izgubilo.',
   },
+  heavy: {
+    message:
+      'Ova stranica zauzima {size}: slike su sačuvane u njenom sadržaju, pa se sporo otvara, čuva i sinhronizuje.',
+    action: 'Olakšaj ovu stranicu',
+    running: 'Olakšavanje u toku…',
+    done: '{images}: {before} → {after}.',
+    nothing: 'Nijedna slika nije mogla da se izdvoji iz ove stranice.',
+  },
   actions: {
     delete: 'Obriši',
     open: 'Otvori',

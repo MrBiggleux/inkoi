@@ -29,6 +29,7 @@ const ALLOWED_FILES: Record<string, string> = {
   'lib/backend/demoCraft.ts': 'données simulées du moteur de démonstration',
   'lib/backend/demoOneNote.ts': 'données simulées du moteur de démonstration',
   'lib/backend/demoManuscript.ts': 'données simulées du moteur de démonstration',
+  'lib/backend/demoLighten.ts': 'données simulées du moteur de démonstration',
   'features/export/test-fixtures.ts': 'contenu des tests des exports',
   'lib/ai/index.ts': 'consignes envoyées au modèle, qui répond dans la langue du texte',
   'lib/ai/define.ts': 'consignes de « Définir » envoyées au modèle (L1.10)',

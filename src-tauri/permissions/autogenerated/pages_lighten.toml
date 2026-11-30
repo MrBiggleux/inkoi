@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-pages-lighten"
+description = "Enables the pages_lighten command without any pre-configured scope."
+commands.allow = ["pages_lighten"]
+
+[[permission]]
+identifier = "deny-pages-lighten"
+description = "Denies the pages_lighten command without any pre-configured scope."
+commands.deny = ["pages_lighten"]

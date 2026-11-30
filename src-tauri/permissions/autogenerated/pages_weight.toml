@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-pages-weight"
+description = "Enables the pages_weight command without any pre-configured scope."
+commands.allow = ["pages_weight"]
+
+[[permission]]
+identifier = "deny-pages-weight"
+description = "Denies the pages_weight command without any pre-configured scope."
+commands.deny = ["pages_weight"]

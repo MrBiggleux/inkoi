@@ -16,6 +16,15 @@ export const editor = {
     invalid:
       "Ce document contient des éléments que cette version d'Inkoi ne sait pas afficher : il reste en lecture seule pour ne rien perdre.",
   },
+  /** Page dont le contenu pèse plus de 2 Mo (ADR 0020 §5), avec l’action d’allègement. */
+  heavy: {
+    message:
+      'Cette page pèse {size} : ses images sont enregistrées dans son contenu, ce qui la rend lente à ouvrir, à enregistrer et à synchroniser.',
+    action: 'Alléger cette page',
+    running: 'Allègement en cours…',
+    done: '{images} : {before} → {after}.',
+    nothing: 'Aucune image n’a pu être sortie de cette page.',
+  },
   /** Actions communes à plusieurs blocs. */
   actions: {
     delete: 'Supprimer',

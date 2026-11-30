@@ -10,6 +10,14 @@ export const editor: Messages['editor'] = {
     invalid:
       'This document contains elements this version of Inkoi cannot display: it stays read-only so that nothing is lost.',
   },
+  heavy: {
+    message:
+      'This page weighs {size}: its images are stored inside its content, which makes it slow to open, save and sync.',
+    action: 'Lighten this page',
+    running: 'Lightening…',
+    done: '{images}: {before} → {after}.',
+    nothing: 'No image could be moved out of this page.',
+  },
   actions: {
     delete: 'Delete',
     open: 'Open',

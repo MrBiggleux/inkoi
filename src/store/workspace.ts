@@ -64,6 +64,11 @@ interface WorkspaceState {
    * « périmée » : une mise à jour Yjs se fusionne avec ce qui a changé entre-temps.
    */
   saveDoc: (id: string, update: string, content: unknown) => Promise<void>;
+  /**
+   * Modification d'un éditeur dont la page a été réécrite hors de lui : la mise à jour Yjs seule,
+   * le contenu étant relu de l'état par le moteur (`Backend.mergeDocUpdate`).
+   */
+  mergeDoc: (id: string, update: string) => Promise<void>;
   /** Modifie le contenu d'une page depuis l'extérieur de son éditeur. */
   updateContent: (id: string, content: unknown) => Promise<void>;
   /** Range la page sous `parentId`, avant la sœur `beforeId` (à la fin si absente). */
@@ -209,6 +214,11 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
 
   async saveDoc(id, update, content) {
     const summary = await track(backend.saveDoc(id, update, content));
+    set({ pages: get().pages.map((p) => (p.id === id ? summary : p)) });
+  },
+
+  async mergeDoc(id, update) {
+    const summary = await track(backend.mergeDocUpdate(id, update));
     set({ pages: get().pages.map((p) => (p.id === id ? summary : p)) });
   },
 

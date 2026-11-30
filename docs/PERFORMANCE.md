@@ -158,6 +158,45 @@ par page et par jour, une fois ensuite). Même base, document de 2 000 blocs, un
 La synchronisation (`sync_db`) prend son instantané de l'état local sur un lecteur du pool : l'écrivain n'est plus tenu
 pendant cette lecture, une saisie n'attend plus le début d'un passage. Durée du passage inchangée.
 
+### Document de 2 000 blocs et 50 images (ADR 0020 §5, lot M1.5)
+
+Mesure ajoutée au jeu de l'ADR 0007. `--run` ajoute 50 photos de synthèse (JPEG de 1 200 × 900 px, ≈ 0,35 Mo
+chacune, toutes différentes) au document de 2 000 blocs, d'abord dans son contenu en `data:`, comme les laissait
+un import d'avant l'ADR 0020 : la page pèse 23,0 Mo. Une saisie est un caractère tapé dans l'éditeur (`save_doc` :
+mise à jour Yjs et JSON du document). Puis la page, tenue en Yjs, est allégée (`lighten_page`, éléments image
+modifiés en place dans son état) : 0,45 Mo. Apple M4 Pro, macOS, build `--release`, 30 novembre 2026, deux
+passages :
+
+| Opération                                                             |  Froid (ms) |  Chaud (ms) | Cible (ms) | Écart | Remarque                                                   |
+| --------------------------------------------------------------------- | ----------: | ----------: | ---------: | ----- | ---------------------------------------------------------- |
+| Saisie depuis l'éditeur, document de 2 000 blocs (référence)          | 11,9 à 12,1 | 10,8 à 12,0 |         30 | ✅    | sans les 50 images                                         |
+| Saisie dans le document aux 50 images incorporées (23,0 Mo)           |   171 à 172 |   130 à 134 |         30 | ❌    | le contenu entier est réécrit à chaque saisie              |
+| Allègement de ce document : 50 images sorties, puis plus rien à faire |   647 à 660 |   2,1 à 2,3 |          — |       | une transaction ; l'écrivain est tenu pendant ce temps     |
+| Saisie dans ce document allégé (0,45 Mo, 50 images en pièces jointes) |   8,5 à 9,0 |   7,4 à 8,1 |         30 | ✅    | le contenu ne porte plus que l'identifiant de chaque image |
+
+- Une page restée avec ses images dans son contenu dépasse la cible d'enregistrement de 4 à 6 fois : c'est ce que
+  dit l'avertissement de poids au-delà de 2 Mo, et ce que « Alléger les pages » règle.
+- L'allègement lit chaque image pour en retirer les métadonnées et en connaître les proportions : ≈ 13 ms par
+  image ici. Pendant ce temps l'écrivain est tenu ; les lectures passent (lecteurs du pool), une écriture attend.
+  L'interface convertit une page à la fois et rend la main entre deux.
+- La pesée d'une page à son ouverture (`page_weight`) : 18 à 19 ms pour une page de 65 Mo (base sur disque), la
+  liste des pages à faire (`lighten_candidates`) autant sur cette base d'une page.
+- **Base aux nombreuses fiches à image** (essai de la relecture, caisse d'essai en `opt-level = 1`, photos de
+  900 × 700 px) : la première écriture relisait le contenu de toutes les fiches à chaque ligne écrite. Avant :
+  20 fiches (28 Mo) en 523 ms, 60 fiches (84 Mo) en 2 576 ms, soit 4,9 fois plus pour 3 fois plus de fiches.
+  Après (lignes écrites par leur position, base réindexée une fois) : 384 ms et 1 243 ms, soit 3,2 fois plus.
+- **Place sur le disque** (même caisse d'essai) : une page de 56 Mo tenue en Yjs, base de 112,5 Mo avant ; après
+  l'allègement, 154,6 Mo, plus 42 Mo de pièces jointes : la version « avant une conversion » pèse 42 Mo, et la
+  place libérée par le contenu et par l'état Yjs reste dans le fichier. SQLite ne la rend au disque que par un
+  `VACUUM`, que l'application ne lance jamais seule.
+- **Budget des versions**, à échelle réduite (budget de 20 Mo au lieu de 1 Go) : 40 pages ordinaires avec 6
+  versions chacune (240 versions, 1,2 Mo), puis 8 pages lourdes allégées (8 versions « avant une conversion »,
+  28 Mo). Au passage d'entretien suivant, le budget retire les versions les plus anciennes d'abord : les 240
+  versions des pages ordinaires, puis 3 des 8 versions d'avant. Restent 5 versions d'avant (17,5 Mo). Le fichier
+  de la base reste à 44,0 Mo ; un `VACUUM` le ramène à 18,3 Mo.
+- Non mesuré : le passage de synchronisation qui publie la page allégée, et l'ouverture de la page dans l'éditeur
+  (rendu compris) avant et après.
+
 ### Synchronisation
 
 | Synchronisation               | Durée (ms) | Remarque            |

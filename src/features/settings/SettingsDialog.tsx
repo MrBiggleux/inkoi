@@ -12,6 +12,7 @@ import {
 import { PersonalActionsSettings } from '@/features/ai/PersonalActionsSettings';
 import { ToolLog } from '@/features/ai/ToolBits';
 import { AnimatePresence, motion } from 'motion/react';
+import { holdFocus } from '@/app/focus';
 import { Modal } from '@/bestiaire/Modal';
 import { AiSettings } from '@/features/ai/AiSettings';
 import { McpServerSettings } from '@/features/ai/McpServerSettings';
@@ -51,11 +52,18 @@ export function SettingsDialog() {
   const section = useUiStore((s) => s.settingsTab);
   const openSettings = useUiStore((s) => s.openSettings);
   const closeSettings = useUiStore((s) => s.closeSettings);
+  // La page a pu être rechargée derrière la fenêtre (page allégée, archive importée) : l'élément
+  // qui avait le focus à l'ouverture n'existe plus, et la fenêtre ne saurait pas à qui le rendre.
+  // Le focus va alors à la page, jamais à `<body>` (docs/UI.md §4).
+  const close = () => {
+    closeSettings();
+    holdFocus(null);
+  };
 
   return (
     <Modal
       open={open}
-      onClose={closeSettings}
+      onClose={close}
       title={
         <span className="settings-title">
           <Settings size={17} aria-hidden /> {t('settings.title')}

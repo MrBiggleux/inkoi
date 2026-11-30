@@ -281,3 +281,33 @@ La relecture du lot M1.3 a relevé deux effets de l'ADR sur la confidentialité.
    comprise. Retenu : les retirer à l'ajout, sans toucher à l'image (§ 2). Le même jour, l'auteur a étendu la
    règle aux images importées (lot M1.4). Les pièces jointes enregistrées entre le lot M1.3 et cette décision
    ne sont pas réécrites.
+
+## Précisions de mise en œuvre du lot M1.5
+
+Ce que le lot a dû préciser pour tenir les § 4 et § 5 ; rien de ce qui précède ne change.
+
+1. **Version gardée par l'appareil qui reçoit.** Le § 4 la suppose, mais la version « avant synchronisation »
+   n'était prise que si le contenu perdait plus de 40 % : une page allégée dont l'image pesait peu devant son texte
+   n'en laissait pas. Elle est prise aussi quand la mise à jour reçue retire une image tenue dans le contenu.
+2. **Avertissement de poids.** Il s'affiche sur un document de plus de 2 Mo qui porte des images à sortir, avec
+   l'action. Une entrée du journal n'avertit pas (ses images restent dans son contenu, § 2), ni une page lourde
+   sans image à sortir (l'action n'y ferait rien). Une base n'avertit pas non plus : peser le contenu de ses
+   lignes à chaque ouverture serait un parcours de toute la base ; elle se traite depuis Réglages › Données.
+   « 2 Mo » se lit comme l'interface affiche les tailles (par 1 024).
+3. **Ce qui ne se convertit pas.** Une `data:` illisible reste dans le contenu, et le compte rendu la nomme. De
+   même une image d'un type que tous les appareils n'affichent pas (TIFF, HEIC, icône) : en pièce jointe, elle
+   n'aurait pas d'extension et ne s'afficherait plus. La couverture et l'icône d'une page ne sont pas dans son
+   contenu, ni les cellules « Fichiers et médias » d'une base : l'action ne les touche pas. Une page qui ne
+   garde que de telles images n'est plus proposée, ni par l'action ni par l'avertissement de poids.
+4. **Document tenu en Yjs.** La conversion modifie chaque élément image en place dans l'état Yjs, sans retirer
+   ni réinsérer aucun bloc : deux appareils qui allègent la même page convergent sans rien dupliquer, et une
+   saisie faite ailleurs en même temps est gardée. C'est ce qui fait de la conversion la « modification
+   ordinaire » du § 4. Un document jamais ouvert sur l'appareil part de l'état qu'il aurait eu à sa première
+   ouverture et devient tenu en Yjs : un seul chemin pour tous les documents.
+5. **Page ouverte pendant la conversion.** Ce qui restait à l'écran est enregistré avant ; pendant la
+   conversion, aucun enregistrement ne part de ses éditeurs ; ensuite, un éditeur resté à l'état d'avant
+   n'envoie plus son contenu mais sa seule mise à jour, que le cœur fusionne. Rien n'écrit l'ancien contenu
+   par-dessus, et rien de ce qui a été saisi entre-temps n'est perdu.
+6. **Place sur le disque.** La version « avant une conversion » porte le contenu lourd : le fichier de la base
+   ne maigrit pas après l'action. Ces versions comptent dans le budget des versions (ADR 0018) comme les
+   autres ; ce que cela retire de l'historique des autres pages reste à trancher par l'auteur.

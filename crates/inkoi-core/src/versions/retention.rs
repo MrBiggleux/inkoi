@@ -5,7 +5,8 @@
 //!   [`AUTO_EVERY_MINUTES`] minutes : la première écriture d'une séance est rattrapable, puis au
 //!   plus une version toutes les 10 minutes tant que l'on écrit. Jamais une par frappe.
 //! - **Avant une opération risquée** : import par-dessus une page, mise à jour reçue d'un autre
-//!   appareil qui retire beaucoup de contenu ([`SHRINK`]) ; l'interface demande les siennes
+//!   appareil qui retire beaucoup de contenu ([`SHRINK`]) ou une image tenue dans le contenu
+//!   (page allégée ailleurs, ADR 0020 §5) ; l'interface demande les siennes
 //!   (« Mettre en forme », « Traduire la page », relecture acceptée en bloc).
 //! - **Éclaircissement** (`thin_versions`), page par page, en tâche de fond : tout sur 24 h, une
 //!   par heure sur 7 jours, une par jour sur 30 jours, une par semaine ensuite, jusqu'à la durée
@@ -20,7 +21,7 @@ use std::collections::HashSet;
 use std::sync::atomic::Ordering;
 
 use chrono::{DateTime, Datelike, Duration, Utc};
-use rusqlite::OptionalExtension;
+use rusqlite::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
@@ -35,6 +36,9 @@ pub const AUTO_EVERY_MINUTES: i64 = 10;
 /// en avait au moins [`SHRINK_FROM`] octets (une page presque vide n'en a pas besoin).
 const SHRINK: f64 = 0.6;
 const SHRINK_FROM: u64 = 2_048;
+
+/// Début d'une image tenue dans le contenu d'une page, tel qu'il s'écrit dans son JSON.
+const EMBEDDED_IMAGE: &str = crate::lighten::EMBEDDED_SRC;
 
 /// Réglage de conservation (`versions.retention`), par appareil.
 pub const POLICY_KEY: &str = "versions.retention";
@@ -162,32 +166,61 @@ impl SqliteStore {
         }
     }
 
-    /// Version d'avant une mise à jour reçue qui retire beaucoup de contenu (`incoming` : taille
-    /// du nouveau contenu, en octets de JSON).
-    pub(crate) fn version_before_shrink(&self, page_id: &str, incoming: u64, origin: VersionOrigin) -> Result<()> {
+    /// Version d'avant une mise à jour reçue qui retire beaucoup de contenu, ou une image tenue
+    /// dans le contenu (`incoming` : le nouveau contenu, en JSON).
+    pub(crate) fn version_before_shrink(&self, page_id: &str, incoming: &str, origin: VersionOrigin) -> Result<()> {
         if !self.auto_versions_on() {
             return Ok(());
         }
-        let current: Option<i64> = self
+        let current: Option<(i64, bool)> = self
             .conn
             .query_row(
                 "SELECT length(content)
                       + (SELECT coalesce(sum(length(data) + coalesce(length(content), 0)), 0)
                          FROM db_rows WHERE page_id = ?1)
                       + (SELECT coalesce(sum(length(meta) + length(strokes)), 0)
-                         FROM notebook_pages WHERE notebook_id = ?1)
+                         FROM notebook_pages WHERE notebook_id = ?1),
+                        instr(content, ?2) > 0
+                        OR EXISTS (SELECT 1 FROM db_rows WHERE page_id = ?1 AND instr(content, ?2) > 0)
                  FROM pages WHERE id = ?1",
-                [page_id],
-                |r| r.get(0),
+                params![page_id, EMBEDDED_IMAGE],
+                |r| Ok((r.get(0)?, r.get(1)?)),
             )
             .optional()?;
-        let Some(current) = current.map(|c| c.max(0) as u64) else {
+        let Some((current, embedded)) = current.map(|(size, embedded)| (size.max(0) as u64, embedded)) else {
             return Ok(());
         };
-        if current >= SHRINK_FROM && (incoming as f64) < current as f64 * SHRINK {
+        let shrinks = current >= SHRINK_FROM && (incoming.len() as f64) < current as f64 * SHRINK;
+        if shrinks || (embedded && self.drops_embedded_image(page_id, incoming)?) {
             self.version_before(page_id, origin)?;
         }
         Ok(())
+    }
+
+    /// La mise à jour reçue retire-t-elle une image que la page tient dans son contenu ? C'est ce
+    /// que fait « Alléger les pages » sur un autre appareil (ADR 0020 §5) : l'image devient un
+    /// fichier, qui arrive à part. Appelée seulement pour une page qui en porte une ; les textes
+    /// enregistrés (page, puis lignes d'une base qui en portent) sont comptés tels quels, sans
+    /// être décodés.
+    fn drops_embedded_image(&self, page_id: &str, incoming: &str) -> Result<bool> {
+        let count = |text: &str| text.matches(EMBEDDED_IMAGE).count();
+        let page: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT content FROM pages WHERE id = ?1 AND instr(content, ?2) > 0",
+                params![page_id, EMBEDDED_IMAGE],
+                |r| r.get(0),
+            )
+            .optional()?;
+        let mut current = page.as_deref().map_or(0, count);
+        let mut stmt = self
+            .conn
+            .prepare_cached("SELECT content FROM db_rows WHERE page_id = ?1 AND instr(content, ?2) > 0")?;
+        let rows = stmt.query_map(params![page_id, EMBEDDED_IMAGE], |r| r.get::<_, String>(0))?;
+        for row in rows {
+            current += count(&row?);
+        }
+        Ok(count(incoming) < current)
     }
 
     /// Réglage de conservation, valeurs ramenées dans des bornes raisonnables.

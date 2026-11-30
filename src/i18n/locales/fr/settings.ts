@@ -167,6 +167,51 @@ export const settings = {
     rule: 'Rien n’est écrasé : chaque import arrive dans un dossier daté de l’espace affiché, et un second import des mêmes notes ne crée pas de doublon. Ce qui ne se convertit pas tel quel est listé dans le rapport.',
   },
   data: {
+    lighten: {
+      title: 'Alléger les pages',
+      hint: 'Les images encore enregistrées dans le contenu des pages deviennent des pièces jointes : les pages s’ouvrent, s’enregistrent et se synchronisent plus vite. Une version de chaque page est gardée avant, et les entrées du journal ne sont pas touchées. Le fichier de la base ne maigrit pas pour autant : la version d’avant garde les images dans son contenu, et la place qu’elle libère ensuite est réutilisée par la base.',
+      run: 'Alléger les pages',
+      stop: 'Interrompre',
+      searching: 'Recherche des pages à alléger…',
+      progress: 'Page {done} sur {total} : {title}',
+      nothing: 'Aucune page à alléger.',
+      pages: { one: '{count} page allégée', other: '{count} pages allégées' },
+      images: {
+        one: '{count} image sortie du contenu',
+        other: '{count} images sorties du contenu',
+      },
+      summary: '{pages}, {images} : {before} → {after}.',
+      interrupted: {
+        one: 'Interrompu : il reste {count} page à alléger. Relancer l’action reprend là où elle s’est arrêtée.',
+        other:
+          'Interrompu : il reste {count} pages à alléger. Relancer l’action reprend là où elle s’est arrêtée.',
+      },
+      kept: {
+        one: '{count} image illisible est restée dans sa page :',
+        other: '{count} images illisibles sont restées dans leur page :',
+      },
+      metadataKept: {
+        one: '{count} image garde ses métadonnées, qu’Inkoi ne sait pas retirer sans risque :',
+        other:
+          '{count} images gardent leurs métadonnées, qu’Inkoi ne sait pas retirer sans risque :',
+      },
+      readOnly: {
+        one: '{count} page attend une version plus récente d’Inkoi ou la fin d’une synchronisation : elle est restée telle quelle.',
+        other:
+          '{count} pages attendent une version plus récente d’Inkoi ou la fin d’une synchronisation : elles sont restées telles quelles.',
+      },
+      failed: {
+        one: '{count} page n’a pas pu être allégée et reste comme elle était :',
+        other: '{count} pages n’ont pas pu être allégées et restent comme elles étaient :',
+      },
+      busy: {
+        one: '{count} page a été modifiée pendant sa conversion et garde une partie de ses images. Relancez l’action :',
+        other:
+          '{count} pages ont été modifiées pendant leur conversion et gardent une partie de leurs images. Relancez l’action :',
+      },
+      item: '{title} : {name}',
+      unnamedImage: 'image sans description',
+    },
     versions: {
       title: 'Historique des versions',
       hint: 'Inkoi garde l’état d’avant de vos pages : à la première modification d’une séance, puis au plus une fois toutes les 10 minutes, et avant les opérations risquées (IA, import, synchronisation qui retire beaucoup). Les versions anciennes s’éclaircissent : toutes sur 24 heures, une par heure sur 7 jours, une par jour sur 30 jours, puis une par semaine. Les versions nommées restent.',

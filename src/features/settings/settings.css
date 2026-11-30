@@ -293,7 +293,8 @@
 }
 
 /* Historique des versions (V1.2) : conservation, budget, place prise. */
-.data-versions {
+.data-versions,
+.data-lighten {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -308,8 +309,37 @@
 .data-versions-fields .field {
   flex: 1 1 12rem;
 }
-.data-versions .hint {
+.data-versions .hint,
+.data-lighten .hint {
   margin: 0;
+}
+/* Alléger les pages (LightenSettings.tsx) : l'action, puis l'avancement sur la même ligne. */
+.data-lighten-run {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.data-lighten-run .hint {
+  flex: 1 1 12rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (pointer: coarse) {
+  /* Au doigt, lancer et interrompre gardent une zone de toucher de 44 px (docs/UI.md §3). */
+  .data-lighten-run .btn {
+    min-height: 44px;
+  }
+}
+.data-lighten-list {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 .data-versions-reached {
   color: var(--warn);

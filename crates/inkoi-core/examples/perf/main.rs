@@ -154,6 +154,67 @@ fn walk(value: &Value, f: &mut impl FnMut(&serde_json::Map<String, Value>)) {
     }
 }
 
+/// Deux saisies faites dans l'éditeur sur un document tenu en Yjs : pour chacune, la mise à jour
+/// Yjs d'un caractère tapé dans le premier paragraphe, et le JSON du document qui en résulte.
+fn editor_edits(state: &[u8], letters: [&str; 2]) -> Vec<(Vec<u8>, Value)> {
+    use yrs::updates::decoder::Decode;
+    use yrs::{Doc, ReadTxn, Text, Transact, Update, XmlFragment, XmlOut};
+    let doc = Doc::new();
+    doc.transact_mut()
+        .apply_update(Update::decode_v1(state).expect("état"))
+        .expect("état");
+    let fragment = doc.get_or_insert_xml_fragment(inkoi_core::ydoc::FRAGMENT);
+    let text = {
+        let txn = doc.transact();
+        fragment
+            .children(&txn)
+            .find_map(|node| match node {
+                XmlOut::Element(el) if el.tag().as_ref() == "paragraph" => match el.get(&txn, 0) {
+                    Some(XmlOut::Text(text)) => Some(text),
+                    _ => None,
+                },
+                _ => None,
+            })
+            .expect("paragraphe")
+    };
+    letters
+        .into_iter()
+        .map(|letter| {
+            let before = doc.transact().state_vector();
+            text.insert(&mut doc.transact_mut(), 0, letter);
+            let update = doc.transact().encode_state_as_update_v1(&before);
+            let full = doc.transact().encode_state_as_update_v1(&yrs::StateVector::default());
+            (update, inkoi_core::ydoc::to_json(&full).expect("JSON"))
+        })
+        .collect()
+}
+
+/// Photo de synthèse en JPEG, `data:` comprise : 1 200 × 900 px avec du grain, pour peser ce que
+/// pèse une photo importée (≈ 0,35 Mo). `n` change le grain : cinquante photos, cinquante fichiers.
+fn embedded_photo(n: u32) -> String {
+    use base64::Engine;
+    let mut seed = 0x9e37_79b9_u32.wrapping_mul(n + 1) | 1;
+    let photo = image::RgbImage::from_fn(1200, 900, |x, y| {
+        seed ^= seed << 13;
+        seed ^= seed >> 17;
+        seed ^= seed << 5;
+        let grain = (seed >> 27) as u8;
+        image::Rgb([
+            (x / 5) as u8 ^ grain,
+            (y / 4) as u8 ^ grain,
+            ((x + y) / 9) as u8 ^ grain,
+        ])
+    });
+    let mut jpeg = std::io::Cursor::new(Vec::new());
+    photo
+        .write_with_encoder(image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 85))
+        .expect("JPEG");
+    format!(
+        "data:image/jpeg;base64,{}",
+        base64::engine::general_purpose::STANDARD.encode(jpeg.into_inner())
+    )
+}
+
 fn run(dir: &Path) {
     let marks = landmarks(dir);
     // Copie : les écritures mesurées ne touchent pas la base de référence.
@@ -255,38 +316,7 @@ fn run(dir: &Path) {
         "première ouverture dans l'éditeur, puis les suivantes",
     );
     // Deux saisies dans l'éditeur : la mise à jour Yjs et le JSON du document.
-    let edits = {
-        use yrs::updates::decoder::Decode;
-        use yrs::{Doc, ReadTxn, Text, Transact, Update, XmlFragment, XmlOut};
-        let doc = Doc::new();
-        doc.transact_mut()
-            .apply_update(Update::decode_v1(&state).expect("état"))
-            .expect("état");
-        let fragment = doc.get_or_insert_xml_fragment(inkoi_core::ydoc::FRAGMENT);
-        let text = {
-            let txn = doc.transact();
-            fragment
-                .children(&txn)
-                .find_map(|node| match node {
-                    XmlOut::Element(el) if el.tag().as_ref() == "paragraph" => match el.get(&txn, 0) {
-                        Some(XmlOut::Text(text)) => Some(text),
-                        _ => None,
-                    },
-                    _ => None,
-                })
-                .expect("paragraphe")
-        };
-        ["c", "d"]
-            .into_iter()
-            .map(|letter| {
-                let before = doc.transact().state_vector();
-                text.insert(&mut doc.transact_mut(), 0, letter);
-                let update = doc.transact().encode_state_as_update_v1(&before);
-                let full = doc.transact().encode_state_as_update_v1(&yrs::StateVector::default());
-                (update, inkoi_core::ydoc::to_json(&full).expect("JSON"))
-            })
-            .collect::<Vec<_>>()
-    };
+    let edits = editor_edits(&state, ["c", "d"]);
     let mut edits_iter = edits.iter();
     let (cold, warm, _) = twice(|| {
         let (update, content) = edits_iter.next().expect("saisie");
@@ -319,6 +349,82 @@ fn run(dir: &Path) {
         (cold, warm),
         Some(30.0),
         "agenda, modèles : seuls les blocs changés rejoignent l'état",
+    );
+
+    // Images (ADR 0020 §5) : enregistrer un document de 2 000 blocs et 50 images, d'abord avec ses
+    // images dans son contenu (`data:`, comme après un import d'avant le lot M1.4), puis allégé.
+    let illustrated = {
+        let mut content = page.content.clone();
+        let blocks = content["content"].as_array_mut().expect("blocs");
+        let step = blocks.len() / 50;
+        for n in 0..50u32 {
+            let image = serde_json::json!({
+                "type": "image",
+                "attrs": { "src": embedded_photo(n), "alt": format!("Photo {n}"), "caption": format!("Légende {n}") },
+            });
+            blocks.insert(n as usize * (step + 1), image);
+        }
+        let id = store
+            .create_page(inkoi_core::NewPage {
+                parent_id: None,
+                title: "Document illustré".into(),
+                icon: None,
+                kind: PageKind::Document,
+            })
+            .expect("page")
+            .id;
+        let patch = PagePatch {
+            content: Some(content),
+            ..Default::default()
+        };
+        store.update_page(&id, patch).expect("document illustré");
+        id
+    };
+    let heavy = store.page_weight(&illustrated).expect("poids").bytes;
+    let state = store.doc_state(&illustrated).expect("état Yjs").state;
+    let edits = editor_edits(&state, ["g", "h"]);
+    let mut edits_iter = edits.iter();
+    let (cold, warm, _) = twice(|| {
+        let (update, content) = edits_iter.next().expect("saisie");
+        store
+            .save_doc(&illustrated, update, content.clone())
+            .expect("enregistrement Yjs")
+    });
+    add(
+        "Saisie dans un document de 2 000 blocs et 50 images incorporées",
+        (cold, warm),
+        Some(30.0),
+        "images en `data:` dans le contenu : ce que « Alléger les pages » retire",
+    );
+    let files = work.path().join("attachments");
+    let (cold, warm, done) = twice(|| store.lighten_page(&illustrated, &files).expect("allègement"));
+    assert_eq!(done.images, 0, "second passage : plus rien à sortir");
+    add(
+        "Allègement de ce document : 50 images sorties, puis plus rien à faire",
+        (cold, warm),
+        None,
+        "une transaction, version d'avant comprise ; l'écrivain est tenu pendant ce temps",
+    );
+    let light = store.page_weight(&illustrated).expect("poids").bytes;
+    let state = store.doc_state(&illustrated).expect("état Yjs").state;
+    let edits = editor_edits(&state, ["i", "j"]);
+    let mut edits_iter = edits.iter();
+    let (cold, warm, _) = twice(|| {
+        let (update, content) = edits_iter.next().expect("saisie");
+        store
+            .save_doc(&illustrated, update, content.clone())
+            .expect("enregistrement Yjs")
+    });
+    add(
+        "Saisie dans ce document allégé (50 images en pièces jointes)",
+        (cold, warm),
+        Some(30.0),
+        "le contenu ne porte plus que l'identifiant de chaque image",
+    );
+    eprintln!(
+        "Document illustré : {:.1} Mo avec ses 50 images incorporées, {:.2} Mo allégé.",
+        heavy as f64 / 1_048_576.0,
+        light as f64 / 1_048_576.0
     );
 
     // Paragraphe ajouté puis retiré en tête : tous les blocs suivants changent de rang.

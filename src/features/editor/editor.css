@@ -1674,14 +1674,31 @@ body.block-dragging * {
 .editor-notice {
   margin: 0 0 12px;
   padding: 10px 14px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  border: var(--border-line);
+  border-radius: var(--radius-sm);
   background: var(--bg-elev);
-  color: var(--color-text-muted);
-  font-size: 0.9em;
+  color: var(--text-muted);
+  font-size: 0.875rem;
 }
 .editor-notice p {
   margin: 0;
+}
+/* Avis avec une action (page lourde, ADR 0020 §5) : le texte, puis son bouton, qui passe dessous
+   quand la place manque. */
+.editor-notice-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.editor-notice-action p {
+  flex: 1 1 16rem;
+}
+@media (pointer: coarse) {
+  /* Au doigt, l'action de l'avis garde une zone de toucher de 44 px (docs/UI.md §3). */
+  .editor-notice-action .btn {
+    min-height: 44px;
+  }
 }
 .editor-notice-detail {
   margin-top: 6px;

@@ -961,8 +961,8 @@ impl SqliteStore {
         let schema = content::schema_after(&page.kind, floor, content::documents(&page.kind, &page.content));
         self.transaction(|s| {
             // Une page reçue qui retire beaucoup de contenu : version d'avant (ADR 0018 §2).
-            let incoming = page.content.to_string().len() as u64;
-            s.version_before_shrink(&page.id, incoming, crate::versions::VersionOrigin::BeforeSync)?;
+            let incoming = page.content.to_string();
+            s.version_before_shrink(&page.id, &incoming, crate::versions::VersionOrigin::BeforeSync)?;
             s.import_page_inner(page, schema)?;
             // Entrée scellée reçue telle quelle (#111) : pas d'état Yjs, rien à indexer.
             if crate::journal::is_sealed(&page.content) {

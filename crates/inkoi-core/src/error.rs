@@ -19,6 +19,10 @@ pub enum CoreError {
     /// Sauvegarde avant migration impossible : la base n'est pas migrée.
     #[error("sauvegarde avant migration impossible : {0}")]
     Backup(std::io::Error),
+    /// Fichier d'une pièce jointe impossible à écrire (disque plein, dossier illisible) : la page
+    /// que l'on allégeait reste comme elle était.
+    #[error("pièce jointe impossible à écrire : {0}")]
+    Attachment(std::io::Error),
     /// Filtre ou tri qu'il faut laisser à l'interface (formule, texte localisé) : `{0}` dit lequel.
     #[error("requête non prise en charge par le cœur : {0}")]
     UnsupportedQuery(String),

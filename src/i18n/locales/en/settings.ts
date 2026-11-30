@@ -158,6 +158,50 @@ export const settings: Messages['settings'] = {
     rule: 'Nothing is overwritten: each import lands in a dated folder of the current space, and importing the same notes again creates no duplicates. Whatever cannot be converted as is appears in the report.',
   },
   data: {
+    lighten: {
+      title: 'Lighten pages',
+      hint: 'Images still stored inside the content of pages become attachments: pages open, save and sync faster. A version of each page is kept first, and journal entries are left untouched. The database file does not shrink for all that: the earlier version keeps the images in its content, and the space it frees later is reused by the database.',
+      run: 'Lighten pages',
+      stop: 'Stop',
+      searching: 'Looking for pages to lighten…',
+      progress: 'Page {done} of {total}: {title}',
+      nothing: 'No page to lighten.',
+      pages: { one: '{count} page lightened', other: '{count} pages lightened' },
+      images: {
+        one: '{count} image moved out of the content',
+        other: '{count} images moved out of the content',
+      },
+      summary: '{pages}, {images}: {before} → {after}.',
+      interrupted: {
+        one: 'Stopped: {count} page is left to lighten. Running the action again resumes where it stopped.',
+        other:
+          'Stopped: {count} pages are left to lighten. Running the action again resumes where it stopped.',
+      },
+      kept: {
+        one: '{count} unreadable image stayed in its page:',
+        other: '{count} unreadable images stayed in their page:',
+      },
+      metadataKept: {
+        one: '{count} image keeps its metadata, which Inkoi cannot remove safely:',
+        other: '{count} images keep their metadata, which Inkoi cannot remove safely:',
+      },
+      readOnly: {
+        one: '{count} page is waiting for a newer version of Inkoi or for a sync to finish: it was left as it was.',
+        other:
+          '{count} pages are waiting for a newer version of Inkoi or for a sync to finish: they were left as they were.',
+      },
+      failed: {
+        one: '{count} page could not be lightened and stays as it was:',
+        other: '{count} pages could not be lightened and stay as they were:',
+      },
+      busy: {
+        one: '{count} page was edited while being converted and still holds some of its images. Run the action again:',
+        other:
+          '{count} pages were edited while being converted and still hold some of their images. Run the action again:',
+      },
+      item: '{title}: {name}',
+      unnamedImage: 'image without a description',
+    },
     versions: {
       title: 'Version history',
       hint: 'Inkoi keeps the earlier state of your pages: at the first change of a session, then at most once every 10 minutes, and before risky operations (AI, import, a sync that removes a lot). Older versions are thinned out: all of them for 24 hours, one per hour for 7 days, one per day for 30 days, then one per week. Named versions stay.',

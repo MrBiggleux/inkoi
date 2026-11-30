@@ -3,6 +3,13 @@ import { Spellcheck } from '@/features/editor/spellcheck';
 import { EditorContent, useEditor } from '@tiptap/react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { activateEditor } from '@/features/editor/activeEditor';
+import {
+  freezeEnd,
+  holdSave,
+  isFrozen,
+  rewritesOf,
+  trackEditor,
+} from '@/features/editor/editorFreeze';
 import { documentExtensions } from '@/features/editor/extensions';
 import { returnPendingImages } from '@/features/editor/imagePending';
 import { useT } from '@/i18n';
@@ -43,19 +50,29 @@ export function RowContentEditor({ pageId, rowId, onPreview, overlay }: Props) {
     // Astuce React : la réponse d'une lecture devenue inutile (autre ligne ouverte) est ignorée.
     // Une autre ligne remonte le composant (`key`) : pas d'état à remettre à zéro ici.
     let cancelled = false;
-    void (writing.get(keyOf(pageId, rowId)) ?? Promise.resolve())
-      .then(() => backend.getRowContent(pageId, rowId))
-      .then(
-        (loaded) => {
-          if (!cancelled) setContent((loaded as JSONContent | null) ?? null);
-        },
-        (error: unknown) => {
-          if (!cancelled) {
-            toast(describeError(error), 'error');
-            setContent(null);
-          }
-        },
-      );
+    // « Alléger les pages » (ADR 0020 §4) : une fiche qui s'ouvre pendant que sa base est
+    // convertie attend la fin du gel, et relit si la base a été réécrite pendant sa lecture ;
+    // elle partirait sinon du contenu d'avant, qu'elle remettrait en base à la première frappe.
+    const read = async (): Promise<unknown> => {
+      for (;;) {
+        await freezeEnd(pageId);
+        await (writing.get(keyOf(pageId, rowId)) ?? Promise.resolve());
+        const rewrites = rewritesOf(pageId);
+        const loaded = await backend.getRowContent(pageId, rowId);
+        if (rewrites === rewritesOf(pageId) && !isFrozen(pageId)) return loaded;
+      }
+    };
+    void read().then(
+      (loaded) => {
+        if (!cancelled) setContent((loaded as JSONContent | null) ?? null);
+      },
+      (error: unknown) => {
+        if (!cancelled) {
+          toast(describeError(error), 'error');
+          setContent(null);
+        }
+      },
+    );
     return () => {
       cancelled = true;
     };
@@ -109,16 +126,26 @@ function Editor({
     };
   }, []);
   const save = useDebouncedCallback((doc: JSONContent) => {
-    const key = keyOf(pageId, rowId);
-    const write = backend.setRowContent(pageId, rowId, isEmpty(doc) ? null : doc).then(
-      (preview) => onPreview(preview),
-      (error: unknown) => toast(describeError(error), 'error'),
-    );
-    writing.set(key, write);
-    void write.finally(() => {
-      if (writing.get(key) === write) writing.delete(key);
-    });
+    const send = () => {
+      const key = keyOf(pageId, rowId);
+      const write = backend.setRowContent(pageId, rowId, isEmpty(doc) ? null : doc).then(
+        (preview) => onPreview(preview),
+        (error: unknown) => toast(describeError(error), 'error'),
+      );
+      writing.set(key, write);
+      void write.finally(() => {
+        if (writing.get(key) === write) writing.delete(key);
+      });
+      return write;
+    };
+    // Garde à l'enregistrement (« Alléger les pages », ADR 0020 §4) : pendant que la base est
+    // convertie, rien ne part de cette fiche. Ce contenu n'a pas de fusion : s'il repart après la
+    // conversion, il remet l'ancien avec ce qui a été saisi entre-temps (rien n'est perdu), et
+    // l'action reconvertit la base (`redo`).
+    if (!holdSave(pageId, send, { redo: true })) void send();
   }, 600);
+  // Modifications de cet éditeur, comptées : une relecture ne remplace pas ce qui vient de changer.
+  const changes = useRef(0);
   const editor = useEditor({
     extensions: [...documentExtensions(pageId), Spellcheck],
     content: initial ?? '',
@@ -129,7 +156,10 @@ function Editor({
         spellcheck: 'false',
       },
     },
-    onUpdate: ({ editor }) => save(editor.getJSON()),
+    onUpdate: ({ editor }) => {
+      changes.current += 1;
+      save(editor.getJSON());
+    },
   });
   // Panneau de droite (ADR 0021 §4) : Insérer et Format agissent sur ce contenu, Infos en montre
   // le sommaire, tant que la ligne est ouverte, en volet comme en pleine page. À la fermeture,
@@ -141,5 +171,28 @@ function Editor({
     if (!editor) return;
     return activateEditor(editor, { overlay });
   }, [editor, overlay]);
+  // « Alléger les pages » (ADR 0020 §4) réécrit cette fiche hors de l'éditeur : il est gelé le
+  // temps de la conversion, son écriture en cours est attendue, puis il relit son contenu sans
+  // rien enregistrer (sauf s'il a été modifié entre-temps : il garde alors le sien, voir `save`).
+  useEffect(() => {
+    if (!editor) return;
+    return trackEditor(pageId, editor, {
+      settle: () =>
+        (writing.get(keyOf(pageId, rowId)) ?? Promise.resolve()).then(
+          () => undefined,
+          () => undefined,
+        ),
+      reload: async () => {
+        const seen = changes.current;
+        const content = (await backend.getRowContent(pageId, rowId)) as JSONContent | null;
+        if (editor.isDestroyed) return false;
+        // Modifiée pendant la relecture : elle garde son contenu, qui repartira avec ce qui
+        // vient d'y être saisi, et la base sera reconvertie.
+        if (changes.current !== seen) return true;
+        editor.commands.setContent(content ?? '', { emitUpdate: false });
+        return false;
+      },
+    });
+  }, [editor, pageId, rowId]);
   return <EditorContent editor={editor} />;
 }

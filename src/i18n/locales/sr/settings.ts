@@ -157,6 +157,61 @@ export const settings: Messages['settings'] = {
     rule: 'Ništa se ne prepisuje: svaki uvoz stiže u fasciklu sa datumom u prikazanom prostoru, a ponovni uvoz istih beleški ne pravi duplikate. Ono što se ne može pretvoriti kakvo jeste navodi se u izveštaju.',
   },
   data: {
+    lighten: {
+      title: 'Olakšaj stranice',
+      hint: 'Slike koje su još sačuvane u sadržaju stranica postaju prilozi: stranice se brže otvaraju, čuvaju i sinhronizuju. Pre toga se čuva verzija svake stranice, a unosi dnevnika se ne diraju. Datoteka baze se time ne smanjuje: ranija verzija čuva slike u svom sadržaju, a prostor koji kasnije oslobodi baza ponovo koristi.',
+      run: 'Olakšaj stranice',
+      stop: 'Prekini',
+      searching: 'Traženje stranica za olakšavanje…',
+      progress: 'Stranica {done} od {total}: {title}',
+      nothing: 'Nema stranica za olakšavanje.',
+      pages: {
+        one: '{count} stranica olakšana',
+        few: '{count} stranice olakšane',
+        other: '{count} stranica olakšano',
+      },
+      images: {
+        one: '{count} slika izdvojena iz sadržaja',
+        few: '{count} slike izdvojene iz sadržaja',
+        other: '{count} slika izdvojeno iz sadržaja',
+      },
+      summary: '{pages}, {images}: {before} → {after}.',
+      interrupted: {
+        one: 'Prekinuto: ostaje još {count} stranica za olakšavanje. Ponovno pokretanje nastavlja tamo gde je stalo.',
+        few: 'Prekinuto: ostaju još {count} stranice za olakšavanje. Ponovno pokretanje nastavlja tamo gde je stalo.',
+        other:
+          'Prekinuto: ostaje još {count} stranica za olakšavanje. Ponovno pokretanje nastavlja tamo gde je stalo.',
+      },
+      kept: {
+        one: '{count} nečitljiva slika je ostala u svojoj stranici:',
+        few: '{count} nečitljive slike su ostale u svojoj stranici:',
+        other: '{count} nečitljivih slika je ostalo u svojoj stranici:',
+      },
+      metadataKept: {
+        one: '{count} slika zadržava metapodatke, koje Inkoi ne ume bezbedno da ukloni:',
+        few: '{count} slike zadržavaju metapodatke, koje Inkoi ne ume bezbedno da ukloni:',
+        other: '{count} slika zadržava metapodatke, koje Inkoi ne ume bezbedno da ukloni:',
+      },
+      readOnly: {
+        one: '{count} stranica čeka noviju verziju Inkoija ili kraj sinhronizacije: ostala je kakva je bila.',
+        few: '{count} stranice čekaju noviju verziju Inkoija ili kraj sinhronizacije: ostale su kakve su bile.',
+        other:
+          '{count} stranica čeka noviju verziju Inkoija ili kraj sinhronizacije: ostale su kakve su bile.',
+      },
+      failed: {
+        one: '{count} stranica nije mogla da se olakša i ostala je kakva je bila:',
+        few: '{count} stranice nisu mogle da se olakšaju i ostale su kakve su bile:',
+        other: '{count} stranica nije moglo da se olakša i ostale su kakve su bile:',
+      },
+      busy: {
+        one: '{count} stranica je menjana tokom pretvaranja i zadržava deo slika. Pokrenite radnju ponovo:',
+        few: '{count} stranice su menjane tokom pretvaranja i zadržavaju deo slika. Pokrenite radnju ponovo:',
+        other:
+          '{count} stranica je menjano tokom pretvaranja i zadržava deo slika. Pokrenite radnju ponovo:',
+      },
+      item: '{title}: {name}',
+      unnamedImage: 'slika bez opisa',
+    },
     versions: {
       title: 'Istorija verzija',
       hint: 'Inkoi čuva ranije stanje vaših stranica: pri prvoj izmeni u sesiji, zatim najviše jednom na svakih 10 minuta, i pre rizičnih radnji (VI, uvoz, sinhronizacija koja uklanja mnogo). Starije verzije se proređuju: sve tokom 24 sata, jedna po satu tokom 7 dana, jedna po danu tokom 30 dana, zatim jedna nedeljno. Imenovane verzije ostaju.',

@@ -153,6 +153,9 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
 - 📦 **Toutes mes données** (Réglages › Données) : une archive ZIP lisible (pages en JSON, pièces jointes, réglages,
   aucun secret) et son import sans rien écraser, dans un dossier à part ; récupération des données de l'ancienne
   version web
+- 🪶 **Alléger les pages** (Réglages › Données) : les images restées dans le contenu des pages deviennent des pièces
+  jointes, une page à la fois, après une version de chacune ; une page de plus de 2 Mo le propose d'elle-même. Les
+  entrées du journal ne sont pas touchées
 - 📥 **Import depuis Notion** (Réglages › Données) : un export « Markdown & CSV » (ZIP, exports découpés compris),
   sans compte ni réseau : arborescence, titres, icônes, listes, cases à cocher, encadrés, dépliants, code, équations,
   tableaux, images, pièces jointes, bases typées, liens entre pages réécrits ; rien n'est écrasé, pas de doublon au

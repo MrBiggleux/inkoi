@@ -213,7 +213,8 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
   jointe par `attachment` (son identifiant), ou porte une adresse dans `src` : `https:`, ou `data:` (PNG/JPEG réduite
   à 1800 px) pour les images enregistrées dans le contenu avant l'ADR. Un nœud porte l'un ou l'autre. L'éditeur
   n'écrit plus de `data:` (lot M1.3, ci-dessous), les importeurs non plus (lot M1.4, section « Import »), et celles
-  d'une page existante restent lues telles quelles (le lot M1.5 les convertira).
+  d'une page existante restent lues telles quelles tant que « Alléger les pages » ne les a pas sorties (lot M1.5,
+  ci-dessous).
   - **Image ajoutée à la main** (lot M1.3 ; `imageUpload.ts`, `lib/files.ts`) : par la commande « / », par collage
     ou par glisser-déposer, dans un document comme dans la fiche d'une ligne (mêmes extensions). L'image est
     préparée (`prepareImage`), enregistrée en pièce jointe (`saveAttachment`), puis citée par le nœud. Le schéma 2
@@ -315,6 +316,98 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
     recette) : la pièce jointe d'un bloc image, sinon son adresse, avec les règles de `imageSource.ts`.
   - Recherche : seule la légende est indexée, comme avant. Exports, impression, aperçu d'une version, lecteur de
     livre et livre (PDF, EPUB) : ils lisent l'image de la pièce jointe (lot M1.2, section « Export »).
+  - **« Alléger les pages »** (lot M1.5, ADR 0020 §4 et §5 ; `crates/inkoi-core/src/lighten.rs`,
+    `features/lighten/`) : les images `data:` d'une page existante deviennent des pièces jointes. Rien n'est
+    converti d'office.
+    - **Cœur**, une page à la fois (`lighten_page`) : chaque image `data:` d'un document, ou du contenu riche des
+      lignes d'une base, est préparée par la règle des imports (`prepare_image`, `image_attachment_id` : fichier
+      d'origine jusqu'à 5 Mio, réduit au-delà, sans ses métadonnées, identifiant tiré du contenu), écrite sans
+      rien écraser, puis la page est écrite **en une transaction**, après une version « avant une conversion ».
+      Une page allégée retombe donc sur les mêmes fichiers qu'un import, et deux images identiques ne font
+      qu'une pièce jointe, dans une page comme d'une page à l'autre. Le nœud converti ne garde pas de `src` ; il
+      garde légende, largeur, texte de remplacement et repère de bloc, et reçoit ses proportions si elles sont
+      connues (écrites comme l'éditeur les écrit : `1`, pas `1.0`).
+    - **Document tenu en Yjs** : la conversion part de son état, celui que l'éditeur affiche, et modifie chaque
+      élément image **en place** (`ydoc::edit_attrs_update` : `src` retiré, `attachment` et `ratio` posés).
+      Aucun bloc n'est retiré ni réinséré. `update_page`, lui, passe par `replace_update`, qui remplace tout ce
+      qui va du premier au dernier bloc changé : deux appareils qui allégeaient la même page en dupliquaient le
+      contenu, et une saisie faite ailleurs entre deux images disparaissait à la fusion. En place, les deux
+      appareils écrivent les mêmes valeurs (l'identifiant vient du contenu) et convergent, et une saisie
+      concurrente est gardée. L'état converti remplace l'ancien en base (gardé avec une mise à jour à sa suite,
+      l'ancien porterait encore les images), le JSON de la page est celui de cet état, le schéma 2 et le format 2
+      du journal suivent d'eux-mêmes. Si le JSON était en retard sur l'état (éditeur dépassé), c'est l'état qui
+      fait foi, comme à chaque mise à jour reçue ; la version d'avant garde le JSON tel qu'il était.
+    - **Document jamais ouvert** (pas d'état Yjs) : il part de l'état qu'il aurait eu à sa première ouverture
+      (son amorce, la même sur tous les appareils pour la même page au même contenu), converti de la même façon
+      et gardé avec la page : il devient tenu en Yjs, comme s'il avait été ouvert. Un seul chemin pour les
+      documents : un appareil qui n'a jamais ouvert la page et un autre qui vient de l'ouvrir écrivent la même
+      chose, sans conflit annoncé. Un document dont rien ne se convertit reste sans état.
+    - **JSON en retard sur un état déjà allégé** (un éditeur dépassé a enregistré son JSON d'avant) : l'état n'a
+      rien à convertir, le JSON se réaligne sur lui, après une version d'avant. Sans cela la page resterait
+      lourde et proposée, pour une action sans effet.
+    - **Base** : seules les lignes qui portent une image sont lues, et elles sont écrites par leur position
+      (deux lignes au même identifiant, ou sans identifiant, sont converties chacune pour elle-même) ; la
+      recherche et les liens de la base ne sont recalculés qu'une fois. Une base aux lignes gardées dans son
+      JSON est réécrite entière.
+    - **Aucune perte** : reste dans le contenu, nommée au compte rendu, une `data:` qui ne se décode pas, ou
+      d'un type que le cœur ne reconnaît pas et que tous les appareils n'affichent pas (TIFF, HEIC, icône : la
+      pièce jointe n'aurait pas d'extension et ne s'afficherait plus comme une image). Une `data:` est lue comme
+      le navigateur qui l'affiche (schéma, type et `;base64` sans égard à la casse, retours à la ligne et
+      remplissage manquant ou derniers bits quelconques admis), et c'est le fichier qui dit son type. Un nœud
+      qui cite déjà une pièce jointe la garde si son fichier s'affiche (ni vide, ni autre chose qu'une image :
+      l'éditeur retomberait sur `src`) : seule sa `data:` part ; sinon l'image est tirée de la `data:`. Un échec laisse la page comme elle était, et les
+      fichiers créés pour elle ne sont retirés que dans ce cas ; une page d'un schéma plus récent, ou qui attend
+      son journal, n'est pas réécrite. **Les entrées du journal ne sont jamais touchées**, verrouillage activé ou
+      non : c'est le cœur qui le dit (`is_journal_entry` : entrée scellée, ou date d'entrée dans ses métadonnées).
+    - **Page qui n'a plus rien à donner** : le passage note, par page, combien d'images incorporées il a
+      laissées (réglage local `lighten.kept`, ni synchronisé ni exporté). Tant que la page en porte exactement
+      autant, elle n'est plus proposée, ni par l'action ni par l'avertissement de poids ; une image de plus dans
+      son contenu la repropose.
+    - **L'appareil qui reçoit la page allégée garde sa version d'avant** : `version_before_shrink` prenait une
+      version « avant synchronisation » quand le contenu perdait plus de 40 % ; elle en prend une aussi quand la
+      mise à jour reçue retire une image tenue dans le contenu, même d'une longue page qui ne rétrécit presque
+      pas. Les images sont comptées sur le texte enregistré (`"src":"data:`), sans décoder la page, et seulement
+      si elle en porte une.
+    - **Commandes** : `pages_lighten_candidates` (les pages à faire, hors journal : un parcours de la base, lancé
+      par l'action seulement, sans égard à la casse de `data:`), `pages_lighten` (une page), `pages_weight` (poids
+      du contenu, lu sans le décoder) et `pages_merge_doc` (ci-dessous ; refusée pour une page sans état Yjs,
+      dont le contenu serait remplacé par le seul ajout).
+    - **Interface** (`lighten.ts`) : elle enchaîne les pages, ce qui donne la progression, l'arrêt entre deux
+      pages et la reprise (une page allégée n'a plus rien à sortir). Le passage continue si les Réglages se
+      ferment ; le focus revient alors à la page (`holdFocus`).
+    - **Page ouverte pendant sa conversion** (`editorFreeze.ts`) : ce qui reste à l'écran part dans la base, puis
+      la page est gelée dans le même tour. Le gel met ses éditeurs en lecture seule, mais la lecture seule
+      n'arrête ni le champ de légende d'une image, ni une transaction programmée (image en cours
+      d'enregistrement, bloc qui se rafraîchit), ni un éditeur qui se rend lui-même la saisie : **la garde est à
+      l'enregistrement**. Tant que la page est gelée, aucun enregistrement ne part (`holdSave`). À la fin du
+      gel, les enregistrements différés pas encore partis sont déclenchés (ils sont donc retenus eux aussi),
+      puis tous repartent un par un, dans l'ordre, chacun attendu avant le suivant ; la page reste tenue pour
+      gelée tant qu'il en reste. Un éditeur qui s'ouvre pendant le gel attend sa fin pour lire sa page
+      (`freezeEnd`). Un éditeur de document sait s'il date d'avant une réécriture (`rewritesOf`, noté avant de lire
+      l'état) : il n'envoie alors plus son JSON, resté à l'état d'avant, mais sa mise à jour Yjs seule
+      (`mergeDocUpdate`, `merge_doc_update`), que le cœur fusionne avant de relire le contenu de l'état ; une
+      fusion en échec est dite et retentée une fois. Rien n'écrit donc l'ancien contenu par-dessus la page
+      allégée, et rien de ce qui a été saisi pendant la conversion n'est perdu. La fiche d'une ligne n'a pas de
+      fusion : si elle a enregistré pendant le gel (ou si elle est modifiée pendant sa relecture), son contenu
+      repart tel quel, avec ce qui y a été saisi, et la base est convertie une seconde fois ; modifiée encore,
+      elle est dite au compte rendu, à relancer. Ensuite la révision remplace l'éditeur du document ;
+      la fiche relit son contenu sans rien enregistrer ; la grille d'une base, dont les cellules n'ont pas
+      changé, reste en place.
+    - **Avertissement de poids** (`HeavyPageNotice`) : un document dont le contenu dépasse 2 Mo et porte des
+      images à sortir le dit sous son titre, avec « Alléger cette page ». Une entrée du journal, une page lourde
+      sans image à sortir et une base n'avertissent pas : la base se traite depuis Réglages › Données. La pesée,
+      faite à chaque ouverture, cherche la forme exacte `"src":"data:` : une page qui ne porterait que des
+      `DATA:` n'avertit pas, l'action la trouve.
+    - **Ce qui ne se convertit pas** : la couverture et l'icône d'une page, qui ne sont pas dans son contenu ;
+      les cellules « Fichiers et médias » d'une base qui porteraient une `data:` (`database/files.ts`) : ce ne
+      sont pas des nœuds image, l'action ne les lit pas.
+    - **Place sur le disque** : chaque version « avant une conversion » porte le contenu lourd, et la base ne
+      rend jamais seule sa place au disque (aucun `VACUUM` hors de `purge_deleted_data`). Après l'action, le
+      fichier de la base ne maigrit donc pas, et les pièces jointes s'y ajoutent. La carte des Réglages le dit.
+      Ces versions comptent dans le budget des versions (ADR 0018) comme les autres : voir la mesure dans
+      [PERFORMANCE.md](PERFORMANCE.md).
+    - Limite : un processus arrêté entre l'écriture d'un fichier et celle de sa page laisse ce fichier sans
+      page, que la reprise réemploie (même identifiant).
   - **Appareil resté sur une version d'avant** (test `imageAttachment.test.ts`) : son schéma ne connaît pas
     `attachment`. S'il recevait le nœud, modifier le bloc image ou un bloc voisin retirerait l'attribut de l'état
     Yjs, et la perte se propagerait aux autres appareils. Le garde-fou (ADR 0020 §7, lot M1.6) a deux moitiés :

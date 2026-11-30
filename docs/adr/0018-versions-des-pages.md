@@ -82,7 +82,8 @@ bytes, hash)`, index `(page_id, created_at)` :
   - jamais deux versions identiques de suite (`hash`).
 - **Avant une opération risquée** : restauration, « Mettre en forme » ou « Traduire la page » par l'IA,
   acceptation de toutes les propositions d'une relecture, import par-dessus une page, conversion de type,
-  migration de schéma du contenu, mise à jour reçue par la synchronisation qui retire beaucoup de contenu.
+  migration de schéma du contenu, mise à jour reçue par la synchronisation qui retire beaucoup de contenu, ou
+  une image tenue dans le contenu (page allégée sur un autre appareil, ADR 0020 § 4).
 - **À la demande** : « Enregistrer une version… » (menu de la page, raccourci nommé), avec un nom ; elle est
   épinglée.
 

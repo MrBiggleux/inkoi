@@ -6,6 +6,7 @@
 //! `{ code, subject?, detail? }`.
 
 use inkoi_connectors::{credentials, ConnectorInfo, ConnectorUpdates};
+use inkoi_core::lighten::{LightenedPage, PageWeight};
 use inkoi_core::{
     JournalStatus, NewPage, NewSpace, Page, PageMeta, PageMetaPatch, PagePatch, PageSummary, Space, SpacePatch,
     SqliteStore, TrashEntry,
@@ -668,6 +669,41 @@ pub async fn pages_save_doc(
         s.page_summary(&id)
     })
     .await
+}
+
+/// Modification d'un éditeur dont la page a été réécrite hors de lui (« Alléger les pages ») : sa
+/// mise à jour Yjs est fusionnée et le contenu relu de l'état, son JSON d'avant n'est pas écrit.
+#[tauri::command]
+pub async fn pages_merge_doc(state: State<'_, AppState>, id: String, update: String) -> CmdResult<PageSummary> {
+    write(&state, move |s| {
+        let update = inkoi_core::ydoc::from_base64(&update)?;
+        s.merge_doc_update(&id, &update)?;
+        s.page_summary(&id)
+    })
+    .await
+}
+
+/// Poids du contenu d'une page (ADR 0020 §5) : au-delà de 2 Mo elle avertit, avec « Alléger
+/// cette page » quand elle porte des images à sortir de son contenu.
+#[tauri::command]
+pub async fn pages_weight(state: State<'_, AppState>, id: String) -> CmdResult<PageWeight> {
+    db::read(&state, move |s| s.page_weight(&id)).await
+}
+
+/// Pages qui portent encore des images dans leur contenu, hors entrées du journal : ce que
+/// « Alléger les pages » a à faire. Un parcours de la base, lancé par l'action seulement.
+#[tauri::command]
+pub async fn pages_lighten_candidates(state: State<'_, AppState>) -> CmdResult<Vec<String>> {
+    db::read(&state, |s| s.lighten_candidates()).await
+}
+
+/// Allège une page (ADR 0020 §4 et §5) : ses images `data:` deviennent des pièces jointes, en une
+/// transaction, après une version « avant une conversion ». Une page à la fois : l'interface
+/// enchaîne les pages, gèle l'éditeur de celle en cours et s'arrête entre deux.
+#[tauri::command]
+pub async fn pages_lighten(app: tauri::AppHandle, state: State<'_, AppState>, id: String) -> CmdResult<LightenedPage> {
+    let files = attachments_dir(&app)?;
+    write(&state, move |s| s.lighten_page(&id, &files)).await
 }
 
 /// Mots écrits par jour (L1.8) sur les `days` derniers jours, dans un livre (`scope_id`) ou dans

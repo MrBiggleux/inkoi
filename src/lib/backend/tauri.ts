@@ -112,6 +112,10 @@ export const tauriBackend: Backend = {
     return { updates: [doc.state], awaiting: doc.awaiting };
   },
   saveDoc: (id, update, content) => invoke('pages_save_doc', { id, update, content }),
+  mergeDocUpdate: (id, update) => invoke('pages_merge_doc', { id, update }),
+  pageWeight: (id) => invoke('pages_weight', { id }),
+  lightenCandidates: () => invoke('pages_lighten_candidates'),
+  lightenPage: (id) => invoke('pages_lighten', { id }),
   getRowContent: (pageId, rowId) => invoke('rows_content_get', { pageId, rowId }),
   setRowContent: (pageId, rowId, content) => invoke('rows_content_set', { pageId, rowId, content }),
   getRowContents: (pageId) => invoke('rows_contents', { pageId }),

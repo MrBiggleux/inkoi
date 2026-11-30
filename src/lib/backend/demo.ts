@@ -58,6 +58,14 @@ import {
 import { RECIPES_WEB_IMPORT_KEY, type WebRecipe } from '../recipes';
 import type { Recording } from '../recordings';
 import type { TranscribeLanguage, Transcript } from '../transcribe';
+import {
+  demoDocJson,
+  HEAVY_PAGE_BYTES,
+  heavyDemoDocument,
+  lightenDemoContent,
+  lightenDemoDoc,
+  openDemoDoc,
+} from './demoLighten';
 import { DemoPages } from './demoSchema';
 import { BackendError } from './errors';
 import type { DatabaseContent } from '@/features/database/model';
@@ -1108,6 +1116,24 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       0.7,
     );
   }
+  // `?heavy` : un document de plus de 2 Mo, ses images restées dans son contenu (ADR 0020 §5),
+  // pour voir l'avertissement de poids et « Alléger les pages ».
+  if (demoParam('heavy')) {
+    const now = new Date().toISOString();
+    pages.set('demo-heavy', {
+      id: 'demo-heavy',
+      title: 'Carnet de la côte',
+      icon: '🧳',
+      kind: 'document',
+      content: heavyDemoDocument(),
+      schema: emptySchema('document'),
+      parentId: null,
+      cover: null,
+      position: 0.4,
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
   // `?journal` : quelques entrées du journal (#110), dont ce jour-là il y a un et deux ans.
   if (demoParam('journal')) {
     const today = new Date();
@@ -1174,6 +1200,14 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
   // Documents en Yjs (#101) : mises à jour reçues de l'éditeur, gardées telles quelles (le moteur
   // de démo n'embarque pas Yjs ; l'éditeur amorce lui-même un document sans état).
   const docUpdates = new Map<string, string[]>();
+  // Images déjà sorties d'une page par « Alléger les pages » : la même image reprend son fichier.
+  const lightened = new Map<string, string>();
+  // Images que le dernier passage a laissées dans une page, faute de pouvoir les convertir : tant
+  // qu'elle en porte autant, elle n'a plus rien à donner et n'est plus proposée (comme le cœur).
+  const keptImages = new Map<string, number>();
+  const embeddedCount = (content: unknown) =>
+    (JSON.stringify(content ?? null).match(/"src":"data:/gi) ?? []).length;
+  const onlyKept = (page: Page) => keptImages.get(page.id) === embeddedCount(page.content);
 
   // Bases (#163) : le contenu riche de chaque ligne reste avec la page, comme dans le cœur ;
   // l'interface n'en reçoit qu'un aperçu et le lit à l'ouverture de la fiche.
@@ -1856,6 +1890,115 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       const name = label?.trim() || null;
       Object.assign(version.summary, { label: name, pinned: name !== null });
       return structuredClone(visibleVersion(version.summary));
+    },
+
+    /* « Alléger les pages » (ADR 0020 §4 et §5), comme le cœur en plus simple (`demoLighten.ts`). */
+    async pageWeight(id) {
+      const page = pages.get(id);
+      // Entrée du journal : ses images restent dans son contenu, elle n'avertit pas.
+      if (!page || entryDate(id) !== null) return { bytes: 0, heavy: false, lightenable: false };
+      const text = JSON.stringify(page.content ?? null);
+      return {
+        bytes: text.length,
+        heavy: text.length > HEAVY_PAGE_BYTES,
+        lightenable: page.kind === 'document' && /"src":"data:/.test(text) && !onlyKept(page),
+      };
+    },
+
+    async lightenCandidates() {
+      return [...pages.values()]
+        .filter(
+          (page) =>
+            (page.kind === 'document' || page.kind === 'database') &&
+            entryDate(page.id) === null &&
+            embeddedCount(page.content) > 0 &&
+            !onlyKept(page),
+        )
+        .map((page) => page.id);
+    },
+
+    async lightenPage(id) {
+      const done = {
+        id,
+        title: pages.get(id)?.title ?? '',
+        images: 0,
+        files: 0,
+        kept: [] as string[],
+        metadataKept: [] as string[],
+        before: 0,
+        after: 0,
+        skipped: null as 'journal' | 'readOnly' | null,
+      };
+      if (entryDate(id) !== null) return { ...done, skipped: 'journal' as const };
+      const page = structuredClone(await getPage(id));
+      if (page.kind !== 'document' && page.kind !== 'database') return done;
+      if (isReadOnlyPage(page)) return { ...done, skipped: 'readOnly' as const };
+      const weight = (content: unknown) => JSON.stringify(content ?? null).length;
+      const save = (data: Blob, extension: string) => {
+        const file = newAttachmentId(`image.${extension}`);
+        attachments.set(file, { name: `image.${extension}`, data });
+        done.files += 1;
+        return file;
+      };
+      // Document tenu en Yjs (déjà ouvert dans l'éditeur) : comme le cœur, la conversion part de
+      // son état et modifie chaque élément image en place ; le contenu est celui de l'état.
+      const updates = docUpdates.get(id);
+      if (page.kind === 'document' && updates?.length) {
+        const ydoc = openDemoDoc(updates);
+        const result = lightenDemoDoc(ydoc, lightened, save);
+        done.images = result.images;
+        done.kept = result.kept;
+        if (result.kept.length) keptImages.set(id, result.kept.length);
+        else keptImages.delete(id);
+        if (!result.update) return done;
+        const content = demoDocJson(ydoc);
+        done.before = weight(page.content);
+        done.after = weight(content);
+        await this.createVersion(id, { origin: 'before-convert' });
+        pages.set(id, { ...page, content, updatedAt: new Date().toISOString() });
+        docUpdates.set(id, [...updates, result.update]);
+        return done;
+      }
+      // Document jamais ouvert : son contenu ; base : le contenu riche de chacune de ses lignes.
+      const rows =
+        isRecord(page.content) && Array.isArray(page.content.rows) ? page.content.rows : [];
+      const parts: unknown[] =
+        page.kind === 'document'
+          ? [page.content]
+          : (rows as unknown[]).map((row) => (isRecord(row) ? row.content : null));
+      done.before = parts.reduce<number>((sum, part) => sum + (part ? weight(part) : 0), 0);
+      for (const part of parts) {
+        const result = lightenDemoContent(part, lightened, save);
+        done.images += result.images;
+        done.kept.push(...result.kept);
+      }
+      done.after = parts.reduce<number>((sum, part) => sum + (part ? weight(part) : 0), 0);
+      if (done.kept.length) keptImages.set(id, done.kept.length);
+      else keptImages.delete(id);
+      if (!done.images) return done;
+      // Version « avant une conversion », puis la page réécrite.
+      await this.createVersion(id, { origin: 'before-convert' });
+      pages.set(id, { ...page, updatedAt: new Date().toISOString() });
+      return done;
+    },
+
+    async mergeDocUpdate(id, update) {
+      const page = await getPage(id);
+      if (page.kind !== 'document' || isReadOnlyPage(page))
+        throw new BackendError('readOnlyContent', id);
+      // Comme le cœur : sans état d'où relire le contenu, rien n'est écrit.
+      const state = docUpdates.get(id);
+      if (!state?.length) throw new BackendError('readOnlyContent', id);
+      // La mise à jour rejoint l'état, et le contenu est relu de l'état.
+      const updates = [...state, update];
+      docUpdates.set(id, updates);
+      const saved = {
+        ...page,
+        content: demoDocJson(openDemoDoc(updates)),
+        updatedAt: new Date().toISOString(),
+      };
+      pages.set(id, saved);
+      return toSummary(saved);
     },
 
     async versionsUsage() {

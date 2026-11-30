@@ -21,6 +21,7 @@ import { useDebouncedCallback } from '@/lib/hooks';
 import { openExternal } from '@/lib/links';
 import type { Page } from '@/lib/types';
 import { useAgenda } from '@/store/agenda';
+import { toast } from '@/store/toasts';
 import { useWorkspace } from '@/store/workspace';
 import { bookOf } from '@/lib/book';
 import { shortcutText } from '@/lib/shortcuts';
@@ -33,9 +34,11 @@ import { DocAttrsSync, FRAGMENT, fromBase64, toBase64 } from './collab';
 import { documentExtensions } from './extensions';
 import { returnPendingImages } from './imagePending';
 import { activateEditor } from './activeEditor';
+import { freezeEnd, holdSave, rewritesOf, trackEditor } from './editorFreeze';
 import { TableGridHost } from './tableGrid';
 import { AiSlashPrompt } from '@/features/ai/AiSlashPrompt';
 import { DocumentDecorations } from '@/features/decor/DocumentDecorations';
+import { HeavyPageNotice } from '@/features/lighten/HeavyPageNotice';
 import { Backlinks } from './pageLinks';
 import { EditorLinkHover, LinkButton } from './LinkTools';
 import { TextColorMenu } from './TextColorMenu';
@@ -90,6 +93,8 @@ interface LoadedDoc {
   awaiting: boolean;
   /** Aucun état Yjs (moteur de démo) : l'éditeur l'amorce depuis le contenu de la page. */
   seed: boolean;
+  /** Réécritures de la page hors de ses éditeurs, comptées avant de lire cet état (`rewritesOf`). */
+  rewrites: number;
 }
 
 /**
@@ -106,16 +111,29 @@ export function DocumentEditor({ page }: { page: Page }) {
     // s'exécute deux fois, la première réponse est alors ignorée (`cancelled`).
     const ydoc = new Y.Doc();
     let cancelled = false;
-    backend.getDocState(page.id).then(
-      ({ updates, awaiting }) => {
-        if (cancelled) return;
-        Y.transact(ydoc, () => updates.forEach((u) => Y.applyUpdate(ydoc, fromBase64(u))), LOADED);
-        setLoaded({ ydoc, awaiting, seed: updates.length === 0 });
-      },
-      (e: unknown) => {
-        if (!cancelled) setError(e);
-      },
-    );
+    // Page en cours de conversion (« Alléger les pages », ADR 0020 §4) : l'éditeur attend la fin
+    // du gel pour lire son état, il lirait sinon celui d'avant. Le nombre de réécritures est noté
+    // juste avant la lecture : un état lu avant une réécriture se reconnaît ensuite.
+    let rewrites = 0;
+    void freezeEnd(page.id)
+      .then(() => {
+        rewrites = rewritesOf(page.id);
+        return backend.getDocState(page.id);
+      })
+      .then(
+        ({ updates, awaiting }) => {
+          if (cancelled) return;
+          Y.transact(
+            ydoc,
+            () => updates.forEach((u) => Y.applyUpdate(ydoc, fromBase64(u))),
+            LOADED,
+          );
+          setLoaded({ ydoc, awaiting, seed: updates.length === 0, rewrites });
+        },
+        (e: unknown) => {
+          if (!cancelled) setError(e);
+        },
+      );
     return () => {
       cancelled = true;
       ydoc.destroy();
@@ -143,6 +161,9 @@ function CollaborativeEditor({ page, doc }: { page: Page; doc: LoadedDoc }) {
   // Mises à jour pas encore enregistrées ; le JSON du document est lu à l'enregistrement (au plus
   // toutes les 600 ms), plus à chaque frappe : sur 2 000 blocs, `getJSON` coûte plusieurs ms.
   const pending = useRef<Uint8Array[]>([]);
+  // Fusions en échec de cet éditeur, et de quoi relancer son enregistrement (posé après lui).
+  const mergeFailures = useRef(0);
+  const retry = useRef(() => {});
   const editorRef = useRef<Editor | null>(null);
   // Dernier JSON connu, pris à la destruction de l'éditeur : un enregistrement fait ensuite
   // (fermeture de la page) ne perd rien.
@@ -165,9 +186,36 @@ function CollaborativeEditor({ page, doc }: { page: Page; doc: LoadedDoc }) {
     const live = editorRef.current;
     const content = live && !live.isDestroyed ? live.getJSON() : latest.current;
     if (!updates.length || !content) return;
-    void useWorkspace.getState().saveDoc(page.id, toBase64(Y.mergeUpdates(updates)), content);
-    useAgenda.getState().updateDocument(page.id, content);
+    const merged = Y.mergeUpdates(updates);
+    const update = toBase64(merged);
+    const write = () => {
+      // Page réécrite hors de cet éditeur depuis qu'il a lu son état (« Alléger les pages »,
+      // ADR 0020 §4) : son JSON est resté à l'état d'avant et ne doit plus jamais s'écrire. Sa
+      // mise à jour Yjs, elle, reste juste : le moteur la fusionne et relit le contenu de l'état.
+      if (rewritesOf(page.id) !== doc.rewrites)
+        return useWorkspace
+          .getState()
+          .mergeDoc(page.id, update)
+          .catch((error: unknown) => {
+            // Fusion en échec : la saisie n'est pas perdue en silence. Elle reprend sa place en
+            // tête de ce qui reste à enregistrer, l'échec est dit, et l'enregistrement est
+            // retenté une fois (à la fermeture de cet éditeur au plus tard).
+            pending.current.unshift(merged);
+            toast(describeError(error), 'error');
+            if (mergeFailures.current++ === 0) retry.current();
+          });
+      useAgenda.getState().updateDocument(page.id, content);
+      return useWorkspace.getState().saveDoc(page.id, update, content);
+    };
+    // Garde à l'enregistrement : pendant que la page est convertie, rien ne part. Ce qui a été
+    // saisi entre-temps (légende d'une image, bloc qui se rafraîchit, image en cours
+    // d'enregistrement) est retenu, puis fusionné ou enregistré selon que la page a été réécrite.
+    if (!holdSave(page.id, write)) void write();
   }, 600);
+  // Astuce React : une ref ne s'écrit pas pendant le rendu ; elle reçoit `save` juste après.
+  useLayoutEffect(() => {
+    retry.current = save;
+  });
 
   useEffect(() => {
     const onUpdate = (update: Uint8Array, origin: unknown) => {
@@ -241,6 +289,12 @@ function CollaborativeEditor({ page, doc }: { page: Page; doc: LoadedDoc }) {
     if (!editor) return;
     return activateEditor(editor);
   }, [editor]);
+  // « Alléger les pages » (ADR 0020 §4) gèle cet éditeur le temps de réécrire la page ; la
+  // page réécrite, la révision le remplace par un neuf (`replaced`).
+  useEffect(() => {
+    if (!editor) return;
+    return trackEditor(page.id, editor, { replaced: true });
+  }, [editor, page.id]);
 
   // Résultat de recherche (#5) ou bloc cité (#21) : le bloc est sélectionné, montré et mis en
   // valeur, une fois la vue de l'éditeur montée (évènement `create` de Tiptap).
@@ -333,6 +387,7 @@ function CollaborativeEditor({ page, doc }: { page: Page; doc: LoadedDoc }) {
           )}
         </div>
       )}
+      <HeavyPageNotice pageId={page.id} />
       {/* La marge gauche fait partie de la zone : la poignée de bloc y reste visible au survol. */}
       <div className="editor-shell">
         <BlockHandle editor={editor} />

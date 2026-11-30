@@ -241,6 +241,45 @@ export type VersionsUsage = { bytes: number, versions: number, policy: VersionPo
  */
 budgetReachedAt: string | null, };
 
+export type LightenSkip = "journal" | "readOnly";
+
+export type LightenedPage = { id: string, title: string, 
+/**
+ * Images sorties du contenu.
+ */
+images: number, 
+/**
+ * Fichiers créés : deux images identiques n'en font qu'un, un fichier déjà là n'est pas réécrit.
+ */
+files: number, 
+/**
+ * Images gardées dans le contenu, faute de savoir lire leur `data:` ou d'en faire une image
+ * que tous les appareils affichent (texte de remplacement).
+ */
+kept: Array<string>, 
+/**
+ * Images dont le fichier garde ses métadonnées, faute de savoir les retirer sans risque.
+ */
+metadataKept: Array<string>, 
+/**
+ * Poids du contenu converti, avant et après, en octets de JSON.
+ */
+before: number, after: number, skipped: LightenSkip | null, };
+
+export type PageWeight = { 
+/**
+ * Octets du contenu enregistré.
+ */
+bytes: number, 
+/**
+ * Au-delà de [`HEAVY_PAGE_BYTES`] : la page avertit.
+ */
+heavy: boolean, 
+/**
+ * La page porte des images que l'allègement peut sortir (jamais une entrée du journal).
+ */
+lightenable: boolean, };
+
 export type WritingDay = { day: string, words: number, };
 
 export type WritingStats = { today: number, days: Array<WritingDay>, 

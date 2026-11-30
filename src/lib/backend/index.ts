@@ -41,6 +41,7 @@ import type {
   GitHubWrite,
   InkStroke,
   JournalStatus,
+  LightenedPage,
   NewPage,
   OutboxChoice,
   OutboxItem,
@@ -49,6 +50,7 @@ import type {
   PageMetaPatch,
   PagePatch,
   PageSummary,
+  PageWeight,
   NewSpace,
   Space,
   SpacePatch,
@@ -244,6 +246,29 @@ export interface Backend {
   /** Modification de l'éditeur : mise à jour Yjs (base64) et JSON du document, qui devient le contenu. */
   /** Rend le résumé : l'éditeur a déjà le contenu. */
   saveDoc(id: string, update: string, content: unknown): Promise<PageSummary>;
+  /**
+   * Modification d'un éditeur dont la page a été réécrite hors de lui (« Alléger les pages ») : sa
+   * mise à jour Yjs est fusionnée avec ce qui a changé, et le contenu de la page est relu de
+   * l'état Yjs. Le JSON de cet éditeur, resté à l'état d'avant, n'est jamais envoyé.
+   */
+  mergeDocUpdate(id: string, update: string): Promise<PageSummary>;
+  /**
+   * Poids du contenu d'une page (ADR 0020 §5) : `heavy` au-delà de 2 Mo, `lightenable` si elle
+   * porte des images que l'allègement peut sortir. C'est le cœur qui le dit : jamais une entrée
+   * du journal.
+   */
+  pageWeight(id: string): Promise<PageWeight>;
+  /**
+   * Pages qui portent encore des images dans leur contenu, hors entrées du journal. Un parcours
+   * de la base : à n'appeler que par l'action « Alléger les pages ».
+   */
+  lightenCandidates(): Promise<string[]>;
+  /**
+   * Allège une page (ADR 0020 §4) : ses images `data:` deviennent des pièces jointes, en une
+   * transaction, après une version « avant une conversion ». Un échec laisse la page comme elle
+   * était. À appeler par `lightenPages` (`features/lighten`), qui gèle l'éditeur de la page.
+   */
+  lightenPage(id: string): Promise<LightenedPage>;
   /**
    * Contenu riche d'une ligne de base (#163) : document ProseMirror, `null` s'il n'y en a pas. Il
    * ne voyage pas avec la base (seul un aperçu, `preview`), il se lit à l'ouverture de la fiche.
