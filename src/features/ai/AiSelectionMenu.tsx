@@ -23,7 +23,7 @@ import { useReview } from '@/store/review';
 import { toast } from '@/store/toasts';
 import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
-import { keepInside } from '@/lib/keepInside';
+import { keepInView } from '@/lib/keepInside';
 import { AiProviderMark } from './AiProviderMark';
 import { AiWritePanel } from './AiWritePanel';
 import { defineRange } from './define';
@@ -85,7 +85,7 @@ export function AiSelectionMenu({ editor, pageId }: { editor: Editor; pageId?: s
   // repeint, sans image intermédiaire mal placée.
   const popover = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    if (open) keepInside(popover.current);
+    if (open) keepInView(popover.current);
   }, [open, state.status]);
 
   // « Demander à l'IA » depuis la poignée d'un bloc : le bloc est déjà sélectionné.
@@ -143,9 +143,24 @@ export function AiSelectionMenu({ editor, pageId }: { editor: Editor; pageId?: s
   if (!provider) return null;
 
   return (
-    <div className="ai-menu">
+    <div
+      className="ai-menu"
+      // Échap ferme le menu, depuis le menu ou depuis son bouton, et rend le texte.
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && open) {
+          e.stopPropagation();
+          close();
+          editor.commands.focus();
+        }
+      }}
+    >
       <span className="separator" />
-      <button className="ai-trigger" onClick={() => setOpen((o) => !o)}>
+      <button
+        type="button"
+        className="ai-trigger"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
         <Sparkles size={14} /> {t('ai.menu.trigger')}
       </button>
       <AnimatePresence>
@@ -156,13 +171,6 @@ export function AiSelectionMenu({ editor, pageId }: { editor: Editor; pageId?: s
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 6 }}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') {
-                e.stopPropagation();
-                close();
-                editor.commands.focus();
-              }
-            }}
           >
             {state.status === 'idle' && (
               <>

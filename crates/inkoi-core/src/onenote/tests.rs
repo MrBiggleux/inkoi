@@ -174,3 +174,49 @@ fn chevron_dans_un_attribut() {
     assert_eq!(types(&page.blocks), ["paragraph", "attachment", "paragraph"]);
     assert_eq!(page.blocks[1]["attrs"]["name"], "x>y.pdf");
 }
+
+#[test]
+fn exposant_et_indice() {
+    let html = r#"<html><head><title>Formules</title></head><body><div><p>m<sup>2</sup>, H<sub>2</sub>O, <span style="vertical-align:super">e</span> et <sup><span style="vertical-align: sub">i</span></sup>, <sub style="vertical-align: super">s</sub> <sup style="vertical-align:super">d</sup></p><p style="vertical-align: sub">b<sup>z</sup></p><cite style="font-style: italic; vertical-align: super">c</cite></div></body></html>"#;
+    let page = convert(html, &mut Files::default());
+    let content = page.blocks[0]["content"].as_array().unwrap();
+    let marked: Vec<(&str, Vec<&str>)> = content
+        .iter()
+        .map(|n| {
+            let marks = n["marks"].as_array().into_iter().flatten();
+            (
+                n["text"].as_str().unwrap_or_default(),
+                marks.map(|m| m["type"].as_str().unwrap()).collect::<Vec<_>>(),
+            )
+        })
+        .filter(|(_, marks)| !marks.is_empty())
+        .collect();
+    assert_eq!(
+        marked,
+        [
+            ("2", vec!["superscript"]),
+            ("2", vec!["subscript"]),
+            ("e", vec!["superscript"]),
+            ("i", vec!["subscript"]),
+            // Balise et style contraires : le style, plus intérieur, gagne ; balise et style
+            // pareils : une seule marque.
+            ("s", vec!["superscript"]),
+            ("d", vec!["superscript"]),
+        ]
+    );
+    // Paragraphe en indice (`inlines_with`) et exposant dedans : l'exposant seul.
+    let inner = page.blocks[1]["content"].as_array().unwrap();
+    let marks = |n: &Value| {
+        n["marks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|m| m["type"].as_str().unwrap().to_owned())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(marks(&inner[0]), ["subscript"]);
+    assert_eq!(marks(&inner[1]), ["superscript"]);
+    // Citation en italique par sa balise et par son style : un seul italique (un doublon rendrait
+    // la page invalide), et l'exposant du style.
+    assert_eq!(marks(&page.blocks[2]["content"][0]), ["italic", "superscript"]);
+}

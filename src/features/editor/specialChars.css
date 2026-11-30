@@ -1,0 +1,113 @@
+/* Caractères spéciaux (SpecialCharsDialog.tsx) : recherche, catégories, grilles, aperçu. */
+
+.sc-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding: 0 16px 16px;
+}
+.sc-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-faint);
+}
+.sc-search .input {
+  flex: 1;
+}
+/* Catégories : une rangée qui défile en largeur sur un écran étroit, sans passer à la ligne. */
+.sc-groups {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.sc-scroll {
+  height: min(360px, 50vh);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+.sc-scroll section + section {
+  margin-top: 8px;
+}
+.sc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: 2px;
+}
+/* Case de 44 px : la cible au doigt, aussi à la souris (la grille reste régulière). */
+.sc-cell {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-content);
+  font-size: 1.25rem;
+  cursor: pointer;
+  transition: background var(--motion-duration) var(--ease);
+}
+.sc-cell:hover,
+.sc-cell:focus-visible {
+  background: var(--bg-hover);
+}
+.sc-cell:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+/* Caractère invisible (espace, trait d'union) : son nom, sur trois cases. */
+.sc-cell.named {
+  grid-column: span 3;
+  padding: 0 8px;
+  overflow: hidden;
+  border: var(--border-line);
+  border-style: dashed;
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sc-empty {
+  margin: 16px 0;
+  text-align: center;
+}
+.sc-preview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding-top: 8px;
+  border-top: var(--border-line);
+}
+.sc-glyph {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev-2);
+  font-family: var(--font-content);
+  font-size: 1.875rem;
+}
+.sc-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+.sc-name strong {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sc-name .faint {
+  font-size: 0.75rem;
+}

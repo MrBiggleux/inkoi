@@ -671,6 +671,15 @@ export function hasMark(node: PMNode, type: string): boolean {
   return !!node.marks?.some((m) => m.type === type);
 }
 
+/**
+ * Exposant ou indice d'un texte. Les deux à la fois (deux appareils ont posé l'un et l'autre, voir
+ * `editor/textMarks.ts`) : l'exposant seul, pour que chaque export écrive une seule position.
+ */
+export function scriptOf(node: PMNode): 'superscript' | 'subscript' | null {
+  if (hasMark(node, 'superscript')) return 'superscript';
+  return hasMark(node, 'subscript') ? 'subscript' : null;
+}
+
 /** Couleur du texte (marque `textStyle`), normalisée ; `null` si absente. */
 export function textColor(node: PMNode): string | null {
   return safeColor(node.marks?.find((m) => m.type === 'textStyle')?.attrs?.color);

@@ -18,6 +18,7 @@ import {
   children,
   docBlocks,
   hasMark,
+  scriptOf,
   headingLevel,
   highlightColor,
   isChecked,
@@ -56,6 +57,9 @@ function textToHtml(node: PMNode): string {
   if (hasMark(node, 'italic')) out = `<em>${out}</em>`;
   if (hasMark(node, 'underline')) out = `<u>${out}</u>`;
   if (hasMark(node, 'strike')) out = `<s>${out}</s>`;
+  const script = scriptOf(node);
+  if (script === 'superscript') out = `<sup>${out}</sup>`;
+  if (script === 'subscript') out = `<sub>${out}</sub>`;
   if (hasMark(node, 'highlight')) {
     const background = highlightColor(node);
     out = background

@@ -282,6 +282,9 @@ struct Converter<'a> {
     assets: &'a mut dyn Assets,
     frames: Vec<Frame>,
     marks: Vec<Mark>,
+    /// Balises `<sup>` et `<sub>` ouvertes, de la plus extérieure à la plus intérieure : la plus
+    /// intérieure donne la marque, et l'extérieure revient à sa fermeture (`x<sup>a<sub>i</sub>b</sup>`).
+    scripts: Vec<Mark>,
     links: Vec<LinkState>,
     /// Blocs sortis d'un titre ou d'une cellule (image, fichier), placés après eux.
     pending: Vec<Value>,
@@ -372,6 +375,7 @@ impl<'a> Converter<'a> {
             assets,
             frames: vec![Frame::new(Kind::Root)],
             marks: Vec::new(),
+            scripts: Vec::new(),
             links: Vec::new(),
             pending: Vec::new(),
             html_reported: false,
@@ -607,6 +611,14 @@ impl<'a> Converter<'a> {
         }
     }
 
+    /// Exposant ou indice du texte qui suit : celui de la balise ouverte la plus intérieure.
+    fn sync_script(&mut self) {
+        self.marks.retain(|m| !matches!(m, Mark::Superscript | Mark::Subscript));
+        if let Some(script) = self.scripts.last() {
+            self.marks.push(script.clone());
+        }
+    }
+
     fn inline_html(&mut self, raw: &str) {
         let tag = raw.trim().to_ascii_lowercase();
         if is_line_break(&tag) {
@@ -617,6 +629,23 @@ impl<'a> Converter<'a> {
             if let Some(index) = self.marks.iter().rposition(|m| *m == Mark::Underline) {
                 self.marks.remove(index);
             }
+        } else if let Some(mark) = match tag.as_str() {
+            // Exposant et indice : l'export Markdown d'Inkoi les écrit en HTML, comme Notion.
+            "<sup>" => Some(Mark::Superscript),
+            "<sub>" => Some(Mark::Subscript),
+            _ => None,
+        } {
+            self.scripts.push(mark);
+            self.sync_script();
+        } else if let Some(mark) = match tag.as_str() {
+            "</sup>" => Some(Mark::Superscript),
+            "</sub>" => Some(Mark::Subscript),
+            _ => None,
+        } {
+            if let Some(index) = self.scripts.iter().rposition(|m| *m == mark) {
+                self.scripts.remove(index);
+            }
+            self.sync_script();
         } else if tag == "<mark>" {
             // Surlignage (`==texte==` de Craft, réécrit en `<mark>`) : le jaune de l'éditeur.
             if let Some(color) = b::highlight_color("yellow") {
@@ -1271,6 +1300,27 @@ mod tests {
         assert_eq!(blocks[1]["content"][3]["marks"][0]["type"], "underline");
         assert_eq!(issues.len(), 2);
         assert!(issues.iter().all(|(code, _)| *code == IssueCode::HtmlKept));
+    }
+
+    #[test]
+    fn exposant_et_indice_relus_du_html_en_ligne() {
+        // Ce qu'écrit l'export Markdown d'Inkoi (`<sup>`, `<sub>`), sans rapport de HTML gardé.
+        let (blocks, issues) = run("E = mc<sup>2</sup>, H<sub>**2**</sub>O et x<sup>a<sub>i</sub>b</sup>\n");
+        let content = &blocks[0]["content"];
+        assert_eq!(content[1]["text"], "2");
+        assert_eq!(content[1]["marks"], serde_json::json!([{ "type": "superscript" }]));
+        assert_eq!(
+            content[3]["marks"],
+            serde_json::json!([{ "type": "subscript" }, { "type": "bold" }])
+        );
+        assert_eq!(content[4]["text"], "O et x");
+        // Indice dans un exposant : le plus intérieur gagne, jamais les deux à la fois ; après lui,
+        // l'exposant reprend.
+        assert_eq!(content[6]["text"], "i");
+        assert_eq!(content[6]["marks"], serde_json::json!([{ "type": "subscript" }]));
+        assert_eq!(content[7]["text"], "b");
+        assert_eq!(content[7]["marks"], serde_json::json!([{ "type": "superscript" }]));
+        assert!(issues.is_empty(), "{issues:?}");
     }
 
     #[test]

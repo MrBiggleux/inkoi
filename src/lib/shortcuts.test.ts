@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LANGUAGES, translate } from '@/i18n';
 import type { Translate } from '@/i18n';
 import {
+  comboOf,
   matchesQuery,
   matchesShortcut,
   SHORTCUT_GROUPS,
@@ -66,6 +67,43 @@ describe('raccourcis nommés (#73)', () => {
     expect(matchesQuery('⌘B', 'Gras', ['⌘', 'B'])).toBe(true);
     expect(matchesQuery('detail tache', 'Détails de la tâche', [])).toBe(true);
     expect(matchesQuery('italique', 'Gras', keys)).toBe(false);
+  });
+
+  it('exposant, indice, casse, effacer et espace insécable ne prennent la touche de personne', () => {
+    const ours = ['superscript', 'subscript', 'clearFormatting', 'changeCase', 'nbsp'] as const;
+    // Une même touche avec ou sans Maj compte pour une : sur AZERTY, « . » se tape avec Maj (il
+    // arrive comme ⌘/Ctrl + Maj + « . »), sur QWERTZ « ; » aussi. D'où des lettres ou des touches
+    // nommées, jamais une ponctuation.
+    const sameKey = (a: ShortcutName, b: ShortcutName, mac: boolean) => {
+      const x = comboOf(a, mac);
+      const y = comboOf(b, mac);
+      return (
+        !!x.mod === !!y.mod && !!x.alt === !!y.alt && x.key.toLowerCase() === y.key.toLowerCase()
+      );
+    };
+    for (const name of ours) {
+      for (const mac of [false, true]) {
+        expect(comboOf(name, mac).key, name).toMatch(/^([A-Z]|Space|F\d+)$/);
+        for (const other of Object.keys(SHORTCUTS) as ShortcutName[])
+          if (other !== name) expect(sameKey(name, other, mac), `${name} / ${other}`).toBe(false);
+      }
+    }
+    // ⌘/Ctrl + « , » (Réglages) reste à l'application.
+    expect(matchesShortcut(key(',', { ctrlKey: true }), 'settings', false)).toBe(true);
+    expect(matchesShortcut(key('A', { metaKey: true, shiftKey: true }), 'superscript', true)).toBe(
+      true,
+    );
+    expect(matchesShortcut(key('n', { ctrlKey: true, shiftKey: true }), 'subscript', false)).toBe(
+      true,
+    );
+    expect(matchesShortcut(key(' ', { ctrlKey: true, shiftKey: true }), 'nbsp', false)).toBe(true);
+    expect(
+      matchesShortcut(key('M', { ctrlKey: true, shiftKey: true }), 'clearFormatting', false),
+    ).toBe(true);
+    expect(shortcutText('superscript', t, true)).toBe('⌘⇧A');
+    expect(shortcutText('subscript', t, false)).toBe('Ctrl+Maj+N');
+    expect(shortcutText('clearFormatting', t, true)).toBe('⌘⇧M');
+    expect(shortcutText('nbsp', t, true)).toBe('⌘⇧␣');
   });
 
   it('chaque raccourci est listé une fois, avec un libellé dans chaque langue', () => {

@@ -2,10 +2,6 @@ import type { Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
 import {
   Ban,
-  Bold,
-  Code,
-  Highlighter,
-  Italic,
   LayoutGrid,
   Link2,
   List,
@@ -17,12 +13,10 @@ import {
   PanelLeft,
   Quote,
   Square,
-  Strikethrough,
   TextAlignCenter,
   TextAlignEnd,
   TextAlignJustify,
   TextAlignStart,
-  Underline,
   type LucideIcon,
 } from 'lucide-react';
 import { useMemo, type ReactNode } from 'react';
@@ -47,6 +41,8 @@ import {
 } from '@/features/editor/blockFormat';
 import { textColorLabel, toneLabel } from '@/features/editor/colorLabels';
 import { LinkButton } from '@/features/editor/LinkTools';
+import { CLEAR_TOOL, MARK_TOOLS, readMarks } from '@/features/editor/markTools';
+import { hasCharacterFormat } from '@/features/editor/textMarks';
 import { CARD_COLUMNS, pageLinksAround, setPageDisplay } from '@/features/editor/pageDisplay';
 import { TEXT_COLORS, translucent } from '@/features/theme/contentColors';
 import type { FontStack } from '@/features/theme/tokens';
@@ -75,12 +71,8 @@ function readState(editor: Editor) {
   const links = pageLinksAround(editor);
   return {
     ...formatState(editor),
-    bold: editor.isActive('bold'),
-    italic: editor.isActive('italic'),
-    underline: editor.isActive('underline'),
-    strike: editor.isActive('strike'),
-    code: editor.isActive('code'),
-    highlight: editor.isActive('highlight'),
+    ...readMarks(editor),
+    formatted: hasCharacterFormat(editor),
     highlightColor: (editor.getAttributes('highlight').color as string | undefined) ?? null,
     // Lu par `LinkButton` à son rendu : suivi ici pour que le panneau se redessine avec lui.
     link: editor.isActive('link'),
@@ -155,42 +147,18 @@ function Format({ editor }: { editor: Editor }) {
       </Section>
 
       <Section title={t('panels.format.text')}>
-        <Tool
-          icon={Bold}
-          label={withKeys(t('editor.format.bold'), 'bold')}
-          on={s.bold}
-          run={run(() => chain().toggleBold().run())}
-        />
-        <Tool
-          icon={Italic}
-          label={withKeys(t('editor.format.italic'), 'italic')}
-          on={s.italic}
-          run={run(() => chain().toggleItalic().run())}
-        />
-        <Tool
-          icon={Underline}
-          label={withKeys(t('editor.docBar.underline'), 'underline')}
-          on={s.underline}
-          run={run(() => chain().toggleUnderline().run())}
-        />
-        <Tool
-          icon={Strikethrough}
-          label={withKeys(t('editor.format.strike'), 'strike')}
-          on={s.strike}
-          run={run(() => chain().toggleStrike().run())}
-        />
-        <Tool
-          icon={Code}
-          label={withKeys(t('editor.format.code'), 'inlineCode')}
-          on={s.code}
-          run={run(() => chain().toggleCode().run())}
-        />
-        <Tool
-          icon={Highlighter}
-          label={t('editor.format.highlight')}
-          on={s.highlight}
-          run={run(() => chain().toggleHighlight().run())}
-        />
+        {MARK_TOOLS.map((tool) => {
+          const label = t(tool.label);
+          return (
+            <Tool
+              key={tool.mark}
+              icon={tool.icon}
+              label={tool.shortcut ? withKeys(label, tool.shortcut) : label}
+              on={s[tool.mark]}
+              run={run(() => tool.toggle(chain()).run())}
+            />
+          );
+        })}
         {/* Lien : le bouton de la barre flottante, avec la saisie de l'adresse sur place. Échap
             (saisie abandonnée) rend le focus au texte au lieu de le laisser retomber sur la page. */}
         <span
@@ -199,6 +167,12 @@ function Format({ editor }: { editor: Editor }) {
         >
           <LinkButton editor={editor} />
         </span>
+        <Tool
+          icon={CLEAR_TOOL.icon}
+          label={withKeys(t(CLEAR_TOOL.label), CLEAR_TOOL.shortcut)}
+          disabled={!s.formatted}
+          run={run(() => chain().clearFormatting().run())}
+        />
       </Section>
 
       <Section title={t('panels.format.blocks')}>

@@ -11,6 +11,7 @@ import {
   House,
   LayoutTemplate,
   BookMarked,
+  CaseSensitive,
   ChartColumn,
   CircleDot,
   GitPullRequest,
@@ -22,6 +23,7 @@ import {
   Maximize2,
   MessagesSquare,
   Moon,
+  Omega,
   NotebookPen,
   ListTodo,
   Paintbrush,
@@ -31,6 +33,7 @@ import {
   PanelTop,
   Plug,
   Redo2,
+  RemoveFormatting,
   Save,
   Search,
   Settings,
@@ -48,6 +51,8 @@ import { PageIcon } from '@/components/PageIcon';
 import { RowIcon } from '@/features/database/RowIcon';
 import { KIND_INFO, kindInfo } from '@/components/kinds';
 import { useActiveEditor } from '@/features/editor/activeEditor';
+import { openSpecialChars } from '@/features/editor/specialChars';
+import { TEXT_CASES } from '@/features/editor/textCase';
 import { hasFindBar, useFindUi } from '@/features/editor/findUi';
 import { paletteInfo } from '@/features/theme/palettes';
 import { PRESETS } from '@/features/theme/tokens';
@@ -431,6 +436,32 @@ function PaletteContent() {
                 editor.commands.focus();
                 void import('@/features/editor/markdown').then((m) => m.interpretMarkdown(editor));
               },
+            },
+            {
+              // Caractères spéciaux : la fenêtre insère au curseur de la page.
+              id: 'specialChars',
+              label: t('specialChars.title'),
+              hint: t('shell.commandPalette.hints.page'),
+              icon: <Omega size={16} />,
+              run: () => openSpecialChars(editor),
+            },
+            // Changer la casse de la sélection : une commande par casse.
+            ...TEXT_CASES.map((mode) => ({
+              id: `textCase-${mode}`,
+              label: t('editor.format.textCase.command', {
+                mode: t(`editor.format.textCase.${mode}`),
+              }),
+              hint: t('shell.commandPalette.hints.page'),
+              icon: <CaseSensitive size={16} />,
+              run: () => void editor.chain().focus().setTextCase(mode).run(),
+            })),
+            {
+              id: 'clearFormatting',
+              label: t('editor.format.clearFormatting'),
+              hint: t('shell.commandPalette.hints.page'),
+              icon: <RemoveFormatting size={16} />,
+              shortcut: 'clearFormatting' as const,
+              run: () => void editor.chain().focus().clearFormatting().run(),
             },
           ]
         : []),

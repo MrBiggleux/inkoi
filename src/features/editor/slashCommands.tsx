@@ -10,6 +10,7 @@ import { insertColumns, insertToggle } from './blocks';
 import { floatingMenu, normalize, type MenuChoice } from './floatingMenu';
 import { dateMentionContent } from './mentions';
 import type { DividerVariant } from './pageLayout';
+import { openSpecialChars } from './specialChars';
 import { useTableGrid } from './tableGridStore';
 import { createSubpage } from './pageLinks';
 import { presetAttrs } from './callouts';
@@ -24,7 +25,11 @@ type SlashGroup = keyof Messages['editor']['slash']['groups'];
 
 interface SlashItem extends MenuChoice {
   keywords: string[];
-  run: (editor: Editor, range: Range) => void;
+  /**
+   * `origin` : menu « / » (la plage est le « / » tapé et sa saisie) ou onglet Insérer (la plage est
+   * la sélection, ou une ligne vide préparée pour l'élément).
+   */
+  run: (editor: Editor, range: Range, origin?: 'slash' | 'panel') => void;
   /** Commande d'un connecteur : proposée seulement quand il est activé. */
   available?: () => boolean;
   /** Élément en ligne (note…) : inséré au curseur, pas dans une nouvelle ligne. */
@@ -302,6 +307,32 @@ const GROUPS: [SlashGroup, Spec[]][] = [
         icon: '😀',
         keywords: ['emoji', 'smiley', 'emoticone', 'icone'],
         run: (e, r) => e.chain().focus().deleteRange(r).insertContent(':').run(),
+      },
+      {
+        // Caractères spéciaux : la fenêtre insère au curseur, là où était le « / ».
+        id: 'specialChars',
+        icon: 'Ω',
+        keywords: [
+          'caractere',
+          'special',
+          'symbole',
+          'symbol',
+          'character',
+          'insecable',
+          'tiret',
+          'guillemet',
+          'fleche',
+          'znak',
+          'simbol',
+        ],
+        inline: true,
+        // Seul le « / » tapé part d'avance : depuis l'onglet Insérer, la plage est la sélection,
+        // qui ne disparaît que si un caractère est choisi (il la remplace).
+        run: (e, r, origin = 'slash') => {
+          if (origin === 'slash') e.chain().focus().deleteRange(r).run();
+          else e.commands.focus();
+          openSpecialChars(e);
+        },
       },
     ],
   ],

@@ -193,8 +193,12 @@ export function EditorLinkHover({ editor }: { editor: Editor }) {
   );
 }
 
-/** Bouton « Lien » de la barre de mise en forme, avec saisie de l'adresse sur place. */
-export function LinkButton({ editor }: { editor: Editor }) {
+/**
+ * Bouton « Lien » de la barre de mise en forme, avec saisie de l'adresse sur place.
+ * `className` : classe des boutons (`icon-btn` dans la barre flottante) ; sans elle, la barre qui
+ * l'accueille les dessine (`.doc-bar-link`, `.format-link`).
+ */
+export function LinkButton({ editor, className }: { editor: Editor; className?: string }) {
   const t = useT();
   const [editing, setEditing] = useState(false);
   const active = editor.isActive('link');
@@ -211,21 +215,29 @@ export function LinkButton({ editor }: { editor: Editor }) {
       />
     );
   }
+  const label = t(active ? 'editor.links.editLink' : 'editor.links.addLink');
+  const on = className ? `${className}${active ? ' active' : ''}` : active ? 'is-active' : '';
   return (
     <>
       <button
-        title={t(active ? 'editor.links.editLink' : 'editor.links.addLink')}
-        className={active ? 'is-active' : ''}
+        type="button"
+        title={label}
+        aria-label={label}
+        aria-pressed={active}
+        className={on}
         onClick={() => setEditing(true)}
       >
-        <Link2 size={15} />
+        <Link2 size={15} aria-hidden />
       </button>
       {active && (
         <button
+          type="button"
           title={t('editor.links.removeLink')}
+          aria-label={t('editor.links.removeLink')}
+          className={className}
           onClick={() => editor.chain().focus().extendMarkRange('link').unsetLink().run()}
         >
-          <Link2Off size={15} />
+          <Link2Off size={15} aria-hidden />
         </button>
       )}
     </>

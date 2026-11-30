@@ -7,6 +7,7 @@ import {
   children,
   docBlocks,
   hasMark,
+  scriptOf,
   headingLevel,
   isChecked,
   isInlineContainer,
@@ -60,6 +61,10 @@ function textToMarkdown(node: PMNode): string {
   if (hasMark(node, 'italic')) out = wrap(out, '*');
   if (hasMark(node, 'strike')) out = wrap(out, '~~');
   if (hasMark(node, 'underline')) out = wrap(out, '<u>', '</u>');
+  // Pas d'exposant ni d'indice en Markdown standard : du HTML en ligne, relu à l'import.
+  const script = scriptOf(node);
+  if (script === 'superscript') out = wrap(out, '<sup>', '</sup>');
+  if (script === 'subscript') out = wrap(out, '<sub>', '</sub>');
   if (hasMark(node, 'highlight')) out = wrap(out, '==');
   // Pas de couleur en Markdown standard : un <span> en ligne, compris par Obsidian, GitHub, Typora…
   const color = textColor(node);

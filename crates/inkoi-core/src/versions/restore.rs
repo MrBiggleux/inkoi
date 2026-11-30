@@ -255,6 +255,28 @@ mod tests {
     }
 
     #[test]
+    fn a_restored_version_keeps_superscript_and_subscript() {
+        // Exposant et indice (barre de la sélection) : rendus tels quels par la version, dans le
+        // contenu comme dans l'état Yjs que relit l'éditeur.
+        let text = |t: &str, marks: Value| json!({ "type": "text", "text": t, "marks": marks });
+        let marked = json!({ "type": "doc", "content": [{ "type": "paragraph", "content": [
+            { "type": "text", "text": "E = mc" },
+            text("2", json!([{ "type": "superscript" }])),
+            { "type": "text", "text": ", H" },
+            text("2", json!([{ "type": "bold" }, { "type": "subscript" }])),
+            { "type": "text", "text": "O" },
+        ] }] });
+        let store = SqliteStore::open_in_memory().unwrap();
+        let id = create(&store, PageKind::Document, "Formules", marked.clone());
+        assert!(store.seed_document(&id).unwrap());
+        let old = store.create_version(&id, VersionOrigin::Manual, None).unwrap();
+        set(&store, &id, doc(&["effacé"]));
+        let restored = store.restore_version(&old.id).unwrap();
+        assert_eq!(restored.content, marked);
+        assert_eq!(store.doc_content(&id).unwrap(), Some(marked));
+    }
+
+    #[test]
     fn a_database_restore_keeps_row_ids_and_rich_content() {
         let store = SqliteStore::open_in_memory().unwrap();
         let rows: Vec<Value> = (0..5)

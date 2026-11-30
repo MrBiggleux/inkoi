@@ -45,6 +45,9 @@ import { SearchFlash } from './searchFlash';
 import { PageSearch } from './pageSearch';
 import { SlashCommands } from './slashCommands';
 import { TableOfContents } from './toc';
+import { ClearFormatting, Subscript, Superscript } from './textMarks';
+import { TextCaseCommands } from './textCase';
+import { NoBreakSpace } from './specialChars';
 import { CODE_EXCLUDES } from './markRules';
 import { PageTreeBlock } from './pageTree';
 
@@ -106,6 +109,14 @@ export function documentExtensions(
     Highlight.configure({ multicolor: true }),
     TextStyle,
     Color,
+    // Exposant et indice (exclusifs l'un de l'autre), « Effacer la mise en forme ».
+    Superscript,
+    Subscript,
+    ClearFormatting,
+    // Changement de casse (« Aa » de la barre de la sélection, Maj + F3).
+    TextCaseCommands,
+    // Espace insécable au clavier (⌘/Ctrl + Maj + Espace).
+    NoBreakSpace,
     TaskList,
     // Case à cocher avec ses détails : échéance, rappel, répétition, priorité, indicateur.
     RichTaskItem.configure({

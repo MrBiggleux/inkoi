@@ -1,7 +1,5 @@
-import { Extension, type AnyExtension, type JSONContent } from '@tiptap/core';
-import Document from '@tiptap/extension-document';
+import type { JSONContent } from '@tiptap/core';
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
-import StarterKit from '@tiptap/starter-kit';
 import { ArrowDownToLine, CornerLeftUp, Trash2 } from 'lucide-react';
 import {
   memo,
@@ -11,6 +9,7 @@ import {
   useRef,
   type ReactNode,
   type RefObject,
+  useState,
 } from 'react';
 import { Popover } from '@/components/Popover';
 import { useT } from '@/i18n';
@@ -25,9 +24,8 @@ import {
   useFootnoteEdit,
   type FootnoteTarget,
 } from './footnotes';
-import { Italic } from './italic';
-import { mentionExtensions } from './mentions';
-import { currentPageId, PageContext, PageMention } from './pageLinks';
+import { noteExtensions, noteReadable, SUBMIT } from './footnoteSchema';
+import { currentPageId } from './pageLinks';
 
 /**
  * Vues des notes de bas de page (L1.1) : la petite fenêtre d'édition d'une note et la liste des
@@ -43,6 +41,8 @@ function markWrap(node: InlineJSON, children: ReactNode): ReactNode {
     else if (mark.type === 'italic') out = <em>{out}</em>;
     else if (mark.type === 'underline') out = <u>{out}</u>;
     else if (mark.type === 'strike') out = <s>{out}</s>;
+    else if (mark.type === 'superscript') out = <sup>{out}</sup>;
+    else if (mark.type === 'subscript') out = <sub>{out}</sub>;
     else if (mark.type === 'code') out = <code>{out}</code>;
     else if (mark.type === 'link' && typeof mark.attrs?.href === 'string')
       out = (
@@ -75,49 +75,6 @@ export function FootnoteInline({ content }: { content: readonly InlineJSON[] }) 
 
 // --- Fenêtre d'édition ----------------------------------------------------------------------
 
-/** Évènement « valider la note » envoyé par la petite fenêtre (Entrée, Échap). */
-const SUBMIT = 'footnote-submit';
-
-/** Schéma de la petite fenêtre : un seul paragraphe, marques, liens et mentions. */
-function noteExtensions(pageId: string | null): AnyExtension[] {
-  return [
-    Document.extend({ content: 'paragraph' }),
-    StarterKit.configure({
-      document: false,
-      italic: false,
-      heading: false,
-      blockquote: false,
-      bulletList: false,
-      orderedList: false,
-      listItem: false,
-      listKeymap: false,
-      codeBlock: false,
-      horizontalRule: false,
-      dropcursor: false,
-      gapcursor: false,
-      trailingNode: false,
-      link: { openOnClick: false, autolink: true, defaultProtocol: 'https' },
-    }),
-    Italic,
-    PageContext.configure({ pageId }),
-    PageMention,
-    ...mentionExtensions,
-    // Après les suggestions (priorité plus basse) : Entrée choisit d'abord une mention proposée.
-    Extension.create({
-      name: 'footnoteSubmit',
-      priority: 50,
-      // Relayé au formulaire par un évènement du DOM : il est seul à savoir enregistrer.
-      addKeyboardShortcuts() {
-        const submit = () => {
-          this.editor.view.dom.dispatchEvent(new Event(SUBMIT, { bubbles: true }));
-          return true;
-        };
-        return { Enter: submit, Escape: submit };
-      },
-    }),
-  ];
-}
-
 function NoteForm({
   target,
   number,
@@ -134,11 +91,17 @@ function NoteForm({
   const { editor: main } = target;
   const editable = main.isEditable;
   const initial = readFootnote(main.state.doc.nodeAt(target.pos)?.attrs);
+  // Une note que cette fenêtre ne sait pas lire (marque ou élément inconnu de son schéma) est
+  // montrée telle quelle, sans être modifiable : ouverte vide, la fermeture l'aurait supprimée.
+  const [readable] = useState(() => noteReadable(initial, currentPageId(main)));
   const root = useRef<HTMLDivElement>(null);
   const note = useEditor({
     extensions: noteExtensions(currentPageId(main)),
-    content: { type: 'doc', content: [{ type: 'paragraph', content: initial as JSONContent[] }] },
-    editable,
+    content: {
+      type: 'doc',
+      content: [{ type: 'paragraph', content: readable ? (initial as JSONContent[]) : [] }],
+    },
+    editable: editable && readable,
     autofocus: 'end',
     editorProps: {
       attributes: {
@@ -153,6 +116,8 @@ function NoteForm({
   // (créés une seule fois) ; on l'écrit dans un effet, jamais pendant le rendu.
   useLayoutEffect(() => {
     const submit = () => {
+      // Illisible ici : rien n'est réécrit (`null` : la note reste comme elle était).
+      if (!readable) return onClose(null);
       const paragraph = note.getJSON().content?.[0];
       onClose((paragraph?.content ?? []) as InlineJSON[]);
     };
@@ -192,8 +157,29 @@ function NoteForm({
           </button>
         )}
       </div>
-      <EditorContent editor={note} />
-      {editable && (
+      {readable ? (
+        <EditorContent editor={note} />
+      ) : (
+        <>
+          <p
+            className="footnote-input footnote-readonly"
+            tabIndex={0}
+            autoFocus
+            // Comme dans la note modifiable : Entrée ou Échap referme (sans rien réécrire).
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter' && e.key !== 'Escape') return;
+              e.preventDefault();
+              submitRef.current();
+            }}
+          >
+            <FootnoteInline content={initial} />
+          </p>
+          <small className="muted" role="note">
+            {t('editor.footnote.unreadable')}
+          </small>
+        </>
+      )}
+      {editable && readable && (
         <small className="muted">
           {t('editor.footnote.hint', { keys: shortcutText('footnote', t) })}
         </small>

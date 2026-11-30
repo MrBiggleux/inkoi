@@ -478,7 +478,11 @@ impl Converter<'_> {
     fn inlines_with(&mut self, element: ElementRef<'_>, marks: &[Mark]) -> (Vec<Value>, Vec<Value>) {
         let mut inlines = Vec::new();
         let mut lifted = Vec::new();
-        let marks = [marks, &style_marks(element)].concat();
+        // Comme les balises : sans doublon, et l'exposant et l'indice jamais ensemble.
+        let mut marks = marks.to_vec();
+        for mark in style_marks(element) {
+            b::add_mark(&mut marks, mark);
+        }
         for child in element.children() {
             match child.value() {
                 Node::Text(text) => inlines.push(b::text(&collapse(text), &marks)),
@@ -511,6 +515,8 @@ impl Converter<'_> {
             "u" => marks.push(Mark::Underline),
             "s" | "del" | "strike" => marks.push(Mark::Strike),
             "code" => marks.push(Mark::Code),
+            "sup" => b::add_mark(&mut marks, Mark::Superscript),
+            "sub" => b::add_mark(&mut marks, Mark::Subscript),
             "a" => {
                 if let Some(href) = element.attr("href").filter(|h| !h.trim().is_empty()) {
                     marks.push(Mark::Link(href.to_owned()));
@@ -519,9 +525,7 @@ impl Converter<'_> {
             _ => {}
         }
         for mark in style_marks(element) {
-            if !marks.contains(&mark) {
-                marks.push(mark);
-            }
+            b::add_mark(&mut marks, mark);
         }
         for child in element.children() {
             match child.value() {
@@ -571,6 +575,12 @@ fn style_marks(element: ElementRef<'_>) -> Vec<Mark> {
         f.contains("consolas") || f.contains("courier") || f.contains("monospace")
     }) {
         marks.push(Mark::Code);
+    }
+    // Exposant et indice écrits en style (OneNote, pages web enregistrées).
+    match style_value(element, "vertical-align") {
+        Some("super") => b::add_mark(&mut marks, Mark::Superscript),
+        Some("sub") => b::add_mark(&mut marks, Mark::Subscript),
+        _ => {}
     }
     // Surligneur de OneNote (jaune par défaut) : le surlignage jaune de l'éditeur.
     if style_value(element, "background-color")

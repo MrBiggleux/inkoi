@@ -38,6 +38,13 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
 - 📄 **Documents** : titres, listes, tâches, citations, code, **couleur du texte et surlignage** (nuancier ou couleur libre),
   menu `/` classé par groupes, **blocs de calcul** avec aide et autocomplétion des fonctions, **calcul dans le texte**
   (`12 × 3 =` puis espace)
+- 🔤 **Barre de la sélection** façon Word : gras, italique, souligné, barré, **exposant**, **indice**, code,
+  surlignage, couleurs, **changement de casse** (Maj + F3 comme dans Word), lien, **effacer la mise en forme** (le
+  lien reste), sur deux rangées sur un écran étroit ;
+  **caractères spéciaux** (`/Caractère spécial`, onglet Insérer, palette) : typographie et espaces insécables,
+  lettres accentuées et serbes, monnaies, mathématiques, grec, flèches, symboles, fractions, recherche dans les trois
+  langues et récents. Exposant et indice suivent dans les exports (PDF, Word, Markdown, HTML), le livre et les imports
+  Word, OneNote et Markdown
 - 🧱 **Blocs** : blocs et titres **dépliants**, **encadrés** (emoji et teinte), **tableaux** (en-tête, ajout/suppression
   de lignes et colonnes, largeurs ajustables), **2 à 4 colonnes** redimensionnables
 - 🖼️ **Médias** : **images** importées, collées ou glissées (taille réglable, légende), **fichiers joints** avec lecteur

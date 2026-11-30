@@ -1,12 +1,9 @@
 import type { Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
 import {
-  Bold,
   ChevronDown,
   ChevronUp,
-  Code,
   Hash,
-  Italic,
   List,
   ListChecks,
   ListCollapse,
@@ -14,18 +11,17 @@ import {
   ListIndentIncrease,
   ListOrdered,
   Minus,
+  Omega,
   PanelRightOpen,
   Quote,
   Redo2,
   Replace,
   Search,
   SlidersHorizontal,
-  Strikethrough,
   TextAlignCenter,
   TextAlignEnd,
   TextAlignJustify,
   TextAlignStart,
-  Underline,
   Undo2,
   X,
   type LucideIcon,
@@ -51,7 +47,10 @@ import { shortcutText, type ShortcutName } from '@/lib/shortcuts';
 import { useLayout } from '@/store/layout';
 import { useThemeStore } from '@/store/theme';
 import { LinkButton } from './LinkTools';
+import { CLEAR_TOOL, MARK_TOOLS, readMarks } from './markTools';
 import { interpretMarkdown } from './markdown';
+import { openSpecialChars } from './specialChars';
+import { hasCharacterFormat } from './textMarks';
 import {
   closeSearch,
   replaceAll,
@@ -61,6 +60,7 @@ import {
   stepMatch,
   useFindUi,
 } from './pageSearch';
+import { TextCaseMenu } from './TextCaseMenu';
 import { TextColorMenu } from './TextColorMenu';
 import { useActiveEditor } from './activeEditor';
 import { declareFindBar } from './findUi';
@@ -87,11 +87,8 @@ function readFormat(editor: Editor) {
     style: (f.textStyle ?? '') as TextStyleId | '',
     font: (f.font ?? '') as FontStack | '',
     align: f.align,
-    bold: editor.isActive('bold'),
-    italic: editor.isActive('italic'),
-    underline: editor.isActive('underline'),
-    strike: editor.isActive('strike'),
-    code: editor.isActive('code'),
+    ...readMarks(editor),
+    formatted: hasCharacterFormat(editor),
     bulletList: editor.isActive('bulletList'),
     orderedList: editor.isActive('orderedList'),
     taskList: editor.isActive('taskList'),
@@ -202,40 +199,30 @@ function FormatTools({ editor }: { editor: Editor }) {
         ]}
       />
       <Sep />
-      <Tool
-        icon={Bold}
-        label={withKeys(t('editor.format.bold'), 'bold')}
-        on={f.bold}
-        run={() => chain().toggleBold().run()}
-      />
-      <Tool
-        icon={Italic}
-        label={withKeys(t('editor.format.italic'), 'italic')}
-        on={f.italic}
-        run={() => chain().toggleItalic().run()}
-      />
-      <Tool
-        icon={Underline}
-        label={t('editor.docBar.underline')}
-        on={f.underline}
-        run={() => chain().toggleUnderline().run()}
-      />
-      <Tool
-        icon={Strikethrough}
-        label={t('editor.format.strike')}
-        on={f.strike}
-        run={() => chain().toggleStrike().run()}
-      />
-      <Tool
-        icon={Code}
-        label={t('editor.format.code')}
-        on={f.code}
-        run={() => chain().toggleCode().run()}
-      />
+      {MARK_TOOLS.map((tool) => {
+        const label = t(tool.label);
+        return (
+          <Tool
+            key={tool.mark}
+            icon={tool.icon}
+            label={tool.shortcut ? withKeys(label, tool.shortcut) : label}
+            on={f[tool.mark]}
+            run={() => tool.toggle(chain()).run()}
+          />
+        );
+      })}
       <TextColorMenu editor={editor} />
+      <TextCaseMenu editor={editor} className="doc-bar-tool" />
       <span className="doc-bar-link">
         <LinkButton editor={editor} />
       </span>
+      <Tool
+        icon={CLEAR_TOOL.icon}
+        label={withKeys(t(CLEAR_TOOL.label), CLEAR_TOOL.shortcut)}
+        disabled={!f.formatted}
+        run={() => chain().clearFormatting().run()}
+      />
+      <Tool icon={Omega} label={t('specialChars.title')} run={() => openSpecialChars(editor)} />
       <Sep />
       <Tool
         icon={List}

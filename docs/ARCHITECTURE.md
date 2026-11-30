@@ -1537,6 +1537,16 @@ le contenu de la page : l'index, les relations, les tâches, la recherche et les
     l'un ou l'autre et dit que rien n'est perdu. Sans `onInvalidContent`, `y-tiptap` 3.3 effaçait du document
     partagé tout élément qu'il ne savait pas construire ; un appareil resté sur une version d'avant ce correctif
     le fait encore.
+  - **Exposant et indice** (PR 529, `textMarks.ts`) : le schéma les tolère ensemble, sans exclusion ; poser l'un
+    retire l'autre par les commandes. Deux appareils qui posent l'un ici et l'autre là laissent un texte qui porte
+    les deux : la réparation (`compatibleMarks`) n'y touche pas, la page reste modifiable, les deux boutons sont
+    enfoncés et un clic n'en laisse qu'un ; les exports et le livre écrivent l'exposant seul. Ce sont des marques
+    d'apparence (`CODE_EXCLUDES`, `markRules.ts`) : avec du code, le code l'emporte sur eux comme sur le gras.
+  - **Appareil resté sur une version d'avant** : ce sont deux marques nouvelles. Une version qui a la garde
+    ci-dessus mais pas ces marques ouvre une page qui en porte en lecture seule, le texte affiché sans exposant
+    ni indice, `Y.Doc` intact. Une version plus ancienne encore, sans `onInvalidContent`, effacerait du `Y.Doc`
+    le paragraphe entier, et l'effacement se synchroniserait : avant d'utiliser exposant ou indice sur un
+    appareil, mettre à jour tous les appareils qui partagent ce coffre.
 - **Écritures hors de l'éditeur** (agenda, modèles, IA, archive, corbeille) : `update_page` et `import_page` amènent
   l'état Yjs au nouveau contenu en ne remplaçant que les blocs changés (comparés sur le JSON d'avant, sans dériver tout
   le document) ; une modification faite ailleurs dans un autre bloc est gardée à la fusion.

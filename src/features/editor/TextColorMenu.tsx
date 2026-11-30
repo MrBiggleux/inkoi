@@ -2,10 +2,11 @@ import type { Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
 import { Baseline, ChevronDown } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ColorPicker } from '@/components/ColorPicker';
 import { HIGHLIGHT, TEXT_COLORS, translucent } from '@/features/theme/contentColors';
 import { useT } from '@/i18n';
+import { keepInView } from '@/lib/keepInside';
 import { textColorLabel } from './colorLabels';
 
 /** Couleur proposée au premier choix d'une teinte personnalisée : le bleu de la palette. */
@@ -43,6 +44,29 @@ export function TextColorMenu({ editor }: { editor: Editor }) {
     };
   }, [editor]);
 
+  // Échap ferme le menu où que soit le focus (sous macOS, Tab saute les boutons et peut l'avoir
+  // emmené hors du menu), et rend le focus au texte, sélection gardée. Comme `Popover`.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      setOpen(false);
+      setCustom(null);
+      editor.commands.focus();
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  }, [open, editor]);
+
+  // Près d'un bord (barre de la sélection sur deux rangées, écran étroit), le menu reste dans la
+  // fenêtre : décalé en largeur, ouvert au-dessus s'il n'a pas la place dessous.
+  const popover = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (open) keepInView(popover.current);
+  }, [open, custom]);
+
   // Pas de focus() ici : il volerait le focus au sélecteur pendant qu'on fait glisser une teinte.
   const apply = (target: Target, color: string | null) => {
     const chain = editor.chain();
@@ -79,19 +103,22 @@ export function TextColorMenu({ editor }: { editor: Editor }) {
   return (
     <div className="tc-menu">
       <button
+        type="button"
         className="tc-trigger"
         title={t('editor.colors.menu')}
+        aria-label={t('editor.colors.menu')}
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
       >
         <span className="tc-letter" style={{ background: current.highlight ?? undefined }}>
-          <Baseline size={15} style={{ color: current.text ?? undefined }} />
+          <Baseline size={15} aria-hidden style={{ color: current.text ?? undefined }} />
         </span>
-        <ChevronDown size={11} />
+        <ChevronDown size={11} aria-hidden />
       </button>
       <AnimatePresence>
         {open && (
           <motion.div
+            ref={popover}
             className="tc-popover"
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}

@@ -22,6 +22,7 @@ import {
   children,
   docBlocks,
   hasMark,
+  scriptOf,
   headingLevel,
   highlightColor,
   isChecked,
@@ -103,6 +104,8 @@ function textToPdf(node: PMNode, extra: ContentText | object = {}): ContentText 
     text,
     ...(hasMark(node, 'bold') && { bold: true }),
     ...(hasMark(node, 'italic') && { italics: true }),
+    ...(scriptOf(node) === 'superscript' && { sup: true }),
+    ...(scriptOf(node) === 'subscript' && { sub: true }),
     ...(code && { font: monoFont(text), fontSize: 9.5, background: CODE_FILL }),
     ...(hasMark(node, 'highlight') && {
       background: solidHex(highlightColor(node)) ?? HIGHLIGHT_FILL,

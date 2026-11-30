@@ -25,6 +25,10 @@ ou elle a une raison écrite à côté d'elle_.
 | Espacement        | `2` · `4` · `6` · `8` · `10` · `12` · `16` · `20` · `24` · `32` · `40` · `48` px                                                              | `5`, `7`, `9`, `14`, `18` px                    |
 | Gouttière de page | multiples de `var(--space)` (réglage « Densité ») : `calc(var(--space) * 4)` sur les côtés                                                    | `28px clamp(16px, 4vw, 56px)` propre à un écran |
 
+Ordre d'empilement (`z-index`), sans variable mais à garder : dans la page, la poignée de bloc à `3`, la barre de
+la sélection et les panneaux flottants de l'éditeur (relecture) à `5` ; le volet à `34` et `35`, les fenêtres à `60`,
+les menus et popovers à `80`, les messages à `90`. Un nouvel élément prend le rang de ses voisins, pas un nombre à lui.
+
 Repères de taille : `0.6875` compteurs et sur-titres · `0.75` texte secondaire · `0.8125` texte de l'interface (celui
 de `body`) · `0.875` titre d'une carte ou d'un widget · `1` titre d'une section · `2.25` titre d'un écran. Le contenu
 des pages (éditeur, lecteur) a sa propre échelle, en `em` et `var(--font-size-base)`.

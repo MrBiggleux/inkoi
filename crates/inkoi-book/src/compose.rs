@@ -335,6 +335,41 @@ mod tests {
     }
 
     #[test]
+    fn superscript_and_subscript_are_composed() {
+        std::env::set_var("INKOI_BOOK_NO_SYSTEM_FONTS", "1");
+        let script = |sup: bool| {
+            let mut inline = Inline::text("2");
+            if let Inline::Text { sup: s, sub, .. } = &mut inline {
+                *s = sup;
+                *sub = !sup;
+            }
+            inline
+        };
+        let paragraph = |inlines: Vec<Inline>| Block::Paragraph {
+            inlines,
+            align: None,
+            indent: 0,
+        };
+        let svg = |blocks: Vec<Block>| {
+            let book = sample(vec![part(BookRole::Chapter, "Formules", blocks)]);
+            compose(&book, Assets::default(), Output::Preview(1), "x")
+                .unwrap()
+                .previews[0]
+                .clone()
+        };
+        let plain = svg(vec![paragraph(vec![Inline::text("m2 H2O")])]);
+        let marked = svg(vec![paragraph(vec![
+            Inline::text("m"),
+            script(true),
+            Inline::text(" H"),
+            script(false),
+            Inline::text("O"),
+        ])]);
+        // Même texte, autre dessin : les deux chiffres passent par `super` et `sub` du gabarit.
+        assert_ne!(plain, marked);
+    }
+
+    #[test]
     fn the_index_page_finds_the_page_of_each_marked_term() {
         std::env::set_var("INKOI_BOOK_NO_SYSTEM_FONTS", "1");
         let marked = |entry: &str, sub: Option<&str>| Block::Paragraph {

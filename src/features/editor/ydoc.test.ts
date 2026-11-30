@@ -254,6 +254,26 @@ const INPUTS: Case[] = [
       ],
     },
   },
+  {
+    // Exposant et indice (barre de la sélection), mêlés à d'autres marques et à un lien.
+    name: 'exposant et indice',
+    input: {
+      type: 'doc',
+      content: [
+        p(
+          text('E = mc'),
+          text('2', [{ type: 'superscript' }]),
+          text(', H'),
+          text('2', [{ type: 'bold' }, { type: 'subscript' }]),
+          text('O et '),
+          text('note', [
+            { type: 'link', attrs: { href: 'https://exemple.fr' } },
+            { type: 'superscript' },
+          ]),
+        ),
+      ],
+    },
+  },
 ];
 
 const schema = getSchema(documentExtensions('page', true));

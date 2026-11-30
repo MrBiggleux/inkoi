@@ -16,6 +16,12 @@ describe('définition pdfmake', () => {
     expect(def.pageSize).toBe('A4');
   });
 
+  it('exposant et indice : positions de pdfmake', () => {
+    const json = JSON.stringify(docToPdfDefinition('Doc', SAMPLE_DOC).content);
+    expect(json).toContain('{"text":"2","sup":true}');
+    expect(json).toContain('{"text":"2","sub":true}');
+  });
+
   it('retire les emoji absents de la police', () => {
     expect(pdfText('🚀 Fusée ✅ ok')).toBe(' Fusée  ok');
   });

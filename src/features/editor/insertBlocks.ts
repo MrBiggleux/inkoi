@@ -39,10 +39,10 @@ export function insertById(editor: Editor, key: string, at?: number) {
   // Élément en ligne (note de bas de page) : au curseur, sauf s'il est déposé entre deux blocs.
   if (item.inline && at === undefined) {
     const { from, to } = editor.state.selection;
-    return item.run(editor, { from, to });
+    return item.run(editor, { from, to }, 'panel');
   }
   const pos = prepareSlot(editor, at);
-  item.run(editor, { from: pos, to: pos });
+  item.run(editor, { from: pos, to: pos }, 'panel');
 }
 
 /** Tableau de la taille choisie dans la grille, dans une ligne vide. */

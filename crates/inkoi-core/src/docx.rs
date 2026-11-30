@@ -242,6 +242,8 @@ struct Marks {
     italic: bool,
     underline: bool,
     strike: bool,
+    /// Position de Word (`w:vertAlign`) : exposant ou indice, l'un ou l'autre (ils s'excluent).
+    script: Option<&'static str>,
     link: Option<String>,
 }
 
@@ -259,6 +261,9 @@ impl Marks {
         }
         if self.strike {
             marks.push(json!({ "type": "strike" }));
+        }
+        if let Some(script) = self.script {
+            marks.push(json!({ "type": script }));
         }
         if let Some(href) = &self.link {
             marks.push(json!({ "type": "link", "attrs": { "href": href } }));
@@ -386,6 +391,11 @@ impl Context {
             strike: toggle(rpr.and_then(|r| w(r, "strike")))
                 .or(toggle(rpr.and_then(|r| w(r, "dstrike"))))
                 .unwrap_or(false),
+            script: match rpr.and_then(|r| w(r, "vertAlign")).and_then(wval) {
+                Some("superscript") => Some("superscript"),
+                Some("subscript") => Some("subscript"),
+                _ => None,
+            },
             link: link.map(str::to_owned),
         };
         let size = rpr
@@ -866,6 +876,42 @@ pub(crate) mod tests {
         assert_eq!(doc.blocks[2].node["content"].as_array().unwrap().len(), 2);
         assert_eq!(doc.blocks[3].node["type"], "table");
         assert_eq!(doc.body_size, 12.0);
+    }
+
+    #[test]
+    fn a_footnote_keeps_its_superscript() {
+        // « 10³ » dans une note de Word : la note garde l'exposant (sa petite fenêtre le lit).
+        let notes = format!(
+            r#"<w:footnotes xmlns:w="{W}"><w:footnote w:id="1"><w:p><w:r><w:footnoteRef/></w:r><w:r><w:t xml:space="preserve"> Soit 10</w:t></w:r><w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:t>3</w:t></w:r></w:p></w:footnote></w:footnotes>"#
+        );
+        let body = r#"<w:p><w:r><w:t>Mille</w:t></w:r><w:r><w:footnoteReference w:id="1"/></w:r></w:p>"#;
+        let doc = read(std::io::Cursor::new(docx(body, &[("word/footnotes.xml", &notes)]))).unwrap();
+        let note = &doc.blocks[0].node["content"][1];
+        assert_eq!(note["type"], "footnote");
+        let content = &note["attrs"]["content"];
+        assert_eq!(content[0]["text"], "Soit 10");
+        assert_eq!(content[1]["text"], "3");
+        assert_eq!(content[1]["marks"], json!([{ "type": "superscript" }]));
+    }
+
+    #[test]
+    fn superscript_and_subscript_are_read_from_vert_align() {
+        let run = |text: &str, align: &str| {
+            format!(r#"<w:r><w:rPr><w:vertAlign w:val="{align}"/></w:rPr><w:t>{text}</w:t></w:r>"#)
+        };
+        let body = format!(
+            "<w:p><w:r><w:t>m</w:t></w:r>{}<w:r><w:t xml:space=\"preserve\">, H</w:t></w:r>{}{}</w:p>",
+            run("2", "superscript"),
+            run("2", "subscript"),
+            run("O", "baseline"),
+        );
+        let doc = read(std::io::Cursor::new(docx(&body, &[]))).unwrap();
+        let content = &doc.blocks[0].node["content"];
+        assert_eq!(content[1]["marks"], json!([{ "type": "superscript" }]));
+        assert_eq!(content[3]["marks"], json!([{ "type": "subscript" }]));
+        assert_eq!(content[4]["text"], "O");
+        assert!(content[4].get("marks").is_none());
+        assert_eq!(doc.blocks[0].text, "m2, H2O");
     }
 
     #[test]

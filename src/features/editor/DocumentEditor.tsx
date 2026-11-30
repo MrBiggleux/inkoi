@@ -5,9 +5,8 @@ import { Spellcheck } from './spellcheck';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
-import { Bold, Highlighter, Italic as ItalicIcon, Tags } from 'lucide-react';
+import { Tags } from 'lucide-react';
 import type { Node as PMNode } from '@tiptap/pm/model';
-import { NodeSelection } from '@tiptap/pm/state';
 import * as Y from 'yjs';
 import { AiSelectionMenu } from '@/features/ai/AiSelectionMenu';
 import { PageAiPanel } from '@/features/ai/PageAiPanel';
@@ -24,6 +23,18 @@ import { toast } from '@/store/toasts';
 import { useWorkspace } from '@/store/workspace';
 import { bookOf } from '@/lib/book';
 import { shortcutText } from '@/lib/shortcuts';
+import { CLEAR_TOOL, MARK_TOOLS, readMarks, type MarkState } from './markTools';
+import {
+  keepEditorFocus,
+  leaveBar,
+  moveInToolbar,
+  nativeOf,
+  pasteIntoEditor,
+  SELECTION_BAR,
+  shouldShowBar,
+} from './selectionBar';
+import { SpecialCharsDialog } from './SpecialCharsDialog';
+import { hasCharacterFormat } from './textMarks';
 import { IndexTermDialog } from './IndexTermDialog';
 import { DocumentToolbar } from './DocumentToolbar';
 import { openIndexTerm } from './indexTerms';
@@ -41,6 +52,7 @@ import { DocumentDecorations } from '@/features/decor/DocumentDecorations';
 import { HeavyPageNotice } from '@/features/lighten/HeavyPageNotice';
 import { Backlinks } from './pageLinks';
 import { EditorLinkHover, LinkButton } from './LinkTools';
+import { TextCaseMenu } from './TextCaseMenu';
 import { TextColorMenu } from './TextColorMenu';
 import { TaskDetailsHost } from './richTask';
 import { useSearchTarget, type BlockTarget } from '@/store/searchTarget';
@@ -48,43 +60,7 @@ import { flashBlock } from './searchFlash';
 import './editor.css';
 import './rich.css';
 
-/**
- * Barre flottante allégée : les gestes rapides sur la sélection. Tout le reste (barré, code,
- * Markdown, listes, alignement…) est dans la barre d'outils du document.
- */
-const MARKS = [
-  { mark: 'bold', icon: Bold },
-  { mark: 'italic', icon: ItalicIcon },
-  { mark: 'highlight', icon: Highlighter },
-] as const;
-
 /** Origine des mises à jour lues au chargement : elles sont déjà enregistrées. */
-/** Champ de saisie de la barre (adresse d'un lien, consigne de l'IA) : il garde son focus. */
-const isField = (target: EventTarget | null) =>
-  target instanceof HTMLElement && target.closest('input, textarea, [contenteditable="true"]');
-
-/**
- * Barre de mise en forme : un clic sur un bouton ne prend pas le focus à l'éditeur. Sinon la
- * barre reste affichée, focus sur le bouton, et ⌘/Ctrl + V ne remplace plus la sélection.
- */
-function keepEditorFocus(event: { target: EventTarget | null; preventDefault(): void }) {
-  if (!isField(event.target)) event.preventDefault();
-}
-
-/** Collage arrivé sur la barre malgré tout : remis à l'éditeur, à la place de la sélection. */
-function pasteIntoEditor(
-  editor: Editor,
-  event: { target: EventTarget | null; clipboardData: DataTransfer | null; preventDefault(): void },
-) {
-  if (isField(event.target) || !event.clipboardData) return;
-  event.preventDefault();
-  const html = event.clipboardData.getData('text/html');
-  const text = event.clipboardData.getData('text/plain');
-  editor.commands.focus();
-  if (html) editor.view.pasteHTML(html);
-  else if (text) editor.view.pasteText(text);
-}
-
 const LOADED = Symbol('loaded');
 
 interface LoadedDoc {
@@ -341,52 +317,72 @@ function CollaborativeEditor({ page, doc }: { page: Page; doc: LoadedDoc }) {
   // Ne re-rend la barre que lorsque l'état des marques change.
   const active = useEditorState({
     editor,
-    selector: ({ editor }) =>
-      Object.fromEntries(MARKS.map(({ mark }) => [mark, editor.isActive(mark)])),
+    selector: ({ editor }) => ({ ...readMarks(editor), formatted: hasCharacterFormat(editor) }),
+    equalityFn: sameMarks,
   });
 
   return (
     <>
       <BubbleMenu
         editor={editor}
-        className="bubble-menu"
+        className="bubble-menu selection-bar"
+        role="toolbar"
+        aria-label={t('editor.format.selection')}
+        // Près d'un bord, la barre reste dans la fenêtre (8 px de marge, comme les popovers).
+        options={{ shift: { padding: 8 }, flip: { padding: 8 } }}
+        onKeyDown={(event) => moveInToolbar(editor, event)}
+        // Tab depuis le texte arrive sur la barre (TipTap lui donne `tabindex="0"`) : le focus
+        // passe à son premier bouton. Pas en revenant d'un bouton (Maj + Tab), qui en sortirait.
+        onFocus={(event) => {
+          const native = nativeOf<FocusEvent>(event);
+          const bar = event.currentTarget;
+          if (native.target !== bar || bar.contains(native.relatedTarget as Node | null)) return;
+          bar.querySelector<HTMLButtonElement>('.bubble-group > button:not(:disabled)')?.focus();
+        }}
+        pluginKey={SELECTION_BAR}
+        // Sortie de la barre par Tab ou par un clic ailleurs : elle se cache (Tiptap ne le fait
+        // qu'à la sortie de l'éditeur, et le focus était déjà dans la barre).
+        onBlur={(event) => leaveBar(editor, event)}
         onMouseDown={keepEditorFocus}
         onPaste={(event) => pasteIntoEditor(editor, event)}
-        shouldShow={({ editor, state, from, to }) => {
-          const { selection } = state;
-          // Le menu se met à jour avec un délai : la page a pu changer entre-temps, et lire
-          // `editor.view` d'un éditeur démonté lève une erreur.
-          if (editor.isDestroyed) return false;
-          if (!editor.isEditable || selection.empty || selection instanceof NodeSelection)
-            return false;
-          // Saisie dans un bloc spécial (calcul, recherche Jira, légende…) : pas de mise en forme.
-          const active = document.activeElement;
-          if (active && active !== editor.view.dom && editor.view.dom.contains(active))
-            return false;
-          return editor.view.hasFocus() && state.doc.textBetween(from, to).trim().length > 0;
-        }}
+        shouldShow={shouldShowBar}
       >
-        {MARKS.map(({ mark, icon: Icon }) => (
+        <div className="bubble-group" role="group" aria-label={t('editor.format.characters')}>
+          {MARK_TOOLS.filter((tool) => tool.mark !== 'highlight').map((tool) => (
+            <MarkButton key={tool.mark} editor={editor} tool={tool} on={active[tool.mark]} />
+          ))}
+        </div>
+        <div className="bubble-group" role="group" aria-label={t('editor.format.tools')}>
+          <MarkButton editor={editor} tool={HIGHLIGHT_TOOL} on={active.highlight} />
+          <TextColorMenu editor={editor} />
+          <TextCaseMenu editor={editor} className="icon-btn" />
+          <LinkButton editor={editor} className="icon-btn" />
           <button
-            key={mark}
-            title={t(`editor.format.${mark}`)}
-            className={active[mark] ? 'is-active' : ''}
-            onClick={() => editor.chain().focus().toggleMark(mark).run()}
+            type="button"
+            className="icon-btn"
+            title={t('common.withShortcut', {
+              label: t(CLEAR_TOOL.label),
+              keys: shortcutText(CLEAR_TOOL.shortcut, t),
+            })}
+            aria-label={t(CLEAR_TOOL.label)}
+            disabled={!active.formatted}
+            onClick={() => editor.chain().focus().clearFormatting().run()}
           >
-            <Icon size={15} />
+            <CLEAR_TOOL.icon size={15} aria-hidden />
           </button>
-        ))}
-        <TextColorMenu editor={editor} />
-        <LinkButton editor={editor} />
-        {inBook && (
-          <button
-            title={t('editor.indexTerm.addTitle', { keys: shortcutText('indexTerm', t) })}
-            onClick={() => openIndexTerm(editor)}
-          >
-            <Tags size={15} />
-          </button>
-        )}
-        <AiSelectionMenu editor={editor} pageId={page.id} />
+          {inBook && (
+            <button
+              type="button"
+              className="icon-btn"
+              title={t('editor.indexTerm.addTitle', { keys: shortcutText('indexTerm', t) })}
+              aria-label={t('editor.indexTerm.addTitle', { keys: shortcutText('indexTerm', t) })}
+              onClick={() => openIndexTerm(editor)}
+            >
+              <Tags size={15} aria-hidden />
+            </button>
+          )}
+          <AiSelectionMenu editor={editor} pageId={page.id} />
+        </div>
       </BubbleMenu>
       <TableMenu editor={editor} />
       <TableGridHost editor={editor} />
@@ -414,6 +410,7 @@ function CollaborativeEditor({ page, doc }: { page: Page; doc: LoadedDoc }) {
       <DocumentToolbar editor={editor} />
       <FootnoteEditorHost editor={editor} />
       <IndexTermDialog />
+      <SpecialCharsDialog editor={editor} />
       <TaskDetailsHost editor={editor} />
       <ReviewPanel editor={editor} pageId={page.id} />
       <PageAiPanel editor={editor} pageId={page.id} />
@@ -435,6 +432,42 @@ function CollaborativeEditor({ page, doc }: { page: Page; doc: LoadedDoc }) {
       <EditorLinkHover editor={editor} />
       <Backlinks pageId={page.id} />
     </>
+  );
+}
+
+const HIGHLIGHT_TOOL = MARK_TOOLS.find((tool) => tool.mark === 'highlight')!;
+
+type BarState = MarkState & { formatted: boolean };
+const sameMarks = (a: BarState | null, b: BarState | null) =>
+  !!a && !!b && (Object.keys(a) as (keyof BarState)[]).every((k) => a[k] === b[k]);
+
+/** Bouton d'une marque : infobulle avec son raccourci, état annoncé (`aria-pressed`). */
+function MarkButton({
+  editor,
+  tool,
+  on,
+}: {
+  editor: Editor;
+  tool: (typeof MARK_TOOLS)[number];
+  on: boolean;
+}) {
+  const t = useT();
+  const label = t(tool.label);
+  return (
+    <button
+      type="button"
+      className={`icon-btn${on ? ' active' : ''}`}
+      title={
+        tool.shortcut
+          ? t('common.withShortcut', { label, keys: shortcutText(tool.shortcut, t) })
+          : label
+      }
+      aria-label={label}
+      aria-pressed={on}
+      onClick={() => tool.toggle(editor.chain().focus()).run()}
+    >
+      <tool.icon size={15} aria-hidden />
+    </button>
   );
 }
 

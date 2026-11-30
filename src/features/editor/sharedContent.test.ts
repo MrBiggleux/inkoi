@@ -172,6 +172,9 @@ const GESTURES: Record<string, (editor: Editor) => boolean> = {
   textStyle: (e) => e.commands.setColor('#c62828'),
   link: (e) => e.commands.setLink({ href: 'https://inkoi.app' }),
   indexTerm: (e) => e.commands.setMark('indexTerm', { entry: 'phare', sub: 'feux' }),
+  // Exposant et indice (PR 529) : le code l'emporte sur eux comme sur le gras.
+  superscript: (e) => e.commands.toggleSuperscript(),
+  subscript: (e) => e.commands.toggleSubscript(),
 };
 const APPEARANCE = CODE_EXCLUDES.filter((name) => name !== 'code');
 

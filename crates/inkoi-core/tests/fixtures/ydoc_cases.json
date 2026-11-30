@@ -1643,6 +1643,143 @@
       "name": "mention et bloc vers une ligne",
       "rustSeed": "ARKauorxt5LpAgAHAQdkZWZhdWx0AwlwYXJhZ3JhcGgHAJq6ivG3kukCAAYEAJq6ivG3kukCAQVWb2lyIIeauorxt5LpAgEDC3BhZ2VNZW50aW9uKACauorxt5LpAgcGcGFnZUlkAXcGYmFzZS0xKACauorxt5LpAgcFcm93SWQBdwdsaWduZS0xKACauorxt5LpAgcFdGl0bGUBdwRTaWRvh5q6ivG3kukCBwYEAJq6ivG3kukCCwYgZGFucyCHmrqK8beS6QILAwtwYWdlTWVudGlvbigAmrqK8beS6QISBnBhZ2VJZAF3BmJhc2UtMSgAmrqK8beS6QISBXRpdGxlAXcITGVjdHVyZXOHmrqK8beS6QIAAwhwYWdlTGluaygAmrqK8beS6QIVB2NvbHVtbnMBfQEoAJq6ivG3kukCFQdkaXNwbGF5AXcEbGluaygAmrqK8beS6QIVBnBhZ2VJZAF3BmJhc2UtMSgAmrqK8beS6QIVBXJvd0lkAXcHbGlnbmUtMigAmrqK8beS6QIVBXRpdGxlAXcGQ2jDqXJpAA==",
       "yjs": "ARLEpsm7BQAHAQdkZWZhdWx0AwlwYXJhZ3JhcGgHAMSmybsFAAYEAMSmybsFAQVWb2lyIIfEpsm7BQEDC3BhZ2VNZW50aW9uKADEpsm7BQcGcGFnZUlkAXcGYmFzZS0xKADEpsm7BQcFcm93SWQBdwdsaWduZS0xKADEpsm7BQcFdGl0bGUBdwRTaWRvh8SmybsFBwYEAMSmybsFCwYgZGFucyCHxKbJuwULAwtwYWdlTWVudGlvbigAxKbJuwUSBnBhZ2VJZAF3BmJhc2UtMSgAxKbJuwUSBXRpdGxlAXcITGVjdHVyZXOHxKbJuwUAAwhwYWdlTGluaygAxKbJuwUVBnBhZ2VJZAF3BmJhc2UtMSgAxKbJuwUVBXJvd0lkAXcHbGlnbmUtMigAxKbJuwUVBXRpdGxlAXcGQ2jDqXJpKADEpsm7BRUHZGlzcGxheQF3BGxpbmsoAMSmybsFFQdjb2x1bW5zAX0BAA=="
+    },
+    {
+      "content": {
+        "attrs": {
+          "decorations": null
+        },
+        "content": [
+          {
+            "attrs": {
+              "align": null,
+              "background": null,
+              "blockId": null,
+              "decoration": null,
+              "font": null,
+              "indent": null,
+              "variant": null
+            },
+            "content": [
+              {
+                "text": "E = mc",
+                "type": "text"
+              },
+              {
+                "marks": [
+                  {
+                    "type": "superscript"
+                  }
+                ],
+                "text": "2",
+                "type": "text"
+              },
+              {
+                "text": ", H",
+                "type": "text"
+              },
+              {
+                "marks": [
+                  {
+                    "type": "subscript"
+                  },
+                  {
+                    "type": "bold"
+                  }
+                ],
+                "text": "2",
+                "type": "text"
+              },
+              {
+                "text": "O et ",
+                "type": "text"
+              },
+              {
+                "marks": [
+                  {
+                    "type": "superscript"
+                  },
+                  {
+                    "attrs": {
+                      "class": null,
+                      "href": "https://exemple.fr",
+                      "rel": "noopener noreferrer",
+                      "target": null,
+                      "title": null
+                    },
+                    "type": "link"
+                  }
+                ],
+                "text": "note",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          }
+        ],
+        "type": "doc"
+      },
+      "input": {
+        "content": [
+          {
+            "content": [
+              {
+                "text": "E = mc",
+                "type": "text"
+              },
+              {
+                "marks": [
+                  {
+                    "type": "superscript"
+                  }
+                ],
+                "text": "2",
+                "type": "text"
+              },
+              {
+                "text": ", H",
+                "type": "text"
+              },
+              {
+                "marks": [
+                  {
+                    "type": "bold"
+                  },
+                  {
+                    "type": "subscript"
+                  }
+                ],
+                "text": "2",
+                "type": "text"
+              },
+              {
+                "text": "O et ",
+                "type": "text"
+              },
+              {
+                "marks": [
+                  {
+                    "attrs": {
+                      "href": "https://exemple.fr"
+                    },
+                    "type": "link"
+                  },
+                  {
+                    "type": "superscript"
+                  }
+                ],
+                "text": "note",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          }
+        ],
+        "type": "doc"
+      },
+      "name": "exposant et indice",
+      "rustSeed": "ARLV5OuE1qDAAgAHAQdkZWZhdWx0AwlwYXJhZ3JhcGgHANXk64TWoMACAAYGANXk64TWoMACAQRsaW5rYXsidGFyZ2V0IjpudWxsLCJyZWwiOiJub29wZW5lciBub3JlZmVycmVyIiwidGl0bGUiOm51bGwsImNsYXNzIjpudWxsLCJocmVmIjoiaHR0cHM6Ly9leGVtcGxlLmZyIn2E1eTrhNagwAICBG5vdGWG1eTrhNagwAIGBGxpbmsEbnVsbEbV5OuE1qDAAgILc3VwZXJzY3JpcHQCe32G1eTrhNagwAIHC3N1cGVyc2NyaXB0BG51bGxE1eTrhNagwAIIBU8gZXQgRtXk64TWoMACCgRib2xkAnt9xNXk64TWoMACD9Xk64TWoMACCgEyxtXk64TWoMACENXk64TWoMACCgRib2xkBG51bGxG1eTrhNagwAIPCXN1YnNjcmlwdAJ7fcbV5OuE1qDAAhHV5OuE1qDAAgoJc3Vic2NyaXB0BG51bGxE1eTrhNagwAISAywgSEbV5OuE1qDAAhQLc3VwZXJzY3JpcHQCe33E1eTrhNagwAIX1eTrhNagwAIUATLG1eTrhNagwAIY1eTrhNagwAIUC3N1cGVyc2NyaXB0BG51bGxE1eTrhNagwAIXBkUgPSBtYwA=",
+      "yjs": "ARKF7ND1BQAHAQdkZWZhdWx0AwlwYXJhZ3JhcGgHAIXs0PUFAAYEAIXs0PUFAQZFID0gbWOGhezQ9QUHC3N1cGVyc2NyaXB0Ant9hIXs0PUFCAEyhoXs0PUFCQtzdXBlcnNjcmlwdARudWxshIXs0PUFCgMsIEiGhezQ9QUNCXN1YnNjcmlwdAJ7fYaF7ND1BQ4EYm9sZAJ7fYSF7ND1BQ8BMoaF7ND1BRAJc3Vic2NyaXB0BG51bGyGhezQ9QURBGJvbGQEbnVsbISF7ND1BRIFTyBldCCGhezQ9QUXC3N1cGVyc2NyaXB0Ant9hoXs0PUFGARsaW5rYXsiaHJlZiI6Imh0dHBzOi8vZXhlbXBsZS5mciIsInRhcmdldCI6bnVsbCwicmVsIjoibm9vcGVuZXIgbm9yZWZlcnJlciIsImNsYXNzIjpudWxsLCJ0aXRsZSI6bnVsbH2EhezQ9QUZBG5vdGWGhezQ9QUdC3N1cGVyc2NyaXB0BG51bGyGhezQ9QUeBGxpbmsEbnVsbAA="
     }
   ]
 }

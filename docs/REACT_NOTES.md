@@ -165,6 +165,26 @@ Second piège : ProseMirror écoute la souris et le clavier sur tout le document
 tapée remplace le bloc. Tiptap le fait par défaut ; un `stopEvent` écrit à la main (ici pour les fichiers déposés)
 doit le refaire.
 
+### Les évènements de `BubbleMenu` ne sont pas ceux de React (`editor/DocumentEditor.tsx`)
+
+La barre de la sélection est un `BubbleMenu` de Tiptap 3. Ses props `onKeyDown`, `onPaste`, `onFocus`… ressemblent à
+celles d'un élément React, mais Tiptap les pose lui-même sur l'élément (`addEventListener`) et leur passe un objet
+fabriqué par `Object.create(évènementNatif)`. Lire `event.key` ou `event.clipboardData` dessus lève « Illegal
+invocation » : l'accesseur natif est appelé sur un autre objet que l'évènement. Seuls `target`, `currentTarget`,
+`preventDefault`, `stopPropagation` et `nativeEvent` y sont recopiés ; le reste se lit sur `event.nativeEvent`
+(aide `nativeOf`). Le collage remis à l'éditeur (`pasteIntoEditor`, issue 285) était cassé ainsi sans que rien ne
+le signale, l'erreur partant dans la console.
+
+Second effet : ces écouteurs sont sur l'élément, donc **avant** ceux de React, qui écoute à la racine. Un
+`stopPropagation` posé dans la barre empêche les composants qu'elle contient (menu de couleurs) de voir la touche.
+Le gestionnaire de la barre laisse donc passer Échap quand un de ses menus est ouvert. Côté Angular, c'est la
+différence entre un `@HostListener` et un `addEventListener` posé à la main dans `ngAfterViewInit`.
+
+Troisième effet : `onFocus` et `onBlur` y deviennent `focusin` et `focusout` (ils remontent des boutons), et Tiptap
+ne cache la barre qu'à la sortie de l'éditeur. Une sortie de la barre elle-même (Tab depuis son dernier bouton) se
+traite à part (`leaveBar`), en cachant la barre à l'image suivante : la retirer du document pendant `focusout`
+fait lever « The node to be removed is no longer a child of this node » à Chromium.
+
 ## Notions qui arriveront avec la refonte (phase 1 et suivantes)
 
 - **`useSyncExternalStore`** : la bonne façon de s'abonner à une source extérieure à React

@@ -89,10 +89,10 @@
   },
   "features/editor/editor.css": {
     "fontWeight": 4,
-    "radius": 12,
-    "fontSize": 6,
-    "motion": 9,
-    "border": 8
+    "radius": 11,
+    "fontSize": 5,
+    "motion": 8,
+    "border": 4
   },
   "features/editor/media.css": {
     "motion": 1,

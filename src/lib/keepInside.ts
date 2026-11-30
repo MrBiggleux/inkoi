@@ -43,3 +43,20 @@ export function keepInside(el: HTMLElement | null) {
   const shift = horizontalShift(rect, clipBounds(el));
   if (shift) el.style.translate = `${Math.round(shift)}px 0`;
 }
+
+/**
+ * Menu ouvert sous son bouton (`top: calc(100% + …)`) : gardé dans la largeur (`keepInside`), et
+ * ouvert au-dessus (`data-above`, règle dans la feuille du menu) quand il dépasserait le bas de la
+ * fenêtre alors qu'il y a plus de place au-dessus du bouton (barre de la sélection près du bas).
+ */
+export function keepInView(el: HTMLElement | null, margin = 8) {
+  if (!el) return;
+  keepInside(el);
+  delete el.dataset.above;
+  // Ce par rapport à quoi le menu est placé : son bouton, ou la barre qui le porte.
+  const anchor = (el.offsetParent ?? el.parentElement)?.getBoundingClientRect();
+  if (!anchor) return;
+  const rect = el.getBoundingClientRect();
+  const room = window.innerHeight - margin;
+  if (rect.bottom > room && anchor.top > room - anchor.bottom) el.dataset.above = '';
+}

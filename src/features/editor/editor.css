@@ -770,14 +770,60 @@
 /* --- Barre de mise en forme et menu « / » ----------------------------------------------- */
 
 .bubble-menu {
+  /* Ordre d'empilement (docs/UI.md §1) : au-dessus de la poignée de bloc (3), au niveau des
+     panneaux flottants de l'éditeur (5), sous le volet (34), les fenêtres (60) et les menus (80).
+     Ses menus (couleurs, casse, IA) sont dedans : au-dessus de la poignée eux aussi. */
+  z-index: 5;
   display: flex;
   align-items: center;
   gap: 1px;
   padding: 3px;
-  border: 1px solid var(--border-strong);
+  border: var(--border-width) solid var(--border-strong);
   border-radius: var(--radius);
   background: var(--bg-elev);
   box-shadow: var(--shadow);
+}
+/*
+ * Barre de la sélection : les caractères (gras… code), puis couleurs, lien et outils. Une rangée
+ * quand elle tient ; deux sur un écran étroit ou au doigt, comme la mini-barre de Word. Ses
+ * boutons sont des `.icon-btn` à la hauteur d'une barre dense, 44 px au doigt.
+ */
+.selection-bar {
+  --control-h: var(--control-h-sm);
+  gap: 8px;
+  max-width: calc(100vw - 16px);
+}
+.bubble-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+@media (max-width: 479px), (pointer: coarse) and (max-width: 679px) {
+  .selection-bar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+}
+@media (pointer: coarse) {
+  .selection-bar {
+    --control-h: 44px;
+  }
+  .selection-bar :is(.tc-trigger, .ai-trigger) {
+    height: 44px;
+  }
+}
+/* Menus de couleurs, de casse et de l'IA : ancrés à la barre entière, pas à leur bouton, pour
+   s'ouvrir dessous ou au-dessus d'elle sans couvrir sa première rangée (deux rangées). */
+.selection-bar :is(.tc-menu, .case-menu, .ai-menu) {
+  position: static;
+}
+.selection-bar :is(.tc-popover, .case-popover) {
+  left: 0;
+}
+.selection-bar .icon-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 .bubble-menu > button {
   display: grid;
@@ -859,7 +905,7 @@
   flex-direction: column;
   width: 340px;
   padding: 5px;
-  border: 1px solid var(--border-strong);
+  border: var(--border-width) solid var(--border-strong);
   border-radius: var(--radius);
   background: var(--bg-elev);
   box-shadow: var(--shadow);
@@ -1043,6 +1089,7 @@
 }
 .tc-trigger {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 1px;
   height: 28px;
@@ -1063,7 +1110,7 @@
   place-items: center;
   width: 20px;
   height: 20px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
 }
 .tc-popover {
   position: absolute;
@@ -1071,13 +1118,42 @@
   left: -60px;
   z-index: 2;
   width: 272px;
+  max-width: calc(100vw - 16px);
   max-height: min(70vh, 600px);
   padding: 10px;
   overflow-y: auto;
-  border: 1px solid var(--border-strong);
+  border: var(--border-width) solid var(--border-strong);
   border-radius: var(--radius);
   background: var(--bg-elev);
   box-shadow: var(--shadow);
+}
+/* Pas la place sous le bouton (barre de la sélection près du bas) : ouvert au-dessus (`keepInView`). */
+/* Changer la casse (TextCaseMenu.tsx) : un menu du système, ouvert sous son bouton. */
+.case-menu {
+  position: relative;
+  display: flex;
+}
+.case-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 2;
+  min-width: 220px;
+  max-width: calc(100vw - 16px);
+  padding: 5px;
+  border: var(--border-width) solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+  box-shadow: var(--shadow);
+}
+@media (pointer: coarse) {
+  .case-popover .menu-item {
+    min-height: 44px;
+  }
+}
+:is(.tc-popover, .case-popover, .ai-popover)[data-above] {
+  top: auto;
+  bottom: calc(100% + 8px);
 }
 .tc-label {
   margin: 0 0 6px;
@@ -1093,7 +1169,7 @@
 }
 .tc-swatch {
   height: 30px;
-  border: 1px solid var(--border);
+  border: var(--border-line);
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text);
@@ -1102,7 +1178,7 @@
   font-weight: 600;
   cursor: pointer;
   transition:
-    transform 0.15s var(--ease),
+    transform var(--motion-duration) var(--ease),
     border-color var(--motion-duration);
 }
 .tc-swatch:hover {
@@ -1126,7 +1202,7 @@
   background: transparent;
   color: var(--text-muted);
   font: inherit;
-  font-size: 0.7188rem;
+  font-size: 0.75rem;
   cursor: pointer;
 }
 .tc-custom-tabs button.active,

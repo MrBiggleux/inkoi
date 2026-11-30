@@ -14,6 +14,7 @@ import {
 import { documentExtensions } from '@/features/editor/extensions';
 import { returnPendingImages } from '@/features/editor/imagePending';
 import { flashBlock } from '@/features/editor/searchFlash';
+import { SpecialCharsDialog } from '@/features/editor/SpecialCharsDialog';
 import { useT } from '@/i18n';
 import { describeError } from '@/i18n/errors';
 import { backend } from '@/lib/backend';
@@ -277,5 +278,11 @@ function Editor({
       },
     });
   }, [editor, pageId, rowId]);
-  return <EditorContent editor={editor} />;
+  return (
+    <>
+      <EditorContent editor={editor} />
+      {/* Caractères spéciaux, depuis le menu « / » de ce contenu. */}
+      <SpecialCharsDialog editor={editor} />
+    </>
+  );
 }

@@ -247,7 +247,9 @@ pub fn inlines(nodes: &[Value]) -> Vec<Inline> {
                     strike: has("strike"),
                     code: has("code"),
                     sup: has("superscript"),
-                    sub: has("subscript"),
+                    // Les deux ensemble (deux appareils) : l'exposant seul, comme les exports
+                    // (`scriptOf`, `src/features/export/prosemirror.ts`).
+                    sub: has("subscript") && !has("superscript"),
                     link,
                 });
             }
@@ -529,6 +531,36 @@ mod tests {
     }
 
     #[test]
+    fn superscript_and_subscript_reach_the_book() {
+        let doc = json!({ "type": "doc", "content": [{ "type": "paragraph", "content": [
+            { "type": "text", "text": "m" },
+            { "type": "text", "text": "2", "marks": [{ "type": "superscript" }] },
+            { "type": "text", "text": "H" },
+            { "type": "text", "text": "2", "marks": [{ "type": "subscript" }] },
+        ]}]});
+        let blocks = document(&doc, &mut Assets::default(), &|_| None);
+        let Block::Paragraph { inlines, .. } = &blocks[0] else {
+            panic!("{blocks:?}")
+        };
+        assert!(matches!(
+            &inlines[1],
+            Inline::Text {
+                sup: true,
+                sub: false,
+                ..
+            }
+        ));
+        assert!(matches!(
+            &inlines[3],
+            Inline::Text {
+                sup: false,
+                sub: true,
+                ..
+            }
+        ));
+    }
+
+    #[test]
     fn code_hides_the_marks_another_device_added() {
         // Gras et italique posés sur un appareil, code sur l'autre : le livre montre le code, comme
         // l'éditeur. Le lien et le terme d'index, qui se posent sur du code, restent.
@@ -553,6 +585,33 @@ mod tests {
                 link: Some("https://inkoi.app".into()),
             }
         );
+        // Code et exposant (ou indice) : le code seul aussi, comme l'éditeur et les exports.
+        for script in ["superscript", "subscript"] {
+            let shown = inlines_of(json!([{ "type": "code" }, { "type": script }]));
+            assert!(
+                matches!(
+                    &shown[0],
+                    Inline::Text {
+                        code: true,
+                        sup: false,
+                        sub: false,
+                        ..
+                    }
+                ),
+                "{script} : {shown:?}"
+            );
+        }
+        // Exposant et indice ensemble (deux appareils, sans code) : l'exposant seul, comme les
+        // exports.
+        let both = inlines_of(json!([{ "type": "superscript" }, { "type": "subscript" }]));
+        assert!(matches!(
+            &both[0],
+            Inline::Text {
+                sup: true,
+                sub: false,
+                ..
+            }
+        ));
         // Sans code, les marques restent.
         let bold = inlines_of(json!([{ "type": "bold" }, { "type": "italic" }]));
         assert!(matches!(

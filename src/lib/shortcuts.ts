@@ -116,6 +116,26 @@ const DEFS = {
   underline: { combo: { mod: true, key: 'U' } },
   strike: { combo: { mod: true, shift: true, key: 'S' } },
   inlineCode: { combo: { mod: true, key: 'E' } },
+  /**
+   * Exposant et indice (`textMarks.ts`) : une lettre, pas une ponctuation. « . » se tape avec Maj
+   * sur AZERTY et « ; » sur QWERTZ, et ⌘/Ctrl + Maj + « . » ou « , » migrent ou planifient une
+   * entrée du bullet journal. Ceux de Word (« = ») agrandissent l'interface, ceux de LibreOffice
+   * (Maj + P et B) sont la priorité du bullet journal et le gras. A comme « au-dessus », N comme
+   * « en dessous » ; ni l'un ni l'autre n'est pris par macOS, Windows, WebView2 ni WebKitGTK.
+   */
+  superscript: { combo: { mod: true, shift: true, key: 'A' } },
+  subscript: { combo: { mod: true, shift: true, key: 'N' } },
+  /**
+   * Effacer la mise en forme des caractères. Ctrl + M de LibreOffice (« M » comme mise en forme),
+   * avec Maj : ⌘M réduit la fenêtre sous macOS. Une lettre, sans AltGr sur AZERTY ni QWERTZ ; pas
+   * Ctrl + Espace de Word (Spotlight, changement de méthode de saisie sous Linux), ni Ctrl + Maj + U
+   * (saisie Unicode de GTK), ni « \ » de Google Docs (AltGr).
+   */
+  clearFormatting: { combo: { mod: true, shift: true, key: 'M' } },
+  /** Espace insécable (U+00A0), comme dans Word et LibreOffice. */
+  nbsp: { combo: { mod: true, shift: true, key: 'Space' } },
+  /** Changer la casse (minuscules, MAJUSCULES, Chaque Mot), comme Maj + F3 de Word. */
+  changeCase: { combo: { shift: true, key: 'F3' } },
   paragraph: { combo: { mod: true, alt: true, key: '0' } },
   heading1: { combo: { mod: true, alt: true, key: '1' } },
   heading2: { combo: { mod: true, alt: true, key: '2' } },
@@ -266,7 +286,12 @@ export const SHORTCUT_GROUPS: {
       'italic',
       'underline',
       'strike',
+      'superscript',
+      'subscript',
       'inlineCode',
+      'clearFormatting',
+      'changeCase',
+      'nbsp',
       'paragraph',
       'heading1',
       'heading2',
@@ -362,11 +387,13 @@ function comboMatches(combo: Combo, e: KeyInput): boolean {
   const mod = e.ctrlKey || e.metaKey;
   // Maj produit « + » sur certains claviers : elle n'est exigée que si le raccourci la demande.
   const shiftFree = combo.key === '+';
+  // Espace : « Space » dans le registre (pour l'affichage), une espace dans l'évènement.
+  const key = combo.key === 'Space' ? ' ' : combo.key;
   return (
     !!combo.mod === mod &&
     !!combo.alt === e.altKey &&
     (shiftFree || !!combo.shift === e.shiftKey) &&
-    e.key.toLowerCase() === combo.key.toLowerCase()
+    e.key.toLowerCase() === key.toLowerCase()
   );
 }
 

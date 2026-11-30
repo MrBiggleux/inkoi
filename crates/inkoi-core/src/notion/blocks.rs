@@ -317,6 +317,9 @@ pub enum Mark {
     Strike,
     Underline,
     Code,
+    /// Exposant et indice (`<sup>`, `<sub>`, `vertical-align`) : l'un exclut l'autre, voir [`add_mark`].
+    Superscript,
+    Subscript,
     Link(String),
     /// Couleur du texte (`textStyle`), tirée de [`TEXT_COLORS`].
     Color(String),
@@ -332,10 +335,26 @@ impl Mark {
             Mark::Strike => json!({ "type": "strike" }),
             Mark::Underline => json!({ "type": "underline" }),
             Mark::Code => json!({ "type": "code" }),
+            Mark::Superscript => json!({ "type": "superscript" }),
+            Mark::Subscript => json!({ "type": "subscript" }),
             Mark::Link(href) => json!({ "type": "link", "attrs": { "href": href, "target": null } }),
             Mark::Color(color) => json!({ "type": "textStyle", "attrs": { "color": color } }),
             Mark::Highlight(color) => json!({ "type": "highlight", "attrs": { "color": color } }),
         }
+    }
+}
+
+/**
+ * Ajoute `mark` sans doublon. L'exposant et l'indice s'excluent comme dans les commandes de
+ * l'éditeur (le plus intérieur gagne) : un texte importé n'en porte qu'un. Le schéma tolère les
+ * deux (fusion Yjs de deux appareils, `editor/textMarks.ts`), mais un import n'a pas à en créer.
+ */
+pub fn add_mark(marks: &mut Vec<Mark>, mark: Mark) {
+    if matches!(mark, Mark::Superscript | Mark::Subscript) {
+        marks.retain(|m| !matches!(m, Mark::Superscript | Mark::Subscript));
+    }
+    if !marks.contains(&mark) {
+        marks.push(mark);
     }
 }
 

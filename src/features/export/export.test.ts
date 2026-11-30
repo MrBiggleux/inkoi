@@ -1,3 +1,4 @@
+import { strFromU8, unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { formatValue } from '@/lib/formula';
 import { CSV_BOM, csvField, tableToCsv } from './csv';
@@ -74,7 +75,7 @@ describe('Markdown', () => {
 
   it('marques et liens', () => {
     expect(md).toContain(
-      'Texte **gras**, *italique*, ~~barré~~, <u>souligné</u>, ==surligné==, `code` et un [lien](https://notylus.app).',
+      'Texte **gras**, *italique*, ~~barré~~, <u>souligné</u>, m<sup>2</sup>, H<sub>2</sub>O, ==surligné==, `code` et un [lien](https://notylus.app).',
     );
   });
 
@@ -188,6 +189,7 @@ describe('HTML', () => {
     expect(html).toContain('<h2>Ordre du jour</h2>');
     expect(html).toContain('<a href="https://notylus.app">lien</a>');
     expect(html).toContain('<mark>surligné</mark>');
+    expect(html).toContain('m<sup>2</sup>, H<sub>2</sub>O');
     expect(html).toContain('<ol start="3"><li>Trois</li>');
     expect(html).toContain('☑');
     expect(html).toContain('☐');
@@ -425,6 +427,14 @@ describe('exportPage', () => {
       expect(bytes.length).toBeGreaterThan(1000);
       expect(String.fromCharCode(bytes[0], bytes[1])).toBe('PK');
     }
+  });
+
+  it('DOCX : exposant et indice en vraies positions de Word (w:vertAlign)', async () => {
+    const result = await exportPage(makePage('document', SAMPLE_DOC), 'docx');
+    const files = unzipSync(new Uint8Array(await result.data.arrayBuffer()));
+    const xml = strFromU8(files['word/document.xml']);
+    expect(xml).toContain('<w:vertAlign w:val="superscript"/>');
+    expect(xml).toContain('<w:vertAlign w:val="subscript"/>');
   });
 });
 

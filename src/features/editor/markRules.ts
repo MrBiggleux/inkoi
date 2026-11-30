@@ -12,6 +12,9 @@ export const CODE_EXCLUDES = [
   'italic',
   'underline',
   'strike',
+  // Exposant et indice (PR 529) : des marques d'apparence, comme le gras.
+  'superscript',
+  'subscript',
   'highlight',
   'textStyle',
 ] as const;
