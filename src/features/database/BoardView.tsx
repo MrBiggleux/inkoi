@@ -70,6 +70,8 @@ import { RowIcon } from './RowIcon';
 import { titleProperty } from './values';
 import { scrollBehavior } from '@/lib/motion';
 import { askConfirm } from '@/bestiaire/confirm';
+import { HScrollRelay } from './HScrollRelay';
+import { useStickyScrollbar } from './stickyScrollbar';
 import { useT } from '@/i18n';
 import { Illustration } from '@/components/Illustration';
 
@@ -546,6 +548,23 @@ function BoardCell({
   );
 }
 
+/**
+ * Le kanban, qui défile en largeur, et sa barre horizontale relais, collée au bas de la zone
+ * visible (`HScrollRelay`) : sa barre native est sous la colonne la plus haute, et sous toutes les
+ * sections d'un kanban groupé, hors de l'écran tant que l'on n'y est pas descendu.
+ */
+function BoardFrame({ grouped = false, children }: { grouped?: boolean; children: ReactNode }) {
+  const { scrollRef, barRef, width } = useStickyScrollbar<HTMLDivElement, HTMLDivElement>();
+  return (
+    <div className="board-frame">
+      <div ref={scrollRef} className={`board hscroll-relayed${grouped ? ' grouped' : ''}`}>
+        {children}
+      </div>
+      <HScrollRelay barRef={barRef} width={width} />
+    </div>
+  );
+}
+
 function GroupedBoard({
   group,
   sub,
@@ -562,7 +581,7 @@ function GroupedBoard({
   const { view } = useDatabase();
   const collapsed = new Set(view.collapsed ?? []);
   return (
-    <div className="board grouped">
+    <BoardFrame grouped>
       <div className="board-row board-heads">
         {columns.map((c) => (
           <HeadColumn
@@ -602,7 +621,7 @@ function GroupedBoard({
           </section>
         );
       })}
-    </div>
+    </BoardFrame>
   );
 }
 
@@ -859,12 +878,12 @@ export function BoardView() {
           onAddColumn={addColumn}
         />
       ) : (
-        <div className="board">
+        <BoardFrame>
           {columns.map((c) => (
             <Column key={columnId(c.option)} property={group} option={c.option} rows={c.rows} />
           ))}
           {hasOptions(group) && <AddColumnButton onClick={addColumn} />}
-        </div>
+        </BoardFrame>
       )}
       <DragOverlay>
         {activeRow && (

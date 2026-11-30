@@ -136,6 +136,45 @@
   margin: 0;
 }
 
+/* --- Barre horizontale relais (tableau, kanban) ----------------------------------- */
+
+/*
+ * Une vue qui défile en largeur dans une page qui défile en hauteur a sa barre native à son bas,
+ * hors de l'écran tant que l'on n'y est pas descendu. À la souris, une barre relais
+ * (`HScrollRelay`, `useStickyScrollbar`), posée juste après le conteneur qui défile
+ * (`.hscroll-relayed`), le remplace : elle suit le bas de la zone visible tant que la vue est à
+ * l'écran, et reprend sa place sous la vue en bas de celle-ci. `sticky` se règle sur la boîte
+ * intérieure de la page, marge du bas déduite : la valeur négative la rend (comme `top` pour la
+ * barre d'outils), pour que la barre touche le bas de la zone visible. Aucun cadre entre elle et
+ * la page ne prend `overflow: auto` ni `hidden` : elle s'y arrêterait.
+ */
+.hscroll-relay {
+  position: sticky;
+  bottom: calc(var(--page-pad-bottom, 0px) * -1);
+  z-index: 2;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+/* Le contenu fantôme qui donne sa largeur à la barre : un pixel de haut suffit pour défiler. */
+.hscroll-relay > div {
+  height: 1px;
+}
+/* À la souris, la barre relais remplace celle de la vue, qui ferait double emploi. */
+@media (pointer: fine) {
+  .hscroll-relayed {
+    scrollbar-width: none;
+  }
+  .hscroll-relayed::-webkit-scrollbar {
+    display: none;
+  }
+}
+/* Au doigt (ou sans pointeur), la vue défile seule, avec sa propre barre. */
+@media not (pointer: fine) {
+  .hscroll-relay {
+    display: none;
+  }
+}
+
 /* --- Tableau --------------------------------------------------------------------- */
 
 /*
@@ -155,39 +194,9 @@
      virtualisées au lieu de la page. */
   overflow-y: hidden;
 }
-/*
- * Barre horizontale relais (`useStickyScrollbar`) : elle suit le bas de la zone visible tant que
- * la table est à l'écran, et reprend sa place sous « Nouvelle ligne » en bas de la table. Son
- * fond est celui de la table, qu'elle recouvre en passant. `sticky` se règle sur la boîte
- * intérieure de la page, marge du bas déduite : la valeur négative la rend (comme `top` pour la
- * barre d'outils), pour que la barre touche le bas de la zone visible.
- */
-.table-hbar {
-  position: sticky;
-  bottom: calc(var(--page-pad-bottom, 0px) * -1);
-  z-index: 2;
-  overflow-x: auto;
-  overflow-y: hidden;
+/* La barre relais de la table a son fond : elle recouvre les lignes en passant. */
+.table-wrap > .hscroll-relay {
   background: var(--bg-elev);
-}
-/* Le contenu fantôme qui donne sa largeur à la barre : un pixel de haut suffit pour défiler. */
-.table-hbar > div {
-  height: 1px;
-}
-/* À la souris, la barre relais remplace celle de la table, qui ferait double emploi. */
-@media (pointer: fine) {
-  .table-scroll {
-    scrollbar-width: none;
-  }
-  .table-scroll::-webkit-scrollbar {
-    display: none;
-  }
-}
-/* Au doigt (ou sans pointeur), la table défile seule, avec sa propre barre. */
-@media not (pointer: fine) {
-  .table-hbar {
-    display: none;
-  }
 }
 .db-table {
   width: 100%;
@@ -653,6 +662,11 @@ tr:hover .cell-placeholder,
   gap: 12px;
   padding-bottom: 16px;
   overflow-x: auto;
+}
+/* Le kanban et sa barre relais : posés sur la page, ils en prennent le fond. Ce cadre ne défile
+   pas, pour ne pas retenir la barre (voir « Barre horizontale relais »). */
+.board-frame > .hscroll-relay {
+  background: var(--bg);
 }
 .board-column {
   --hue: var(--hue-gray);

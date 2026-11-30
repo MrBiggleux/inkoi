@@ -106,8 +106,10 @@ describe('barre de défilement horizontale du tableau', () => {
   it('a une barre relais, hors de la table qui défile et hors du parcours au clavier', () => {
     const wrap = host.querySelector('.table-wrap');
     const scroller = wrap?.querySelector(':scope > .table-scroll');
-    const bar = wrap?.querySelector<HTMLElement>(':scope > .table-hbar');
+    const bar = wrap?.querySelector<HTMLElement>(':scope > .hscroll-relay');
     expect(scroller?.querySelector('table.db-table')).toBeTruthy();
+    // La barre native de la table cède la place à la souris (`.hscroll-relayed`).
+    expect(scroller?.classList.contains('hscroll-relayed')).toBe(true);
     expect(bar).toBeTruthy();
     // Après la table, au bas de son cadre : là où était la barre native.
     expect(scroller?.nextElementSibling).toBe(bar);
@@ -119,7 +121,7 @@ describe('barre de défilement horizontale du tableau', () => {
 
   it("n'apparaît que si la table déborde, et prend sa largeur", async () => {
     const scroller = host.querySelector<HTMLElement>('.table-scroll')!;
-    const bar = host.querySelector<HTMLElement>('.table-hbar')!;
+    const bar = host.querySelector<HTMLElement>('.hscroll-relay')!;
     layout(scroller, { scrollWidth: 900, clientWidth: 900 });
     await resize();
     expect(bar.hidden).toBe(true);
@@ -132,7 +134,7 @@ describe('barre de défilement horizontale du tableau', () => {
 
   it('défile avec la table, dans les deux sens', async () => {
     const scroller = host.querySelector<HTMLElement>('.table-scroll')!;
-    const bar = host.querySelector<HTMLElement>('.table-hbar')!;
+    const bar = host.querySelector<HTMLElement>('.hscroll-relay')!;
     layout(scroller, { scrollWidth: 1640, clientWidth: 900 });
     await resize();
 
@@ -168,12 +170,13 @@ describe('styles de la barre relais', () => {
     return '';
   };
 
-  it('collée au bas de la zone visible de la page', () => {
-    const bar = rule('.table-hbar');
+  it('collée au bas de la zone visible de la page, avec le fond de la table', () => {
+    const bar = rule('.hscroll-relay');
     expect(bar).toMatch(/position:\s*sticky/);
     // Au bas de la zone visible, la marge du bas de la page déduite par `sticky` rendue.
     expect(bar).toMatch(/bottom:\s*calc\(var\(--page-pad-bottom, 0px\) \* -1\)/);
     expect(bar).toMatch(/overflow-x:\s*auto/);
+    expect(rule('.table-wrap > .hscroll-relay')).toMatch(/background:\s*var\(--bg-elev\)/);
   });
 
   it('aucun cadre de la table ne retient la barre : seule la page défile en hauteur', () => {
@@ -183,19 +186,20 @@ describe('styles de la barre relais', () => {
     for (const [, value] of rule('.table-wrap').matchAll(overflow))
       expect(['visible', 'clip']).toContain(value);
     // Vue intégrée à un document : `.db-inline .database` défile en largeur pour les autres vues ;
-    // pour un tableau, il ne défile pas.
+    // pour un tableau (ou un kanban), il ne défile pas.
     const rich = readFileSync(path.resolve(__dirname, '../editor/rich.css'), 'utf8');
-    const inline = rule('.db-inline .database:has(> .table-wrap)', rich);
+    const inline = rule('.db-inline .database:has(> .table-wrap, > .board-frame)', rich);
     expect(inline).toMatch(/overflow/);
     for (const [, value] of inline.matchAll(overflow)) expect(['visible', 'clip']).toContain(value);
   });
 
-  it('à la souris, la barre native de la table cède la place ; au doigt, rien ne change', () => {
+  it('à la souris, la barre native de la vue cède la place ; au doigt, rien ne change', () => {
     const fine = media('(pointer: fine)');
-    expect(rule('.table-scroll', fine)).toMatch(/scrollbar-width:\s*none/);
-    expect(rule('.table-scroll::-webkit-scrollbar', fine)).toMatch(/display:\s*none/);
-    expect(rule('.table-hbar', media('not (pointer: fine)'))).toMatch(/display:\s*none/);
+    expect(rule('.hscroll-relayed', fine)).toMatch(/scrollbar-width:\s*none/);
+    expect(rule('.hscroll-relayed::-webkit-scrollbar', fine)).toMatch(/display:\s*none/);
+    expect(rule('.hscroll-relay', media('not (pointer: fine)'))).toMatch(/display:\s*none/);
     // Hors de ces blocs, la barre native reste : elle sert au doigt et sans pointeur.
     expect(rule('.table-scroll')).not.toMatch(/scrollbar-width/);
+    expect(rule('.board')).not.toMatch(/scrollbar-width/);
   });
 });

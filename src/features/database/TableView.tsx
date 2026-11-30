@@ -3,6 +3,7 @@ import { formatNumberProperty } from './currency';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { useScrollVirtualizer } from './scrollVirtualizer';
 import { useStickyScrollbar } from './stickyScrollbar';
+import { HScrollRelay } from './HScrollRelay';
 import { Popover, useAnchor } from '@/components/Popover';
 import { MenuItem } from '@/components/ui';
 import { formatValue } from '@/lib/formula';
@@ -276,7 +277,7 @@ export function TableView() {
 
   return (
     <div className="table-wrap">
-      <div className="table-scroll" ref={tableScrollRef}>
+      <div className="table-scroll hscroll-relayed" ref={tableScrollRef}>
         <table className="db-table">
           <thead>
             <tr>
@@ -383,11 +384,7 @@ export function TableView() {
           </button>
         )}
       </div>
-      {/* Doublure de la barre native, à la souris seulement (database.css) : ni lue par un lecteur
-          d'écran, ni atteinte par Tab ; le clavier fait défiler la table elle-même. */}
-      <div className="table-hbar" ref={barRef} aria-hidden tabIndex={-1} hidden={!scrollWidth}>
-        <div style={{ width: scrollWidth }} />
-      </div>
+      <HScrollRelay barRef={barRef} width={scrollWidth} />
     </div>
   );
 }
