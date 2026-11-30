@@ -1245,6 +1245,8 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       versions: versionsBytes(),
       attachments: bytes,
       attachmentFiles: attachments.size,
+      // Pas de rattrapage d'index dans la démonstration : tout est calculé à la volée.
+      pendingIndexes: [],
     };
   };
   const versionsBudget = () => {

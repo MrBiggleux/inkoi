@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { backend } from '@/lib/backend';
-import { useWorkspace } from '@/store/workspace';
+import { rowsStampOf, useWorkspace } from '@/store/workspace';
 import type { DatabaseContent } from './model';
 import { readDatabase } from './ops';
 import { hasRelations, relationTargets, setRelatedDatabase, useRelationVersion } from './relations';
@@ -17,12 +17,13 @@ export function useRelatedDatabases(pageId: string, db: DatabaseContent): number
   }, [pageId, db]);
 
   const targets = relationTargets(db, pageId).join(',');
-  // Sélecteur étroit : une chaîne, qui ne change que si une base liée a été enregistrée.
+  // Sélecteur étroit : une chaîne, qui ne change que si les lignes d'une base liée ont été
+  // enregistrées (pas le contenu d'une de ses fiches, `rowsStampOf`).
   const stamp = useWorkspace((s) =>
     targets
       ? targets
           .split(',')
-          .map((id) => s.pages.find((p) => p.id === id)?.updatedAt ?? '')
+          .map((id) => rowsStampOf(s, id))
           .join('|')
       : '',
   );

@@ -230,6 +230,20 @@ export const settings = {
       versions: 'dont versions des pages',
       attachments: 'Pièces jointes',
       files: { one: '{size}, {count} fichier', other: '{size}, {count} fichiers' },
+      /**
+       * Relecture de la PR 517 : rattrapage d'un index dérivé en échec à l'ouverture (`pending_catch_ups`
+       * du cœur), refait au lancement suivant.
+       */
+      pendingIndexes:
+        'À refaire au prochain lancement : {names}. Inkoi s’ouvre quand même ; ce qui en dépend peut manquer d’ici là.',
+      indexes: {
+        rowLinks: 'liens vers les lignes',
+        rowLinksRepair: 'réparation des liens vers les lignes',
+        tasks: 'tâches',
+        rowTasks: 'tâches des fiches',
+        search: 'recherche',
+        rowTitles: 'titres des lignes proposés par « [[ »',
+      },
       run: 'Compacter la base',
       running:
         'Compactage en cours : vos pages restent lisibles, les enregistrements attendent la fin.',

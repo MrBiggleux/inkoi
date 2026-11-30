@@ -614,8 +614,9 @@ data)`, une ligne JSON par ligne de la base. `pages.content` garde propriétés 
       source est une page, ou la ligne d'une base dont le contenu porte le lien : elle est nommée, avec sa base.
       Le panneau Rétroliens et l'onglet Infos montrent ceux de la ligne ouverte, en pleine page comme en volet.
       Ils se relisent quand une page change, et quand une fiche est enregistrée : la révision de l'index des liens
-      (`store/linkIndex.ts`), et non la date de la base, qu'une base ouverte reliée à celle-ci suit pour la relire
-      en entier (`useRelatedDatabases`).
+      (`store/linkIndex.ts`). La fiche relève aussi la date de sa base (`useWorkspace.rowContentSaved` : récents,
+      « modifié il y a »), mais une base ouverte reliée à celle-ci, qui la relirait en entier, suit la date de ses
+      lignes (`rowsStampOf`), que l'enregistrement d'une fiche ne change pas (`useRelatedDatabases`).
     - **Un appareil resté sur une version d'avant** ne connaît pas `rowId` : il affiche une mention de la base,
       au titre de la ligne. Ouvrir le document n'y change rien. Mais à sa première modification, où que ce soit
       dans le document, toutes les mentions de ligne y perdent leur ligne (la liaison Yjs de l'éditeur recrée les
@@ -810,8 +811,14 @@ identifiant n'en donne pas.
   - **État calculé une fois** : ce que cocher change (`taskDonePatch` : `checked`, ou l'échéance suivante d'une
     tâche répétée) est calculé à la première lecture, puis posé tel quel (`setTaskAttrs`) à chaque reprise : une
     tâche répétée n'avance que d'une échéance.
-  - **Trois reprises au plus** : si la fiche de la ligne a écrit par-dessus à chaque fois, `RowRewriteConflict`
-    porte ce qui est enregistré ; la vue Tâches le montre et le dit (« Réessayez »).
+  - **Trois reprises au plus** : si la fiche de la ligne a écrit par-dessus à chaque fois, la réécriture rejette
+    avec `RowRewriteConflict` ; la vue Tâches relit ce qui est enregistré et le dit (« Réessayez »).
+  - **Attente bornée** (relecture de la PR 517) : chaque étape (écriture en cours des fiches, lecture, écriture) a
+    un délai (`rewriteTimeout`, 20 s). Au-delà, la base est dégelée, l'échec dit (`RowRewriteTimeout`) et la
+    réécriture suivante part ; sans lui, une écriture qui ne finit jamais laissait les fiches de la base en lecture
+    seule et les coches suivantes en attente pour toujours. Une écriture lente qui aboutit après le délai passe
+    encore avant ce que les fiches avaient retenu (les écritures d'une page partent dans l'ordre).
+  - **Date de la base** : une réécriture réussie la relève comme la fiche (`rowContentSaved`).
   - **Double clic** : un second clic part de l'état que la réécriture en file va poser, pas de celui que la liste
     montre encore (`toggleRowTask`) ; cocher puis décocher aussitôt finit décoché.
   - **Échecs dits** : la vue Tâches, l'accueil et le projet cochent par `toggleOrReport`, qui affiche l'erreur
@@ -968,10 +975,14 @@ recopiées) : pièce jointe d'abord, `src` en secours, identifiant invalide jama
     des lignes qui les portent ailleurs (une option partagée par 20 000 lignes). L'index donne les candidats,
     tels qu'écrits dans la saisie (`row_fts_query`), et la règle du titre décide ; les `limit × 8` mieux classés
     sont lus d'abord, les autres seulement s'il en manque : rien n'est manqué. Suite partagée avec le moteur de
-    démonstration : `row_search_cases.json`.
+    démonstration : `row_search_cases.json`. Lignes au même identifiant (inhabituelles) : la première partout,
+    comme `row_labels` qui la nomme ; une autre qui change ou part ne touche pas son titre (chemin complet comme
+    chemin par différence).
   - **Index dérivés à l'ouverture** : les rattrapages d'après migration (liens par ligne, réparation, tâches,
     texte cherché, titres des lignes) tournent chacun dans sa transaction ; un échec n'empêche pas d'ouvrir la
-    base, le drapeau reste et l'essai reprend au lancement suivant.
+    base, le drapeau reste et l'essai reprend au lancement suivant. L'échec est tracé (sortie d'erreur), et
+    `pending_catch_ups` liste les rattrapages encore à faire : la carte « Place sur le disque » de Réglages ›
+    Données les nomme (`StorageUsage.pendingIndexes`).
   - Miroir du moteur de démonstration : `src/lib/pageLinks.ts` (`extractLinks`, `linkSources`, `citingPages`),
     vérifié par la suite de cas partagée `crates/inkoi-core/tests/fixtures/links_cases.json`.
 - **Place sur le disque et compactage** (lot M2.1, `crates/inkoi-core/src/storage.rs`, `src-tauri/src/storage.rs`,

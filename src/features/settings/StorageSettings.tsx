@@ -1,7 +1,7 @@
 import { HardDrive } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useLighten } from '@/features/lighten/lighten';
-import { describeError, useT } from '@/i18n';
+import { describeError, useT, type MessageKey } from '@/i18n';
 import { formatDiskSize } from '@/lib/attachments';
 import { backend } from '@/lib/backend';
 import type { StorageUsage } from '@/lib/types';
@@ -98,20 +98,37 @@ export function StorageSettings() {
 function SizeList({ usage }: { usage: StorageUsage }) {
   const t = useT();
   return (
-    <dl className="data-storage-sizes">
-      <dt>{t('settings.data.storage.database')}</dt>
-      <dd>{formatDiskSize(usage.database)}</dd>
-      <dt className="data-storage-part">{t('settings.data.storage.versions')}</dt>
-      <dd>{formatDiskSize(usage.versions)}</dd>
-      <dt>{t('settings.data.storage.attachments')}</dt>
-      <dd>
-        {t('settings.data.storage.files', {
-          size: formatDiskSize(usage.attachments),
-          count: usage.attachmentFiles,
-        })}
-      </dd>
-    </dl>
+    <>
+      <dl className="data-storage-sizes">
+        <dt>{t('settings.data.storage.database')}</dt>
+        <dd>{formatDiskSize(usage.database)}</dd>
+        <dt className="data-storage-part">{t('settings.data.storage.versions')}</dt>
+        <dd>{formatDiskSize(usage.versions)}</dd>
+        <dt>{t('settings.data.storage.attachments')}</dt>
+        <dd>
+          {t('settings.data.storage.files', {
+            size: formatDiskSize(usage.attachments),
+            count: usage.attachmentFiles,
+          })}
+        </dd>
+      </dl>
+      {usage.pendingIndexes.length > 0 && (
+        // Rattrapage d'un index en échec à l'ouverture : il repart au lancement suivant.
+        <p className="hint data-storage-pending">
+          {t('settings.data.storage.pendingIndexes', {
+            names: usage.pendingIndexes.map((name) => indexName(t, name)).join(', '),
+          })}
+        </p>
+      )}
+    </>
   );
+}
+
+/** Nom d'un index dérivé du cœur (`CATCH_UPS` de `store.rs`) ; un nom inconnu tel quel. */
+function indexName(t: ReturnType<typeof useT>, name: string): string {
+  const key = `settings.data.storage.indexes.${name}` as MessageKey;
+  const text = t(key);
+  return text === key ? name : text;
 }
 
 function Report({ outcome }: { outcome: CompactionOutcome }) {

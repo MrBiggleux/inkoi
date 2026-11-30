@@ -219,6 +219,16 @@ export const settings: Messages['settings'] = {
       versions: 'of which page versions',
       attachments: 'Attachments',
       files: { one: '{size}, {count} file', other: '{size}, {count} files' },
+      pendingIndexes:
+        'To be rebuilt at the next launch: {names}. Inkoi still opens; what depends on them may be missing until then.',
+      indexes: {
+        rowLinks: 'links to rows',
+        rowLinksRepair: 'repair of links to rows',
+        tasks: 'tasks',
+        rowTasks: 'tasks in records',
+        search: 'search',
+        rowTitles: 'row titles suggested by “[[”',
+      },
       run: 'Compact the database',
       running: 'Compacting: your pages stay readable, saving waits until it is done.',
       lightening: 'Compacting waits until pages are lightened.',

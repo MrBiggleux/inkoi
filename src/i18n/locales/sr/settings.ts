@@ -235,6 +235,16 @@ export const settings: Messages['settings'] = {
         few: '{size}, {count} datoteke',
         other: '{size}, {count} datoteka',
       },
+      pendingIndexes:
+        'Biće ponovo izgrađeno pri sledećem pokretanju: {names}. Inkoi se ipak otvara; ono što od njih zavisi može dotle nedostajati.',
+      indexes: {
+        rowLinks: 'veze ka redovima',
+        rowLinksRepair: 'popravka veza ka redovima',
+        tasks: 'zadaci',
+        rowTasks: 'zadaci u karticama',
+        search: 'pretraga',
+        rowTitles: 'naslovi redova koje predlaže „[[”',
+      },
       run: 'Sažmi bazu',
       running: 'Sažimanje je u toku: stranice ostaju čitljive, čuvanje čeka da se završi.',
       lightening: 'Sažimanje čeka da se završi olakšavanje stranica.',

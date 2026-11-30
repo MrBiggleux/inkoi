@@ -10,7 +10,7 @@ import {
   type AgendaItem,
 } from '@/features/database/agenda';
 import type { DatabaseContent } from '@/features/database/model';
-import { rewriteRowContent, RowRewriteConflict } from '@/features/database/rowRewrite';
+import { rewriteRowContent } from '@/features/database/rowRewrite';
 import { documentAgendaItems, setBulletDone, setMentionDone } from '@/features/editor/docAgenda';
 import { setTaskAttrs, setTaskDone, taskDonePatch } from '@/features/editor/taskDetails';
 import { describeError } from '@/i18n/errors';
@@ -156,11 +156,6 @@ async function toggleRowTask(item: AgendaItem, sourceRow: string): Promise<void>
   try {
     const content = await rewriteRowContent(item.pageId, sourceRow, change);
     useAgenda.getState().updateRow(item.pageId, sourceRow, content);
-  } catch (error) {
-    // Reprises épuisées : la vue montre ce qui est enregistré, et l'échec est rendu.
-    if (error instanceof RowRewriteConflict)
-      useAgenda.getState().updateRow(item.pageId, sourceRow, error.stored);
-    throw error;
   } finally {
     const left = pending.get(key);
     if (left && left.count > 1) pending.set(key, { ...left, count: left.count - 1 });

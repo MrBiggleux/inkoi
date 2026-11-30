@@ -29,11 +29,12 @@ const compact = vi.mocked(backend.compactDatabase);
 let host: HTMLDivElement;
 let unmount: () => void;
 
-const sizes = (database: number) => ({
+const sizes = (database: number, pendingIndexes: string[] = []) => ({
   database,
   versions: 42_000_000,
   attachments: 76_400_000,
   attachmentFiles: 94,
+  pendingIndexes,
 });
 
 async function show() {
@@ -88,6 +89,15 @@ describe('Place sur le disque', () => {
     expect(text()).toContain('Base de données188,7 Mo');
     expect(text()).toContain('dont versions des pages42 Mo');
     expect(text()).toContain('Pièces jointes76,4 Mo, 94 fichiers');
+    expect(text()).not.toContain('prochain lancement');
+  });
+
+  it('relecture de la PR 517 : un rattrapage d’index en échec est dit, avec son nom', async () => {
+    usage.mockResolvedValue(sizes(188_700_000, ['rowTitles', 'inconnu']));
+    await show();
+    expect(text()).toContain(
+      'À refaire au prochain lancement : titres des lignes proposés par « [[ », inconnu.',
+    );
   });
 
   it('compacte : état « en cours », bouton gardé avec le focus, puis avant → après relus', async () => {

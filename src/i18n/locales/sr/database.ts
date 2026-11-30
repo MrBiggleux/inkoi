@@ -320,6 +320,8 @@ export const database: Messages['database'] = {
     removeIcon: 'Ukloni ikonu',
     taskConflict: 'Zadatak nije izmenjen: njegova kartica se istovremeno čuvala. Pokušajte ponovo.',
     taskGone: 'Ovaj zadatak više nije u svojoj kartici.',
+    taskTimeout:
+      'Zadatak nije izmenjen: čuvanje ne odgovara. Kartica ostaje izmenljiva; pokušajte ponovo.',
   },
   views: {
     table: 'Tabela',

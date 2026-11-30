@@ -335,6 +335,9 @@ export const database = {
       'La tâche n’a pas été modifiée : la fiche de sa ligne enregistrait en même temps. Réessayez.',
     /** La tâche n'est plus dans le contenu de sa ligne (effacée ou déplacée entre-temps). */
     taskGone: 'Cette tâche n’est plus dans la fiche de sa ligne.',
+    /** L'enregistrement de la fiche ne répond pas : la base est rendue à la saisie (PR 517). */
+    taskTimeout:
+      'La tâche n’a pas été modifiée : l’enregistrement ne répond pas. La fiche reste modifiable ; réessayez.',
   },
   views: {
     table: 'Tableau',

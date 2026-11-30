@@ -43,6 +43,17 @@ interface WorkspaceState {
    * (tâche cochée depuis l'agenda…) : la vue ouverte se recharge.
    */
   revisions: Record<string, number>;
+  /**
+   * Dates relevées par l'enregistrement d'une fiche (`rowContentSaved`) : la dernière, et celle
+   * de la base avant ces relevés (`rowsStampOf`).
+   */
+  rowContentSaves: Record<string, { at: string; before: string }>;
+  /**
+   * Le contenu d'une fiche de la base `id` a été enregistré (`setRowContent`, ADR 0021 §5), ce
+   * qui ne rend pas la page : sa date est relevée ici, comme le cœur l'a fait (récents, « modifié
+   * il y a »). Ce qui ne dépend que des lignes de la base n'a pas à la relire (`rowsStampOf`).
+   */
+  rowContentSaved: (id: string) => void;
   load: () => Promise<void>;
   /**
    * Affiche une page ; avec `rowId`, une ligne de cette base, seule, en pleine page. Sans lui, la
@@ -132,12 +143,40 @@ function spaceAfter(pages: readonly PageSummary[], id: string, patch: PagePatch)
   return pages.find((p) => p.id === patch.parentId)?.spaceId ?? own;
 }
 
+/**
+ * Date des lignes d'une base (leurs cellules) : celle de sa page, sauf si elle n'a été relevée que
+ * par l'enregistrement de fiches, qui ne change rien aux lignes. Une base reliée relit cette base
+ * quand elle change (`useRelatedDatabases`), pas à chaque fiche enregistrée.
+ */
+export function rowsStampOf(
+  state: Pick<WorkspaceState, 'pages' | 'rowContentSaves'>,
+  id: string,
+): string {
+  const updatedAt = state.pages.find((p) => p.id === id)?.updatedAt ?? '';
+  const saved = state.rowContentSaves[id];
+  return saved?.at === updatedAt ? saved.before : updatedAt;
+}
+
 export const useWorkspace = create<WorkspaceState>((set, get) => ({
   pages: [],
   currentId: null,
   currentRowId: null,
   loaded: false,
   revisions: {},
+  rowContentSaves: {},
+
+  rowContentSaved(id) {
+    const page = get().pages.find((p) => p.id === id);
+    if (!page) return;
+    const at = new Date().toISOString();
+    const last = get().rowContentSaves[id];
+    // Plusieurs fiches enregistrées de suite : la date d'avant reste celle d'avant la première.
+    const before = last?.at === page.updatedAt ? last.before : page.updatedAt;
+    set({
+      pages: get().pages.map((p) => (p.id === id ? { ...p, updatedAt: at } : p)),
+      rowContentSaves: { ...get().rowContentSaves, [id]: { at, before } },
+    });
+  },
 
   load() {
     loading ??= (async () => {

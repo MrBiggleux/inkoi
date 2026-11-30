@@ -2,18 +2,43 @@ import { freezeEnd, freezePage, isFrozen } from '@/features/editor/editorFreeze'
 import { t } from '@/i18n';
 import { backend } from '@/lib/backend';
 import { linksMayHaveChanged } from '@/store/linkIndex';
+import { useWorkspace } from '@/store/workspace';
 
 /** Au plus autant de reprises quand une fiche ouverte a écrit par-dessus la réécriture. */
 const ATTEMPTS = 3;
 
 /**
- * Les reprises sont épuisées : la fiche ouverte sur la ligne a écrit par-dessus à chaque fois.
- * `stored` est ce qui est enregistré, sans le changement demandé.
+ * Les reprises sont épuisées : la fiche ouverte sur la ligne a écrit par-dessus à chaque fois. Le
+ * changement demandé n'est pas enregistré ; la vue Tâches relit ce qui l'est (`toggleOrReport`).
  */
 export class RowRewriteConflict extends Error {
-  constructor(readonly stored: unknown) {
+  constructor() {
     super(t('database.row.taskConflict'));
   }
+}
+
+/**
+ * Attente la plus longue d'une étape de la réécriture (écriture en cours des fiches, lecture,
+ * écriture) : au-delà, la base est dégelée et l'échec rendu, plutôt que de laisser ses fiches en
+ * lecture seule et les réécritures suivantes en attente pour toujours. Large : le cœur peut être
+ * tenu quelques secondes par une synchronisation, un import ou un allègement. Réglable par les
+ * essais.
+ */
+export const rewriteTimeout = { ms: 20_000 };
+
+/** Une étape de la réécriture qui ne finit pas dans le délai. */
+export class RowRewriteTimeout extends Error {
+  constructor() {
+    super(t('database.row.taskTimeout'));
+  }
+}
+
+function bounded<T>(step: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new RowRewriteTimeout()), rewriteTimeout.ms);
+  });
+  return Promise.race([step, limit]).finally(() => clearTimeout(timer));
 }
 
 /**
@@ -35,8 +60,10 @@ const queues = new Map<string, Promise<unknown>>();
  * réécriture est alors refaite sur ce qu'elle a écrit (`change` doit poser un état, toujours le
  * même : cocher, pas basculer). Une saisie dans la fiche d'une autre ligne ne demande rien.
  *
- * Les réécritures d'une même base passent l'une après l'autre. Rend le contenu écrit ; après
- * trois reprises sans succès, rejette avec `RowRewriteConflict`, qui porte ce qui est enregistré.
+ * Les réécritures d'une même base passent l'une après l'autre, chacune avec toutes ses reprises :
+ * deux coches de suite gardent leur ordre. Rend le contenu écrit ; rejette avec
+ * `RowRewriteConflict` après trois reprises sans succès, avec `RowRewriteTimeout` si une étape ne
+ * finit pas (la base est alors dégelée).
  */
 export function rewriteRowContent(
   pageId: string,
@@ -66,9 +93,15 @@ async function rewriteNow(
     const frozen = freezePage(pageId);
     let written: unknown;
     try {
-      await frozen.settled();
-      written = change(await backend.getRowContent(pageId, rowId));
-      await backend.setRowContent(pageId, rowId, written);
+      // Chaque étape a son délai (`rewriteTimeout`). Une écriture lente qui aboutit après lui
+      // passe encore avant ce que les fiches avaient retenu : les écritures d'une page partent
+      // dans l'ordre (`backend/readAfterWrite.ts`), leurs enregistrements la suivent au dégel et
+      // rien de ce qui y a été saisi n'est écrasé. Une écriture qui ne finit jamais retient les
+      // suivantes de la base : chaque coche suivante échoue alors à son tour, dite, sans geler.
+      await bounded(frozen.settled());
+      written = change(await bounded(backend.getRowContent(pageId, rowId)));
+      await bounded(backend.setRowContent(pageId, rowId, written));
+      useWorkspace.getState().rowContentSaved(pageId);
     } catch (error) {
       frozen.thaw();
       throw error;
@@ -79,8 +112,6 @@ async function rewriteNow(
     if (!redo) return written;
     // La fiche de cette ligne a remis son contenu à chaque fois : ce qui est enregistré est le
     // sien, sans le changement. L'appelant le montre tel quel et le dit.
-    if (attempt === ATTEMPTS) {
-      throw new RowRewriteConflict(await backend.getRowContent(pageId, rowId));
-    }
+    if (attempt === ATTEMPTS) throw new RowRewriteConflict();
   }
 }

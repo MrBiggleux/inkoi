@@ -132,6 +132,17 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     crate::search::MIGRATION_ROW_TITLES,
 ];
 
+/// Rattrapages des index dérivés (`init`) : nom montré dans Réglages › Données, et drapeau que
+/// pose leur migration et que retire le rattrapage réussi.
+const CATCH_UPS: [(&str, &str); 6] = [
+    ("rowLinks", crate::links::ROW_LINKS_KEY),
+    ("rowLinksRepair", crate::links::ROW_LINKS_REPAIR_KEY),
+    ("tasks", crate::tasks::REINDEX_KEY),
+    ("rowTasks", crate::tasks::ROW_TASKS_KEY),
+    ("search", crate::search::REINDEX_KEY),
+    ("rowTitles", crate::search::ROW_TITLES_KEY),
+];
+
 /// Nombre de sauvegardes d'avant migration gardées dans `backups/` ; les plus anciennes partent.
 pub const BACKUPS_KEPT: usize = 5;
 
@@ -247,6 +258,18 @@ impl SqliteStore {
         Self::init(Connection::open(path)?, MIGRATIONS, backups.as_deref())
     }
 
+    /// Rattrapages d'index dérivés encore à faire (leur drapeau est resté : un échec à l'ouverture,
+    /// retenté au lancement suivant), par nom, pour Réglages › Données. Vide d'ordinaire.
+    pub fn pending_catch_ups(&self) -> Result<Vec<String>> {
+        let mut pending = Vec::new();
+        for (name, key) in CATCH_UPS {
+            if self.get_setting(key)?.is_some() {
+                pending.push(name.to_owned());
+            }
+        }
+        Ok(pending)
+    }
+
     /// Base ouverte par un cœur qui ne connaît que les `migrations` données, rattrapages compris :
     /// une vraie base laissée à un schéma d'avant (tests).
     #[cfg(test)]
@@ -315,12 +338,22 @@ impl SqliteStore {
         // lignes ; texte cherché ; titres des lignes. Chacun dans sa transaction : un échec ne
         // ferme pas la base à son utilisateur (ce ne sont que des index), son drapeau reste, et
         // l'essai reprend au lancement suivant.
-        let _ = store.reindex_row_links_if_needed();
-        let _ = store.repair_row_links_if_needed();
-        let _ = store.reindex_tasks_if_needed();
-        let _ = store.reindex_row_tasks_if_needed();
-        let _ = store.reindex_search_if_needed();
-        let _ = store.reindex_row_titles_if_needed();
+        // Index dérivés, rattrapés une fois après leur migration. Un échec n'empêche pas d'ouvrir
+        // la base : il est tracé, le drapeau reste et le rattrapage repart au lancement suivant ;
+        // Réglages › Données le montre (`pending_catch_ups`).
+        let catch_ups = [
+            ("rowLinks", store.reindex_row_links_if_needed()),
+            ("rowLinksRepair", store.repair_row_links_if_needed()),
+            ("tasks", store.reindex_tasks_if_needed()),
+            ("rowTasks", store.reindex_row_tasks_if_needed()),
+            ("search", store.reindex_search_if_needed()),
+            ("rowTitles", store.reindex_row_titles_if_needed()),
+        ];
+        for (name, result) in catch_ups {
+            if let Err(error) = result {
+                eprintln!("rattrapage de l'index « {name} » en échec, retenté au prochain lancement : {error}");
+            }
+        }
         Ok(store)
     }
 

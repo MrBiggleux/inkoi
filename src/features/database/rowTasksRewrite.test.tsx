@@ -10,6 +10,7 @@ import { RowContentEditor } from '@/features/database/RowContentEditor';
 import { agendaItemKey, reminderKey } from '@/features/database/agenda';
 import { useActiveEditor } from '@/features/editor/activeEditor';
 import { isFrozen } from '@/features/editor/editorFreeze';
+import { rewriteTimeout } from '@/features/database/rowRewrite';
 import { settle } from '@/features/lighten/testEditors';
 import { backend } from '@/lib/backend';
 import {
@@ -125,14 +126,18 @@ describe('cocher une tâche de fiche depuis la vue Tâches', () => {
       }
       return out;
     });
-    let error: unknown = null;
+    useToasts.setState({ toasts: [] });
     await act(async () => {
-      await toggleAgendaItem(task()!).catch((e: unknown) => (error = e));
+      await toggleOrReport(task()!);
     });
     await settle(800);
     const checked = (await stored()).includes('"checked":true');
     expect(task()?.done).toBe(checked);
-    if (!checked) expect(error).not.toBeNull();
+    // Relecture de la PR 517 : la fiche a écrit par-dessus à chaque reprise ; l'échec est dit.
+    expect(checked).toBe(false);
+    expect(useToasts.getState().toasts.at(-1)?.message).toBe(
+      'La tâche n’a pas été modifiée : la fiche de sa ligne enregistrait en même temps. Réessayez.',
+    );
   });
 
   it('une fiche déjà ouverte sur la ligne : ouvrir la tâche y place la sélection', async () => {
@@ -214,6 +219,99 @@ describe('cocher une tâche de fiche depuis la vue Tâches', () => {
     });
     await settle(800);
     expect(task('arroser')).toMatchObject({ sourceRow: 'r2', title: 'Arroser' });
+  });
+});
+
+describe('relecture de la PR 517', () => {
+  it('une écriture qui ne finit jamais : la base est dégelée, l’échec dit, la suivante passe', async () => {
+    const before = rewriteTimeout.ms;
+    rewriteTimeout.ms = 200;
+    cleanups.push(() => (rewriteTimeout.ms = before));
+    const { id, task } = await base();
+    await backend.setRowContent(id, 'r1', sheet(list(taskItem('taille', 'Tailler'))));
+    await useAgenda.getState().loadAll();
+    const real = backend.setRowContent.bind(backend);
+    let first = true;
+    vi.spyOn(backend, 'setRowContent').mockImplementation(async (...args) => {
+      if (!first) return real(...args);
+      first = false;
+      return new Promise(() => {});
+    });
+    useToasts.setState({ toasts: [] });
+    let finished = false;
+    void toggleOrReport(task()!);
+    void toggleOrReport(task('taille')!).then(() => (finished = true));
+    await act(async () => {
+      await settle(800);
+    });
+    expect({ finished, frozen: isFrozen(id), other: task('taille')?.done }).toEqual({
+      finished: true,
+      frozen: false,
+      other: true,
+    });
+    expect(useToasts.getState().toasts.map((toast) => toast.message)).toContain(
+      'La tâche n’a pas été modifiée : l’enregistrement ne répond pas. La fiche reste modifiable ; réessayez.',
+    );
+  });
+
+  it('cocher puis décocher, la première réécriture reprise : l’ordre est gardé', async () => {
+    const { id, task, stored } = await base();
+    const editor = await openSheet(id, 'r2');
+    const real = backend.getRowContent.bind(backend);
+    let typed = false;
+    vi.spyOn(backend, 'getRowContent').mockImplementation(async (...args) => {
+      const out = await real(...args);
+      // La fiche de la ligne écrit pendant la première réécriture : elle sera reprise, et la
+      // seconde (décocher) ne doit pas passer entre deux de ses reprises.
+      if (!editor.isEditable && !typed) {
+        typed = true;
+        editor.commands.insertContentAt(1, 'Tapé. ');
+      }
+      return out;
+    });
+    await act(async () => {
+      await Promise.all([toggleOrReport(task()!), toggleOrReport(task()!)]);
+    });
+    await settle(800);
+    expect((await stored()).includes('"checked":true')).toBe(false);
+    expect(await stored()).toContain('Tapé.');
+    expect(task()?.done).toBe(false);
+  });
+
+  it('la fiche d’une autre ligne qui enregistre pendant la réécriture ne la fait pas refaire', async () => {
+    const { id, task } = await base();
+    const r1 = await openSheet(id, 'r1');
+    const writes: string[] = [];
+    const real = backend.setRowContent.bind(backend);
+    vi.spyOn(backend, 'setRowContent').mockImplementation(async (...args) => {
+      writes.push(args[1]);
+      return real(...args);
+    });
+    await act(async () => {
+      r1.commands.insertContentAt(1, 'Tapé. ');
+    });
+    await act(async () => {
+      await toggleAgendaItem(task()!);
+    });
+    await settle(800);
+    expect(writes.filter((row) => row === 'r2')).toHaveLength(1);
+    expect(writes).toContain('r1');
+    expect(JSON.stringify(await backend.getRowContent(id, 'r1'))).toContain('Tapé.');
+  });
+
+  it('une tâche retirée de la fiche entre-temps : un message, rien n’est écrit', async () => {
+    const { id, task } = await base();
+    const item = task()!;
+    await backend.setRowContent(id, 'r2', sheet(para('Plus de tâche')));
+    const write = vi.spyOn(backend, 'setRowContent');
+    useToasts.setState({ toasts: [] });
+    await act(async () => {
+      await toggleOrReport(item);
+    });
+    expect(write).not.toHaveBeenCalled();
+    expect(useToasts.getState().toasts.at(-1)?.message).toBe(
+      'Cette tâche n’est plus dans la fiche de sa ligne.',
+    );
   });
 });
 

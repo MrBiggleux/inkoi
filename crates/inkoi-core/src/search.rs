@@ -59,7 +59,7 @@ pub(crate) const MIGRATION: &str = r#"
     INSERT OR REPLACE INTO settings (key, value) VALUES ('core.searchReindex', 'true');
 "#;
 
-const REINDEX_KEY: &str = "core.searchReindex";
+pub(crate) const REINDEX_KEY: &str = "core.searchReindex";
 
 /// Un passage cherchable d'une page.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -483,7 +483,7 @@ pub(crate) const MIGRATION_ROW_TITLES: &str = r#"
     INSERT OR REPLACE INTO settings (key, value) VALUES ('core.rowTitles', 'true');
 "#;
 
-const ROW_TITLES_KEY: &str = "core.rowTitles";
+pub(crate) const ROW_TITLES_KEY: &str = "core.rowTitles";
 
 /// Requête FTS5 à partir d'une saisie libre : chaque mot entre guillemets (aucun opérateur
 /// interprété), le dernier en préfixe pour chercher pendant la frappe. `None` sans mot.
@@ -612,18 +612,28 @@ impl SqliteStore {
         for id in &gone {
             delete.execute(params![page_id, format!("r:{id}")])?;
         }
-        // Titres des lignes : ceux des lignes changées, ceux des lignes retirées.
+        // Titres des lignes : pour chaque identifiant touché (ligne changée ou retirée), celui de
+        // la première ligne qui le porte encore, ou aucun. Identifiants en double : la première,
+        // comme `index_row_titles` et `row_labels` ; une autre qui change ou part n'y fait rien.
+        // Les lignes sont déjà rangées : la première se trouve par l'index des identifiants, sans
+        // parcourir la base (une cellule d'une base de 20 000 lignes).
         let title = title_property(properties);
-        let changed: Vec<(&str, Option<&str>)> = diff
+        let touched: HashSet<&str> = diff
             .changed
             .iter()
-            .filter_map(|(position, _)| {
-                let row = rows.get(*position)?;
-                let id = row.get("id").and_then(Value::as_str)?;
-                Some((id, row_title(title, row).map(|(_, text)| text)))
-            })
-            .chain(gone.iter().map(|id| (id.as_str(), None)))
+            .filter_map(|(position, _)| rows.get(*position)?.get("id")?.as_str())
+            .chain(gone.iter().map(String::as_str))
             .collect();
+        let mut first_row = self.conn.prepare_cached(crate::db_rows::ROW_DATA_SQL)?;
+        let mut titles: Vec<(&str, Option<String>)> = Vec::with_capacity(touched.len());
+        for id in touched {
+            let data: Option<String> = first_row.query_row(params![page_id, id], |r| r.get(0)).optional()?;
+            let text = data
+                .and_then(|data| serde_json::from_str::<Value>(&data).ok())
+                .and_then(|row| row_title(title, &row).map(|(_, text)| text.to_owned()));
+            titles.push((id, text));
+        }
+        let changed: Vec<(&str, Option<&str>)> = titles.iter().map(|(id, text)| (*id, text.as_deref())).collect();
         self.set_row_titles(page_id, &changed)?;
         let mut update = self
             .conn
@@ -687,7 +697,21 @@ impl SqliteStore {
         let properties = content.get("properties").and_then(Value::as_array).unwrap_or(&empty);
         let rows = content.get("rows").and_then(Value::as_array).unwrap_or(&empty);
         let title = title_property(properties);
-        let wanted: HashMap<&str, &str> = rows.iter().filter_map(|row| row_title(title, row)).collect();
+        // Identifiants en double : la première ligne de chacun, comme `row_labels` (« [[ » ne
+        // propose pas une ligne sous un titre qui n'est pas le sien).
+        let mut seen: HashSet<&str> = HashSet::new();
+        let mut wanted: HashMap<&str, &str> = HashMap::new();
+        for row in rows {
+            let Some(id) = row.get("id").and_then(Value::as_str) else {
+                continue;
+            };
+            if !seen.insert(id) {
+                continue;
+            }
+            if let Some((_, text)) = row_title(title, row) {
+                wanted.insert(id, text);
+            }
+        }
         let current: Vec<(i64, String, String)> = {
             let mut stmt = self
                 .conn
@@ -1621,6 +1645,10 @@ mod tests {
         let store = SqliteStore::open(&path).unwrap();
         assert!(store.search_rows("potager", 5).unwrap().is_empty());
         assert!(store.get_setting(ROW_TITLES_KEY).unwrap().is_some(), "drapeau gardé");
+        // Relecture de la PR 517, point 3 : les rattrapages en attente se voient (Réglages ›
+        // Données). Celui de la recherche (migration n° 10, base jamais ouverte) écrit aussi les
+        // titres des bases : il échoue avec lui.
+        assert_eq!(store.pending_catch_ups().unwrap(), ["search", "rowTitles"]);
         store.conn.execute_batch("DROP TRIGGER essai_echec;").unwrap();
         drop(store);
         let store = SqliteStore::open(&path).unwrap();
@@ -1632,6 +1660,7 @@ mod tests {
             .collect();
         assert_eq!(found, ["r1"]);
         assert!(store.get_setting(ROW_TITLES_KEY).unwrap().is_none(), "une fois");
+        assert!(store.pending_catch_ups().unwrap().is_empty());
     }
 
     /// Les titres suivent chaque écriture : cellule modifiée, ligne retirée, propriété titre
@@ -1676,6 +1705,9 @@ mod tests {
             "title",
         );
         assert!(found("delta").is_empty());
+        // La table elle-même, que `search_rows` filtre par les libellés : la ligne retirée n'y est
+        // plus (chemin par différence, propriétés inchangées).
+        assert_eq!(stored_titles(&store, &base), [("r1".to_owned(), "Epsilon".to_owned())]);
         // Plus de propriété `title` : la première propriété devient le titre.
         write(
             json!([{ "id": "r1", "cells": { "a": "Alpha", "b": "Epsilon" } }]),
@@ -1683,11 +1715,74 @@ mod tests {
         );
         assert_eq!(found("alpha"), ["r1"]);
         assert!(found("epsilon").is_empty());
+        // Chemin complet (propriétés changées) : une ligne retirée en même temps part aussi.
+        write(json!([{ "id": "r3", "cells": { "b": "Zêta" } }]), "title");
+        assert_eq!(stored_titles(&store, &base), [("r3".to_owned(), "Zêta".to_owned())]);
+        write(
+            json!([{ "id": "r1", "cells": { "a": "Alpha", "b": "Epsilon" } }]),
+            "text",
+        );
         // Corbeille : les titres partent avec la base et reviennent avec elle.
         store.trash_page(&base).unwrap();
         assert!(found("alpha").is_empty());
         store.trash_restore(&base, None).unwrap();
         assert_eq!(found("alpha"), ["r1"]);
+    }
+
+    /// Titres tels qu'ils sont dans `row_titles`, sans le filtre des libellés de `search_rows`.
+    fn stored_titles(store: &SqliteStore, base: &str) -> Vec<(String, String)> {
+        let mut stmt = store
+            .conn
+            .prepare("SELECT row_id, title FROM row_titles WHERE page_id = ?1 ORDER BY row_id, id")
+            .unwrap();
+        let rows = stmt.query_map([base], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        rows.collect::<std::result::Result<_, _>>().unwrap()
+    }
+
+    /// Relecture de la PR 517, point 2 : deux lignes au même identifiant (inhabituel). « [[ »
+    /// propose la première, sous son titre, comme `row_labels` qui la nomme ; par le chemin
+    /// complet comme par celui des seules lignes changées.
+    #[test]
+    fn duplicated_row_ids_are_proposed_by_their_first_row() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let content =
+            |rows: Value| json!({ "properties": [{ "id": "t", "type": "title" }], "rows": rows, "views": [] });
+        let base = page(
+            &store,
+            "B",
+            PageKind::Database,
+            content(json!([{ "id": "a", "cells": { "t": "Premier" } }, { "id": "a", "cells": { "t": "Second" } }])),
+        );
+        let hits = |q: &str| -> Vec<String> {
+            store
+                .search_rows(q, 5)
+                .unwrap()
+                .into_iter()
+                .map(|h| format!("{}={}", h.row_id, h.title))
+                .collect()
+        };
+        assert_eq!(hits("premier"), ["a=Premier"]);
+        assert!(hits("second").is_empty());
+        let write = |rows: Value| {
+            store
+                .update_page(
+                    &base,
+                    PagePatch {
+                        content: Some(content(rows)),
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+        };
+        // La seconde change : rien ne change pour « [[ ».
+        write(json!([{ "id": "a", "cells": { "t": "Premier" } }, { "id": "a", "cells": { "t": "Troisième" } }]));
+        assert_eq!(stored_titles(&store, &base), [("a".to_owned(), "Premier".to_owned())]);
+        // La première change : son titre suit.
+        write(json!([{ "id": "a", "cells": { "t": "Quatrième" } }, { "id": "a", "cells": { "t": "Troisième" } }]));
+        assert_eq!(stored_titles(&store, &base), [("a".to_owned(), "Quatrième".to_owned())]);
+        // La seconde part : la première reste proposée.
+        write(json!([{ "id": "a", "cells": { "t": "Quatrième" } }]));
+        assert_eq!(hits("quatrieme"), ["a=Quatrième"]);
     }
 
     #[test]

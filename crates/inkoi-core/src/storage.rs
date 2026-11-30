@@ -68,7 +68,7 @@ use crate::pool::Database;
 use crate::store::SqliteStore;
 
 /// Ce que les données prennent sur le disque, en octets, pour Réglages › Données.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct StorageUsage {
@@ -84,6 +84,9 @@ pub struct StorageUsage {
     /// Nombre de fichiers dans ce dossier.
     #[cfg_attr(test, ts(type = "number"))]
     pub attachment_files: u64,
+    /// Index dérivés dont le rattrapage a échoué à l'ouverture (`pending_catch_ups`) : refaits au
+    /// lancement suivant. Vide d'ordinaire.
+    pub pending_indexes: Vec<String>,
 }
 
 /// Compte rendu d'un compactage : taille de la base (journal compris) avant et après.
@@ -169,6 +172,7 @@ impl Database {
             versions: self.read(|s| s.versions_size())?,
             attachments: bytes,
             attachment_files: files,
+            pending_indexes: self.read(|s| s.pending_catch_ups())?,
         })
     }
 

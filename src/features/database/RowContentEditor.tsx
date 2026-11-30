@@ -24,6 +24,7 @@ import { useAgenda } from '@/store/agenda';
 import { linksMayHaveChanged } from '@/store/linkIndex';
 import { useSearchTarget } from '@/store/searchTarget';
 import { toast } from '@/store/toasts';
+import { useWorkspace } from '@/store/workspace';
 import '@/features/editor/editor.css';
 import '@/features/editor/rich.css';
 
@@ -162,6 +163,8 @@ function Editor({
           // rejoignent la vue Tâches.
           linksMayHaveChanged();
           useAgenda.getState().updateRow(pageId, rowId, isEmpty(doc) ? null : doc);
+          // La base a changé (récents, « modifié il y a »), sans que ses lignes changent.
+          useWorkspace.getState().rowContentSaved(pageId);
         },
         (error: unknown) => toast(describeError(error), 'error'),
       );

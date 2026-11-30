@@ -261,7 +261,7 @@ pub(crate) const MIGRATION_ROWS: &str = r#"
     INSERT OR REPLACE INTO settings (key, value) VALUES ('core.rowLinks', 'true');
 "#;
 
-const ROW_LINKS_KEY: &str = "core.rowLinks";
+pub(crate) const ROW_LINKS_KEY: &str = "core.rowLinks";
 
 /// Migration n° 25 (relecture de la PR 508) : une réparation, une fois, de ce que le rattrapage
 /// de la n° 23 laissait ([`SqliteStore::repair_row_links_if_needed`]). Aucune table ne change.
@@ -269,7 +269,7 @@ pub(crate) const MIGRATION_ROWS_REPAIR: &str = r#"
     INSERT OR REPLACE INTO settings (key, value) VALUES ('core.rowLinksRepair', 'true');
 "#;
 
-const ROW_LINKS_REPAIR_KEY: &str = "core.rowLinksRepair";
+pub(crate) const ROW_LINKS_REPAIR_KEY: &str = "core.rowLinksRepair";
 
 /// Une source de rétrolien : la page qui cite, et la ligne de cette base qui porte le lien.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

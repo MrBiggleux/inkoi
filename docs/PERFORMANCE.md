@@ -834,6 +834,11 @@ schéma 26), puis mesurée par les deux cœurs, `--release`, Apple M4 Pro, deux 
   compactage, 165,5 → 174,8 Mo après).
 - Écriture d'une cellule, insertion d'une ligne : dans le bruit des deux passages ; l'index des titres n'est
   réécrit que pour les lignes dont le titre change.
+- **Relecture de la PR 517** (identifiants de ligne en double : la première ligne partout). Le titre d'une ligne
+  touchée est celui de la première ligne qui porte son identifiant, trouvée par l'index `db_rows_id`. Un premier
+  essai qui parcourait les lignes en mémoire coûtait 2 ms de plus à l'écriture d'une cellule de la base de
+  20 000 lignes (34,5 à 36,6 ms avant, 37,0 à 39,0 après, à chaud) ; par l'index, 34,0 ms avant et 34,5 à 36,2
+  après, dans le bruit. Base générée par `2b31dda`, quatre passages alternés.
 
 ### Tâches du contenu d'une ligne (ADR 0021 §5, lot R1.4, 30 novembre 2026)
 

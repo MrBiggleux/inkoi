@@ -318,7 +318,12 @@ attachments: number,
 /**
  * Nombre de fichiers dans ce dossier.
  */
-attachmentFiles: number, };
+attachmentFiles: number, 
+/**
+ * Index dérivés dont le rattrapage a échoué à l'ouverture (`pending_catch_ups`) : refaits au
+ * lancement suivant. Vide d'ordinaire.
+ */
+pendingIndexes: Array<string>, };
 
 export type Compaction = { before: number, after: number, 
 /**

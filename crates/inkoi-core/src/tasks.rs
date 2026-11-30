@@ -434,7 +434,7 @@ pub(crate) const MIGRATION_DETAILS: &str = r#"
     INSERT OR REPLACE INTO settings (key, value) VALUES ('core.tasksReindex', 'true');
 "#;
 
-const REINDEX_KEY: &str = "core.tasksReindex";
+pub(crate) const REINDEX_KEY: &str = "core.tasksReindex";
 
 /// Migration n° 26 (ADR 0021 §5, lot R1.4) : les tâches du contenu des lignes. Ajout seulement :
 /// la ligne qui porte une tâche (`source_row`, vide pour les autres), un index pour réécrire les
@@ -446,7 +446,7 @@ pub(crate) const MIGRATION_ROWS: &str = r#"
     INSERT OR REPLACE INTO settings (key, value) VALUES ('core.rowTasks', 'true');
 "#;
 
-const ROW_TASKS_KEY: &str = "core.rowTasks";
+pub(crate) const ROW_TASKS_KEY: &str = "core.rowTasks";
 
 /// Un rappel à envoyer, avec sa clé à marquer ensuite (`mark_reminders_fired`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

@@ -316,6 +316,8 @@ export const database: Messages['database'] = {
     removeIcon: 'Remove icon',
     taskConflict: 'The task was not changed: its record was saving at the same time. Try again.',
     taskGone: 'This task is no longer in its record.',
+    taskTimeout:
+      'The task was not changed: saving is not responding. The record stays editable; try again.',
   },
   views: {
     table: 'Table',
