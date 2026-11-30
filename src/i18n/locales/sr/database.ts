@@ -309,6 +309,7 @@ export const database: Messages['database'] = {
     loading: 'Učitavanje sadržaja…',
     openFullPage: 'Otvori preko cele strane',
     openInDrawer: 'Otvori u bočnom panelu',
+    copyLink: 'Kopiraj vezu',
     actions: 'Radnje reda',
     gone: 'Ovaj red više ne postoji.',
     tasksProgress: 'Označeno {done} od {total}',

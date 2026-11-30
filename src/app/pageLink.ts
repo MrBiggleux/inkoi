@@ -4,13 +4,12 @@ import type { PageSummary } from '@/lib/types';
 import { toast } from '@/store/toasts';
 
 /**
- * « Copier le lien » d'une page (E1.1). Le presse-papiers reçoit une mention de page en HTML
- * (`span[data-page-mention]`, lue par l'éditeur : collée dans un document, elle devient un lien
- * vers la page) et son titre en texte brut pour les autres applications.
+ * Pose une mention dans le presse-papiers : en HTML pour l'éditeur (`span[data-page-mention]`,
+ * collée dans un document elle devient un lien), et son titre en texte brut pour les autres
+ * applications.
  */
-export async function copyPageLink(page: PageSummary): Promise<void> {
-  const title = page.title || t('common.untitled');
-  const html = `<span data-page-mention="${escapeHtml(page.id)}">${escapeHtml(title)}</span>`;
+async function copyMention(attributes: string, title: string): Promise<void> {
+  const html = `<span ${attributes}>${escapeHtml(title)}</span>`;
   try {
     await navigator.clipboard.write([
       new ClipboardItem({
@@ -23,4 +22,23 @@ export async function copyPageLink(page: PageSummary): Promise<void> {
     await navigator.clipboard.writeText(title);
   }
   toast(t('shell.pageMenu.linkCopied'), 'success');
+}
+
+/** « Copier le lien » d'une page (E1.1) : une mention de cette page. */
+export function copyPageLink(page: PageSummary): Promise<void> {
+  return copyMention(
+    `data-page-mention="${escapeHtml(page.id)}"`,
+    page.title || t('common.untitled'),
+  );
+}
+
+/**
+ * « Copier le lien » d'une ligne de base (ADR 0021 §5) : une mention de cette ligne, par sa base
+ * (`data-page-mention`) et son identifiant (`data-row`).
+ */
+export function copyRowLink(pageId: string, rowId: string, title: string): Promise<void> {
+  return copyMention(
+    `data-page-mention="${escapeHtml(pageId)}" data-row="${escapeHtml(rowId)}"`,
+    title || t('database.untitled'),
+  );
 }

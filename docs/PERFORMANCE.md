@@ -731,3 +731,37 @@ photos JPEG de 1,5 Mio (2 000 × 1 500), trois captures PNG de 0,8 Mio et un pan
   recopiée) ajoute environ 6 ms à l'écriture de ces 30 Mio : 91 ms, contre 85 ms sans ce passage. Ces images de
   synthèse n'en portent pas : leur poids ne change pas.
 - Les pages déjà importées gardent leurs images incorporées : leur conversion est le lot M1.5.
+
+### Liens à la précision de la ligne (ADR 0021 §5, lot R1.3, 30 novembre 2026)
+
+Base de référence générée par le cœur d'avant le lot (schéma 22), puis mesurée par les deux cœurs, `--release`,
+Apple M4 Pro, deux passages alternés. `--run` écrit d'abord, dans 200 fiches de la base de 20 000 lignes, un
+contenu qui cite la page la plus citée : c'est l'état d'une base dont on se sert comme d'un carnet.
+
+| Opération                                                            | Avant, froid (ms) | Avant, chaud (ms) | Après, froid (ms) | Après, chaud (ms) |
+| -------------------------------------------------------------------- | ----------------: | ----------------: | ----------------: | ----------------: |
+| Ouverture de la base, arborescence et métadonnées                    |      82,9 à 133,9 |        9,4 à 10,3 |         381 à 416 |       10,4 à 10,8 |
+| Saisie depuis l'éditeur (document de 2 000 blocs, 300 mentions)      |       12,3 à 14,4 |       12,1 à 12,6 |       13,0 à 13,7 |       10,6 à 10,9 |
+| Enregistrement d'une cellule de la base de 20 000 lignes             |       39,6 à 41,6 |       32,3 à 33,8 |       42,0 à 42,7 |       32,9 à 33,3 |
+| Fiche d'une ligne : enregistrement de son contenu                    |         2,6 à 2,7 |               1,8 |         0,3 à 0,5 |               0,2 |
+| Fiche d'une ligne : contenu qui cite une page (200 fiches en citent) |         2,4 à 2,5 |         2,4 à 2,8 |         0,3 à 0,4 |         0,2 à 0,3 |
+| Rétroliens d'une page (index `links`)                                |               1,5 |         1,1 à 1,2 |               1,4 |         1,1 à 1,2 |
+| Rétroliens d'une page, lignes nommées (`links` et `row_links`)       |                 — |                 — |         1,7 à 1,9 |         1,3 à 1,4 |
+| Rétroliens d'une ligne (`row_links`)                                 |                 — |                 — |             < 0,1 |             < 0,1 |
+| Libellé d'une ligne citée, dans la base de 20 000 lignes             |                 — |                 — |               8,6 |               8,7 |
+| Libellés de 50 lignes citées de cette base, en un appel              |                 — |                 — |       11,7 à 12,1 |              12,1 |
+| « [[ » : 40 lignes proposées par l'index de recherche, avec libellé  |                 — |                 — |       20,5 à 21,7 |       20,9 à 21,5 |
+
+- **Première ouverture après la mise à jour** : 381 à 416 ms au lieu d'une centaine, une seule fois. C'est la
+  migration n° 23, et surtout la sauvegarde qui la précède (`VACUUM INTO` d'une base de 110 Mo). La base de
+  référence n'a aucune ligne qui cite une page : le rattrapage des bases existantes n'y a rien à faire. Il relit
+  seulement les bases qui ont dans `links` un lien venu d'une ligne, une fois.
+- **Enregistrer le contenu d'une fiche coûte moins** : `set_row_content` relisait le contenu de toutes les fiches
+  de la base pour en refaire les liens ; il n'indexe plus que la ligne écrite.
+- **Saisie et enregistrement d'une cellule** : une lecture de plus par écriture (les liens par ligne de la page),
+  sans effet mesurable.
+- **Libellés** : une ligne se trouve par `instr` sur les lignes de sa base (8,6 ms sur 20 000 lignes) ; à partir
+  de deux lignes d'une même base, un seul passage qui n'analyse que l'identifiant (12 ms pour cinquante). Un
+  document qui cite vingt lignes fait un appel, pas vingt.
+- Non mesuré : l'interface (le menu de « [[ » attend la réponse du cœur à chaque frappe, sans délai ajouté), et
+  l'application Tauri.

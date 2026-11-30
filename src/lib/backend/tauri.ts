@@ -61,6 +61,9 @@ export const tauriBackend: Backend = {
   movePages: (ids, parentId, beforeId) => invoke('pages_move_many', { ids, parentId, beforeId }),
   deletePage: (id) => invoke('pages_delete', { id }),
   backlinks: (pageId) => invoke('links_backlinks', { pageId }),
+  linkSources: (pageId, rowId) => invoke('links_sources', { pageId, rowId: rowId ?? null }),
+  rowLabels: (rows) => invoke('rows_labels', { rows }),
+  searchRows: (query, limit) => invoke('rows_search', { query, limit: limit ?? null }),
   bookOutline: (bookId) => invoke('books_outline', { bookId }),
   async bookPreview(request, count, onProgress) {
     const stop = await bookEvents(request.opId, onProgress);

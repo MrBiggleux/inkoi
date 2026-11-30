@@ -683,6 +683,10 @@ export const editor = {
     deleted: 'Page supprimée',
     open: 'Ouvrir « {title} »',
     deletedTitle: 'Cette page a été supprimée',
+    /** Ligne de base citée (ADR 0021 §5) : groupe de « [[ », et ligne qui n'existe plus. */
+    rows: 'Lignes',
+    rowDeleted: 'Ligne supprimée',
+    rowDeletedTitle: 'Cette ligne a été supprimée',
     fallback: 'Page',
     subpageFailed: 'Sous-page impossible à créer : {error}',
     group: 'Pages',

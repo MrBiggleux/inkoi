@@ -43,7 +43,7 @@ import { createDemoMcp, MCP_CONNECTOR } from './demoMcp';
 import { createDemoGitHub, GITHUB_DEMO_ACTIONS } from './demoGitHub';
 import { emptySchema, isKnownKind, isReadOnlyPage } from '../pageKinds';
 import { lightNotebook, mergeNotebookPages, readNotebook } from '../notebook';
-import { linkedIssues, linkedPageIds, projectLinkIds } from '../pageLinks';
+import { citingPages, linkedIssues, linkSources } from '../pageLinks';
 import { bookContentError, bookOutline, countWords } from '../book';
 import { localDay, recordWriting, writingStats, type WritingRecord } from '../writing';
 import { pageTasks } from '../tasks';
@@ -1267,6 +1267,23 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
     );
   };
 
+  /** Titre et icône d'une ligne (ADR 0021), comme `row_label` du cœur ; `null` si elle manque. */
+  const rowLabel = (page: Page | undefined, rowId: string) => {
+    if (page?.kind !== 'database') return null;
+    const found = findRow(page, rowId);
+    if (!found) return null;
+    const properties =
+      isRecord(page.content) && Array.isArray(page.content.properties)
+        ? (page.content.properties as { id?: unknown; type?: unknown }[])
+        : [];
+    const titleId = (properties.find((p) => p.type === 'title') ?? properties[0])?.id;
+    const title = isRecord(found.cells) && typeof titleId === 'string' ? found.cells[titleId] : '';
+    return {
+      title: typeof title === 'string' ? title : '',
+      ...(typeof found.icon === 'string' && found.icon ? { icon: found.icon } : {}),
+    };
+  };
+
   const getPage = async (id: string): Promise<Page> => {
     let page = pages.get(id);
     if (!page) throw new BackendError('pageNotFound', id);
@@ -2253,17 +2270,42 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
           .filter((p) => linkedIssues(p.kind, p.content).has(pageId))
           .sort((a, b) => a.position - b.position || a.id.localeCompare(b.id))
           .map((p) => p.id);
-      // Même résultat que l'index du cœur (#96) ; ici, les pages simulées sont relues.
-      return [...pages.values()]
-        .filter((p) => p.id !== pageId)
-        .filter((p) =>
-          p.kind === 'document'
-            ? linkedPageIds(p.content).has(pageId)
-            : // Projet (C2.1) : ses pages rattachées, comme `links.rs`.
-              p.kind === 'project' && projectLinkIds(p.content).has(pageId),
-        )
-        .sort((a, b) => a.position - b.position || a.id.localeCompare(b.id))
-        .map((p) => p.id);
+      // Même résultat que l'index du cœur (#96) ; ici, les pages simulées sont relues. Comme lui :
+      // documents, projets, et bases (relations, pages citées dans le contenu de leurs lignes).
+      return citingPages(pages.values(), pageId);
+    },
+
+    async linkSources(pageId, rowId) {
+      // Comme `backlinks_of` du cœur (ADR 0021 §5) : la ligne qui porte le lien est nommée.
+      return linkSources(pages.values(), pageId, rowId);
+    },
+
+    async rowLabels(rows) {
+      // Comme `row_labels` du cœur : le titre par la propriété `title` de la base, et l'icône.
+      return rows.map(({ pageId, rowId }) => rowLabel(pages.get(pageId), rowId));
+    },
+
+    async searchRows(query, limit = 20) {
+      // Comme `search_rows` du cœur : les lignes dont le texte contient tous les mots, plusieurs
+      // par base ; ici dans l'ordre des pages puis des lignes, sans classement fin.
+      const words = foldText(query)
+        .split(/\s+/u)
+        .filter((w) => /[\p{L}\p{N}]/u.test(w));
+      if (!words.length) return [];
+      const hits = [];
+      for (const page of [...pages.values()].sort((x, y) => x.position - y.position)) {
+        if (page.kind !== 'database') continue;
+        for (const block of searchBlocks(page.kind, page.content)) {
+          if (!block.block.startsWith('r:')) continue;
+          const folded = foldText(block.text);
+          if (!words.every((w) => folded.includes(w))) continue;
+          const rowId = block.block.slice(2);
+          const label = rowLabel(page, rowId);
+          if (label) hits.push({ pageId: page.id, rowId, ...label });
+          if (hits.length >= limit) return hits;
+        }
+      }
+      return hits;
     },
 
     async deletePage(id) {

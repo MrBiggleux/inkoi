@@ -4,6 +4,7 @@ import {
   ChevronUp,
   Copy,
   ImagePlus,
+  Link2,
   Maximize2,
   PanelRightOpen,
   Plus,
@@ -12,6 +13,7 @@ import {
 } from 'lucide-react';
 import { lazy, Suspense, type RefObject } from 'react';
 import { holdFocus } from '@/app/focus';
+import { copyRowLink } from '@/app/pageLink';
 import { askConfirm } from '@/bestiaire/confirm';
 import { focusOrigin } from '@/bestiaire/focus';
 import { Popover } from '@/components/Popover';
@@ -29,6 +31,7 @@ import { useDatabase } from './context';
 import { PropertyIcon } from './icons';
 import type { Row } from './model';
 import { deleteRow } from './ops';
+import { rowTitle } from './relations';
 import { useRowActions, type Direction, type RowFrame } from './rowActions';
 import type { RowHeadAdd } from './RowHead';
 import { rowCover } from './rowLook';
@@ -111,7 +114,7 @@ export function RowMenu({
   add?: RowHeadAdd;
 }) {
   const t = useT();
-  const { pageId, change } = useDatabase();
+  const { pageId, db, change } = useDatabase();
   // Bouton du menu : le choix d'une icône ou d'une couverture s'ouvre sous lui.
   const button = anchor;
   const { duplicate, addAtEnd } = useRowActions(row);
@@ -167,6 +170,12 @@ export function RowMenu({
             onClick={run(() => openRowInDrawer(pageId, row.id))}
           />
         )}
+        {/* Une mention de la ligne, à coller dans une page ou dans une autre ligne (ADR 0021 §5). */}
+        <MenuItem
+          icon={<Link2 size={15} />}
+          label={t('database.row.copyLink')}
+          onClick={run(() => void copyRowLink(pageId, row.id, rowTitle(db, row)))}
+        />
         {(add?.icon || add?.cover) && <MenuSeparator />}
         {add?.icon && (
           <MenuItem

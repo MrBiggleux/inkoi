@@ -1,9 +1,10 @@
 [[set]]
 identifier = "links"
-description = "Récupérer l'aperçu d'un lien public et les rétroliens d'une page."
+description = "Récupérer l'aperçu d'un lien public et les rétroliens d'une page ou d'une ligne."
 permissions = [
   "allow-links-preview",
   "allow-recipes-fetch",
   "allow-recipes-save-photo",
   "allow-links-backlinks",
+  "allow-links-sources",
 ]

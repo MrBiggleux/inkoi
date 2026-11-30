@@ -1,0 +1,539 @@
+{
+  "_": "Liens à la précision de la ligne (ADR 0021 §5) : suite partagée entre le cœur (`links::backlinks_of`, `links::backlinks`) et le moteur de démonstration (`src/lib/pageLinks.ts`). `pages` : les pages écrites ; `backlinks` : pages qui citent une page ; `sources` : ce qui cite une page (`row` nul) ou l'une de ses lignes.",
+  "pages": [
+    {
+      "id": "carnet",
+      "kind": "document",
+      "position": 1,
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Cible."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "annexe",
+      "kind": "document",
+      "position": 2,
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Sources."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "journal",
+      "kind": "document",
+      "position": 3,
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Voir "
+              },
+              {
+                "type": "pageMention",
+                "attrs": {
+                  "pageId": "carnet",
+                  "title": "x"
+                }
+              },
+              {
+                "type": "footnote",
+                "attrs": {
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Source : "
+                    },
+                    {
+                      "type": "pageMention",
+                      "attrs": {
+                        "pageId": "annexe",
+                        "title": "x"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "type": "pageLink",
+            "attrs": {
+              "pageId": "annexe",
+              "title": "x",
+              "display": "link"
+            }
+          },
+          {
+            "type": "blockRef",
+            "attrs": {
+              "pageId": "carnet",
+              "blockId": "b1",
+              "mode": "quote"
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "pageMention",
+                "attrs": {
+                  "pageId": "lectures",
+                  "title": "x",
+                  "rowId": "r3"
+                }
+              },
+              {
+                "type": "text",
+                "text": " et "
+              },
+              {
+                "type": "pageMention",
+                "attrs": {
+                  "pageId": "lectures",
+                  "title": "x"
+                }
+              }
+            ]
+          },
+          {
+            "type": "pageLink",
+            "attrs": {
+              "pageId": "lectures",
+              "title": "x",
+              "display": "link",
+              "rowId": "r1"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "auteurs",
+      "kind": "database",
+      "position": 4,
+      "content": {
+        "properties": [
+          {
+            "id": "t",
+            "name": "Nom",
+            "type": "title"
+          }
+        ],
+        "rows": [
+          {
+            "cells": {
+              "t": "Colette"
+            },
+            "id": "a1"
+          }
+        ],
+        "views": [
+          {
+            "id": "v",
+            "name": "Tableau",
+            "type": "table"
+          }
+        ],
+        "activeViewId": "v"
+      }
+    },
+    {
+      "id": "lectures",
+      "kind": "database",
+      "position": 5,
+      "content": {
+        "properties": [
+          {
+            "id": "t",
+            "name": "Nom",
+            "type": "title"
+          },
+          {
+            "id": "rel-auteurs",
+            "name": "Lien",
+            "type": "relation",
+            "relation": {
+              "databaseId": "auteurs"
+            }
+          }
+        ],
+        "rows": [
+          {
+            "cells": {
+              "t": "Sido"
+            },
+            "id": "r1",
+            "content": {
+              "type": "doc",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "pageMention",
+                      "attrs": {
+                        "pageId": "carnet",
+                        "title": "x"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "cells": {
+              "t": "La Vagabonde"
+            },
+            "id": "r2",
+            "content": {
+              "type": "doc",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "pageMention",
+                      "attrs": {
+                        "pageId": "carnet",
+                        "title": "x"
+                      }
+                    },
+                    {
+                      "type": "pageMention",
+                      "attrs": {
+                        "pageId": "lectures",
+                        "title": "x",
+                        "rowId": "r1"
+                      }
+                    },
+                    {
+                      "type": "pageMention",
+                      "attrs": {
+                        "pageId": "lectures",
+                        "title": "x",
+                        "rowId": "r2"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "pageLink",
+                  "attrs": {
+                    "pageId": "annexe",
+                    "title": "x",
+                    "display": "link"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "cells": {
+              "t": "Chéri"
+            },
+            "id": "r3"
+          }
+        ],
+        "views": [
+          {
+            "id": "v",
+            "name": "Tableau",
+            "type": "table"
+          }
+        ],
+        "activeViewId": "v"
+      }
+    },
+    {
+      "id": "courses",
+      "kind": "database",
+      "position": 6,
+      "content": {
+        "properties": [
+          {
+            "id": "t",
+            "name": "Nom",
+            "type": "title"
+          },
+          {
+            "id": "rel-auteurs",
+            "name": "Lien",
+            "type": "relation",
+            "relation": {
+              "databaseId": "auteurs"
+            }
+          }
+        ],
+        "rows": [
+          {
+            "cells": {
+              "t": "Marché"
+            },
+            "id": "c1",
+            "content": {
+              "type": "doc",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "pageMention",
+                      "attrs": {
+                        "pageId": "annexe",
+                        "title": "x"
+                      }
+                    },
+                    {
+                      "type": "pageMention",
+                      "attrs": {
+                        "pageId": "auteurs",
+                        "title": "x"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "cells": {
+              "t": "Épicerie"
+            },
+            "id": "c2"
+          }
+        ],
+        "views": [
+          {
+            "id": "v",
+            "name": "Tableau",
+            "type": "table"
+          }
+        ],
+        "activeViewId": "v"
+      }
+    },
+    {
+      "id": "projet",
+      "kind": "project",
+      "position": 7,
+      "content": {
+        "links": [
+          {
+            "pageId": "carnet"
+          }
+        ]
+      }
+    },
+    {
+      "id": "vrac",
+      "kind": "database",
+      "position": 8,
+      "content": {
+        "properties": [
+          {
+            "id": "t",
+            "name": "Nom",
+            "type": "title"
+          }
+        ],
+        "rows": [
+          {
+            "cells": {
+              "t": "Sans identifiant"
+            },
+            "content": {
+              "type": "doc",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "pageMention",
+                      "attrs": {
+                        "pageId": "annexe",
+                        "title": "x"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "views": [
+          {
+            "id": "v",
+            "name": "Tableau",
+            "type": "table"
+          }
+        ],
+        "activeViewId": "v"
+      }
+    }
+  ],
+  "backlinks": [
+    {
+      "target": "carnet",
+      "expected": [
+        "journal",
+        "lectures",
+        "projet"
+      ]
+    },
+    {
+      "target": "annexe",
+      "expected": [
+        "journal",
+        "lectures",
+        "courses",
+        "vrac"
+      ]
+    },
+    {
+      "target": "auteurs",
+      "expected": [
+        "lectures",
+        "courses"
+      ]
+    },
+    {
+      "target": "lectures",
+      "expected": [
+        "journal"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "name": "une base est nommée par ses lignes",
+      "target": "carnet",
+      "row": null,
+      "expected": [
+        {
+          "pageId": "journal"
+        },
+        {
+          "pageId": "lectures",
+          "rowId": "r1"
+        },
+        {
+          "pageId": "lectures",
+          "rowId": "r2"
+        },
+        {
+          "pageId": "projet"
+        }
+      ]
+    },
+    {
+      "name": "une ligne sans identifiant laisse la base en son nom",
+      "target": "annexe",
+      "row": null,
+      "expected": [
+        {
+          "pageId": "journal"
+        },
+        {
+          "pageId": "lectures",
+          "rowId": "r2"
+        },
+        {
+          "pageId": "courses",
+          "rowId": "c1"
+        },
+        {
+          "pageId": "vrac"
+        }
+      ]
+    },
+    {
+      "name": "une relation reste au nom de la base, à côté de la ligne qui cite",
+      "target": "auteurs",
+      "row": null,
+      "expected": [
+        {
+          "pageId": "lectures"
+        },
+        {
+          "pageId": "courses"
+        },
+        {
+          "pageId": "courses",
+          "rowId": "c1"
+        }
+      ]
+    },
+    {
+      "name": "citer une ligne n'est pas citer sa base",
+      "target": "lectures",
+      "row": null,
+      "expected": [
+        {
+          "pageId": "journal"
+        }
+      ]
+    },
+    {
+      "name": "une ligne citée par un bloc et par une voisine",
+      "target": "lectures",
+      "row": "r1",
+      "expected": [
+        {
+          "pageId": "journal"
+        },
+        {
+          "pageId": "lectures",
+          "rowId": "r2"
+        }
+      ]
+    },
+    {
+      "name": "une ligne n'est pas son propre rétrolien",
+      "target": "lectures",
+      "row": "r2",
+      "expected": []
+    },
+    {
+      "name": "une ligne citée par une mention",
+      "target": "lectures",
+      "row": "r3",
+      "expected": [
+        {
+          "pageId": "journal"
+        }
+      ]
+    },
+    {
+      "name": "une ligne inconnue n'a pas de rétrolien",
+      "target": "lectures",
+      "row": "absente",
+      "expected": []
+    }
+  ]
+}

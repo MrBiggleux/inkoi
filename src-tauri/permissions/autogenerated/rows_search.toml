@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rows-search"
+description = "Enables the rows_search command without any pre-configured scope."
+commands.allow = ["rows_search"]
+
+[[permission]]
+identifier = "deny-rows-search"
+description = "Denies the rows_search command without any pre-configured scope."
+commands.deny = ["rows_search"]

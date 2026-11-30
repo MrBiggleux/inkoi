@@ -14,6 +14,7 @@ import type { LinkPreview } from '../links';
 import type { CraftImportRequest, CraftProgress } from '../craft';
 import type { NotionImportRequest, NotionProgress } from '../notion';
 import type { NotionReport, Reimport } from '../notionImport';
+import type { LinkSource, RowHit, RowLabel, RowRef } from '../pageLinks';
 import type { OneNoteImportRequest, OneNoteProgress } from '../onenote';
 import { isTauri } from '../platform';
 import type { FinishedRecording, Recording } from '../recordings';
@@ -154,6 +155,25 @@ export interface Backend {
    * l'arborescence. Lues dans l'index du cœur (#96), sans relire les documents.
    */
   backlinks(pageId: string): Promise<string[]>;
+  /**
+   * Ce qui cite une page, ou l'une de ses lignes (`rowId`, ADR 0021 §5), dans l'ordre de
+   * l'arborescence. Chaque source est une page, ou la ligne d'une base dont le contenu porte le
+   * lien : une base qui ne cite que par ses lignes est remplacée par ces lignes. Lu dans les
+   * index du cœur.
+   */
+  linkSources(pageId: string, rowId?: string | null): Promise<LinkSource[]>;
+  /**
+   * Titre et icône de lignes citées (mention, bloc « page », rétrolien), dans l'ordre demandé ;
+   * `null` pour une ligne qui n'existe plus. Un seul appel pour toutes les lignes d'un document,
+   * sans charger leurs bases.
+   */
+  rowLabels(rows: RowRef[]): Promise<(RowLabel | null)[]>;
+  /**
+   * Lignes de base à citer (« [[ », ADR 0021 §5) : celles dont le texte contient tous les mots
+   * (le dernier en début de mot), les mieux classées d'abord. Plusieurs lignes d'une même base,
+   * là où `searchPages` ne garde qu'un passage par page. Lues dans l'index de recherche.
+   */
+  searchRows(query: string, limit?: number): Promise<RowHit[]>;
   /**
    * Plan d'un livre (L1.2, ADR 0016) : ses parties dans l'ordre de l'arbre, leur rôle
    * (`page_meta.appearance.bookRole`, chapitre par défaut) et leurs mots, lus sans relire les

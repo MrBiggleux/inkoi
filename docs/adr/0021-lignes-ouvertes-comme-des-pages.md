@@ -189,3 +189,33 @@ la forme du § 2 : `cover` reste une chaîne, le reste va dans `coverLook`. Un a
 
 Reste vrai sur un ancien appareil, sans correction possible depuis une version plus récente : sa copie d'une
 ligne n'a ni icône ni couverture.
+
+## Précisions de mise en œuvre du lot R1.3
+
+Le § 5 laissait au lot la forme exacte de la table des liens. Retenu au lot R1.3 (30 novembre 2026) :
+
+- **`links` n'est pas touchée**, ni dans sa forme ni dans son sens : « la page `source` cite la page
+  `target` ». Une base y cite toujours, comme avant, les pages que citent ses lignes.
+- **Une table de plus**, `row_links (source, source_row, target, target_row, kind)`, porte la précision par
+  ligne de tout lien dont la source ou la cible est une ligne ; `''` vaut « la page elle-même ». Index par
+  cible (`target`, `target_row`). C'est un ajout pur : la migration ne modifie aucune ligne existante.
+- Une mention ou un bloc « page » qui vise une ligne n'entre pas dans `links` : il cite la ligne, pas sa
+  base. Les rétroliens d'une base ne changent donc pas.
+- Les bases existantes sont nommées par leurs lignes au premier lancement, à partir de `links` (celles qui y
+  ont un lien venu d'une ligne), sans parcours des pages.
+- L'autre forme envisagée, deux colonnes de plus dans `links`, demandait de reconstruire la table (sa clé
+  primaire change) : une seule table, mais plus un ajout.
+
+Conséquence constatée, à ajouter à celles de l'ADR : un appareil resté sur une version d'avant ne connaît
+pas `rowId`. Il affiche la mention comme une mention de la base, au titre de la ligne ; ouvrir le document n'y
+change rien ; mais à sa première modification dans ce document, toutes les mentions de ligne du document
+perdent leur ligne et deviennent des mentions de la base, sur tous les appareils après synchronisation. Le
+texte et le titre de la mention restent.
+
+**Décision de l'auteur, le 30 novembre 2026 : l'accepter et le documenter.** Le schéma du contenu n'est pas
+relevé. L'autre voie, étudiée au lot et écartée, était la lecture seule : faire passer une page qui cite une
+ligne au schéma 2 de l'ADR 0020 § 7, avec le format 2 de son journal. Aucune version d'Inkoi n'étant publiée,
+elle ne demandait pas de schéma 3 ; elle rendait en revanche la page, ou la base entière dès qu'une seule de
+ses fiches cite une ligne, non modifiable sur un appareil resté en arrière. Tant que tous les appareils ne
+sont pas à jour, citer une ligne dans un document qu'un ancien appareil modifie fait donc perdre la ligne
+visée, sans correction possible depuis une version récente.

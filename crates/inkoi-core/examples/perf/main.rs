@@ -719,6 +719,95 @@ fn run(dir: &Path) {
         "à l'ouverture de la fiche (#163)",
     );
 
+    // Liens à la précision de la ligne (ADR 0021 §5). D'abord 200 fiches de la grande base qui
+    // citent la page la plus citée : c'est l'état d'une base dont on se sert comme d'un carnet.
+    let row_ids: Vec<String> = database.content["rows"]
+        .as_array()
+        .expect("lignes")
+        .iter()
+        .filter_map(|row| row["id"].as_str().map(str::to_owned))
+        .collect();
+    let cites = |text: &str| {
+        serde_json::json!({ "type": "doc", "content": [{ "type": "paragraph", "content": [
+            { "type": "text", "text": text },
+            { "type": "pageMention", "attrs": { "pageId": marks.most_linked, "title": "x" } }
+        ] }] })
+    };
+    for row in row_ids.iter().step_by(100) {
+        store
+            .set_row_content(&marks.heavy_database, row, Some(cites("Voir ")))
+            .expect("fiche qui cite");
+    }
+    let linked_row = row_ids[150].clone();
+    let mut words = ["Noté dans ", "Repris de "].into_iter();
+    let (cold, warm, _) = twice(|| {
+        store
+            .set_row_content(
+                &marks.heavy_database,
+                &linked_row,
+                Some(cites(words.next().unwrap_or("Voir "))),
+            )
+            .expect("fiche qui cite")
+    });
+    add(
+        "Fiche d'une ligne : enregistrement d'un contenu qui cite une page (200 fiches en citent déjà une)",
+        (cold, warm),
+        Some(100.0),
+        "les liens de cette ligne seulement (ADR 0021 §5)",
+    );
+    // --- R1.3, lectures nouvelles : début
+    let (cold, warm, named) = twice(|| store.backlinks_of(&marks.most_linked, None).expect("sources"));
+    assert!(
+        named.iter().filter(|s| s.row_id.is_some()).count() >= 200,
+        "les lignes qui citent la page sont nommées"
+    );
+    add(
+        "Rétroliens d'une page, lignes nommées (index `links` et `row_links`)",
+        (cold, warm),
+        Some(5.0),
+        "une base qui cite par ses lignes est remplacée par ces lignes",
+    );
+    let (cold, warm, _) = twice(|| {
+        store
+            .backlinks_of(&marks.heavy_database, Some(&linked_row))
+            .expect("sources d'une ligne")
+    });
+    add(
+        "Rétroliens d'une ligne (index `row_links`)",
+        (cold, warm),
+        Some(5.0),
+        "index par cible et ligne",
+    );
+    let one = vec![(marks.heavy_database.clone(), row_ids[19_000].clone())];
+    let (cold, warm, _) = twice(|| store.row_labels(&one).expect("libellé"));
+    add(
+        "Libellé d'une ligne citée, dans la base de 20 000 lignes",
+        (cold, warm),
+        Some(16.0),
+        "une mention : la ligne est trouvée par `instr`",
+    );
+    let fifty: Vec<(String, String)> = row_ids
+        .iter()
+        .step_by(400)
+        .map(|row| (marks.heavy_database.clone(), row.clone()))
+        .collect();
+    let (cold, warm, labels) = twice(|| store.row_labels(&fifty).expect("libellés"));
+    assert!(labels.iter().all(Option::is_some), "chaque ligne citée a son libellé");
+    add(
+        "Libellés de 50 lignes citées de cette base, en un appel",
+        (cold, warm),
+        Some(100.0),
+        "un passage sur ses lignes, seul l'identifiant est analysé",
+    );
+    let (cold, warm, _) = twice(|| store.search_rows("carnet", 40).expect("lignes à citer"));
+    add(
+        "« [[ » : 40 lignes proposées par l'index de recherche, avec leur libellé",
+        (cold, warm),
+        Some(100.0),
+        "à chaque frappe après « [[ », à partir de deux caractères",
+    );
+    // --- R1.3, lectures nouvelles : fin
+
     // Filtres et tris côté cœur (#97) : SQLite ne sort que les cellules utiles.
     let query = |filters: Value, sorts: Value| -> RowQuery {
         serde_json::from_value(serde_json::json!({ "filters": filters, "sorts": sorts })).expect("requête")

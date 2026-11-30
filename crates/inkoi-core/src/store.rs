@@ -120,6 +120,8 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     crate::versions::MIGRATION,
     // Suivi des pages importées (réimport) : empreinte de ce que l'import a écrit.
     crate::import::reimport::MIGRATION,
+    // Liens à la précision de la ligne (R1.3, ADR 0021 §5) : table `row_links`, rien d'autre.
+    crate::links::MIGRATION_ROWS,
 ];
 
 /// Nombre de sauvegardes d'avant migration gardées dans `backups/` ; les plus anciennes partent.
@@ -292,6 +294,8 @@ impl SqliteStore {
         let _ = store.settle_inline_rows(crate::db_rows::RowsBackup::before_settling(backups, saved));
         // Carnets d'une page (schéma 1) devenus des carnets de plusieurs pages (#2).
         store.upgrade_notebooks()?;
+        // Liens par ligne des bases existantes (ADR 0021 §5), après le rangement de leurs lignes.
+        store.reindex_row_links_if_needed()?;
         // Données dérivées à recalculer après une migration (tâches, #98).
         store.reindex_tasks_if_needed()?;
         store.reindex_search_if_needed()?;

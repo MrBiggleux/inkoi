@@ -38,6 +38,14 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Base de la ligne qui porte le lien (ADR 0021 §5) : à droite, plus discrète que le titre. */
+.backlinks-entry .backlinks-entry-base {
+  flex: none;
+  max-width: 45%;
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
 .outline-entry:hover,
 .backlinks-entry:hover {
   background: var(--bg-hover);

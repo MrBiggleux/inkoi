@@ -336,6 +336,18 @@ pub struct SearchRow {
     pub icon: Option<String>,
 }
 
+/// Ligne d'une base proposée à la citation (`[[`, ADR 0021 §5) : son adresse, son titre, son icône.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RowHit {
+    pub page_id: String,
+    pub row_id: String,
+    /// Titre de la ligne (`''` sans titre).
+    pub title: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+}
+
 /// Requête FTS5 à partir d'une saisie libre : chaque mot entre guillemets (aucun opérateur
 /// interprété), le dernier en préfixe pour chercher pendant la frappe. `None` sans mot.
 pub fn fts_query(input: &str) -> Option<String> {
@@ -594,6 +606,97 @@ impl SqliteStore {
         Ok(hits)
     }
 
+    /// Lignes de base dont le texte contient tous les mots (le dernier en début de mot), les
+    /// mieux classées d'abord. Plusieurs lignes d'une même base, là où [`search`](Self::search)
+    /// ne garde qu'un passage par page : c'est ce que « [[ » propose de citer (ADR 0021 §5). Lu
+    /// dans l'index, puis un libellé par ligne trouvée ([`row_labels`](Self::row_labels)).
+    pub fn search_rows(&self, query: &str, limit: usize) -> Result<Vec<RowHit>> {
+        let Some(fts) = fts_query(query) else {
+            return Ok(Vec::new());
+        };
+        let found: Vec<(String, String)> = {
+            let mut stmt = self.conn.prepare_cached(
+                "SELECT t.page_id, substr(t.block, 3)
+                 FROM search JOIN search_text t ON t.id = search.rowid
+                 WHERE search MATCH ?1 AND substr(t.block, 1, 2) = 'r:'
+                 ORDER BY rank
+                 LIMIT ?2",
+            )?;
+            let rows = stmt.query_map(params![fts, limit as i64], |r| Ok((r.get(0)?, r.get(1)?)))?;
+            rows.collect::<std::result::Result<_, _>>()?
+        };
+        let labels = self.row_labels(&found)?;
+        Ok(found
+            .into_iter()
+            .zip(labels)
+            // Ligne gardée dans le JSON de sa base (inhabituelle) : pas de libellé, pas proposée.
+            .filter_map(|((page_id, row_id), label)| {
+                label.map(|label| RowHit {
+                    page_id,
+                    row_id,
+                    title: label.title,
+                    icon: label.icon,
+                })
+            })
+            .collect())
+    }
+
+    /// Titre et icône de lignes désignées par leur base et leur identifiant (ADR 0021 §5 :
+    /// mention, bloc « page », rétrolien), dans l'ordre demandé ; `None` pour une ligne absente.
+    /// Un seul appel pour toutes les lignes qu'un document cite : celles d'une même base sont
+    /// lues en un passage sur ses lignes rangées, dont seul l'identifiant est analysé.
+    pub fn row_labels(&self, rows: &[(String, String)]) -> Result<Vec<Option<SearchRow>>> {
+        let mut by_page: std::collections::BTreeMap<&str, Vec<usize>> = Default::default();
+        for (index, (page_id, _)) in rows.iter().enumerate() {
+            by_page.entry(page_id).or_default().push(index);
+        }
+        let mut labels = vec![None; rows.len()];
+        for (page_id, indices) in by_page {
+            // Une seule ligne de cette base : la lecture d'une ligne, qui écarte les autres par
+            // `instr`. À partir de deux, un passage sur la base coûte moins que deux lectures
+            // (mesuré sur 20 000 lignes : 8,5 ms par lecture, 11,6 ms pour cinquante en un passage).
+            if let [index] = indices[..] {
+                labels[index] = self.search_row(page_id, &rows[index].1)?;
+                continue;
+            }
+            let mut wanted: std::collections::HashMap<&str, Vec<usize>> = Default::default();
+            for index in indices {
+                wanted.entry(rows[index].1.as_str()).or_default().push(index);
+            }
+            let properties: Value = self
+                .conn
+                .query_row(
+                    "SELECT json_extract(content, '$.properties') FROM pages WHERE id = ?1",
+                    [page_id],
+                    |r| r.get::<_, Option<String>>(0),
+                )
+                .optional()?
+                .flatten()
+                .and_then(|p| serde_json::from_str(&p).ok())
+                .unwrap_or(Value::Null);
+            let mut stmt = self
+                .conn
+                .prepare_cached("SELECT data FROM db_rows WHERE page_id = ?1 ORDER BY position")?;
+            let mut found = stmt.query([page_id])?;
+            let mut left = wanted.len();
+            while let Some(stored) = found.next()? {
+                let data: String = stored.get(0)?;
+                let Some(indices) = crate::db_rows::row_id(&data).and_then(|id| wanted.remove(id.as_ref())) else {
+                    continue;
+                };
+                let label = row_label(&properties, &data);
+                for index in indices {
+                    labels[index] = Some(label.clone());
+                }
+                left -= 1;
+                if left == 0 {
+                    break;
+                }
+            }
+        }
+        Ok(labels)
+    }
+
     /// Titre et icône d'une ligne rangée dans `db_rows`.
     fn search_row(&self, page_id: &str, row_id: &str) -> Result<Option<SearchRow>> {
         // `instr` écarte les autres lignes sans analyser leur JSON : `json_extract` ne lit que
@@ -611,28 +714,33 @@ impl SqliteStore {
         let Some((data, properties)) = found else {
             return Ok(None);
         };
-        let row: Value = serde_json::from_str(&data).unwrap_or(Value::Null);
         let properties: Value = properties
             .and_then(|p| serde_json::from_str(&p).ok())
             .unwrap_or(Value::Null);
-        // Même règle que l'interface (`titleProperty`) : la première propriété `title`, sinon la première.
-        let properties = properties.as_array().map_or(&[][..], Vec::as_slice);
-        let title = properties
-            .iter()
-            .find(|p| p.get("type").and_then(Value::as_str) == Some("title"))
-            .or_else(|| properties.first())
-            .and_then(|p| p.get("id"))
-            .and_then(Value::as_str)
-            .and_then(|id| row.get("cells")?.get(id)?.as_str())
-            .unwrap_or_default()
-            .to_owned();
-        let icon = row
-            .get("icon")
-            .and_then(Value::as_str)
-            .filter(|icon| !icon.is_empty())
-            .map(str::to_owned);
-        Ok(Some(SearchRow { title, icon }))
+        Ok(Some(row_label(&properties, &data)))
     }
+}
+
+/// Titre et icône d'une ligne (`data` : son JSON rangé), d'après les propriétés de sa base.
+fn row_label(properties: &Value, data: &str) -> SearchRow {
+    let row: Value = serde_json::from_str(data).unwrap_or(Value::Null);
+    // Même règle que l'interface (`titleProperty`) : la première propriété `title`, sinon la première.
+    let properties = properties.as_array().map_or(&[][..], Vec::as_slice);
+    let title = properties
+        .iter()
+        .find(|p| p.get("type").and_then(Value::as_str) == Some("title"))
+        .or_else(|| properties.first())
+        .and_then(|p| p.get("id"))
+        .and_then(Value::as_str)
+        .and_then(|id| row.get("cells")?.get(id)?.as_str())
+        .unwrap_or_default()
+        .to_owned();
+    let icon = row
+        .get("icon")
+        .and_then(Value::as_str)
+        .filter(|icon| !icon.is_empty())
+        .map(str::to_owned);
+    SearchRow { title, icon }
 }
 
 #[cfg(test)]
@@ -898,6 +1006,76 @@ mod tests {
         assert_eq!(hits[0].page_id, doc);
         assert_eq!(hits[0].row, None);
         assert!(serde_json::to_value(&hits[0]).unwrap().get("row").is_none());
+    }
+
+    /// Lignes citées (mention, bloc « page », rétrolien) : titre et icône, sans charger la base.
+    #[test]
+    fn row_labels_are_read_in_one_call() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let row = |id: &str, name: &str| json!({ "id": id, "cells": { "t": name } });
+        let mut fox = row("r1", "Recommandations de lecture");
+        fox["icon"] = json!("🦊");
+        let rows: Vec<Value> = [
+            fox,
+            row("r2", "Idées de voyage"),
+            row("a\"b", "Guillemets"),
+            row("r4", ""),
+        ]
+        .into_iter()
+        .collect();
+        let base = page(
+            &store,
+            "Carnet",
+            PageKind::Database,
+            json!({ "properties": [{ "id": "n", "type": "text" }, { "id": "t", "type": "title" }], "rows": rows, "views": [] }),
+        );
+        let other = page(
+            &store,
+            "Autre",
+            PageKind::Database,
+            json!({ "properties": [{ "id": "t", "type": "title" }], "rows": [row("r1", "Homonyme")], "views": [] }),
+        );
+        let ask = |rows: &[(&str, &str)]| -> Vec<Option<String>> {
+            let rows: Vec<(String, String)> = rows.iter().map(|(p, r)| ((*p).to_owned(), (*r).to_owned())).collect();
+            store
+                .row_labels(&rows)
+                .unwrap()
+                .into_iter()
+                .map(|label| label.map(|l| format!("{}{}", l.icon.unwrap_or_default(), l.title)))
+                .collect()
+        };
+        let some = |text: &str| Some(text.to_owned());
+        // Dans l'ordre demandé, doublons compris ; une ligne absente ou une base inconnue : rien.
+        assert_eq!(
+            ask(&[
+                (&base, "r2"),
+                (&base, "absente"),
+                (&other, "r1"),
+                (&base, "r1"),
+                (&base, "a\"b"),
+                (&base, "r4"),
+                (&base, "r2"),
+                ("inconnue", "r1"),
+            ]),
+            [
+                some("Idées de voyage"),
+                None,
+                some("Homonyme"),
+                some("🦊Recommandations de lecture"),
+                some("Guillemets"),
+                some(""),
+                some("Idées de voyage"),
+                None,
+            ]
+        );
+        // Une seule ligne d'une base : même réponse par l'autre chemin ; deux, par un passage.
+        assert_eq!(ask(&[(&base, "r1")]), [some("🦊Recommandations de lecture")]);
+        assert_eq!(ask(&[(&base, "absente")]), [None]);
+        assert_eq!(
+            ask(&[(&base, "r1"), (&base, "absente")]),
+            [some("🦊Recommandations de lecture"), None]
+        );
+        assert!(ask(&[]).is_empty());
     }
 
     #[test]

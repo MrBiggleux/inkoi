@@ -10,6 +10,16 @@ tableur, réglages et état de synchronisation. Données fictives. `tests/migrat
 compare chaque champ. Ne jamais la régénérer avec une version plus récente : elle représente les
 bases des utilisateurs de la v0.1. Commande de génération en tête de `generer_v0_1.rs`.
 
+`avant-r1.3.db` : base **réelle** écrite par le cœur d'avant le lot R1.3 (commit `4ba44a7`, schéma 22)
+avec `generer_avant_r1_3.rs` : documents, bases et projet qui citent des pages de toutes les façons
+connues, dont deux bases où des lignes citent des pages dans leur contenu. Sa table `links` ne connaît
+que des pages. `tests/migrations.rs` la migre et vérifie que chaque lien est gardé et que les lignes
+sont nommées (ADR 0021 §5). Ne jamais la régénérer avec une version plus récente, ni l'ouvrir avec
+`sqlite3` sans `-readonly` (la base est en mode WAL : des fichiers `-shm` et `-wal` apparaîtraient).
+
+`links_cases.json` : rétroliens d'une page et d'une ligne (ADR 0021 §5), suite partagée entre le cœur
+(`links.rs`) et le moteur de démonstration (`src/lib/pageLinks.test.ts`).
+
 `content_schema_cases.json` : schéma d'une page après l'écriture d'un contenu (ADR 0020 §7), suite
 partagée entre le cœur (`content::schema_after`) et le moteur de démonstration
 (`src/lib/backend/demoSchema.ts`).

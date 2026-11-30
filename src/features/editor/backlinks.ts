@@ -1,30 +1,36 @@
 import { useEffect, useState } from 'react';
 import { backend } from '@/lib/backend';
+import type { LinkSource } from '@/lib/pageLinks';
 import { useWorkspace } from '@/store/workspace';
 
 export { linkedPageIds } from '@/lib/pageLinks';
 
 /**
- * Pages qui citent `pageId` (lien ou mention) : identifiants, `null` pendant la lecture.
- * Partagé par le bas de page et le panneau Rétroliens (#82). Lues dans l'index du cœur (#96) :
+ * Ce qui cite `pageId` (lien ou mention), ou l'une de ses lignes (`rowId`, ADR 0021 §5) : des
+ * pages, et les lignes de base dont le contenu porte le lien. `null` pendant la lecture.
+ * Partagé par le bas de page et le panneau Rétroliens (#82). Lu dans les index du cœur (#96) :
  * une seule requête, quel que soit le nombre de pages, relancée quand une page change.
  */
-export function useBacklinkSources(pageId: string | null): string[] | null {
+export function useBacklinkSources(
+  pageId: string | null,
+  rowId: string | null = null,
+): LinkSource[] | null {
   // Empreinte des pages (ajout, suppression, modification) : un seul texte, sélecteur étroit.
   const stamp = useWorkspace((s) => s.pages.map((p) => p.updatedAt).join());
-  const [result, setResult] = useState<{ pageId: string; sources: string[] } | null>(null);
+  const [result, setResult] = useState<{ key: string; sources: LinkSource[] } | null>(null);
+  const key = pageId ? `${pageId}/${rowId ?? ''}` : null;
 
   useEffect(() => {
-    if (!pageId) return;
+    if (!pageId || !key) return;
     let cancelled = false;
-    backend.backlinks(pageId).then(
-      (sources) => !cancelled && setResult({ pageId, sources }),
-      () => !cancelled && setResult({ pageId, sources: [] }),
+    backend.linkSources(pageId, rowId).then(
+      (sources) => !cancelled && setResult({ key, sources }),
+      () => !cancelled && setResult({ key, sources: [] }),
     );
     return () => {
       cancelled = true;
     };
-  }, [pageId, stamp]);
-  // Résultat d'une autre page (changement en cours) : « en cours de lecture ».
-  return pageId && result?.pageId === pageId ? result.sources : null;
+  }, [pageId, rowId, key, stamp]);
+  // Résultat d'une autre page ou d'une autre ligne (changement en cours) : « en cours de lecture ».
+  return key && result?.key === key ? result.sources : null;
 }

@@ -316,6 +316,7 @@ export const database = {
     /** Trois façons d'ouvrir une ligne (ADR 0021 §4) : volet, pleine page, onglet. */
     openFullPage: 'Ouvrir en pleine page',
     openInDrawer: 'Ouvrir en volet',
+    copyLink: 'Copier le lien',
     actions: 'Actions de la ligne',
     /** La ligne affichée a été supprimée ailleurs : sa base a pris sa place. */
     gone: 'Cette ligne n’existe plus.',

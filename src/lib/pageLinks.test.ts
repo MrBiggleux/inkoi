@@ -1,6 +1,16 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createDemoBackend } from './backend/demo';
-import { issueTarget, linkedIssues, linkedPageIds } from './pageLinks';
+import {
+  citingPages,
+  extractLinks,
+  issueTarget,
+  linkedIssues,
+  linkedPageIds,
+  linkSources,
+  type LinkSource,
+} from './pageLinks';
 
 const mention = (pageId: string) => ({ type: 'pageMention', attrs: { pageId, title: 'x' } });
 const doc = (...nodes: unknown[]) => ({
@@ -55,5 +65,105 @@ describe('issues GitHub citées (C3.6), comme links.rs', () => {
     };
     expect([...linkedIssues('database', base)]).toEqual(['github:acme/api#7']);
     expect(linkedIssues('notebook', base).size).toBe(0);
+  });
+});
+
+/** Suite partagée avec le cœur (`links.rs`, `shared_cases_match_the_demo_engine`). */
+const suite = JSON.parse(
+  readFileSync(resolve(process.cwd(), 'crates/inkoi-core/tests/fixtures/links_cases.json'), 'utf8'),
+) as {
+  pages: { id: string; kind: string; position: number; content: unknown }[];
+  backlinks: { target: string; expected: string[] }[];
+  sources: { name: string; target: string; row: string | null; expected: LinkSource[] }[];
+};
+
+describe('liens à la précision de la ligne (ADR 0021 §5), comme links.rs', () => {
+  it('lit la ligne visée par une mention ou un bloc « page », pas par une citation de bloc', () => {
+    const content = {
+      type: 'doc',
+      content: [
+        doc({ type: 'pageMention', attrs: { pageId: 'base', rowId: 'r1' } }, mention('base'), {
+          type: 'pageMention',
+          attrs: { pageId: 'autre', rowId: '' },
+        }),
+        { type: 'pageLink', attrs: { pageId: 'base', rowId: 'r2' } },
+        { type: 'blockRef', attrs: { pageId: 'page', blockId: 'b', rowId: 'r9' } },
+      ],
+    };
+    expect(
+      extractLinks('document', content).map((l) => `${l.target}/${l.targetRow} ${l.kind}`),
+    ).toEqual([
+      'base/r1 pageMention',
+      'base/ pageMention',
+      'autre/ pageMention',
+      'base/r2 pageLink',
+      'page/ blockRef',
+    ]);
+    // Citer une ligne n'est pas citer sa base.
+    expect([...linkedPageIds(content)].sort()).toEqual(['autre', 'base', 'page']);
+    expect([
+      ...linkedPageIds(doc({ type: 'pageMention', attrs: { pageId: 'base', rowId: 'r1' } })),
+    ]).toEqual([]);
+  });
+
+  it.each(suite.backlinks)('pages qui citent $target', ({ target, expected }) => {
+    expect(citingPages(suite.pages, target)).toEqual(expected);
+  });
+
+  it.each(suite.sources)('$name', ({ target, row, expected }) => {
+    expect(linkSources(suite.pages, target, row)).toEqual(expected);
+  });
+
+  it('le moteur de démo nomme la ligne qui cite, et lit le libellé d’une ligne citée', async () => {
+    const demo = createDemoBackend();
+    const target = await demo.createPage({ parentId: null, title: 'Cible', kind: 'document' });
+    const base = await demo.createPage({ parentId: null, title: 'Lectures', kind: 'database' });
+    await demo.updatePage(base.id, {
+      content: {
+        properties: [
+          { id: 'n', name: 'Auteur', type: 'text' },
+          { id: 't', name: 'Titre', type: 'title' },
+        ],
+        rows: [
+          { id: 'r1', icon: '🦊', cells: { t: 'Sido', n: 'Colette' } },
+          { id: 'r2', cells: { t: 'Chéri', n: 'Colette' }, content: doc(mention(target.id)) },
+          { id: 'r3', cells: { t: '', n: 'Anonyme' } },
+        ],
+        views: [],
+      },
+    });
+    await demo.updatePage(target.id, {
+      content: doc({ type: 'pageMention', attrs: { pageId: base.id, rowId: 'r1' } }),
+    });
+    expect(await demo.backlinks(target.id)).toEqual([base.id]);
+    expect(await demo.linkSources(target.id)).toEqual([{ pageId: base.id, rowId: 'r2' }]);
+    expect(await demo.linkSources(base.id, 'r1')).toEqual([{ pageId: target.id }]);
+    expect(await demo.linkSources(base.id)).toEqual([]);
+    // Le contenu d'une fiche écrit seul (`setRowContent`) : sa ligne devient une source.
+    await demo.setRowContent(base.id, 'r3', doc(mention(target.id)));
+    expect(await demo.linkSources(target.id)).toEqual([
+      { pageId: base.id, rowId: 'r2' },
+      { pageId: base.id, rowId: 'r3' },
+    ]);
+
+    expect(
+      await demo.rowLabels([
+        { pageId: base.id, rowId: 'r2' },
+        { pageId: base.id, rowId: 'absente' },
+        { pageId: base.id, rowId: 'r1' },
+        { pageId: target.id, rowId: 'r1' },
+        { pageId: base.id, rowId: 'r3' },
+      ]),
+    ).toEqual([{ title: 'Chéri' }, null, { title: 'Sido', icon: '🦊' }, null, { title: '' }]);
+
+    // « [[ » : plusieurs lignes d'une même base, trouvées par tout leur texte.
+    expect(await demo.searchRows('colette')).toEqual([
+      { pageId: base.id, rowId: 'r1', title: 'Sido', icon: '🦊' },
+      { pageId: base.id, rowId: 'r2', title: 'Chéri' },
+    ]);
+    expect(await demo.searchRows('sid')).toEqual([
+      { pageId: base.id, rowId: 'r1', title: 'Sido', icon: '🦊' },
+    ]);
+    expect(await demo.searchRows('  ')).toEqual([]);
   });
 });

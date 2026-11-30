@@ -6,14 +6,19 @@ import { ArrowUpRight, CornerDownRight, FilePlus2 } from 'lucide-react';
 import { useEffect } from 'react';
 import { PageIcon } from '@/components/PageIcon';
 import { coverStyle } from '@/features/cover/covers';
+import { RowIcon } from '@/features/database/RowIcon';
 import { describeError, t, useT } from '@/i18n';
+import { backend } from '@/lib/backend';
 import type { PageSummary } from '@/lib/types';
+import { useRowLabel } from '@/store/rowLabels';
+import { openRow } from '@/store/rowTarget';
 import { toast } from '@/store/toasts';
 import { useWorkspace } from '@/store/workspace';
 import { useBacklinkSources } from './backlinks';
 import { floatingMenu, normalize, type MenuChoice } from './floatingMenu';
 import { columnsOf } from './pageDisplay';
 import { usePagePreview } from './pagePreview';
+import { rowChoices } from './rowChoices';
 
 // --- Page en cours ------------------------------------------------------------------------------
 
@@ -61,17 +66,94 @@ function PageChip({ pageId, block = false }: { pageId: string; block?: boolean }
   );
 }
 
+/**
+ * Lien cliquable vers une ligne de base (ADR 0021 §5) : son icône et son titre, lus dans le cœur
+ * sans charger sa base (`useRowLabel`). Sans icône, la ligne prend celle de sa base, comme dans
+ * les onglets.
+ *
+ * Ligne supprimée, ou base partie avec elle : la mention reste lisible par le titre gardé dans le
+ * nœud (`title`), et ne mène nulle part. Pendant la première lecture, ce même titre est affiché.
+ */
+function RowChip({
+  pageId,
+  rowId,
+  block = false,
+  title = '',
+}: {
+  pageId: string;
+  rowId: string;
+  block?: boolean;
+  /** Titre gardé dans le document, à défaut de celui de la ligne. */
+  title?: string;
+}) {
+  const t = useT();
+  const base = useWorkspace((s) => s.pages.find((p) => p.id === pageId));
+  const label = useRowLabel(pageId, rowId);
+  const missing = !base || label === null;
+  const name = label
+    ? label.title || t('database.untitled')
+    : title || t(missing ? 'editor.pages.rowDeleted' : 'database.untitled');
+  const size = block ? 18 : 14;
+  const open = () => {
+    if (!missing) openRow(pageId, rowId);
+  };
+  return (
+    <span
+      className={`page-chip${block ? ' block' : ''}${missing ? ' missing' : ''}`}
+      role="link"
+      tabIndex={0}
+      title={missing ? t('editor.pages.rowDeletedTitle') : t('editor.pages.open', { title: name })}
+      onClick={open}
+      onKeyDown={(e) => e.key === 'Enter' && open()}
+    >
+      {missing ? (
+        <ArrowUpRight size={14} />
+      ) : label?.icon ? (
+        <RowIcon icon={label.icon} size={size} />
+      ) : (
+        <PageIcon kind={base.kind} icon={base.icon} size={size} />
+      )}
+      <span className="page-chip-title">{name}</span>
+    </span>
+  );
+}
+
+/** Lien vers une page, ou vers l'une de ses lignes (`rowId`). */
+function LinkChip({
+  pageId,
+  rowId,
+  block,
+  title,
+}: {
+  pageId: string;
+  rowId?: string | null;
+  block?: boolean;
+  title?: string;
+}) {
+  return rowId ? (
+    <RowChip pageId={pageId} rowId={rowId} block={block} title={title} />
+  ) : (
+    <PageChip pageId={pageId} block={block} />
+  );
+}
+
 // --- Sous-page (bloc) ---------------------------------------------------------------------------
 
 /**
- * Garde dans le document le titre actuel de la page liée : les exports (Markdown, PDF…)
- * l'affichent sans avoir besoin de l'arborescence.
+ * Garde dans le document le titre actuel de la page liée, ou de la ligne liée : les exports
+ * (Markdown, PDF…) l'affichent sans avoir besoin de l'arborescence, et une ligne supprimée laisse
+ * derrière elle une mention qui porte encore son nom (ADR 0021 §5).
  */
 function useSyncedTitle(
   node: NodeViewProps['node'],
   updateAttributes: NodeViewProps['updateAttributes'],
 ) {
-  const title = useWorkspace((s) => s.pages.find((p) => p.id === node.attrs.pageId)?.title);
+  const pageId = node.attrs.pageId as string | null;
+  const rowId = (node.attrs.rowId as string | null) || null;
+  const pageTitle = useWorkspace((s) => s.pages.find((p) => p.id === pageId)?.title);
+  const label = useRowLabel(rowId ? pageId : null, rowId);
+  // Ligne pas encore lue, ou supprimée : le titre gardé ne change pas.
+  const title = rowId ? label?.title : pageTitle;
   useEffect(() => {
     if (title !== undefined && title !== node.attrs.title) updateAttributes({ title });
   }, [title, node.attrs.title, updateAttributes]);
@@ -112,7 +194,9 @@ function PageCard({ pageId }: { pageId: string }) {
 
 function PageLinkView({ node, updateAttributes, selected }: NodeViewProps) {
   useSyncedTitle(node, updateAttributes);
-  const card = node.attrs.display === 'card';
+  const rowId = (node.attrs.rowId as string | null) || null;
+  // Une ligne n'a pas de carte (son aperçu se lit dans sa base) : toujours le lien.
+  const card = node.attrs.display === 'card' && !rowId;
   return (
     <NodeViewWrapper
       className={`page-link-block${card ? ' as-card' : ''}${selected ? ' selected' : ''}`}
@@ -122,13 +206,24 @@ function PageLinkView({ node, updateAttributes, selected }: NodeViewProps) {
       {card ? (
         <PageCard pageId={node.attrs.pageId} />
       ) : (
-        <PageChip pageId={node.attrs.pageId} block />
+        <LinkChip pageId={node.attrs.pageId} rowId={rowId} title={node.attrs.title} block />
       )}
     </NodeViewWrapper>
   );
 }
 
-/** Bloc « page » : une sous-page (ou toute autre page) affichée comme une ligne ou une carte. */
+/** Ligne de base visée par une mention ou un bloc « page » (ADR 0021 §5), portée par `data-row`. */
+const rowIdAttribute = {
+  default: null,
+  parseHTML: (el: HTMLElement) => el.getAttribute('data-row') || null,
+  renderHTML: (attrs: Record<string, unknown>) =>
+    typeof attrs.rowId === 'string' && attrs.rowId ? { 'data-row': attrs.rowId } : {},
+};
+
+/**
+ * Bloc « page » : une sous-page (ou toute autre page) affichée comme une ligne ou une carte. Avec
+ * `rowId`, une ligne de la base `pageId`.
+ */
 export const PageLinkBlock = Node.create({
   name: 'pageLink',
   group: 'block',
@@ -136,6 +231,7 @@ export const PageLinkBlock = Node.create({
   draggable: true,
   addAttributes: () => ({
     pageId: { default: null },
+    rowId: rowIdAttribute,
     title: { default: '' },
     display: {
       default: 'link',
@@ -195,14 +291,39 @@ function PageMentionView({ node, updateAttributes }: NodeViewProps) {
   useSyncedTitle(node, updateAttributes);
   return (
     <NodeViewWrapper as="span" className="page-mention">
-      <PageChip pageId={node.attrs.pageId} />
+      <LinkChip
+        pageId={node.attrs.pageId}
+        rowId={node.attrs.rowId as string | null}
+        title={node.attrs.title}
+      />
     </NodeViewWrapper>
   );
 }
 
-interface PageChoice extends MenuChoice {
+export interface PageChoice extends MenuChoice {
   pageId?: string;
+  /** Ligne de la base `pageId` (ADR 0021 §5), avec son titre à garder dans la mention. */
+  rowId?: string;
+  rowTitle?: string;
   create?: string;
+}
+
+/**
+ * Choix de « [[ » : les pages, tout de suite, puis les lignes de base trouvées par le cœur, avant
+ * l'entrée « Créer ». Moins de deux caractères : pas de recherche de lignes (elle rendrait tout).
+ * Une recherche en échec ne retire rien : les pages restent proposées.
+ */
+async function mentionChoices(query: string, currentId: string | null): Promise<PageChoice[]> {
+  const pages = useWorkspace.getState().pages;
+  const choices = pageChoices(pages, query, currentId);
+  if (query.trim().length < 2) return choices;
+  const hits = await backend.searchRows(query, 40).catch(() => []);
+  const rows = rowChoices(hits, query, pages);
+  if (!rows.length) return choices;
+  const create = choices.findIndex((choice) => choice.create);
+  return create < 0
+    ? [...choices, ...rows]
+    : [...choices.slice(0, create), ...rows, ...choices.slice(create)];
 }
 
 /** Pages proposées pour « [[ » : titre ou chemin correspondant, les plus récentes d'abord. */
@@ -237,7 +358,10 @@ export function pageChoices(
   return found;
 }
 
-/** Mention d'une page dans le texte, insérée avec « [[ » ou la commande « / Lien vers une page ». */
+/**
+ * Mention d'une page dans le texte, insérée avec « [[ » ou la commande « / Lien vers une page ».
+ * Avec `rowId`, la mention vise une ligne de la base `pageId` (ADR 0021 §5).
+ */
 export const PageMention = Node.create({
   name: 'pageMention',
   group: 'inline',
@@ -245,7 +369,11 @@ export const PageMention = Node.create({
   atom: true,
   selectable: true,
 
-  addAttributes: () => ({ pageId: { default: null }, title: { default: '' } }),
+  addAttributes: () => ({
+    pageId: { default: null },
+    rowId: rowIdAttribute,
+    title: { default: '' },
+  }),
   parseHTML: () => [
     {
       tag: 'span[data-page-mention]',
@@ -273,21 +401,24 @@ export const PageMention = Node.create({
         pluginKey: new PluginKey('pageMentionSuggestion'),
         char: '[[',
         allowSpaces: true,
-        items: ({ query, editor }) =>
-          pageChoices(useWorkspace.getState().pages, query, currentPageId(editor)),
+        items: ({ query, editor }) => mentionChoices(query, currentPageId(editor)),
         command: ({ editor, range, props }) => {
           if (props.create) {
             void createMentionedPage(editor, range, props.create);
             return;
           }
-          const title =
-            useWorkspace.getState().pages.find((p) => p.id === props.pageId)?.title ?? '';
+          const title = props.rowId
+            ? (props.rowTitle ?? '')
+            : (useWorkspace.getState().pages.find((p) => p.id === props.pageId)?.title ?? '');
+          const attrs = props.rowId
+            ? { pageId: props.pageId, rowId: props.rowId, title }
+            : { pageId: props.pageId, title };
           editor
             .chain()
             .focus()
             .deleteRange(range)
             .insertContent([
-              { type: 'pageMention', attrs: { pageId: props.pageId, title } },
+              { type: 'pageMention', attrs },
               { type: 'text', text: ' ' },
             ])
             .run();
@@ -315,19 +446,28 @@ export async function createMentionedPage(editor: Editor, range: Range, title: s
 
 // --- Rétroliens ---------------------------------------------------------------------------------
 
-/** Pages qui mentionnent celle-ci, affichées sous le document (« Rétroliens »). */
+/**
+ * Ce qui mentionne cette page, affiché sous le document (« Rétroliens ») : des pages, et les
+ * lignes de base dont le contenu la cite, chacune nommée (ADR 0021 §5).
+ */
 export function Backlinks({ pageId }: { pageId: string }) {
   const t = useT();
   const sources = useBacklinkSources(pageId);
   if (!sources?.length) return null;
+  // Le texte compte des pages : deux lignes d'une même base n'en font qu'une.
+  const count = new Set(sources.map((source) => source.pageId)).size;
   return (
     <section className="backlinks" contentEditable={false}>
       <h4>
-        <CornerDownRight size={13} /> {t('editor.pages.backlinks', { count: sources.length })}
+        <CornerDownRight size={13} /> {t('editor.pages.backlinks', { count })}
       </h4>
       <div className="backlinks-list">
-        {sources.map((id) => (
-          <PageChip key={id} pageId={id} />
+        {sources.map((source) => (
+          <LinkChip
+            key={`${source.pageId}/${source.rowId ?? ''}`}
+            pageId={source.pageId}
+            rowId={source.rowId}
+          />
         ))}
       </div>
     </section>

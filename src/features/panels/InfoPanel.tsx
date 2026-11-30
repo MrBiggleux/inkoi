@@ -3,7 +3,6 @@ import { lazy, Suspense, type ReactNode } from 'react';
 import { editorKey, useActiveEditor } from '@/features/editor/activeEditor';
 import { DocumentStats } from '@/features/writing/DocumentStats';
 import { useT } from '@/i18n';
-import { useWorkspace } from '@/store/workspace';
 import { BacklinksPanel } from './BacklinksPanel';
 import { useInfoSections, type SectionId } from './infoSections';
 import './panels.css';
@@ -28,25 +27,21 @@ const VersionsPanel = lazy(() =>
  * dans le menu Panneaux pour qui veut les ancrer à part.
  *
  * Ligne de base ouverte (ADR 0021 §4) : les compteurs et le sommaire sont ceux de son contenu,
- * dont l'éditeur est alors l'éditeur actif. En pleine page, la section des rétroliens n'est pas
- * montrée : ceux d'une ligne ne sont pas encore suivis, et ceux de sa base, affichés là, seraient
- * pris pour les siens. Étiquettes et versions restent celles de la base (§7).
+ * dont l'éditeur est alors l'éditeur actif, et les rétroliens sont les siens (§5), pas ceux de sa
+ * base. Étiquettes et versions restent celles de la base (§7).
  */
 export function InfoPanel() {
   const t = useT();
   const editor = useActiveEditor((s) => s.editor);
-  const onRow = useWorkspace((s) => !!s.currentRowId);
   return (
     <div className="side-panel info-panel">
       {editor && <DocumentStats key={editorKey(editor)} editor={editor} />}
       <Section id="outline" title={t('panels.outline.title')}>
         <OutlinePanel />
       </Section>
-      {!onRow && (
-        <Section id="backlinks" title={t('panels.backlinks.title')}>
-          <BacklinksPanel />
-        </Section>
-      )}
+      <Section id="backlinks" title={t('panels.backlinks.title')}>
+        <BacklinksPanel />
+      </Section>
       <Section id="tags" title={t('tags.panel.title')}>
         <TagsPanel />
       </Section>

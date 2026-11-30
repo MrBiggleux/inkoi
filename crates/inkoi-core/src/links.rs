@@ -4,10 +4,23 @@
 //! contenu : les rétroliens d'une page se lisent alors par l'index `links_target`, sans relire un
 //! seul document. Une page supprimée emporte ses liens (`ON DELETE CASCADE`) ; les liens qui la
 //! visent restent, pour revenir avec elle si elle est restaurée.
+//!
+//! Lignes de base (ADR 0021 §5) : une mention ou un bloc « page » peut viser une ligne
+//! (`attrs.rowId`), et un lien écrit dans le contenu d'une ligne garde cette ligne pour source.
+//! Deux tables, remplies ensemble par la même extraction :
+//! - `links`, inchangée : « la page `source` cite la page `target` ». Une base y cite, comme
+//!   avant, les pages que citent ses lignes. Une mention qui vise une ligne n'y entre pas : elle
+//!   cite la ligne, pas sa base.
+//! - `row_links` (migration n° 23) : la précision par ligne, pour tout lien dont la source ou la
+//!   cible est une ligne. `source_row` et `target_row` valent `''` pour « la page elle-même ».
+//!
+//! Les rétroliens d'une ligne se lisent dans `row_links` ; ceux d'une page dans `links`, et
+//! `row_links` y nomme la ligne qui la cite.
 
 use std::collections::BTreeSet;
 
 use rusqlite::params;
+use serde::Serialize;
 use serde_json::Value;
 
 use crate::error::Result;
@@ -18,13 +31,43 @@ use crate::store::SqliteStore;
 /// de bloc ou bloc synchronisé (`blockRef`, #21 : la page citée affiche alors ses rétroliens).
 pub const LINK_NODES: [&str; 3] = ["pageMention", "pageLink", "blockRef"];
 
-/// Liens d'un contenu : (page citée, type de nœud), sans doublon. Les documents en ont, les
-/// bases dans le contenu riche de leurs lignes (#163) : la base cite alors la page, et les
-/// projets par leurs pages rattachées.
+/// Nœuds qui peuvent viser une ligne de base par `attrs.rowId` (ADR 0021 §5) : la mention et le
+/// bloc « page ». Une citation de bloc vise un bloc d'un document, jamais une ligne.
+const ROW_TARGET_NODES: [&str; 2] = ["pageMention", "pageLink"];
+
+/// Un lien, à la précision de la ligne (ADR 0021 §5).
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct RowLink {
+    /// Ligne de la base source dont le contenu porte le lien ; vide : la page elle-même.
+    pub source_row: String,
+    pub target: String,
+    /// Ligne citée dans la base cible ; vide : la page elle-même.
+    pub target_row: String,
+    pub kind: &'static str,
+}
+
+/// Liens de page à page d'un contenu : (page citée, type de nœud), sans doublon. Les documents
+/// en ont, les bases dans le contenu riche de leurs lignes (#163) : la base cite alors la page,
+/// et les projets par leurs pages rattachées. Un lien qui vise une ligne n'en est pas un : voir
+/// [`extract_rows`].
 pub fn extract(kind: &PageKind, content: &Value) -> BTreeSet<(String, &'static str)> {
+    page_links(&extract_rows(kind, content))
+}
+
+/// Les liens de page à page parmi `links` : ceux qui visent la page elle-même.
+fn page_links(links: &BTreeSet<RowLink>) -> BTreeSet<(String, &'static str)> {
+    links
+        .iter()
+        .filter(|link| link.target_row.is_empty())
+        .map(|link| (link.target.clone(), link.kind))
+        .collect()
+}
+
+/// Tous les liens d'un contenu, avec la ligne qui les porte et la ligne qu'ils visent.
+pub fn extract_rows(kind: &PageKind, content: &Value) -> BTreeSet<RowLink> {
     let mut links = BTreeSet::new();
     match kind {
-        PageKind::Document => visit(content, &mut links, ISSUE_LINK),
+        PageKind::Document => visit(content, "", &mut links, ISSUE_LINK),
         PageKind::Database => {
             // Relations (#128) : la base cite chaque base liée (une seule ligne par base).
             for property in content
@@ -41,12 +84,19 @@ pub fn extract(kind: &PageKind, content: &Value) -> BTreeSet<(String, &'static s
                     .and_then(|r| r.get("databaseId"))
                     .and_then(Value::as_str);
                 if let Some(target) = target.filter(|t| !t.is_empty()) {
-                    links.insert((target.to_owned(), RELATION_LINK));
+                    links.insert(RowLink {
+                        source_row: String::new(),
+                        target: target.to_owned(),
+                        target_row: String::new(),
+                        kind: RELATION_LINK,
+                    });
                 }
             }
             for row in content.get("rows").and_then(Value::as_array).into_iter().flatten() {
                 if let Some(row_content) = row.get("content") {
-                    visit(row_content, &mut links, ROADMAP_LINK);
+                    // Une ligne sans identifiant (inhabituelle) : le lien reste celui de la base.
+                    let source_row = row.get("id").and_then(Value::as_str).unwrap_or_default();
+                    visit(row_content, source_row, &mut links, ROADMAP_LINK);
                 }
             }
         }
@@ -54,7 +104,12 @@ pub fn extract(kind: &PageKind, content: &Value) -> BTreeSet<(String, &'static s
         PageKind::Project => {
             for link in content.get("links").and_then(Value::as_array).into_iter().flatten() {
                 if let Some(target) = link.get("pageId").and_then(Value::as_str) {
-                    links.insert((target.to_owned(), PROJECT_LINK));
+                    links.insert(RowLink {
+                        source_row: String::new(),
+                        target: target.to_owned(),
+                        target_row: String::new(),
+                        kind: PROJECT_LINK,
+                    });
                 }
             }
         }
@@ -97,8 +152,9 @@ pub fn issue_target(reference: &str) -> Option<String> {
     ))
 }
 
-/// `issue_kind` : genre des liens vers une issue (document ou ligne de base).
-fn visit(value: &Value, links: &mut BTreeSet<(String, &'static str)>, issue_kind: &'static str) {
+/// `source_row` : ligne dont on lit le contenu (vide pour un document) ; `issue_kind` : genre des
+/// liens vers une issue (document ou ligne de base).
+fn visit(value: &Value, source_row: &str, links: &mut BTreeSet<RowLink>, issue_kind: &'static str) {
     match value {
         Value::Object(node) => {
             let kind = node
@@ -106,8 +162,20 @@ fn visit(value: &Value, links: &mut BTreeSet<(String, &'static str)>, issue_kind
                 .and_then(Value::as_str)
                 .and_then(|t| LINK_NODES.iter().find(|k| **k == t));
             if let Some(kind) = kind {
-                if let Some(target) = node.get("attrs").and_then(|a| a.get("pageId")).and_then(Value::as_str) {
-                    links.insert((target.to_owned(), *kind));
+                let attrs = node.get("attrs");
+                if let Some(target) = attrs.and_then(|a| a.get("pageId")).and_then(Value::as_str) {
+                    // Ligne visée (ADR 0021 §5) : seulement par une mention ou un bloc « page ».
+                    let target_row = attrs
+                        .and_then(|a| a.get("rowId"))
+                        .and_then(Value::as_str)
+                        .filter(|_| ROW_TARGET_NODES.contains(kind))
+                        .unwrap_or_default();
+                    links.insert(RowLink {
+                        source_row: source_row.to_owned(),
+                        target: target.to_owned(),
+                        target_row: target_row.to_owned(),
+                        kind,
+                    });
                 }
             }
             // Bloc d'issue GitHub (C3.4) : la page, ou l'élément de roadmap, cite l'issue.
@@ -117,21 +185,26 @@ fn visit(value: &Value, links: &mut BTreeSet<(String, &'static str)>, issue_kind
                     .and_then(|a| a.get("reference"))
                     .and_then(Value::as_str);
                 if let Some(target) = reference.and_then(issue_target) {
-                    links.insert((target, issue_kind));
+                    links.insert(RowLink {
+                        source_row: source_row.to_owned(),
+                        target,
+                        target_row: String::new(),
+                        kind: issue_kind,
+                    });
                 }
             }
             // Une mention ne contient rien d'autre ; seul `content` porte des enfants.
             if let Some(children) = node.get("content") {
-                visit(children, links, issue_kind);
+                visit(children, source_row, links, issue_kind);
             }
             // Note de bas de page (L1.1) : ses mentions sont dans son attribut `content`.
             if node.get("type").and_then(Value::as_str) == Some("footnote") {
                 if let Some(content) = node.get("attrs").and_then(|a| a.get("content")) {
-                    visit(content, links, issue_kind);
+                    visit(content, source_row, links, issue_kind);
                 }
             }
         }
-        Value::Array(items) => items.iter().for_each(|item| visit(item, links, issue_kind)),
+        Value::Array(items) => items.iter().for_each(|item| visit(item, source_row, links, issue_kind)),
         _ => {}
     }
 }
@@ -171,37 +244,146 @@ pub(crate) const MIGRATION: &str = concat!(
     backfill_sql!()
 );
 
+/// Migration n° 23 (ADR 0021 §5) : les liens à la précision de la ligne. Ajout seulement : la
+/// table `links` et ce qu'elle contient ne changent pas. `row_links` est remplie pour les bases
+/// existantes au premier lancement ([`SqliteStore::reindex_row_links_if_needed`]), à partir du
+/// contenu de leurs lignes.
+pub(crate) const MIGRATION_ROWS: &str = r#"
+    CREATE TABLE row_links (
+        source      TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,
+        source_row  TEXT NOT NULL,
+        target      TEXT NOT NULL,
+        target_row  TEXT NOT NULL,
+        kind        TEXT NOT NULL,
+        PRIMARY KEY (source, source_row, target, target_row, kind)
+    ) WITHOUT ROWID;
+    CREATE INDEX row_links_target ON row_links(target, target_row);
+    INSERT OR REPLACE INTO settings (key, value) VALUES ('core.rowLinks', 'true');
+"#;
+
+const ROW_LINKS_KEY: &str = "core.rowLinks";
+
+/// Une source de rétrolien : la page qui cite, et la ligne de cette base qui porte le lien.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Backlink {
+    pub page_id: String,
+    /// Ligne de la base `page_id` dont le contenu cite la cible ; absente : la page elle-même.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub row_id: Option<String>,
+}
+
+type PageLinkRow = (String, String);
+type RowLinkRow = (String, String, String, String);
+
 impl SqliteStore {
     /// Remplace les liens de `source` par ceux de son contenu. À appeler dans la transaction qui
     /// écrit ce contenu.
     pub(crate) fn index_links(&self, source: &str, kind: &PageKind, content: &Value) -> Result<()> {
-        let wanted = extract(kind, content);
-        // Le plus souvent (saisie de texte), les liens ne changent pas : rien n'est réécrit.
-        let current: BTreeSet<(String, String)> = {
+        let wanted = extract_rows(kind, content);
+        self.replace_page_links(
+            source,
+            page_links(&wanted)
+                .into_iter()
+                .map(|(target, kind)| (target, kind.to_owned()))
+                .collect(),
+        )?;
+        let rows = wanted
+            .into_iter()
+            .filter(|link| !link.source_row.is_empty() || !link.target_row.is_empty())
+            .map(|link| (link.source_row, link.target, link.target_row, link.kind.to_owned()))
+            .collect();
+        self.replace_row_links(source, None, rows)?;
+        Ok(())
+    }
+
+    /// Liens de page à page de `source` : ne réécrit que l'écart. Le plus souvent (saisie de
+    /// texte), les liens ne changent pas et rien n'est écrit.
+    fn replace_page_links(&self, source: &str, wanted: BTreeSet<PageLinkRow>) -> Result<()> {
+        let current: BTreeSet<PageLinkRow> = {
             let mut stmt = self
                 .conn
                 .prepare_cached("SELECT target, kind FROM links WHERE source = ?1")?;
             let rows = stmt.query_map([source], |r| Ok((r.get(0)?, r.get(1)?)))?;
             rows.collect::<std::result::Result<_, _>>()?
         };
-        let wanted_rows: BTreeSet<(String, String)> =
-            wanted.iter().map(|(t, k)| (t.clone(), (*k).to_owned())).collect();
-        if current == wanted_rows {
+        if current == wanted {
             return Ok(());
         }
         let mut delete = self
             .conn
             .prepare_cached("DELETE FROM links WHERE source = ?1 AND target = ?2 AND kind = ?3")?;
-        for (target, kind) in current.difference(&wanted_rows) {
+        for (target, kind) in current.difference(&wanted) {
             delete.execute(params![source, target, kind])?;
         }
         let mut insert = self
             .conn
             .prepare_cached("INSERT OR IGNORE INTO links (source, target, kind) VALUES (?1, ?2, ?3)")?;
-        for (target, kind) in wanted_rows.difference(&current) {
+        for (target, kind) in wanted.difference(&current) {
             insert.execute(params![source, target, kind])?;
         }
         Ok(())
+    }
+
+    /// Liens par ligne de `source` (`row_links`) : ceux de toute la page, ou d'une seule de ses
+    /// lignes (`only`). Ne réécrit que l'écart ; rend vrai si quelque chose a changé.
+    fn replace_row_links(&self, source: &str, only: Option<&str>, wanted: BTreeSet<RowLinkRow>) -> Result<bool> {
+        let current: BTreeSet<RowLinkRow> = {
+            let mut stmt = self.conn.prepare_cached(
+                "SELECT source_row, target, target_row, kind FROM row_links
+                 WHERE source = ?1 AND (?2 IS NULL OR source_row = ?2)",
+            )?;
+            let rows = stmt.query_map(params![source, only], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+            })?;
+            rows.collect::<std::result::Result<_, _>>()?
+        };
+        if current == wanted {
+            return Ok(false);
+        }
+        let mut delete = self.conn.prepare_cached(
+            "DELETE FROM row_links
+             WHERE source = ?1 AND source_row = ?2 AND target = ?3 AND target_row = ?4 AND kind = ?5",
+        )?;
+        for (source_row, target, target_row, kind) in current.difference(&wanted) {
+            delete.execute(params![source, source_row, target, target_row, kind])?;
+        }
+        let mut insert = self.conn.prepare_cached(
+            "INSERT OR IGNORE INTO row_links (source, source_row, target, target_row, kind)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+        )?;
+        for (source_row, target, target_row, kind) in wanted.difference(&current) {
+            insert.execute(params![source, source_row, target, target_row, kind])?;
+        }
+        Ok(true)
+    }
+
+    /// Remplace les liens du contenu d'une seule ligne (`set_row_content`), sans relire celui des
+    /// autres : `row_links` dit déjà ce que citent les autres lignes de la base. Les liens de la
+    /// base qui ne viennent pas de ses lignes (propriétés Relation) restent tels quels.
+    pub(crate) fn index_row_links(&self, page_id: &str, row_id: &str, content: Option<&Value>) -> Result<()> {
+        let mut wanted = BTreeSet::new();
+        if let Some(content) = content {
+            visit(content, row_id, &mut wanted, ROADMAP_LINK);
+        }
+        let rows = wanted
+            .into_iter()
+            .map(|link| (link.source_row, link.target, link.target_row, link.kind.to_owned()))
+            .collect();
+        if !self.replace_row_links(page_id, Some(row_id), rows)? {
+            return Ok(());
+        }
+        // Liens de la base elle-même : ceux de ses propriétés, plus ce que citent ses lignes.
+        let pages: BTreeSet<PageLinkRow> = {
+            let mut stmt = self.conn.prepare_cached(
+                "SELECT target, kind FROM links WHERE source = ?1 AND kind = ?2
+                 UNION
+                 SELECT target, kind FROM row_links WHERE source = ?1 AND source_row <> '' AND target_row = ''",
+            )?;
+            let rows = stmt.query_map(params![page_id, RELATION_LINK], |r| Ok((r.get(0)?, r.get(1)?)))?;
+            rows.collect::<std::result::Result<_, _>>()?
+        };
+        self.replace_page_links(page_id, pages)
     }
 
     /// Recalcule les liens d'une page à partir de son contenu enregistré (restauration). Un contenu
@@ -221,6 +403,31 @@ impl SqliteStore {
         self.index_links(source, &kind, &content)
     }
 
+    /// Après la migration n° 23 : `row_links` des bases dont une ligne cite déjà quelque chose,
+    /// une fois, en une transaction. Les bases sont trouvées par `links` (celles qui y ont un lien
+    /// venu d'une ligne), pas par un parcours des pages ; les documents n'ont rien à rattraper,
+    /// aucune mention d'avant ne vise une ligne.
+    pub(crate) fn reindex_row_links_if_needed(&self) -> Result<()> {
+        if self.get_setting(ROW_LINKS_KEY)?.is_none() {
+            return Ok(());
+        }
+        self.transaction(|s| {
+            let ids: Vec<String> = {
+                let mut stmt = s.conn.prepare(
+                    "SELECT DISTINCT l.source FROM links l JOIN pages p ON p.id = l.source
+                     WHERE p.kind = 'database' AND l.kind <> ?1",
+                )?;
+                let rows = stmt.query_map([RELATION_LINK], |r| r.get(0))?;
+                rows.collect::<std::result::Result<_, _>>()?
+            };
+            for id in ids {
+                s.reindex_links(&id)?;
+            }
+            s.conn.execute("DELETE FROM settings WHERE key = ?1", [ROW_LINKS_KEY])?;
+            Ok(())
+        })
+    }
+
     /// Pages qui citent `target` (mention ou bloc « page »), elle-même exclue, dans l'ordre de
     /// l'arborescence. Lu par l'index : ne dépend pas du nombre de pages.
     pub fn backlinks(&self, target: &str) -> Result<Vec<String>> {
@@ -230,6 +437,55 @@ impl SqliteStore {
              ORDER BY p.position, p.id",
         )?;
         let rows = stmt.query_map([target], |r| r.get(0))?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
+    /// Ce qui cite une page, ou l'une de ses lignes (`target_row`, ADR 0021 §5), dans l'ordre de
+    /// l'arborescence. Une base dont une ligne porte le lien est nommée par cette ligne.
+    ///
+    /// - Ligne : les pages et les lignes qui la visent, elle-même exclue.
+    /// - Page : les mêmes pages que [`backlinks`](Self::backlinks). Une base qui ne la cite que par
+    ///   ses lignes est remplacée par ces lignes ; elle reste en son nom si elle la cite aussi
+    ///   elle-même (propriété Relation), ou si la ligne n'est pas connue.
+    pub fn backlinks_of(&self, target: &str, target_row: Option<&str>) -> Result<Vec<Backlink>> {
+        let read = |r: &rusqlite::Row<'_>| {
+            let row: String = r.get(1)?;
+            Ok(Backlink {
+                page_id: r.get(0)?,
+                row_id: Some(row).filter(|row| !row.is_empty()),
+            })
+        };
+        let Some(target_row) = target_row else {
+            let mut stmt = self.conn.prepare_cached(
+                "SELECT p.id AS source, '' AS source_row, p.position AS position
+                 FROM pages p
+                 WHERE p.id <> ?1
+                   AND p.id IN (SELECT source FROM links WHERE target = ?1)
+                   AND (
+                     NOT EXISTS (SELECT 1 FROM row_links r
+                                 WHERE r.source = p.id AND r.target = ?1
+                                   AND r.target_row = '' AND r.source_row <> '')
+                     OR EXISTS (SELECT 1 FROM links l
+                                WHERE l.source = p.id AND l.target = ?1 AND l.kind = ?2)
+                   )
+                 UNION ALL
+                 SELECT r.source, r.source_row, p.position
+                 FROM row_links r JOIN pages p ON p.id = r.source
+                 WHERE r.target = ?1 AND r.target_row = '' AND r.source_row <> '' AND r.source <> ?1
+                 GROUP BY r.source, r.source_row
+                 ORDER BY position, source, source_row",
+            )?;
+            let rows = stmt.query_map(params![target, RELATION_LINK], read)?;
+            return Ok(rows.collect::<std::result::Result<_, _>>()?);
+        };
+        let mut stmt = self.conn.prepare_cached(
+            "SELECT l.source, l.source_row FROM row_links l JOIN pages p ON p.id = l.source
+             WHERE l.target = ?1 AND l.target_row = ?2
+               AND NOT (l.source = ?1 AND l.source_row = ?2)
+             GROUP BY l.source, l.source_row
+             ORDER BY p.position, p.id, l.source_row",
+        )?;
+        let rows = stmt.query_map(params![target, target_row], read)?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
 
@@ -554,6 +810,369 @@ mod tests {
         assert_eq!(store.backlinks("cible").unwrap(), ["source"]);
         assert!(store.outgoing_links("carnet").unwrap().is_empty());
         assert!(dir.path().join("backups").exists());
+    }
+
+    // --- Lignes de base (ADR 0021 §5) -------------------------------------------------------
+
+    fn row_mention(page: &str, row: &str) -> Value {
+        json!({ "type": "pageMention", "attrs": { "pageId": page, "rowId": row, "title": "x" } })
+    }
+
+    fn database(store: &SqliteStore, title: &str) -> String {
+        store
+            .create_page(NewPage {
+                parent_id: None,
+                title: title.into(),
+                icon: None,
+                kind: PageKind::Database,
+            })
+            .unwrap()
+            .id
+    }
+
+    /// Base aux lignes `(id, contenu)`, reliée aux bases `relations` par une propriété Relation.
+    fn base(rows: &[(&str, Option<Value>)], relations: &[&str]) -> Value {
+        let mut properties = vec![json!({ "id": "t", "name": "Nom", "type": "title" })];
+        properties.extend(
+            relations
+                .iter()
+                .map(|r| json!({ "id": r, "type": "relation", "relation": { "databaseId": r } })),
+        );
+        json!({
+            "properties": properties,
+            "rows": rows.iter().map(|(id, content)| {
+                let mut row = json!({ "id": id, "cells": { "t": id } });
+                if let Some(content) = content {
+                    row["content"] = content.clone();
+                }
+                row
+            }).collect::<Vec<_>>(),
+            "views": [],
+        })
+    }
+
+    fn from_page(id: &str) -> Backlink {
+        Backlink {
+            page_id: id.into(),
+            row_id: None,
+        }
+    }
+
+    fn from_row(id: &str, row: &str) -> Backlink {
+        Backlink {
+            page_id: id.into(),
+            row_id: Some(row.into()),
+        }
+    }
+
+    fn row_rows(store: &SqliteStore) -> Vec<(String, String, String, String, String)> {
+        let mut stmt = store
+            .conn
+            .prepare(
+                "SELECT source, source_row, target, target_row, kind FROM row_links
+                 ORDER BY source, source_row, target, target_row, kind",
+            )
+            .unwrap();
+        stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))
+            .unwrap()
+            .collect::<std::result::Result<_, _>>()
+            .unwrap()
+    }
+
+    #[test]
+    fn extract_rows_reads_the_row_a_link_targets() {
+        let content = json!({ "type": "doc", "content": [
+            { "type": "paragraph", "content": [row_mention("base", "r1"), mention("base"), row_mention("base", "r1")] },
+            { "type": "pageLink", "attrs": { "pageId": "base", "rowId": "r2" } },
+            // Ligne vide ou d'un autre type : la page elle-même.
+            { "type": "pageLink", "attrs": { "pageId": "autre", "rowId": "" } },
+            { "type": "pageMention", "attrs": { "pageId": "autre", "rowId": 3 } },
+            // Une citation de bloc ne vise jamais une ligne.
+            { "type": "blockRef", "attrs": { "pageId": "page", "blockId": "b", "rowId": "r9" } },
+        ]});
+        let link = |target: &str, target_row: &str, kind: &'static str| RowLink {
+            source_row: String::new(),
+            target: target.into(),
+            target_row: target_row.into(),
+            kind,
+        };
+        assert_eq!(
+            extract_rows(&PageKind::Document, &content),
+            BTreeSet::from([
+                link("autre", "", "pageLink"),
+                link("autre", "", "pageMention"),
+                link("base", "", "pageMention"),
+                link("base", "r1", "pageMention"),
+                link("base", "r2", "pageLink"),
+                link("page", "", "blockRef"),
+            ])
+        );
+        // Lien de page à page : ce qui vise une ligne n'en est pas un.
+        assert_eq!(
+            extract(&PageKind::Document, &content),
+            BTreeSet::from([
+                ("autre".to_owned(), "pageLink"),
+                ("autre".to_owned(), "pageMention"),
+                ("base".to_owned(), "pageMention"),
+                ("page".to_owned(), "blockRef"),
+            ])
+        );
+    }
+
+    #[test]
+    fn a_link_in_a_row_keeps_its_row_as_source() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let target = page(&store, "Cible");
+        let other = page(&store, "Autre");
+        let citing = page(&store, "Document");
+        let books = database(&store, "Lectures");
+        write(&store, &citing, doc(vec![mention(&target)]));
+        write(
+            &store,
+            &books,
+            base(
+                &[
+                    ("r1", Some(doc(vec![mention(&target)]))),
+                    ("r2", Some(doc(vec![mention(&target), mention(&other)]))),
+                    ("r3", None),
+                ],
+                &[],
+            ),
+        );
+        // Comme avant : la base est citée parmi les pages.
+        assert_eq!(store.backlinks(&target).unwrap(), [citing.clone(), books.clone()]);
+        // Et chaque ligne qui porte le lien est nommée, à la place de sa base.
+        assert_eq!(
+            store.backlinks_of(&target, None).unwrap(),
+            [from_page(&citing), from_row(&books, "r1"), from_row(&books, "r2")]
+        );
+        assert_eq!(store.backlinks_of(&other, None).unwrap(), [from_row(&books, "r2")]);
+
+        // Ligne supprimée : ses liens partent avec elle. Lien retiré d'une ligne : lui seul.
+        write(
+            &store,
+            &books,
+            base(&[("r2", Some(doc(vec![mention(&other)]))), ("r3", None)], &[]),
+        );
+        assert_eq!(store.backlinks_of(&target, None).unwrap(), [from_page(&citing)]);
+        assert_eq!(store.backlinks_of(&other, None).unwrap(), [from_row(&books, "r2")]);
+
+        // Corbeille : la base part avec les liens de ses lignes, et revient avec eux.
+        store.trash_page(&books).unwrap();
+        assert!(store.backlinks_of(&other, None).unwrap().is_empty());
+        assert!(row_rows(&store).is_empty());
+        store.trash_restore(&books, None).unwrap();
+        assert_eq!(store.backlinks_of(&other, None).unwrap(), [from_row(&books, "r2")]);
+    }
+
+    #[test]
+    fn a_row_has_its_own_backlinks() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let books = database(&store, "Lectures");
+        let citing = page(&store, "Document");
+        let block = page(&store, "Bloc");
+        write(
+            &store,
+            &books,
+            base(
+                &[
+                    ("r1", None),
+                    // Une ligne cite sa voisine, et se cite elle-même.
+                    (
+                        "r2",
+                        Some(doc(vec![row_mention(&books, "r1"), row_mention(&books, "r2")])),
+                    ),
+                ],
+                &[],
+            ),
+        );
+        write(&store, &citing, doc(vec![row_mention(&books, "r1"), mention(&books)]));
+        write(
+            &store,
+            &block,
+            json!({ "type": "doc", "content": [{ "type": "pageLink", "attrs": { "pageId": books, "rowId": "r1" } }] }),
+        );
+        assert_eq!(
+            store.backlinks_of(&books, Some("r1")).unwrap(),
+            [from_row(&books, "r2"), from_page(&citing), from_page(&block)]
+        );
+        // Une ligne n'est pas son propre rétrolien ; une ligne inconnue n'en a pas.
+        assert!(store.backlinks_of(&books, Some("r2")).unwrap().is_empty());
+        assert!(store.backlinks_of(&books, Some("absente")).unwrap().is_empty());
+        // Citer une ligne n'est pas citer sa base : seul le document qui cite la base y figure.
+        assert_eq!(store.backlinks_of(&books, None).unwrap(), [from_page(&citing)]);
+        assert_eq!(store.backlinks(&books).unwrap(), std::slice::from_ref(&citing));
+
+        // La ligne visée est supprimée : rien n'échoue, les liens qui la visent restent pour son
+        // retour (une ligne envoyée sans `content` garde le sien : `r2` la cite toujours).
+        write(&store, &books, base(&[("r2", None)], &[]));
+        assert_eq!(
+            store.backlinks_of(&books, Some("r1")).unwrap(),
+            [from_row(&books, "r2"), from_page(&citing), from_page(&block)]
+        );
+        // La mention retirée, le lien part.
+        write(&store, &citing, doc(vec![]));
+        assert_eq!(
+            store.backlinks_of(&books, Some("r1")).unwrap(),
+            [from_row(&books, "r2"), from_page(&block)]
+        );
+    }
+
+    /// `set_row_content` (l'interface écrit le contenu d'une fiche seul) : les liens de cette
+    /// ligne, sans toucher à ceux des autres lignes ni à ceux de la base. Avant le lot, il
+    /// réécrivait les liens de la base d'après les seuls contenus : ses relations disparaissaient.
+    #[test]
+    fn writing_one_row_content_only_touches_its_links() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let target = page(&store, "Cible");
+        let other = page(&store, "Autre");
+        let authors = database(&store, "Auteurs");
+        let books = database(&store, "Lectures");
+        write(
+            &store,
+            &books,
+            base(&[("r1", Some(doc(vec![mention(&target)]))), ("r2", None)], &[&authors]),
+        );
+        assert_eq!(store.backlinks(&authors).unwrap(), std::slice::from_ref(&books));
+
+        store
+            .set_row_content(&books, "r2", Some(doc(vec![mention(&target), mention(&other)])))
+            .unwrap();
+        assert_eq!(
+            store.backlinks_of(&target, None).unwrap(),
+            [from_row(&books, "r1"), from_row(&books, "r2")]
+        );
+        assert_eq!(store.backlinks_of(&other, None).unwrap(), [from_row(&books, "r2")]);
+        // La relation de la base est toujours là.
+        assert_eq!(store.backlinks(&authors).unwrap(), std::slice::from_ref(&books));
+        assert_eq!(store.backlinks_of(&authors, None).unwrap(), [from_page(&books)]);
+
+        // Contenu effacé : la ligne ne cite plus rien, sa voisine cite toujours la cible.
+        store.set_row_content(&books, "r2", None).unwrap();
+        assert_eq!(store.backlinks_of(&target, None).unwrap(), [from_row(&books, "r1")]);
+        assert_eq!(store.backlinks(&target).unwrap(), std::slice::from_ref(&books));
+        assert!(store.backlinks(&other).unwrap().is_empty());
+        store.set_row_content(&books, "r1", None).unwrap();
+        assert!(store.backlinks(&target).unwrap().is_empty());
+        assert_eq!(store.backlinks(&authors).unwrap(), std::slice::from_ref(&books));
+
+        // Même résultat que si la base était réindexée en entier.
+        store
+            .set_row_content(&books, "r1", Some(doc(vec![row_mention(&books, "r2")])))
+            .unwrap();
+        let (pages, by_row) = (rows(&store), row_rows(&store));
+        store.reindex_links(&books).unwrap();
+        assert_eq!((rows(&store), row_rows(&store)), (pages, by_row));
+    }
+
+    /// Une base reliée à la page qu'une de ses lignes cite : la base en son nom, et la ligne.
+    #[test]
+    fn a_base_related_to_what_its_row_cites_is_listed_twice() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let authors = database(&store, "Auteurs");
+        let books = database(&store, "Lectures");
+        write(
+            &store,
+            &books,
+            base(&[("r1", Some(doc(vec![mention(&authors)])))], &[&authors]),
+        );
+        assert_eq!(
+            store.backlinks_of(&authors, None).unwrap(),
+            [from_page(&books), from_row(&books, "r1")]
+        );
+    }
+
+    /// Base d'avant le lot (schéma 22) : la migration n° 23 crée `row_links`, et le premier
+    /// lancement la remplit pour les bases dont une ligne cite déjà quelque chose.
+    #[test]
+    fn migration_names_the_rows_of_existing_links() {
+        use crate::store::{migrate, MIGRATIONS};
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("notylus.db");
+        {
+            let mut conn = rusqlite::Connection::open(&path).unwrap();
+            migrate(&mut conn, &MIGRATIONS[..22], None).unwrap();
+            let insert = "INSERT INTO pages (id, parent_id, title, icon, kind, content, position, created_at, updated_at)
+                          VALUES (?1, NULL, ?1, NULL, ?2, ?3, 1, '2026-11-01T00:00:00+00:00', '2026-11-01T00:00:00+00:00')";
+            conn.execute(insert, params!["cible", "document", r#"{"type":"doc"}"#])
+                .unwrap();
+            conn.execute(
+                insert,
+                params![
+                    "base",
+                    "database",
+                    r#"{"properties":[{"id":"t","type":"title"}],"rows":[],"views":[]}"#
+                ],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO db_rows (page_id, position, data, content) VALUES ('base', 0, ?1, ?2)",
+                params![
+                    r#"{"id":"r1","cells":{"t":"Un"}}"#,
+                    doc(vec![mention("cible")]).to_string()
+                ],
+            )
+            .unwrap();
+            // Tel que l'écrivait le cœur d'avant : la base cite la page, sans dire par quelle ligne.
+            conn.execute(
+                "INSERT INTO links (source, target, kind) VALUES ('base', 'cible', 'pageMention')",
+                [],
+            )
+            .unwrap();
+        }
+        let store = SqliteStore::open(&path).unwrap();
+        assert_eq!(
+            rows(&store),
+            [("base".to_owned(), "cible".to_owned(), "pageMention".to_owned())]
+        );
+        assert_eq!(store.backlinks_of("cible", None).unwrap(), [from_row("base", "r1")]);
+        assert!(store.get_setting(ROW_LINKS_KEY).unwrap().is_none());
+        assert!(dir.path().join("backups").exists());
+    }
+
+    /// Suite partagée avec le moteur de démonstration (`src/lib/pageLinks.test.ts`) : les mêmes
+    /// pages donnent les mêmes rétroliens, de page et de ligne.
+    #[test]
+    fn shared_cases_match_the_demo_engine() {
+        let suite: Value = serde_json::from_str(include_str!("../tests/fixtures/links_cases.json")).unwrap();
+        let store = SqliteStore::open_in_memory().unwrap();
+        for page in suite["pages"].as_array().unwrap() {
+            let at = chrono::Utc::now();
+            store
+                .import_page(&crate::model::Page {
+                    id: page["id"].as_str().unwrap().into(),
+                    parent_id: None,
+                    title: page["id"].as_str().unwrap().into(),
+                    icon: None,
+                    cover: None,
+                    kind: PageKind::parse(page["kind"].as_str().unwrap()),
+                    content: page["content"].clone(),
+                    schema: 1,
+                    position: page["position"].as_f64().unwrap(),
+                    created_at: at,
+                    updated_at: at,
+                })
+                .unwrap();
+        }
+        for case in suite["backlinks"].as_array().unwrap() {
+            let target = case["target"].as_str().unwrap();
+            assert_eq!(
+                json!(store.backlinks(target).unwrap()),
+                case["expected"],
+                "pages qui citent {target}"
+            );
+        }
+        for case in suite["sources"].as_array().unwrap() {
+            let found = store
+                .backlinks_of(case["target"].as_str().unwrap(), case["row"].as_str())
+                .unwrap();
+            assert_eq!(
+                serde_json::to_value(found).unwrap(),
+                case["expected"],
+                "{}",
+                case["name"]
+            );
+        }
     }
 
     fn rows(store: &SqliteStore) -> Vec<(String, String, String)> {

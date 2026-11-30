@@ -37,6 +37,8 @@ const COMMANDS: &[&str] = &[
     "rows_content_get",
     "rows_content_set",
     "rows_contents",
+    "rows_labels",
+    "rows_search",
     "notebook_pages_get",
     "pages_meta_get",
     "pages_meta_list",
@@ -126,6 +128,7 @@ const COMMANDS: &[&str] = &[
     // Liens
     "links_preview",
     "links_backlinks",
+    "links_sources",
     // Projets Livre (L1.2)
     "books_outline",
     // Mots écrits par jour (L1.8)

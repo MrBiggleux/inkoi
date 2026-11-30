@@ -43,7 +43,8 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
 - 🖼️ **Médias** : **images** importées, collées ou glissées (taille réglable, légende), **fichiers joints** avec lecteur
   intégré pour les PDF, l'audio et la vidéo
 - 📑 **Liens entre pages** : `/Page` crée une sous-page, `[[` mentionne une page (ou la crée), titres toujours à jour,
-  **rétroliens** (« Mentionnée dans… ») en bas de page
+  **rétroliens** (« Mentionnée dans… ») en bas de page ; `[[` propose aussi les **lignes des bases** : la mention
+  porte l'icône et le titre de la ligne, l'ouvre, et la ligne a ses propres rétroliens
 - ❝ **Citation de bloc** et **bloc synchronisé** (commande « / ») : un bloc d'une autre page, cité avec sa source ou
   montré en entier et tenu à jour (modifié dans sa page) ; rétroliens, ouverture au bloc, recopié à l'export
 - 🧮 **Blocs avancés** : **table des matières** à jour en direct, **équations** LaTeX (KaTeX) en bloc ou en ligne

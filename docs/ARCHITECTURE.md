@@ -573,14 +573,42 @@ data)`, une ligne JSON par ligne de la base. `pages.content` garde propriétés 
       `editorKey(editor)` pour clé. La barre de mise en forme du document (option), posée sur la coque hors du
       voile, est éteinte (`inert`) tant qu'une fiche a la main ; « Rechercher dans la page » n'est proposée que
       devant un éditeur qui a une barre où l'afficher (`declareFindBar`, `editor/findUi.ts`), pas devant le contenu
-      d'une ligne. Devant une ligne en pleine page, la section des rétroliens n'est pas montrée
-      (ceux d'une ligne arrivent avec le lot R1.3) ; étiquettes, apparence et versions restent celles de la base.
+      d'une ligne. Devant une ligne ouverte, les rétroliens sont les siens (lot R1.3, plus bas) ; étiquettes,
+      apparence et versions restent celles de la base.
     - **Défilement** (`app/pageViewMemory.ts`) : noté par clé d'onglet. De la base à l'une de ses lignes, la page
       ne se recharge pas : un effet note la place de la base et fait commencer la ligne en haut ; le fil d'Ariane
       ramène à la base là où on l'avait laissée.
     - **Lecture seule** : devant une base au schéma plus récent, `PageView` n'ouvre aucune ligne (ni éditeur, ni
       écriture) et rend à l'onglet l'adresse de la base ; de même pour une adresse de ligne sur une page qui n'est
       pas une base.
+
+  - **Citer une ligne** (ADR 0021 §5, lot R1.3) : la mention (`pageMention`) et le bloc « page » (`pageLink`)
+    portent un attribut `rowId` à côté de `pageId` ; sans lui, ils visent la page, comme avant.
+    - **Affichage** (`editor/pageLinks.tsx`, `RowChip`) : l'icône de la ligne, sinon celle de sa base, et son
+      titre. Une ligne n'est pas dans la liste des pages : son libellé se lit dans le cœur
+      (`rows_labels` → `backend.rowLabels`), par `useRowLabel` (`store/rowLabels.ts`). Les demandes d'un même tour
+      partent en **un appel** (toutes les mentions d'un document qui s'ouvre), et un libellé est relu quand la
+      date de modification de sa base bouge. Le titre est recopié dans le nœud (`title`), comme pour une page :
+      les exports l'utilisent, et une ligne supprimée laisse une mention lisible, qui ne mène nulle part.
+    - **Ouverture** : `openRow` (`store/rowTarget.ts`), comme un résultat de recherche : en volet sur sa base, ou
+      dans son onglet si elle en a un.
+    - **« [[ »** propose les pages tout de suite, puis les lignes trouvées par l'index de recherche
+      (`rows_search` → `backend.searchRows`, plusieurs lignes par base là où `searchPages` garde un passage par
+      page). Seules celles dont le **titre** porte ce qui est tapé sont proposées (`rowChoices`), cinq au plus,
+      à partir de deux caractères.
+    - **« Copier le lien »** dans le menu d'une ligne (`copyRowLink`, `app/pageLink.ts`) : une mention en HTML
+      (`span[data-page-mention][data-row]`), collée telle quelle dans un document ou dans une autre ligne.
+    - **Rétroliens** : `links_sources` → `backend.linkSources(pageId, rowId?)`, lu par `useBacklinkSources`. Une
+      source est une page, ou la ligne d'une base dont le contenu porte le lien : elle est nommée, avec sa base.
+      Le panneau Rétroliens et l'onglet Infos montrent ceux de la ligne ouverte, en pleine page comme en volet.
+    - **Un appareil resté sur une version d'avant** ne connaît pas `rowId` : il affiche une mention de la base,
+      au titre de la ligne. Ouvrir le document n'y change rien. Mais à sa première modification, où que ce soit
+      dans le document, toutes les mentions de ligne y perdent leur ligne (la liaison Yjs de l'éditeur recrée les
+      nœuds dont les attributs ne sont pas ceux de son schéma) : elles deviennent des mentions de la base, sur
+      tous les appareils après synchronisation. Le texte et le titre gardé restent. Vérifié par une sonde sur le
+      schéma d'avant ; sans correction possible depuis une version récente. Le schéma du contenu ne change pas :
+      l'auteur a retenu le 30 novembre 2026 d'accepter ce comportement plutôt que d'ouvrir ces pages en lecture
+      seule sur une version d'avant (ADR 0021, « Précisions de mise en œuvre du lot R1.3 »).
 
   - **Filtres et tris** : mêmes règles dans les vues (`visibleRows`) et dans le cœur (`database.rs`, `query_rows` :
     SQLite ne sort que les cellules utiles), vérifiées par la suite de cas partagée
@@ -839,8 +867,30 @@ recopiées) : pièce jointe d'abord, `src` en secours, identifiant invalide jama
   (`links::extract`, miroir TypeScript `src/lib/pageLinks.ts` pour la démo). La source supprimée emporte ses liens
   (`ON DELETE CASCADE`) ; ceux qui visent une page à la corbeille restent, pour revenir avec elle. La migration
   rattrape les documents existants en SQL (`json_tree`), avec la même règle (test `backfill_matches_extract`).
-  Commande `links_backlinks` → `backend.backlinks(pageId)`, lue par `useBacklinkSources` (bas de page et panneau
-  Rétroliens) : une requête au lieu de relire tous les documents.
+  Commande `links_backlinks` → `backend.backlinks(pageId)` : une requête au lieu de relire tous les documents.
+- **Liens à la précision de la ligne** (`links.rs`, ADR 0021 §5, lot R1.3, migration n° 23) : une mention ou un
+  bloc « page » peut viser une ligne (`attrs.rowId`), et un lien écrit dans le contenu d'une ligne garde cette ligne
+  pour source. Ajout seulement : `links` ne change ni de forme ni de sens (« la page `source` cite la page
+  `target` » ; une base y cite toujours ce que citent ses lignes), et une table de plus,
+  `row_links (source, source_row, target, target_row, kind)` avec l'index `row_links_target (target, target_row)`,
+  porte la précision de tout lien dont la source ou la cible est une ligne (`''` : la page elle-même). Les deux
+  sont remplies par la même extraction (`extract_rows`), dans la transaction de l'écriture. Une mention qui vise
+  une ligne n'entre pas dans `links` : elle cite la ligne, pas sa base.
+  - `backlinks_of(target, target_row)` → commande `links_sources` : ce qui cite une page ou une ligne. Pour une
+    page, une base qui ne la cite que par ses lignes est remplacée par ces lignes ; elle reste en son nom si elle
+    la cite aussi par une relation, ou si la ligne n'a pas d'identifiant.
+  - `set_row_content` n'indexe que les liens de la ligne écrite (`index_row_links`) : ceux des autres sont déjà
+    dans `row_links`, leur contenu n'est plus relu. Les relations de la base restent en place (avant le lot,
+    écrire le contenu d'une ligne les effaçait de `links` jusqu'au prochain enregistrement de la base).
+  - Bases existantes : `row_links` est remplie au premier lancement (`reindex_row_links_if_needed`, drapeau
+    `core.rowLinks` posé par la migration), pour les seules bases qui ont dans `links` un lien venu d'une ligne :
+    lu dans l'index, sans parcourir les pages. Test sur une base réelle d'avant le lot
+    (`tests/fixtures/avant-r1.3.db`, `tests/migrations.rs`).
+  - `row_labels` (commande `rows_labels`) : titre et icône de lignes citées, en un appel ; les lignes d'une même
+    base sont lues en un passage sur `db_rows`, dont seul l'identifiant est analysé. `search_rows` (commande
+    `rows_search`) : lignes trouvées par l'index de recherche, plusieurs par base.
+  - Miroir du moteur de démonstration : `src/lib/pageLinks.ts` (`extractLinks`, `linkSources`, `citingPages`),
+    vérifié par la suite de cas partagée `crates/inkoi-core/tests/fixtures/links_cases.json`.
 - Les migrations SQLite sont versionnées via `PRAGMA user_version` (`crates/inkoi-core/src/store.rs`, #79) :
   - avant la première migration d'une base existante, copie complète par `VACUUM INTO` dans `<données>/backups/`
     (`notylus-<date>-<n°>-v<version>.db`, 5 gardées) ; si la copie échoue, rien n'est migré, et le fichier

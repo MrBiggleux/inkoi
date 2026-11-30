@@ -13,7 +13,8 @@ export function IssueInInkoi({ repo, number }: { repo: string; number: number })
   const t = useT();
   const pages = useWorkspace((s) => s.pages);
   const sources = useBacklinkSources(issueTarget(`${repo}#${number}`));
-  const linked = (sources ?? []).flatMap((id) => {
+  // Une page par source : la roadmap dont un élément (une ligne) cite l'issue, une seule fois.
+  const linked = [...new Set((sources ?? []).map((source) => source.pageId))].flatMap((id) => {
     const page = pages.find((p) => p.id === id);
     return page ? [page] : [];
   });

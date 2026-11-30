@@ -45,6 +45,8 @@ permissions = [
   "allow-rows-content-get",
   "allow-rows-content-set",
   "allow-rows-contents",
+  "allow-rows-labels",
+  "allow-rows-search",
   "allow-notebook-pages-get",
   "allow-pages-meta-get",
   "allow-pages-meta-list",

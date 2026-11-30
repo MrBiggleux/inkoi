@@ -169,6 +169,41 @@ pub async fn rows_content_set(
     write(&state, move |s| s.set_row_content(&page_id, &row_id, content)).await
 }
 
+/// Ligne d'une base, désignée par sa base et son identifiant (ADR 0021 §1).
+#[derive(Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RowRef {
+    page_id: String,
+    row_id: String,
+}
+
+/// Titre et icône de lignes citées (mention, bloc « page », rétrolien : ADR 0021 §5), dans
+/// l'ordre demandé ; `null` pour une ligne qui n'existe plus. Un appel pour toutes les lignes
+/// d'un document, sans charger leurs bases.
+#[tauri::command]
+pub async fn rows_labels(
+    state: State<'_, AppState>,
+    rows: Vec<RowRef>,
+) -> CmdResult<Vec<Option<inkoi_core::search::SearchRow>>> {
+    db::read(&state, move |s| {
+        let rows: Vec<(String, String)> = rows.iter().map(|r| (r.page_id.clone(), r.row_id.clone())).collect();
+        s.row_labels(&rows)
+    })
+    .await
+}
+
+/// Lignes de base à citer (« [[ », ADR 0021 §5) : celles dont le texte contient les mots, les
+/// mieux classées d'abord, plusieurs par base. Lues dans l'index de recherche.
+#[tauri::command]
+pub async fn rows_search(
+    state: State<'_, AppState>,
+    query: String,
+    limit: Option<usize>,
+) -> CmdResult<Vec<inkoi_core::search::RowHit>> {
+    let limit = limit.unwrap_or(20).clamp(1, 100);
+    db::read(&state, move |s| s.search_rows(&query, limit)).await
+}
+
 /// Contenu riche de toutes les lignes d'une base qui en ont (exports, #163).
 #[tauri::command]
 pub async fn rows_contents(
@@ -733,6 +768,18 @@ pub async fn books_outline(state: State<'_, AppState>, book_id: String) -> CmdRe
 #[tauri::command]
 pub async fn links_backlinks(state: State<'_, AppState>, page_id: String) -> CmdResult<Vec<String>> {
     db::read(&state, move |s| s.backlinks(&page_id)).await
+}
+
+/// Ce qui cite une page, ou l'une de ses lignes (`row_id`, ADR 0021 §5) : chaque source est une
+/// page, ou la ligne d'une base dont le contenu porte le lien. Lu dans les index `links` et
+/// `row_links`.
+#[tauri::command]
+pub async fn links_sources(
+    state: State<'_, AppState>,
+    page_id: String,
+    row_id: Option<String>,
+) -> CmdResult<Vec<inkoi_core::links::Backlink>> {
+    db::read(&state, move |s| s.backlinks_of(&page_id, row_id.as_deref())).await
 }
 
 /// Aperçu enrichi d'un lien (titre, description, image…), récupéré côté Rust : pas de CORS.

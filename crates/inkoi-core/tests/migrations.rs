@@ -428,3 +428,190 @@ fn v0_1_pages_are_never_overwritten_by_a_reimport_unasked() {
     let again = run(Reimport::Update);
     assert_eq!((again.updated.len(), again.unchanged, again.kept.len()), (0, 1, 0));
 }
+
+// --- Liens d'avant le lot R1.3 (ADR 0021 §5) -----------------------------------------------
+//
+// `fixtures/avant-r1.3.db` : base réelle écrite par le cœur du commit `4ba44a7` (schéma 22) avec
+// `fixtures/generer_avant_r1_3.rs`. Sa table `links` ne connaît que des pages : une base y cite ce
+// que citent ses lignes, sans dire lesquelles.
+
+const BEFORE_ROW_LINKS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/avant-r1.3.db");
+/// `user_version` des bases écrites juste avant le lot R1.3.
+const BEFORE_ROW_LINKS_SCHEMA: i64 = 22;
+
+type LinkRow = (String, String, String);
+
+/// Table `links` telle qu'elle est dans le fichier, lue sans passer par le cœur.
+fn raw_links(path: &Path) -> Vec<LinkRow> {
+    let conn = Connection::open(path).unwrap();
+    let mut stmt = conn
+        .prepare("SELECT source, target, kind FROM links ORDER BY source, target, kind")
+        .unwrap();
+    stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
+}
+
+fn raw_row_links(path: &Path) -> Vec<(String, String, String, String, String)> {
+    let conn = Connection::open(path).unwrap();
+    let mut stmt = conn
+        .prepare(
+            "SELECT source, source_row, target, target_row, kind FROM row_links
+             ORDER BY source, source_row, target, target_row, kind",
+        )
+        .unwrap();
+    stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
+}
+
+fn link(source: &str, target: &str, kind: &str) -> LinkRow {
+    (source.into(), target.into(), kind.into())
+}
+
+#[test]
+fn links_written_before_rows_could_be_cited_are_kept_and_read() {
+    use inkoi_core::links::Backlink;
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("notylus.db");
+    std::fs::copy(BEFORE_ROW_LINKS, &path).unwrap();
+    let version: i64 = Connection::open(&path)
+        .unwrap()
+        .query_row("PRAGMA user_version", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(version, BEFORE_ROW_LINKS_SCHEMA);
+    let before = raw_links(&path);
+    // Ce que le cœur d'avant avait écrit. À noter : « Courses » est reliée à « Auteurs » comme
+    // « Lectures », mais sa relation n'y est pas ; écrire le contenu d'une de ses lignes l'avait
+    // effacée (`set_row_content` d'avant le lot).
+    assert_eq!(
+        before,
+        [
+            link("courses", "annexe", "pageMention"),
+            link("journal", "annexe", "pageLink"),
+            link("journal", "annexe", "pageMention"),
+            link("journal", "carnet", "blockRef"),
+            link("journal", "carnet", "pageMention"),
+            link("journal", "github:exemple/depot#12", "issue"),
+            link("lectures", "annexe", "pageLink"),
+            link("lectures", "auteurs", "relation"),
+            link("lectures", "carnet", "pageMention"),
+            link("lectures", "github:exemple/depot#7", "roadmap-item"),
+            link("projet", "carnet", "projectLink"),
+        ]
+    );
+
+    let store = SqliteStore::open(&path).unwrap();
+    assert_eq!(store.schema_version().unwrap(), SCHEMA_VERSION);
+
+    // Sauvegardée d'abord, telle quelle.
+    let backups = dir.path().join("backups");
+    let saved: Vec<_> = std::fs::read_dir(&backups)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .collect();
+    assert_eq!(saved.len(), 1);
+    assert_eq!(raw_links(&saved[0]), before);
+
+    // Aucun lien perdu ni changé. Un seul de plus : la relation de « Courses », retrouvée en
+    // relisant la base pour nommer ses lignes.
+    let after = raw_links(&path);
+    for kept in &before {
+        assert!(after.contains(kept), "lien perdu : {kept:?}");
+    }
+    let added: Vec<_> = after.iter().filter(|l| !before.contains(l)).cloned().collect();
+    assert_eq!(added, [link("courses", "auteurs", "relation")]);
+
+    // Les rétroliens d'une page se relisent comme avant, dans l'ordre de l'arborescence.
+    assert_eq!(store.backlinks("carnet").unwrap(), ["journal", "lectures", "projet"]);
+    assert_eq!(store.backlinks("annexe").unwrap(), ["journal", "lectures", "courses"]);
+    assert_eq!(store.backlinks("auteurs").unwrap(), ["lectures", "courses"]);
+    assert_eq!(store.backlinks("github:exemple/depot#7").unwrap(), ["lectures"]);
+
+    // Et les lignes qui portent ces liens sont maintenant nommées.
+    let row = |source: &str, row: &str, target: &str, kind: &str| {
+        (
+            source.to_owned(),
+            row.to_owned(),
+            target.to_owned(),
+            String::new(),
+            kind.to_owned(),
+        )
+    };
+    assert_eq!(
+        raw_row_links(&path),
+        [
+            row("courses", "c1", "annexe", "pageMention"),
+            row("lectures", "r1", "carnet", "pageMention"),
+            row("lectures", "r2", "annexe", "pageLink"),
+            row("lectures", "r2", "carnet", "pageMention"),
+            row("lectures", "r2", "github:exemple/depot#7", "roadmap-item"),
+        ]
+    );
+    let from = |page: &str, row: Option<&str>| Backlink {
+        page_id: page.into(),
+        row_id: row.map(Into::into),
+    };
+    assert_eq!(
+        store.backlinks_of("carnet", None).unwrap(),
+        [
+            from("journal", None),
+            from("lectures", Some("r1")),
+            from("lectures", Some("r2")),
+            from("projet", None),
+        ]
+    );
+    assert_eq!(
+        store.backlinks_of("annexe", None).unwrap(),
+        [
+            from("journal", None),
+            from("lectures", Some("r2")),
+            from("courses", Some("c1"))
+        ]
+    );
+    // Une relation reste au nom de la base.
+    assert_eq!(
+        store.backlinks_of("auteurs", None).unwrap(),
+        [from("lectures", None), from("courses", None)]
+    );
+    // Aucune ligne n'était citée avant le lot.
+    assert!(store.backlinks_of("lectures", Some("r1")).unwrap().is_empty());
+
+    // Rouverte : rien ne change, aucune nouvelle sauvegarde, le rattrapage ne repasse pas.
+    drop(store);
+    let (links, rows) = (raw_links(&path), raw_row_links(&path));
+    let store = SqliteStore::open(&path).unwrap();
+    assert!(store.get_setting("core.rowLinks").unwrap().is_none());
+    drop(store);
+    assert_eq!((raw_links(&path), raw_row_links(&path)), (links, rows));
+    assert_eq!(std::fs::read_dir(&backups).unwrap().count(), 1);
+}
+
+/// Après la migration, la base d'avant le lot s'écrit comme une autre : une ligne citée, une
+/// fiche modifiée, sans que les liens des autres lignes bougent.
+#[test]
+fn a_database_from_before_row_links_stays_writable() {
+    use inkoi_core::links::Backlink;
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("notylus.db");
+    std::fs::copy(BEFORE_ROW_LINKS, &path).unwrap();
+    let store = SqliteStore::open(&path).unwrap();
+    let cites_row = json!({ "type": "doc", "content": [{ "type": "paragraph", "content": [
+        { "type": "pageMention", "attrs": { "pageId": "lectures", "rowId": "r3", "title": "Chéri" } }
+    ] }] });
+    store.set_row_content("courses", "c2", Some(cites_row)).unwrap();
+    assert_eq!(
+        store.backlinks_of("lectures", Some("r3")).unwrap(),
+        [Backlink {
+            page_id: "courses".into(),
+            row_id: Some("c2".into())
+        }]
+    );
+    // La ligne voisine cite toujours l'annexe, et la relation retrouvée est toujours là.
+    assert_eq!(store.backlinks("annexe").unwrap(), ["journal", "lectures", "courses"]);
+    assert_eq!(store.backlinks("auteurs").unwrap(), ["lectures", "courses"]);
+}

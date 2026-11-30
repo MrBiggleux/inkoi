@@ -159,6 +159,10 @@ Relevés par la chasse aux défauts du 27 novembre 2026 ; à vérifier sur tout 
   accueil, bibliothèque, page rechargée. Échap abandonne la saisie : la valeur d'avant revient, même si elle avait
   déjà été écrite en cours de route. Un champ que l'on quitte garde à l'écran ce qui vient d'y être tapé, jamais
   l'ancienne valeur le temps d'une animation.
+- **Un lien vers ce qui n'existe plus reste lisible.** La mention d'une page ou d'une ligne supprimée garde le
+  titre qu'elle portait (recopié dans le document tant que la cible existe), en plus pâle, avec une infobulle qui
+  le dit ; elle ne mène nulle part et ne signale aucune erreur. Une ligne citée s'affiche comme une page : son
+  icône, sinon celle de sa base, puis son titre.
 - **Un menu se parcourt au clavier.** Ouvert dans un `Popover`, ses entrées vont dans une `MenuList`
   (`components/ui.tsx`) : la première prend le focus, les flèches passent de l'une à l'autre, Tab et Échap
   referment et rendent le focus au bouton. Sans elle, le popover, rendu au bout du document, est hors d'atteinte.

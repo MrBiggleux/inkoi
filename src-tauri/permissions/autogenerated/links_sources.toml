@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-links-sources"
+description = "Enables the links_sources command without any pre-configured scope."
+commands.allow = ["links_sources"]
+
+[[permission]]
+identifier = "deny-links-sources"
+description = "Denies the links_sources command without any pre-configured scope."
+commands.deny = ["links_sources"]

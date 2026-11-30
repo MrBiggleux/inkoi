@@ -369,16 +369,9 @@ impl SqliteStore {
                 object.insert("content".into(), content.clone());
             }
             s.index_search_row(page_id, properties.as_array().map_or(&[], Vec::as_slice), &row)?;
-            let contents: Vec<Value> = {
-                let mut stmt = s
-                    .conn
-                    .prepare_cached("SELECT content FROM db_rows WHERE page_id = ?1 AND content IS NOT NULL")?;
-                let rows = stmt.query_map([page_id], |r| r.get::<_, String>(0))?;
-                rows.filter_map(|c| c.ok())
-                    .map(|c| json!({ "content": serde_json::from_str::<Value>(&c).unwrap_or(Value::Null) }))
-                    .collect()
-            };
-            s.index_links(page_id, &PageKind::Database, &json!({ "rows": contents }))?;
+            // Les liens de cette ligne seulement (ADR 0021 §5) : ceux des autres lignes sont déjà
+            // dans `row_links`, leur contenu n'est pas relu.
+            s.index_row_links(page_id, row_id, content.as_ref())?;
             Ok(preview)
         })
     }
@@ -807,7 +800,7 @@ fn last_id_is(data: &str, id: &str) -> bool {
 
 /// Identifiant d'une ligne rangée, lu sans analyser le reste de son JSON (emprunté au texte,
 /// sauf s'il contient un échappement).
-fn row_id(data: &str) -> Option<Cow<'_, str>> {
+pub(crate) fn row_id(data: &str) -> Option<Cow<'_, str>> {
     #[derive(serde::Deserialize)]
     struct Id<'a> {
         #[serde(borrow)]

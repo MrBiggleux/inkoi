@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rows-labels"
+description = "Enables the rows_labels command without any pre-configured scope."
+commands.allow = ["rows_labels"]
+
+[[permission]]
+identifier = "deny-rows-labels"
+description = "Denies the rows_labels command without any pre-configured scope."
+commands.deny = ["rows_labels"]

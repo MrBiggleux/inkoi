@@ -435,6 +435,12 @@ document.activeElement)`, exécuté pendant le premier rendu, quand la page n'a 
   que la prop suivante porte déjà la nouvelle valeur ; ce n'est pas vrai d'un composant qui sort sous
   `AnimatePresence`, rendu avec ses props d'avant : l'ancien titre reparaissait le temps de la sortie. Le brouillon
   est donc marqué « terminé », et retiré pendant le rendu où la prop lui devient égale.
+- **Une requête pour tous les composants qui montent ensemble** (`store/rowLabels.ts`, `useRowLabel`) : chaque
+  mention d'une ligne a besoin de son titre, lu dans le moteur. Un `useEffect` par mention ferait une requête par
+  mention. Ici l'effet ne fait que **demander** : la demande rejoint une file, vidée une seule fois à la fin du tour
+  (`queueMicrotask`), et la réponse va dans un magasin Zustand que chaque mention lit par un sélecteur étroit. Vingt
+  mentions qui montent dans le même rendu font un appel. Côté Angular, c'est un service qui regroupe les demandes
+  (un `Subject` suivi de `bufferTime`) et un `signal` par clé.
 - **La dernière valeur valable d'une prop se garde par un état ajusté pendant le rendu** (`app/PageView.tsx`) : la
   page affichée est celle qui a été lue, alors que `currentId` désigne déjà la suivante. Ce qui va avec la page lue
   (la ligne affichée, la révision de son article) ne se dérive donc pas de l'état courant : on le range avec elle

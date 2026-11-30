@@ -214,6 +214,31 @@ describe('menu du volet (ADR 0021 §4)', () => {
     expect(useWorkspace.getState().currentRowId).toBe('r');
   });
 
+  it('copie le lien de la ligne : une mention à coller ailleurs (ADR 0021 §5)', async () => {
+    const written: Record<string, Blob>[] = [];
+    vi.stubGlobal(
+      'ClipboardItem',
+      class {
+        constructor(items: Record<string, Blob>) {
+          written.push(items);
+        }
+      },
+    );
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { write: vi.fn(async () => undefined), writeText: vi.fn(async () => undefined) },
+    });
+    await openMenu();
+    await act(async () => entry('Copier le lien').click());
+    vi.unstubAllGlobals();
+    expect(await written[0]['text/html'].text()).toBe(
+      '<span data-page-mention="p" data-row="r">Potager</span>',
+    );
+    // Le menu se referme, le volet reste.
+    expect(document.querySelector('.popover .menu-item')).toBeNull();
+    expect(isOpen()).toBe(true);
+  });
+
   it('Échap referme le menu seul, le volet reste', async () => {
     await openMenu();
     escape(document.activeElement!);

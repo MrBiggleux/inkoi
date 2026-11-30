@@ -305,6 +305,7 @@ export const database: Messages['database'] = {
     loading: 'Loading content…',
     openFullPage: 'Open as full page',
     openInDrawer: 'Open in side panel',
+    copyLink: 'Copy link',
     actions: 'Row actions',
     gone: 'This row no longer exists.',
     tasksProgress: '{done} of {total} checkboxes ticked',

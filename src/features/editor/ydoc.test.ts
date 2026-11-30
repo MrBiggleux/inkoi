@@ -222,6 +222,22 @@ const INPUTS: Case[] = [
       ],
     },
   },
+  // Ligne de base citée (ADR 0021 §5) : `rowId` sur la mention et sur le bloc « page ».
+  {
+    name: 'mention et bloc vers une ligne',
+    input: {
+      type: 'doc',
+      content: [
+        p(
+          text('Voir '),
+          { type: 'pageMention', attrs: { pageId: 'base-1', rowId: 'ligne-1', title: 'Sido' } },
+          text(' dans '),
+          { type: 'pageMention', attrs: { pageId: 'base-1', title: 'Lectures' } },
+        ),
+        { type: 'pageLink', attrs: { pageId: 'base-1', rowId: 'ligne-2', title: 'Chéri' } },
+      ],
+    },
+  },
 ];
 
 const schema = getSchema(documentExtensions('page', true));
