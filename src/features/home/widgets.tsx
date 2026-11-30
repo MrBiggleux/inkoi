@@ -20,16 +20,29 @@ import { useLibrary } from '@/store/library';
 import { useWorkspace } from '@/store/workspace';
 import { dayDate, journalEntries, onThisDay } from '@/features/journal/model';
 import { assignedForHome, dailyPage, dayKey, quoteIndex, todayTasks } from './model';
+import { useFit } from './fit';
 import { pageOpener } from '@/app/pageOpener';
 
 /** Nombre de citations (`home.quotes.q1` à `q9`). */
 const QUOTES = 9;
-/** Nombre de livres de l'étagère « Récents ». */
+/**
+ * Livres de l'étagère « Récents » : autant que la largeur en tient (mesurés, `useFit`), douze au
+ * plus ; six avant la première mesure.
+ */
 const RECENTS = 6;
-/** Lignes de la page du jour et tâches montrées au plus. */
-const TODAY_LINES = 6;
+const MAX_RECENTS = 12;
+/**
+ * Lignes de la page du jour et de « Il y a un an » : lues en nombre, puis montrées tant qu'elles
+ * tiennent entières (`.fit-lines`, home.css).
+ */
+const TODAY_LINES = 24;
+/**
+ * Tâches et tickets : autant qu'il en tient dans la liste (lignes rendues mesurées, `useFit`),
+ * et au moins ce que l'accueil montrait avant le redimensionnement (six tâches, sept tickets,
+ * la liste défilant au-delà de la place) : à sa taille par défaut, un widget ne montre pas moins
+ * qu'avant.
+ */
 const TASKS = 6;
-/** Tickets Jira montrés au plus. */
 const ISSUES = 7;
 /** Hauteurs des tranches (px en plus de la hauteur de base), pour une étagère irrégulière. */
 const HEIGHTS = [14, 26, 6, 20, 0, 24];
@@ -64,12 +77,14 @@ export function TodayWidget() {
       {found ? (
         <button type="button" className="today-open" onClick={() => void openDailyPage()}>
           <span className="sr-only">{t('home.today.open')}</span>
-          {(lines ?? []).map((line, i) => (
-            <span key={i} className={`today-line${line.heading ? ' heading' : ''}`}>
-              {line.text}
-            </span>
-          ))}
-          {lines?.length === 0 && <span className="today-line">{found.title}</span>}
+          <span className="fit-lines">
+            {(lines ?? []).map((line, i) => (
+              <span key={i} className={`today-line${line.heading ? ' heading' : ''}`}>
+                {line.text}
+              </span>
+            ))}
+            {lines?.length === 0 && <span className="today-line">{found.title}</span>}
+          </span>
         </button>
       ) : (
         <div className="today-empty">
@@ -133,11 +148,13 @@ export function OnThisDayWidget() {
           {t('journal.yearsAgo', { count: first.years })} · {label(first.date)}
         </span>
         <span className="on-this-day-title">{first.page.title || t('common.untitled')}</span>
-        {(lines ?? []).map((line, i) => (
-          <span key={i} className={`today-line${line.heading ? ' heading' : ''}`}>
-            {line.text}
-          </span>
-        ))}
+        <span className="fit-lines">
+          {(lines ?? []).map((line, i) => (
+            <span key={i} className={`today-line${line.heading ? ' heading' : ''}`}>
+              {line.text}
+            </span>
+          ))}
+        </span>
       </button>
       {memories.length > 1 && (
         <ul className="on-this-day-more">
@@ -177,7 +194,8 @@ export function TasksWidget() {
     () => todayTasks(allAgendaItems({ items, jira }), new Date(now)),
     [items, jira, now],
   );
-  const shown = tasks.slice(0, TASKS);
+  const [list, fit] = useFit<HTMLUListElement>('y');
+  const shown = tasks.slice(0, Math.max(TASKS, fit));
   // Accueil commun à tous les espaces (E1.4) : celui de chaque tâche en étiquette.
   const pages = useWorkspace((s) => s.pages);
   const spaceOf = useMemo(() => new Map(pages.map((p) => [p.id, p.spaceId])), [pages]);
@@ -186,7 +204,7 @@ export function TasksWidget() {
       {shown.length === 0 ? (
         <p className="widget-empty">{t('home.tasks.empty')}</p>
       ) : (
-        <ul>
+        <ul ref={list}>
           {shown.map((item) => {
             const late = !item.done && item.date.slice(0, 10) < dayKey(new Date(now));
             return (
@@ -235,8 +253,8 @@ export function TasksWidget() {
         className="btn small ghost home-more"
         onClick={() => useLayout.getState().show('tasks')}
       >
-        {tasks.length > TASKS
-          ? `${t('home.tasks.all')} (+${tasks.length - TASKS})`
+        {tasks.length > shown.length
+          ? `${t('home.tasks.all')} (+${tasks.length - shown.length})`
           : t('home.tasks.all')}
       </button>
     </div>
@@ -248,10 +266,12 @@ export function RecentsWidget() {
   const t = useT();
   const pages = useWorkspace((s) => s.pages);
   const metas = useLibrary((s) => s.metas);
-  const recents = useMemo(() => recentOf(pages, RECENTS), [pages]);
+  const [shelf, fit] = useFit<HTMLDivElement>('x');
+  const count = fit > 0 ? Math.min(MAX_RECENTS, fit) : RECENTS;
+  const recents = useMemo(() => recentOf(pages, count), [pages, count]);
   if (recents.length === 0) return <p className="widget-empty">{t('home.recents.empty')}</p>;
   return (
-    <div className="spines">
+    <div ref={shelf} className="spines">
       {recents.map((page, i) => {
         const cover = bookCover(page.id, metas.get(page.id)?.appearance);
         const title = page.title || t('common.untitled');
@@ -323,6 +343,7 @@ export function JiraWidget() {
   const watching = useJiraWatch((s) => s.settings.enabled);
   const accounts = useMemo(() => sites.filter((s) => s.auth.type !== 'none'), [sites]);
   const issues = useMemo(() => assignedForHome(assigned), [assigned]);
+  const [list, fit] = useFit<HTMLUListElement>('y');
   const ready = enabled && accounts.length > 0;
   // Surveillance coupée : une interrogation à l'ouverture de l'accueil, pour ne pas rester vide.
   useEffect(() => {
@@ -345,7 +366,7 @@ export function JiraWidget() {
     );
 
   const today = dayKey(new Date(now));
-  const shown = issues.slice(0, ISSUES);
+  const shown = issues.slice(0, Math.max(ISSUES, fit));
   const site = accounts[0];
   const all = `${site.baseUrl.replace(/\/+$/, '')}/issues/?jql=${encodeURIComponent(MY_ISSUES_JQL)}`;
   const dueLabel = (issue: JiraIssue) => {
@@ -362,7 +383,7 @@ export function JiraWidget() {
       {shown.length === 0 ? (
         <p className="widget-empty">{checking ? t('home.jira.loading') : t('home.jira.empty')}</p>
       ) : (
-        <ul>
+        <ul ref={list}>
           {shown.map((issue) => {
             const due = issue.dueDate ? dueLabel(issue) : null;
             return (
@@ -397,8 +418,8 @@ export function JiraWidget() {
       {error && <p className="home-jira-error">{error}</p>}
       <footer className="home-jira-foot">
         <button type="button" className="btn small ghost" onClick={() => void openExternal(all)}>
-          {issues.length > ISSUES
-            ? `${t('home.jira.all')} (+${issues.length - ISSUES})`
+          {issues.length > shown.length
+            ? `${t('home.jira.all')} (+${issues.length - shown.length})`
             : t('home.jira.all')}
           <ExternalLink size={12} aria-hidden />
         </button>

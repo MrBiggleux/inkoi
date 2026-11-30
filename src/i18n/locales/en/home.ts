@@ -17,6 +17,28 @@ export const home: Messages['home'] = {
   add: 'Add a widget',
   remove: 'Remove “{name}”',
   handle: 'Move “{name}”',
+  handleTip: 'Drag to move · Shift + arrows to resize',
+  /** Widget size (corner handle, by pointer or arrow keys). */
+  resize: 'Resize “{name}”',
+  size: {
+    columns: { one: '{count} column', other: '{count} columns' },
+    rows: { one: '{count} row', other: '{count} rows' },
+    value: '{columns} by {rows}',
+    changed: '“{name}”: {size}.',
+    cancelled: '“{name}” size unchanged.',
+  },
+  /** Widget picker: groups and a short description under each name. */
+  groups: { journal: 'Journal', work: 'Work', pages: 'Pages' },
+  descriptions: {
+    today: 'The first lines of today’s page, or a way to start it.',
+    quote: 'A public-domain quote, a new one every day.',
+    tasks: 'Overdue and today’s tasks, to check off in place.',
+    recents: 'Recently opened pages, as book spines.',
+    pinned: 'Your pinned pages, one click away.',
+    jira: 'The Jira issues assigned to you.',
+    onThisDay: 'The journal entry written on this day in past years.',
+    writing: 'Words written today, your streak and your goals.',
+  },
   widgets: {
     today: 'Daily page',
     quote: 'Quote of the day',
@@ -71,7 +93,7 @@ export const home: Messages['home'] = {
   },
   dnd: {
     instructions:
-      'To move a widget, press Space or Enter, then use the arrow keys. Space or Enter drops it, Escape cancels.',
+      'To move a widget, press Space or Enter, then use the arrow keys. Space or Enter drops it, Escape cancels. Shift + arrow keys change its size.',
     picked: 'Picked up “{name}”.',
     over: '“{name}” moved to position {position} of {count}.',
     dropped: '“{name}” dropped at position {position} of {count}.',

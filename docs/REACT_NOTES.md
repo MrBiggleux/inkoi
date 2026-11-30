@@ -435,6 +435,13 @@ document.activeElement)`, exécuté pendant le premier rendu, quand la page n'a 
   que la prop suivante porte déjà la nouvelle valeur ; ce n'est pas vrai d'un composant qui sort sous
   `AnimatePresence`, rendu avec ses props d'avant : l'ancien titre reparaissait le temps de la sortie. Le brouillon
   est donc marqué « terminé », et retiré pendant le rendu où la prop lui devient égale.
+- **Un élément créé une fois garde son identité, et React ne le redessine pas** (`features/home/Home.tsx`) : les
+  contenus des widgets de l'accueil sont des éléments posés dans une constante du module (`today: <TodayWidget />`),
+  pas des fonctions appelées à chaque rendu. Quand un widget change de taille, l'accueil se redessine, mais React
+  voit le même élément pour chaque contenu et s'arrête là ; seul celui dont la taille a changé se redessine, parce
+  qu'il lit sa place dans un contexte (`WidgetBoxContext`, mesuré par un `ResizeObserver`). Pendant un geste, le
+  rendu n'a lieu que quand la case visée change, pas à chaque mouvement du pointeur : la position courante vit dans
+  une ref, l'aperçu dans un état. Côté Angular, c'est un composant `OnPush` dont les entrées ne changent pas.
 - **Une requête pour tous les composants qui montent ensemble** (`store/rowLabels.ts`, `useRowLabel`) : chaque
   mention d'une ligne a besoin de son titre, lu dans le moteur. Un `useEffect` par mention ferait une requête par
   mention. Ici l'effet ne fait que **demander** : la demande rejoint une file, vidée une seule fois à la fin du tour

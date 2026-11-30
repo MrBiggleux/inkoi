@@ -142,3 +142,15 @@
   text-align: left;
   cursor: pointer;
 }
+/*
+ * Widget de l'accueil agrandi : le graphique des sept jours prend la place gagnée (taille de la
+ * zone du widget, requête de conteneur) ; à sa taille par défaut, il garde ses 72 px.
+ */
+.widget-writing .widget-body {
+  container-type: size;
+}
+@container (min-height: 300px) {
+  .writing-widget .writing-chart {
+    height: 160px;
+  }
+}

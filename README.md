@@ -312,8 +312,8 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
 - 🌸 **Décorations** (commande « / Décoration », menu de la page, bouton du carnet) : autocollants, washi tapes et
   tampons aux teintes du thème, ou image importée (PNG, JPEG, WebP, SVG nettoyé de tout script), posés librement sur un
   document ou un carnet, déplacés, pivotés et redimensionnés à la souris, au doigt ou au clavier
-- 🏠 **Accueil** (`Ctrl/⌘ + Maj + H`, au démarrage par défaut) : salutation et widgets choisis et réorganisés (souris,
-  doigt ou clavier) : page du jour (modèle Journal, retrouvée sur chaque appareil), citation du jour, tâches du jour à
+- 🏠 **Accueil** (`Ctrl/⌘ + Maj + H`, au démarrage par défaut) : salutation et widgets choisis (sélecteur avec icônes),
+  réorganisés et redimensionnés sur la grille (souris, doigt ou clavier) : page du jour (modèle Journal, retrouvée sur chaque appareil), citation du jour, tâches du jour à
   cocher, étagère des récents, épinglés, mes tickets Jira assignés (échéances en tête)
 - 📔 **Journal** (`Ctrl/⌘ + Alt + J`, panneau Journal) : une entrée par jour, calendrier du mois (jours écrits marqués,
   navigation au clavier), « ce jour-là » (mêmes jours des années passées, aussi en widget « Il y a un an » de l'accueil),

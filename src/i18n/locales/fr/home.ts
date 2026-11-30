@@ -15,6 +15,28 @@ export const home = {
   add: 'Ajouter un widget',
   remove: 'Retirer « {name} »',
   handle: 'Déplacer « {name} »',
+  handleTip: 'Glisser pour déplacer · Maj + flèches pour la taille',
+  /** Taille d'un widget (poignée du coin, au pointeur ou aux flèches). */
+  resize: 'Redimensionner « {name} »',
+  size: {
+    columns: { one: '{count} colonne', other: '{count} colonnes' },
+    rows: { one: '{count} rangée', other: '{count} rangées' },
+    value: '{columns} sur {rows}',
+    changed: '« {name} » : {size}.',
+    cancelled: 'Taille de « {name} » inchangée.',
+  },
+  /** Sélecteur de widgets : groupes et précision sous chaque nom. */
+  groups: { journal: 'Journal', work: 'Travail', pages: 'Pages' },
+  descriptions: {
+    today: 'Les premières lignes de la page du jour, ou de quoi l’écrire.',
+    quote: 'Une citation du domaine public, une nouvelle chaque jour.',
+    tasks: 'Les tâches en retard et du jour, à cocher sur place.',
+    recents: 'Les pages ouvertes récemment, en tranches de livres.',
+    pinned: 'Les pages épinglées, à portée de clic.',
+    jira: 'Les tickets Jira qui vous sont assignés.',
+    onThisDay: 'L’entrée du journal écrite ce jour-là, les années passées.',
+    writing: 'Les mots écrits aujourd’hui, la série de jours et les objectifs.',
+  },
   widgets: {
     today: 'Page du jour',
     quote: 'Citation du jour',
@@ -69,7 +91,7 @@ export const home = {
   /** Réorganisation au clavier ou à la souris (lecteurs d'écran). */
   dnd: {
     instructions:
-      'Pour déplacer un widget, appuyez sur Espace ou Entrée, puis utilisez les flèches. Espace ou Entrée le pose, Échap annule.',
+      'Pour déplacer un widget, appuyez sur Espace ou Entrée, puis utilisez les flèches. Espace ou Entrée le pose, Échap annule. Maj + flèches change sa taille.',
     picked: '« {name} » saisi.',
     over: '« {name} » placé en position {position} sur {count}.',
     dropped: '« {name} » posé en position {position} sur {count}.',

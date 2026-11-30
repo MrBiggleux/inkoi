@@ -969,6 +969,12 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
   const metas = new Map<string, PageMeta>();
   const trash = new Map<string, { entry: TrashEntry; pages: Page[]; metas: PageMeta[] }>();
   const settings = new Map<string, unknown>();
+  // Accueil de démonstration : des widgets de plusieurs tailles (redimensionnement de l'accueil).
+  settings.set('ui.home', {
+    startup: true,
+    widgets: ['today', 'tasks', 'pinned', 'recents', 'quote', 'writing'],
+    sizes: { tasks: { w: 1, h: 3 }, pinned: { w: 1, h: 1 }, recents: { w: 2, h: 2 } },
+  });
   const shellDirs = new Map<string, string>();
   const recordings = new Map<string, { recording: Recording; chunks: Blob[] }>();
   const installedModels = new Set<string>();

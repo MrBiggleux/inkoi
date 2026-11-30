@@ -26,20 +26,113 @@ export const WIDGET_TYPES = [
 ] as const;
 export type WidgetType = (typeof WIDGET_TYPES)[number];
 
-/** Widget haut (deux rangées de la grille), comme la page du jour de la maquette. */
-export const TALL_WIDGETS: readonly WidgetType[] = ['today'];
+/**
+ * Taille d'un widget sur la grille de l'accueil : `w` colonnes (celles de la grille « bento »,
+ * 250 px au moins chacune) et `h` rangées de 130 px. Deux rangées et leur gouttière font les
+ * 280 px d'un widget d'avant le redimensionnement : un accueil existant garde son allure.
+ */
+export interface WidgetSize {
+  w: number;
+  h: number;
+}
+
+/** Largeur et hauteur au plus (la largeur est aussi bornée par les colonnes à l'écran). */
+export const MAX_W = 4;
+export const MAX_H = 6;
+
+/**
+ * Taille par défaut et taille minimale de chaque widget : sous la minimale, son contenu ne se
+ * lit plus (la citation, la page du jour, l'étagère des récents ont besoin de deux rangées).
+ * La page du jour est haute (quatre rangées), comme dans la maquette.
+ */
+export const WIDGET_SIZES: Record<WidgetType, { initial: WidgetSize; min: WidgetSize }> = {
+  today: { initial: { w: 1, h: 4 }, min: { w: 1, h: 2 } },
+  quote: { initial: { w: 1, h: 2 }, min: { w: 1, h: 2 } },
+  tasks: { initial: { w: 1, h: 2 }, min: { w: 1, h: 2 } },
+  recents: { initial: { w: 1, h: 2 }, min: { w: 1, h: 2 } },
+  pinned: { initial: { w: 1, h: 2 }, min: { w: 1, h: 1 } },
+  jira: { initial: { w: 1, h: 2 }, min: { w: 1, h: 2 } },
+  onThisDay: { initial: { w: 1, h: 2 }, min: { w: 1, h: 2 } },
+  writing: { initial: { w: 1, h: 2 }, min: { w: 1, h: 2 } },
+};
+
+/** Tailles choisies, par widget ; un widget absent a sa taille par défaut. */
+export type WidgetSizes = Partial<Record<WidgetType, WidgetSize>>;
 
 export interface HomeSettings {
   /** Accueil affiché au démarrage (sinon : la dernière page ouverte). */
   startup: boolean;
   /** Widgets affichés, dans l'ordre. */
   widgets: WidgetType[];
+  /**
+   * Tailles choisies (seulement celles qui diffèrent du défaut). Un réglage d'avant le
+   * redimensionnement n'en a pas : chaque widget prend sa taille par défaut, celle d'alors.
+   * Une version plus ancienne d'Inkoi ignore ce champ.
+   */
+  sizes: WidgetSizes;
 }
 
 export const DEFAULT_HOME: HomeSettings = {
   startup: true,
   widgets: ['today', 'quote', 'tasks', 'recents', 'pinned'],
+  sizes: {},
 };
+
+const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
+
+export const sameSize = (a: WidgetSize, b: WidgetSize) => a.w === b.w && a.h === b.h;
+
+/** Taille ramenée entre la minimale du widget et le maximum de la grille, en cases entières. */
+export function clampSize(type: WidgetType, size: WidgetSize): WidgetSize {
+  const { min } = WIDGET_SIZES[type];
+  return {
+    w: clamp(Math.round(size.w), min.w, MAX_W),
+    h: clamp(Math.round(size.h), min.h, MAX_H),
+  };
+}
+
+/**
+ * Taille enregistrée d'un widget, telle quelle (celle par défaut s'il n'en a pas). Elle peut
+ * sortir des bornes d'aujourd'hui (réglage écrit par une version plus récente) : elle n'est
+ * bornée qu'à l'affichage, jamais réécrite rabotée.
+ */
+export const storedSize = (sizes: WidgetSizes, type: WidgetType): WidgetSize =>
+  sizes[type] ?? WIDGET_SIZES[type].initial;
+
+/** Taille affichée d'un widget : l'enregistrée, bornée. */
+export const sizeOf = (sizes: WidgetSizes, type: WidgetType): WidgetSize =>
+  clampSize(type, storedSize(sizes, type));
+
+/**
+ * Tailles après en avoir changé une, retirée du réglage quand elle revient au défaut (le réglage
+ * ne garde que les écarts). Rend le même objet si rien ne change. Les autres tailles restent
+ * telles qu'elles étaient enregistrées.
+ */
+export function withSize(sizes: WidgetSizes, type: WidgetType, size: WidgetSize): WidgetSizes {
+  if (sameSize(size, storedSize(sizes, type))) return sizes;
+  const { [type]: _old, ...rest } = sizes;
+  return sameSize(size, WIDGET_SIZES[type].initial)
+    ? rest
+    : { ...rest, [type]: { w: size.w, h: size.h } };
+}
+
+const isNumber = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
+
+/**
+ * Tailles lues telles quelles, sans les borner : seulement celles des widgets affichés (un widget
+ * retiré perd sa taille, ajouté de nouveau il reprend celle par défaut), valeurs illisibles
+ * ignorées.
+ */
+function readSizes(value: unknown, widgets: readonly WidgetType[]): WidgetSizes {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  let sizes: WidgetSizes = {};
+  for (const [type, size] of Object.entries(value as Record<string, unknown>)) {
+    if (!widgets.includes(type as WidgetType) || !size || typeof size !== 'object') continue;
+    const { w, h } = size as Record<string, unknown>;
+    if (isNumber(w) && isNumber(h)) sizes = withSize(sizes, type as WidgetType, { w, h });
+  }
+  return sizes;
+}
 
 /** Réglage lu tel quel : types inconnus et doublons retirés, défaut pour le reste. */
 export function readHomeSettings(value: unknown): HomeSettings {
@@ -53,8 +146,101 @@ export function readHomeSettings(value: unknown): HomeSettings {
   return {
     startup: typeof raw.startup === 'boolean' ? raw.startup : DEFAULT_HOME.startup,
     widgets,
+    sizes: readSizes(raw.sizes, widgets),
   };
 }
+
+/** Tailles des seuls widgets affichés (ceux qui sont retirés perdent la leur). */
+export const sizesOf = (sizes: WidgetSizes, widgets: readonly WidgetType[]): WidgetSizes =>
+  Object.fromEntries(
+    Object.entries(sizes).filter(([type]) => widgets.includes(type as WidgetType)),
+  ) as WidgetSizes;
+
+/** Largeur affichée : la taille choisie, sans dépasser les colonnes de la grille à l'écran. */
+export const shownWidth = (size: WidgetSize, columns: number) =>
+  Math.max(1, Math.min(size.w, columns));
+
+/**
+ * Nouvelle taille d'après la largeur et la hauteur visées à l'écran. Une dimension qui ne change
+ * pas à l'écran garde celle qui était enregistrée : sur une grille plus étroite (deux colonnes),
+ * agrandir en hauteur un widget de quatre colonnes ne le ramène pas à deux, et une taille venue
+ * d'une version plus récente n'est pas rabotée.
+ */
+function resized(
+  type: WidgetType,
+  stored: WidgetSize,
+  target: WidgetSize,
+  columns: number,
+): WidgetSize {
+  const { min } = WIDGET_SIZES[type];
+  const shown = clampSize(type, stored);
+  const w = clamp(Math.round(target.w), min.w, Math.max(min.w, Math.min(columns, MAX_W)));
+  const h = clamp(Math.round(target.h), min.h, MAX_H);
+  return {
+    w: w === shownWidth(shown, columns) ? stored.w : w,
+    h: h === shown.h ? stored.h : h,
+  };
+}
+
+/**
+ * Taille visée pendant un geste sur la poignée : la taille de départ (en pixels) plus le
+ * déplacement du pointeur, arrondie à la case la plus proche, bornée par la minimale du widget
+ * et par les colonnes de la grille à l'écran.
+ */
+export function sizeFromDrag(
+  type: WidgetType,
+  stored: WidgetSize,
+  start: { width: number; height: number },
+  delta: { x: number; y: number },
+  grid: { column: number; columns: number; row: number; columnGap: number; rowGap: number },
+): WidgetSize {
+  const w = (start.width + delta.x + grid.columnGap) / (grid.column + grid.columnGap);
+  const h = (start.height + delta.y + grid.rowGap) / (grid.row + grid.rowGap);
+  return resized(type, stored, { w, h }, grid.columns);
+}
+
+/** Touches de la taille au clavier (avec Maj), comme sur la page Tableau de bord. */
+export const SIZE_KEYS: Record<string, [number, number]> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+};
+
+/**
+ * Un pas du clavier : flèches gauche et droite pour la largeur, haut et bas pour la hauteur.
+ * `null` pour une autre touche.
+ */
+export function sizeFromKey(
+  type: WidgetType,
+  stored: WidgetSize,
+  key: string,
+  columns: number,
+): WidgetSize | null {
+  const delta = SIZE_KEYS[key];
+  if (!delta) return null;
+  const shown = clampSize(type, stored);
+  return resized(
+    type,
+    stored,
+    { w: shownWidth(shown, columns) + delta[0], h: shown.h + delta[1] },
+    columns,
+  );
+}
+
+/** Groupes du sélecteur de widgets, dans l'ordre affiché ; chaque widget est dans un seul. */
+export const WIDGET_GROUPS = {
+  journal: ['today', 'onThisDay', 'writing', 'quote'],
+  work: ['tasks', 'jira'],
+  pages: ['recents', 'pinned'],
+} as const satisfies Record<string, readonly WidgetType[]>;
+export type WidgetGroup = keyof typeof WIDGET_GROUPS;
+
+/** Widgets que l'on peut encore ajouter, par groupe ; les groupes vides sont retirés. */
+export const missingByGroup = (widgets: readonly WidgetType[]) =>
+  (Object.entries(WIDGET_GROUPS) as [WidgetGroup, readonly WidgetType[]][])
+    .map(([group, types]) => [group, types.filter((w) => !widgets.includes(w))] as const)
+    .filter(([, types]) => types.length > 0);
 
 /** Widgets que l'on peut encore ajouter, dans l'ordre du catalogue. */
 export const missingWidgets = (widgets: readonly WidgetType[]) =>

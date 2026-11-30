@@ -17,6 +17,28 @@ export const home: Messages['home'] = {
   add: 'Dodaj vidžet',
   remove: 'Ukloni „{name}“',
   handle: 'Premesti „{name}“',
+  handleTip: 'Prevuci da pomeriš · Shift + strelice za veličinu',
+  /** Veličina vidžeta (ručica u uglu, pokazivačem ili strelicama). */
+  resize: 'Promeni veličinu „{name}“',
+  size: {
+    columns: { one: '{count} kolona', few: '{count} kolone', other: '{count} kolona' },
+    rows: { one: '{count} red', few: '{count} reda', other: '{count} redova' },
+    value: '{columns} puta {rows}',
+    changed: '„{name}“: {size}.',
+    cancelled: 'Veličina „{name}“ nije promenjena.',
+  },
+  /** Birač vidžeta: grupe i kratak opis ispod svakog naziva. */
+  groups: { journal: 'Dnevnik', work: 'Posao', pages: 'Stranice' },
+  descriptions: {
+    today: 'Prvi redovi današnje stranice, ili način da je započneš.',
+    quote: 'Citat iz javnog domena, svakog dana novi.',
+    tasks: 'Zakasneli i današnji zadaci, za čekiranje na licu mesta.',
+    recents: 'Nedavno otvorene stranice, kao hrbati knjiga.',
+    pinned: 'Zakačene stranice, na jedan klik.',
+    jira: 'Jira tiketi koji su ti dodeljeni.',
+    onThisDay: 'Zapis iz dnevnika napisan ovog dana prethodnih godina.',
+    writing: 'Reči napisane danas, niz dana i ciljevi.',
+  },
   widgets: {
     today: 'Stranica dana',
     quote: 'Citat dana',
@@ -69,7 +91,7 @@ export const home: Messages['home'] = {
   },
   dnd: {
     instructions:
-      'Da premestiš vidžet, pritisni razmaknicu ili Enter, pa koristi strelice. Razmaknica ili Enter ga spušta, Escape otkazuje.',
+      'Da premestiš vidžet, pritisni razmaknicu ili Enter, pa koristi strelice. Razmaknica ili Enter ga spušta, Escape otkazuje. Shift + strelice menjaju njegovu veličinu.',
     picked: '„{name}“ je podignut.',
     over: '„{name}“ je na mestu {position} od {count}.',
     dropped: '„{name}“ je spušten na mesto {position} od {count}.',
