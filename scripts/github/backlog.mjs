@@ -740,6 +740,24 @@ export const epiques = [
     ],
     dependances: ['B2', 'I1'],
   },
+  {
+    cle: 'M2',
+    titre: 'Entretien de la base et des pièces jointes',
+    phase: 3,
+    domaines: ['core', 'storage', 'ui'],
+    priorite: 'medium',
+    adr: ['0020'],
+    objectif:
+      "Donner à l'utilisateur de quoi voir et reprendre la place que prennent ses données : la taille de la base et son compactage à la demande, une vue de toutes les pièces jointes avec les pages qui les citent, le nettoyage des pièces jointes que plus rien ne cite, et une option pour réduire les images d'un export.",
+    criteres: [
+      'Aucune perte : rien n’est supprimé sans une demande explicite et une confirmation ; une pièce jointe citée par une page, une ligne, une version ou la corbeille n’est jamais retirée',
+      'Supprimer une pièce jointe demande un amendement accepté de l’ADR 0020, qui dit aujourd’hui qu’aucune n’est supprimée',
+      'Les données enregistrées ne sont jamais altérées par un export : la réduction des images est une option, désactivée par défaut',
+      'Aucun parcours de toutes les pages hors d’une action lancée par l’utilisateur ; travail lourd hors du fil de l’interface',
+      'Textes dans les trois langues ; le moteur de démonstration fait de même',
+    ],
+    dependances: ['M1', 'V1'],
+  },
 ];
 
 /**
@@ -4056,6 +4074,91 @@ Le suivi de {{C7.3}} récupère déjà les tickets assignés (non terminés) à 
       'Tests des deux importeurs à jour ; le moteur de démonstration fait de même',
     ],
     domaines: ['connectors', 'core'],
+  },
+  {
+    cle: 'M2.1',
+    epique: 'M2',
+    titre: 'feat(settings): taille de la base et compactage à la demande',
+    taille: 'M',
+    dependances: ['M1.5'],
+    contexte:
+      'Le fichier de la base ne rend jamais sa place au disque : aucun compactage n’est lancé hors de la purge des données supprimées. Mesuré au lot {{M1.5}} : 44,0 Mo avant comme après le retrait de versions, 18,3 Mo après un compactage.',
+    aFaire: [
+      'Réglages › Données : taille du fichier de la base (journal d’écriture compris), des versions et du dossier des pièces jointes',
+      'Action « Compacter la base » : la taille avant, puis la taille après ; hors du fil de l’interface, avec un état « en cours »',
+      'Refusée pendant une synchronisation, un import ou un allègement ; la place libre nécessaire sur le disque est vérifiée avant de commencer',
+      'Contrôle d’intégrité de la base après le compactage ; un échec laisse la base comme elle était',
+    ],
+    criteres: [
+      'Après « Alléger les pages » puis le compactage, la taille affichée baisse, et toutes les pages se relisent',
+      'Mesure sur le jeu de référence (ADR 0007) dans `docs/PERFORMANCE.md` : durée du compactage',
+      'Carte au modèle de ses voisines (`docs/UI.md`) ; le moteur de démonstration simule les tailles',
+    ],
+    domaines: ['core', 'storage', 'ui'],
+  },
+  {
+    cle: 'M2.2',
+    epique: 'M2',
+    titre: 'feat(storage): vue des pièces jointes et de leurs citations',
+    taille: 'L',
+    dependances: ['M1.5'],
+    contexte:
+      'Rien ne montre les pièces jointes dans leur ensemble : ni leur poids, ni les pages qui les citent, ni celles que plus rien ne cite (une pièce jointe retirée d’une page reste sur le disque, ADR 0020).',
+    aFaire: [
+      'Citations calculées par le cœur (ADR 0006) : documents, contenu des lignes, cellules de fichiers, couvertures et icônes, carnets, blocs fichier, vidéo et son ; versions et corbeille comptées à part',
+      'À décider dans l’issue : index tenu à l’écriture, ou calcul lancé par la vue seulement ; dans les deux cas aucun parcours à l’ouverture d’une page',
+      'Vue « Pièces jointes » (Réglages › Données) : liste virtualisée avec aperçu, nom, type, poids, date, nombre de citations ; tri et recherche',
+      'Détail d’une pièce jointe : les pages et les lignes qui la citent, avec un lien qui les ouvre',
+      'Filtre « orphelines » : citées par aucune page ni aucune ligne ; une pièce jointe citée seulement par une version ou par la corbeille est dite telle, pas orpheline',
+      'Lecture seule dans ce lot : rien n’est supprimé ({{M2.3}})',
+    ],
+    criteres: [
+      'Le compte des citations est juste pour chaque sorte de citation (un test par sorte) ; une entrée du journal verrouillé n’est ni lue ni citée',
+      '5 000 pages et 2 000 pièces jointes : la vue s’ouvre et défile sans à-coup (mesure dans `docs/PERFORMANCE.md`)',
+      'Utilisable au clavier ; captures à 1 280 et 390 px, en clair et en sombre ; le moteur de démonstration fait de même',
+    ],
+    domaines: ['core', 'storage', 'ui'],
+  },
+  {
+    cle: 'M2.3',
+    epique: 'M2',
+    titre: 'feat(storage): nettoyer les pièces jointes orphelines',
+    taille: 'M',
+    dependances: ['M2.2'],
+    contexte:
+      'L’ADR 0020 dit qu’aucune pièce jointe n’est supprimée : les fichiers que plus rien ne cite s’accumulent, et une image retirée d’une entrée du journal reste en clair sur le disque (`docs/SECURITY.md`).',
+    aFaire: [
+      'Amendement de l’ADR 0020, à faire accepter avant tout code : ce qui est orphelin, ce qui ne l’est jamais (cité par une version, par la corbeille), délai avant la suppression définitive, synchronisation',
+      'Depuis la vue {{M2.2}} : sélection des orphelines, confirmation qui dit leur nombre et la place rendue',
+      'Suppression en deux temps : mises de côté d’abord, récupérables pendant un délai, puis retirées pour de bon',
+      'Synchronisation : la suppression suit le coffre sans faire revenir le fichier depuis un autre appareil, ni le retirer d’un appareil où une page le cite encore',
+    ],
+    criteres: [
+      'Une pièce jointe citée par une page, une ligne, une version ou la corbeille n’est jamais retirée (un test par cas)',
+      'Une suppression se rattrape pendant le délai ; rien ne part sans confirmation',
+      'Essai à deux appareils : aucun fichier perdu là où une page le cite',
+    ],
+    domaines: ['core', 'storage'],
+  },
+  {
+    cle: 'M2.4',
+    epique: 'M2',
+    titre: 'feat(export): option pour réduire les images d’un export',
+    taille: 'S',
+    dependances: ['M1.2'],
+    contexte:
+      'Depuis le lot {{M1.3}}, un export embarque l’image d’origine : la page d’essai est passée de 1,7 à 6,7 Mo en Markdown et en HTML, de 1,3 à 5,0 Mo en Word. Décision de l’auteur du 30 novembre 2026 : l’export garde les images d’origine par défaut, et la réduction est une option ; les données enregistrées ne sont jamais altérées.',
+    aFaire: [
+      'Option « Réduire les images » dans la fenêtre d’export, désactivée par défaut : 1 800 px de large au plus, JPEG pour une photo, PNG sinon, comme la règle des images ({{M1.3}})',
+      'Markdown, HTML, Word, PDF et livre ; GIF et SVG laissés tels quels',
+      'Le choix est retenu par format d’export ; la fenêtre dit le poids estimé avec et sans',
+    ],
+    criteres: [
+      'Sans l’option, l’export est identique à celui d’aujourd’hui (test) ; aucune pièce jointe n’est réécrite',
+      'Avec l’option, aucune image ne manque ; légende, largeur et texte de remplacement gardés',
+      'Textes dans les trois langues ; le moteur de démonstration fait de même',
+    ],
+    domaines: ['editor', 'core'],
   },
 ];
 

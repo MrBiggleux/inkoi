@@ -96,6 +96,8 @@ flowchart LR
   B3 --> M1
   B2 --> R1[R1 Lignes ouvertes comme des pages]
   I1 --> R1
+  M1 --> M2[M2 Entretien de la base et des pièces jointes]
+  V1 --> M2
 ```
 
 ## 3. Règles de découpage
@@ -159,6 +161,7 @@ flowchart LR
 | Q1   | Capture d'idées                                                  | 4     | ui, core              | —                |
 | M1   | Images des documents                                             | 3     | core, editor, storage | 0020             |
 | R1   | Lignes ouvertes comme des pages                                  | 3     | ui, core, editor      | 0021             |
+| M2   | Entretien de la base et des pièces jointes                       | 3     | core, storage, ui     | 0020             |
 
 ## 5. Issues proposées (titres et résumés)
 
@@ -686,6 +689,25 @@ volet par défaut, favoris et récents plus tard, versions de la base).
   rétroliens par ligne.
 - `feat(core): tâches du contenu d'une ligne dans la vue Tâches` (M). Cases à cocher du contenu d'une ligne.
 - `feat(import): icône et liens des lignes à l'import Notion` (M, R1.1, R1.3). API et export ZIP.
+
+### Entretien de la base et des pièces jointes (ADR 0020, à amender pour le nettoyage)
+
+**M2. Entretien de la base et des pièces jointes** : voir et reprendre la place que prennent les données. Ajoutée
+le 30 novembre 2026, à la fin de l'épique M1 : le fichier de la base ne rend jamais sa place au disque, une pièce
+jointe que plus rien ne cite reste pour toujours, et un export embarque les images d'origine. Décisions de
+l'auteur du même jour : le compactage est une action des Réglages qui montre la taille avant et après ; les
+pièces jointes ont une vue d'ensemble, avec leurs citations et les orphelines ; un export garde les images
+d'origine par défaut, la réduction est une option. Supprimer une pièce jointe demande un amendement accepté de
+l'ADR 0020.
+
+- `feat(settings): taille de la base et compactage à la demande` (M, M1.5). Tailles dans Réglages › Données,
+  compactage hors du fil de l'interface, contrôle d'intégrité.
+- `feat(storage): vue des pièces jointes et de leurs citations` (L, M1.5). Liste, poids, nombre de citations,
+  liens vers les pages et les lignes, filtre des orphelines ; lecture seule.
+- `feat(storage): nettoyer les pièces jointes orphelines` (M, M2.2). Après l'amendement de l'ADR 0020 :
+  suppression à la demande, en deux temps, qui suit la synchronisation.
+- `feat(export): option pour réduire les images d'un export` (S, M1.2). Désactivée par défaut ; les données
+  enregistrées ne changent pas.
 
 ### Plus tard
 
