@@ -8,6 +8,7 @@ import { formatTimestamp } from '@/lib/transcribe';
 import { drawingNodeSvg } from '@/features/ink/drawingTools';
 import { diagramNodeSvg, svgDataUrl } from '@/features/diagram/svg';
 import { readFootnote } from '@/features/editor/footnoteModel';
+import { CODE_COMPATIBLE } from '@/features/editor/markRules';
 import { readTracker, trackerTable } from '@/features/journal/trackers';
 import { ingredientLine, readIngredients } from '@/features/recipes/ingredients';
 import { readSteps } from '@/features/recipes/steps';
@@ -642,14 +643,16 @@ function simplify(node: PMNode): PMNode[] {
 }
 
 /**
- * Texte avec les marques que l'éditeur montre : le code exclut toutes les autres. Deux appareils
- * peuvent les avoir posées chacun de son côté (gras ici, code là) ; l'éditeur garde alors le code
- * (`compatibleMarks`, `src/features/editor/sharedContent.ts`) et l'export fait de même.
+ * Texte avec les marques que l'éditeur montre : le code exclut les marques d'apparence, garde le
+ * lien et le terme d'index (`markRules.ts`). Deux appareils peuvent les avoir posées chacun de son
+ * côté (gras ici, code là) ; l'éditeur garde alors le code (`compatibleMarks`,
+ * `src/features/editor/sharedContent.ts`) et l'export fait de même.
  */
 function shownMarks(node: PMNode): PMNode {
   const marks = node.marks ?? [];
   if (marks.length < 2 || !marks.some((m) => m.type === 'code')) return node;
-  return { ...node, marks: marks.filter((m) => m.type === 'code') };
+  const kept = new Set<string>(['code', ...CODE_COMPATIBLE]);
+  return { ...node, marks: marks.filter((m) => kept.has(m.type)) };
 }
 
 export const children = (node: PMNode): PMNode[] => node.content ?? [];

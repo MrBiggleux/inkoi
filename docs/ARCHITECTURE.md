@@ -1513,17 +1513,30 @@ le contenu de la page : l'index, les relations, les tâches, la recherche et les
   toutes les 600 ms, avec le JSON de l'éditeur (`pages_save_doc`). Annuler et rétablir passent par Yjs.
 - **Contenu fusionné, contenu inconnu** (`src/features/editor/sharedContent.ts`) : Yjs fusionne sans connaître le
   schéma, et deux gestes valides faits chacun de son côté peuvent laisser ce que le schéma refuse (gras ici et code
-  là sur le même texte, liste ou encadré vidé par deux suppressions, colonnes réduites à une ou passées à sept,
-  élément de liste qui ne commence plus par un paragraphe).
-  - La projection du `Y.Doc` vers ProseMirror le **répare à la lecture**, par une règle déterministe : le code
-    l'emporte sur les autres marques (règle `addToSet` de ProseMirror, le résultat de deux gestes faits l'un après
-    l'autre), un conteneur reçoit le bloc vide qui lui manque, une colonne en trop rejoint la précédente.
-  - Rien n'est écrit à l'ouverture : un bloc réparé rejoint le `Y.Doc` quand l'utilisateur le modifie, et deux
-    appareils qui le modifient écrivent la même réparation, sans va-et-vient. Le cœur garde le `Y.Doc` tel quel
-    (cas partagé « marques fusionnées ») ; les exports et le livre montrent le code seul, comme l'éditeur.
+  là sur le même texte, liste ou encadré vidé par deux suppressions, élément de liste qui ne commence plus par un
+  paragraphe).
+  - Ce qui se tolère sans risque est accepté par le schéma : le lien et le terme d'index se posent sur du code
+    (ils portent un contenu, `markRules.ts`) ; une mise en colonnes reçue à une colonne ou à sept est acceptée
+    telle quelle, alors qu'une modification faite sur l'appareil en garde de deux à six (`columnCount.ts`).
+  - Le reste est **réparé à la lecture**, dans la projection du `Y.Doc` vers ProseMirror, par une règle
+    déterministe qui ne déplace ni ne retire aucun contenu : le code l'emporte sur les marques d'apparence (règle
+    `addToSet` de ProseMirror, le résultat de deux gestes faits l'un après l'autre) ; un conteneur reçoit le bloc
+    vide qui lui manque.
+  - Rien n'est écrit à l'ouverture : un bloc réparé rejoint le `Y.Doc` quand l'utilisateur le modifie
+    (`y-tiptap` écrit le bloc entier, et une saisie retire alors du `Y.Doc` la marque d'apparence que l'autre
+    appareil avait posée). Chaque appareil qui l'écrit garde son ajout (un bloc vide par appareil), sans
+    va-et-vient. Le cœur garde le `Y.Doc` tel quel (cas partagé « marques fusionnées ») ; les exports
+    et le livre montrent ce que montre l'éditeur.
   - Un contenu inconnu (nœud ou marque d'une version plus récente) met l'éditeur en lecture seule sans toucher au
-    `Y.Doc` (`onInvalidContent` de `y-tiptap`, puis `enableContentCheck`). Sans `onInvalidContent`, `y-tiptap` 3.3
-    effaçait du document partagé tout élément qu'il ne savait pas construire.
+    `Y.Doc` : la garde de `sharedContent.ts` refuse toute transaction locale (commande, `dispatch`, annulation) ;
+    seules passent celles qui appliquent le `Y.Doc` (`isChangeOrigin` de `y-tiptap`, attributs du nœud racine de
+    `DocAttrsSync`). La projection, `onInvalidContent` et le contrôle de `Collaboration` la verrouillent par le même
+    chemin ; une insertion faite sur l'appareil que le schéma refuse n'écrit rien, ne verrouille rien et est
+    seulement signalée. Une marque
+    inconnue est masquée, son texte reste affiché ; un nœud inconnu n'est pas affiché. L'avertissement nomme
+    l'un ou l'autre et dit que rien n'est perdu. Sans `onInvalidContent`, `y-tiptap` 3.3 effaçait du document
+    partagé tout élément qu'il ne savait pas construire ; un appareil resté sur une version d'avant ce correctif
+    le fait encore.
 - **Écritures hors de l'éditeur** (agenda, modèles, IA, archive, corbeille) : `update_page` et `import_page` amènent
   l'état Yjs au nouveau contenu en ne remplaçant que les blocs changés (comparés sur le JSON d'avant, sans dériver tout
   le document) ; une modification faite ailleurs dans un autre bloc est gardée à la fusion.

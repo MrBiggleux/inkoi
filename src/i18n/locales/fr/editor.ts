@@ -14,7 +14,10 @@ export const editor = {
     awaiting:
       "Ce document arrive d'un autre appareil : il sera modifiable dès que ses dernières modifications auront été reçues.",
     invalid:
-      "Ce document contient des éléments que cette version d'Inkoi ne sait pas afficher : il reste en lecture seule pour ne rien perdre.",
+      "Ce document contient des éléments que cette version d'Inkoi ne sait pas afficher. Ils ne sont pas perdus : la page reste en lecture seule pour les garder intacts. Mettez Inkoi à jour pour les voir et la modifier.",
+    unknownMark: 'Mise en forme inconnue, son texte est affiché sans elle : « {name} »',
+    unknownNode: 'Élément non affiché : « {name} »',
+    refused: "Ce contenu n'a pas été inséré : cette version d'Inkoi ne sait pas l'afficher.",
   },
   /** Page dont le contenu pèse plus de 2 Mo (ADR 0020 §5), avec l’action d’allègement. */
   heavy: {

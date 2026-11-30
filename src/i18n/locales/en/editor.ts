@@ -8,7 +8,10 @@ export const editor: Messages['editor'] = {
     awaiting:
       'This document comes from another device: you can edit it as soon as its latest changes have been received.',
     invalid:
-      'This document contains elements this version of Inkoi cannot display: it stays read-only so that nothing is lost.',
+      'This document contains elements this version of Inkoi cannot display. They are not lost: the page stays read-only to keep them intact. Update Inkoi to see them and edit the page.',
+    unknownMark: 'Unknown formatting, its text is shown without it: “{name}”',
+    unknownNode: 'Element not shown: “{name}”',
+    refused: 'This content was not inserted: this version of Inkoi cannot display it.',
   },
   heavy: {
     message:

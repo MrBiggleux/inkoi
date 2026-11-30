@@ -30,7 +30,7 @@ import { openIndexTerm } from './indexTerms';
 import { BlockHandle } from './BlockHandle';
 import { TableMenu } from './blocks';
 import { FRAGMENT, fromBase64, toBase64 } from './collab';
-import { collaborationExtensions } from './sharedContent';
+import { collaborationExtensions, type ContentProblem } from './sharedContent';
 import { documentExtensions } from './extensions';
 import { returnPendingImages } from './imagePending';
 import { activateEditor } from './activeEditor';
@@ -158,6 +158,13 @@ function CollaborativeEditor({ page, doc }: { page: Page; doc: LoadedDoc }) {
   const { ydoc } = doc;
   // Détail de l'erreur du schéma (nœud refusé) : montré sous l'avertissement, pour le signaler.
   const [invalid, setInvalid] = useState<string | null>(null);
+  // Problème nommé (marque ou élément inconnu), sinon le message d'erreur tel quel.
+  const describeProblem = (problem: ContentProblem) =>
+    problem.kind === 'other'
+      ? problem.message || '?'
+      : t(problem.kind === 'mark' ? 'editor.collab.unknownMark' : 'editor.collab.unknownNode', {
+          name: problem.name,
+        });
   // Mises à jour pas encore enregistrées ; le JSON du document est lu à l'enregistrement (au plus
   // toutes les 600 ms), plus à chaque frappe : sur 2 000 blocs, `getJSON` coûte plusieurs ms.
   const pending = useRef<Uint8Array[]>([]);
@@ -239,12 +246,18 @@ function CollaborativeEditor({ page, doc }: { page: Page; doc: LoadedDoc }) {
       // Contenu fusionné de deux appareils réparé à la lecture ; un contenu que ce schéma ne sait
       // pas afficher (version plus récente…) n'est ni supprimé ni réécrit : l'éditeur passe en
       // lecture seule (`sharedContent.ts`).
-      ...collaborationExtensions(ydoc, (error) => setInvalid(error.message || '?')),
+      // Le premier problème signalé est gardé pour le détail de l'avertissement. Une insertion
+      // refusée (collage, modèle, IA) n'a rien écrit : elle est seulement dite.
+      ...collaborationExtensions(ydoc, {
+        onProblem: (problem) => setInvalid((shown) => shown ?? describeProblem(problem)),
+        onRefused: () => toast(t('editor.collab.refused'), 'error'),
+      }),
     ],
-    // Seconde garde : un document que ProseMirror refuse encore (`check()`) met aussi en lecture
-    // seule.
+    // Contrôle de TipTap : un document reçu que ProseMirror refuse encore (`check()`) cesse d'être
+    // reçu, et la garde de `sharedContent.ts` cesse d'écrire et le signale ; une insertion refusée
+    // échoue. Sans gestionnaire, TipTap lèverait l'erreur.
     enableContentCheck: true,
-    onContentError: ({ error }) => setInvalid(error.message || '?'),
+    onContentError: () => {},
     editable: !doc.awaiting,
     editorProps: {
       attributes: { class: 'prose', spellcheck: 'false' },

@@ -170,16 +170,20 @@ pub fn plain_text(node: &Value) -> String {
     out.trim().to_owned()
 }
 
-/// Marques d'un texte telles que l'éditeur les montre : le code exclut toutes les autres. Deux
-/// appareils peuvent les avoir posées chacun de son côté (gras ici, code là) ; l'éditeur garde
-/// alors le code (`compatibleMarks`, `src/features/editor/sharedContent.ts`), le livre aussi.
+/// Marques d'un texte telles que l'éditeur les montre : le code exclut les marques d'apparence et
+/// garde le lien et le terme d'index (`src/features/editor/markRules.ts`). Deux appareils peuvent
+/// les avoir posées chacun de son côté (gras ici, code là) ; l'éditeur garde alors le code
+/// (`compatibleMarks`, `src/features/editor/sharedContent.ts`), le livre aussi.
 fn shown_marks(node: &Value) -> Vec<&Value> {
     let marks = node
         .get("marks")
         .and_then(Value::as_array)
         .map_or(&[][..], Vec::as_slice);
     let code = marks.iter().any(|m| kind(m) == "code");
-    marks.iter().filter(|m| !code || kind(m) == "code").collect()
+    marks
+        .iter()
+        .filter(|m| !code || matches!(kind(m), "code" | "link" | "indexTerm"))
+        .collect()
 }
 
 /// Marque d'index (`indexTerm`) d'un texte, comparée par valeur d'un texte à l'autre.
@@ -526,17 +530,18 @@ mod tests {
 
     #[test]
     fn code_hides_the_marks_another_device_added() {
-        // Gras, lien et terme d'index posés sur un appareil, code sur l'autre : le livre montre le
-        // code seul, comme l'éditeur.
+        // Gras et italique posés sur un appareil, code sur l'autre : le livre montre le code, comme
+        // l'éditeur. Le lien et le terme d'index, qui se posent sur du code, restent.
         let marks = json!([
             { "type": "bold" }, { "type": "italic" }, { "type": "code" },
             { "type": "link", "attrs": { "href": "https://inkoi.app" } },
             { "type": "indexTerm", "attrs": { "entry": "phare" } }
         ]);
         let inlines = inlines(&[json!({ "type": "text", "text": "phare", "marks": marks })]);
+        assert!(matches!(&inlines[0], Inline::IndexMark { entry, .. } if entry == "phare"));
         assert_eq!(
-            inlines,
-            vec![Inline::Text {
+            inlines[1],
+            Inline::Text {
                 text: "phare".into(),
                 bold: false,
                 italic: false,
@@ -545,8 +550,8 @@ mod tests {
                 code: true,
                 sup: false,
                 sub: false,
-                link: None,
-            }]
+                link: Some("https://inkoi.app".into()),
+            }
         );
         // Sans code, les marques restent.
         let bold = inlines_of(json!([{ "type": "bold" }, { "type": "italic" }]));

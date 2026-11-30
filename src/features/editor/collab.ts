@@ -1,5 +1,6 @@
 import { Extension, type JSONContent } from '@tiptap/core';
-import { Plugin, PluginKey } from '@tiptap/pm/state';
+import { Plugin, PluginKey, type Transaction } from '@tiptap/pm/state';
+import { DocAttrStep } from '@tiptap/pm/transform';
 import { ySyncPluginKey, yUndoPluginKey, yXmlFragmentToProsemirrorJSON } from '@tiptap/y-tiptap';
 import * as Y from 'yjs';
 
@@ -92,6 +93,14 @@ export function fromBase64(text: string): Uint8Array {
 }
 
 const docAttrsKey = new PluginKey('inkoiDocAttrs');
+const FROM_Y = 'fromY';
+
+/**
+ * Transaction de `DocAttrsSync` qui applique des attributs du nœud racine reçus du `Y.Doc`, et rien
+ * d'autre : la garde d'écriture la laisse passer (`sharedContent.ts`).
+ */
+export const isDocAttrsFromY = (tr: Transaction): boolean =>
+  tr.getMeta(docAttrsKey) === FROM_Y && tr.steps.every((step) => step instanceof DocAttrStep);
 
 /**
  * Synchronise les attributs du nœud racine avec la carte `docAttrs` : une décoration posée ici
@@ -121,6 +130,11 @@ export const DocAttrsSync = Extension.create<{ document: Y.Doc | null }>({
             }
             if (!tr.docChanged) return;
             tr.setMeta('addToHistory', false);
+            // Reçu de Yjs : passe aussi quand l'édition est suspendue (contenu inconnu), pour que
+            // les décorations de la page restent affichées. La méta de `y-tiptap` franchit son
+            // filtre ; la nôtre, la garde de `sharedContent.ts` (`isDocAttrsFromY`).
+            tr.setMeta(ySyncPluginKey, {});
+            tr.setMeta(docAttrsKey, FROM_Y);
             applying = true;
             try {
               view.dispatch(tr);

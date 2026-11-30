@@ -8,7 +8,10 @@ export const editor: Messages['editor'] = {
     awaiting:
       'Ovaj dokument dolazi sa drugog uređaja: moći ćete da ga menjate čim stignu njegove poslednje izmene.',
     invalid:
-      'Ovaj dokument sadrži elemente koje ova verzija Inkoija ne ume da prikaže: ostaje samo za čitanje da se ništa ne bi izgubilo.',
+      'Ovaj dokument sadrži elemente koje ova verzija Inkoija ne ume da prikaže. Nisu izgubljeni: stranica ostaje samo za čitanje da bi ostali netaknuti. Ažurirajte Inkoi da biste ih videli i menjali stranicu.',
+    unknownMark: 'Nepoznato oblikovanje, tekst je prikazan bez njega: „{name}”',
+    unknownNode: 'Element nije prikazan: „{name}”',
+    refused: 'Ovaj sadržaj nije umetnut: ova verzija Inkoija ne ume da ga prikaže.',
   },
   heavy: {
     message:

@@ -45,7 +45,19 @@ import { SearchFlash } from './searchFlash';
 import { PageSearch } from './pageSearch';
 import { SlashCommands } from './slashCommands';
 import { TableOfContents } from './toc';
+import { CODE_EXCLUDES } from './markRules';
 import { PageTreeBlock } from './pageTree';
+
+/** Kit de base, avec le code en ligne qui n'exclut que les marques d'apparence. */
+const BaseKit = StarterKit.extend({
+  addExtensions() {
+    return (this.parent?.() ?? []).map((extension) =>
+      extension.name === 'code'
+        ? extension.extend({ excludes: CODE_EXCLUDES.join(' ') })
+        : extension,
+    );
+  },
+});
 
 /**
  * Extensions de l'éditeur de documents : schéma (nœuds, marques) et comportements. Partagées par
@@ -70,7 +82,7 @@ export function documentExtensions(
     PageSearch,
     // Le kit garde toujours un paragraphe après le dernier bloc (aperçu, calcul…) pour pouvoir
     // continuer à écrire : son extension `trailingNode` suffit, ne pas l'ajouter une seconde fois.
-    StarterKit.configure({
+    BaseKit.configure({
       document: false,
       italic: false,
       // Annuler et rétablir passent par Yjs (historique de l'extension Collaboration) quand le

@@ -52,8 +52,10 @@ function wrap(text: string, before: string, after = before): string {
 function textToMarkdown(node: PMNode): string {
   const raw = node.text ?? '';
   if (hasMark(node, 'math')) return `$${raw}$`;
-  if (hasMark(node, 'code')) return inlineCode(raw);
-  let out = escapeMarkdown(raw);
+  // Code : sans marque d'apparence (elles ne s'y posent pas), mais avec son lien.
+  const code = hasMark(node, 'code');
+  let out = code ? inlineCode(raw) : escapeMarkdown(raw);
+  if (code) return withLink(out, node);
   if (hasMark(node, 'bold')) out = wrap(out, '**');
   if (hasMark(node, 'italic')) out = wrap(out, '*');
   if (hasMark(node, 'strike')) out = wrap(out, '~~');
@@ -62,9 +64,12 @@ function textToMarkdown(node: PMNode): string {
   // Pas de couleur en Markdown standard : un <span> en ligne, compris par Obsidian, GitHub, Typora…
   const color = textColor(node);
   if (color) out = wrap(out, `<span style="color: ${color}">`, '</span>');
+  return withLink(out, node);
+}
+
+function withLink(text: string, node: PMNode): string {
   const href = linkHref(node);
-  if (href) out = `[${out}](${href.replace(/[()\s]/g, encodeURIComponent)})`;
-  return out;
+  return href ? `[${text}](${href.replace(/[()\s]/g, encodeURIComponent)})` : text;
 }
 
 export function inlineToMarkdown(nodes: PMNode[]): string {

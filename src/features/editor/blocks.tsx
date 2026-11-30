@@ -24,6 +24,7 @@ import { Popover, useAnchor } from '@/components/Popover';
 import { t, useT } from '@/i18n';
 import { CALLOUT_LOOKS, CALLOUT_PRESETS, calloutLook, presetOf } from './callouts';
 import { toneLabel } from './colorLabels';
+import { columnCountPlugin } from './columnCount';
 import './blocks.css';
 
 // --- Blocs dépliants et titres dépliants ------------------------------------------------------
@@ -287,13 +288,15 @@ export const Column = Node.create({
 });
 
 /**
- * Colonnes (2 à 6 ; le menu « / » en insère 2 à 4, les pages importées de Notion en portent
- * jusqu'à 6), redimensionnables en faisant glisser leur séparation.
+ * Colonnes (le menu « / » en insère 2 à 4, les pages importées de Notion en portent jusqu'à 6),
+ * redimensionnables en faisant glisser leur séparation. Le schéma en accepte autant qu'il y en a,
+ * pour un contenu reçu d'un autre appareil ; une modification faite ici en garde de deux à six
+ * (`columnCount.ts`).
  */
 export const Columns = Node.create({
   name: 'columns',
   group: 'block',
-  content: 'column{2,6}',
+  content: 'column+',
   defining: true,
 
   addAttributes() {
@@ -317,6 +320,10 @@ export const Columns = Node.create({
 
   renderHTML({ HTMLAttributes }) {
     return ['div', mergeAttributes(HTMLAttributes, { 'data-columns': '' }), 0];
+  },
+
+  addProseMirrorPlugins() {
+    return [columnCountPlugin()];
   },
 
   addNodeView() {
