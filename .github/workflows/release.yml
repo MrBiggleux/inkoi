@@ -178,6 +178,27 @@ jobs:
             Write-Host $config
           }
 
+      # Signature du code macOS (docs/SIGNATURE.md, « Signature du code macOS ») : le certificat
+      # de signature exporté en .p12, encodé en base64 sur une ligne, et son mot de passe, dans les
+      # secrets APPLE_CERTIFICATE et APPLE_CERTIFICATE_PASSWORD (à créer dans le dépôt). Tauri
+      # l'importe dans un trousseau temporaire et en déduit l'identité. Sans ces secrets, rien
+      # n'est défini (une variable vide ferait échouer Tauri) : compilation sans signature stable.
+      - name: Certificat de signature (macOS)
+        if: matrix.platform == 'macos-latest'
+        shell: bash
+        env:
+          CERTIFICAT: ${{ secrets.APPLE_CERTIFICATE }}
+          MOT_DE_PASSE: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+        run: |
+          if [ -z "$CERTIFICAT" ] || [ -z "$MOT_DE_PASSE" ]; then
+            echo "::warning::Pas de certificat de signature macOS (secrets APPLE_CERTIFICATE et APPLE_CERTIFICATE_PASSWORD) : macOS redemandera l'accès au trousseau après cette mise à jour."
+            exit 0
+          fi
+          {
+            echo "APPLE_CERTIFICATE=$CERTIFICAT"
+            echo "APPLE_CERTIFICATE_PASSWORD=$MOT_DE_PASSE"
+          } >> "$GITHUB_ENV"
+
       - name: Construire et publier
         if: github.event_name == 'push'
         uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0.6.2

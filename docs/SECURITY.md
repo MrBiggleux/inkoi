@@ -4,6 +4,26 @@ Ce document décrit ce qu'Inkoi protège, et ce qu'il ne protège pas. Les secre
 fournisseurs d'IA vivent dans le trousseau du système (crate `keyring`), jamais en base ni dans l'interface ; le coffre
 de synchronisation est décrit dans [SYNC-FORMAT.md](SYNC-FORMAT.md).
 
+## Trousseau du système
+
+Les secrets des connecteurs, les clés d'IA et la clé du coffre de synchronisation (si l'utilisateur la fait garder)
+vivent dans le trousseau du système, jamais en base, dans un fichier ou dans l'interface (qui ne reçoit que des
+booléens : `hasKey`, `hasToken`). Détail : [ARCHITECTURE.md](ARCHITECTURE.md), connecteurs.
+
+- **macOS** : un seul élément (`Inkoi` / `secrets`) les garde tous ; sa liste d'accès n'admet que l'application qui
+  l'a créé et celles que l'utilisateur a autorisées, reconnues par l'exigence désignée de leur signature. Une version
+  signée par le certificat d'Inkoi (docs/SIGNATURE.md, « Signature du code macOS ») est reconnue d'une version à
+  l'autre ; une version non signée ne l'est que par l'empreinte de son code, et redemande l'accès après chaque
+  compilation. Le certificat auto-signé n'atteste rien pour un tiers : Gatekeeper ne l'approuve pas.
+- **Ce qui n'est pas protégé** : une application que l'utilisateur autorise (« Autoriser », « Toujours autoriser »)
+  lit tout l'élément, donc tous les secrets à la fois, comme l'application Inkoi elle-même ; un élément par secret ne
+  changeait rien pour une application autorisée. Le contenu de l'élément est en clair pour qui le déverrouille (mot
+  de passe de session).
+- **Aucun effacement à l'aveugle** : après une lecture refusée ou en échec, rien n'est écrit ni effacé jusqu'à la
+  fermeture ; une reprise d'un ancien élément n'efface l'ancien qu'après avoir relu le nouveau.
+- **Rien de secret dans les journaux ni les erreurs** : seulement les noms des clés et la cause rapportée par le
+  système.
+
 ## Journal verrouillable (#111, ADR 0012)
 
 ### Ce qui est chiffré

@@ -31,6 +31,10 @@
     "active": true,
     "targets": "all",
     "category": "Productivity",
+    "macOS": {
+      "entitlements": "./Entitlements.plist",
+      "hardenedRuntime": true
+    },
     "shortDescription": "Notes, documents et carnets manuscrits, en local",
     "icon": [
       "icons/32x32.png",

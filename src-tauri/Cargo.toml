@@ -48,7 +48,7 @@ hex = "0.4"
 keyring = "3"
 zeroize = "1"
 
-# Trousseau du système pour la clé du coffre de synchronisation.
+# Trousseau du système, sans cache : élément unique des secrets sous macOS (`secrets/bundle.rs`).
 [target.'cfg(windows)'.dependencies]
 keyring = { version = "3", features = ["windows-native"] }
 

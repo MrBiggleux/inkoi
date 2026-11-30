@@ -414,6 +414,7 @@ npm install
 npm run dev      # interface avec le moteur de démonstration (données simulées) sur http://localhost:1420
 npm run app      # application de bureau (tauri dev)
 npm run app:build  # installateurs de ce système (vérifie d'abord les versions des paquets Tauri)
+npm run app:build:macos  # macOS : installateurs signés par le certificat « Inkoi Signature » (docs/SIGNATURE.md)
 ```
 
 Après un `git pull`, relancez `npm ci` : `tauri build` refuse de compiler si un greffon installé

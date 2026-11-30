@@ -24,11 +24,20 @@
 //!   secret présent n'est effacé jusqu'à la fermeture, et l'enregistrement est refusé
 //!   (`KeyringUnavailable`) au lieu de détruire. Il faut relancer l'application, trousseau
 //!   accessible, pour relire les secrets.
+//! - **macOS : un seul élément** pour tous les secrets (`bundle`) : le trousseau de macOS demande
+//!   l'autorisation élément par élément, une question par secret au lancement d'une version qu'il
+//!   ne reconnaît pas. Les éléments d'avant (un par secret) sont repris à leur lecture. Windows et
+//!   Linux gardent un élément par secret : ils ne posent pas de question, et le gestionnaire
+//!   d'identification de Windows limite un secret à 2 560 octets.
+//! - **Clé du coffre de synchronisation** (`coffre-<coffre>`, `sync.rs`) : dans ce même magasin.
 
-use std::sync::OnceLock;
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+mod bundle;
+
+use std::sync::{Arc, OnceLock};
 
 use bestiaire_ai::{Ai, Provider};
-use bestiaire_secrets::{SecretError, SecretStore};
+use bestiaire_secrets::{KeyringStore, SecretError, SecretStore};
 use inkoi_connectors::credentials::{fill_secrets, secret_entries, secret_key, strip_secrets};
 use inkoi_connectors::google_calendar;
 use inkoi_core::SqliteStore;
@@ -146,6 +155,16 @@ impl<S: SecretStore> SecretStore for GuardedStore<S> {
 /// lecture (`RenamedStore`), aucun effacement à l'aveugle (`GuardedStore`).
 pub fn session_store<C: SecretStore, L: SecretStore>(current: C, legacy: L) -> GuardedStore<RenamedStore<C, L>> {
     GuardedStore::new(RenamedStore::new(current, legacy))
+}
+
+/// Trousseau de la session, au lancement : sous macOS, tous les secrets d'« Inkoi » dans un seul
+/// élément (`bundle`, une demande d'accès au plus) ; ailleurs, un élément par secret.
+pub fn system_store() -> Arc<dyn SecretStore> {
+    #[cfg(target_os = "macos")]
+    let current = bundle::BundleStore::new(bundle::NativeStore::new(SERVICE));
+    #[cfg(not(target_os = "macos"))]
+    let current = KeyringStore::new(SERVICE);
+    Arc::new(session_store(current, KeyringStore::new(LEGACY_SERVICE)))
 }
 
 const CONNECTOR_CONFIG_PREFIX: &str = "connectors.config.";

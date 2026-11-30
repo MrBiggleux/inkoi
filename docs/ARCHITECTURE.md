@@ -1437,7 +1437,9 @@ tenu à jour à chaque changement de format.
   pour le chiffrement et les noms. Chaque fichier est compressé puis scellé avec XChaCha20-Poly1305 (nonce aléatoire,
   nature du fichier authentifiée) ; les noms sont un HMAC de l'identifiant. Le stockage ne voit ni titres, ni contenu,
   ni types de pièces jointes. La phrase n'est jamais écrite ; la clé dérivée peut être gardée dans le trousseau du
-  système (crate `keyring` : Gestionnaire d'identifiants Windows, Trousseau Apple, Secret Service sous Linux).
+  système (Gestionnaire d'identifiants Windows, Trousseau Apple, Secret Service sous Linux), sous `coffre-<coffre>`,
+  par le trousseau de la session (`AppState::secrets`, `secrets::system_store`) : sous macOS, dans l'élément unique
+  des secrets d'Inkoi (voir les connecteurs).
 - **Choix du dossier** : la boîte de dialogue est ouverte par le cœur (`sync_choose_folder`). L'interface ne reçoit
   qu'un jeton et la description du dossier, et `sync_connect` n'accepte que ce jeton : aucun chemin ne vient de
   l'interface (même patron que `files_write`, `src-tauri/src/save_targets.rs`).
@@ -2064,6 +2066,41 @@ Les jetons sont rangés dans le trousseau du système (`connector:<id>:<chemin>`
 `connector:jira:sites/acme-0/auth/token`) ; la base ne garde que la configuration sans eux, et l'interface ne reçoit
 que `hasToken`. Les secrets en clair des versions précédentes sont déplacés au trousseau au lancement, puis la base est
 purgée (`VACUUM`) ; si le trousseau est indisponible, rien n'est effacé et l'essai recommence au lancement suivant.
+
+**Sous macOS, un seul élément pour tous les secrets** (`src-tauri/src/secrets/bundle.rs`, `BundleStore`). Le trousseau
+de macOS (trousseau « fichier », seul accessible sans compte de développeur Apple, celui de la crate `keyring`) protège
+chaque élément par sa liste d'accès, où l'application est inscrite par l'exigence désignée de sa signature : une
+version qu'il ne reconnaît pas pose une question par élément (cinq demandes au lancement pour cinq secrets, constat du
+30 novembre 2026). Tous les secrets d'Inkoi (clés d'IA, jetons des connecteurs, clé du coffre) vont donc dans
+l'élément `secrets` du service `Inkoi`, en JSON (`{"format":1,"secrets":{clé: valeur}}`) : une demande au plus. La
+signature stable (docs/SIGNATURE.md, « Signature du code macOS ») supprime aussi celle-là d'une version à l'autre.
+
+- **Lecture** : une fois par session, puis en mémoire (`Zeroizing`). Une lecture en échec (« Refuser », trousseau
+  verrouillé) est retenue pour la session : pas de nouvelle question, et rien ne s'écrit ni ne s'efface (un
+  enregistrement remplacerait sinon l'élément entier). Les connecteurs démarrent sans leurs secrets, et la garde
+  (`GuardedStore`, ci-dessous) refuse les enregistrements jusqu'au lancement suivant.
+- **Écriture** : l'élément entier est réécrit puis **relu** et comparé ; un écart est une écriture en échec. Le tout
+  sous un verrou : deux écritures proches (fenêtre principale, note rapide, tâches de fond, tous dans le même processus,
+  `tauri_plugin_single_instance`) ne s'écrasent pas.
+- **Reprise des éléments d'avant** (un par secret) : un secret absent de l'élément unique est cherché à son ancienne
+  place ; trouvé, il est copié, l'élément relu, puis l'ancienne place effacée. Une étape en échec laisse l'ancien
+  élément, repris au lancement suivant (la valeur sert dans la session). Une ancienne place illisible est une lecture en
+  échec, jamais un secret absent. Une clé absente n'est cherchée qu'une fois par session. Les secrets du service
+  `Notylus` (`RenamedStore`) et ceux encore en clair dans la base (`secrets::migrate`) passent par là aussi.
+- **Effacement** : l'ancienne place d'abord (sinon l'ancienne valeur reviendrait par la reprise), puis l'élément.
+- **Élément illisible** (pas du JSON) : copié dans `secrets.quarantaine.<horodatage>` avant d'être remplacé, jamais
+  remplacé sans cette copie. Un format plus récent (version suivante) n'est ni lu ni réécrit.
+- **Retour à une version d'avant** : elle cherche un élément par secret et ne trouve pas ceux qui ont été repris ; ses
+  connecteurs démarrent sans jetons (à ressaisir). L'élément unique n'est pas touché : revenue à cette version-ci,
+  l'application retrouve tout. Un jeton ressaisi dans l'ancienne version reste à son ancienne place, masqué par
+  celui de l'élément unique tant que celui-ci en a un.
+- **Lectures au lancement** : l'élément unique (une demande au plus), plus une recherche par clé absente, sans
+  demande (un élément absent ne déclenche rien). Lire les secrets seulement quand un connecteur sert ne réduirait rien :
+  le premier secret lu charge l'élément entier, et les tâches de fond (rappels, synchronisations) les lisent dès le
+  lancement.
+- **Windows et Linux** gardent un élément par secret (`KeyringStore` du kit) : ils ne posent pas de question par
+  application, et le gestionnaire d'identification de Windows limite un secret à 2 560 octets
+  (`CRED_MAX_CREDENTIAL_BLOB_SIZE`), qu'un seul élément avec plusieurs jetons OAuth dépasserait.
 
 **Un secret que la session n'a pas pu lire n'est jamais effacé.** Un connecteur relit ses secrets une seule fois, au
 lancement (`secrets::connector_config`) ; si le trousseau ne répond pas (verrouillé, accès refusé après une mise à

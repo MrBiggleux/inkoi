@@ -34,7 +34,7 @@ mod versions;
 use std::sync::Arc;
 
 use bestiaire_net::{AppIdentity, ClientConfig};
-use bestiaire_secrets::{KeyringStore, SecretStore};
+use bestiaire_secrets::SecretStore;
 use inkoi_connectors::{
     craft::CraftConnector, google_calendar, ConnectorRegistry, GoogleCalendarConnector, Host, NotionConnector,
     OneNoteConnector,
@@ -143,12 +143,10 @@ pub fn run() {
             if let Err(e) = store.trash_purge_expired(chrono::Utc::now()) {
                 eprintln!("vidage de la corbeille reporté : {e}");
             }
-            // Trousseau sous « Inkoi », les secrets de « Notylus » repris à leur lecture (#75) ;
-            // après une lecture en échec, plus aucun secret n'est effacé jusqu'à la fermeture.
-            let secrets: Arc<dyn SecretStore> = Arc::new(secrets::session_store(
-                KeyringStore::new(secrets::SERVICE),
-                KeyringStore::new(secrets::LEGACY_SERVICE),
-            ));
+            // Trousseau sous « Inkoi » (sous macOS, un seul élément pour tous les secrets), les
+            // secrets de « Notylus » repris à leur lecture (#75) ; après une lecture en échec, plus
+            // aucun secret n'est effacé jusqu'à la fermeture.
+            let secrets = secrets::system_store();
             // Secrets des versions précédentes, encore en clair : déplacés au trousseau. S'il est
             // indisponible, rien n'est effacé et l'essai recommence au prochain lancement.
             if let Err(e) = secrets::migrate(&store, secrets.as_ref()) {
@@ -204,7 +202,7 @@ pub fn run() {
                 let _ = connectors.set_enabled(&id, true);
             }
 
-            let sync = sync::restore(&store);
+            let sync = sync::restore(&store, secrets.as_ref());
             drop(store);
             let ai = ai::service(secrets.clone())?;
             let updates = updates::service()?;

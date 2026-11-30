@@ -1,12 +1,16 @@
 //! Synchronisation entre appareils : configuration, déverrouillage du coffre et passages.
 //!
 //! La clé du coffre (dérivée de la phrase secrète) est gardée dans le trousseau du système
-//! (Gestionnaire d'identifiants Windows, Trousseau macOS, trousseau du noyau Linux) si
-//! l'utilisateur le souhaite ; sinon elle ne vit qu'en mémoire jusqu'à la fermeture.
+//! (Gestionnaire d'identifiants Windows, Trousseau macOS, Secret Service sous Linux) si
+//! l'utilisateur le souhaite ; sinon elle ne vit qu'en mémoire jusqu'à la fermeture. Elle passe
+//! par le trousseau de la session (`secrets.rs`), sous `coffre-<coffre>` : sous macOS, dans le
+//! même élément que les autres secrets (une seule demande d'accès) ; l'ancien service
+//! (« Notylus ») est repris à sa lecture, et rien n'est effacé à l'aveugle (`GuardedStore`).
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+use bestiaire_secrets::SecretStore;
 use chrono::{DateTime, Utc};
 use inkoi_core::SqliteStore;
 use inkoi_sync::{read_header, ForeignFiles, SyncError, SyncOptions, SyncReport, Vault};
@@ -25,7 +29,6 @@ const LAST_SYNC_KEY: &str = "sync.lastSync";
 const VAULT_DIR: &str = "Inkoi";
 /// Dossier du coffre avant le renommage (#75) : toujours reconnu.
 const LEGACY_VAULT_DIR: &str = "Notylus";
-const KEYRING_SERVICE: &str = crate::secrets::SERVICE;
 
 /// Réglages de synchronisation de cet appareil (jamais synchronisés eux-mêmes).
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -120,10 +123,10 @@ fn describe(dir: PathBuf, token: String) -> CmdResult<FolderInfo> {
 }
 
 /// Restaure la session au démarrage, clé du trousseau comprise.
-pub fn restore(store: &SqliteStore) -> SyncHandle {
+pub fn restore(store: &SqliteStore, secrets: &dyn SecretStore) -> SyncHandle {
     let handle = SyncHandle::default();
     if let Some(config) = load_config(store) {
-        let key = keychain::load(&config.vault);
+        let key = keychain::load(secrets, &config.vault);
         *handle.session.lock().expect("session") = Some(Session {
             config,
             vault: None,
@@ -344,7 +347,7 @@ pub async fn sync_connect(app: AppHandle, request: ConnectRequest) -> CmdResult<
         })
     })?;
     if request.remember {
-        keychain::save(&config.vault, &vault.master_key());
+        keychain::save(state.secrets.as_ref(), &config.vault, &vault.master_key());
     }
     *state.sync.session.lock()? = Some(Session {
         config,
@@ -374,7 +377,7 @@ pub async fn sync_unlock(app: AppHandle, passphrase: String, remember: bool) -> 
         let mut session = state.sync.session.lock()?;
         let session = session.as_mut().ok_or(err!(SyncNotConfigured))?;
         if remember {
-            keychain::save(&session.config.vault, &vault.master_key());
+            keychain::save(state.secrets.as_ref(), &session.config.vault, &vault.master_key());
         }
         session.vault = Some(Arc::new(vault));
         session.last_error = None;
@@ -464,7 +467,7 @@ pub async fn sync_disconnect(app: AppHandle) -> CmdResult<SyncStatus> {
 
 fn disconnect(state: &AppState) -> CmdResult<SyncStatus> {
     if let Some(session) = state.sync.session.lock()?.take() {
-        keychain::forget(&session.config.vault);
+        keychain::forget(state.secrets.as_ref(), &session.config.vault);
     }
     with_store(state, |s| {
         s.transaction(|s| {
@@ -485,50 +488,37 @@ fn clean_name(name: &str) -> String {
     }
 }
 
-/// Trousseau du système. Une erreur n'est pas bloquante : la phrase sera redemandée.
+/// Clé du coffre au trousseau de la session. Une erreur n'est pas bloquante : la phrase sera
+/// redemandée. Rien de secret dans les messages (seulement l'identifiant du coffre et la cause).
 mod keychain {
+    use bestiaire_secrets::{SecretError, SecretStore};
     use zeroize::Zeroizing;
 
-    fn entry_in(service: &str, vault: &str) -> Option<keyring::Entry> {
-        keyring::Entry::new(service, &format!("coffre-{vault}")).ok()
+    /// Clé au trousseau, la même qu'avant le passage par le magasin de la session : un élément
+    /// `coffre-<coffre>` (sous « Notylus » avant le renommage) est retrouvé.
+    pub fn key_name(vault: &str) -> String {
+        format!("coffre-{vault}")
     }
 
-    fn entry(vault: &str) -> Option<keyring::Entry> {
-        entry_in(super::KEYRING_SERVICE, vault)
+    fn report(what: &str, vault: &str, e: SecretError) {
+        let SecretError::Unavailable(cause) = e;
+        eprintln!("clé du coffre {vault} : {what} impossible ({cause})");
     }
 
-    /// Clé enregistrée avant le renommage (#75), sous l'ancien service.
-    fn legacy(vault: &str) -> Option<keyring::Entry> {
-        entry_in(crate::secrets::LEGACY_SERVICE, vault)
-    }
-
-    pub fn save(vault: &str, key: &[u8; 32]) {
-        if let Some(entry) = entry(vault) {
-            if entry.set_password(&Zeroizing::new(hex::encode(key))).is_ok() {
-                if let Some(old) = legacy(vault) {
-                    let _ = old.delete_credential();
-                }
-            }
+    pub fn save(secrets: &dyn SecretStore, vault: &str, key: &[u8; 32]) {
+        if let Err(e) = secrets.set(&key_name(vault), &Zeroizing::new(hex::encode(key))) {
+            report("enregistrement", vault, e);
         }
     }
 
-    pub fn load(vault: &str) -> Option<Zeroizing<[u8; 32]>> {
-        let current = entry(vault).and_then(|e| e.get_password().ok());
-        let secret = Zeroizing::new(match current {
-            Some(secret) => secret,
-            // Clé de l'ancien service : reprise sous le nouveau (puis effacée de l'ancien).
-            None => {
-                let secret = legacy(vault)?.get_password().ok()?;
-                if let Some(new) = entry(vault) {
-                    if new.set_password(&secret).is_ok() {
-                        if let Some(old) = legacy(vault) {
-                            let _ = old.delete_credential();
-                        }
-                    }
-                }
-                secret
+    pub fn load(secrets: &dyn SecretStore, vault: &str) -> Option<Zeroizing<[u8; 32]>> {
+        let secret = match secrets.get(&key_name(vault)) {
+            Ok(secret) => Zeroizing::new(secret?),
+            Err(e) => {
+                report("lecture", vault, e);
+                return None;
             }
-        });
+        };
         let bytes = Zeroizing::new(hex::decode(secret.as_str()).ok()?);
         let mut key = Zeroizing::new([0u8; 32]);
         if bytes.len() != key.len() {
@@ -538,9 +528,9 @@ mod keychain {
         Some(key)
     }
 
-    pub fn forget(vault: &str) {
-        for entry in [entry(vault), legacy(vault)].into_iter().flatten() {
-            let _ = entry.delete_credential();
+    pub fn forget(secrets: &dyn SecretStore, vault: &str) {
+        if let Err(e) = secrets.delete(&key_name(vault)) {
+            report("effacement", vault, e);
         }
     }
 }
@@ -578,6 +568,47 @@ mod tests {
         std::fs::write(legacy.join(inkoi_sync::HEADER_FILE), "{}").unwrap();
         assert_eq!(vault_dir(&dir), legacy);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Clé du coffre au trousseau de la session : enregistrée, relue, oubliée ; celle d'avant le
+    /// renommage (« Notylus ») est retrouvée et passe sous « Inkoi ».
+    #[test]
+    fn cle_du_coffre_au_trousseau_de_la_session() {
+        use bestiaire_secrets::{MemoryStore, Result};
+
+        /// Par référence : le test regarde ce que chaque service contient.
+        struct Ref<'a>(&'a MemoryStore);
+        impl SecretStore for Ref<'_> {
+            fn get(&self, key: &str) -> Result<Option<String>> {
+                self.0.get(key)
+            }
+            fn set(&self, key: &str, value: &str) -> Result<()> {
+                self.0.set(key, value)
+            }
+            fn delete(&self, key: &str) -> Result<()> {
+                self.0.delete(key)
+            }
+        }
+
+        let (current, legacy) = (MemoryStore::default(), MemoryStore::default());
+        let session = crate::secrets::session_store(Ref(&current), Ref(&legacy));
+        let key = [7u8; 32];
+        keychain::save(&session, "v1", &key);
+        assert_eq!(current.keys(), ["coffre-v1"]);
+        assert_eq!(*keychain::load(&session, "v1").unwrap(), key);
+        keychain::forget(&session, "v1");
+        assert!(current.keys().is_empty());
+        assert!(keychain::load(&session, "v1").is_none());
+
+        legacy.set("coffre-v2", &hex::encode([9u8; 32])).unwrap();
+        assert_eq!(*keychain::load(&session, "v2").unwrap(), [9u8; 32]);
+        assert_eq!(current.keys(), ["coffre-v2"]);
+        assert!(legacy.keys().is_empty());
+
+        // Valeur abîmée : la phrase sera redemandée, rien n'est effacé.
+        current.set("coffre-v3", "pas-hexa").unwrap();
+        assert!(keychain::load(&session, "v3").is_none());
+        assert_eq!(current.keys(), ["coffre-v2", "coffre-v3"]);
     }
 
     #[test]

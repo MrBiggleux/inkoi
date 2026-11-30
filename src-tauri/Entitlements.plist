@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- Droits de l'application signée (docs/SIGNATURE.md, « Signature du code macOS ») : avec l'exécution
+       renforcée (hardenedRuntime), le micro n'est accessible qu'avec ce droit. Notes vocales (#321) :
+       getUserMedia dans la WebView, texte de la demande dans Info.plist (NSMicrophoneUsageDescription). -->
+  <key>com.apple.security.device.audio-input</key>
+  <true/>
+</dict>
+</plist>

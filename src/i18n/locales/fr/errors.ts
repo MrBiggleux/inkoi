@@ -149,7 +149,7 @@ export const errors = {
   noNotesToImport:
     'Aucune note à importer : choisissez des fichiers Markdown (.md) ou texte (.txt), ou le dossier d’un coffre Obsidian',
   keyringUnavailable:
-    'Trousseau du système indisponible, ou illisible depuis le lancement d’Inkoi : rien n’a été enregistré ni effacé (déverrouillez-le, ou installez GNOME Keyring ou KWallet sous Linux, puis relancez Inkoi)',
+    'Trousseau du système refusé, verrouillé ou indisponible depuis le lancement d’Inkoi : rien n’a été enregistré ni effacé. Relancez Inkoi et autorisez l’accès (sous macOS, « Toujours autoriser ») ; sous Linux, installez GNOME Keyring ou KWallet',
   notADocx:
     'Ce fichier n’est pas un document Word (.docx) : dans Word, enregistrez-le au format .docx',
   bookCompose: 'Le livre n’a pas pu être composé (défaut d’Inkoi, à signaler)',

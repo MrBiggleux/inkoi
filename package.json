@@ -11,7 +11,9 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "app": "tauri dev",
-    "app:build": "node scripts/check-tauri-versions.mjs && tauri build",
+    "app:build": "node scripts/check-tauri-versions.mjs && node scripts/macos/build.mjs --avertir && tauri build",
+    "app:build:macos": "node scripts/check-tauri-versions.mjs && node scripts/macos/build.mjs",
+    "macos:check": "node scripts/macos/build.mjs --verifier",
     "app:windows": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/windows/build.ps1 -Dev",
     "app:build:windows": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/windows/build.ps1",
     "windows:check": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/windows/build.ps1 -Check",
@@ -102,6 +104,9 @@
     "vitest": "^5.0.5"
   },
   "publication": {
-    "signature": true
+    "signature": true,
+    "verification": [
+      "node scripts/macos/build.mjs --avertir"
+    ]
   }
 }

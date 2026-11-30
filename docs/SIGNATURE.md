@@ -80,3 +80,147 @@ compilée. En cas d'écart, le fichier est supprimé et rien n'est lancé.
 `true` : Settings › Secrets and variables › Actions › onglet **Variables** ›
 **New repository variable**. release-please continue de tenir le CHANGELOG et de créer les
 releases ; une exécution manuelle du workflow (Run workflow) compile toujours, en dépannage.
+
+## 5. Signature du code macOS
+
+Signer le code n'a rien à voir avec la signature des mises à jour (minisign, ci-dessus) : c'est ce qui permet au
+**trousseau de macOS** de reconnaître Inkoi d'une version à l'autre. Un certificat **auto-signé**, créé une fois sur le
+Mac de publication, suffit : gratuit, sans compte Apple.
+
+### Pourquoi
+
+Inkoi range ses secrets (jetons des connecteurs, clés d'IA, clé du coffre de synchronisation) au trousseau par la crate
+`keyring`, qui passe sous macOS par l'ancienne API des mots de passe génériques (`SecKeychainFindGenericPassword`,
+`keyring-3.6.3/src/macos.rs`), donc par le **trousseau « fichier »**. Celui-ci protège chaque élément par une liste
+d'accès (`SecAccess`) : les applications de confiance y sont inscrites par l'**exigence désignée** de leur signature
+(Apple, [TN3137](https://developer.apple.com/documentation/technotes/tn3137-on-mac-keychains) : « The file-based
+keychain uses access control lists »). Le trousseau « protection des données », qui reconnaît une application par ses
+groupes d'accès, exige des droits « authorized by a provisioning profile », donc un compte de développeur Apple.
+
+Sans certificat, Tauri ne signe pas l'application : l'exécutable garde la signature ad hoc posée par l'éditeur de
+liens, dont l'exigence désignée est l'empreinte du code (`codesign -d -r- target/release/inkoi` :
+`designated => cdhash H"3a92…"`). Apple ([TN3127](https://developer.apple.com/documentation/technotes/tn3127-inside-code-signing-requirements)) :
+une signature ad hoc « has a DR but it's tied to that specific version of the code ». Chaque compilation est donc une
+autre application pour le trousseau : « Toujours autoriser » ne vaut que jusqu'à la version suivante, et chaque élément
+pose sa propre question. D'où les cinq demandes au lancement (une par secret enregistré).
+
+Deux corrections, complémentaires :
+
+- **un seul élément** pour tous les secrets d'Inkoi sous macOS (`src-tauri/src/secrets/bundle.rs`, voir
+  ARCHITECTURE.md) : une demande au plus par lancement, au lieu d'une par secret ;
+- **une signature stable** : signée par le même certificat, chaque version a la même exigence désignée
+  (`identifier "io.github.mrbiggleux.notylus" and certificate root = H"…"`), et l'accès accordé une fois tient.
+
+### 1. Créer le certificat (une fois)
+
+Dans **Trousseaux d'accès** (Applications › Utilitaires), menu **Trousseaux d'accès › Assistant de certification ›
+Créer un certificat…** ([aide d'Apple](https://support.apple.com/guide/keychain-access/create-self-signed-certificates-kyca8916/mac)) :
+
+1. **Nom** : `Inkoi Signature` (le script le cherche sous ce nom) ;
+2. **Type d'identité** : Racine auto-signée ; **Type de certificat** : Signature de code ;
+3. cocher **Me laisser ignorer les valeurs par défaut**, puis Continuer ; **Période de validité** : 3650 jours (le
+   défaut, 365, obligerait à refaire un certificat chaque année, et un nouveau certificat est une nouvelle signature :
+   une demande de plus) ; les autres écrans gardent leurs valeurs (clé RSA 2 048 bits, usage « Signature de code »),
+   emplacement : trousseau **session** ;
+4. vérifier dans un terminal :
+
+   ```sh
+   security find-identity -p codesigning
+   ```
+
+   La ligne `"Inkoi Signature" (CSSMERR_TP_NOT_TRUSTED)` est normale : le certificat n'est approuvé par personne
+   d'autre que vous, et il sert quand même à signer. Si `codesign` refusait de signer (« unable to build chain to
+   self-signed root »), ouvrir le certificat dans Trousseaux d'accès › **Se fier** › **Signature de code** :
+   « Toujours approuver ».
+
+**Le garder en lieu sûr** : clic droit sur le certificat › Exporter « Inkoi Signature »… au format `.p12`, avec un
+mot de passe, dans le gestionnaire de mots de passe (comme la clé minisign). Perdu, il faudrait en créer un autre :
+nouvelle signature, donc une demande d'accès de plus au lancement de la version suivante.
+
+### 2. Compiler une version signée
+
+```sh
+npm run app:build:macos
+```
+
+Le script (`scripts/macos/build.mjs`) trouve le certificat `Inkoi Signature` (ou prend `APPLE_SIGNING_IDENTITY` si elle
+est définie), compile pour Apple Silicon (`tauri build --target aarch64-apple-darwin`), puis vérifie la signature.
+Options : `-- --exiger-signature` (refuse de compiler sans certificat), `-- -- --bundles app` (arguments de
+`tauri build`). Sans certificat, l'application se compile quand même, avec un avertissement ; `npm run app:build` et
+`npm run publication` l'affichent aussi.
+
+Pour `npm run publication` (qui lance `tauri build`), exporter l'identité d'abord, l'empreinte affichée par
+`security find-identity` :
+
+```sh
+export APPLE_SIGNING_IDENTITY=<empreinte de « Inkoi Signature »>
+```
+
+À la première compilation signée, macOS demande si `codesign` peut utiliser la clé « Inkoi Signature » : mot de
+passe de session, puis **Toujours autoriser**.
+
+L'application signée a l'**exécution renforcée** (`hardenedRuntime`, défaut de Tauri) et un seul droit,
+`com.apple.security.device.audio-input` (`src-tauri/Entitlements.plist`) : sans lui, le micro des notes vocales serait
+refusé. Aucune bibliothèque hors du système n'est chargée (`otool -L`), la validation des bibliothèques ne gêne donc
+pas.
+
+### 3. Vérifier la signature
+
+```sh
+npm run macos:check
+```
+
+ou, sur l'application installée :
+
+```sh
+node scripts/macos/build.mjs --verifier /Applications/Inkoi.app
+codesign -dv --verbose=4 /Applications/Inkoi.app
+codesign -d -r- /Applications/Inkoi.app
+```
+
+Attendu : `Authority=Inkoi Signature`, `flags=0x10000(runtime)`, et une exigence désignée qui cite le certificat
+(`certificate root = H"…"` ou `certificate leaf = H"…"`), **jamais** `cdhash`. Le script dit « signature stable » ou
+avertit.
+
+### 4. Constater que l'accès tient d'une version à l'autre
+
+1. Installer la première version signée et la lancer. La première fois, macOS demande l'accès une fois par ancien
+   élément (les secrets passent alors dans l'élément unique, puis les anciens sont effacés), ou une fois pour l'élément
+   unique s'il a été créé par une version non signée : **Toujours autoriser** à chaque fois.
+2. Dans Trousseaux d'accès, l'élément « Inkoi » (compte `secrets`), onglet **Contrôle de l'accès**, cite Inkoi.
+3. Compiler la version suivante avec le même certificat (`npm run app:build:macos`), l'installer, la lancer : **aucune
+   demande**.
+
+Un clic sur « Refuser » ne perd rien : les connecteurs démarrent sans leurs secrets, rien n'est écrit ni effacé
+jusqu'à la fermeture, et la question revient au lancement suivant.
+
+### 5. Ce que le certificat auto-signé ne change pas
+
+- **Gatekeeper** : il n'approuve que les certificats délivrés par Apple (Developer ID) et notariés. Une application
+  téléchargée par un navigateur (attribut de quarantaine) reste refusée à son premier lancement, comme aujourd'hui sans
+  signature : Réglages Système › Confidentialité et sécurité › **Ouvrir quand même** (depuis macOS 15, le clic droit ›
+  Ouvrir ne suffit plus). Une application compilée sur le poste n'est pas en quarantaine : rien ne s'affiche.
+- **Mise à jour automatique** (`src-tauri/src/updates.rs`, crate `bestiaire-updater`) : sous macOS, l'image disque
+  téléchargée et vérifiée (empreinte, minisign) est ouverte, puis l'application se glisse dans Applications. La
+  signature du code n'intervient pas dans cette vérification. Ce qui change : une version signée par le même certificat
+  garde l'accès au trousseau après la mise à jour. Une version publiée **sans** ce certificat (compilée ailleurs, ou
+  sur Actions sans les secrets ci-dessous) redemande l'accès une fois.
+- **Identifiant de développeur Apple** (Apple Developer Program, abonnement annuel) : certificat « Developer ID
+  Application » et notarisation. Gatekeeper ouvre alors l'application sans avertissement, et le trousseau « protection
+  des données » (groupes d'accès, sans liste par élément) devient possible. Passer de l'auto-signé au Developer ID
+  change l'exigence désignée : une demande de plus, une seule fois. Rien ne l'impose pour un seul Mac : le certificat
+  auto-signé règle les demandes répétées sans abonnement.
+
+### 6. Sur GitHub Actions (facultatif)
+
+Les versions se compilent sur le poste (`PUBLICATION_LOCALE`, ci-dessus). Si une version doit un jour être compilée
+par `release.yml`, le même certificat la signe s'il est donné en secrets du dépôt (Settings › Secrets and variables ›
+Actions › New repository secret) :
+
+- `APPLE_CERTIFICATE` : le `.p12` exporté, en base64 sur une ligne (`base64 -i Inkoi-Signature.p12`) ;
+- `APPLE_CERTIFICATE_PASSWORD` : son mot de passe.
+
+L'étape « Certificat de signature (macOS) » les passe à Tauri, qui les importe dans un trousseau temporaire et en
+déduit l'identité. Sans ces secrets, elle avertit et la compilation se fait sans signature stable. Non essayé : un
+certificat auto-signé importé sur un poste d'Actions n'y est approuvé par personne ; si `codesign` le refusait là-bas,
+compiler la version macOS sur le poste.
