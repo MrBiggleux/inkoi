@@ -81,6 +81,7 @@ function rowsByDay(rows: Row[], propertyId: string | undefined): Map<string, Row
   return map;
 }
 
+/** Mois courant, ou celui de la prochaine échéance si le mois courant est vide. */
 function initialMonth(rows: Row[], propertyId: string | undefined) {
   const now = new Date();
   const current = isoDate(now).slice(0, 7);

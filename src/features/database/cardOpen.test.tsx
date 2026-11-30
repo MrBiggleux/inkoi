@@ -54,7 +54,11 @@ class FakeResizeObserver {
 }
 
 const at = '2026-11-20T08:00:00.000Z';
-/** Un jour du mois affiché par le calendrier (celui de ses lignes). */
+/**
+ * Jour des lignes. Le calendrier s'ouvre sur le mois courant (ou sur celui de la prochaine
+ * échéance s'il est vide) : l'horloge est figée en novembre 2026 (`mount`), sinon ses lignes
+ * sortiraient du mois affiché dès décembre.
+ */
 const day = '2026-11-12';
 type ViewType = 'board' | 'gallery' | 'calendar' | 'form';
 const content = (type: ViewType): DatabaseContent => ({
@@ -91,6 +95,9 @@ let host: HTMLDivElement;
 let unmount: () => void;
 
 async function mount(type: ViewType) {
+  // Seule la date est figée : les minuteries restent réelles (capteur tactile, appui long).
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(2026, 10, 20, 10, 0));
   vi.stubGlobal('ResizeObserver', FakeResizeObserver);
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: false,
@@ -120,6 +127,7 @@ afterEach(() => {
   unmount();
   host.remove();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 const tabs = () =>
