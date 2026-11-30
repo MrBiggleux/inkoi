@@ -19,6 +19,10 @@ describe('projets Livre (L1.2)', () => {
     expect(countWords('Il était une fois, ici.')).toBe(5);
     expect(countWords('La suite — enfin !')).toBe(3);
     expect(countWords('   ')).toBe(0);
+    // Chaque idéogramme est un mot ; la ponctuation pleine chasse ne compte pas.
+    expect(countWords('世有苏伊士，亦有巴拿马。')).toBe(10);
+    expect(countWords('Inkoi软件v2')).toBe(4);
+    expect(countWords('2026年4月13日')).toBe(6);
   });
 
   it('rôle par défaut : chapitre ; le retirer ne touche pas au reste de l’apparence', () => {

@@ -728,13 +728,20 @@ pub fn read<R: Read + Seek>(reader: R) -> Result<Docx, DocxError> {
 }
 
 /// Coupe un paragraphe à `at` caractères de son texte simple : la tête et la suite, marques
-/// gardées (titre et signature collés : « Titre28-06-2024, Lieu, Auteur »).
+/// gardées (titre et signature collés : « Titre28-06-2024, Lieu, Auteur », ou séparés par un saut
+/// de ligne). Un saut de ligne compte pour un caractère, comme l'espace qui le remplace dans le
+/// texte simple ; à la coupure, il disparaît.
 pub fn split_paragraph(node: &Value, at: usize) -> (Value, Value) {
+    let is_break = |n: &Value| n["type"] == "hardBreak";
     let mut head = Vec::new();
     let mut tail = Vec::new();
     let mut seen = 0;
     for child in node["content"].as_array().map_or(&[][..], Vec::as_slice) {
-        let len = child["text"].as_str().map_or(0, |t| t.chars().count());
+        let len = if is_break(child) {
+            1
+        } else {
+            child["text"].as_str().map_or(0, |t| t.chars().count())
+        };
         if child["text"].is_string() && seen < at && seen + len > at {
             let text = child["text"].as_str().unwrap_or_default();
             let cut = text.char_indices().nth(at - seen).map_or(text.len(), |(i, _)| i);
@@ -751,6 +758,11 @@ pub fn split_paragraph(node: &Value, at: usize) -> (Value, Value) {
         }
         seen += len;
     }
+    while head.last().is_some_and(is_break) {
+        head.pop();
+    }
+    let lead = tail.iter().take_while(|n| is_break(n)).count();
+    tail.drain(..lead);
     let mut a = node.clone();
     a["content"] = head.into();
     let mut b = node.clone();
@@ -878,5 +890,21 @@ pub(crate) mod tests {
         assert_eq!(a["content"][0]["text"], "Vaccins contre le zona");
         assert_eq!(b["content"][0]["text"], "11-02-2025, Vitry");
         assert_eq!(b["content"][0]["marks"][0]["type"], "bold");
+    }
+
+    #[test]
+    fn a_line_break_counts_as_one_character() {
+        // « 留下买路钱 2026年4月13日，巴黎 » dans le texte simple : le saut de ligne y est un espace.
+        let node = json!({ "type": "paragraph", "content": [
+            { "type": "text", "text": "留下买路钱", "marks": [{ "type": "bold" }] },
+            { "type": "hardBreak" },
+            { "type": "text", "text": "2026年4月13日，巴黎" }
+        ]});
+        let (a, b) = split_paragraph(&node, 6);
+        assert_eq!(
+            a["content"],
+            json!([{ "type": "text", "text": "留下买路钱", "marks": [{ "type": "bold" }] }])
+        );
+        assert_eq!(b["content"], json!([{ "type": "text", "text": "2026年4月13日，巴黎" }]));
     }
 }

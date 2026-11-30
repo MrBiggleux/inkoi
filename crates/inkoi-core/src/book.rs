@@ -306,11 +306,36 @@ pub struct BookOutline {
     pub words: u64,
 }
 
-/// Nombre de mots d'un texte (suites de caractères séparées par des espaces).
+/// Écriture sans espaces entre les mots (idéogrammes chinois et japonais, kana, hangul) : chaque
+/// caractère compte pour un mot, comme dans Word.
+pub fn is_cjk(c: char) -> bool {
+    matches!(c as u32,
+        0x3040..=0x30FF       // hiragana, katakana
+        | 0x3400..=0x4DBF     // extension A
+        | 0x4E00..=0x9FFF     // idéogrammes unifiés
+        | 0xAC00..=0xD7AF     // syllabes hangul
+        | 0xF900..=0xFAFF     // idéogrammes de compatibilité
+        | 0x20000..=0x3134F) // extensions B à G
+}
+
+/// Nombre de mots d'un texte : suites de caractères séparées par des espaces qui contiennent une
+/// lettre ou un chiffre, et chaque idéogramme (chinois, japonais, coréen) à lui seul.
 pub fn count_words(text: &str) -> u64 {
-    text.split_whitespace()
-        .filter(|w| w.chars().any(char::is_alphanumeric))
-        .count() as u64
+    let mut count = 0;
+    // Suite en cours (hors idéogrammes) : contient-elle une lettre ou un chiffre ?
+    let mut word = false;
+    for c in text.chars() {
+        if is_cjk(c) {
+            count += 1 + u64::from(word);
+            word = false;
+        } else if c.is_whitespace() {
+            count += u64::from(word);
+            word = false;
+        } else if c.is_alphanumeric() {
+            word = true;
+        }
+    }
+    count + u64::from(word)
 }
 
 impl SqliteStore {
@@ -424,6 +449,19 @@ mod tests {
     use crate::content::{validate, PageContent};
     use crate::model::{NewPage, PageMetaPatch, PagePatch};
     use serde_json::json;
+
+    #[test]
+    fn words_count_each_ideogram() {
+        assert_eq!(count_words("Il était une fois, ici."), 5);
+        assert_eq!(count_words("La suite — enfin !"), 3);
+        assert_eq!(count_words("l'été"), 1);
+        assert_eq!(count_words("   "), 0);
+        // Un vers chinois : dix idéogrammes, la ponctuation pleine chasse ne compte pas.
+        assert_eq!(count_words("世有苏伊士，亦有巴拿马。"), 10);
+        assert_eq!(count_words("万艘商船过"), 5);
+        assert_eq!(count_words("Inkoi软件v2"), 4);
+        assert_eq!(count_words("2026年4月13日"), 6);
+    }
 
     #[test]
     fn layout_is_validated_and_keeps_unknown_fields() {

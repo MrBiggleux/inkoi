@@ -37,9 +37,25 @@ export function withRole(appearance: unknown, role: BookRole): Record<string, un
   return next;
 }
 
-/** Mots d'un texte : suites séparées par des espaces qui contiennent une lettre ou un chiffre. */
+/**
+ * Écritures sans espaces entre les mots (chinois, japonais, coréen) : chaque caractère compte pour
+ * un mot, comme dans Word. Mêmes plages que `is_cjk` du cœur (`book.rs`).
+ */
+const CJK = /[぀-ヿ㐀-䶿一-鿿가-힯豈-﫿\u{20000}-\u{3134f}]/gu;
+
+/**
+ * Mots d'un texte : suites séparées par des espaces qui contiennent une lettre ou un chiffre, et
+ * chaque idéogramme à lui seul (même règle que `count_words` du cœur).
+ */
 export function countWords(text: string): number {
-  return text.split(/\s+/u).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+  // astuce React : une fonction pure comme celle-ci se teste sans rendu et se mémorise sans
+  // risque avec `useMemo(() => countWords(text), [text])` dans un composant.
+  const ideograms = text.match(CJK)?.length ?? 0;
+  const words = text
+    .replace(CJK, ' ')
+    .split(/\s+/u)
+    .filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+  return ideograms + words;
 }
 
 /**

@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::book::ROLE_KEY;
-use crate::docx::{split_paragraph, DocBlock, Docx};
+use crate::docx::{split_paragraph, DocBlock, Docx, Hint};
 use crate::model::{NewPage, PageKind, PageMetaPatch, PagePatch};
 use crate::{Result, SqliteStore};
 
@@ -88,10 +88,9 @@ fn words(text: &str) -> u64 {
     crate::book::count_words(text)
 }
 
-/// Date en tête d'une signature : `j-m-aaaa` (ou `/`, `.`), suivie d'une virgule. Renvoie la
-/// position (en caractères) où elle commence, à `from` ou plus loin.
-fn signature_at(text: &str, from: usize) -> Option<usize> {
-    let chars: Vec<char> = text.chars().collect();
+/// Fin d'une date qui commence à `start` : `j-m-aaaa` (ou `/`, `.`, année sur deux chiffres),
+/// `aaaa-mm-jj`, ou `aaaa年m月j日` (le jour est facultatif).
+fn date_end(chars: &[char], start: usize) -> Option<usize> {
     let digits = |i: usize, min: usize, max: usize| -> Option<usize> {
         let mut n = 0;
         while i + n < chars.len() && chars[i + n].is_ascii_digit() && n < max {
@@ -100,43 +99,127 @@ fn signature_at(text: &str, from: usize) -> Option<usize> {
         (n >= min).then_some(i + n)
     };
     let sep = |i: usize| chars.get(i).is_some_and(|c| matches!(c, '-' | '/' | '.'));
-    for start in from..chars.len() {
+    let spaces = |mut i: usize| {
+        while chars.get(i).is_some_and(|c| *c == ' ') {
+            i += 1;
+        }
+        i
+    };
+    let unit = |i: usize, u: char| (chars.get(spaces(i)) == Some(&u)).then(|| spaces(i) + 1);
+    // `j-m-aaaa`
+    let day_first = || {
+        let i = digits(start, 1, 2).filter(|&i| sep(i))?;
+        let j = digits(i + 1, 1, 2).filter(|&j| sep(j))?;
+        digits(j + 1, 4, 4).or_else(|| digits(j + 1, 2, 2))
+    };
+    // `aaaa-mm-jj`
+    let year_first = || {
+        let i = digits(start, 4, 4).filter(|&i| sep(i))?;
+        let j = digits(i + 1, 1, 2).filter(|&j| sep(j))?;
+        digits(j + 1, 1, 2)
+    };
+    // `2026年4月13日`
+    let ideographic = || {
+        let year = unit(digits(start, 4, 4)?, '年')?;
+        let month = unit(digits(spaces(year), 1, 2)?, '月')?;
+        Some(digits(spaces(month), 1, 2).and_then(|d| unit(d, '日')).unwrap_or(month))
+    };
+    let end = day_first().or_else(year_first).or_else(ideographic)?;
+    // Une date suivie d'un chiffre n'en est pas une (« 12-02-20251 »).
+    (!chars.get(end).is_some_and(char::is_ascii_digit)).then_some(end)
+}
+
+/// Date en tête d'une signature, suivie d'une virgule (`,`, ou `，` en chinois). Renvoie la
+/// position (en caractères) où elle commence, à `from` ou plus loin.
+fn signature_at(text: &str, from: usize) -> Option<usize> {
+    let chars: Vec<char> = text.chars().collect();
+    (from..chars.len()).find(|&start| {
         if start > 0 && chars[start - 1].is_ascii_digit() {
-            continue;
+            return false;
         }
-        let Some(i) = digits(start, 1, 2) else { continue };
-        if !sep(i) {
-            continue;
-        }
-        let Some(j) = digits(i + 1, 1, 2) else { continue };
-        if !sep(j) {
-            continue;
-        }
-        let Some(k) = digits(j + 1, 4, 4).or_else(|| digits(j + 1, 2, 2)) else {
-            continue;
+        let Some(mut m) = date_end(&chars, start) else {
+            return false;
         };
-        let mut m = k;
-        while chars.get(m).is_some_and(|c| *c == ' ') {
+        while chars.get(m).is_some_and(|c| matches!(c, ' ' | '\u{3000}')) {
             m += 1;
         }
-        if chars.get(m) == Some(&',') {
-            return Some(start);
-        }
-    }
-    None
+        chars.get(m).is_some_and(|c| matches!(c, ',' | '，' | '、'))
+    })
+}
+
+/// Titre assez long pour être séparé de la signature qui le suit : trois caractères, ou deux
+/// idéogrammes (« 核弹 »).
+fn title_head(head: &str) -> bool {
+    let n = head.chars().count();
+    n >= 3 || (n == 2 && head.chars().all(crate::book::is_cjk))
 }
 
 fn short(block: &DocBlock) -> bool {
     !block.hint.list
         && block.node["type"] == "paragraph"
         && block.text.chars().count() <= MAX_TITLE_CHARS
-        && block.text.split_whitespace().count() <= MAX_TITLE_WORDS
+        // Un idéogramme compte pour un mot : un vers chinois n'est pas un titre.
+        && words(&block.text) <= MAX_TITLE_WORDS as u64
         // Une date seule, un numéro : jamais un titre (« II », « Un » le restent).
         && {
             let letters = block.text.chars().filter(|c| c.is_alphabetic()).count();
             let digits = block.text.chars().filter(|c| c.is_ascii_digit()).count();
             letters >= 1 && letters >= digits
         }
+}
+
+/// Élément de liste qui n'est qu'une signature, avec ou sans son titre (« 法国球迷丑文化
+/// 2026年6月2日，巴黎，黄明 ») : court, et au moins deux virgules après la date (lieu, auteur).
+fn signed_item(text: &str) -> bool {
+    text.chars().count() <= 120
+        && signature_at(text, 0)
+            .is_some_and(|at| text.chars().skip(at).filter(|c| matches!(c, ',' | '，')).count() >= 2)
+}
+
+/// Poème saisi en liste numérotée : l'élément qui porte la signature sort de la liste et
+/// redevient un paragraphe, lu ensuite comme les autres. Renvoie `true` si la liste est coupée.
+fn lift_signed_item(doc: &mut Docx, i: usize) -> bool {
+    let block = &doc.blocks[i];
+    let Some(items) = block.node["content"].as_array() else {
+        return false;
+    };
+    // Une ligne de texte par élément (`docx::read`).
+    let texts: Vec<&str> = block.text.split('\n').collect();
+    if texts.len() != items.len() {
+        return false;
+    }
+    let Some(k) = texts.iter().position(|t| signed_item(t.trim())) else {
+        return false;
+    };
+    let item = &items[k]["content"];
+    if item.as_array().is_none_or(|c| c.len() != 1) || item[0]["type"] != "paragraph" {
+        return false;
+    }
+    let list = |from: usize, to: usize| {
+        (from < to).then(|| {
+            let mut node = block.node.clone();
+            node["content"] = items[from..to].to_vec().into();
+            DocBlock {
+                node,
+                text: texts[from..to].join("\n").trim().to_owned(),
+                hint: block.hint.clone(),
+            }
+        })
+    };
+    let paragraph = DocBlock {
+        node: item[0].clone(),
+        text: texts[k].trim().to_owned(),
+        hint: Hint {
+            list: false,
+            ..block.hint.clone()
+        },
+    };
+    let parts: Vec<DocBlock> = [list(0, k), Some(paragraph), list(k + 1, items.len())]
+        .into_iter()
+        .flatten()
+        .collect();
+    doc.blocks.splice(i..=i, parts);
+    true
 }
 
 /// Prépare le manuscrit : un titre collé à sa signature est séparé en deux paragraphes. Renvoie
@@ -146,16 +229,25 @@ pub fn prepare(doc: &mut Docx) -> Vec<usize> {
     let mut i = 0;
     while i < doc.blocks.len() {
         let block = &doc.blocks[i];
+        if block.hint.list && matches!(block.node["type"].as_str(), Some("orderedList" | "bulletList")) {
+            if lift_signed_item(doc, i) {
+                // Le bloc `i` est maintenant le début de la liste, ou le paragraphe signé.
+                continue;
+            }
+            i += 1;
+            continue;
+        }
         if block.hint.list || block.node["type"] != "paragraph" {
             i += 1;
             continue;
         }
         if signature_at(&block.text, 0) == Some(0) && block.text.chars().count() <= 200 {
             signatures.push(i);
-        } else if let Some(at) = signature_at(&block.text, 3).filter(|_| block.text.chars().count() <= 260) {
-            // « Titre28-06-2024, Lieu, Auteur » : le titre, puis la signature.
+        } else if let Some(at) = signature_at(&block.text, 2).filter(|_| block.text.chars().count() <= 260) {
+            // « Titre28-06-2024, Lieu, Auteur » : le titre, puis la signature (« 留下买路钱
+            // 2026年4月13日，巴黎，黄明 » : séparés par un saut de ligne).
             let head: String = block.text.chars().take(at).collect();
-            if head.trim().chars().count() >= 3 && !head.trim_end().ends_with(['.', ':', ',']) {
+            if title_head(head.trim()) && !head.trim_end().ends_with(['.', ':', ',', '。', '：', '，', '；']) {
                 let (a, b) = split_paragraph(&block.node, at);
                 let tail: String = block.text.chars().skip(at).collect();
                 let hint = block.hint.clone();
@@ -463,8 +555,8 @@ pub fn write_book(store: &SqliteStore, doc: Docx, plan: &ManuscriptPlan) -> Resu
 mod tests {
     use super::*;
     use crate::book::BookRole;
+    use crate::docx::read;
     use crate::docx::tests::{docx, p};
-    use crate::docx::{read, Hint};
 
     fn block(text: &str, bold: bool, size: f32) -> DocBlock {
         DocBlock {
@@ -511,6 +603,123 @@ mod tests {
         assert_eq!(doc.blocks[6].text, "Face à une arnaque");
         assert_eq!(doc.blocks[7].text, "18-05-2023, Vitry-sur-Seine, Meng");
         assert_eq!(signatures, vec![2, 7, 10]);
+    }
+
+    #[test]
+    fn chinese_and_iso_dates_sign_too() {
+        assert_eq!(signature_at("2026年4月13日，巴黎，黄明", 0), Some(0));
+        assert_eq!(signature_at("2026 年 4 月，巴黎", 0), Some(0));
+        assert_eq!(signature_at("留下买路钱 2026年4月13日，巴黎", 2), Some(6));
+        assert_eq!(signature_at("2026-04-13, Paris", 0), Some(0));
+        // Une année seule, une date sans virgule : pas une signature.
+        assert_eq!(signature_at("1995年，我在安万特集团工作", 0), None);
+        assert_eq!(signature_at("本诗有感于2026年11月19日布鲁塞尔", 0), None);
+        assert!(signed_item("法国球迷丑文化 2026年6月2日，巴黎，黄明"));
+        assert!(!signed_item("Réunion du 12-02-2025, à Paris"));
+        assert!(title_head("核弹") && !title_head("Le"));
+    }
+
+    /// Poème du recueil : titre en gras, saut de ligne, signature.
+    fn poem(title: &str, signature: &str) -> DocBlock {
+        DocBlock {
+            node: json!({ "type": "paragraph", "content": [
+                { "type": "text", "text": title, "marks": [{ "type": "bold" }] },
+                { "type": "hardBreak" },
+                { "type": "text", "text": signature }
+            ]}),
+            text: format!("{title} {signature}"),
+            hint: Hint {
+                size: 12.0,
+                ..Default::default()
+            },
+        }
+    }
+
+    /// Recueil de poèmes chinois : un poème par signature, l'un saisi en liste numérotée.
+    #[test]
+    fn a_chinese_collection_has_one_chapter_per_poem() {
+        let line = "世有苏伊士，亦有巴拿马，万艘商船过，先付通行价。";
+        let item = |text: &str| json!({ "type": "listItem", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": text }] }] });
+        let mut doc = Docx {
+            title: None,
+            body_size: 12.0,
+            blocks: vec![
+                block("诗词2", true, 18.0),
+                block("年初给你发过的诗词稿只有449首。", false, 12.0),
+                poem("留下买路钱", "2026年4月13日，巴黎，黄明"),
+                block(line, false, 12.0),
+                block("风光不再医药业", true, 12.0),
+                block("2026年5月8日，巴黎，黄明", false, 12.0),
+                block(line, false, 12.0),
+                block(
+                    "注： 据本人了解，2026年10月17日，法国多个城市举行了示威活动。",
+                    false,
+                    12.0,
+                ),
+                DocBlock {
+                    node: json!({ "type": "orderedList", "content": [
+                        item("法国球迷丑文化 2026年6月2日，巴黎，黄明"),
+                        item("足球风靡全世界，一场决赛万人狂。")
+                    ]}),
+                    text: "法国球迷丑文化 2026年6月2日，巴黎，黄明\n足球风靡全世界，一场决赛万人狂。".into(),
+                    hint: Hint {
+                        list: true,
+                        ..Default::default()
+                    },
+                },
+                poem("核弹", "2026年5月1日，巴黎，黄明"),
+                block(line, false, 12.0),
+            ],
+        };
+        let signatures = prepare(&mut doc);
+        assert_eq!(signatures.len(), 4);
+        let outline = outline(&doc, &signatures, "诗词");
+        let chapters: Vec<&str> = outline
+            .headings
+            .iter()
+            .filter(|h| h.role == HeadingRole::Chapter)
+            .map(|h| h.text.as_str())
+            .collect();
+        assert_eq!(chapters, ["留下买路钱", "风光不再医药业", "法国球迷丑文化", "核弹"]);
+        // Chaque idéogramme compte : dix mots de signature, vingt de vers (pas un seul).
+        assert_eq!(
+            outline.headings.iter().find(|h| h.text == "核弹").unwrap().words,
+            10 + 20
+        );
+
+        let store = SqliteStore::open_in_memory().unwrap();
+        let plan = ManuscriptPlan {
+            title: "黄明巴黎杂诗".into(),
+            roles: outline.headings.iter().map(|h| (h.index, h.role)).collect(),
+            preface_title: "Début".into(),
+            parent_id: None,
+        };
+        let imported = store.transaction(|s| write_book(s, doc, &plan)).unwrap();
+        assert_eq!(imported.chapters, 4);
+        let book = store.book_outline(&imported.book_id).unwrap();
+        let titles: Vec<&str> = book.parts.iter().map(|p| p.title.as_str()).collect();
+        assert_eq!(
+            titles,
+            ["Début", "留下买路钱", "风光不再医药业", "法国球迷丑文化", "核弹"]
+        );
+        // Le titre quitte le paragraphe, la signature reste en tête du poème ; la note reste du
+        // texte, et la suite de la liste reste une liste.
+        let first = store.get_page(&book.parts[1].id).unwrap();
+        assert_eq!(
+            first.content["content"][0]["content"],
+            json!([{ "type": "text", "text": "2026年4月13日，巴黎，黄明" }])
+        );
+        let second = store.get_page(&book.parts[2].id).unwrap();
+        assert_eq!(
+            second.content["content"][2]["content"][0]["text"],
+            "注： 据本人了解，2026年10月17日，法国多个城市举行了示威活动。"
+        );
+        let listed = store.get_page(&book.parts[3].id).unwrap();
+        assert_eq!(
+            listed.content["content"][0]["content"][0]["text"],
+            "2026年6月2日，巴黎，黄明"
+        );
+        assert_eq!(listed.content["content"][1]["type"], "orderedList");
     }
 
     #[test]
