@@ -823,8 +823,12 @@ tr:hover .cell-placeholder,
 .card-props .cell-check {
   margin: 0;
 }
+/* « Nouvelle carte », au bas d'une colonne : la colonne a une hauteur bornée, et quand ses cartes
+   débordent, elle rétrécit ses éléments. `flex: none` garde au bouton sa hauteur (il tombait à
+   19 px) ; ce sont les cartes, qui défilent, qui cèdent la place. */
 .add-card {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 6px;
   height: 32px;
@@ -838,6 +842,12 @@ tr:hover .cell-placeholder,
 .add-card:hover {
   background: var(--bg-hover);
   color: var(--text);
+}
+/* Au doigt, la hauteur d'une zone de toucher, comme « Nouvelle ligne » du tableau. */
+@media (pointer: coarse) {
+  .add-card {
+    height: 44px;
+  }
 }
 .add-column {
   display: flex;
