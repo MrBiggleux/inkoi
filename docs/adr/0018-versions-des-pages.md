@@ -95,8 +95,9 @@ Réglage par appareil (Réglages › Données), dans l'esprit de Time Machine :
 - une par heure sur 7 jours, une par jour sur 30 jours, une par semaine ensuite ;
 - au-delà d'une durée choisie (3 mois, 1 an — par défaut —, toujours) : plus rien d'automatique ;
 - les versions nommées ne sont jamais purgées seules ;
-- un budget de place (par défaut 1 Go) : au-delà, les versions automatiques les plus anciennes partent d'abord,
-  et Réglages › Données le signale.
+- un budget de place (par défaut 1 Go) : au-delà, les versions « avant une conversion » partent d'abord, puis
+  les versions automatiques les plus anciennes, et Réglages › Données le signale (ordre décidé le 30 novembre
+  2026, plus bas).
 
 L'éclaircissement tourne au démarrage et en tâche de fond (comme le vidage de la corbeille), hors du fil de
 l'interface. Une page mise à la corbeille garde ses versions ; supprimée définitivement, elle les emporte.
@@ -168,6 +169,34 @@ Mesures ajoutées à `examples/perf` et à `docs/PERFORMANCE.md`.
    (historique local, V1.1 à V1.5) sort d'abord ; l'étape 2 suit en V1.6.
 3. **Phase** : phase 7, juste après les widgets des tableaux de bord (C6.2), déjà engagés ; la suite des tableaux
    de bord passe après V1.1 à V1.4.
+
+## Décision prise après le lot M1.5 de l'ADR 0020
+
+« Alléger les pages » (ADR 0020 § 4) garde une version « avant une conversion » de chaque page allégée, et cette
+version porte le contenu lourd de la page, images comprises. Mesuré à échelle réduite (budget de 20 Mo, 40 pages
+ordinaires avec 6 versions chacune, puis 8 pages lourdes allégées) : le budget, qui retirait les versions les
+plus anciennes d'abord, retirait les 240 versions des pages ordinaires avant de toucher aux 8 versions d'avant.
+Alléger des pages lourdes coûtait donc leur historique aux autres pages.
+
+Deux options ont été portées à l'auteur : sortir ces versions du budget, avec une durée propre, ou les y laisser
+en les faisant partir les premières. L'auteur a retenu le 30 novembre 2026 la seconde, « dans le budget » :
+
+- **Règle.** Au-delà du budget, les versions « avant une conversion » partent avant toute version d'une autre
+  origine, les plus anciennes en premier ; l'historique des autres pages n'est touché qu'ensuite, comme avant.
+  Une version nommée ne part jamais seule, quelle que soit son origine.
+- **Avertissement.** Avant de commencer, l'action compare le poids du contenu des pages à faire, ce que pèseront
+  au plus leurs versions d'avant, à ce qui reste du budget. Si la place manque, elle le dit et demande
+  confirmation, pour une page seule comme pour toutes.
+- **Compte rendu.** Après chaque page, les versions d'avant qui font dépasser le budget partent aussitôt, et le
+  compte rendu de l'action dit combien ont dû partir. Les autres versions restent à l'entretien.
+- **Coût accepté.** Au-delà du budget, les premières pages allégées n'ont plus de version d'avant : elles ne se
+  rattrapent plus par l'historique. Leurs images, devenues des pièces jointes, ne sont pas en cause.
+
+Même mesure avec cette règle : les 240 versions des pages ordinaires restent, 3 des 8 versions d'avant partent
+pendant l'action, et l'entretien suivant n'a rien à retirer (`docs/PERFORMANCE.md`).
+
+Reste hors de cette décision : rendre au disque la place libérée dans le fichier de la base, qui demande un
+compactage que l'application ne lance jamais seule. Ce serait un lot à part.
 
 ## Mise en œuvre
 

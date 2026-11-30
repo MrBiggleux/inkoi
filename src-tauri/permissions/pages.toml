@@ -40,7 +40,7 @@ permissions = [
   "allow-pages-save-doc",
   "allow-pages-merge-doc",
   "allow-pages-weight",
-  "allow-pages-lighten-candidates",
+  "allow-pages-lighten-plan",
   "allow-pages-lighten",
   "allow-rows-content-get",
   "allow-rows-content-set",

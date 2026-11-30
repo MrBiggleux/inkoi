@@ -264,7 +264,29 @@ metadataKept: Array<string>,
 /**
  * Poids du contenu converti, avant et après, en octets de JSON.
  */
-before: number, after: number, skipped: LightenSkip | null, };
+before: number, after: number, 
+/**
+ * Versions « avant une conversion » retirées juste après, pour tenir le budget des versions
+ * (ADR 0018 §3) : celles des pages allégées le plus anciennement, celle-ci comprise si la
+ * place manque.
+ */
+evicted: number, skipped: LightenSkip | null, };
+
+export type LightenPlan = { 
+/**
+ * Pages à faire.
+ */
+pages: Array<string>, 
+/**
+ * Poids de leur contenu, en octets : ce que pèseront au plus leurs versions « avant une
+ * conversion » (elles sont compressées, et une base partage ses lignes d'une version à
+ * l'autre).
+ */
+bytes: number, 
+/**
+ * Place encore libre dans le budget des versions, en octets.
+ */
+budgetLeft: number, };
 
 export type PageWeight = { 
 /**

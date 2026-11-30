@@ -36,6 +36,7 @@ export function HeavyPageNotice({ pageId }: { pageId: string }) {
   if (!weight?.heavy || !weight.lightenable) return null;
 
   const lighten = async () => {
+    if (running) return;
     try {
       const report = await lightenPages([pageId]);
       if (!report) return;
@@ -71,7 +72,15 @@ export function HeavyPageNotice({ pageId }: { pageId: string }) {
   return (
     <div className="editor-notice editor-notice-action" role="status">
       <p>{t('editor.heavy.message', { size: formatSize(weight.bytes) })}</p>
-      <button type="button" className="btn small" onClick={() => void lighten()} disabled={running}>
+      {/* Pas de `disabled` pendant le passage : un bouton désactivé ne peut plus reprendre le
+          focus, que la question « la place manque » doit pouvoir lui rendre. Il dit son état et
+          ignore les clics. */}
+      <button
+        type="button"
+        className="btn small"
+        aria-disabled={running || undefined}
+        onClick={() => void lighten()}
+      >
         {running ? t('editor.heavy.running') : t('editor.heavy.action')}
       </button>
     </div>

@@ -1208,6 +1208,28 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
   const embeddedCount = (content: unknown) =>
     (JSON.stringify(content ?? null).match(/"src":"data:/gi) ?? []).length;
   const onlyKept = (page: Page) => keptImages.get(page.id) === embeddedCount(page.content);
+  // Budget des versions (ADR 0018 §3), comme le cœur : place prise et place permise, en octets.
+  const versionsBytes = () => versions.reduce((sum, v) => sum + v.summary.bytes, 0);
+  const versionsBudget = () => {
+    const saved = settings.get('versions.retention') as Partial<VersionPolicy> | undefined;
+    return (saved?.budgetMb ?? 1024) * 1_000_000;
+  };
+  /**
+   * Au-delà du budget, les versions « avant une conversion » non nommées partent, les plus
+   * anciennes d'abord ; rend leur nombre. (L'entretien des autres versions n'est pas simulé.)
+   */
+  const evictBeforeConvert = () => {
+    let evicted = 0;
+    while (versionsBytes() > versionsBudget()) {
+      const oldest = versions.findIndex(
+        (v) => v.summary.origin === 'before-convert' && !v.summary.pinned,
+      );
+      if (oldest < 0) break;
+      versions.splice(oldest, 1);
+      evicted += 1;
+    }
+    return evicted;
+  };
 
   // Bases (#163) : le contenu riche de chaque ligne reste avec la page, comme dans le cœur ;
   // l'interface n'en reçoit qu'un aperçu et le lit à l'ouverture de la fiche.
@@ -1905,16 +1927,26 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       };
     },
 
-    async lightenCandidates() {
-      return [...pages.values()]
-        .filter(
-          (page) =>
-            (page.kind === 'document' || page.kind === 'database') &&
-            entryDate(page.id) === null &&
-            embeddedCount(page.content) > 0 &&
-            !onlyKept(page),
-        )
-        .map((page) => page.id);
+    async lightenPlan(ids) {
+      const targets =
+        ids ??
+        [...pages.values()]
+          .filter(
+            (page) =>
+              (page.kind === 'document' || page.kind === 'database') &&
+              entryDate(page.id) === null &&
+              embeddedCount(page.content) > 0 &&
+              !onlyKept(page),
+          )
+          .map((page) => page.id);
+      // Poids du contenu des pages à faire : ce que pèseront au plus leurs versions d'avant.
+      const bytes = targets.reduce((sum, id) => {
+        const page = pages.get(id);
+        const counted =
+          page && entryDate(id) === null && (page.kind === 'document' || page.kind === 'database');
+        return sum + (counted ? JSON.stringify(page.content ?? null).length : 0);
+      }, 0);
+      return { pages: targets, bytes, budgetLeft: Math.max(0, versionsBudget() - versionsBytes()) };
     },
 
     async lightenPage(id) {
@@ -1927,6 +1959,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
         metadataKept: [] as string[],
         before: 0,
         after: 0,
+        evicted: 0,
         skipped: null as 'journal' | 'readOnly' | null,
       };
       if (entryDate(id) !== null) return { ...done, skipped: 'journal' as const };
@@ -1957,6 +1990,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
         await this.createVersion(id, { origin: 'before-convert' });
         pages.set(id, { ...page, content, updatedAt: new Date().toISOString() });
         docUpdates.set(id, [...updates, result.update]);
+        done.evicted = evictBeforeConvert();
         return done;
       }
       // Document jamais ouvert : son contenu ; base : le contenu riche de chacune de ses lignes.
@@ -1979,6 +2013,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       // Version « avant une conversion », puis la page réécrite.
       await this.createVersion(id, { origin: 'before-convert' });
       pages.set(id, { ...page, updatedAt: new Date().toISOString() });
+      done.evicted = evictBeforeConvert();
       return done;
     },
 

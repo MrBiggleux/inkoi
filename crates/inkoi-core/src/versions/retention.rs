@@ -11,8 +11,11 @@
 //! - **Éclaircissement** (`thin_versions`), page par page, en tâche de fond : tout sur 24 h, une
 //!   par heure sur 7 jours, une par jour sur 30 jours, une par semaine ensuite, jusqu'à la durée
 //!   choisie ; les versions nommées ne partent jamais seules.
-//! - **Budget de place** (`trim_versions_to_budget`) : au-delà, les versions automatiques les
-//!   plus anciennes partent d'abord ; la date en est gardée pour Réglages › Données.
+//! - **Budget de place** (`trim_versions_to_budget`) : au-delà, les versions « avant une
+//!   conversion » (« Alléger les pages », ADR 0020) partent d'abord, les plus anciennes en
+//!   premier ; l'historique des autres pages n'est touché qu'ensuite, par ses versions non
+//!   nommées les plus anciennes (décision de l'auteur du 30 novembre 2026). La date en est gardée
+//!   pour Réglages › Données.
 //!
 //! Tout cela ne touche que l'écrivain de l'application, qui l'active
 //! ([`SqliteStore::set_auto_versions`]) : tests, outils et lecteurs n'en créent pas.
@@ -84,6 +87,8 @@ pub struct VersionsUsage {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct TrimReport {
     pub removed: usize,
+    /// Dont versions « avant une conversion », parties les premières.
+    pub before_convert: usize,
     pub over_budget: bool,
 }
 
@@ -269,34 +274,63 @@ impl SqliteStore {
         Ok(removed)
     }
 
-    /// Retire les versions non nommées les plus anciennes tant que le budget est dépassé, au plus
-    /// `max` à la fois (la tâche de fond rappelle tant qu'il en reste à retirer).
+    /// Retire des versions non nommées tant que le budget est dépassé, au plus `max` à la fois (la
+    /// tâche de fond rappelle tant qu'il en reste à retirer).
+    ///
+    /// Ordre (ADR 0018 §3, décision du 30 novembre 2026) : d'abord les versions « avant une
+    /// conversion », les plus anciennes en premier ; ensuite seulement les autres, les plus
+    /// anciennes en premier. Alléger des pages lourdes ne coûte donc leur historique aux autres
+    /// pages que si cet historique dépassait déjà le budget à lui seul.
     pub fn trim_versions_to_budget(&self, now: DateTime<Utc>, max: usize) -> Result<TrimReport> {
+        self.trim_versions(now, max, false)
+    }
+
+    /// Le même, borné aux versions « avant une conversion » : appelé par « Alléger les pages »
+    /// après chaque page, pour dire dans son compte rendu combien ont dû partir. Les autres
+    /// versions restent à l'entretien.
+    pub(crate) fn trim_before_convert_to_budget(&self, now: DateTime<Utc>) -> Result<usize> {
+        Ok(self.trim_versions(now, usize::MAX, true)?.before_convert)
+    }
+
+    fn trim_versions(&self, now: DateTime<Utc>, max: usize, before_convert_only: bool) -> Result<TrimReport> {
         let budget = u64::from(self.version_policy()?.budget_mb) * 1_000_000;
+        let before_convert = VersionOrigin::BeforeConvert.as_str();
         let mut report = TrimReport::default();
         while self.versions_size()? > budget {
             if report.removed >= max {
                 return Ok(report);
             }
-            let oldest: Option<String> = self
+            let next: Option<(String, String)> = self
                 .conn
                 .query_row(
-                    "SELECT id FROM page_versions WHERE pinned = 0 ORDER BY created_at LIMIT 1",
-                    [],
-                    |r| r.get(0),
+                    "SELECT id, origin FROM page_versions
+                     WHERE pinned = 0 AND (?2 = 0 OR origin = ?1)
+                     ORDER BY origin <> ?1, created_at LIMIT 1",
+                    params![before_convert, before_convert_only],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
                 )
                 .optional()?;
-            let Some(oldest) = oldest else {
-                report.over_budget = true;
+            let Some((id, origin)) = next else {
+                // Plus rien à retirer ici ; l'entretien dira si le budget reste dépassé.
+                report.over_budget = !before_convert_only;
                 break;
             };
-            self.delete_version(&oldest)?;
+            self.delete_version(&id)?;
             report.removed += 1;
+            if origin == before_convert {
+                report.before_convert += 1;
+            }
         }
         if report.removed > 0 || report.over_budget {
             self.set_setting(BUDGET_REACHED_KEY, &json!(now.to_rfc3339()))?;
         }
         Ok(report)
+    }
+
+    /// Place encore libre dans le budget des versions, en octets.
+    pub(crate) fn versions_budget_left(&self) -> Result<u64> {
+        let budget = u64::from(self.version_policy()?.budget_mb) * 1_000_000;
+        Ok(budget.saturating_sub(self.versions_size()?))
     }
 
     /// Place prise, nombre de versions et réglage, pour Réglages › Données.
@@ -517,6 +551,7 @@ mod tests {
             report,
             TrimReport {
                 removed: 2,
+                before_convert: 0,
                 over_budget: false
             }
         );
@@ -526,5 +561,81 @@ mod tests {
         assert_eq!(usage.versions, 1);
         assert_eq!(usage.policy.budget_mb, 1);
         assert!(usage.budget_reached_at.is_some());
+    }
+
+    /// Budget dépassé après un allègement (ADR 0018 §3, décision du 30 novembre 2026) : les
+    /// versions « avant une conversion » partent d'abord, les plus anciennes en premier, même
+    /// plus récentes que le reste ; l'historique des autres pages reste entier. Il n'est touché
+    /// qu'ensuite, par ses versions les plus anciennes. Une version nommée ne part jamais.
+    #[test]
+    fn the_budget_removes_versions_kept_before_a_conversion_before_any_other() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        store
+            .set_setting(POLICY_KEY, &json!({ "horizonDays": 365, "budgetMb": 1 }))
+            .unwrap();
+        let now = Utc::now();
+        // Texte peu compressible. Une version pèse entre 0,37 et 0,46 Mo selon la bibliothèque de
+        // compression de la compilation : deux tiennent dans 1 Mo, trois non, dans tous les cas.
+        let noise = |seed: u64, len: usize| -> String {
+            let mut x = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
+            (0..len)
+                .map(|_| {
+                    x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                    char::from(b'!' + ((x >> 33) % 90) as u8)
+                })
+                .collect()
+        };
+        let version = |seed: u64, len: usize, origin: VersionOrigin, hours_ago: i64| {
+            let id = page(&store);
+            write(&store, &id, &noise(seed, len));
+            let version = store.create_version(&id, origin, None).unwrap();
+            store
+                .backdate_version(&version.id, now - Duration::hours(hours_ago))
+                .unwrap();
+            version.id
+        };
+        let heavy = 440_000;
+        // Une page ordinaire, dont la version est la plus ancienne de toutes.
+        let ordinary = version(1, heavy, VersionOrigin::Auto, 90);
+        // Deux pages allégées ensuite, et une version d'avant nommée (légère : elle ne pèse rien
+        // dans le compte).
+        let older = version(10, heavy, VersionOrigin::BeforeConvert, 9);
+        let newer = version(11, heavy, VersionOrigin::BeforeConvert, 8);
+        let named = version(20, 100, VersionOrigin::BeforeConvert, 10);
+        store.label_version(&named, Some("À garder")).unwrap();
+        let left = |ids: &[&String]| -> Vec<bool> { ids.iter().map(|id| store.get_version(id).is_ok()).collect() };
+        let single = store.versions_size().unwrap() / 3;
+        assert!((340_000..500_000).contains(&single), "{single} octets par version");
+
+        // Passage borné aux versions d'avant (celui de l'action) : la plus ancienne des deux part,
+        // bien que la version de la page ordinaire soit plus ancienne encore.
+        assert_eq!(store.trim_before_convert_to_budget(now).unwrap(), 1);
+        assert_eq!(left(&[&ordinary, &older, &newer, &named]), [true, false, true, true]);
+        assert!(store.versions_usage().unwrap().budget_reached_at.is_some());
+        // L'entretien n'a plus rien à retirer : le budget tient.
+        assert_eq!(store.trim_versions_to_budget(now, 100).unwrap(), TrimReport::default());
+
+        // Deux autres pages ordinaires : le budget est de nouveau dépassé. La version d'avant qui
+        // restait part la première, bien qu'elle soit la plus récente de toutes ; ensuite
+        // seulement l'historique des autres pages, la plus ancienne d'abord.
+        let second = version(2, heavy, VersionOrigin::Auto, 70);
+        let third = version(3, heavy, VersionOrigin::Auto, 60);
+        let report = store.trim_versions_to_budget(now, 100).unwrap();
+        assert_eq!(
+            report,
+            TrimReport {
+                removed: 2,
+                before_convert: 1,
+                over_budget: false
+            }
+        );
+        assert_eq!(
+            left(&[&ordinary, &newer, &second, &third, &named]),
+            [false, false, true, true, true]
+        );
+        // Borné aux versions d'avant, un passage ne touche jamais aux autres.
+        let fourth = version(4, heavy, VersionOrigin::Auto, 50);
+        assert_eq!(store.trim_before_convert_to_budget(now).unwrap(), 0);
+        assert_eq!(left(&[&second, &third, &fourth, &named]), [true; 4]);
     }
 }

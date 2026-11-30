@@ -13,17 +13,23 @@ vi.mock('@/lib/backend', async (original) => {
   const actual = await original<typeof import('@/lib/backend')>();
   return {
     ...actual,
-    backend: { ...actual.backend, lightenCandidates: vi.fn(), lightenPage: vi.fn() },
+    backend: { ...actual.backend, lightenPlan: vi.fn(), lightenPage: vi.fn() },
   };
 });
 
+import { answer, useConfirmations } from '@/bestiaire/confirm';
 import { holdSave, trackEditor } from '@/features/editor/editorFreeze';
 import { backend } from '@/lib/backend';
 import type { LightenedPage } from '@/lib/types';
 import { useWorkspace } from '@/store/workspace';
 import { lightenPages, stopLighten, useLighten } from './lighten';
 
-const candidates = vi.mocked(backend.lightenCandidates);
+const plan = vi.mocked(backend.lightenPlan);
+/** Pages à faire quand l'action cherche elle-même (`null`) ; la place ne manque pas. */
+const candidates = {
+  mockResolvedValueOnce: (pages: string[]) =>
+    plan.mockResolvedValueOnce({ pages, bytes: 0, budgetLeft: 1_000_000_000 }),
+};
 const convert = vi.mocked(backend.lightenPage);
 
 const page = (id: string, patch: Partial<LightenedPage> = {}): LightenedPage => ({
@@ -35,6 +41,7 @@ const page = (id: string, patch: Partial<LightenedPage> = {}): LightenedPage => 
   metadataKept: [],
   before: 3_000_000,
   after: 1_000,
+  evicted: 0,
   skipped: null,
   ...patch,
 });
@@ -51,11 +58,17 @@ let refresh: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
   flush.mockReset();
-  candidates.mockReset();
+  plan.mockReset();
+  plan.mockImplementation(async (ids) => ({
+    pages: ids ?? [],
+    bytes: 0,
+    budgetLeft: 1_000_000_000,
+  }));
   convert.mockReset();
   convert.mockImplementation(async (id) => page(id));
   refresh = vi.spyOn(useWorkspace.getState(), 'refresh').mockResolvedValue();
   useLighten.setState({ run: null, report: null });
+  useConfirmations.setState({ pending: null, shown: null });
 });
 afterEach(() => {
   refresh.mockRestore();
@@ -239,6 +252,54 @@ describe('alléger les pages', () => {
     const report = await lightenPages(['base']);
     expect(convert).toHaveBeenCalledTimes(2);
     expect(report?.busy).toEqual(['Page base']);
+  });
+
+  it('place suffisante dans le budget des versions : aucune question', async () => {
+    plan.mockResolvedValueOnce({ pages: ['a'], bytes: 4_000_000, budgetLeft: 4_000_000 });
+    const report = await lightenPages(null);
+    expect(useConfirmations.getState().pending).toBeNull();
+    expect(report).toMatchObject({ pages: 1, evicted: 0 });
+  });
+
+  it('place qui manque : l’action le dit avant de commencer, et ne fait rien sans accord', async () => {
+    plan.mockResolvedValueOnce({ pages: ['a', 'b'], bytes: 60_000_000, budgetLeft: 4_500_000 });
+    const running = lightenPages(null);
+    await vi.waitFor(() => expect(useConfirmations.getState().pending).not.toBeNull());
+    const asked = useConfirmations.getState().pending;
+    expect(asked?.title).toBe('La place manque pour les versions');
+    // Les deux tailles, dans les unités de la carte « Historique des versions ».
+    expect(asked?.message).toMatch(/jusqu’à 60\sMo/);
+    expect(asked?.message).toMatch(/il reste 4,5\sMo/);
+    expect(asked?.confirmLabel).toBe('Alléger quand même');
+    expect(convert).not.toHaveBeenCalled();
+    answer(false);
+    expect(await running).toBeNull();
+    expect(convert).not.toHaveBeenCalled();
+    expect(flush).not.toHaveBeenCalled();
+    // Ni passage en cours, ni compte rendu d'un passage qui n'a pas eu lieu.
+    expect(useLighten.getState()).toEqual({ run: null, report: null });
+  });
+
+  it('place qui manque, accord donné : le compte rendu dit combien de versions d’avant sont parties', async () => {
+    plan.mockResolvedValueOnce({ pages: ['a', 'b', 'c'], bytes: 60_000_000, budgetLeft: 0 });
+    convert
+      .mockResolvedValueOnce(page('a'))
+      .mockResolvedValueOnce(page('b', { evicted: 1 }))
+      .mockResolvedValueOnce(page('c', { evicted: 2 }));
+    const running = lightenPages(null);
+    await vi.waitFor(() => expect(useConfirmations.getState().pending).not.toBeNull());
+    answer(true);
+    expect(await running).toMatchObject({ pages: 3, evicted: 3 });
+    expect(useLighten.getState().report).toMatchObject({ evicted: 3 });
+  });
+
+  it('une page seule (avis de page lourde) : même question si la place manque', async () => {
+    plan.mockResolvedValueOnce({ pages: ['a'], bytes: 22_000_000, budgetLeft: 1_000_000 });
+    const running = lightenPages(['a']);
+    await vi.waitFor(() => expect(useConfirmations.getState().pending).not.toBeNull());
+    expect(plan).toHaveBeenCalledWith(['a']);
+    answer(true);
+    expect(await running).toMatchObject({ pages: 1 });
   });
 
   it('un seul passage à la fois', async () => {

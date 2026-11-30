@@ -43,6 +43,7 @@ import type {
   InkStroke,
   JournalStatus,
   LightenedPage,
+  LightenPlan,
   NewPage,
   OutboxChoice,
   OutboxItem,
@@ -260,14 +261,17 @@ export interface Backend {
    */
   pageWeight(id: string): Promise<PageWeight>;
   /**
-   * Pages qui portent encore des images dans leur contenu, hors entrées du journal. Un parcours
-   * de la base : à n'appeler que par l'action « Alléger les pages ».
+   * Ce que « Alléger les pages » a devant elle : les pages données, ou (`null`) toutes celles qui
+   * portent encore des images dans leur contenu, hors entrées du journal ; le poids de leur
+   * contenu, ce que pèseront au plus leurs versions d'avant ; et la place qui reste dans le budget
+   * des versions. Sans `ids`, un parcours de la base : à n'appeler que par l'action.
    */
-  lightenCandidates(): Promise<string[]>;
+  lightenPlan(ids?: string[] | null): Promise<LightenPlan>;
   /**
    * Allège une page (ADR 0020 §4) : ses images `data:` deviennent des pièces jointes, en une
    * transaction, après une version « avant une conversion ». Un échec laisse la page comme elle
-   * était. À appeler par `lightenPages` (`features/lighten`), qui gèle l'éditeur de la page.
+   * était. `evicted` : versions d'avant retirées aussitôt pour tenir le budget des versions
+   * (ADR 0018 §3). À appeler par `lightenPages` (`features/lighten`), qui gèle l'éditeur de la page.
    */
   lightenPage(id: string): Promise<LightenedPage>;
   /**

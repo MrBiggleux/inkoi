@@ -209,6 +209,18 @@ export const settings: Messages['settings'] = {
         other:
           '{count} stranica je menjano tokom pretvaranja i zadržava deo slika. Pokrenite radnju ponovo:',
       },
+      room: {
+        title: 'Nema mesta za sve verzije',
+        message:
+          'Verzije sačuvane pre olakšavanja zauzeće do {needed}, a od najvećeg prostora za verzije ostalo je {left}. Najstarije od tih verzija biće uklanjane usput da bi se napravilo mesta za sledeće; one koje ne stanu neće biti sačuvane. Verzije drugih stranica se ne diraju.',
+        confirm: 'Ipak olakšaj',
+      },
+      evicted: {
+        one: '{count} ranija verzija je morala da bude uklonjena: najveći prostor za verzije je dostignut.',
+        few: '{count} ranije verzije su morale da budu uklonjene: najveći prostor za verzije je dostignut.',
+        other:
+          '{count} ranijih verzija je moralo da bude uklonjeno: najveći prostor za verzije je dostignut.',
+      },
       item: '{title}: {name}',
       unnamedImage: 'slika bez opisa',
     },
@@ -225,7 +237,8 @@ export const settings: Messages['settings'] = {
         few: '{size} od {budget}, {count} verzije',
         other: '{size} od {budget}, {count} verzija',
       },
-      reached: 'Najviše prostora je dostignuto {date}: najstarije automatske verzije su uklonjene.',
+      reached:
+        'Najviše prostora je dostignuto {date}: verzije su uklonjene, prvo one sačuvane pre olakšavanja stranica, zatim najstarije automatske.',
     },
     importsMoved:
       'Uvoz iz Notiona, Crafta, Obsidiana, OneNotea, Worda, Markdowna i glasovnih beleški nalazi se u odeljku',

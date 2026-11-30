@@ -37,6 +37,7 @@ export type VersionsUsage = Core.VersionsUsage;
 /** « Alléger les pages » (ADR 0020 §4 et §5) : poids d'une page et compte rendu d'une page allégée. */
 export type PageWeight = Core.PageWeight;
 export type LightenedPage = Core.LightenedPage;
+export type LightenPlan = Core.LightenPlan;
 
 /** Projets Livre (L1.2, ADR 0016) : mise en page, rôles des parties et plan. */
 export type BookContent = Core.BookContent;

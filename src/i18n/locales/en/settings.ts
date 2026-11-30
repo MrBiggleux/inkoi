@@ -199,6 +199,16 @@ export const settings: Messages['settings'] = {
         other:
           '{count} pages were edited while being converted and still hold some of their images. Run the action again:',
       },
+      room: {
+        title: 'Not enough room for versions',
+        message:
+          'The versions kept before lightening will weigh up to {needed}, and {left} is left of the maximum space for versions. The oldest of these versions will be removed along the way to make room for the next ones; those that do not fit will not be kept. Versions of other pages are not touched.',
+        confirm: 'Lighten anyway',
+      },
+      evicted: {
+        one: '{count} earlier version had to go: the maximum space for versions is reached.',
+        other: '{count} earlier versions had to go: the maximum space for versions is reached.',
+      },
       item: '{title}: {name}',
       unnamedImage: 'image without a description',
     },
@@ -215,7 +225,7 @@ export const settings: Messages['settings'] = {
         other: '{size} of {budget}, {count} versions',
       },
       reached:
-        'The maximum space was reached on {date}: the oldest automatic versions were removed.',
+        'The maximum space was reached on {date}: versions were removed, those kept before lightening pages first, then the oldest automatic ones.',
     },
     importsMoved:
       'Imports from Notion, Craft, Obsidian, OneNote, Word, Markdown and voice notes are gathered in',

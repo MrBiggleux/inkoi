@@ -191,9 +191,11 @@ passages :
   `VACUUM`, que l'application ne lance jamais seule.
 - **Budget des versions**, à échelle réduite (budget de 20 Mo au lieu de 1 Go) : 40 pages ordinaires avec 6
   versions chacune (240 versions, 1,2 Mo), puis 8 pages lourdes allégées (8 versions « avant une conversion »,
-  28 Mo). Au passage d'entretien suivant, le budget retire les versions les plus anciennes d'abord : les 240
-  versions des pages ordinaires, puis 3 des 8 versions d'avant. Restent 5 versions d'avant (17,5 Mo). Le fichier
-  de la base reste à 44,0 Mo ; un `VACUUM` le ramène à 18,3 Mo.
+  28 Mo). Avant la décision du 30 novembre 2026 (ADR 0018), le budget retirait les versions les plus anciennes
+  d'abord : les 240 versions des pages ordinaires, puis 3 des 8 versions d'avant. Avec la règle retenue (les
+  versions d'avant partent les premières) : les 240 versions des pages ordinaires restent, 3 des 8 versions
+  d'avant partent pendant l'action (245 versions, 18,8 Mo), et l'entretien suivant n'a rien à retirer. Dans les
+  deux cas le fichier de la base reste à 44 Mo ; un `VACUUM` le ramène à 18 à 20 Mo.
 - Non mesuré : le passage de synchronisation qui publie la page allégée, et l'ouverture de la page dans l'éditeur
   (rendu compris) avant et après.
 

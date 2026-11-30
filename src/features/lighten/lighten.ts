@@ -1,6 +1,7 @@
 import { create } from 'zustand';
+import { askConfirm } from '@/bestiaire/confirm';
 import { freezePage } from '@/features/editor/editorFreeze';
-import { describeError } from '@/i18n';
+import { currentLocale, describeError, t } from '@/i18n';
 import { backend } from '@/lib/backend';
 import { flushPendingSaves } from '@/lib/hooks';
 import type { LightenedPage } from '@/lib/types';
@@ -29,6 +30,8 @@ export interface LightenReport {
   failed: { title: string; message: string }[];
   /** Pages modifiées pendant leur conversion, et dont une fiche a gardé ses images : à relancer. */
   busy: string[];
+  /** Versions d'avant retirées pendant le passage, pour tenir le budget des versions. */
+  evicted: number;
   /** Pages qui restaient à faire quand le passage a été interrompu. */
   remaining: number;
 }
@@ -105,14 +108,49 @@ async function lightenOne(id: string, again = true): Promise<LightenedPage & { r
   if (!again) return { ...done, redo: true };
   const second = await lightenOne(id, false);
   // Mêmes images, converties deux fois : le compte du premier passage, les restes du second.
-  return { ...done, kept: second.kept, metadataKept: second.metadataKept, redo: second.redo };
+  return {
+    ...done,
+    kept: second.kept,
+    metadataKept: second.metadataKept,
+    evicted: done.evicted + second.evicted,
+    redo: second.redo,
+  };
+}
+
+/** Taille dans les unités de la carte « Historique des versions » (Mo et Go décimaux). */
+function versionSize(bytes: number): string {
+  const giga = bytes >= 1e9;
+  return new Intl.NumberFormat(currentLocale(), {
+    style: 'unit',
+    unit: giga ? 'gigabyte' : 'megabyte',
+    maximumFractionDigits: 1,
+  }).format(bytes / (giga ? 1e9 : 1e6));
+}
+
+/**
+ * Budget des versions (ADR 0018 §3, décision du 30 novembre 2026) : chaque page allégée garde une
+ * version d'avant, qui porte son contenu lourd et compte dans ce budget. Si la place manque pour
+ * toutes, les plus anciennes de ces versions partiront à mesure : l'action le dit avant de
+ * commencer et demande confirmation. L'historique des autres pages n'est pas touché.
+ */
+function roomConfirmed(bytes: number, budgetLeft: number): Promise<boolean> {
+  if (bytes <= budgetLeft) return Promise.resolve(true);
+  return askConfirm({
+    title: t('settings.data.lighten.room.title'),
+    message: t('settings.data.lighten.room.message', {
+      needed: versionSize(bytes),
+      left: versionSize(budgetLeft),
+    }),
+    confirmLabel: t('settings.data.lighten.room.confirm'),
+  });
 }
 
 /**
  * « Alléger les pages » (ADR 0020 §4) : les pages données, ou toutes celles qui portent encore
  * des images dans leur contenu (`null`). Une page à la fois ; `stopLighten` arrête entre deux
  * pages, et relancer reprend où le passage s'est arrêté (une page allégée n'a plus rien à sortir).
- * Rend le compte rendu, `null` si un passage est déjà en cours.
+ * Si la place manque dans le budget des versions, l'action le dit d'abord et attend une réponse.
+ * Rend le compte rendu ; `null` si un passage est déjà en cours, ou si la réponse est non.
  */
 export async function lightenPages(ids: string[] | null): Promise<LightenReport | null> {
   if (useLighten.getState().run) return null;
@@ -127,11 +165,18 @@ export async function lightenPages(ids: string[] | null): Promise<LightenReport 
     readOnly: 0,
     failed: [],
     busy: [],
+    evicted: 0,
     remaining: 0,
   };
   useLighten.setState({ run: { done: 0, total: ids?.length ?? 0, title: null }, report: null });
+  let declined = false;
   try {
-    const targets = ids ?? (await backend.lightenCandidates());
+    const plan = await backend.lightenPlan(ids);
+    const targets = ids ?? plan.pages;
+    if (targets.length && !(await roomConfirmed(plan.bytes, plan.budgetLeft))) {
+      declined = true;
+      return null;
+    }
     for (const [index, id] of targets.entries()) {
       if (stopped) {
         report.remaining = targets.length - index;
@@ -152,6 +197,7 @@ export async function lightenPages(ids: string[] | null): Promise<LightenReport 
         report.metadataKept.push(...done.metadataKept.map(named));
         if (done.skipped === 'readOnly') report.readOnly += 1;
         if (done.redo) report.busy.push(done.title);
+        report.evicted += done.evicted;
       } catch (error) {
         // La page est restée comme elle était (transaction) : les suivantes se font quand même.
         report.failed.push({ title, message: describeError(error) });
@@ -160,6 +206,6 @@ export async function lightenPages(ids: string[] | null): Promise<LightenReport 
     return report;
   } finally {
     // Toutes les pages (`null`) : le compte rendu reste affiché dans les Réglages.
-    useLighten.setState({ run: null, report: ids === null ? report : null });
+    useLighten.setState({ run: null, report: ids === null && !declined ? report : null });
   }
 }

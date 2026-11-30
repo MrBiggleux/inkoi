@@ -8,10 +8,20 @@ vi.mock('@/lib/backend', async (original) => {
   const actual = await original<typeof import('@/lib/backend')>();
   return {
     ...actual,
-    backend: { ...actual.backend, pageWeight: vi.fn(), lightenPage: vi.fn() },
+    backend: {
+      ...actual.backend,
+      pageWeight: vi.fn(),
+      lightenPage: vi.fn(),
+      lightenPlan: vi.fn(async (ids?: string[] | null) => ({
+        pages: ids ?? [],
+        bytes: 0,
+        budgetLeft: 1_000_000_000,
+      })),
+    },
   };
 });
 
+import { answer, useConfirmations } from '@/bestiaire/confirm';
 import { backend } from '@/lib/backend';
 import { useToasts } from '@/store/toasts';
 import { useWorkspace } from '@/store/workspace';
@@ -39,6 +49,7 @@ beforeEach(() => {
   convert.mockReset();
   useToasts.setState({ toasts: [] });
   useLighten.setState({ run: null, report: null });
+  useConfirmations.setState({ pending: null, shown: null });
   vi.spyOn(useWorkspace.getState(), 'refresh').mockResolvedValue();
 });
 afterEach(() => {
@@ -59,6 +70,7 @@ describe('avis de page lourde', () => {
       metadataKept: [],
       before: 23_383_000,
       after: 9_400,
+      evicted: 0,
       skipped: null,
     });
     await show();
@@ -98,6 +110,7 @@ describe('avis de page lourde', () => {
       metadataKept: [],
       before: 3e6,
       after: 3e6,
+      evicted: 0,
       skipped: null,
     });
     await show();
@@ -105,5 +118,31 @@ describe('avis de page lourde', () => {
     expect(host.textContent).toBe('');
     expect(useToasts.getState().toasts[0]).toMatchObject({ kind: 'info' });
     expect(useToasts.getState().toasts[0].message).toContain('Restes : Cassée');
+  });
+
+  it('place qui manque : la question est posée, et un refus rend le focus au bouton sans rien faire', async () => {
+    weight.mockResolvedValue({ bytes: 23_383_244, heavy: true, lightenable: true });
+    vi.mocked(backend.lightenPlan).mockResolvedValueOnce({
+      pages: ['p'],
+      bytes: 23_383_244,
+      budgetLeft: 1_000_000,
+    });
+    await show();
+    const button = host.querySelector('button');
+    button?.focus();
+    await act(async () => button?.click());
+    const asked = useConfirmations.getState().pending;
+    expect(asked?.confirmLabel).toBe('Alléger quand même');
+    // Pendant la question, le bouton dit son état mais reste focusable, et ignore un second clic.
+    expect(button?.disabled).toBe(false);
+    expect(button?.getAttribute('aria-disabled')).toBe('true');
+    await act(async () => button?.click());
+    expect(useConfirmations.getState().pending).toBe(asked);
+    await act(async () => answer(false));
+    expect(convert).not.toHaveBeenCalled();
+    expect(useToasts.getState().toasts).toEqual([]);
+    expect(host.textContent).toContain('Alléger cette page');
+    expect(button?.getAttribute('aria-disabled')).toBeNull();
+    expect(document.activeElement).toBe(button);
   });
 });

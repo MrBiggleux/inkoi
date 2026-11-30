@@ -392,8 +392,9 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
       mise à jour reçue retire une image tenue dans le contenu, même d'une longue page qui ne rétrécit presque
       pas. Les images sont comptées sur le texte enregistré (`"src":"data:`), sans décoder la page, et seulement
       si elle en porte une.
-    - **Commandes** : `pages_lighten_candidates` (les pages à faire, hors journal : un parcours de la base, lancé
-      par l'action seulement, sans égard à la casse de `data:`), `pages_lighten` (une page), `pages_weight` (poids
+    - **Commandes** : `pages_lighten_plan` (les pages à faire, hors journal : un parcours de la base, lancé par
+      l'action seulement, sans égard à la casse de `data:` ; avec le poids de leur contenu et la place qui reste
+      dans le budget des versions), `pages_lighten` (une page), `pages_weight` (poids
       du contenu, lu sans le décoder) et `pages_merge_doc` (ci-dessous ; refusée pour une page sans état Yjs,
       dont le contenu serait remplacé par le seul ajout).
     - **Interface** (`lighten.ts`) : elle enchaîne les pages, ce qui donne la progression, l'arrêt entre deux
@@ -428,8 +429,14 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
     - **Place sur le disque** : chaque version « avant une conversion » porte le contenu lourd, et la base ne
       rend jamais seule sa place au disque (aucun `VACUUM` hors de `purge_deleted_data`). Après l'action, le
       fichier de la base ne maigrit donc pas, et les pièces jointes s'y ajoutent. La carte des Réglages le dit.
-      Ces versions comptent dans le budget des versions (ADR 0018) comme les autres : voir la mesure dans
-      [PERFORMANCE.md](PERFORMANCE.md).
+    - **Budget des versions** (ADR 0018 §3, décision de l'auteur du 30 novembre 2026) : ces versions comptent
+      dans le budget, et partent **les premières** quand il est dépassé, les plus anciennes d'abord, avant toute
+      version d'une autre origine (`trim_versions_to_budget`). Avant de commencer, l'action lit son plan
+      (`lighten_plan` : pages à faire, poids de leur contenu, place qui reste) ; si le poids dépasse la place,
+      elle le dit et demande confirmation (`askConfirm`), pour une page seule comme pour toutes. Après chaque
+      page, les versions d'avant qui font dépasser le budget partent aussitôt (`trim_before_convert_to_budget`,
+      qui ne touche à aucune autre version), et le compte rendu dit combien. Le poids du plan est un majorant :
+      une version est compressée, et une base partage ses lignes d'une version à l'autre.
     - Limite : un processus arrêté entre l'écriture d'un fichier et celle de sa page laisse ce fichier sans
       page, que la reprise réemploie (même identifiant).
   - **Appareil resté sur une version d'avant** (test `imageAttachment.test.ts`) : son schéma ne connaît pas

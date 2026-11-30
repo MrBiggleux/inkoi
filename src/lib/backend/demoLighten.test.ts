@@ -59,7 +59,7 @@ describe('moteur de démonstration', () => {
   it('pèse une page, l’allège après une version d’avant, et n’a plus rien à faire ensuite', async () => {
     const id = await create('document', 'Voyage', heavyDemoDocument());
     expect(await backend.pageWeight(id)).toMatchObject({ heavy: true, lightenable: true });
-    expect(await backend.lightenCandidates()).toContain(id);
+    expect((await backend.lightenPlan()).pages).toContain(id);
 
     const done = await backend.lightenPage(id);
     expect(done).toMatchObject({ id, title: 'Voyage', images: 2, files: 2, skipped: null });
@@ -70,7 +70,7 @@ describe('moteur de démonstration', () => {
     expect(text).toContain('"attachment"');
     expect(text).toContain('Le port, au lever du jour');
     expect(await backend.pageWeight(id)).toMatchObject({ heavy: false, lightenable: false });
-    expect(await backend.lightenCandidates()).not.toContain(id);
+    expect((await backend.lightenPlan()).pages).not.toContain(id);
     // Version « avant une conversion », avec les images dans son contenu.
     const [version] = await backend.listVersions(id);
     expect(version.origin).toBe('before-convert');
@@ -91,7 +91,7 @@ describe('moteur de démonstration', () => {
       views: [{ id: 'v', name: 'Tout', type: 'table' }],
       activeViewId: 'v',
     });
-    expect(await backend.lightenCandidates()).toContain(id);
+    expect((await backend.lightenPlan()).pages).toContain(id);
     expect(await backend.lightenPage(id)).toMatchObject({ images: 1 });
     const row = JSON.stringify(await backend.getRowContent(id, 'r1'));
     expect(row).toContain('"attachment"');
@@ -145,13 +145,13 @@ describe('moteur de démonstration', () => {
   it('une page qui ne garde que des images illisibles n’est plus proposée', async () => {
     const broken = image('data:image/png;base64,@@@', 'Cassée');
     const id = await create('document', 'Restes', doc(text('Texte'), broken));
-    expect(await backend.lightenCandidates()).toContain(id);
+    expect((await backend.lightenPlan()).pages).toContain(id);
     expect(await backend.lightenPage(id)).toMatchObject({ images: 0, kept: ['Cassée'] });
-    expect(await backend.lightenCandidates()).not.toContain(id);
+    expect((await backend.lightenPlan()).pages).not.toContain(id);
     expect(await backend.pageWeight(id)).toMatchObject({ lightenable: false });
     // Une image de plus dans son contenu : elle a de nouveau quelque chose à donner.
     await backend.updatePage(id, { content: doc(text('Texte'), broken, image(SVG, 'Dessin')) });
-    expect(await backend.lightenCandidates()).toContain(id);
+    expect((await backend.lightenPlan()).pages).toContain(id);
   });
 
   it('refuse de fusionner une mise à jour dans une page sans état Yjs', async () => {
@@ -163,12 +163,37 @@ describe('moteur de démonstration', () => {
     expect((await backend.getPage(id)).content).toEqual(content);
   });
 
+  it('dit avant de commencer si la place manque dans le budget des versions, et ce qui est parti', async () => {
+    const id = await create('document', 'Trop lourde', heavyDemoDocument());
+    const roomy = await backend.lightenPlan([id]);
+    expect(roomy.pages).toEqual([id]);
+    expect(roomy.bytes).toBeGreaterThan(HEAVY_PAGE_BYTES);
+    expect(roomy.bytes).toBeLessThan(roomy.budgetLeft);
+
+    // Budget de 1 Mo : la version d'avant de cette page n'y tient pas.
+    await backend.setSetting('versions.retention', { horizonDays: 365, budgetMb: 1 });
+    try {
+      const tight = await backend.lightenPlan([id]);
+      expect(tight.bytes).toBeGreaterThan(tight.budgetLeft);
+      const done = await backend.lightenPage(id);
+      // La page est allégée, et sa version d'avant, qui ne tient pas, est partie aussitôt, avec
+      // celles, plus anciennes, des pages allégées par les tests d'avant.
+      expect(done.images).toBe(2);
+      expect(done.evicted).toBeGreaterThanOrEqual(1);
+      expect(JSON.stringify((await backend.getPage(id)).content)).not.toContain('data:');
+      const origins = (await backend.listVersions(id)).map((version) => version.origin);
+      expect(origins).not.toContain('before-convert');
+    } finally {
+      await backend.setSetting('versions.retention', { horizonDays: 365, budgetMb: 1024 });
+    }
+  });
+
   it('ne touche jamais une entrée du journal', async () => {
     const content = doc(text('Cher journal'), image(PNG, 'Photo'));
     const id = await create('document', 'Lundi', content);
     await backend.updatePageMeta(id, { appearance: { journal: { date: '2026-11-30' } } });
     expect(await backend.pageWeight(id)).toMatchObject({ lightenable: false });
-    expect(await backend.lightenCandidates()).not.toContain(id);
+    expect((await backend.lightenPlan()).pages).not.toContain(id);
     expect(await backend.lightenPage(id)).toMatchObject({ images: 0, skipped: 'journal' });
     expect((await backend.getPage(id)).content).toEqual(content);
   });

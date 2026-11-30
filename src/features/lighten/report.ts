@@ -26,6 +26,7 @@ export function reportDetails(report: LightenReport, t: Translate): string[] {
       `${t('settings.data.lighten.metadataKept', { count: report.metadataKept.length })} ${named(report.metadataKept)}.`,
     );
   if (report.readOnly) lines.push(t('settings.data.lighten.readOnly', { count: report.readOnly }));
+  if (report.evicted) lines.push(t('settings.data.lighten.evicted', { count: report.evicted }));
   if (report.busy.length)
     lines.push(
       `${t('settings.data.lighten.busy', { count: report.busy.length })} ${report.busy.map((title) => title || t('common.untitled')).join(', ')}.`,

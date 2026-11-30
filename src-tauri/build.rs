@@ -32,7 +32,7 @@ const COMMANDS: &[&str] = &[
     "pages_save_doc",
     "pages_merge_doc",
     "pages_weight",
-    "pages_lighten_candidates",
+    "pages_lighten_plan",
     "pages_lighten",
     "rows_content_get",
     "rows_content_set",

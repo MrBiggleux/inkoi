@@ -131,7 +131,7 @@ describe('fiche d’une ligne ouverte pendant la conversion de sa base', () => {
     const after = await stored();
     expect(after).toContain('Fermée');
     expect(after).not.toContain('data:image');
-    expect(await backend.lightenCandidates()).not.toContain(id);
+    expect((await backend.lightenPlan()).pages).not.toContain(id);
   });
 
   it('fiche ouverte pendant le gel : elle attend la fin de la conversion pour lire son contenu', async () => {
@@ -168,6 +168,6 @@ describe('fiche d’une ligne ouverte pendant la conversion de sa base', () => {
     expect(final).toContain('Suite. Fiche');
     expect(final).toContain('"attachment"');
     expect(final).not.toContain('data:image');
-    expect(await backend.lightenCandidates()).not.toContain(id);
+    expect((await backend.lightenPlan()).pages).not.toContain(id);
   });
 });

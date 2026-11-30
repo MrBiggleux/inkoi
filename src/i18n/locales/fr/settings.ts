@@ -209,6 +209,17 @@ export const settings = {
         other:
           '{count} pages ont été modifiées pendant leur conversion et gardent une partie de leurs images. Relancez l’action :',
       },
+      room: {
+        title: 'La place manque pour les versions',
+        message:
+          'Les versions gardées avant l’allègement pèseront jusqu’à {needed}, et il reste {left} dans la place maximale des versions. Les plus anciennes de ces versions seront retirées à mesure, pour faire de la place aux suivantes ; celles qui ne tiennent pas ne seront pas gardées. Les versions des autres pages ne sont pas touchées.',
+        confirm: 'Alléger quand même',
+      },
+      evicted: {
+        one: '{count} version d’avant a dû partir : la place maximale des versions est atteinte.',
+        other:
+          '{count} versions d’avant ont dû partir : la place maximale des versions est atteinte.',
+      },
       item: '{title} : {name}',
       unnamedImage: 'image sans description',
     },
@@ -225,7 +236,7 @@ export const settings = {
         other: '{size} sur {budget}, {count} versions',
       },
       reached:
-        'La place maximale a été atteinte le {date} : les versions automatiques les plus anciennes ont été retirées.',
+        'La place maximale a été atteinte le {date} : des versions ont été retirées, celles d’avant un allègement des pages d’abord, puis les versions automatiques les plus anciennes.',
     },
     importsMoved:
       'Les imports depuis Notion, Craft, Obsidian, OneNote, Word, Markdown et les notes vocales sont réunis dans',

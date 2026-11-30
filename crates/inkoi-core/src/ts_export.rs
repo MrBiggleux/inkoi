@@ -54,6 +54,7 @@ fn generated() -> String {
         crate::versions::VersionsUsage::decl(&cfg),
         crate::lighten::LightenSkip::decl(&cfg),
         crate::lighten::LightenedPage::decl(&cfg),
+        crate::lighten::LightenPlan::decl(&cfg),
         crate::lighten::PageWeight::decl(&cfg),
         crate::writing::WritingDay::decl(&cfg),
         crate::writing::WritingStats::decl(&cfg),

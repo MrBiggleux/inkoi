@@ -15,6 +15,7 @@ function Report({ report }: { report: LightenReport }) {
     !report.readOnly &&
     !report.failed.length &&
     !report.busy.length &&
+    !report.evicted &&
     !report.remaining;
   if (quiet) return <p className="hint">{t('settings.data.lighten.nothing')}</p>;
   return (
@@ -28,6 +29,9 @@ function Report({ report }: { report: LightenReport }) {
             after: formatSize(report.after),
           })}
         </p>
+      )}
+      {report.evicted > 0 && (
+        <p className="hint">{t('settings.data.lighten.evicted', { count: report.evicted })}</p>
       )}
       {report.remaining > 0 && (
         <p className="hint">

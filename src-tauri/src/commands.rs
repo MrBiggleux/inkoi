@@ -6,7 +6,7 @@
 //! `{ code, subject?, detail? }`.
 
 use inkoi_connectors::{credentials, ConnectorInfo, ConnectorUpdates};
-use inkoi_core::lighten::{LightenedPage, PageWeight};
+use inkoi_core::lighten::{LightenPlan, LightenedPage, PageWeight};
 use inkoi_core::{
     JournalStatus, NewPage, NewSpace, Page, PageMeta, PageMetaPatch, PagePatch, PageSummary, Space, SpacePatch,
     SqliteStore, TrashEntry,
@@ -690,11 +690,13 @@ pub async fn pages_weight(state: State<'_, AppState>, id: String) -> CmdResult<P
     db::read(&state, move |s| s.page_weight(&id)).await
 }
 
-/// Pages qui portent encore des images dans leur contenu, hors entrées du journal : ce que
-/// « Alléger les pages » a à faire. Un parcours de la base, lancé par l'action seulement.
+/// Ce que « Alléger les pages » a devant elle : les pages données, ou toutes celles qui portent
+/// encore des images dans leur contenu (hors entrées du journal ; un parcours de la base, lancé
+/// par l'action seulement), le poids de leur contenu et la place qui reste dans le budget des
+/// versions. L'action prévient avant de commencer si cette place manque (ADR 0018 §3).
 #[tauri::command]
-pub async fn pages_lighten_candidates(state: State<'_, AppState>) -> CmdResult<Vec<String>> {
-    db::read(&state, |s| s.lighten_candidates()).await
+pub async fn pages_lighten_plan(state: State<'_, AppState>, ids: Option<Vec<String>>) -> CmdResult<LightenPlan> {
+    db::read(&state, move |s| s.lighten_plan(ids.as_deref())).await
 }
 
 /// Allège une page (ADR 0020 §4 et §5) : ses images `data:` deviennent des pièces jointes, en une

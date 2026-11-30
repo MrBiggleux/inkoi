@@ -258,7 +258,7 @@ pub fn run() {
             commands::pages_save_doc,
             commands::pages_merge_doc,
             commands::pages_weight,
-            commands::pages_lighten_candidates,
+            commands::pages_lighten_plan,
             commands::pages_lighten,
             commands::rows_content_get,
             commands::rows_content_set,

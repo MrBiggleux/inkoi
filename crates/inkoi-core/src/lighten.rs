@@ -31,6 +31,11 @@
 //! - **Les entrées du journal ne sont jamais touchées**, verrouillage activé ou non : leurs images
 //!   restent dans leur contenu, scellé avec lui (ADR 0020 §2 et §4).
 //!
+//! - **Budget des versions** (ADR 0018 §3, décision du 30 novembre 2026) : la version d'avant de
+//!   chaque page compte dans ce budget. [`SqliteStore::lighten_plan`] dit avant de commencer si la
+//!   place manque ; après chaque page, les versions d'avant qui le font dépasser partent, les plus
+//!   anciennes d'abord ([`LightenedPage::evicted`]), sans toucher à l'historique des autres pages.
+//!
 //! Rien n'est converti d'office : l'action se lance à la main, s'interrompt entre deux pages et
 //! se reprend (une page déjà allégée n'a plus rien à convertir).
 
@@ -109,7 +114,30 @@ pub struct LightenedPage {
     pub before: u64,
     #[cfg_attr(test, ts(type = "number"))]
     pub after: u64,
+    /// Versions « avant une conversion » retirées juste après, pour tenir le budget des versions
+    /// (ADR 0018 §3) : celles des pages allégées le plus anciennement, celle-ci comprise si la
+    /// place manque.
+    #[cfg_attr(test, ts(type = "number"))]
+    pub evicted: usize,
     pub skipped: Option<LightenSkip>,
+}
+
+/// Ce que « Alléger les pages » s'apprête à faire, pour prévenir avant de commencer si la place
+/// manque dans le budget des versions (ADR 0018 §3).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct LightenPlan {
+    /// Pages à faire.
+    pub pages: Vec<String>,
+    /// Poids de leur contenu, en octets : ce que pèseront au plus leurs versions « avant une
+    /// conversion » (elles sont compressées, et une base partage ses lignes d'une version à
+    /// l'autre).
+    #[cfg_attr(test, ts(type = "number"))]
+    pub bytes: u64,
+    /// Place encore libre dans le budget des versions, en octets.
+    #[cfg_attr(test, ts(type = "number"))]
+    pub budget_left: u64,
 }
 
 /// Poids d'une page, pour l'avertissement.
@@ -322,6 +350,43 @@ impl SqliteStore {
         Ok(candidates)
     }
 
+    /// Ce que l'action a devant elle : les pages données, ou toutes celles qui ont quelque chose
+    /// à donner (`None`, [`lighten_candidates`](Self::lighten_candidates)), le poids de leur
+    /// contenu et la place qui reste dans le budget des versions. L'action prévient avant de
+    /// commencer quand ce poids dépasse cette place : les versions d'avant des premières pages
+    /// allégées partiront au fur et à mesure.
+    pub fn lighten_plan(&self, ids: Option<&[String]>) -> Result<LightenPlan> {
+        let pages = match ids {
+            Some(ids) => ids.to_vec(),
+            None => self.lighten_candidates()?,
+        };
+        let mut bytes = 0u64;
+        for id in &pages {
+            // Le contenu de la page et, pour une base, celui de ses lignes : ce que garde une
+            // version. Une entrée du journal n'est pas allégée, elle ne pèse rien ici.
+            let weight: Option<i64> = self
+                .conn
+                .query_row(
+                    "SELECT length(CAST(content AS BLOB))
+                          + (SELECT coalesce(sum(length(CAST(data AS BLOB))
+                                               + coalesce(length(CAST(content AS BLOB)), 0)), 0)
+                             FROM db_rows WHERE page_id = ?1)
+                     FROM pages WHERE id = ?1 AND kind IN ('document', 'database')",
+                    [id],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            if let Some(weight) = weight.filter(|_| !self.is_journal_entry(id).unwrap_or(true)) {
+                bytes += weight.max(0) as u64;
+            }
+        }
+        Ok(LightenPlan {
+            pages,
+            bytes,
+            budget_left: self.versions_budget_left()?,
+        })
+    }
+
     /// Images laissées dans le contenu par le dernier passage, par page ([`KEPT_KEY`]).
     fn kept_images(&self) -> Result<Map<String, Value>> {
         Ok(match self.get_setting(KEPT_KEY)? {
@@ -448,6 +513,12 @@ impl SqliteStore {
         done.metadata_kept = work.metadata_kept;
         // Ce qui reste dans la page ne peut plus en sortir : elle ne sera plus proposée.
         self.remember_kept(id, done.kept.len());
+        // Budget des versions (ADR 0018 §3) : si la version d'avant le fait dépasser, les versions
+        // d'avant les plus anciennes partent tout de suite, et le compte rendu le dit. Au mieux :
+        // la page est écrite, l'entretien des versions y reviendra.
+        if done.images > 0 {
+            done.evicted = self.trim_before_convert_to_budget(chrono::Utc::now()).unwrap_or(0);
+        }
         Ok(done)
     }
 
@@ -1480,5 +1551,115 @@ mod tests {
         assert_eq!(store.get_page(&id).unwrap().content, six());
         assert_eq!(files(dir.path()), 0);
         assert!(store.list_versions(&id).unwrap().is_empty());
+    }
+
+    /// Photo de synthèse en JPEG, avec du grain : peu compressible, comme une vraie.
+    fn photo(seed: u32, width: u32, height: u32) -> Vec<u8> {
+        let mut state = 0x9e37_79b9_u32.wrapping_mul(seed + 1) | 1;
+        let picture = image::RgbImage::from_fn(width, height, |x, y| {
+            state ^= state << 13;
+            state ^= state >> 17;
+            state ^= state << 5;
+            let grain = (state >> 26) as u8;
+            image::Rgb([
+                (x / 8) as u8 ^ grain,
+                (y / 6) as u8 ^ grain,
+                ((x + y) / 12) as u8 ^ grain,
+            ])
+        });
+        let mut jpeg = Cursor::new(Vec::new());
+        let encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 88);
+        picture.write_with_encoder(encoder).unwrap();
+        jpeg.into_inner()
+    }
+
+    /// Budget des versions dépassé par un allègement (ADR 0018 §3, décision de l'auteur du
+    /// 30 novembre 2026) : les versions « avant une conversion » partent les premières, les plus
+    /// anciennes d'abord, et le compte rendu de chaque page le dit ; l'historique des autres pages
+    /// reste entier. Avant de commencer, le plan dit que la place manque.
+    #[test]
+    fn budget_depasse_les_versions_d_avant_partent_les_premieres() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        store
+            .set_setting("versions.retention", &json!({ "horizonDays": 365, "budgetMb": 1 }))
+            .unwrap();
+        // Une page ordinaire et son historique, plus ancien que tout ce qui suit.
+        let note = page(&store, PageKind::Document, "Note", doc(vec![paragraph("Version 0")]));
+        for n in 1..=3 {
+            let patch = PagePatch {
+                content: Some(doc(vec![paragraph(&format!("Version {n}"))])),
+                ..PagePatch::default()
+            };
+            store.update_page(&note, patch).unwrap();
+            store.create_version(&note, VersionOrigin::Auto, None).unwrap();
+        }
+        // Quatre pages lourdes : une photo chacune. Une version d'avant pèse entre le quart et
+        // la moitié du budget (selon la bibliothèque de compression de la compilation) : une
+        // seule tient toujours, les quatre jamais.
+        let heavy: Vec<String> = (0..4u32)
+            .map(|n| {
+                let src = data("image/jpeg", &photo(n, 880, 640));
+                page(
+                    &store,
+                    PageKind::Document,
+                    &format!("Lourde {n}"),
+                    doc(vec![paragraph("Voyage"), image(&src, "Photo")]),
+                )
+            })
+            .collect();
+
+        // Avant de commencer : toutes les pages à faire, leur poids, et la place qui manque.
+        let plan = store.lighten_plan(None).unwrap();
+        let mut planned = plan.pages.clone();
+        planned.sort();
+        let mut expected = heavy.clone();
+        expected.sort();
+        assert_eq!(planned, expected);
+        let weights: u64 = heavy.iter().map(|id| store.page_weight(id).unwrap().bytes).sum();
+        assert_eq!(plan.bytes, weights);
+        assert!(
+            plan.budget_left <= 1_000_000 && plan.bytes > plan.budget_left,
+            "{plan:?}"
+        );
+        // Une page seule (avis de page lourde) : son poids, et elle tient dans le budget.
+        let one = store.lighten_plan(Some(&heavy[..1])).unwrap();
+        assert_eq!(one.pages, &heavy[..1]);
+        assert_eq!(one.bytes, store.page_weight(&heavy[0]).unwrap().bytes);
+        assert!(one.bytes <= one.budget_left, "{one:?}");
+
+        let before_kept = |id: &String| {
+            let versions = store.list_versions(id).unwrap();
+            versions.iter().any(|v| v.origin == VersionOrigin::BeforeConvert)
+        };
+        let mut evicted = 0;
+        for (n, id) in heavy.iter().enumerate() {
+            let done = store.lighten_page(id, dir.path()).unwrap();
+            assert_eq!(done.images, 1, "{done:?}");
+            evicted += done.evicted;
+            // Après chaque page, le budget tient, et le compte rendu a dit ce qui est parti : les
+            // versions d'avant des pages allégées en premier, jamais celle qui vient d'être prise.
+            assert!(
+                store.versions_budget_left().unwrap() > 0,
+                "budget dépassé après la page {n}"
+            );
+            let kept: Vec<bool> = heavy[..=n].iter().map(before_kept).collect();
+            assert_eq!(kept.iter().filter(|kept| !**kept).count(), evicted, "{kept:?}");
+            assert!(kept.is_sorted(), "les plus anciennes d'abord : {kept:?}");
+            assert_eq!(kept.last(), Some(&true));
+            // Des dates de version distinctes : l'ordre d'éviction est celui des allègements.
+            std::thread::sleep(std::time::Duration::from_millis(3));
+        }
+        // Les quatre ne tenaient pas : il a fallu en retirer, sans tout retirer.
+        assert!((1..4).contains(&evicted), "{evicted} versions d'avant parties");
+        // L'historique de la page ordinaire n'a pas bougé, et le budget tient.
+        assert_eq!(store.list_versions(&note).unwrap().len(), 3);
+        assert_eq!(store.lighten_plan(None).unwrap().pages.len(), 0);
+        assert!(store.versions_budget_left().unwrap() > 0);
+        // Les pages sont allégées quoi qu'il arrive à leur version d'avant.
+        for id in &heavy {
+            let content = store.get_page(id).unwrap().content;
+            assert!(dir.path().join(check::attached(images(&content)[0])).exists());
+        }
     }
 }

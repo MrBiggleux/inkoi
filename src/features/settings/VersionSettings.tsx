@@ -1,6 +1,7 @@
 import { History } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Select } from '@/bestiaire/Select';
+import { useLighten } from '@/features/lighten/lighten';
 import { describeError, useLocale, useT } from '@/i18n';
 import { backend } from '@/lib/backend';
 import type { VersionPolicy, VersionsUsage } from '@/lib/types';
@@ -21,9 +22,12 @@ export function VersionSettings() {
   const locale = useLocale();
   const [usage, setUsage] = useState<VersionsUsage | null>(null);
 
+  // « Alléger les pages » garde une version de chaque page et peut en retirer pour tenir le
+  // budget : la place prise est relue à la fin de chaque passage.
+  const lightened = useLighten((s) => s.report);
   useEffect(() => {
     void backend.versionsUsage().then(setUsage, () => setUsage(null));
-  }, []);
+  }, [lightened]);
 
   const save = async (patch: Partial<VersionPolicy>) => {
     if (!usage) return;
