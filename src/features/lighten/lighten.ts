@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 import { askConfirm } from '@/bestiaire/confirm';
 import { freezePage } from '@/features/editor/editorFreeze';
-import { currentLocale, describeError, t } from '@/i18n';
+import { describeError, t } from '@/i18n';
+import { formatDiskSize } from '@/lib/attachments';
 import { backend } from '@/lib/backend';
 import { flushPendingSaves } from '@/lib/hooks';
 import type { LightenedPage } from '@/lib/types';
@@ -117,16 +118,6 @@ async function lightenOne(id: string, again = true): Promise<LightenedPage & { r
   };
 }
 
-/** Taille dans les unités de la carte « Historique des versions » (Mo et Go décimaux). */
-function versionSize(bytes: number): string {
-  const giga = bytes >= 1e9;
-  return new Intl.NumberFormat(currentLocale(), {
-    style: 'unit',
-    unit: giga ? 'gigabyte' : 'megabyte',
-    maximumFractionDigits: 1,
-  }).format(bytes / (giga ? 1e9 : 1e6));
-}
-
 /**
  * Budget des versions (ADR 0018 §3, décision du 30 novembre 2026) : chaque page allégée garde une
  * version d'avant, qui porte son contenu lourd et compte dans ce budget. Si la place manque pour
@@ -138,8 +129,8 @@ function roomConfirmed(bytes: number, budgetLeft: number): Promise<boolean> {
   return askConfirm({
     title: t('settings.data.lighten.room.title'),
     message: t('settings.data.lighten.room.message', {
-      needed: versionSize(bytes),
-      left: versionSize(budgetLeft),
+      needed: formatDiskSize(bytes),
+      left: formatDiskSize(budgetLeft),
     }),
     confirmLabel: t('settings.data.lighten.room.confirm'),
   });

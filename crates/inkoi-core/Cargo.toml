@@ -13,12 +13,16 @@ getrandom = "0.3"
 sha2 = "0.10"
 # Morceaux des versions des pages (V1.1, ADR 0018), compressés comme le coffre.
 flate2 = "1"
+# Place libre du disque avant de compacter la base (M2.1) : `statvfs` sous Unix,
+# `GetDiskFreeSpaceExW` sous Windows.
+fs4 = { version = "1", default-features = false, features = ["sync"] }
 # Empreinte des morceaux des versions : cryptographique et rapide sans instructions SHA du processeur
 # (Rust pur : ni C ni assembleur à compiler).
 blake3 = { version = "1", features = ["pure"] }
 zeroize = "1"
 chrono.workspace = true
-rusqlite.workspace = true
+# Compactage (M2.1) : la base reconstruite est recopiée par l'API de sauvegarde de SQLite.
+rusqlite = { workspace = true, features = ["backup"] }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

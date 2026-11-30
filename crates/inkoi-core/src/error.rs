@@ -73,6 +73,16 @@ pub enum CoreError {
     /// Une version d'une entrée du journal ne se copie pas hors du journal (V1.4).
     #[error("une entrée du journal ne se copie pas : {0}")]
     VersionSealed(String),
+    /// La base est tenue par une longue écriture (import, synchronisation, allègement) : le
+    /// compactage ne l'attend pas, il est refusé (M2.1).
+    #[error("la base est occupée par une autre opération")]
+    Busy,
+    /// Place libre insuffisante pour compacter la base, en octets : rien n'a été écrit (M2.1).
+    #[error("place libre insuffisante sur le disque : {needed} octets nécessaires, {available} libres")]
+    DiskSpace { needed: u64, available: u64 },
+    /// Le contrôle d'intégrité de la base échoue : `{0}` dit ce que SQLite a relevé (M2.1).
+    #[error("la base est abîmée : {0}")]
+    Damaged(String),
 }
 
 pub type Result<T> = std::result::Result<T, CoreError>;

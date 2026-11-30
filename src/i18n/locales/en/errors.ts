@@ -18,6 +18,11 @@ export const errors: Messages['errors'] = {
   journalNotEnabled: 'The journal lock is not on',
   journalCorrupt: 'Unreadable journal: nothing was changed',
   settingNotAllowed: 'Setting not accessible from the interface: {subject}',
+  databaseBusy:
+    'The database is busy with a sync, an import or lightening pages: try again once it is done. Nothing was changed.',
+  diskSpace: 'Not enough free space on the disk: nothing was changed',
+  databaseDamaged:
+    'The database integrity check found a problem: nothing was changed. Export your data (Settings › Data) before anything else.',
   spaceNotFound: 'Space not found',
   spaceNotEmpty: 'This space still contains pages: move or delete them first',
   lastSpace: 'The last space cannot be deleted',

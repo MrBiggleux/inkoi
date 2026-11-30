@@ -309,7 +309,8 @@ Ce que le lot a dû préciser pour tenir les § 4 et § 5 ; rien de ce qui préc
    n'envoie plus son contenu mais sa seule mise à jour, que le cœur fusionne. Rien n'écrit l'ancien contenu
    par-dessus, et rien de ce qui a été saisi entre-temps n'est perdu.
 6. **Place sur le disque.** La version « avant une conversion » porte le contenu lourd : le fichier de la base
-   ne maigrit pas après l'action. Ces versions comptent dans le budget des versions (ADR 0018).
+   ne maigrit pas après l'action. Ces versions comptent dans le budget des versions (ADR 0018). Une fois une
+   version retirée, « Compacter la base » (Réglages › Données, lot M2.1) rend sa place au disque.
 7. **Budget des versions** (décision de l'auteur du 30 novembre 2026, ADR 0018) : au-delà du budget, les
    versions « avant une conversion » partent avant toute version d'une autre page, les plus anciennes d'abord.
    L'action prévient avant de commencer si la place manque et demande confirmation, et son compte rendu dit

@@ -45,6 +45,8 @@ import type {
   JournalStatus,
   LightenedPage,
   LightenPlan,
+  StorageUsage,
+  Compaction,
   NewPage,
   OutboxChoice,
   OutboxItem,
@@ -449,6 +451,18 @@ export interface Backend {
    * gardés) : un document par fichier, styles de titre en titres. `null` si l'utilisateur annule.
    */
   dataImportDocs(folderTitle: string): Promise<NotionReport | null>;
+  /**
+   * Place sur le disque (M2.1) : fichier de la base et son journal d'écriture, dont les versions,
+   * et dossier des pièces jointes. Aucune page n'est lue.
+   */
+  storageUsage(): Promise<StorageUsage>;
+  /**
+   * Compacte la base (`VACUUM`, M2.1), hors du fil de l'interface : rend sa taille avant et
+   * après. Refusé sans rien écrire pendant une synchronisation ou une longue écriture
+   * (`databaseBusy`), si la place libre manque (`diskSpace`) ou si la base est abîmée
+   * (`databaseDamaged`). Une erreur en cours de route laisse la base comme elle était.
+   */
+  compactDatabase(): Promise<Compaction>;
   dataImportKeep(
     folderTitle: string,
     options: { archiveTitle: string; folder: boolean },

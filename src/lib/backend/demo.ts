@@ -31,6 +31,7 @@ import {
   type VersionSummary,
   type VersionOrigin,
   type VersionPolicy,
+  type StorageUsage,
 } from '../types';
 import { DEMO_NOTION_ITEMS, demoNotionPages } from './demoNotion';
 import { DEMO_MANUSCRIPT, DEMO_PARAGRAPHS } from './demoManuscript';
@@ -1210,6 +1211,35 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
   const onlyKept = (page: Page) => keptImages.get(page.id) === embeddedCount(page.content);
   // Budget des versions (ADR 0018 §3), comme le cœur : place prise et place permise, en octets.
   const versionsBytes = () => versions.reduce((sum, v) => sum + v.summary.bytes, 0);
+  /*
+   * Place sur le disque (M2.1), simulée. Ce qu'occupent les données : contenu des pages et
+   * versions, plus les tables et index (une part fixe). Le fichier de la base, lui, garde la plus
+   * grande taille atteinte depuis le dernier compactage, comme SQLite, qui ne rend jamais seul la
+   * place libérée ; il part d'une base qui a déjà servi (40 % de place libre).
+   */
+  const DEMO_TABLES_BYTES = 480_000;
+  const liveBytes = () => {
+    let bytes = DEMO_TABLES_BYTES + versionsBytes();
+    for (const page of pages.values())
+      bytes += page.title.length + JSON.stringify(page.content ?? null).length;
+    return bytes;
+  };
+  let databaseFile = 0;
+  const databaseBytes = () => {
+    const live = liveBytes();
+    databaseFile = Math.max(databaseFile || Math.round(live * 1.4), live);
+    return databaseFile;
+  };
+  const storageUsage = (): StorageUsage => {
+    let bytes = 0;
+    for (const file of attachments.values()) bytes += file.data.size;
+    return {
+      database: databaseBytes(),
+      versions: versionsBytes(),
+      attachments: bytes,
+      attachmentFiles: attachments.size,
+    };
+  };
   const versionsBudget = () => {
     const saved = settings.get('versions.retention') as Partial<VersionPolicy> | undefined;
     return (saved?.budgetMb ?? 1024) * 1_000_000;
@@ -2051,6 +2081,18 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       };
       pages.set(id, saved);
       return toSummary(saved);
+    },
+
+    async storageUsage() {
+      return storageUsage();
+    },
+
+    /** Compactage simulé : la base revient à ce qu'occupent ses données, après un temps de travail. */
+    async compactDatabase() {
+      const before = databaseBytes();
+      await wait(900);
+      databaseFile = liveBytes();
+      return { before, after: databaseFile, pending: false };
     },
 
     async versionsUsage() {

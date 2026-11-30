@@ -157,6 +157,9 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
 - 🪶 **Alléger les pages** (Réglages › Données) : les images restées dans le contenu des pages deviennent des pièces
   jointes, une page à la fois, après une version de chacune ; une page de plus de 2 Mo le propose d'elle-même. Les
   entrées du journal ne sont pas touchées
+- 🧹 **Place sur le disque** (Réglages › Données) : taille de la base, de ses versions et des pièces jointes ;
+  « Compacter la base » rend au disque la place libérée (pages supprimées ou allégées, versions retirées) et dit la
+  taille avant et après. La base est contrôlée avant et après, et reste comme elle était en cas d'échec
 - 📥 **Import depuis Notion** (Réglages › Données) : un export « Markdown & CSV » (ZIP, exports découpés compris),
   sans compte ni réseau : arborescence, titres, icônes, listes, cases à cocher, encadrés, dépliants, code, équations,
   tableaux, images, pièces jointes, bases typées, liens entre pages réécrits ; rien n'est écrasé, pas de doublon au

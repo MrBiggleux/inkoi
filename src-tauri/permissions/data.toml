@@ -1,6 +1,6 @@
 [[set]]
 identifier = "data"
-description = "Exporter toutes les données dans une archive, ou importer une archive ou un export Notion, Craft, Markdown, Evernote, Google Keep ou Google Docs, choisis dans le dialogue."
+description = "Exporter toutes les données dans une archive, ou importer une archive ou un export Notion, Craft, Markdown, Evernote, Google Keep ou Google Docs, choisis dans le dialogue ; lire la place prise sur le disque et compacter la base."
 permissions = [
   "allow-data-export",
   "allow-data-import",
@@ -10,4 +10,6 @@ permissions = [
   "allow-data-import-evernote",
   "allow-data-import-keep",
   "allow-data-import-docs",
+  "allow-storage-usage",
+  "allow-storage-compact",
 ]

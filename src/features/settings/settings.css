@@ -292,9 +292,10 @@
   margin-top: 6px;
 }
 
-/* Historique des versions (V1.2) : conservation, budget, place prise. */
+/* Historique des versions (V1.2), Alléger les pages, Place sur le disque : même carte. */
 .data-versions,
-.data-lighten {
+.data-lighten,
+.data-storage {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -310,15 +311,23 @@
   flex: 1 1 12rem;
 }
 .data-versions .hint,
-.data-lighten .hint {
+.data-lighten .hint,
+.data-storage .hint {
   margin: 0;
 }
-/* Alléger les pages (LightenSettings.tsx) : l'action, puis l'avancement sur la même ligne. */
-.data-lighten-run {
+/* Alléger les pages (LightenSettings.tsx), Compacter la base (StorageSettings.tsx) : l'action,
+   puis l'avancement sur la même ligne. */
+.data-lighten-run,
+.data-storage-run {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
+}
+/* L'état du compactage dit ce qui attend : il passe à la ligne plutôt que d'être coupé. */
+.data-storage-run .hint {
+  flex: 1 1 12rem;
+  min-width: 0;
 }
 .data-lighten-run .hint {
   flex: 1 1 12rem;
@@ -329,7 +338,8 @@
 }
 @media (pointer: coarse) {
   /* Au doigt, lancer et interrompre gardent une zone de toucher de 44 px (docs/UI.md §3). */
-  .data-lighten-run .btn {
+  .data-lighten-run .btn,
+  .data-storage-run .btn {
     min-height: 44px;
   }
 }
@@ -340,6 +350,25 @@
   font-size: 0.75rem;
   line-height: 1.5;
   overflow-wrap: anywhere;
+}
+/* Place sur le disque : les tailles en deux colonnes, la part des versions en retrait. */
+.data-storage-sizes {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 16px;
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+.data-storage-sizes dt {
+  color: var(--text-muted);
+}
+.data-storage-sizes dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.data-storage-sizes .data-storage-part {
+  padding-left: 12px;
 }
 .data-versions-reached {
   color: var(--warn);

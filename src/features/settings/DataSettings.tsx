@@ -10,6 +10,7 @@ import { useWorkspace } from '@/store/workspace';
 import { currentSpace } from '@/store/spaces';
 import { useUiStore } from '@/store/ui';
 import { LightenSettings } from '@/features/lighten/LightenSettings';
+import { StorageSettings } from './StorageSettings';
 import { VersionSettings } from './VersionSettings';
 
 /**
@@ -109,6 +110,7 @@ export function DataSettings() {
 
       <VersionSettings />
       <LightenSettings />
+      <StorageSettings />
 
       <p className="hint">
         {t('settings.data.importsMoved')}{' '}

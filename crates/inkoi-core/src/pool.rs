@@ -11,6 +11,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, MutexGuard, TryLockError};
+use std::time::{Duration, Instant};
 
 use crate::error::{CoreError, Result};
 use crate::store::SqliteStore;
@@ -29,6 +30,8 @@ impl Database {
     /// Ouvre la base (l'écrivain la migre d'abord), puis `readers` connexions de lecture.
     pub fn open(path: impl AsRef<Path>, readers: usize) -> Result<Self> {
         let path = path.as_ref();
+        // Copie laissée par un compactage interrompu (`storage.rs`) : la base n'en dépend pas.
+        crate::storage::remove_leftover_copy(path);
         let writer = SqliteStore::open(path)?;
         // Les lecteurs voient les clés du journal ouvertes par l'écrivain (#111).
         let readers = (0..readers)
@@ -74,6 +77,22 @@ impl Database {
     /// La connexion d'écriture, pour ce qui gère son verrou lui-même (synchronisation).
     pub fn writer(&self) -> &Mutex<SqliteStore> {
         &self.writer
+    }
+
+    /// L'écrivain s'il se libère avant `patience`, `None` sinon : pour une opération qui ne doit
+    /// pas attendre derrière une longue écriture (compactage, `storage.rs`). Un enregistrement
+    /// ordinaire rend l'écrivain en quelques millisecondes ; un import ou une page que l'on allège
+    /// le gardent bien plus longtemps.
+    pub fn writer_within(&self, patience: Duration) -> Result<Option<MutexGuard<'_, SqliteStore>>> {
+        let deadline = Instant::now() + patience;
+        loop {
+            match self.writer.try_lock() {
+                Ok(guard) => return Ok(Some(guard)),
+                Err(TryLockError::Poisoned(_)) => return Err(CoreError::Unavailable),
+                Err(TryLockError::WouldBlock) if Instant::now() >= deadline => return Ok(None),
+                Err(TryLockError::WouldBlock) => std::thread::sleep(Duration::from_millis(10)),
+            }
+        }
     }
 
     /// Exécute une écriture (ou une lecture qui doit voir l'état le plus récent, ou écrire en passant).
@@ -138,7 +157,6 @@ mod tests {
     use crate::model::{NewPage, PageKind, PagePatch};
     use serde_json::json;
     use std::sync::{mpsc, Arc};
-    use std::time::{Duration, Instant};
 
     fn new_page(title: &str) -> NewPage {
         NewPage {

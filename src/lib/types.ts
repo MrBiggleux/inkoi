@@ -38,6 +38,9 @@ export type VersionsUsage = Core.VersionsUsage;
 export type PageWeight = Core.PageWeight;
 export type LightenedPage = Core.LightenedPage;
 export type LightenPlan = Core.LightenPlan;
+/** Place sur le disque et compactage de la base (M2.1). */
+export type StorageUsage = Core.StorageUsage;
+export type Compaction = Core.Compaction;
 
 /** Projets Livre (L1.2, ADR 0016) : mise en page, rôles des parties et plan. */
 export type BookContent = Core.BookContent;

@@ -765,3 +765,32 @@ contenu qui cite la page la plus citée : c'est l'état d'une base dont on se se
   document qui cite vingt lignes fait un appel, pas vingt.
 - Non mesuré : l'interface (le menu de « [[ » attend la réponse du cœur à chaque frappe, sans délai ajouté), et
   l'application Tauri.
+
+### Place sur le disque et compactage de la base (lot M2.1, 30 novembre 2026)
+
+`--run` mesure en fin de passage la lecture des tailles et le compactage (`Database::compact`,
+`crates/inkoi-core/src/storage.rs`) sur la base de travail, qui a reçu toutes les écritures des mesures, dont le
+document de 2 000 blocs et 50 images allégé (sa version « avant une conversion » garde les images). Apple M4 Pro,
+macOS, build `--release`, deux passages :
+
+| Opération                                                             | Passage 1 (ms) | Passage 2 (ms) | Remarque                                                   |
+| --------------------------------------------------------------------- | -------------: | -------------: | ---------------------------------------------------------- |
+| Place sur le disque (base, versions, 50 pièces jointes)               |      3,8 à 4,1 |      3,6 à 4,1 | tailles des fichiers et du dossier, somme des versions     |
+| Compactage de la base de travail : 235,1 → 175,0 Mo                   |          1 047 |          1 077 | dont journal d'écriture vidé : la base n'en garde rien     |
+| Même base, aussitôt recompactée : 175,0 → 175,0 Mo                    |            937 |            985 | le coût d'un passage sans rien à rendre                    |
+| Après le retrait de la version d'avant (50 images) : 175,7 → 156,6 Mo |            895 |            967 | la place des images de la version d'avant rendue au disque |
+
+- Décomposition d'un compactage de 175 Mo : contrôle d'intégrité de la base, place libre et journal vidé, 122 à
+  169 ms ; copie reconstruite (`VACUUM INTO`), 239 à 271 ms ; contrôle de la copie, recopie dans la base (API de
+  sauvegarde, une transaction), point de contrôle et contrôle rapide, 534 à 637 ms. Les deux contrôles d'intégrité
+  coûtent donc à peu près autant que la reconstruction elle-même : c'est le prix de « un échec laisse la base comme
+  elle était ».
+- Pendant ce temps l'écrivain est tenu : les lectures passent (lecteurs du pool, WAL), un enregistrement attend la
+  fin, une seconde environ ici.
+- Place nécessaire pendant le compactage : deux fois les données de la base (la copie, puis sa recopie dans le
+  journal), vérifiée avant de commencer. Aucune autre copie n'est faite.
+- **Base réelle de l'auteur** (copie hors de l'application, application fermée) : 142,7 Mo et un journal d'écriture
+  de 46,0 Mo, soit 188,7 Mo ; après le compactage, 142,5 Mo et un journal vide, en 741 ms ; les 166 pages se
+  relisent. Le fichier lui-même n'avait presque pas de place libre : l'essentiel du gain est le journal, que
+  SQLite garde à la plus grande taille qu'il a atteinte (aucune limite `journal_size_limit` n'est posée) et que
+  seul un point de contrôle `TRUNCATE` ramène à zéro.

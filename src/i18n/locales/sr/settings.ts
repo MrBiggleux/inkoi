@@ -159,7 +159,7 @@ export const settings: Messages['settings'] = {
   data: {
     lighten: {
       title: 'Olakšaj stranice',
-      hint: 'Slike koje su još sačuvane u sadržaju stranica postaju prilozi: stranice se brže otvaraju, čuvaju i sinhronizuju. Pre toga se čuva verzija svake stranice, a unosi dnevnika se ne diraju. Datoteka baze se time ne smanjuje: ranija verzija čuva slike u svom sadržaju, a prostor koji kasnije oslobodi baza ponovo koristi.',
+      hint: 'Slike koje su još sačuvane u sadržaju stranica postaju prilozi: stranice se brže otvaraju, čuvaju i sinhronizuju. Pre toga se čuva verzija svake stranice, a unosi dnevnika se ne diraju. Baza se time ne smanjuje: ranija verzija čuva slike u svom sadržaju. Kada se ta verzija ukloni, „Sažmi bazu” vraća prostor disku.',
       run: 'Olakšaj stranice',
       stop: 'Prekini',
       searching: 'Traženje stranica za olakšavanje…',
@@ -223,6 +223,27 @@ export const settings: Messages['settings'] = {
       },
       item: '{title}: {name}',
       unnamedImage: 'slika bez opisa',
+    },
+    storage: {
+      title: 'Prostor na disku',
+      hint: 'Obrisana ili olakšana stranica i uklonjena verzija ostavljaju slobodan prostor u bazi: baza ga ponovo koristi, ali ga ne vraća disku. Sažimanje ga vraća, a da ništa ne menja na vašim stranicama.',
+      database: 'Baza podataka',
+      versions: 'od toga verzije stranica',
+      attachments: 'Prilozi',
+      files: {
+        one: '{size}, {count} datoteka',
+        few: '{size}, {count} datoteke',
+        other: '{size}, {count} datoteka',
+      },
+      run: 'Sažmi bazu',
+      running: 'Sažimanje je u toku: stranice ostaju čitljive, čuvanje čeka da se završi.',
+      lightening: 'Sažimanje čeka da se završi olakšavanje stranica.',
+      done: 'Baza je sažeta: {before} → {after}.',
+      already: 'Baza je već bila sažeta: {size}.',
+      pending:
+        'Baza je sažeta, ali čitanje koje je u toku još drži staru datoteku: prostor će biti vraćen disku kada za trenutak ponovo pokrenete sažimanje.',
+      diskSpace:
+        'Za sažimanje baze potrebno je {needed} slobodnog prostora na disku, a ostalo je {available}. Ništa nije izmenjeno.',
     },
     versions: {
       title: 'Istorija verzija',

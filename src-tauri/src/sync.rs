@@ -45,6 +45,14 @@ pub struct SyncHandle {
     running: tokio::sync::Mutex<()>,
 }
 
+impl SyncHandle {
+    /// Aucun passage en cours : le verrou des passages, tenu par qui ne doit pas tourner en même
+    /// temps qu'eux (compactage de la base, `storage.rs`). Un passage demandé entre-temps attend.
+    pub fn idle(&self) -> Option<tokio::sync::MutexGuard<'_, ()>> {
+        self.running.try_lock().ok()
+    }
+}
+
 struct Session {
     config: SyncConfig,
     vault: Option<Arc<Vault>>,

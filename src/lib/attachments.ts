@@ -70,6 +70,19 @@ export function formatSize(bytes: number): string {
   return `${value.toLocaleString(currentLocale(), { maximumFractionDigits: unit && value < 10 ? 1 : 0 })} ${units[unit]}`;
 }
 
+/**
+ * Place sur le disque, en Mo et Go décimaux (« 18,8 Mo », « 1,2 Go ») : les unités des cartes
+ * de Réglages › Données (versions, place sur le disque) et celles du Finder ou de l'Explorateur.
+ */
+export function formatDiskSize(bytes: number): string {
+  const giga = bytes >= 1e9;
+  return new Intl.NumberFormat(currentLocale(), {
+    style: 'unit',
+    unit: giga ? 'gigabyte' : 'megabyte',
+    maximumFractionDigits: 1,
+  }).format(bytes / (giga ? 1e9 : 1e6));
+}
+
 export async function saveAttachment(file: File): Promise<AttachmentRef> {
   const id = await (await engine()).saveAttachment(file, file.name);
   return { id, name: file.name, mime: file.type, size: file.size };

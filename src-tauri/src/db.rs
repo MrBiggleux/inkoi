@@ -90,6 +90,7 @@ mod tests {
             include_str!("notion.rs"),
             include_str!("recordings.rs"),
             include_str!("shell.rs"),
+            include_str!("storage.rs"),
             include_str!("sync.rs"),
             include_str!("transcribe.rs"),
             include_str!("updates.rs"),

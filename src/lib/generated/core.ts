@@ -302,6 +302,31 @@ heavy: boolean,
  */
 lightenable: boolean, };
 
+export type StorageUsage = { 
+/**
+ * Fichier de la base et son journal d'écriture (`-wal`).
+ */
+database: number, 
+/**
+ * Dont les versions des pages (ADR 0018), telles qu'elles sont gardées (compressées).
+ */
+versions: number, 
+/**
+ * Dossier des pièces jointes.
+ */
+attachments: number, 
+/**
+ * Nombre de fichiers dans ce dossier.
+ */
+attachmentFiles: number, };
+
+export type Compaction = { before: number, after: number, 
+/**
+ * La base est compactée, mais une lecture en cours retient encore l'ancien fichier : la
+ * place n'est pas encore rendue au disque (`after` compte l'ancien fichier et le journal).
+ */
+pending: boolean, };
+
 export type WritingDay = { day: string, words: number, };
 
 export type WritingStats = { today: number, days: Array<WritingDay>, 

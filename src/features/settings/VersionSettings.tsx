@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Select } from '@/bestiaire/Select';
 import { useLighten } from '@/features/lighten/lighten';
 import { describeError, useLocale, useT } from '@/i18n';
+import { formatDiskSize } from '@/lib/attachments';
 import { backend } from '@/lib/backend';
 import type { VersionPolicy, VersionsUsage } from '@/lib/types';
 import { toast } from '@/store/toasts';
@@ -41,12 +42,7 @@ export function VersionSettings() {
   };
 
   if (!usage) return null;
-  const size = (bytes: number) =>
-    new Intl.NumberFormat(locale, {
-      style: 'unit',
-      unit: bytes >= 1e9 ? 'gigabyte' : 'megabyte',
-      maximumFractionDigits: 1,
-    }).format(bytes >= 1e9 ? bytes / 1e9 : bytes / 1e6);
+  const size = formatDiskSize;
   const budget = (mb: number) => size(mb * 1e6);
   const reached = usage.budgetReachedAt
     ? new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(

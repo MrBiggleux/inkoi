@@ -19,6 +19,11 @@ export const errors: Messages['errors'] = {
   journalNotEnabled: 'Zaključavanje dnevnika nije uključeno',
   journalCorrupt: 'Dnevnik je nečitljiv: ništa nije izmenjeno',
   settingNotAllowed: 'Podešavanje nije dostupno iz interfejsa: {subject}',
+  databaseBusy:
+    'Baza je zauzeta sinhronizacijom, uvozom ili olakšavanjem stranica: pokušajte ponovo kada se to završi. Ništa nije izmenjeno.',
+  diskSpace: 'Nema dovoljno slobodnog prostora na disku: ništa nije izmenjeno',
+  databaseDamaged:
+    'Provera integriteta baze je pronašla problem: ništa nije izmenjeno. Izvezite podatke (Podešavanja › Podaci) pre bilo čega drugog.',
   spaceNotFound: 'Prostor nije pronađen',
   spaceNotEmpty: 'Ovaj prostor još sadrži stranice: prvo ih premestite ili obrišite',
   lastSpace: 'Poslednji prostor ne može da se obriše',

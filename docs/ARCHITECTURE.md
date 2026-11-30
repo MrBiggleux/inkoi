@@ -427,8 +427,9 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
       les cellules « Fichiers et médias » d'une base qui porteraient une `data:` (`database/files.ts`) : ce ne
       sont pas des nœuds image, l'action ne les lit pas.
     - **Place sur le disque** : chaque version « avant une conversion » porte le contenu lourd, et la base ne
-      rend jamais seule sa place au disque (aucun `VACUUM` hors de `purge_deleted_data`). Après l'action, le
-      fichier de la base ne maigrit donc pas, et les pièces jointes s'y ajoutent. La carte des Réglages le dit.
+      rend jamais seule sa place au disque. Après l'action, le fichier de la base ne maigrit donc pas, et les
+      pièces jointes s'y ajoutent. La carte des Réglages le dit, et renvoie à « Compacter la base » (lot M2.1,
+      plus bas), qui rend la place une fois la version d'avant retirée.
     - **Budget des versions** (ADR 0018 §3, décision de l'auteur du 30 novembre 2026) : ces versions comptent
       dans le budget, et partent **les premières** quand il est dépassé, les plus anciennes d'abord, avant toute
       version d'une autre origine (`trim_versions_to_budget`). Avant de commencer, l'action lit son plan
@@ -891,6 +892,38 @@ recopiées) : pièce jointe d'abord, `src` en secours, identifiant invalide jama
     `rows_search`) : lignes trouvées par l'index de recherche, plusieurs par base.
   - Miroir du moteur de démonstration : `src/lib/pageLinks.ts` (`extractLinks`, `linkSources`, `citingPages`),
     vérifié par la suite de cas partagée `crates/inkoi-core/tests/fixtures/links_cases.json`.
+- **Place sur le disque et compactage** (lot M2.1, `crates/inkoi-core/src/storage.rs`, `src-tauri/src/storage.rs`,
+  carte « Place sur le disque » de Réglages › Données, `features/settings/StorageSettings.tsx`) :
+  - `Database::storage_usage` : taille du fichier de la base et de son journal d'écriture (`-wal`), somme des
+    versions (`versions_size`) et parcours du dossier des pièces jointes. Aucune page n'est lue. Tailles affichées
+    en Mo et Go décimaux (`formatDiskSize`), comme la carte des versions.
+  - `Database::compact`, sur demande seulement, l'écrivain tenu de bout en bout : contrôle d'intégrité (une base
+    abîmée n'est pas touchée, `databaseDamaged`) ; place libre vérifiée, deux fois les données de la base
+    (`diskSpace`) ; journal vidé ; `VACUUM INTO` dans une copie voisine (`notylus.db-compact`) ; contrôle
+    d'intégrité de la copie ; recopie de la copie dans la base par l'API de sauvegarde de SQLite, en **une
+    transaction**, à travers l'écrivain ; point de contrôle `TRUNCATE`, qui recopie le journal dans le fichier, le
+    ramène à sa nouvelle taille et vide le journal ; contrôle rapide. Jusqu'à la recopie, rien n'est écrit dans la
+    base : un refus, une erreur ou un contrôle en échec la laissent telle quelle.
+  - Pourquoi pas un `VACUUM` en place : il est atomique, mais son résultat ne se contrôle qu'une fois validé. Pourquoi
+    pas un échange de fichiers : il faudrait fermer toutes les connexions, lecteurs du pool et `inkoi --mcp` compris.
+  - **Pas de sauvegarde avant** : rien n'est transformé (SQLite recopie les enregistrements tels quels), la base
+    n'est remplacée que par une copie contrôlée, en une transaction ; une sauvegarde de plus ajouterait encore la
+    taille de la base au moment où la place manque, sans rien garantir de plus. Les sauvegardes de `backups/`
+    restent celles d'avant une migration.
+  - **Arrêt brutal** : avant la recopie, la base n'a pas changé ; la recopie est une transaction ; le point de
+    contrôle se rejoue à l'ouverture ; une copie laissée par un arrêt est retirée à l'ouverture suivante
+    (`Database::open`). Essai : `crates/inkoi-core/tests/compact_kill.rs` tue pour de bon un processus qui compacte,
+    à des moments répartis sur toute la durée, puis rouvre, contrôle et relit tout.
+  - **Pendant le compactage** : les lecteurs du pool lisent (chacun garde l'état qu'il a commencé à lire), les
+    enregistrements attendent l'écrivain, l'interface affiche « Compactage en cours ». Une lecture longue (un
+    export) qui retient l'ancien état empêche le point de contrôle de rendre la place : le compte rendu le dit
+    (`pending`), la base est compactée et la place sera rendue au passage suivant.
+  - **Refus** (`databaseBusy`) : pendant une synchronisation (le verrou des passages de `SyncHandle`, gardé jusqu'à
+    la fin, fait aussi attendre un passage qui voudrait commencer) ; quand l'écrivain reste tenu plus de 2 s (import
+    d'une archive, écriture d'un import, page que l'on allège) ; quand un autre processus a écrit pendant la
+    reconstruction (`PRAGMA data_version`). « Alléger les pages » rend l'écrivain entre deux pages : c'est la carte
+    qui attend la fin du passage. La lecture d'un export Notion ou Craft, avant son écriture, ne tient pas la base :
+    le compactage peut se faire pendant ce temps, l'écriture de l'import attend sa fin.
 - Les migrations SQLite sont versionnées via `PRAGMA user_version` (`crates/inkoi-core/src/store.rs`, #79) :
   - avant la première migration d'une base existante, copie complète par `VACUUM INTO` dans `<données>/backups/`
     (`notylus-<date>-<n°>-v<version>.db`, 5 gardées) ; si la copie échoue, rien n'est migré, et le fichier

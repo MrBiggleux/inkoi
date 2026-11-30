@@ -169,7 +169,7 @@ export const settings = {
   data: {
     lighten: {
       title: 'Alléger les pages',
-      hint: 'Les images encore enregistrées dans le contenu des pages deviennent des pièces jointes : les pages s’ouvrent, s’enregistrent et se synchronisent plus vite. Une version de chaque page est gardée avant, et les entrées du journal ne sont pas touchées. Le fichier de la base ne maigrit pas pour autant : la version d’avant garde les images dans son contenu, et la place qu’elle libère ensuite est réutilisée par la base.',
+      hint: 'Les images encore enregistrées dans le contenu des pages deviennent des pièces jointes : les pages s’ouvrent, s’enregistrent et se synchronisent plus vite. Une version de chaque page est gardée avant, et les entrées du journal ne sont pas touchées. La base ne maigrit pas pour autant : la version d’avant garde les images dans son contenu. Une fois cette version retirée, « Compacter la base » rend la place au disque.',
       run: 'Alléger les pages',
       stop: 'Interrompre',
       searching: 'Recherche des pages à alléger…',
@@ -222,6 +222,24 @@ export const settings = {
       },
       item: '{title} : {name}',
       unnamedImage: 'image sans description',
+    },
+    storage: {
+      title: 'Place sur le disque',
+      hint: 'Une page supprimée ou allégée, une version retirée laissent de la place libre dans la base : elle la réutilise, sans la rendre au disque. Le compactage la rend, sans rien changer à vos pages.',
+      database: 'Base de données',
+      versions: 'dont versions des pages',
+      attachments: 'Pièces jointes',
+      files: { one: '{size}, {count} fichier', other: '{size}, {count} fichiers' },
+      run: 'Compacter la base',
+      running:
+        'Compactage en cours : vos pages restent lisibles, les enregistrements attendent la fin.',
+      lightening: 'Le compactage attend la fin de l’allègement des pages.',
+      done: 'Base compactée : {before} → {after}.',
+      already: 'La base était déjà compacte : {size}.',
+      pending:
+        'Base compactée, mais une lecture en cours retient encore l’ancien fichier : la place sera rendue au disque en relançant le compactage dans un instant.',
+      diskSpace:
+        'Il faut {needed} de libre sur le disque pour compacter la base, et il en reste {available}. Rien n’a été modifié.',
     },
     versions: {
       title: 'Historique des versions',

@@ -160,7 +160,7 @@ export const settings: Messages['settings'] = {
   data: {
     lighten: {
       title: 'Lighten pages',
-      hint: 'Images still stored inside the content of pages become attachments: pages open, save and sync faster. A version of each page is kept first, and journal entries are left untouched. The database file does not shrink for all that: the earlier version keeps the images in its content, and the space it frees later is reused by the database.',
+      hint: 'Images still stored inside the content of pages become attachments: pages open, save and sync faster. A version of each page is kept first, and journal entries are left untouched. The database does not shrink for all that: the earlier version keeps the images in its content. Once that version is removed, “Compact the database” gives the space back to the disk.',
       run: 'Lighten pages',
       stop: 'Stop',
       searching: 'Looking for pages to lighten…',
@@ -211,6 +211,23 @@ export const settings: Messages['settings'] = {
       },
       item: '{title}: {name}',
       unnamedImage: 'image without a description',
+    },
+    storage: {
+      title: 'Disk space',
+      hint: 'A deleted or lightened page, a removed version leave free space in the database: it reuses that space without giving it back to the disk. Compacting gives it back, without changing anything in your pages.',
+      database: 'Database',
+      versions: 'of which page versions',
+      attachments: 'Attachments',
+      files: { one: '{size}, {count} file', other: '{size}, {count} files' },
+      run: 'Compact the database',
+      running: 'Compacting: your pages stay readable, saving waits until it is done.',
+      lightening: 'Compacting waits until pages are lightened.',
+      done: 'Database compacted: {before} → {after}.',
+      already: 'The database was already compact: {size}.',
+      pending:
+        'Database compacted, but a read in progress still holds the old file: the space will be given back to the disk when you compact again in a moment.',
+      diskSpace:
+        'Compacting the database needs {needed} of free disk space, and {available} is left. Nothing was changed.',
     },
     versions: {
       title: 'Version history',

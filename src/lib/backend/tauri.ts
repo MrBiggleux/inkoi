@@ -208,6 +208,8 @@ export const tauriBackend: Backend = {
     invoke('data_import_craft', { folderTitle, reimport: options?.reimport ?? null }),
   dataImportEvernote: (folderTitle) => invoke('data_import_evernote', { folderTitle }),
   dataImportDocs: (folderTitle) => invoke('data_import_docs', { folderTitle }),
+  storageUsage: () => invoke('storage_usage'),
+  compactDatabase: () => invoke('storage_compact'),
   dataImportKeep: (folderTitle, { archiveTitle, folder }) =>
     invoke('data_import_keep', { folderTitle, archiveTitle, folder }),
   dataImportMarkdown: (folderTitle, { obsidian, folder }) =>

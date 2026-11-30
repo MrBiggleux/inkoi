@@ -18,6 +18,10 @@ export type ErrorCode =
   | 'invalidContent'
   | 'pageExists'
   | 'settingNotAllowed'
+  /* Compactage de la base (M2.1) */
+  | 'databaseBusy'
+  | 'diskSpace'
+  | 'databaseDamaged'
   | 'spaceNotFound'
   | 'spaceNotEmpty'
   | 'lastSpace'

@@ -19,6 +19,7 @@ use std::sync::{mpsc, Arc};
 use std::time::Instant;
 
 use inkoi_core::database::RowQuery;
+use inkoi_core::storage::CompactOptions;
 use inkoi_core::{Database, PageKind, PagePatch, SqliteStore};
 use serde_json::Value;
 
@@ -1227,6 +1228,92 @@ fn run(dir: &Path) {
         single,
         None,
         "attend la fin de l'écriture",
+    );
+
+    // Place sur le disque et compactage (M2.1). La base de travail a reçu toutes les écritures
+    // des mesures, dont le document illustré, allégé : sa version d'avant garde ses 50 images.
+    let mb = |bytes: u64| bytes as f64 / 1e6;
+    let (cold, warm, _) = twice(|| db.storage_usage(&files).expect("place"));
+    add(
+        "Place sur le disque (base, versions, 50 pièces jointes)",
+        (cold, warm),
+        None,
+        "tailles des fichiers, des versions et du dossier ; aucune page lue",
+    );
+    let compaction = |label: &str| {
+        let start = Instant::now();
+        let steps = std::cell::RefCell::new(Vec::new());
+        let mark = |step: &'static str| steps.borrow_mut().push((step, start.elapsed()));
+        let before_copy = |_: &rusqlite::Connection| mark("contrôle de la base, place, journal");
+        let after_copy = |_: &Path| mark("copie reconstruite (`VACUUM INTO`)");
+        let options = CompactOptions {
+            before_copy: Some(&before_copy),
+            after_copy: Some(&after_copy),
+            ..CompactOptions::default()
+        };
+        let done = db.compact_with(&options).expect("compactage");
+        let total = start.elapsed();
+        let steps = steps.into_inner();
+        let mut detail = Vec::new();
+        let mut last = std::time::Duration::ZERO;
+        for (step, at) in &steps {
+            detail.push(format!("{step} {:.0} ms", (*at - last).as_secs_f64() * 1e3));
+            last = *at;
+        }
+        detail.push(format!(
+            "contrôle de la copie, recopie, point de contrôle, contrôle rapide {:.0} ms",
+            (total - last).as_secs_f64() * 1e3
+        ));
+        println!(
+            "- {label} : {:.1} Mo → {:.1} Mo en {:.0} ms ({})",
+            mb(done.before),
+            mb(done.after),
+            total.as_secs_f64() * 1e3,
+            detail.join(", ")
+        );
+        assert!(!done.pending);
+        total.as_secs_f64() * 1e3
+    };
+    println!("### Compactage (M2.1)\n");
+    let first = compaction("Base de travail, après les mesures");
+    let again = compaction("Même base, aussitôt recompactée");
+    add(
+        "Compactage de la base de travail, puis aussitôt de nouveau",
+        (first, again),
+        None,
+        "deux contrôles d'intégrité compris ; l'écrivain est tenu, les lecteurs lisent",
+    );
+    // La version d'avant du document allégé retirée : le compactage rend ses 23 Mo.
+    db.write(|s| {
+        for version in s.list_versions(&illustrated)? {
+            if version.origin == inkoi_core::versions::VersionOrigin::BeforeConvert {
+                s.delete_version(&version.id)?;
+            }
+        }
+        Ok(())
+    })
+    .expect("versions d'avant retirées");
+    let after_lighten = compaction("Après le retrait de la version d'avant du document allégé");
+    add(
+        "Compactage après le retrait de la version d'avant (50 images)",
+        (after_lighten, after_lighten),
+        None,
+        "une seule mesure, reportée dans les deux colonnes",
+    );
+    let usage = db.storage_usage(&files).expect("place");
+    println!(
+        "- Place à la fin : base {:.1} Mo, dont versions {:.1} Mo ; pièces jointes {:.1} Mo, {} fichiers ; toutes les pages se relisent : {}\n",
+        mb(usage.database),
+        mb(usage.versions),
+        mb(usage.attachments),
+        usage.attachment_files,
+        db.read(|s| {
+            for page in s.list_pages()? {
+                s.get_page(&page.id)?;
+            }
+            Ok(true)
+        })
+        .expect("relecture")
     );
 
     // Volumes réels de la base mesurée.

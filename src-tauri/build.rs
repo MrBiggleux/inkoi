@@ -73,6 +73,9 @@ const COMMANDS: &[&str] = &[
     "data_import_evernote",
     "data_import_keep",
     "data_import_docs",
+    // Place sur le disque (M2.1)
+    "storage_usage",
+    "storage_compact",
     "recordings_start",
     "recordings_append",
     "recordings_finish",

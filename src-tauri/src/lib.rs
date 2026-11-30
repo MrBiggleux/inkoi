@@ -24,6 +24,7 @@ mod save_targets;
 mod secrets;
 mod settings_access;
 mod shell;
+mod storage;
 mod sync;
 mod transcribe;
 mod updates;
@@ -340,6 +341,8 @@ pub fn run() {
             data::data_import_evernote,
             data::data_import_keep,
             data::data_import_docs,
+            storage::storage_usage,
+            storage::storage_compact,
             recordings::recordings_start,
             recordings::recordings_append,
             recordings::recordings_finish,

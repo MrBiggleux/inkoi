@@ -34,6 +34,7 @@ pub mod pool;
 mod schema_tests;
 pub mod search;
 pub mod spaces;
+pub mod storage;
 pub mod store;
 pub mod tasks;
 pub mod trash;

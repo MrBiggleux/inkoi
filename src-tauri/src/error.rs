@@ -60,6 +60,14 @@ pub enum ErrorCode {
     InvalidContent,
     /// Réglage absent de la liste de `settings_access` ; `subject` : la clé.
     SettingNotAllowed,
+    /* Compactage de la base (M2.1) */
+    /// Base tenue par une synchronisation, un import ou un allègement : l'action est refusée.
+    DatabaseBusy,
+    /// Place libre insuffisante pour compacter ; `subject` : octets nécessaires, `detail` :
+    /// octets libres.
+    DiskSpace,
+    /// Contrôle d'intégrité de la base en échec ; `detail` : ce que SQLite a relevé.
+    DatabaseDamaged,
     /* Espaces (E1.3, ADR 0017) */
     /// `subject` : l'identifiant de l'espace.
     SpaceNotFound,
@@ -352,6 +360,9 @@ impl From<CoreError> for Error {
             CoreError::VersionCorrupt(reason) => err!(VersionCorrupt).detail(reason),
             CoreError::VersionKindChanged(id) => err!(VersionKindChanged, id),
             CoreError::VersionSealed(id) => err!(VersionSealed, id),
+            CoreError::Busy => err!(DatabaseBusy),
+            CoreError::DiskSpace { needed, available } => err!(DiskSpace, needed.to_string()).detail(available),
+            CoreError::Damaged(found) => err!(DatabaseDamaged).detail(found),
         }
     }
 }
