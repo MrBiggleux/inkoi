@@ -18,6 +18,7 @@ mod mcp_server;
 mod notion;
 mod onenote;
 mod quick_note;
+mod quit;
 mod recipes;
 mod recordings;
 mod save_targets;
@@ -83,6 +84,8 @@ pub struct AppState {
     pub sync_folders: save_targets::SaveTargets,
     /// Mises à jour depuis le site du Bestiaire (#72, `updates.rs`).
     pub updates: updates::Updates,
+    /// Sortie retenue le temps que la page envoie ce qui attend (`quit.rs`).
+    pub quit: quit::Quit,
     /// Rappels, icône de la zone de notification (#98, `background.rs`).
     pub background: background::Background,
     /// Exports de livres en cours (L1.5, `books.rs`) : annulation.
@@ -218,6 +221,7 @@ pub fn run() {
                 save_targets: save_targets::SaveTargets::default(),
                 sync_folders: save_targets::SaveTargets::default(),
                 updates,
+                quit: quit::Quit::default(),
                 background: background::Background::default(),
                 books: books::Books::default(),
                 manuscripts: manuscript::Manuscripts::default(),
@@ -379,7 +383,14 @@ pub fn run() {
             updates::updates_check,
             updates::updates_download,
             updates::updates_install,
+            quit::app_quit_ready,
         ])
-        .run(tauri::generate_context!())
-        .expect("erreur au lancement d'Inkoi");
+        .build(tauri::generate_context!())
+        .expect("erreur au lancement d'Inkoi")
+        .run(|app, event| {
+            // Quitter (menu de l'icône, ⌘Q, mise à jour) : la page envoie d'abord ce qui attend.
+            if let tauri::RunEvent::ExitRequested { code, api, .. } = &event {
+                quit::on_exit_requested(app, *code, api);
+            }
+        });
 }

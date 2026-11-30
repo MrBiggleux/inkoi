@@ -153,6 +153,13 @@ pub fn on_close_requested(window: &tauri::Window, api: &tauri::CloseRequestApi) 
     if keep && app.tray_by_id(TRAY_ID).is_some() {
         api.prevent_close();
         let _ = window.hide();
+        return;
+    }
+    // Fenêtre principale vraiment fermée : la page envoie d'abord ce qui attend (`quit.rs`),
+    // puis la fenêtre se ferme.
+    if window.label() == "main" {
+        api.prevent_close();
+        crate::quit::request(app, crate::quit::Then::Close);
     }
 }
 

@@ -88,6 +88,7 @@ mod tests {
             include_str!("craft.rs"),
             include_str!("data.rs"),
             include_str!("notion.rs"),
+            include_str!("quit.rs"),
             include_str!("recordings.rs"),
             include_str!("shell.rs"),
             include_str!("storage.rs"),

@@ -887,7 +887,11 @@ déjà ouverte au lieu d'en lancer une seconde. Réglages › Général › Arri
 fenêtre** (comme Gitsune) : `tauri-plugin-window-state` les enregistre à la fermeture (et en quittant) et les rétablit
 à la création, agrandie ou plein écran compris, jamais la visibilité ; la fenêtre principale est créée cachée
 (`tauri.conf.json`) et `background::start` la montre une fois replacée, sauf lancement caché ; la note rapide en est
-exclue. Le moteur de démonstration n'a pas
+exclue. **Quitter sans rien perdre** (`src-tauri/src/quit.rs`) : quitter (menu de l'icône, ⌘Q, installation
+d'une mise à jour) et fermer la fenêtre principale quand rien ne la garde dans la zone de notification sont retenus ;
+le cœur envoie `inkoi://before-quit`, la page vide ce qui attend (`app/beforeQuit.ts` : saisies et enregistrements
+retardés, taille d'un widget de l'accueil), attend ses écritures locales (`lib/backend/writesInFlight.ts`) et répond
+par `app_quit_ready`. Sans réponse au bout de 3 secondes, la sortie reprend quand même. Le moteur de démonstration n'a pas
 de cœur : `store/agenda.ts` y calcule encore les rappels des pages.
 
 Les évènements **Google Agenda** (#199) rejoignent ce mécanisme sans le réécrire : `store/googleCalendarWatch.ts` garde

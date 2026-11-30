@@ -1,12 +1,13 @@
 [[set]]
 identifier = "system"
-description = "Tâches datées, textes des rappels, zone de notification et lancement avec la session."
+description = "Tâches datées, textes des rappels, zone de notification, lancement avec la session, et réponse avant de quitter (la page a envoyé ce qui attendait)."
 permissions = [
   "allow-tasks-list",
   "allow-reminders-configure",
   "allow-system-background-get",
   "allow-system-background-set",
   "allow-quick-note-show",
+  "allow-app-quit-ready",
 ]
 
 [[set]]

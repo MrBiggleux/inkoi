@@ -173,6 +173,8 @@ const COMMANDS: &[&str] = &[
     "updates_check",
     "updates_download",
     "updates_install",
+    // Quitter sans rien perdre : la page a envoyé ce qui attendait (`quit.rs`)
+    "app_quit_ready",
 ];
 
 fn main() {

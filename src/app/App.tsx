@@ -28,6 +28,8 @@ import { useConfluence } from '@/lib/confluence';
 import { useJira } from '@/lib/jira';
 import { useT } from '@/i18n';
 import { useLanguageStore } from '@/store/language';
+import { backend } from '@/lib/backend';
+import { prepareToQuit } from './beforeQuit';
 import { useAi } from '@/store/ai';
 import { startReminderLoop, useAgenda } from '@/store/agenda';
 import { startConfluenceWatch } from '@/store/confluenceWatch';
@@ -144,6 +146,11 @@ export function App() {
   useEffect(() => {
     document.documentElement.lang = language;
   }, [language]);
+
+  // Quitter sans rien perdre : le cœur attend que la page ait envoyé ce qui attendait.
+  useEffect(() => {
+    return backend.onBeforeQuit(prepareToQuit);
+  }, []);
 
   useEffect(() => {
     void useJournalLock.getState().load();

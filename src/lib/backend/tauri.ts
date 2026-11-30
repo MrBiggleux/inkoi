@@ -308,6 +308,26 @@ export const tauriBackend: Backend = {
       stop?.();
     };
   },
+  onBeforeQuit(handler) {
+    // Sortie retenue par le cœur (`src-tauri/src/quit.rs`) : on envoie ce qui attend, puis on
+    // répond, que l'envoi ait réussi ou non (le cœur quitte de toute façon au bout de son délai).
+    let stop: (() => void) | null = null;
+    let stopped = false;
+    void import('@tauri-apps/api/event').then(({ listen }) =>
+      listen('inkoi://before-quit', () => {
+        void handler()
+          .catch(() => undefined)
+          .finally(() => void invoke('app_quit_ready').catch(() => undefined));
+      }).then((un) => {
+        if (stopped) un();
+        else stop = un;
+      }),
+    );
+    return () => {
+      stopped = true;
+      stop?.();
+    };
+  },
   backgroundSettings: () => invoke('system_background_get'),
   setBackgroundSettings: (patch) => invoke('system_background_set', { patch }),
   aiStatus: () => invoke('ai_status'),

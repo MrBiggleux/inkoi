@@ -32,6 +32,7 @@ import type { SearchHit } from '../searchText';
 import type { BackgroundSettings, ReminderNotice, ReminderTexts, TaskItem } from '../tasks';
 import type { InstallOutcome, UpdateInfo } from '../updates';
 import { readAfterWrite } from './readAfterWrite';
+import { trackWrites } from './writesInFlight';
 import type {
   BookOutline,
   WritingStats,
@@ -639,6 +640,13 @@ export interface Backend {
   quickNoteSaved(pageId: string): Promise<void>;
   /** Notes enregistrées depuis la note rapide (fenêtre principale). */
   onQuickNoteSaved(handler: (pageId: string) => void): () => void;
+  /**
+   * Avant de quitter (`src-tauri/src/quit.rs`) : le cœur retient la sortie, `handler` envoie ce
+   * qui attendait et attend ses écritures, puis le cœur quitte (au plus quelques secondes après,
+   * même sans réponse). Renvoie de quoi arrêter d'écouter. Démo : jamais appelé (un onglet de
+   * navigateur se ferme sans prévenir ; `pagehide` y suffit).
+   */
+  onBeforeQuit(handler: () => Promise<void>): () => void;
 
   /* Liens et système */
   linkPreview(url: string): Promise<LinkPreview>;
@@ -700,5 +708,8 @@ const engine: Backend = isTauri
   ? (await import('./tauri')).tauriBackend
   : (await import('./demo')).demoBackend;
 
-/** Le moteur, sous la règle « une page se lit après ses écritures » (`readAfterWrite.ts`). */
-export const backend: Backend = readAfterWrite(engine);
+/**
+ * Le moteur, sous la règle « une page se lit après ses écritures » (`readAfterWrite.ts`), ses
+ * écritures locales suivies pour quitter sans rien perdre (`writesInFlight.ts`).
+ */
+export const backend: Backend = trackWrites(readAfterWrite(engine));
