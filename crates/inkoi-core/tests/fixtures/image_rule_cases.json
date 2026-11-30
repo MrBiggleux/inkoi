@@ -1,0 +1,27 @@
+{
+  "about": "Sort d'une image qui devient une pièce jointe (ADR 0020 §2) : gardée telle quelle ou réduite, et sous quelle extension. Une seule règle pour l'éditeur (`imageRule`, `src/lib/files.ts`) et pour les importeurs du cœur (`import::images::image_rule`). `decodable` : l'appareil sait décoder l'image (le navigateur pour l'éditeur, la bibliothèque d'images pour le cœur). `reduce` : type de l'image réduite à 1 800 px de large, `null` si le fichier d'origine est gardé. `extension` : celle que la règle impose, `null` si le fichier garde celle de son nom.",
+  "keepLimit": 5242880,
+  "reducedWidth": 1800,
+  "cases": [
+    { "name": "photo JPEG de 2 Mio", "type": "image/jpeg", "size": 2097152, "decodable": true, "reduce": null, "extension": "jpg" },
+    { "name": "JPEG de 5 Mio pile", "type": "image/jpeg", "size": 5242880, "decodable": true, "reduce": null, "extension": "jpg" },
+    { "name": "JPEG d'un octet de plus que 5 Mio", "type": "image/jpeg", "size": 5242881, "decodable": true, "reduce": "image/jpeg", "extension": "jpg" },
+    { "name": "capture PNG légère", "type": "image/png", "size": 300000, "decodable": true, "reduce": null, "extension": "png" },
+    { "name": "PNG lourd", "type": "image/png", "size": 9000000, "decodable": true, "reduce": "image/png", "extension": "png" },
+    { "name": "WebP léger", "type": "image/webp", "size": 800000, "decodable": true, "reduce": null, "extension": "webp" },
+    { "name": "WebP lourd", "type": "image/webp", "size": 7000000, "decodable": true, "reduce": "image/png", "extension": "png" },
+    { "name": "BMP lourd", "type": "image/bmp", "size": 20000000, "decodable": true, "reduce": "image/png", "extension": "png" },
+    { "name": "AVIF lourd", "type": "image/avif", "size": 6000000, "decodable": true, "reduce": "image/png", "extension": "png" },
+    { "name": "AVIF lourd que l'appareil ne décode pas", "type": "image/avif", "size": 6000000, "decodable": false, "reduce": null, "extension": "avif" },
+    { "name": "GIF animé lourd", "type": "image/gif", "size": 12000000, "decodable": true, "reduce": null, "extension": "gif" },
+    { "name": "SVG lourd", "type": "image/svg+xml", "size": 6000000, "decodable": false, "reduce": null, "extension": "svg" },
+    { "name": "SVG que l'appareil sait décoder", "type": "image/svg+xml", "size": 6000000, "decodable": true, "reduce": null, "extension": "svg" },
+    { "name": "HEIC léger qui se décode", "type": "image/heic", "size": 1500000, "decodable": true, "reduce": "image/jpeg", "extension": "jpg" },
+    { "name": "HEIC qui ne se décode pas", "type": "image/heic", "size": 1500000, "decodable": false, "reduce": null, "extension": null },
+    { "name": "TIFF lourd qui ne se décode pas", "type": "image/tiff", "size": 30000000, "decodable": false, "reduce": null, "extension": null },
+    { "name": "JPEG lourd abîmé", "type": "image/jpeg", "size": 8000000, "decodable": false, "reduce": null, "extension": "jpg" },
+    { "name": "type en majuscules", "type": "IMAGE/PNG", "size": 9000000, "decodable": true, "reduce": "image/png", "extension": "png" },
+    { "name": "type inconnu qui se décode", "type": "", "size": 400000, "decodable": true, "reduce": "image/jpeg", "extension": "jpg" },
+    { "name": "type inconnu qui ne se décode pas", "type": "", "size": 400000, "decodable": false, "reduce": null, "extension": null }
+  ]
+}

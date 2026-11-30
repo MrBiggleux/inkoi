@@ -119,11 +119,27 @@ fn page_ramenee_au_flux() {
 
 #[test]
 fn image_introuvable_au_rapport() {
+    // Image distante que l'import n'a pas pu enregistrer : elle garde son adresse (aucune perte,
+    // ADR 0020 §2) et le rapport la nomme.
     let html = r#"<html><body><div><img alt="photo" src="https://graph.microsoft.com/x/resources/9/$value"/></div></body></html>"#;
     let mut files = Files::default();
     let page = convert(html, &mut files);
-    assert!(page.blocks.is_empty());
-    assert_eq!(files.issues, [(IssueCode::MissingFile, "photo".into())]);
+    assert_eq!(page.blocks.len(), 1);
+    assert_eq!(page.blocks[0]["type"], "image");
+    assert_eq!(
+        page.blocks[0]["attrs"]["src"],
+        "https://graph.microsoft.com/x/resources/9/$value"
+    );
+    assert_eq!(page.blocks[0]["attrs"]["alt"], "photo");
+    assert_eq!(files.issues, [(IssueCode::RemoteImage, "photo".into())]);
+
+    // Image incorporée dans le HTML : gardée telle quelle. Sans source lisible : signalée.
+    let html = r#"<html><body><div><img alt="a" src="data:image/png;base64,iVBORw0KGgo="/><img alt="b" src="fichier-local.png"/></div></body></html>"#;
+    let mut files = Files::default();
+    let page = convert(html, &mut files);
+    assert_eq!(page.blocks.len(), 1);
+    assert_eq!(page.blocks[0]["attrs"]["src"], "data:image/png;base64,iVBORw0KGgo=");
+    assert_eq!(files.issues, [(IssueCode::MissingFile, "b".into())]);
 }
 
 #[test]

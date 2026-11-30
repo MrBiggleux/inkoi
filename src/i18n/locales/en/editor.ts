@@ -401,6 +401,14 @@ export const editor: Messages['editor'] = {
     chooseFile: 'Choose a file',
     link: 'Link',
     notImage: 'This file is not an image.',
+    unreadableImage: 'Unable to read this image.',
+    metadataKept:
+      '“{name}” is kept with its metadata (location, device, author): Inkoi cannot remove it from this format.',
+    pageChanged: 'the page was closed or changed while the file was being saved',
+    copyWithoutImages: {
+      one: '{count} copied image cannot be pasted into another app; it still pastes in Inkoi.',
+      other: '{count} copied images cannot be pasted into another app; they still paste in Inkoi.',
+    },
     preparingImage: 'Preparing the image…',
     resize: 'Resize · double-click: full width',
     widthPercent: '{value}%',

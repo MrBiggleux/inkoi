@@ -81,7 +81,12 @@ export const notion: Messages['notion'] = {
     htmlKept: 'HTML zadržan kao običan tekst',
     unresolvedLink: 'Veza ka stranici ili fajlu kojeg nema u izvozu (tekst zadržan)',
     missingFile: 'Slika ili fajl nisu pronađeni u izvozu',
-    imageAsAttachment: 'Slika je prevelika, zadržana kao prilog',
+    imageAsAttachment: 'Slika zadržana kao priloženi fajl, bez bloka slike',
+    remoteImage:
+      'Udaljena slika nije sačuvana: blok zadržava adresu, koja možda više neće raditi (privremena veza, ograničen pristup)',
+    metadataKept:
+      'Slika zadržana sa metapodacima (lokacija, uređaj, autor): nisu mogli biti bezbedno uklonjeni',
+    metaNotApplied: 'Oznake ili zakačenje nisu preneti za ovu stranicu: sama stranica je uvezena',
     unreadableText: 'Pogrešno kodiran tekst: nečitljivi znakovi zamenjeni',
     invalidCsv: 'Nečitljiva baza, zadržana takva kakva je u dokumentu',
     orphanFile: 'Fajl koji ne pominje nijedna stranica, dodat kao prilog',

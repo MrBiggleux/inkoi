@@ -8,13 +8,11 @@ use md5::{Digest, Md5};
 use serde_json::Value;
 
 use super::*;
+use crate::import::images::check;
 use crate::SqliteStore;
 
-/// Plus petit PNG valable (1 × 1).
-const PNG: &[u8] = &[
-    0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 1, 0, 0, 0, 1, 8,
-    6, 0, 0, 0, 0x1F, 0x15, 0xC4, 0x89,
-];
+/// Capture d'essai portant une position GPS, un appareil, un auteur (suite partagée du nettoyage).
+const PNG: &[u8] = check::GPS_PNG;
 
 fn enex(notes: &str) -> Vec<u8> {
     format!(
@@ -75,7 +73,8 @@ fn importe_sans_perte_et_sans_doublon() {
         .commit(&store, dir.path(), "Importé d'Evernote")
         .unwrap();
     assert_eq!(report.pages, 2, "{report:#?}");
-    assert_eq!(report.attachments, 1, "{report:#?}");
+    // L'image et le fichier de la note : deux pièces jointes.
+    assert_eq!(report.attachments, 2, "{report:#?}");
     let codes: Vec<_> = report.issues.iter().map(|i| i.code).collect();
     assert!(codes.contains(&IssueCode::UnsupportedBlock), "{report:#?}");
 
@@ -87,10 +86,13 @@ fn importe_sans_perte_et_sans_doublon() {
     assert_eq!(tasks.iter().filter(|t| t["attrs"]["checked"] == true).count(), 1);
     let images = find(&content, "image");
     assert_eq!(images.len(), 1, "{content}");
-    assert!(images[0]["attrs"]["src"]
-        .as_str()
-        .unwrap()
-        .starts_with("data:image/png;base64,"));
+    // Image en pièce jointe (ADR 0020) : citée par son nœud, écrite dans le dossier, page au schéma 2.
+    let image = check::attached(images[0]);
+    assert!(image.ends_with(".png"), "{image}");
+    // Recopiée sans ses métadonnées (ADR 0020 §2).
+    check::cleaned(dir.path(), image, check::CLEAN_PNG);
+    assert!(!content.to_string().contains("data:"), "{content}");
+    check::schema_2(&store, &page.id);
     assert_eq!(find(&content, "attachment").len(), 1, "{content}");
     assert_eq!(find(&content, "bulletList").len(), 1, "{content}");
     assert!(content.to_string().contains("🔒"));
@@ -134,4 +136,88 @@ fn un_dossier_par_carnet() {
 fn refuse_un_fichier_sans_note() {
     let files = vec![("vide.enex".to_owned(), b"<html>pas un export</html>".to_vec())];
     assert!(matches!(plan(&files, &HashSet::new()), Err(NotionError::NotAnExport)));
+}
+
+/// Ce qui n'est pas une image pour l'import reste un fichier joint, comme avant le lot : une photo
+/// HEIC, et une image trop lourde pour être lue en mémoire. Celle-ci faisait échouer tout l'import
+/// (elle était relue en mémoire au moment d'être recopiée, au-delà de la limite de lecture).
+#[test]
+fn image_trop_lourde_ou_d_un_autre_format_reste_un_fichier_joint() {
+    let engine = base64::engine::general_purpose::STANDARD;
+    let mut gif = b"GIF89a".to_vec();
+    gif.resize(33 * 1024 * 1024, 0);
+    let resource = |data: &[u8], mime: &str, name: &str| {
+        format!(
+            r#"<resource><data encoding="base64">{}</data><mime>{mime}</mime><resource-attributes><file-name>{name}</file-name></resource-attributes></resource>"#,
+            engine.encode(data)
+        )
+    };
+    let media = |data: &[u8], mime: &str| format!(r#"<en-media hash="{:x}" type="{mime}"/>"#, Md5::digest(data));
+    let heic = b"\0\0\0\x18ftypheic photo de telephone";
+    let note = format!(
+        r#"<note><title>Lourde</title><content><![CDATA[<en-note><div>Avant</div><div>{}</div><div>{}</div></en-note>]]></content>{}{}</note>"#,
+        media(&gif, "image/gif"),
+        media(heic, "image/heic"),
+        resource(&gif, "image/gif", "animation.gif"),
+        resource(heic, "image/heic", "IMG_0001.HEIC"),
+    );
+    let store = SqliteStore::open_in_memory().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let files = vec![("Carnet.enex".to_owned(), enex(&note))];
+    let report = plan(&files, &HashSet::new())
+        .unwrap()
+        .commit(&store, dir.path(), "Importé d'Evernote")
+        .unwrap();
+    let pages = store.list_pages().unwrap();
+    let page = pages.iter().find(|p| p.title == "Lourde").unwrap();
+    let content = store.get_page(&page.id).unwrap().content;
+    assert!(find(&content, "image").is_empty(), "{content}");
+    let attached = find(&content, "attachment");
+    assert_eq!(attached.len(), 2, "{content}");
+    let id_of = |name: &str| {
+        let block = attached.iter().find(|a| a["attrs"]["name"] == name);
+        block.unwrap_or_else(|| panic!("{name} absent"))["attrs"]["id"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    // Recopiés tels quels, octet pour octet.
+    let lourde = std::fs::metadata(dir.path().join(id_of("animation.gif"))).unwrap();
+    assert_eq!(lourde.len(), gif.len() as u64);
+    assert_eq!(std::fs::read(dir.path().join(id_of("IMG_0001.HEIC"))).unwrap(), heic);
+    // Seule l'image trop lourde est signalée ; un HEIC est un fichier comme un autre.
+    let issues: Vec<_> = report.issues.iter().map(|i| (i.code, i.detail.as_str())).collect();
+    assert_eq!(issues, [(IssueCode::ImageAsAttachment, "animation.gif")]);
+}
+
+/// Une pièce jointe qui n'est pas annoncée comme une image reste un fichier joint, quoi que
+/// disent ses premiers octets : un texte qui commence par « BM » n'est pas un BMP, un PNG annoncé
+/// `application/octet-stream` garde son nom et s'ouvre comme un fichier.
+#[test]
+fn piece_jointe_non_annoncee_comme_image_reste_un_fichier() {
+    let engine = base64::engine::general_purpose::STANDARD;
+    let text = b"BM suivi du budget de mars";
+    let note = format!(
+        r#"<note><title>Suivi</title><content><![CDATA[<en-note><div>Avant</div><div><en-media hash="{:x}" type="text/plain"/></div><div><en-media hash="{:x}" type="application/octet-stream"/></div></en-note>]]></content><resource><data encoding="base64">{}</data><mime>text/plain</mime><resource-attributes><file-name>suivi.txt</file-name></resource-attributes></resource><resource><data encoding="base64">{}</data><mime>application/octet-stream</mime><resource-attributes><file-name>capture.png</file-name></resource-attributes></resource></note>"#,
+        Md5::digest(text),
+        Md5::digest(PNG),
+        engine.encode(text),
+        engine.encode(PNG),
+    );
+    let store = SqliteStore::open_in_memory().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    plan(&[("Carnet.enex".to_owned(), enex(&note))], &HashSet::new())
+        .unwrap()
+        .commit(&store, dir.path(), "Importé d'Evernote")
+        .unwrap();
+    let pages = store.list_pages().unwrap();
+    let page = pages.iter().find(|p| p.title == "Suivi").unwrap();
+    let content = store.get_page(&page.id).unwrap().content;
+    assert!(find(&content, "image").is_empty(), "{content}");
+    let mut names: Vec<_> = find(&content, "attachment")
+        .iter()
+        .map(|a| a["attrs"]["name"].as_str().unwrap().to_owned())
+        .collect();
+    names.sort();
+    assert_eq!(names, ["capture.png", "suivi.txt"]);
 }

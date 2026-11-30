@@ -17,16 +17,24 @@ const SECRETS: &[&str] = &[
     "soleil voile",
     "intime",
     "Confidence",
+    // La photo de l'entrée (`PHOTO`), telle qu'elle serait lue dans la base.
+    "UGhvdG9EZUNhbWlsbGVBS3lvdG8",
 ];
 
 fn doc(text: &str) -> Value {
     json!({ "type": "doc", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": text }] }] })
 }
 
-/// Contenu d'une entrée : un paragraphe et une tâche datée (qui ne doit jamais être extraite).
+/// Photo d'une entrée, gardée dans son contenu (ADR 0020 §2, décision prise après le lot M1.3) :
+/// elle est scellée avec lui, alors qu'une pièce jointe resterait en clair sur le disque.
+const PHOTO: &str = "data:image/jpeg;base64,UGhvdG9EZUNhbWlsbGVBS3lvdG8=";
+
+/// Contenu d'une entrée : un paragraphe, une photo et une tâche datée (qui ne doit jamais être
+/// extraite).
 fn diary(text: &str) -> Value {
     json!({ "type": "doc", "content": [
         { "type": "paragraph", "content": [{ "type": "text", "text": text }] },
+        { "type": "image", "attrs": { "src": PHOTO, "alt": "Plage" } },
         { "type": "taskList", "content": [{ "type": "taskItem", "attrs": { "checked": false },
           "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Appeler Camille @2026-11-30" }] }] }] }
     ]})

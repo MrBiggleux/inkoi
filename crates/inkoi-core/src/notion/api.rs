@@ -315,7 +315,14 @@ fn convert_block(kind: &str, data: &Value, block: &Value, assets: &mut dyn Asset
                     link_paragraph(&name, url)
                 }];
             }
-            match assets.file(url, &name) {
+            // Bloc image : la règle des images. Bloc Fichier, PDF, vidéo, son : un fichier joint,
+            // même s'il contient une image.
+            let found = if kind == "image" {
+                assets.image(url, &name)
+            } else {
+                assets.file(url, &name)
+            };
+            match found {
                 Some(file) => {
                     let caption = (!caption.is_empty()).then_some(caption.as_str());
                     let mut out = vec![b::file_block(&file, &name, caption)];
@@ -325,6 +332,16 @@ fn convert_block(kind: &str, data: &Value, block: &Value, assets: &mut dyn Asset
                         }
                     }
                     out
+                }
+                // Image de Notion qui n'a pas pu être téléchargée : son adresse est gardée (elle
+                // expire au bout d'une heure) et le rapport la nomme.
+                None if kind == "image" => {
+                    assets.issue(IssueCode::RemoteImage, name.clone());
+                    vec![b::image(
+                        url,
+                        &caption,
+                        (!caption.is_empty()).then_some(caption.as_str()),
+                    )]
                 }
                 None => {
                     assets.issue(IssueCode::MissingFile, name.clone());

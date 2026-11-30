@@ -428,3 +428,30 @@ fn groupes_sur_etiquettes_et_cases() {
     assert_eq!(views[0]["groupBy"], "plateformes");
     assert_eq!(views[0]["subGroupBy"], "possede");
 }
+
+/// Image hébergée par Notion que le connecteur n'a pas pu télécharger : elle garde son adresse
+/// (aucune perte, ADR 0020 §2) et le rapport la nomme. Un autre fichier manquant reste signalé
+/// comme tel.
+#[test]
+fn image_de_notion_injoignable_gardee_par_son_adresse() {
+    let hosted = |kind: &str, url: &str| json!({ "type": kind, kind: { "type": "file", "file": { "url": url }, "caption": [] } });
+    let blocks = json!([
+        hosted("image", "https://prod-files.amazonaws.com/x/perdue.png?sig=1"),
+        hosted("pdf", "https://prod-files.amazonaws.com/x/rapport.pdf?sig=1"),
+    ]);
+    let mut a = assets();
+    let out = convert_blocks(blocks.as_array().unwrap(), &mut a);
+    assert_eq!(out[0]["type"], "image");
+    assert_eq!(
+        out[0]["attrs"]["src"],
+        "https://prod-files.amazonaws.com/x/perdue.png?sig=1"
+    );
+    assert_eq!(out[1]["type"], "paragraph");
+    assert_eq!(
+        a.issues,
+        vec![
+            (IssueCode::RemoteImage, "perdue.png".into()),
+            (IssueCode::MissingFile, "rapport.pdf".into()),
+        ]
+    );
+}

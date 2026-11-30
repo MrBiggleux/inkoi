@@ -92,7 +92,18 @@ pub async fn notion_import(
             Ok((written, updated))
         }))
     })
-    .await?;
+    .await;
+    // L'écriture n'a pas pu se faire du tout (base indisponible) : comme pour une transaction
+    // refusée, les fichiers téléchargés ne restent pas, aucune page ne les cite.
+    let written = match written {
+        Ok(written) => written,
+        Err(e) => {
+            for path in &fetched.files {
+                let _ = std::fs::remove_file(path);
+            }
+            return Err(e);
+        }
+    };
     match written {
         Ok((written, updated)) => {
             report.pages = written.pages;

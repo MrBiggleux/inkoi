@@ -212,25 +212,87 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
 - **Images des documents** (ADR 0020, `features/editor/media.tsx`, `imageSource.ts`) : le nœud `image` cite une pièce
   jointe par `attachment` (son identifiant), ou porte une adresse dans `src` : `https:`, ou `data:` (PNG/JPEG réduite
   à 1800 px) pour les images enregistrées dans le contenu avant l'ADR. Un nœud porte l'un ou l'autre. L'éditeur
-  n'écrit plus de `data:` (lot M1.3, ci-dessous) ; les importeurs en écrivent encore tant que le lot M1.4 n'est pas
-  fait, et celles d'une page existante restent lues telles quelles (le lot M1.5 les convertira).
+  n'écrit plus de `data:` (lot M1.3, ci-dessous), les importeurs non plus (lot M1.4, section « Import »), et celles
+  d'une page existante restent lues telles quelles (le lot M1.5 les convertira).
   - **Image ajoutée à la main** (lot M1.3 ; `imageUpload.ts`, `lib/files.ts`) : par la commande « / », par collage
     ou par glisser-déposer, dans un document comme dans la fiche d'une ligne (mêmes extensions). L'image est
-    préparée (`prepareImage`), enregistrée en pièce jointe (`saveAttachment`), puis citée par le nœud ; rien n'entre
-    dans le document avant la fin de l'enregistrement, et un refus du moteur le dit sans rien y écrire. Le schéma 2
+    préparée (`prepareImage`), enregistrée en pièce jointe (`saveAttachment`), puis citée par le nœud. Le schéma 2
     de la page ou de la base est posé par le cœur à l'écriture suivante, rien ne le demande ici.
     - Préparation : le fichier d'origine est gardé jusqu'à 5 Mio (`IMAGE_KEEP_LIMIT`), sans être recompressé ;
       au-delà il est réduit à 1 800 px de large, en JPEG pour une photo, en PNG sinon. GIF et SVG restent tels
       quels. Un format que tous les appareils ne lisent pas (HEIC, TIFF) est converti de la même façon s'il se
       décode ; une image qui ne se décode pas est gardée telle quelle, sans proportions. L'extension du fichier
       enregistré vient du type de l'image, pas de son nom (une image collée s'appelle souvent « image »).
-    - Plusieurs fichiers collés ou déposés d'un coup entrent ensemble, dans l'ordre et en un pas d'historique
-      (`insertFiles`) ; une image va dans un bloc image, tout autre fichier dans un bloc fichier.
-    - Collage de HTML (`imageClipboard.ts`) : une image `data:` venue d'une page web ou d'un autre document est
-      enregistrée en pièce jointe avant d'entrer dans le document ; une adresse `https:` reste une adresse.
-    - Pendant l'enregistrement, le bloc reste (zone d'import remplacée par « Préparation de l'image… »,
-      `role="status"`) et le focus passe au bloc dans le document. Annuler retire la citation, pas le fichier :
-      rétablir retrouve l'image.
+    - **Métadonnées retirées** (`lib/imageMetadata.ts`, appelé par `prepareImage` et, pour une image d'entrée du
+      journal gardée sans être redessinée, par `inlineImage`) : le fichier gardé ne
+      porte plus EXIF (position GPS, appareil, auteur, dates), XMP, IPTC, commentaires, miniature, ni ce qui suit
+      la fin de l'image (la vidéo d'une « photo animée »). Les données de l'image sont recopiées octet pour octet ;
+      l'orientation est réécrite seule (bloc EXIF de 26 octets) quand la photo n'est pas à l'endroit, le profil de
+      couleur, la transparence et l'animation sont gardés. JPEG, PNG, WebP et GIF ; un BMP ou un SVG sans
+      métadonnées n'a rien à retirer. La structure est lue, jamais devinée : fichier abîmé, AVIF, SVG d'un éditeur
+      de dessin (auteur, chemin de fichier) restent tels quels. Suite de cas partagée avec le cœur, vrais fichiers
+      portant une position GPS et octets attendus : `crates/inkoi-core/tests/fixtures/image_metadata/` (son
+      LISEZMOI dit comment ils sont faits et vérifiés). Une image gardée avec ses métadonnées, faute de savoir
+      les retirer, est dite à l'ajout (`editor.media.metadataKept`), comme un import le dit à son rapport.
+    - **Entrée du journal, qui le dit** : `keepsImagesInline` demande au cœur (`getPageMeta`) dès que le cache de
+      l'interface (`useLibrary.metas`) ne dit pas « oui » : ce cache se charge une fois, peut échouer, ou arriver
+      avant la création de l'entrée du jour. Sans réponse du cœur, la page est tenue pour une entrée. Pour ce qui se
+      décide dans une transaction (contenu collé), `keepsImagesInlineNow` répond tout de suite, « oui » tant que le
+      cœur n'a pas répondu « non » ; ce n'est qu'un aiguillage, **l'enregistrement d'une pièce jointe redemande
+      toujours au cœur**. Un « non » n'est gardé que jusqu'au prochain changement de métadonnées dans l'interface
+      (l'entrée du jour est créée, ouverte, puis marquée), et seule la réponse à la dernière demande est retenue.
+    - **Entrée du journal** (`keepsImagesInline`, `inlineImage`) : une image ajoutée dans une entrée ne devient pas
+      une pièce jointe. Elle reste dans le contenu, en `data:`, redessinée comme avant l'ADR (1 800 px), donc
+      scellée avec l'entrée (docs/SECURITY.md). Un bloc image collé d'une page ordinaire y est redessiné depuis
+      l'image jointe par la copie ou, à défaut, depuis le fichier de la pièce jointe, et ne la cite plus ; une
+      image `data:` collée reste comme elle arrive. Un autre fichier (PDF, vidéo, enregistrement) reste une pièce
+      jointe.
+    - **Pendant l'enregistrement, le document vit** (`imagePending.ts`) : on y tape, on y sélectionne autre chose,
+      on quitte la page. Rien de ce qui est collé n'attend donc la fin d'un enregistrement pour entrer, ni
+      n'arrive ailleurs que là où on l'a mis. Un greffon suit, de transaction en transaction, les blocs image en
+      attente et les emplacements gardés pour des fichiers.
+      - Un bloc en attente se reconnaît à un **repère**, un identifiant de bloc (`blockId`) posé sur lui au
+        collage et retiré quand il reçoit son image (sauf s'il était déjà le sien). Ni sa position ni « une image
+        sans adresse » ne suffisent : le bloc voisin est souvent une image en pièce jointe, sans adresse elle
+        aussi. Le repère suit le bloc déplacé, et le retrouve quand Annuler ou Rétablir le recrée.
+      - Bloc retiré (supprimé, collage annulé) : sa tâche n'est pas lancée si elle attendait son tour ; si elle
+        était en cours, son résultat est gardé, sans message. Le bloc revenu (Annuler, Rétablir, bloc coupé puis
+        collé) reçoit son image ou relance sa tâche. Le document n'est reparcouru pour le retrouver que si un
+        contenu inséré le porte, une fois pour tous les blocs absents.
+      - Page qui se ferme : `DocumentEditor` et la fiche d'une ligne rendent d'abord leur image aux blocs encore
+        en attente (`returnPendingImages`) : ils reprennent leur `data:`, comme avant l'ADR, et la dernière
+        écriture de la page la porte. C'est le nettoyage d'un effet de mise en page (`useLayoutEffect`) : il
+        passe avant le démontage de `EditorContent`, après lequel un changement n'atteint plus le document Yjs
+        (la restitution n'entrait alors que dans le JSON, et la page rouverte montrait un bloc vide : vu en
+        vrai navigateur, pas dans les tests). Rien n'est perdu ; si la page se ferme sans cela, chaque image
+        qui n'a pas pu entrer est dite.
+      - Fichier collé sur une sélection : la sélection n'est remplacée qu'**à l'entrée des fichiers**
+        (`holdAnchor` garde ses deux bornes). Un refus du moteur, une page fermée, un Annuler entre-temps ne
+        perdent ni ne doublent rien. Seule une plage de texte ou un bloc sélectionné se remplacent ; des
+        cellules de tableau sélectionnées ne sont pas vidées.
+    - Fichiers collés ou déposés (`insertFiles`) : une image va dans un bloc image, tout autre fichier dans un
+      bloc fichier ; ils entrent ensemble, dans l'ordre et en un pas d'historique. L'emplacement est gardé au
+      moment du collage (`holdAnchor` ; la sélection est remplacée tout de suite) et suivi jusqu'à la fin de
+      l'enregistrement : une sélection faite entre-temps n'est ni remplacée ni déplacée.
+    - Contenu collé ou déposé qui porte une image `data:` (HTML d'une page web, Markdown, bloc d'une page d'avant
+      l'ADR) : il entre tout de suite, texte compris, et dans la même transaction chaque image `data:` devient un
+      bloc image en attente, sans `src`, son image gardée en mémoire. Enregistrée, le bloc reçoit sa pièce jointe.
+      **En cas d'échec, le bloc reprend sa `data:`**, comme avant l'ADR : l'image n'est jamais perdue, et l'échec
+      est dit. Le document, son JSON et ses mises à jour Yjs ne portent donc de `data:` qu'en dernier recours. Une
+      adresse `https:` reste une adresse. Le Markdown collé est marqué `USER_INSERT`, n'étant pas un collage natif.
+    - Image copiée d'une autre installation d'Inkoi : elle arrive avec un identifiant de pièce jointe et son
+      image en `data:`. L'identifiant ne vaut que si le fichier existe ici. Connu de la séance (enregistré ou
+      affiché, `isKnownAttachment`), il est gardé sans rien vérifier ; sinon l'image est chargée pour le savoir
+      (`attachmentImageLoads`, l'adresse d'une pièce jointe se calculant sans lire le disque), et la pièce jointe
+      est créée depuis la `data:` si elle manque.
+    - Bloc image (commande « / ») : pendant l'enregistrement le bloc reste (« Préparation de l'image… »,
+      `role="status"`) et le focus va au texte qui le suit, pas au bloc : sélectionné, une touche tapée le
+      remplacerait. Annuler retire la citation, pas le fichier : rétablir retrouve l'image.
+    - Annuler : dans un document tenu en Yjs, la pièce jointe d'une image collée rejoint le collage (hors de
+      l'historique : annuler retire le collage, rétablir le rend avec son image). Ailleurs (fiche d'une ligne),
+      elle s'annule avec lui si elle l'a suivi de près, à part sinon.
+    - `dataUrlBlob` (`lib/files.ts`) lit une `data:` comme le navigateur qui l'affiche : pourcents décodés même
+      autour d'un « % » nu, base64 avec espaces ou remplissage encodé. Une `data:` illisible reste dans son bloc.
     - Les champs du bloc (légende, adresse d'une image en ligne) gardent leur souris et leur clavier
       (`stopImageEvents`) : sans cela ProseMirror sélectionne le bloc au clic, reprend le focus, et la saisie
       remplace le bloc. Échap remonte, pour fermer ce qui est ouvert.
@@ -241,11 +303,14 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
   - HTML (presse-papiers, glisser d'un bloc ; `imageClipboard.ts`) : `<img data-attachment="…">`. Une autre
     application ne peut rien faire de cet identifiant : la copie emporte aussi l'image elle-même en
     `src="data:…"`, telle que le document la portait avant l'ADR (1 800 px au plus, JPEG ou PNG ; GIF et SVG tels
-    quels). Le presse-papiers s'écrit sans attendre, l'image est donc lue à l'avance, dès qu'un bloc image entre
-    dans la sélection (huit par sélection, douze gardées) ; copiée avant d'avoir été lue, ou absente de l'appareil,
-    elle part sans `src`. Inkoi ne relit que `data-attachment` (règle `parseHTML` de `src`), et un bloc glissé dans
-    le même éditeur, que ProseMirror dépose sans repasser par le HTML, perd ce `src` au dépôt
-    (`withoutClipboardSources`) : le document ne reçoit jamais la `data:`.
+    quels jusqu'à 2 Mio). Le presse-papiers s'écrit sans attendre, l'image est donc lue à l'avance, quand un bloc
+    image reste 250 ms dans la sélection : parcourir une page bloc à bloc ne lit aucun fichier. Huit images par
+    sélection, l'une après l'autre ; douze gardées et 16 Mio au plus, oubliées au verrouillage du journal. La
+    réduction et l'encodage se font hors du fil de l'interface (`createImageBitmap`, `OffscreenCanvas`), jamais par
+    `toDataURL`. Une image copiée avant d'avoir été lue, absente de l'appareil ou au-delà de la huitième part sans
+    `src` : la copie le dit (« N images de la copie ne pourront pas être collées dans une autre application »).
+    Recollée dans Inkoi, la pièce jointe suffit (ci-dessus), et un bloc glissé dans le même éditeur, que
+    ProseMirror dépose sans repasser par le HTML, perd ce `src` au dépôt (`withoutClipboardSources`).
   - Première image d'un contenu (`features/database/cardImage.ts`, `firstImage` : carte d'une base, photo d'une
     recette) : la pièce jointe d'un bloc image, sinon son adresse, avec les règles de `imageSource.ts`.
   - Recherche : seule la légende est indexée, comme avant. Exports, impression, aperçu d'une version, lecteur de
@@ -678,8 +743,82 @@ recopiées) : pièce jointe d'abord, `src` en secours, identifiant invalide jama
     second import ne duplique rien.
   - `markdown.rs` (pulldown-cmark) et `blocks.rs` convertissent en blocs de l'éditeur ; `blocks.rs` servira aussi aux
     blocs de l'API Notion. `<aside>` → encadré, `<details>` → dépliant, `$$` → équation, ` ```mermaid ` → Mermaid,
-    lien seul sur sa ligne → sous-page (ou vue de la base), lien dans le texte → mention. Images jusqu'à 2 Mo
-    incorporées en `data:`, au-delà pièces jointes.
+    lien seul sur sa ligne → sous-page (ou vue de la base), lien dans le texte → mention. Images en pièces
+    jointes citées par leur nœud (ci-dessous).
+  - **Images importées** (ADR 0020 §2, lot M1.4 ; `import/images.rs`), pour tous les importeurs : une image
+    n'entre plus dans le contenu de sa page. Elle devient un fichier du dossier des pièces jointes, que le nœud
+    `image` cite (`attachment`, avec ses proportions `ratio`) ; la limite de 2 Mio a disparu. Le schéma 2 de la page
+    et le format 2 de son journal suivent d'eux-mêmes, posés par le cœur à l'écriture (un test par importeur).
+    - **Une seule règle avec l'éditeur** : fichier d'origine gardé jusqu'à 5 Mio, réduit à 1 800 px de large
+      au-delà (JPEG pour une photo, PNG sinon), GIF et SVG tels quels, image que l'appareil ne décode pas gardée
+      telle quelle. `image_rule` (Rust) et `imageRule` (`src/lib/files.ts`) lisent la même suite de cas,
+      `tests/fixtures/image_rule_cases.json`. Le cœur décode PNG, JPEG, GIF et WebP ; une image réduite est
+      redressée d'après l'orientation de l'appareil photo avant d'être réencodée. HEIC et TIFF ne sont pas des
+      images pour l'import : des fichiers joints, comme avant.
+    - **Ce qui est un fichier dans la source reste un fichier** (`Assets::image` et `Assets::file`) : seuls un
+      bloc image ou une image incorporée (`![…](…)`, `<img>`) suivent la règle des images. Un lien vers une image
+      (`[plan.png](plan.png)`), un bloc Fichier de Notion qui contient une image restent des fichiers joints,
+      recopiés octet pour octet, ni réduits ni nettoyés. Le même fichier lié et incorporé donne deux pièces
+      jointes. Une image ne devient un nœud image que si tous les appareils l'affichent et si elle se lit en
+      mémoire (`import_image_mime` : 32 Mio au plus) ; HEIC, TIFF ou image trop lourde restent des fichiers
+      joints, pour tous les importeurs, Evernote et Keep compris.
+    - **Type reconnu dans le fichier** (`recognized_mime`) : il l'emporte sur le type annoncé par la source
+      (`image/x-png` d'un export Evernote, image OneNote sans extension), pour la règle comme pour l'extension
+      du fichier enregistré.
+    - **Réduction bornée en mémoire** (`reduce_cost`, 768 Mio) : une estimation par excès, pas un plafond
+      mesuré. Elle compte trois fois l'image décodée (l'image, la mémoire de travail du décodeur, une copie
+      entière), l'image intermédiaire du redimensionnement (largeur d'origine × nouvelle hauteur, en flottants)
+      et le résultat ; au-delà l'image reste telle quelle (capture « pleine page » très haute, photo de plus
+      de 100 Mpx). L'image est réduite avant d'être redressée, et garde son profil de couleur s'il est RVB
+      (celui d'un JPEG CMJN ne décrit plus l'image décodée ; aucun sur une image en niveaux de gris). Un WebP
+      animé n'est pas réduit, quel que soit son poids : il n'en resterait que la première image.
+    - **Métadonnées retirées** (`import/metadata.rs`, décision du 30 novembre 2026) : le fichier gardé ne porte
+      plus EXIF (position GPS, appareil, auteur, dates), XMP, IPTC ni commentaires ; l'image n'est pas
+      recompressée, son orientation et son profil de couleur restent. C'est la règle de l'éditeur
+      (`lib/imageMetadata.ts`), écrite une seconde fois en Rust : les deux lisent les fichiers de
+      `tests/fixtures/image_metadata/` et rendent les mêmes octets. Elle passe par deux endroits, qui appellent la
+      même fonction : `prepare_image` (image tenue en mémoire ou téléchargée par un connecteur) et la recopie d'une
+      image de l'archive (`Plan::write_attachments`, `clean_image`, images listées par `ImportedImages::copies`),
+      pour ne pas tenir en mémoire toutes les images d'un gros import. Un fichier joint (PDF, image restée un
+      fichier) est recopié en flux, tel quel. Une image qu'on ne
+      sait pas nettoyer sans risque (AVIF, SVG d'un éditeur de dessin, fichier abîmé) reste telle quelle, et le
+      rapport la nomme sous sa page (`metadataKept`, ajouté pour tous les imports de fichiers par
+      `Plan::with_images`) ; cette remarque a sa propre réserve et n'est pas omise d'un rapport déjà plein. L'identifiant reste celui de l'original : un réimport retrouve le même fichier, et ne
+      réécrit pas une pièce jointe déjà là (celles d'un import d'avant gardent leurs métadonnées).
+    - **Identifiant tiré du contenu** (`image_attachment_id`, BLAKE3 de l'original) : deux images identiques ne
+      font qu'une pièce jointe, dans un import comme d'un import au suivant. Un réimport ne laisse donc aucun
+      fichier en double et reconnaît la page inchangée ; `reimport` et `Plan` comptent les images citées avec
+      les fichiers joints (`cited_images`).
+    - **Écriture** : le fichier d'origine est recopié de l'archive à la fin, comme tout fichier joint ; seule une
+      image réduite, ou sans fichier à recopier (image d'un `.docx`), attend en mémoire (`ImportedImages`). Trop
+      lourde pour être lue (plus de 32 Mio), une image reste un fichier joint, et le rapport le dit
+      (`imageAsAttachment`).
+    - **Image écrite dans le texte** (`![…](data:image/png;base64,…)` d'un fichier Markdown, export Notion
+      compris) : décodée (`data_url`) et jointe comme les autres (`attach_embedded`) ; elle était remplacée par
+      son texte. Illisible, elle reste telle quelle. Une `data:` du HTML d'une note OneNote ou Keep reste telle
+      quelle aussi : ces lecteurs n'ont pas de quoi la joindre ; comme celles des pages existantes, elle relève
+      du lot M1.5.
+    - **Aucun fichier orphelin après un échec** : `Plan::commit` retire les fichiers qu'il vient de créer si
+      l'écriture des pages échoue ; un fichier qui était déjà là n'est jamais touché. Les imports par l'API
+      retirent de même ce qu'ils ont téléchargé, base indisponible comprise. **Une fois les pages écrites, leurs
+      fichiers restent**, même si une étape d'après échoue : les retirer laisserait des pages sans leurs
+      images, qu'un second import ne recopierait pas. Des étiquettes ou une épingle qui ne se posent pas
+      n'arrêtent pas l'import : les suivantes sont posées et le rapport le dit (`metaNotApplied`). Une image
+      préparée qu'aucune page ne cite (le convertisseur l'a aplatie) n'est pas écrite.
+    - **Imports par l'API** : chaque connecteur télécharge ce que ses permissions autorisent (manifeste), et
+      l'image téléchargée est enregistrée tout de suite (`store_image`). Notion : ses fichiers hébergés ;
+      OneNote : les ressources de Graph ; Craft : les images de son domaine (`*.craft.do`, `https`, sans jeton,
+      30 s et 32 Mio par image, une à la fois, 5 000 tentatives au plus). La règle d'hôte de Craft s'applique à
+      **chaque redirection, avant qu'elle soit suivie** (client à part, `image_client`) : aucune requête ne part
+      vers un autre hôte. **Les images téléchargées sont celles que citent les pages qui seront écrites** :
+      les documents sont convertis une première fois sans rien de téléchargé, `Plan::remote_images` relève les
+      adresses des nœuds image produits (sous-pages et encadrés compris, pages déjà là exclues), puis ils sont
+      convertis de nouveau avec ce qui a été enregistré. Chaque adresse de Craft finit donc enregistrée ou
+      nommée au rapport. Une image d'un autre hôte garde son adresse.
+      Une image distante qui n'a pas pu être enregistrée garde son adresse aussi, et le rapport la nomme
+      (`remoteImage`) : elle n'est plus retirée de la page. Un import de fichiers ne télécharge jamais rien.
+    - Hors du contenu, donc hors de l'ADR : la couverture et l'icône d'une page importée de Notion restent
+      incorporées (`hosted_cover`, `hosted_icon`).
   - `database.rs` déduit le type des colonnes au plus prudent (case, nombre, date, adresse, courriel, sélection,
     multi-sélection, sinon texte : une plage de dates ou une relation restent en texte, intactes). Une ligne dont la
     page a du contenu garde cette page, sous la base ; sans contenu, les liens vers elle mènent à la base.
@@ -699,22 +838,23 @@ recopiées) : pièce jointe d'abord, `src` en secours, identifiant invalide jama
     lus en flux (`quick-xml`) ; le contenu ENML passe par le lecteur HTML de OneNote après réécriture : `<en-media>`
     (fichier désigné par le MD5 de son contenu, crate `md-5`) → `<img>` / `<object>` `enex:<rang>`, `<en-todo>` en
     tête de ligne → case à cocher (compris par `onenote::html::todo`), `<en-crypt>` → 🔒 au rapport. Fichiers rangés
-    dans un ZIP en mémoire (noms neutres `.bin`, repère `enex.md`) pour réutiliser `Plan::commit` ; images réduites
-    comme pour Craft (`shrink_image`), fichiers non cités joints en fin de note. Étiquettes posées après l'écriture
+    dans un ZIP en mémoire (noms neutres `.bin`, repère `enex.md`) pour réutiliser `Plan::commit` ; images en pièces
+    jointes citées par leur nœud, fichiers non cités joints en fin de note. Étiquettes posées après l'écriture
     (`Plan::with_meta`), dates de création et de modification gardées, un dossier par carnet s'il y en a plusieurs,
     identifiant stable par carnet, titre et date de création. Moteur démo : texte seulement (`demoEnex.ts`).
   - **Google Keep** (`inkoi_core::keep`, commande `data_import_keep`) : export Takeout en ZIP ou dossier décompressé
     (`obsidian::zip_folder`) lu par `Source::open_any` (aucune page Markdown exigée). Chaque `.json` portant un champ
     propre à Keep est une note : `textContentHtml` par le lecteur HTML de OneNote (sinon `textContent` ligne à
-    ligne), `listContent` en liste à cocher, `attachments` en images (réduites, `shrink_image`) ou pièces jointes,
-    cherchées aussi sous une autre extension (écart connu de Takeout), `annotations` en aperçus de lien. Libellés et
+    ligne), `listContent` en liste à cocher, `attachments` en images (pièces jointes citées par leur nœud) ou
+    fichiers joints, cherchés aussi sous une autre extension (écart connu de Takeout), `annotations` en aperçus de
+    lien. Libellés et
     épingles par `Plan::with_meta`, notes archivées dans un sous-dossier dont le titre vient de l'interface, corbeille
     ignorée, identifiant stable par chemin du `.json`. Moteur démo : texte et listes (`demoKeep.ts`).
   - **Google Docs et Word en documents** (`inkoi_core::docs_import`, commande `data_import_docs`) : `.docx` ou ZIP
     Takeout de Drive (ses `.docx`, `Takeout/Drive/` retiré, dossiers recréés, fichiers de verrou `~$` ignorés), lus
     par le lecteur du manuscrit (`docx::read`) ; un document par fichier, titre des propriétés sinon nom du fichier
-    (un premier paragraphe identique retiré), styles de titre en titres 1 à 3, images lourdes réduites
-    (`shrink_image`). Moteur démo : une page vide par fichier (le navigateur ne lit pas le .docx).
+    (un premier paragraphe identique retiré), styles de titre en titres 1 à 3, images sorties du contenu en pièces
+    jointes (`attach_images`). Moteur démo : une page vide par fichier (le navigateur ne lit pas le .docx).
   - **Apple Notes et Goodnotes** (PDF seulement à l'export) : `features/ink/pdfNotebooks.ts`, côté interface, sans
     commande propre : un carnet par PDF dans un dossier daté, pages ajoutées par `importPdf` et `insertPdfPages` (#108),
     enregistré par `updatePage` ; bilan au format des autres imports.
@@ -730,9 +870,8 @@ recopiées) : pièce jointe d'abord, `src` en secours, identifiant invalide jama
     surlignage (ouvert en début de mot : `std::vector` reste du texte) ; un élément de liste `+` (raccourci des blocs
     dépliants de Craft) devient un bloc dépliant (`markdown::convert_craft`), son premier paragraphe ou titre en
     résumé ; une vignette liée à une vidéo YouTube ou Vimeo devient un bloc intégré ; les aperçus `X_png_preview.png`
-    jamais cités ne s'ajoutent pas en fin de page. Une image de plus de 2 Mo est réduite par la crate `image` (déjà
-    compilée pour Typst : 2 000 px puis 1 600 et 1 200 au besoin, PNG si transparente, JPEG sinon, `shrink_image`) ;
-    illisible (HEIC, TIFF) ou encore trop lourde, elle reste une pièce jointe que la page affiche (`isInlineImage`).
+    jamais cités ne s'ajoutent pas en fin de page. Les images suivent la règle commune des imports (« Images
+    importées », ci-dessus) ; HEIC et TIFF restent des fichiers joints.
     Les décorations de bloc de Craft sortent en citations : `>` (Focus ou Bloc, indiscernables) devient la décoration
     Focus d'Inkoi, `> >` (les deux) la décoration Bloc, sur les blocs de premier niveau seulement (`decorate`) ; une
     citation dans une liste reste une citation.
@@ -1061,7 +1200,9 @@ Le bouton gomme des stylets (Surface Pen, Wacom) est reconnu via `event.buttons 
 
 - **Sélection ou bloc** : `AiSelectionMenu` (barre de sélection) ; la poignée d'un bloc sélectionne son texte puis
   ouvre ce menu (`useAiMenu`). Le texte part en Markdown (`selectionMarkdown`, `editor.markdown.serialize`) et la
-  réponse revient en blocs (`insertMarkdown`, `contentType: 'markdown'`). Actions : `AI_ACTIONS` (améliorer,
+  réponse revient en blocs (`insertMarkdown`, `contentType: 'markdown'`). Une image en pièce jointe ou en `data:`
+  ne part pas : le Markdown la cite par un repère (`inkoi-image:…`), et le bloc retrouve ses attributs quand la
+  réponse revient avec lui. Actions : `AI_ACTIONS` (améliorer,
   reformuler, résumer, continuer, extraire les tâches) et `runAiTranslation` (langues `TRANSLATION_LANGUAGES`,
   noms par `Intl.DisplayNames`). Tâches extraites (`tasksFromAnswer`) ajoutées à une base par `getPage` +
   `addRow` + `updatePage` (`features/ai/aiText.ts`).

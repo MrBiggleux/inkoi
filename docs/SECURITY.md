@@ -26,6 +26,13 @@ l'entrée, l'épingle et la marque `locked`.
   ne restent pas dans les pages libres ; ensuite, `secure_delete` efface ce qui est supprimé ou remplacé. Au
   verrouillage, l'index de recherche est compacté et le journal WAL vidé.
 - **Corbeille, archive, synchronisation** recopient une entrée telle qu'elle est stockée : scellée.
+- **Images d'une entrée** : une image ajoutée à la main dans une entrée (bouton « Photo », commande « / », collage,
+  glisser-déposer) reste dans son contenu, en `data:`, et est donc scellée avec lui ; un bloc image collé d'une page
+  ordinaire y est redessiné de la même façon et ne cite plus sa pièce jointe. C'est l'exception de l'ADR 0020 (§ 2),
+  qui range ailleurs les images en pièces jointes. Elle vaut pour toute entrée, verrouillage activé ou non : l'activer
+  plus tard scelle tout ce que les entrées contiennent déjà. Au verrouillage, les images gardées prêtes pour une copie
+  sont oubliées. Qu'une page soit une entrée, c'est le cœur qui le dit quand le cache de l'interface ne le dit pas ;
+  sans réponse, la page est tenue pour une entrée et aucune pièce jointe n'est écrite.
 - **Interface** : la clé de secours n'est montrée qu'une fois, à l'activation, et oubliée à la fermeture de la
   fenêtre. Le journal se verrouille seul après quelques minutes sans activité (1 à 60, 10 par défaut), et au réveil
   si ce délai est passé ; au verrouillage, toute l'interface est remontée pour ne rien garder d'une entrée.
@@ -47,6 +54,21 @@ l'entrée, l'épingle et la marque `locked`.
   gardent le journal en clair. Les supprimer à la main si besoin.
 - **Les métadonnées en clair** : la date de chaque entrée, leur nombre et leurs dates de modification restent
   visibles.
+- **Les fichiers joints à une entrée** : un fichier, une vidéo ou un enregistrement (note vocale) joint à une entrée
+  est écrit dans le dossier `attachments/` de l'appareil, en clair, comme pour toute page. Seul le bloc qui le cite
+  (son nom, son type, sa taille) est scellé avec l'entrée. C'était déjà le cas avant l'ADR 0020 ; le coffre de
+  synchronisation, lui, chiffre ces fichiers comme le reste.
+- **Une image jointe comme fichier** : choisie par la commande « / fichier », ou déposée dans un encart de fichiers,
+  une image est un fichier joint comme un autre, même si elle s'affiche : elle est dans `attachments/`, en clair, et
+  garde ses métadonnées (position, appareil). Seule une image mise dans un bloc image reste dans l'entrée.
+- **La couverture de bibliothèque d'une entrée** (image choisie dans « Couverture » de la bibliothèque) est
+  enregistrée en pièce jointe (`couverture-<identifiant de la page>.jpg`) : elle est en clair, et son nom dit à
+  quelle entrée elle appartient.
+- **Une image d'entrée ajoutée entre le 29 et le 30 novembre 2026** (lot M1.3 de l'ADR 0020, avant la décision
+  ci-dessus) : elle a été enregistrée en pièce jointe, et l'entrée la cite toujours. Son fichier reste en clair dans
+  `attachments/`, même si l'image est ensuite retirée de l'entrée : Inkoi ne supprime pas une pièce jointe qui n'est
+  plus citée. Pour la sceller, retirer l'image de l'entrée, l'y ajouter de nouveau, puis supprimer le fichier à la
+  main.
 - **Une phrase oubliée sans clé de secours** : le journal est perdu. Personne, Inkoi compris, ne peut le rouvrir.
 
 ### Limites connues

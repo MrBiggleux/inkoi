@@ -64,8 +64,9 @@ impl GraphApi for FakeGraph {
 
     async fn download(&self, url: &str, dest: &Path) -> crate::Result<u64> {
         self.calls.lock().unwrap().push(format!("download {url}"));
-        std::fs::write(dest, b"\x89PNG").unwrap();
-        Ok(4)
+        // Vraie capture portant une position GPS (suite partagée du nettoyage des métadonnées).
+        std::fs::write(dest, crate::import_check::GPS_PNG).unwrap();
+        Ok(crate::import_check::GPS_PNG.len() as u64)
     }
 }
 
@@ -130,20 +131,28 @@ async fn import_d_une_section() {
     assert!(!fetched.pages.iter().any(|p| p.id == page_id("p4")));
     assert_eq!(fetched.report.skipped, 1);
 
-    // Contenu : texte, image incorporée, encre en dessin à la fin.
+    // Contenu : texte, image en pièce jointe citée par son nœud (ADR 0020), encre en dessin.
     let page = by_id("p1");
     let blocks = page.content["content"].as_array().unwrap();
     let types: Vec<_> = blocks.iter().map(|b| b["type"].as_str().unwrap()).collect();
     assert_eq!(types, ["paragraph", "image", "drawing"]);
-    assert!(blocks[1]["attrs"]["src"]
-        .as_str()
-        .unwrap()
-        .starts_with("data:image/png;base64,"));
+    let picture = blocks[1]["attrs"]["attachment"].as_str().unwrap();
+    assert!(
+        picture.ends_with(".png") && inkoi_core::is_attachment_id(picture),
+        "{picture}"
+    );
+    assert!(blocks[1]["attrs"].get("src").is_none(), "{}", blocks[1]);
     assert_eq!(page.created_at.unwrap().to_rfc3339(), "2026-11-18T09:00:00+00:00");
-    // Image incorporée : son fichier temporaire est effacé.
-    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
+    // Un seul fichier : l'image, sous l'identifiant de son contenu ; le téléchargement provisoire
+    // est effacé.
+    // Enregistrée sans ses métadonnées (position GPS, appareil, auteur).
+    crate::import_check::cleaned(dir.path(), picture);
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+    assert_eq!(fetched.report.attachments, 1);
     assert_eq!(seen.lock().unwrap().len(), 4);
     assert!(fetched.report.issues.is_empty(), "{:?}", fetched.report.issues);
+    // Écrite comme par la commande : schéma 2 et journal au format 2, posés par le cœur.
+    crate::import_check::schema_2(fetched.pages, &page_id("p1"));
 }
 
 #[test]

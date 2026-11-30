@@ -44,10 +44,18 @@ import { VoiceRecorder } from '@/features/voice/VoiceRecorder';
 import { TranscriptBlock } from '@/features/voice/transcript';
 import { TranscribeDialog } from '@/features/voice/TranscribeDialog';
 import { useWorkspace } from '@/store/workspace';
+import { Selection, TextSelection } from '@tiptap/pm/state';
 import { imageClipboardPlugin } from './imageClipboard';
+import { holdAnchor, imagePendingPlugin, lostMessage, takeAnchor } from './imagePending';
 import { imageAttachment, imageDisplay } from './imageSource';
-import { attachImage } from './imageUpload';
+import {
+  addImage,
+  keepsImagesInline,
+  keepsImagesInlineNow,
+  rememberAttachment,
+} from './imageUpload';
 import './media.css';
+import { currentPageId } from './pageLinks';
 import { describeError, t as translate, useT } from '@/i18n';
 
 /**
@@ -194,7 +202,14 @@ function DropZone({
 
 // --- Images -------------------------------------------------------------------------------------
 
-function ImageView({ node, updateAttributes, selected, editor, getPos }: NodeViewProps) {
+function ImageView({
+  node,
+  updateAttributes,
+  selected,
+  editor,
+  getPos,
+  decorations,
+}: NodeViewProps) {
   const t = useT();
   const width = (node.attrs.width as number | null) ?? 100;
   const alt = (node.attrs.alt as string | null) ?? '';
@@ -210,12 +225,9 @@ function ImageView({ node, updateAttributes, selected, editor, getPos }: NodeVie
   const address = useAttachmentAddress(imageAttachment(node.attrs));
   const [unreadable, setUnreadable] = useState<string | null>(null);
   const display = imageDisplay(node.attrs, address, !!address.url && unreadable === address.url);
+  // Image collée dont la pièce jointe s'enregistre encore (`imagePending.ts`).
+  const pending = decorations.some((decoration) => decoration.spec?.imagePending === true);
 
-  /**
-   * Image choisie ou déposée dans le bloc : préparée, enregistrée en pièce jointe, puis citée par
-   * le nœud (ADR 0020 §2). Pendant ce temps le bloc reste, et un refus du moteur le laisse comme
-   * il était, zone d'import comprise.
-   */
   /**
    * La commande qui avait le focus (bouton « Importer », champ d'adresse) disparaît avec la zone
    * d'import : il passe au bloc dans le document, pour ne pas retomber sur `<body>`.
@@ -225,12 +237,41 @@ function ImageView({ node, updateAttributes, selected, editor, getPos }: NodeVie
     if (typeof pos === 'number') editor.chain().setNodeSelection(pos).focus().run();
   };
 
+  /**
+   * Pendant un enregistrement, le focus va au texte qui suit le bloc, pas au bloc lui-même :
+   * sélectionné, il serait remplacé par la première touche tapée, et l'image enregistrée ne
+   * serait jamais citée. Sans texte après lui, le bloc garde la sélection.
+   */
+  const focusAfterBlock = () => {
+    const pos = getPos();
+    if (typeof pos !== 'number') return;
+    const { doc } = editor.state;
+    const after = Selection.near(doc.resolve(Math.min(pos + node.nodeSize, doc.content.size)), 1);
+    if (!(after instanceof TextSelection)) return focusBlock();
+    editor
+      .chain()
+      .command(({ tr }) => !!tr.setSelection(after))
+      .focus()
+      .run();
+  };
+
+  /**
+   * Image choisie ou déposée dans le bloc : préparée, enregistrée en pièce jointe, puis citée par
+   * le nœud (ADR 0020 §2). Pendant ce temps le bloc reste, et un refus du moteur le laisse comme
+   * il était, zone d'import comprise. Si le bloc n'est plus là à la fin (retiré, page fermée),
+   * l'image enregistrée n'a nulle part où aller : c'est dit.
+   */
   const load = async (file: File) => {
     if (!file.type.startsWith('image/')) return toast(t('editor.media.notImage'), 'error');
-    focusBlock();
+    focusAfterBlock();
     setBusy(true);
     try {
-      updateAttributes(await attachImage(file));
+      const attached = await addImage(file, await keepsImagesInline(currentPageId(editor)));
+      const pos = editor.isDestroyed ? undefined : getPos();
+      const block = typeof pos === 'number' ? editor.state.doc.nodeAt(pos) : null;
+      if (block?.type.name === 'image' && !block.attrs.src && !block.attrs.attachment)
+        updateAttributes(attached);
+      else toast(lostMessage(file.name), 'error');
     } catch (error) {
       toast(t('editor.media.saveFailed', { error: describeError(error) }), 'error');
     } finally {
@@ -265,10 +306,10 @@ function ImageView({ node, updateAttributes, selected, editor, getPos }: NodeVie
     handle.addEventListener('pointerup', up, { once: true });
   };
 
-  if (display.state === 'empty') {
+  if (display.state === 'empty' || (pending && display.state !== 'shown')) {
     return (
       <NodeViewWrapper className="media-block">
-        {busy ? (
+        {busy || pending ? (
           <div className="media-drop loading" role="status">
             {t('editor.media.preparingImage')}
           </div>
@@ -304,6 +345,11 @@ function ImageView({ node, updateAttributes, selected, editor, getPos }: NodeVie
               alt={alt}
               draggable={false}
               onError={shown.from === 'attachment' ? () => setUnreadable(shown.src) : undefined}
+              onLoad={() => {
+                // Affichée : la pièce jointe existe ici, une copie se recolle sans vérifier.
+                const id = shown.from === 'attachment' ? imageAttachment(node.attrs) : null;
+                if (id) rememberAttachment(id);
+              }}
             />
             <span
               className="image-resizer"
@@ -364,15 +410,6 @@ export const ImageBlock = Image.extend({
   addAttributes() {
     return {
       ...this.parent?.(),
-      // Une image copiée emporte son image en `data:` pour les autres applications
-      // (`imageClipboard.ts`) : relue ici, elle n'est que sa pièce jointe.
-      src: {
-        default: null,
-        parseHTML: (el) => {
-          const src = el.getAttribute('src');
-          return el.getAttribute('data-attachment') && /^data:/i.test(src ?? '') ? null : src;
-        },
-      },
       // Identifiant de la pièce jointe (`uuid.ext`). Gardé tel quel : sa forme est vérifiée à
       // l'usage (`imageAttachment`), jamais en réécrivant le document.
       attachment: {
@@ -391,7 +428,13 @@ export const ImageBlock = Image.extend({
   parseHTML() {
     // Une image en pièce jointe n'a pas de `src` : copier-coller et glisser d'un bloc entre deux
     // pages la reconnaissent à `data-attachment`.
-    return [...(this.parent?.() ?? []), { tag: 'img[data-attachment]' }];
+    // Un bloc en attente de sa pièce jointe n'a encore ni l'un ni l'autre : coupé puis collé, il
+    // se reconnaît à son repère (`data-block-id`), et son image le retrouve (`imagePending.ts`).
+    return [
+      ...(this.parent?.() ?? []),
+      { tag: 'img[data-attachment]' },
+      { tag: 'img[data-block-id]:not([src]):not([data-attachment])' },
+    ];
   },
 
   renderHTML({ node, HTMLAttributes }) {
@@ -409,7 +452,13 @@ export const ImageBlock = Image.extend({
   },
 
   addProseMirrorPlugins() {
-    return [...(this.parent?.() ?? []), imageClipboardPlugin()];
+    // Entrée du journal ou non : une réponse immédiate pour aiguiller un collage, et celle du
+    // cœur, demandée dès l'ouverture de la page puis avant toute écriture de pièce jointe.
+    const inline = {
+      now: () => keepsImagesInlineNow(currentPageId(this.editor)),
+      sure: () => keepsImagesInline(currentPageId(this.editor)),
+    };
+    return [...(this.parent?.() ?? []), imageClipboardPlugin(), imagePendingPlugin(inline)];
   },
 }).configure({ inline: false, allowBase64: true });
 
@@ -844,16 +893,28 @@ export const FileBoxBlock = Node.create({
  * Les blocs entrent ensemble, dans l'ordre des fichiers et en un seul pas d'historique. Insérés
  * un à un, chacun remplaçait le précédent, resté sélectionné : de plusieurs fichiers collés à la
  * fois, seul le dernier restait.
+ *
+ * Ils entrent là où on les a collés ou déposés, pas là où se trouve la sélection à la fin de
+ * l'enregistrement : l'emplacement est gardé tout de suite et suivi à travers ce qui se tape
+ * entre-temps (`holdAnchor`). Un collage remplace la sélection au moment où il est fait. Si la
+ * page a été fermée avant la fin, les fichiers enregistrés n'ont nulle part où aller : c'est dit.
  */
 async function insertFiles(editor: Editor, files: File[], pos?: number) {
+  const view = editor.view;
+  const anchor = holdAnchor(view, pos);
+  const start = editor.state.selection;
   const nodes: { type: string; attrs: object }[] = [];
+  const saved: string[] = [];
+  // Entrée du journal : ses images restent dans son contenu (ADR 0020 §2).
+  const inline = await keepsImagesInline(currentPageId(editor));
   for (const file of files) {
     try {
       nodes.push(
         file.type.startsWith('image/')
-          ? { type: 'image', attrs: await attachImage(file) }
+          ? { type: 'image', attrs: await addImage(file, inline) }
           : { type: 'attachment', attrs: await saveAttachment(file) },
       );
+      saved.push(file.name);
     } catch (e) {
       toast(
         translate('editor.media.insertFailed', { name: file.name, error: describeError(e) }),
@@ -861,9 +922,20 @@ async function insertFiles(editor: Editor, files: File[], pos?: number) {
       );
     }
   }
-  if (!nodes.length || editor.isDestroyed) return;
-  if (pos === undefined) editor.chain().focus().insertContent(nodes).run();
-  else editor.chain().focus().insertContentAt(pos, nodes).run();
+  // Emplacement rendu dans tous les cas. La sélection n'a pas été touchée jusqu'ici : si rien n'a
+  // pu être enregistré, rien n'a bougé.
+  const at = editor.isDestroyed ? null : takeAnchor(view, anchor);
+  if (at === null) {
+    for (const name of saved) toast(lostMessage(name), 'error');
+    return;
+  }
+  if (!nodes.length) return;
+  // Sélection restée où elle était au collage : le curseur suit ce qui entre, comme pour tout
+  // collage. Sinon on écrit ailleurs : ni la sélection ni le focus ne bougent.
+  const still = editor.state.selection.eq(start);
+  (still ? editor.chain().focus() : editor.chain())
+    .insertContentAt(at.to > at.from ? at : at.from, nodes, { updateSelection: still })
+    .run();
 }
 
 export const FileDrop = FileHandler.configure({

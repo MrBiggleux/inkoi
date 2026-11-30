@@ -1,6 +1,7 @@
 import { Extension, type Editor } from '@tiptap/core';
 import { Markdown } from '@tiptap/markdown';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
+import { USER_INSERT } from './imagePending';
 
 /** Début de ligne Markdown : titre, liste, tâche, citation, bloc de code, tableau, séparateur. */
 const BLOCK = /^(#{1,6}\s+\S|[-*+]\s+\S|\d{1,3}[.)]\s+\S|>\s?\S?|```|~~~|\|.+\||(?:[-*_]\s*){3,}$)/;
@@ -75,7 +76,13 @@ const MarkdownPaste = Extension.create({
             if (!text.trim() || RICH_HTML.test(html) || !looksLikeMarkdown(text)) return false;
             // Dans un bloc de code, le Markdown reste du code.
             if (view.state.selection.$from.parent.type.spec.code) return false;
-            return editor.commands.insertContent(text, { contentType: 'markdown' });
+            // Marqué comme un collage : une image `data:` du Markdown devient une pièce jointe
+            // (`imagePending.ts`), au lieu d'entrer telle quelle dans le document.
+            return editor
+              .chain()
+              .setMeta(USER_INSERT, true)
+              .insertContent(text, { contentType: 'markdown' })
+              .run();
           },
         },
       }),

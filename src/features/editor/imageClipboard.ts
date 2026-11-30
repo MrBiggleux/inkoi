@@ -1,24 +1,24 @@
 import { Fragment, Slice, type Node as PMNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, type EditorState } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
-import { describeError, t } from '@/i18n';
+import { t } from '@/i18n';
 import { resolveAttachmentUrl } from '@/lib/useAttachmentUrl';
+import { useJournalLock } from '@/store/journalLock';
 import { toast } from '@/store/toasts';
 import { imageAttachment } from './imageSource';
-import { attachDataImage, type AttachedImage } from './imageUpload';
 
 /*
  * Presse-papiers des images de document (ADR 0020 §2, lot M1.3).
  *
- * Coller : une image `data:` arrivée par le HTML du presse-papiers (page web, autre document,
- * bloc d'une page d'avant l'ADR) devient une pièce jointe avant d'entrer dans le document, comme
- * une image collée en fichier. L'éditeur n'écrit donc plus de `data:`.
+ * Coller : voir `imagePending.ts`. Une image `data:` collée devient une pièce jointe, sans que le
+ * reste du collage l'attende.
  *
  * Copier : un nœud en pièce jointe n'a pas de `src`, et une autre application ne peut rien faire
  * de son identifiant. La copie emporte donc l'image elle-même, en `data:` dans le HTML du
- * presse-papiers, à côté de `data-attachment` qu'Inkoi relit seul (`ImageBlock`, `parseHTML`).
- * Le presse-papiers s'écrit sans attendre : l'image est lue à l'avance, dès qu'un bloc image
- * entre dans la sélection.
+ * presse-papiers, à côté de `data-attachment`. Recollée ici, la pièce jointe suffit ; dans une
+ * autre installation d'Inkoi, où le fichier n'existe pas, elle est recréée depuis cette image.
+ * Le presse-papiers s'écrit sans attendre : l'image est lue à l'avance, quand un bloc image
+ * reste dans la sélection (huit par sélection). Ce qui n'a pas pu être joint est dit à la copie.
  *
  * Glisser : ProseMirror dépose dans le même éditeur le contenu préparé pour la copie, sans passer
  * par le HTML. L'image jointe pour les autres applications en est donc retirée au dépôt
@@ -26,10 +26,6 @@ import { attachDataImage, type AttachedImage } from './imageUpload';
  */
 
 const isDataUrl = (src: unknown): src is string => typeof src === 'string' && /^data:/i.test(src);
-
-/** Image du presse-papiers à convertir : une `data:`, sans pièce jointe déjà citée. */
-const isPastedDataImage = (node: PMNode) =>
-  node.type.name === 'image' && isDataUrl(node.attrs.src) && !node.attrs.attachment;
 
 function some(fragment: Fragment, test: (node: PMNode) => boolean): boolean {
   let found = false;
@@ -52,56 +48,24 @@ function mapNodes(fragment: Fragment, change: (node: PMNode) => PMNode): Fragmen
   return Fragment.fromArray(nodes);
 }
 
-// --- Coller -------------------------------------------------------------------------------------
-
-/**
- * Enregistre en pièces jointes les images `data:` d'un contenu collé et rend ce contenu, où
- * chacune est citée par `attachment`. Une image que le moteur refuse devient un bloc image vide
- * (sa zone d'import, avec sa légende) : le reste du collage n'est pas perdu, et l'échec est dit.
- */
-export async function attachPastedImages(slice: Slice): Promise<Slice> {
-  const pasted: PMNode[] = [];
-  slice.content.descendants((node) => {
-    if (isPastedDataImage(node)) pasted.push(node);
-  });
-  const saved = new Map<PMNode, AttachedImage | { src: null }>();
-  for (const node of pasted) {
-    const alt = typeof node.attrs.alt === 'string' ? node.attrs.alt : '';
-    try {
-      const attached = await attachDataImage(node.attrs.src as string, alt);
-      // Proportions du bloc copié, quand l'image ne se décode pas ici.
-      saved.set(node, {
-        ...attached,
-        ratio: attached.ratio ?? (node.attrs.ratio as number | null),
-      });
-    } catch (error) {
-      toast(
-        t('editor.media.insertFailed', {
-          name: alt || t('exporting.image'),
-          error: describeError(error),
-        }),
-        'error',
-      );
-      saved.set(node, { src: null });
-    }
-  }
-  const content = mapNodes(slice.content, (node) => {
-    const attrs = saved.get(node);
-    return attrs ? node.type.create({ ...node.attrs, ...attrs }) : node;
-  });
-  return new Slice(content, slice.openStart, slice.openEnd);
-}
-
 // --- Copier -------------------------------------------------------------------------------------
 
 /** Largeur d'une image copiée vers une autre application, comme celle d'une image `data:` d'avant. */
 const COPY_WIDTH = 1800;
 /** En dessous, un JPEG ou un PNG part tel quel dans le presse-papiers. */
 const COPY_AS_IS = 1024 * 1024;
-/** Images gardées prêtes à copier (les dernières sélectionnées). */
+/** Au-delà, un GIF ou un SVG (jamais redessinés) ne sont pas joints à la copie. */
+const COPY_RAW_MAX = 2 * 1024 * 1024;
+/** Images gardées prêtes à copier (les dernières sélectionnées), et leur poids total en `data:`. */
 const READY_MAX = 12;
+const READY_BUDGET = 16 * 1024 * 1024;
 /** Blocs image d'une sélection préparés à la fois. */
 const WARM_MAX = 8;
+/**
+ * Temps qu'une sélection doit durer avant qu'on prépare ses images : parcourir une page au
+ * clavier ou cliquer d'une image à l'autre ne lit aucun fichier.
+ */
+const WARM_DELAY = 250;
 
 const ready = new Map<string, string>();
 const warming = new Map<string, Promise<void>>();
@@ -118,24 +82,71 @@ function blobDataUrl(blob: Blob): Promise<string> {
 }
 
 /**
- * Image d'une pièce jointe telle qu'elle part dans le presse-papiers : ce que le document portait
- * avant l'ADR 0020. GIF et SVG tels quels, un JPEG ou un PNG léger aussi ; le reste est redessiné
- * (1 800 px au plus, JPEG pour une photo, PNG sinon : WebP et AVIF ne se collent pas partout).
+ * Image redessinée à 1 800 px de large au plus, sans bloquer l'interface : réduction et encodage
+ * se font hors du fil principal quand le webview le permet (`createImageBitmap` avec ses options,
+ * `OffscreenCanvas.convertToBlob`), sinon par `canvas.toBlob`. Jamais par `toDataURL`, qui encode
+ * sur place : 19 ms d'interface figée pour une photo de 12 Mpx (docs/PERFORMANCE.md).
  */
-async function clipboardDataUrl(blob: Blob): Promise<string> {
-  const asIs = blob.type === 'image/gif' || blob.type === 'image/svg+xml';
-  const common = blob.type === 'image/jpeg' || blob.type === 'image/png';
-  if (asIs || (common && blob.size <= COPY_AS_IS)) return blobDataUrl(blob);
-  const bitmap = await createImageBitmap(blob);
+async function redrawn(blob: Blob, type: 'image/jpeg' | 'image/png'): Promise<Blob | null> {
+  let bitmap = await createImageBitmap(blob);
   const scale = Math.min(1, COPY_WIDTH / bitmap.width);
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  return blob.type === 'image/jpeg'
-    ? canvas.toDataURL('image/jpeg', 0.85)
-    : canvas.toDataURL('image/png');
+  const width = Math.max(1, Math.round(bitmap.width * scale));
+  const height = Math.max(1, Math.round(bitmap.height * scale));
+  if (scale < 1) {
+    const small = await createImageBitmap(bitmap, {
+      resizeWidth: width,
+      resizeHeight: height,
+      resizeQuality: 'high',
+    }).catch(() => null);
+    if (small) {
+      bitmap.close();
+      bitmap = small;
+    }
+  }
+  try {
+    if (typeof OffscreenCanvas === 'function') {
+      const canvas = new OffscreenCanvas(width, height);
+      canvas.getContext('2d')!.drawImage(bitmap, 0, 0, width, height);
+      return await canvas.convertToBlob({ type, quality: 0.85 });
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    canvas.getContext('2d')!.drawImage(bitmap, 0, 0, width, height);
+    return await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.85));
+  } finally {
+    bitmap.close();
+  }
+}
+
+/**
+ * Image d'une pièce jointe telle qu'elle part dans le presse-papiers : ce que le document portait
+ * avant l'ADR 0020. GIF et SVG tels quels (sauf trop lourds : ils ne sont alors pas joints), un
+ * JPEG ou un PNG léger aussi ; le reste est redessiné (JPEG pour une photo, PNG sinon : WebP et
+ * AVIF ne se collent pas partout). `null` : rien à joindre.
+ */
+async function clipboardDataUrl(blob: Blob): Promise<string | null> {
+  if (blob.type === 'image/gif' || blob.type === 'image/svg+xml')
+    return blob.size <= COPY_RAW_MAX ? blobDataUrl(blob) : null;
+  const common = blob.type === 'image/jpeg' || blob.type === 'image/png';
+  if (common && blob.size <= COPY_AS_IS) return blobDataUrl(blob);
+  const drawn = await redrawn(blob, blob.type === 'image/jpeg' ? 'image/jpeg' : 'image/png');
+  return drawn ? blobDataUrl(drawn) : null;
+}
+
+/** Garde une image prête, dans les limites de nombre et de poids : les plus anciennes sortent. */
+function keepReady(id: string, dataUrl: string) {
+  if (dataUrl.length > READY_BUDGET) return;
+  ready.delete(id);
+  ready.set(id, dataUrl);
+  let weight = 0;
+  for (const kept of ready.values()) weight += kept.length;
+  // Une `Map` garde l'ordre d'insertion : la première clé est la plus ancienne.
+  for (const [old, kept] of ready) {
+    if (ready.size <= READY_MAX && weight <= READY_BUDGET) break;
+    ready.delete(old);
+    weight -= kept.length;
+  }
 }
 
 /**
@@ -153,16 +164,13 @@ export function warmClipboardImage(id: string): Promise<void> {
         if (!response.ok) return;
         const blob = await response.blob();
         if (!blob.type.startsWith('image/')) return;
-        ready.set(id, await clipboardDataUrl(blob));
-        // Les plus anciennes d'abord : une `Map` garde l'ordre d'insertion.
-        for (const old of ready.keys()) {
-          if (ready.size <= READY_MAX) break;
-          ready.delete(old);
-        }
+        const dataUrl = await clipboardDataUrl(blob);
+        // Oubliées entre-temps (journal verrouillé) : rien n'est gardé de cette lecture.
+        if (dataUrl && warming.get(id) === wait) keepReady(id, dataUrl);
       } catch {
         // Copie sans l'image : rien à dire, le document n'est pas en cause.
       } finally {
-        warming.delete(id);
+        if (warming.get(id) === wait) warming.delete(id);
       }
     })();
     warming.set(id, wait);
@@ -221,44 +229,71 @@ export function withoutClipboardSources(slice: Slice): Slice {
   return new Slice(content, slice.openStart, slice.openEnd);
 }
 
-/** Vide les images préparées (tests). */
+/** Images de la sélection qui partiraient sans leur image vers une autre application. */
+export function unreadyImages(state: EditorState): number {
+  const { from, to, empty } = state.selection;
+  if (empty) return 0;
+  let count = 0;
+  state.doc.nodesBetween(from, to, (node) => {
+    const id = node.type.name === 'image' && !node.attrs.src ? imageAttachment(node.attrs) : null;
+    if (id && !ready.has(id)) count++;
+  });
+  return count;
+}
+
+/**
+ * Oublie les images préparées. Elles sont en clair dans la mémoire de la séance : le verrouillage
+ * du journal les efface, comme tout ce que l'application garde d'une page ouverte (ADR 0012).
+ */
 export const forgetClipboardImages = () => {
   ready.clear();
   warming.clear();
 };
+
+useJournalLock.subscribe((state, previous) => {
+  if (state.generation !== previous.generation) forgetClipboardImages();
+});
 
 // --- Greffon ------------------------------------------------------------------------------------
 
 export const imageClipboardKey = new PluginKey('imageClipboard');
 
 export function imageClipboardPlugin(): Plugin {
+  /** Copier ou couper : ce qui manquera à une autre application est dit, une fois. */
+  const tell = (view: EditorView) => {
+    const count = unreadyImages(view.state);
+    if (count) toast(t('editor.media.copyWithoutImages', { count }), 'info');
+    return false;
+  };
   return new Plugin({
     key: imageClipboardKey,
     props: {
-      handlePaste(view: EditorView, _event, slice) {
-        if (!some(slice.content, isPastedDataImage)) return false;
-        // Les images sont enregistrées avant que le contenu n'entre dans le document : rien n'y
-        // passe en `data:`, même un instant, et le tout s'annule d'un seul pas.
-        void attachPastedImages(slice).then((attached) => {
-          if (view.isDestroyed) return;
-          view.dispatch(
-            view.state.tr
-              .replaceSelection(attached)
-              .scrollIntoView()
-              .setMeta('paste', true)
-              .setMeta('uiEvent', 'paste'),
-          );
-        });
-        return true;
-      },
       transformCopied: (slice) => withClipboardSources(slice),
       transformPasted: (slice) => withoutClipboardSources(slice),
+      handleDOMEvents: { copy: tell, cut: tell },
     },
-    view: () => ({
-      update(view, previous) {
-        if (view.state.selection.eq(previous.selection) && view.state.doc.eq(previous.doc)) return;
-        for (const id of selectedImages(view.state)) void warmClipboardImage(id);
-      },
-    }),
+    view: () => {
+      let timer: ReturnType<typeof setTimeout> | null = null;
+      return {
+        update(view, previous) {
+          if (view.state.selection.eq(previous.selection) && view.state.doc.eq(previous.doc))
+            return;
+          if (timer) clearTimeout(timer);
+          timer = null;
+          if (!selectedImages(view.state).some((id) => !ready.has(id))) return;
+          // La sélection doit durer : une image après l'autre, les premières seulement.
+          timer = setTimeout(() => {
+            timer = null;
+            if (view.isDestroyed) return;
+            void (async () => {
+              for (const id of selectedImages(view.state)) await warmClipboardImage(id);
+            })();
+          }, WARM_DELAY);
+        },
+        destroy() {
+          if (timer) clearTimeout(timer);
+        },
+      };
+    },
   });
 }

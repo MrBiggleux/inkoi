@@ -1,7 +1,9 @@
 // Image ajoutée à la main, prête à devenir une pièce jointe (ADR 0020 §2, lot M1.3) : ce qui est
 // gardé tel quel, ce qui est réduit, et le nom sous lequel le fichier s'enregistre.
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { dataUrlBlob, IMAGE_KEEP_LIMIT, prepareImage } from './files';
+import { dataUrlBlob, IMAGE_KEEP_LIMIT, imageRule, inlineImage, prepareImage } from './files';
 
 /** Fichier d'un poids donné, sans vraie image dedans : le décodeur est simulé. */
 const file = (name: string, type: string, size = 1024) =>
@@ -50,6 +52,32 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe('règle d’image partagée avec les importeurs du cœur', () => {
+  interface Case {
+    name: string;
+    type: string;
+    size: number;
+    decodable: boolean;
+    reduce: 'image/jpeg' | 'image/png' | null;
+    extension: string | null;
+  }
+  const shared = JSON.parse(
+    readFileSync(
+      resolve(process.cwd(), 'crates/inkoi-core/tests/fixtures/image_rule_cases.json'),
+      'utf8',
+    ),
+  ) as { keepLimit: number; cases: Case[] };
+
+  it('lit la suite de cas du cœur', () => {
+    expect(shared.cases.length).toBeGreaterThanOrEqual(20);
+    expect(shared.keepLimit).toBe(IMAGE_KEEP_LIMIT);
+  });
+
+  it.each(shared.cases)('$name', ({ type, size, decodable, reduce, extension }) => {
+    expect(imageRule(type, size, decodable)).toEqual({ reduce, extension });
+  });
+});
+
 describe('prepareImage', () => {
   it('garde le fichier d’origine jusqu’à 5 Mio, avec ses proportions', async () => {
     decoder({ width: 4000, height: 3000 });
@@ -96,7 +124,7 @@ describe('prepareImage', () => {
     // Un SVG ne se décode pas toujours ici : gardé quand même, sans proportions.
     decoder(null);
     const svg = file('plan.svg', 'image/svg+xml', 6 * MIB);
-    expect(await prepareImage(svg)).toEqual({ file: svg, ratio: null });
+    expect(await prepareImage(svg)).toMatchObject({ file: svg, ratio: null });
     expect(drawn).toEqual([]);
   });
 
@@ -110,7 +138,7 @@ describe('prepareImage', () => {
   it('garde telle quelle une image qui ne se décode pas ici', async () => {
     decoder(null);
     const unknown = file('scan.tiff', 'image/tiff', 6 * MIB);
-    expect(await prepareImage(unknown)).toEqual({ file: unknown, ratio: null });
+    expect(await prepareImage(unknown)).toMatchObject({ file: unknown, ratio: null });
     // Sans décodeur du tout (vieux navigateur) : même chose.
     vi.stubGlobal('createImageBitmap', undefined);
     expect((await prepareImage(unknown)).file).toBe(unknown);
@@ -136,6 +164,66 @@ describe('prepareImage', () => {
   });
 });
 
+/*
+ * Décision prise après le lot M1.3 : le fichier gardé n'a plus ses métadonnées. Vraies photos
+ * d'essai, portant une position GPS (suite partagée avec le cœur, `imageMetadata.test.ts`).
+ */
+describe('prepareImage : métadonnées retirées du fichier gardé', () => {
+  const fixtures = resolve(process.cwd(), 'crates/inkoi-core/tests/fixtures/image_metadata');
+  const photo = (name: string, type: string) =>
+    new File([new Uint8Array(readFileSync(resolve(fixtures, name)))], name, { type });
+  const bytesOf = async (blob: Blob) =>
+    Buffer.from(
+      await new Promise<ArrayBuffer>((done) => {
+        const reader = new FileReader();
+        reader.onload = () => done(reader.result as ArrayBuffer);
+        reader.readAsArrayBuffer(blob);
+      }),
+    );
+
+  it.each([
+    ['photo-gps.jpg', 'image/jpeg'],
+    ['capture-gps.png', 'image/png'],
+    ['photo-gps.webp', 'image/webp'],
+  ])('%s : plus de position ni d’auteur, mêmes nom, type et proportions', async (name, type) => {
+    decoder({ width: 48, height: 32 });
+    const source = photo(name, type);
+    expect((await bytesOf(source)).toString('latin1')).toMatch(/Fairphone|Camille/);
+    const prepared = await prepareImage(source);
+    const kept = await bytesOf(prepared.file);
+    expect(kept.equals(readFileSync(resolve(fixtures, 'attendu', name)))).toBe(true);
+    expect(kept.toString('latin1')).not.toMatch(/Fairphone|Camille|GPS|2026:07:14/);
+    expect(prepared).toMatchObject({ file: { name, type }, ratio: 32 / 48 });
+  });
+
+  it('image qui ne se décode pas ici : nettoyée quand même si sa structure se lit', async () => {
+    decoder(null);
+    const prepared = await prepareImage(photo('photo-gps.jpg', 'image/jpeg'));
+    expect((await bytesOf(prepared.file)).toString('latin1')).not.toContain('Fairphone');
+    expect(prepared.ratio).toBeNull();
+  });
+
+  it('format qu’on ne sait pas nettoyer, fichier abîmé : gardé tel quel, jamais réécrit à moitié', async () => {
+    decoder({ width: 48, height: 32 });
+    const broken = photo('tronquee.jpg', 'image/jpeg');
+    expect(await prepareImage(broken)).toMatchObject({ file: broken, metadataKept: true });
+    const drawing = photo('dessin-editeur.svg', 'image/svg+xml');
+    expect(await prepareImage(drawing)).toMatchObject({ file: drawing, metadataKept: true });
+    // Nettoyée, ou sans rien à retirer : rien à signaler.
+    expect((await prepareImage(photo('photo-gps.jpg', 'image/jpeg'))).metadataKept).toBe(false);
+    expect((await prepareImage(photo('dessin.svg', 'image/svg+xml'))).metadataKept).toBe(false);
+    expect((await prepareImage(photo('image.bmp', 'image/bmp'))).metadataKept).toBe(false);
+  });
+
+  it('entrée du journal : l’image gardée dans le contenu sans être redessinée perd aussi les siennes', async () => {
+    decoder(null);
+    const inline = await inlineImage(photo('photo-gps.jpg', 'image/jpeg'));
+    expect(inline.src.startsWith('data:image/jpeg;base64,')).toBe(true);
+    const kept = Buffer.from(inline.src.split(',')[1], 'base64');
+    expect(kept.equals(readFileSync(resolve(fixtures, 'attendu', 'photo-gps.jpg')))).toBe(true);
+  });
+});
+
 describe('dataUrlBlob', () => {
   it('décode une adresse `data:` en base64 ou en texte, sans passer par `fetch`', async () => {
     const png = dataUrlBlob('data:image/png;base64,iVBORw0KGgo=');
@@ -143,5 +231,32 @@ describe('dataUrlBlob', () => {
     const svg = dataUrlBlob('data:image/svg+xml,%3Csvg%20xmlns=%22a%22/%3E');
     expect(svg.type).toBe('image/svg+xml');
     expect(await svg.text()).toBe('<svg xmlns="a"/>');
+  });
+
+  it('lit ce qu’un navigateur affiche : « % » nu, base64 encodé en pourcents, espaces', async () => {
+    // SVG écrit en clair, avec un « % » qui n'encode rien : `decodeURIComponent` le refusait.
+    const svg = dataUrlBlob(
+      "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='100%' height='10'></svg>",
+    );
+    expect(svg.type).toBe('image/svg+xml');
+    expect(await svg.text()).toBe(
+      "<svg xmlns='http://www.w3.org/2000/svg' width='100%' height='10'></svg>",
+    );
+    // Lettres accentuées en clair et en pourcents : les mêmes octets.
+    expect(await dataUrlBlob('data:image/svg+xml,<text>é%C3%A9</text>').text()).toBe(
+      '<text>éé</text>',
+    );
+    // Base64 dont le remplissage est encodé, coupé par des retours à la ligne, ou sans remplissage.
+    for (const body of ['iVBORw0KGgo%3D', 'iVBO%0ARw0K\n Ggo=', 'iVBORw0KGgo']) {
+      const png = dataUrlBlob(`data:image/png;base64,${body}`);
+      expect([png.type, png.size]).toEqual(['image/png', 8]);
+    }
+    expect(dataUrlBlob('data:image/png;charset=x; base64 ,iVBORw0KGgo=').size).toBe(8);
+  });
+
+  it('refuse ce qui n’est pas une adresse `data:`, ou un base64 qui n’en est pas', () => {
+    expect(() => dataUrlBlob('https://exemple.org/a.png')).toThrow();
+    expect(() => dataUrlBlob('data:image/png;base64')).toThrow();
+    expect(() => dataUrlBlob('data:image/png;base64,***')).toThrow();
   });
 });

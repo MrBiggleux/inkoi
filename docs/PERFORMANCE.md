@@ -545,6 +545,27 @@ médiane de 15 bases neuves, deux séries).
   reste à 0,5 Mo (il réduit déjà ses images). Durées : 63 et 58 ms (Markdown), 39 et 69 ms (HTML), 166 et 398 ms
   (Word), 337 et 437 ms (PDF).
 
+Préparation de la copie (relecture du lot, 30 novembre 2026). Un bloc image en pièce jointe est lu à l'avance pour
+que la copie emporte l'image vers les autres applications. Mesuré dans la démo (Chromium sans interface) sur un
+document de 50 images (40 photos JPEG de 4 000 × 3 000 et 2,7 Mio, 8 PNG de 1 Mio, 2 GIF), sur `main` à `d810e0e` puis
+sur la branche : fichiers lus, octets lus, et temps pendant lequel l'encodage fige l'interface (`toDataURL`).
+
+| Geste                                              | Avant                               | Après                               |
+| -------------------------------------------------- | ----------------------------------- | ----------------------------------- |
+| Un bloc image sélectionné                          | 1 fichier, 2,7 Mio, 20 ms figés     | 1 fichier, 2,7 Mio, rien de figé    |
+| Dix blocs parcourus, 120 ms sur chacun             | 10 fichiers, 25,7 Mio, 182 ms figés | 1 fichier, 2,7 Mio, rien de figé    |
+| Tout sélectionner (50 images)                      | 8 fichiers de front, 162 ms figés   | 8 fichiers à la suite, rien de figé |
+| Copie de tout : images jointes, images non jointes | 8 jointes, 42 sans rien dire        | 8 jointes, 42 dites                 |
+
+- Avant, chaque sélection d'un bloc image lisait son fichier et le réencodait sur place, même sans copie. Après, la
+  sélection doit durer 250 ms, la réduction et l'encodage se font hors du fil de l'interface, et les images gardées
+  prêtes sont bornées en nombre (12) et en poids (16 Mio).
+- Aucune tâche longue (plus de 50 ms) dans un cas comme dans l'autre : le coût d'avant était une suite de blocages
+  de 20 ms, un par image.
+- Image `data:` collée en HTML (PNG de 756 Ko) : les trois enregistrements du document qui suivent portent des
+  mises à jour Yjs de 90, 279 et 96 octets et un JSON de 851 caractères au plus. L'image attend en mémoire, pas
+  dans le document.
+
 ### Schéma 2 d'une page qui cite une image en pièce jointe (ADR 0020 §7, lot M1.6, 29 novembre 2026)
 
 Poste de l'auteur (macOS, Apple M4 Pro), build `--release`, jeu de référence généré par `--generate` ; quatre passages
@@ -620,3 +641,35 @@ page est absente, au prix d'une lecture par clé primaire de plus pour chaque do
 les 3 500 documents amorcés : 1 996 à 2 072 ms avant, 2 018 à 2 086 ms après ; passage sans changement : 21 à 23 ms
 des deux côtés. Le gain pour une base qui garde des états de pages supprimées n'est pas mesuré : le jeu de référence
 n'en contient pas.
+
+### Images importées en pièces jointes (ADR 0020 §2, lot M1.4, 30 novembre 2026)
+
+Poste de l'auteur (macOS, Apple M4 Pro), build `--release`, base sur disque, quatre passages. Un export Craft d'un
+document de douze images de synthèse est importé sur `main` (commit `d810e0e`) puis sur la branche du lot : huit
+photos JPEG de 1,5 Mio (2 000 × 1 500), trois captures PNG de 0,8 Mio et un panorama JPEG de 15,2 Mio
+(4 000 × 3 000), 29,8 Mio en tout. La page est ensuite enregistrée dix fois après une retouche de texte
+(`update_page`, JSON seul).
+
+| Mesure                                       | Avant (images dans le contenu) | Après (pièces jointes citées) |
+| -------------------------------------------- | -----------------------------: | ----------------------------: |
+| Contenu de la page                           |          22 483 772 caractères |              3 460 caractères |
+| Images incorporées / en pièce jointe         |                         12 / 0 |                        0 / 12 |
+| Enregistrement de la page après une retouche |   98 à 107 ms (médiane de 100) |                        0,2 ms |
+| Lecture de la page                           |                         5,3 ms |                       0,02 ms |
+| Base SQLite (avec son journal)               |                       21,7 Mio |                       0,2 Mio |
+| Dossier des pièces jointes                   |                              — |         12 fichiers, 15,7 Mio |
+| Base et pièces jointes                       |                       21,7 Mio |                      15,9 Mio |
+| Conversion de l'export / écriture            |                273 ms / 113 ms |                285 ms / 91 ms |
+
+- C'est le constat de l'ADR (une page de 22 Mo) : chaque image de 2 Mio ou moins entrait telle quelle dans le
+  contenu, alourdie d'un tiers par le base64, et le panorama, réduit, y entrait aussi. Enregistrer une retouche de
+  texte réécrivait le tout : 100 ms, au-delà de la cible de 30 ms. La page ne pèse plus que son texte.
+- Le total sur disque baisse (21,7 → 15,9 Mio) alors que les fichiers d'origine sont gardés : le base64 a disparu,
+  et le panorama est réduit à 1 800 px (15,2 → 1,1 Mio).
+- La conversion lit toujours chaque image une fois, pour ses proportions et pour l'identifiant tiré de son contenu
+  (BLAKE3) : son temps ne change pas. L'état Yjs d'une telle page, amorcé à sa première ouverture, portait lui aussi
+  les images ; il n'est pas mesuré ici.
+- Retirer les métadonnées des images (chaque image gardée telle quelle est relue et nettoyée au moment d'être
+  recopiée) ajoute environ 6 ms à l'écriture de ces 30 Mio : 91 ms, contre 85 ms sans ce passage. Ces images de
+  synthèse n'en portent pas : leur poids ne change pas.
+- Les pages déjà importées gardent leurs images incorporées : leur conversion est le lot M1.5.

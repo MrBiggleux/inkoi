@@ -765,6 +765,11 @@ pub(crate) mod tests {
 
     /// Petit .docx de test : `body` est le contenu de `<w:body>`.
     pub(crate) fn docx(body: &str, extra: &[(&str, &str)]) -> Vec<u8> {
+        docx_with(body, extra, &[])
+    }
+
+    /// Comme [`docx`], avec des fichiers binaires en plus (image d'un document).
+    pub(crate) fn docx_with(body: &str, extra: &[(&str, &str)], binary: &[(&str, &[u8])]) -> Vec<u8> {
         let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
         let options = zip::write::SimpleFileOptions::default();
         let document = format!(
@@ -785,6 +790,10 @@ pub(crate) mod tests {
         for (name, content) in files {
             zip.start_file(name, options).unwrap();
             zip.write_all(content.as_bytes()).unwrap();
+        }
+        for (name, data) in binary {
+            zip.start_file(*name, options).unwrap();
+            zip.write_all(data).unwrap();
         }
         zip.finish().unwrap().into_inner()
     }

@@ -7,14 +7,17 @@ use serde_json::Value;
 use zip::write::SimpleFileOptions;
 
 use super::*;
+use crate::import::images::{check, RemoteImages};
 use crate::SqliteStore;
 
 mod reimport;
 
-/// Plus petit PNG valable (1 × 1).
+/// Plus petit PNG valable (1 × 1) : en-tête, données, fin. Il ne porte aucune métadonnée.
 const PNG: &[u8] = &[
-    0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 1, 0, 0, 0, 1, 8,
-    6, 0, 0, 0, 0x1F, 0x15, 0xC4, 0x89,
+    0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00,
+    0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00, 0x0B, 0x49,
+    0x44, 0x41, 0x54, 0x78, 0xDA, 0x63, 0x60, 0x00, 0x02, 0x00, 0x00, 0x05, 0x00, 0x01, 0xE9, 0xFA, 0xDC, 0xD8, 0x00,
+    0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
 ];
 
 const ATLAS: &str = "# Projet Atlas\n\n\
@@ -138,15 +141,21 @@ fn export_craft_importe_sans_perte() {
         find(&lancement.content, "pageMention")[0]["attrs"]["pageId"],
         atlas.id.as_str()
     );
+    // L'image est une pièce jointe citée par son nœud : le fichier d'origine, tel quel, et la page
+    // au schéma 2 (ADR 0020).
     let images = find(&atlas.content, "image");
-    assert!(images[0]["attrs"]["src"]
-        .as_str()
-        .unwrap()
-        .starts_with("data:image/png;base64,"));
+    let image = check::attached(images[0]);
+    assert!(image.ends_with(".png"), "{image}");
+    assert_eq!(images[0]["attrs"]["alt"], "Schéma");
+    assert_eq!(std::fs::read(dir.path().join(image)).unwrap(), PNG);
+    check::schema_2(&store, &atlas.id);
+    assert!(!atlas.content.to_string().contains("data:"), "{}", atlas.content);
+    // Une page sans image reste au schéma 1.
+    assert_eq!(budget.schema, FIRST_SCHEMA);
     let attachments = find(&atlas.content, "attachment");
     assert_eq!(attachments.len(), 1);
     assert_eq!(attachments[0]["attrs"]["name"], "devis.pdf");
-    assert_eq!(report.attachments, 1);
+    assert_eq!(report.attachments, 2);
     let marked = atlas.content.to_string();
     assert!(marked.contains("highlight"), "surlignage perdu : {marked}");
     assert!(text_of(&atlas.content).contains("a == b"));
@@ -379,10 +388,8 @@ fn coffre_obsidian() {
         find(&accueil.content, "pageMention")[0]["attrs"]["pageId"],
         atlas.id.as_str()
     );
-    assert!(find(&accueil.content, "image")[0]["attrs"]["src"]
-        .as_str()
-        .unwrap()
-        .starts_with("data:image/png"));
+    assert!(check::attached(find(&accueil.content, "image")[0]).ends_with(".png"));
+    check::schema_2(&store, &accueil.id);
     assert_eq!(
         find(&atlas.content, "pageMention")[0]["attrs"]["pageId"],
         accueil.id.as_str()
@@ -410,7 +417,11 @@ fn fichiers_markdown_et_texte() {
             "C:\\Notes\\Courses.txt".to_owned(),
             "Pain\nLait\n\n\n# pas un titre\n".as_bytes().to_vec(),
         ),
-        ("Idées.md".to_owned(), "# Idées\n\n- ==Vite==\n".as_bytes().to_vec()),
+        (
+            "Idées.md".to_owned(),
+            "# Idées\n\n- ==Vite==\n\n![Plan](plan.png)\n".as_bytes().to_vec(),
+        ),
+        ("plan.png".to_owned(), PNG.to_vec()),
     ];
     let report = plan_files(&files, &HashSet::new(), Flavor::Markdown)
         .unwrap()
@@ -425,7 +436,11 @@ fn fichiers_markdown_et_texte() {
     assert_eq!(paragraphs.len(), 4, "{content}");
     assert!(find(&content, "heading").is_empty());
     assert!(text_of(&content).contains("# pas un titre"));
-    assert!(pages.iter().any(|p| p.title == "Idées"));
+    // L'image choisie avec la note : une pièce jointe citée, la page au schéma 2 (ADR 0020 §2).
+    let idees = pages.iter().find(|p| p.title == "Idées").unwrap();
+    let content = store.get_page(&idees.id).unwrap().content;
+    assert!(check::attached(find(&content, "image")[0]).ends_with(".png"));
+    check::schema_2(&store, &idees.id);
     // Sans fichier de notes : refusé.
     assert!(matches!(
         plan_files(
@@ -483,32 +498,344 @@ fn citations_en_decorations() {
     assert_eq!(find(&content, "blockquote").len(), 1, "{content}");
 }
 
-#[test]
-fn grosse_image_reduite_et_incorporee() {
-    // « Photo » de 3000 × 1800 en PNG (dégradés et grain) : bien au-delà de 2 Mo.
+/// Document d'un seul fichier, avec ses fichiers joints : la page écrite et le dossier des pièces
+/// jointes.
+fn import_one(markdown: &str, files: &[(&str, &[u8])]) -> (crate::Page, tempfile::TempDir, NotionReport) {
+    let mut entries = vec![("Doc.md", markdown.as_bytes())];
+    entries.extend_from_slice(files);
+    let store = SqliteStore::open_in_memory().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let report = plan(Cursor::new(zip_of(&entries)), &HashSet::new())
+        .unwrap()
+        .commit(&store, dir.path(), "Importé de Craft")
+        .unwrap();
+    let page = store
+        .list_pages()
+        .unwrap()
+        .into_iter()
+        .find(|p| p.title == "Doc")
+        .unwrap();
+    (store.get_page(&page.id).unwrap(), dir, report)
+}
+
+/// « Photo » de 3000 × 1800 en PNG (dégradés et grain) : plus de 5 Mio.
+fn big_photo() -> Vec<u8> {
     let mut seed = 7u32;
     let photo = image::RgbImage::from_fn(3000, 1800, |x, y| {
         seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
-        let grain = (seed >> 28) as u8;
-        image::Rgb([(x / 12) as u8 ^ grain, (y / 8) as u8 + grain, ((x + y) / 20) as u8])
+        let grain = (seed >> 24) as u8;
+        image::Rgb([(x / 12) as u8 ^ grain, (y / 8) as u8 ^ grain, grain])
+    });
+    let mut png = Cursor::new(Vec::new());
+    photo.write_to(&mut png, image::ImageFormat::Png).unwrap();
+    png.into_inner()
+}
+
+#[test]
+fn grosse_image_reduite_puis_jointe() {
+    let png = big_photo();
+    assert!(
+        png.len() as u64 > crate::import::images::IMAGE_KEEP_LIMIT,
+        "{}",
+        png.len()
+    );
+    let (page, dir, report) = import_one(
+        "# Doc\n\n![Photo](Doc.assets/photo.png)\n",
+        &[("Doc.assets/photo.png", &png)],
+    );
+    let images = find(&page.content, "image");
+    assert_eq!(images.len(), 1, "{}", page.content);
+    // Au-delà de 5 Mio : réduite à 1 800 px de large, dans son type, et c'est elle qui est écrite.
+    let id = check::attached(images[0]);
+    assert!(id.ends_with(".png"), "{id}");
+    let stored = std::fs::read(dir.path().join(id)).unwrap();
+    let reduced = image::load_from_memory(&stored).unwrap();
+    assert_eq!((reduced.width(), reduced.height()), (1800, 1080));
+    assert_eq!(images[0]["attrs"]["ratio"], 0.6);
+    // Le fichier d'origine n'est pas recopié en plus, et rien n'est signalé.
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+    assert!(find(&page.content, "attachment").is_empty(), "{}", page.content);
+    assert_eq!((report.attachments, report.issues.len()), (1, 0), "{report:#?}");
+    // Le contenu de la page ne pèse plus rien.
+    assert!(
+        page.content.to_string().len() < 1024,
+        "{}",
+        page.content.to_string().len()
+    );
+}
+
+#[test]
+fn image_moyenne_gardee_telle_quelle_et_citee_une_fois() {
+    // Entre l'ancienne limite d'incorporation (2 Mio) et celle de la réduction (5 Mio) : le
+    // fichier d'origine, sans recompression. Citée deux fois, et une copie sous un autre nom :
+    // une seule pièce jointe.
+    let photo = image::RgbImage::from_fn(1200, 900, |x, y| {
+        image::Rgb([(x * 7 + y * 13) as u8, (x ^ y) as u8, (x * y) as u8])
     });
     let mut png = Cursor::new(Vec::new());
     photo.write_to(&mut png, image::ImageFormat::Png).unwrap();
     let png = png.into_inner();
-    assert!(png.len() as u64 > MAX_INLINE_IMAGE);
-    let content = convert_one(
-        "# Doc\n\n![Photo](Doc.assets/photo.png)\n",
-        &[("Doc.assets/photo.png", &png)],
+    assert!(
+        png.len() > 2 * 1024 * 1024 && (png.len() as u64) < crate::import::images::IMAGE_KEEP_LIMIT,
+        "{}",
+        png.len()
     );
-    let images = find(&content, "image");
-    assert_eq!(images.len(), 1, "{content}");
-    let src = images[0]["attrs"]["src"].as_str().unwrap();
-    let data = base64::engine::general_purpose::STANDARD
-        .decode(src.strip_prefix("data:image/jpeg;base64,").expect("JPEG"))
+    let (page, dir, report) = import_one(
+        "# Doc\n\n![Un](Doc.assets/a.png)\n\nTexte\n\n![Deux](Doc.assets/a.png)\n\n![Copie](Doc.assets/copie.PNG)\n",
+        &[("Doc.assets/a.png", &png), ("Doc.assets/copie.PNG", &png)],
+    );
+    let images = find(&page.content, "image");
+    let ids: Vec<&str> = images.iter().map(|image| check::attached(image)).collect();
+    assert_eq!(ids.len(), 3);
+    assert!(ids.iter().all(|id| *id == ids[0]), "{ids:?}");
+    assert_eq!(std::fs::read(dir.path().join(ids[0])).unwrap(), png);
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+    assert_eq!(report.attachments, 1);
+}
+
+#[test]
+fn image_illisible_ou_distante_gardee() {
+    let (page, dir, report) = import_one(
+        "# Doc\n\n![Plan](Doc.assets/plan.bmp)\n\n![Photo](Doc.assets/IMG_0001.HEIC)\n\n![En ligne](https://exemple.org/a.png)\n",
+        &[
+            ("Doc.assets/plan.bmp", b"BM pas vraiment une image"),
+            ("Doc.assets/IMG_0001.HEIC", b"ftypheic pas une image"),
+        ],
+    );
+    let images = find(&page.content, "image");
+    assert_eq!(images.len(), 2, "{}", page.content);
+    // BMP : le cœur ne le décode pas, le webview si. Jointe telle quelle et citée, sans proportions.
+    let id = check::attached(images[0]);
+    assert!(id.ends_with(".bmp"), "{id}");
+    assert!(images[0]["attrs"]["ratio"].is_null());
+    assert_eq!(
+        std::fs::read(dir.path().join(id)).unwrap(),
+        b"BM pas vraiment une image"
+    );
+    // Une image par son adresse reste une adresse : un import de fichiers ne télécharge rien.
+    assert_eq!(images[1]["attrs"]["src"], "https://exemple.org/a.png");
+    assert!(images[1]["attrs"].get("attachment").is_none());
+    // HEIC, TIFF : pas des images pour l'import (aucun webview ne les affiche partout). Un
+    // fichier joint, comme avant, que l'on ouvre avec l'application du système.
+    let files = find(&page.content, "attachment");
+    assert_eq!(files.len(), 1);
+    assert_eq!(files[0]["attrs"]["name"], "IMG_0001.HEIC");
+    assert!(report.issues.is_empty(), "{report:#?}");
+}
+
+/// Après un import, tout fichier du dossier est cité par une page : une image préparée que le
+/// convertisseur n'a pas gardée (ici dans une note de bas de page) ne laisse rien derrière elle,
+/// et surtout pas l'original d'une image réduite sous l'identifiant de sa réduction.
+#[test]
+fn aucun_fichier_que_les_pages_ne_citent() {
+    let big = big_photo();
+    let (page, dir, _) = import_one(
+        "# Doc\n\nTexte[^1]\n\n![Capture](Doc.assets/capture.png)\n\n[^1]: Note ![Grande](Doc.assets/grande.png)\n",
+        &[
+            ("Doc.assets/capture.png", check::GPS_PNG),
+            ("Doc.assets/grande.png", &big),
+        ],
+    );
+    let cited: HashSet<String> = attachment_ids(&page.content).into_iter().collect();
+    let mut written = Vec::new();
+    for entry in std::fs::read_dir(dir.path()).unwrap() {
+        let path = entry.unwrap().path();
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        assert!(cited.contains(&name), "{name} n'est cité par aucune page");
+        written.push(path);
+    }
+    assert!(!written.is_empty());
+    // Une image de plus de 5 Mio, quand elle est écrite, l'est réduite.
+    for path in written {
+        if let Ok(image) = image::open(&path) {
+            assert!(image.width() <= 1800, "{} : {} px", path.display(), image.width());
+        }
+    }
+}
+
+/// Ce qui est un fichier dans la source reste un fichier : un lien vers une image est un fichier
+/// joint, recopié octet pour octet (ni réduit, ni nettoyé), et seule l'image incorporée
+/// (`![…](…)`) suit la règle des images. Le même fichier lié et incorporé donne deux pièces jointes.
+#[test]
+fn lien_vers_une_image_fichier_joint_tel_quel() {
+    let (page, dir, report) = import_one(
+        "# Doc\n\n[plan.png](Doc.assets/plan.png)\n\n![Plage](Doc.assets/plage.jpg)\n\n[plage.jpg](Doc.assets/plage.jpg)\n",
+        &[
+            ("Doc.assets/plan.png", check::GPS_PNG),
+            ("Doc.assets/plage.jpg", check::GPS_JPEG),
+        ],
+    );
+    let images = find(&page.content, "image");
+    assert_eq!(images.len(), 1, "{}", page.content);
+    check::cleaned(dir.path(), check::attached(images[0]), check::CLEAN_JPEG);
+    let files = find(&page.content, "attachment");
+    let file = |name: &str| {
+        let block = files.iter().find(|f| f["attrs"]["name"] == name);
+        let id = block.unwrap_or_else(|| panic!("{name} absent"))["attrs"]["id"]
+            .as_str()
+            .unwrap();
+        std::fs::read(dir.path().join(id)).unwrap()
+    };
+    assert_eq!(files.len(), 2, "{}", page.content);
+    assert_eq!(file("plan.png"), check::GPS_PNG);
+    assert_eq!(file("plage.jpg"), check::GPS_JPEG);
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 3);
+    assert!(report.issues.is_empty(), "{report:#?}");
+}
+
+/// Métadonnées des images importées (ADR 0020 §2) : la photo est recopiée sans sa position GPS ni
+/// son auteur, image intacte ; celle qu'on ne sait pas nettoyer reste telle quelle et figure au
+/// rapport.
+#[test]
+fn photo_importee_sans_ses_metadonnees() {
+    let (page, dir, report) = import_one(
+        "# Doc\n\n![Plage](Doc.assets/plage.jpg)\n\n![Capture](Doc.assets/capture.png)\n\n![Abîmée](Doc.assets/coupee.jpg)\n",
+        &[
+            ("Doc.assets/plage.jpg", check::GPS_JPEG),
+            ("Doc.assets/capture.png", check::GPS_PNG),
+            ("Doc.assets/coupee.jpg", check::BROKEN_JPEG),
+        ],
+    );
+    let images = find(&page.content, "image");
+    assert_eq!(images.len(), 3, "{}", page.content);
+    check::cleaned(dir.path(), check::attached(images[0]), check::CLEAN_JPEG);
+    check::cleaned(dir.path(), check::attached(images[1]), check::CLEAN_PNG);
+    // Tenue debout par son EXIF : les proportions du nœud sont celles de l'affichage.
+    assert_eq!(images[0]["attrs"]["ratio"], 1.5);
+    // Structure illisible : jamais réécrite à moitié.
+    let broken = check::attached(images[2]);
+    assert_eq!(std::fs::read(dir.path().join(broken)).unwrap(), check::BROKEN_JPEG);
+    let issues: Vec<_> = report.issues.iter().map(|i| (i.code, i.detail.as_str())).collect();
+    assert_eq!(issues, [(IssueCode::MetadataKept, "coupee.jpg")], "{report:#?}");
+}
+
+/// Image écrite dans le texte même, en `data:` : sur `main` elle était remplacée par son texte, et
+/// son contenu entier partait dans le rapport. Elle devient une pièce jointe comme les autres ;
+/// illisible, elle reste telle quelle.
+#[test]
+fn image_ecrite_dans_le_markdown_en_piece_jointe() {
+    use base64::Engine;
+    let data = base64::engine::general_purpose::STANDARD.encode(PNG);
+    let markdown = format!(
+        "# Doc\n\n![Plan](data:image/png;base64,{data})\n\nSuite.\n\n![Cassée](data:image/png;base64,@@@)\n\n![Encore](data:image/png;charset=binary;base64,{data})\n"
+    );
+    let (page, dir, report) = import_one(&markdown, &[]);
+    let images = find(&page.content, "image");
+    assert_eq!(images.len(), 3, "{}", page.content);
+    let id = check::attached(images[0]);
+    assert!(id.ends_with(".png"), "{id}");
+    assert_eq!(std::fs::read(dir.path().join(id)).unwrap(), PNG);
+    assert_eq!(images[0]["attrs"]["alt"], "Plan");
+    // Illisible : gardée telle quelle, rien n'est perdu.
+    assert_eq!(images[1]["attrs"]["src"], "data:image/png;base64,@@@");
+    // La même image une seconde fois : une seule pièce jointe.
+    assert_eq!(check::attached(images[2]), id);
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+    assert!(report.issues.is_empty(), "{:?}", report.issues);
+    assert!(!page.content.to_string().contains(&data));
+}
+
+/// Un échec **après** l'écriture des pages (étiquettes, épingles) ne retire pas leurs fichiers ni
+/// n'arrête l'import : les pages sont en base, les métadonnées suivantes sont posées, et le
+/// rapport dit ce qui manque au lieu d'être perdu.
+#[test]
+fn echec_apres_l_ecriture_des_pages_garde_leurs_fichiers() {
+    let store = SqliteStore::open_in_memory().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let entries = [("Doc.md", "# Doc\n\n![Plan](plan.png)\n".as_bytes()), ("plan.png", PNG)];
+    let pin = || crate::model::PageMetaPatch {
+        pinned: Some(true),
+        ..Default::default()
+    };
+    let written = page_id(Flavor::Craft, "Doc.md");
+    let report = plan(Cursor::new(zip_of(&entries)), &HashSet::new())
+        .unwrap()
+        .with_meta(vec![("page-inexistante".to_owned(), pin()), (written.clone(), pin())])
+        .commit(&store, dir.path(), "Importé de Craft")
         .unwrap();
-    let shrunk = image::load_from_memory(&data).unwrap();
-    assert_eq!((shrunk.width(), shrunk.height()), (2000, 1200));
-    assert!(find(&content, "attachment").is_empty(), "{content}");
+    let page = store.get_page(&written).expect("page écrite");
+    let image = check::attached(find(&page.content, "image")[0]);
+    assert_eq!(std::fs::read(dir.path().join(image)).unwrap(), PNG);
+    // L'épingle suivante est posée malgré l'échec de la première.
+    assert!(store.page_meta(&written).unwrap().pinned);
+    let codes: Vec<_> = report.issues.iter().map(|issue| issue.code).collect();
+    assert_eq!(codes, [IssueCode::MetaNotApplied]);
+    assert_eq!(report.pages, 1);
+}
+
+#[test]
+fn import_qui_echoue_ne_laisse_pas_de_fichier() {
+    // La base refuse l'écriture des pages : les fichiers que l'import venait de créer sont retirés,
+    // celui qui était déjà là reste.
+    let store = SqliteStore::open_in_memory().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("deja-la.pdf"), b"avant").unwrap();
+    store
+        .conn
+        .execute_batch("CREATE TRIGGER refuse BEFORE INSERT ON pages BEGIN SELECT RAISE(ABORT, 'refusé'); END;")
+        .unwrap();
+    let failed = plan(Cursor::new(export()), &HashSet::new())
+        .unwrap()
+        .commit(&store, dir.path(), "Importé de Craft");
+    assert!(failed.is_err());
+    let left: Vec<_> = std::fs::read_dir(dir.path())
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    assert_eq!(left, ["deja-la.pdf"]);
+}
+
+/// Les images à télécharger sont celles que citent les pages qui seront écrites, telles que le
+/// convertisseur les produit : sous-page, sous-sous-page (décalée dans le Markdown brut), encadré
+/// sur plusieurs lignes. Une page déjà là ne redemande pas les siennes ; sa sous-page nouvelle, si.
+/// Une fois ces images enregistrées, aucune image de Craft ne reste une adresse sans être dite.
+#[test]
+fn images_de_craft_citees_par_les_pages_a_ecrire() {
+    use connect::ConnectDocument;
+    let craft = |name: &str| format!("https://res.craft.do/a/{name}.png");
+    let documents = vec![ConnectDocument {
+        id: "DOC-1".into(),
+        title: "Projet Atlas".into(),
+        markdown: format!(
+            "![Racine]({})\n\n<page id=\"P-1\"><pageTitle>Sous-page</pageTitle><content>\n  ![Sous]({})\n  <callout>\n  Attention\n\n  ![Encadré]({})\n  </callout>\n  <page id=\"P-2\"><pageTitle>Profonde</pageTitle><content>\n    ![Profonde]({})\n  </content></page>\n</content></page>\n",
+            craft("racine"),
+            craft("sous"),
+            craft("encadre"),
+            craft("profonde")
+        ),
+    }];
+    let neuf = plan_connect(&documents, &RemoteImages::default(), &HashSet::new()).unwrap();
+    let mut wanted = neuf.remote_images();
+    wanted.sort();
+    assert_eq!(
+        wanted,
+        [craft("encadre"), craft("profonde"), craft("racine"), craft("sous")]
+    );
+
+    // Document déjà importé (sa page racine est là), sous-pages ajoutées depuis : leurs images
+    // sont demandées, pas celle de la racine.
+    let root: HashSet<String> = [connect_page_id("DOC-1").unwrap()].into();
+    let later = plan_connect(&documents, &RemoteImages::default(), &root).unwrap();
+    let mut wanted = later.remote_images();
+    wanted.sort();
+    assert_eq!(wanted, [craft("encadre"), craft("profonde"), craft("sous")]);
+
+    // Enregistrées (sauf une, injoignable) : plus aucune adresse de Craft dans les pages, et
+    // celle qui reste est dite.
+    let id = |n: u8| format!("0f8fad5b-d9cb-469f-a165-7086772895{n:02}.png");
+    let remote = RemoteImages {
+        stored: [(craft("sous"), (id(1), Some(0.5))), (craft("encadre"), (id(2), None))].into(),
+        failed: [craft("profonde")].into(),
+        ..Default::default()
+    };
+    let last = plan_connect(&documents, &remote, &root).unwrap();
+    assert_eq!(last.remote_images(), [craft("profonde")]);
+    assert!(last.cites(&id(1)) && last.cites(&id(2)));
+    let store = SqliteStore::open_in_memory().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let report = last.commit(&store, dir.path(), "Importé de Craft").unwrap();
+    let remarks: Vec<_> = report.issues.iter().map(|i| (i.code, i.detail.as_str())).collect();
+    assert_eq!(remarks, [(IssueCode::RemoteImage, "Profonde")]);
 }
 
 #[test]
@@ -528,7 +855,7 @@ fn documents_craft_connect() {
     ];
     let store = SqliteStore::open_in_memory().unwrap();
     let dir = tempfile::tempdir().unwrap();
-    let report = plan_connect(&documents, &HashSet::new())
+    let report = plan_connect(&documents, &RemoteImages::default(), &HashSet::new())
         .unwrap()
         .commit(&store, dir.path(), "Importé de Craft")
         .unwrap();
@@ -555,9 +882,74 @@ fn documents_craft_connect() {
     assert_eq!(connect_page_id("??"), None);
 
     // Mêmes documents, mêmes pages : un second import n'écrit rien.
-    let again = plan_connect(&documents, &pages.iter().map(|p| p.id.clone()).collect())
-        .unwrap()
-        .commit(&store, dir.path(), "Importé de Craft")
-        .unwrap();
+    let again = plan_connect(
+        &documents,
+        &RemoteImages::default(),
+        &pages.iter().map(|p| p.id.clone()).collect(),
+    )
+    .unwrap()
+    .commit(&store, dir.path(), "Importé de Craft")
+    .unwrap();
     assert_eq!((again.pages, again.skipped), (0, 4));
+}
+
+/// Import par l'API (ADR 0020 §2) : une image distante que le connecteur a enregistrée est citée
+/// par son nœud ; une image qu'il n'a pas pu lire garde son adresse et figure au rapport ; une
+/// image d'un hôte qu'il n'a pas le droit de lire garde son adresse, sans rien dire.
+#[test]
+fn images_distantes_d_un_import_par_l_api() {
+    let documents = [connect::ConnectDocument {
+        id: "DOC1".into(),
+        title: "Carnet".into(),
+        markdown: "![Le port](https://res.craft.do/a/port.png)\n\nTexte.\n\n\
+                   ![Perdue](https://res.craft.do/a/perdue.png)\n\n\
+                   ![Ailleurs](https://exemple.org/ailleurs.png)\n"
+            .into(),
+    }];
+    let id = "0f8fad5b-d9cb-469f-a165-70867728950e.png";
+    let remote = RemoteImages {
+        stored: [("https://res.craft.do/a/port.png".to_owned(), (id.to_owned(), Some(0.5)))].into(),
+        failed: ["https://res.craft.do/a/perdue.png".to_owned()].into(),
+        ..Default::default()
+    };
+    let store = SqliteStore::open_in_memory().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let plan = plan_connect(&documents, &remote, &HashSet::new()).unwrap();
+    assert!(plan.cites(id) && !plan.cites("autre.png"));
+    let report = plan.commit(&store, dir.path(), "Importé de Craft").unwrap();
+    let page = store
+        .list_pages()
+        .unwrap()
+        .into_iter()
+        .find(|p| p.title == "Carnet")
+        .unwrap();
+    let page = store.get_page(&page.id).unwrap();
+    let images = find(&page.content, "image");
+    assert_eq!(images.len(), 3, "{}", page.content);
+    assert_eq!(check::attached(images[0]), id);
+    assert_eq!(images[0]["attrs"]["ratio"], 0.5);
+    assert_eq!(images[0]["attrs"]["alt"], "Le port");
+    assert_eq!(images[1]["attrs"]["src"], "https://res.craft.do/a/perdue.png");
+    assert_eq!(images[2]["attrs"]["src"], "https://exemple.org/ailleurs.png");
+    check::schema_2(&store, &page.id);
+    // Le fichier a déjà été écrit par le connecteur : l'import n'en copie aucun.
+    assert_eq!(report.attachments, 0);
+    let remarks: Vec<_> = report.issues.iter().map(|i| (i.code, i.detail.as_str())).collect();
+    assert_eq!(remarks, [(IssueCode::RemoteImage, "Perdue")]);
+
+    // Image que le connecteur a enregistrée avec ses métadonnées, faute de savoir les retirer :
+    // le rapport la nomme (ADR 0020 §2).
+    let unclean = RemoteImages {
+        unclean: ["https://res.craft.do/a/port.png".to_owned()].into(),
+        ..remote.clone()
+    };
+    let report = plan_connect(&documents, &unclean, &HashSet::new())
+        .unwrap()
+        .commit(&SqliteStore::open_in_memory().unwrap(), dir.path(), "Importé de Craft")
+        .unwrap();
+    let remarks: Vec<_> = report.issues.iter().map(|i| (i.code, i.detail.as_str())).collect();
+    assert_eq!(
+        remarks,
+        [(IssueCode::MetadataKept, "Le port"), (IssueCode::RemoteImage, "Perdue")]
+    );
 }

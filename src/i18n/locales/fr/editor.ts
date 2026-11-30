@@ -442,6 +442,15 @@ export const editor = {
     chooseFile: 'Choisir un fichier',
     link: 'Lien',
     notImage: "Ce fichier n'est pas une image.",
+    unreadableImage: 'Impossible de lire cette image.',
+    metadataKept:
+      '« {name} » est gardée avec ses métadonnées (position, appareil, auteur) : Inkoi ne sait pas les retirer de ce format.',
+    pageChanged: "la page a été fermée ou modifiée pendant l'enregistrement",
+    copyWithoutImages: {
+      one: '{count} image de la copie ne pourra pas être collée dans une autre application ; dans Inkoi, si.',
+      other:
+        '{count} images de la copie ne pourront pas être collées dans une autre application ; dans Inkoi, si.',
+    },
     preparingImage: "Préparation de l'image…",
     resize: 'Redimensionner · double-clic : pleine largeur',
     widthPercent: '{value} %',

@@ -20,13 +20,13 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::{Read, Seek};
 
-use base64::Engine;
 use serde_json::Value;
 
+use crate::import::images::{ImportedImages, RemoteImages};
 use crate::import::{self, ImportedPage};
 use crate::notion::blocks::{self as b, Assets, FileBlock, PageRef};
 use crate::notion::export::{
-    extension, mime, normalize, parent_dir, read_text, take_title, Plan, Source, MAX_INLINE_IMAGE,
+    attachment_ids, extension, mime, normalize, parent_dir, read_text, source_image, take_title, Plan, Source,
 };
 use crate::notion::markdown::{self, file_name};
 use crate::notion::{IssueCode, NotionError, NotionReport, Result};
@@ -213,8 +213,11 @@ struct PageAssets<'a> {
     id: String,
     issue_pages: &'a mut Vec<(usize, String)>,
     attachments: &'a mut BTreeMap<String, String>,
+    images: &'a mut ImportedImages,
+    /// Images distantes déjà enregistrées par le connecteur (import par l'API).
+    remote: Option<&'a RemoteImages>,
     report: &'a mut NotionReport,
-    /// Fichiers cités (incorporés ou joints).
+    /// Fichiers cités (images ou fichiers joints).
     referenced: &'a mut HashSet<String>,
     links: Vec<usize>,
 }
@@ -248,38 +251,38 @@ impl Assets for PageAssets<'_> {
         Some(self.tree.reference(index))
     }
 
-    fn file(&mut self, href: &str, label: &str) -> Option<FileBlock> {
+    fn image(&mut self, href: &str, label: &str) -> Option<FileBlock> {
+        // Image écrite dans le texte même (`![…](data:image/png;base64,…)`) : une pièce jointe
+        // comme les autres.
+        if let Some(image) = self.images.attach_embedded(href) {
+            return Some(FileBlock::AttachedImage {
+                id: image.id,
+                ratio: image.ratio,
+            });
+        }
         let path = self.resolve(href).filter(|p| !self.tree.flavor.is_document(p))?;
-        self.referenced.insert(path.clone());
-        let size = self.source.files[&path].size;
-        let kind = mime(&path);
-        if kind.starts_with("image/") && size <= MAX_INLINE_IMAGE && !self.attachments.contains_key(&path) {
-            match self.source.read(&path) {
-                Ok(data) => {
-                    let encoded = base64::engine::general_purpose::STANDARD.encode(data);
-                    return Some(FileBlock::Image {
-                        src: format!("data:{kind};base64,{encoded}"),
-                    });
+        if mime(&path).starts_with("image/") {
+            match source_image(self.source, &path, self.images) {
+                Ok(Some(image)) => {
+                    self.referenced.insert(path);
+                    return Some(image);
                 }
+                // Trop lourde pour être lue : elle reste un fichier joint.
+                Ok(None) => self.issue(IssueCode::ImageAsAttachment, label.to_owned()),
                 Err(e) => {
                     self.issue(IssueCode::MissingFile, format!("{label} ({e})"));
                     return None;
                 }
             }
         }
-        // Image trop lourde pour être incorporée telle quelle : réduite (comme Craft l'affiche),
-        // sinon jointe.
-        if kind.starts_with("image/") && !self.attachments.contains_key(&path) {
-            if let Some((data, kind)) = self.source.read(&path).ok().and_then(|d| shrink_image(&d)) {
-                let encoded = base64::engine::general_purpose::STANDARD.encode(data);
-                return Some(FileBlock::Image {
-                    src: format!("data:{kind};base64,{encoded}"),
-                });
-            }
-        }
-        if kind.starts_with("image/") {
-            self.issue(IssueCode::ImageAsAttachment, label.to_owned());
-        }
+        self.file(href, label)
+    }
+
+    fn file(&mut self, href: &str, _label: &str) -> Option<FileBlock> {
+        let path = self.resolve(href).filter(|p| !self.tree.flavor.is_document(p))?;
+        self.referenced.insert(path.clone());
+        let size = self.source.files[&path].size;
+        let kind = mime(&path);
         let entry = self.source.files[&path];
         let flavor = self.tree.flavor;
         let id = self
@@ -293,6 +296,24 @@ impl Assets for PageAssets<'_> {
             mime: kind.to_owned(),
             size,
         })
+    }
+
+    fn remote(&mut self, url: &str, label: &str) -> Option<FileBlock> {
+        let remote = self.remote?;
+        if let Some((id, ratio)) = remote.stored.get(url) {
+            if remote.unclean.contains(url) {
+                self.issue(IssueCode::MetadataKept, label.to_owned());
+            }
+            return Some(FileBlock::AttachedImage {
+                id: id.clone(),
+                ratio: *ratio,
+            });
+        }
+        // Le connecteur avait le droit de la lire et n'y est pas parvenu : elle garde son adresse.
+        if remote.failed.contains(url) {
+            self.issue(IssueCode::RemoteImage, label.to_owned());
+        }
+        None
     }
 
     fn issue(&mut self, code: IssueCode, detail: String) {
@@ -314,36 +335,6 @@ fn issue_of(
     if report.issues.len() > index {
         issue_pages.push((index, id.to_owned()));
     }
-}
-
-/// Largeurs essayées pour une image réduite à l'import, de la plus nette (écran Retina en pleine
-/// largeur) à la plus légère, et qualité JPEG de chacune.
-const SHRINK_STEPS: [(u32, u8); 3] = [(2000, 85), (1600, 75), (1200, 70)];
-
-/// Image trop lourde ramenée sous [`MAX_INLINE_IMAGE`] : réduite pas à pas ([`SHRINK_STEPS`]),
-/// en PNG si elle est transparente, en JPEG sinon. `None` si elle est illisible (HEIC, TIFF…) ou
-/// reste trop lourde : elle sera jointe.
-pub(crate) fn shrink_image(data: &[u8]) -> Option<(Vec<u8>, &'static str)> {
-    let original = image::load_from_memory(data).ok()?;
-    let alpha = original.color().has_alpha();
-    SHRINK_STEPS.iter().find_map(|&(width, quality)| {
-        let image = if original.width() > width {
-            original.resize(width, u32::MAX, image::imageops::FilterType::Lanczos3)
-        } else {
-            original.clone()
-        };
-        let mut out = std::io::Cursor::new(Vec::new());
-        let kind = if alpha {
-            image.write_to(&mut out, image::ImageFormat::Png).ok()?;
-            "image/png"
-        } else {
-            let encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, quality);
-            image.to_rgb8().write_with_encoder(encoder).ok()?;
-            "image/jpeg"
-        };
-        let out = out.into_inner();
-        (out.len() as u64 <= MAX_INLINE_IMAGE).then_some((out, kind))
-    })
 }
 
 /// Aperçu réduit que Craft range à côté d'une image (`Image (2)_png_preview.png`) : jamais cité
@@ -480,6 +471,16 @@ fn text_blocks(text: &str) -> Vec<Value> {
 
 /// Comme [`plan`], pour l'origine donnée : Craft, Markdown ou texte, coffre Obsidian.
 pub fn plan_with<R: Read + Seek + 'static>(reader: R, existing: &HashSet<String>, flavor: Flavor) -> Result<Plan> {
+    plan_inner(reader, existing, flavor, None)
+}
+
+/// [`plan_with`], avec les images distantes qu'un import par l'API a déjà enregistrées.
+fn plan_inner<R: Read + Seek + 'static>(
+    reader: R,
+    existing: &HashSet<String>,
+    flavor: Flavor,
+    remote: Option<&RemoteImages>,
+) -> Result<Plan> {
     let mut source = Source::open(Box::new(reader))?;
     if flavor != Flavor::Craft {
         // Réglages d'Obsidian, corbeille, fichiers cachés du système : rien à importer.
@@ -492,6 +493,7 @@ pub fn plan_with<R: Read + Seek + 'static>(reader: R, existing: &HashSet<String>
     let mut tree = Tree::build(&source, existing, flavor);
     let mut report = NotionReport::default();
     let mut attachments = BTreeMap::new();
+    let mut images = ImportedImages::default();
     let mut referenced = HashSet::new();
     let mut issue_pages: Vec<(usize, String)> = Vec::new();
 
@@ -522,6 +524,8 @@ pub fn plan_with<R: Read + Seek + 'static>(reader: R, existing: &HashSet<String>
             id,
             issue_pages: &mut issue_pages,
             attachments: &mut attachments,
+            images: &mut images,
+            remote,
             report: &mut report,
             referenced: &mut referenced,
             links: Vec::new(),
@@ -648,7 +652,7 @@ pub fn plan_with<R: Read + Seek + 'static>(reader: R, existing: &HashSet<String>
     // Pièces jointes des pages écrites seulement.
     let used: HashSet<String> = pages.iter().flat_map(|p| attachment_ids(&p.content)).collect();
     attachments.retain(|_, id| used.contains(id));
-    let plan = Plan::new(source, pages, attachments, report, flavor.icon());
+    let plan = Plan::new(source, pages, attachments, report, flavor.icon()).with_images(images);
     Ok(if flavor.reimportable() {
         plan.tracked(issue_pages)
     } else {
@@ -682,14 +686,19 @@ pub fn plan_markdown(name: &str, text: &[u8], existing: &HashSet<String>) -> Res
 
 /// Documents lus par l'API Craft Connect (#326) : rangés comme un export ([`connect::files_of`]),
 /// puis lus par le même chemin. Les identifiants Craft font les chemins, donc les pages.
-pub fn plan_connect(documents: &[connect::ConnectDocument], existing: &HashSet<String>) -> Result<Plan> {
+/// `remote` : images de ces documents que le connecteur a téléchargées et enregistrées.
+pub fn plan_connect(
+    documents: &[connect::ConnectDocument],
+    remote: &RemoteImages,
+    existing: &HashSet<String>,
+) -> Result<Plan> {
     let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
     for (path, text) in connect::files_of(documents) {
         zip.start_file(path, zip::write::SimpleFileOptions::default())?;
         std::io::Write::write_all(&mut zip, text.as_bytes())?;
     }
     let buffer = zip.finish()?.into_inner();
-    plan(std::io::Cursor::new(buffer), existing)
+    plan_inner(std::io::Cursor::new(buffer), existing, Flavor::Craft, Some(remote))
 }
 
 /// Identifiant de page d'un document Craft Connect une fois importé : le même qu'à l'import, pour
@@ -713,20 +722,6 @@ fn owner_of(tree: &Tree, mut dir: &str) -> Option<usize> {
         dir = parent_dir(dir);
     }
     None
-}
-
-fn attachment_ids(content: &Value) -> Vec<String> {
-    let mut ids = Vec::new();
-    let mut stack = vec![content];
-    while let Some(node) = stack.pop() {
-        if node["type"] == "attachment" {
-            if let Some(id) = node["attrs"]["id"].as_str() {
-                ids.push(id.to_owned());
-            }
-        }
-        stack.extend(node["content"].as_array().into_iter().flatten());
-    }
-    ids
 }
 
 #[cfg(test)]

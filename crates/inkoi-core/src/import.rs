@@ -8,6 +8,8 @@
 //! Seule exception, à la demande de l'utilisateur : un réimport qui met à jour les pages déjà
 //! importées, version d'avant gardée ([`reimport`]).
 
+pub mod images;
+pub mod metadata;
 pub mod reimport;
 
 use std::collections::{HashMap, HashSet};

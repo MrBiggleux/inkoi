@@ -1,9 +1,10 @@
-import type { JSONContent } from '@tiptap/core';
+import type { Editor as TiptapEditor, JSONContent } from '@tiptap/core';
 import { Spellcheck } from '@/features/editor/spellcheck';
 import { EditorContent, useEditor } from '@tiptap/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { activateEditor } from '@/features/editor/activeEditor';
 import { documentExtensions } from '@/features/editor/extensions';
+import { returnPendingImages } from '@/features/editor/imagePending';
 import { useT } from '@/i18n';
 import { describeError } from '@/i18n/errors';
 import { backend } from '@/lib/backend';
@@ -97,6 +98,16 @@ function Editor({
   overlay,
 }: Props & { initial: JSONContent | null }) {
   const t = useT();
+  // Fiche qui se ferme : les blocs image encore en attente reprennent leur image avant la
+  // dernière écriture. Nettoyage d'un effet de mise en page : il passe avant le démontage de
+  // l'éditeur et avant celui de l'enregistrement différé (voir `DocumentEditor`).
+  const editorRef = useRef<TiptapEditor | null>(null);
+  useLayoutEffect(() => {
+    return () => {
+      const live = editorRef.current;
+      if (live && !live.isDestroyed) returnPendingImages(live.view);
+    };
+  }, []);
   const save = useDebouncedCallback((doc: JSONContent) => {
     const key = keyOf(pageId, rowId);
     const write = backend.setRowContent(pageId, rowId, isEmpty(doc) ? null : doc).then(
@@ -123,6 +134,9 @@ function Editor({
   // Panneau de droite (ADR 0021 §4) : Insérer et Format agissent sur ce contenu, Infos en montre
   // le sommaire, tant que la ligne est ouverte, en volet comme en pleine page. À la fermeture,
   // l'éditeur du document resté dessous (vue d'une base dans une page) reprend la main.
+  useLayoutEffect(() => {
+    editorRef.current = editor;
+  });
   useEffect(() => {
     if (!editor) return;
     return activateEditor(editor, { overlay });

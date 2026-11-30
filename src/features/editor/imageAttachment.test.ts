@@ -11,11 +11,27 @@ import Collaboration from '@tiptap/extension-collaboration';
 import Image from '@tiptap/extension-image';
 import { DOMParser, DOMSerializer, Node } from '@tiptap/pm/model';
 import { NodeSelection } from '@tiptap/pm/state';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import { DocAttrsSync, FRAGMENT, normalizePm, yDocToJson } from './collab';
 import { documentExtensions } from './extensions';
 import { imageAttachment, imageDisplay } from './imageSource';
+import { keepsImagesInline } from './imageUpload';
+
+// La page des tests n'existe pas dans le moteur : il répond qu'elle n'est pas une entrée du
+// journal. Sans réponse, elle serait tenue pour une entrée, et ses images resteraient en `data:`.
+vi.mock('@/lib/backend', async (original) => {
+  const real = await original<typeof import('@/lib/backend')>();
+  const getPageMeta = async (id: string) => ({ pageId: id, appearance: null });
+  const backend = new Proxy(real.backend, {
+    get: (target, key, receiver) =>
+      key === 'getPageMeta' ? getPageMeta : (Reflect.get(target, key, receiver) as unknown),
+  });
+  return { ...real, backend };
+});
+beforeAll(async () => {
+  await keepsImagesInline('page');
+});
 
 const schema = getSchema(documentExtensions('page', true));
 
@@ -201,7 +217,8 @@ describe('nœud image : copier-coller et glisser d’un bloc entre deux pages', 
   it('data: : le bloc collé dans une autre page devient une pièce jointe, attributs gardés', async () => {
     const [, attrs] = FORMS[0];
     const { source, target } = copyToOtherPage(attrs);
-    await vi.waitFor(() => expect(imagesOf(target.getJSON())).toHaveLength(1));
+    // Le bloc entre tout de suite, en attente ; sa pièce jointe suit.
+    await vi.waitFor(() => expect(imagesOf(target.getJSON())[0]?.attachment).toBeTruthy());
     const [pasted] = imagesOf(target.getJSON());
     expect(pasted.src).toBeUndefined();
     expect(imageAttachment(pasted)).toMatch(/\.png$/);

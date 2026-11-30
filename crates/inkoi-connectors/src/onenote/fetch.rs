@@ -8,7 +8,6 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-use base64::Engine;
 use chrono::{DateTime, NaiveDateTime, Utc};
 use inkoi_core::import::{self, ImportedPage};
 use inkoi_core::notion::blocks::{self as b, Assets, FileBlock, PageRef};
@@ -23,8 +22,8 @@ use sha2::{Digest, Sha256};
 use super::client::{multipart, GraphApi};
 use crate::{Error, ErrorCode, Result};
 
-/// Une image plus lourde reste en pièce jointe plutôt qu'incorporée à la page.
-const MAX_INLINE_IMAGE: u64 = 2 * 1024 * 1024;
+/// Image d'une page préparée en mémoire jusqu'à cette taille ; au-delà, elle reste un fichier joint.
+const MAX_IMAGE: u64 = 32 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -105,6 +104,8 @@ fn parse_date(text: &str) -> Option<DateTime<Utc>> {
 /// Ressources téléchargées d'une page, servies à la conversion.
 struct Files<'a> {
     files: &'a HashMap<String, FileBlock>,
+    /// Images enregistrées avec leurs métadonnées, faute de savoir les retirer (identifiants).
+    unclean: &'a HashSet<String>,
     report: &'a mut NotionReport,
     title: &'a str,
 }
@@ -113,8 +114,13 @@ impl Assets for Files<'_> {
     fn page(&mut self, _: &str) -> Option<PageRef> {
         None
     }
-    fn file(&mut self, href: &str, _: &str) -> Option<FileBlock> {
-        self.files.get(href).cloned()
+    fn file(&mut self, href: &str, label: &str) -> Option<FileBlock> {
+        let file = self.files.get(href).cloned()?;
+        if matches!(&file, FileBlock::AttachedImage { id, .. } if self.unclean.contains(id)) {
+            let label = if label.is_empty() { "image" } else { label };
+            self.issue(IssueCode::MetadataKept, label.to_owned());
+        }
+        Some(file)
     }
     fn issue(&mut self, code: IssueCode, detail: String) {
         self.report.issue(self.title, code, detail);
@@ -127,6 +133,8 @@ struct Fetcher<'a> {
     progress: &'a (dyn Fn(Progress) + Send + Sync),
     pages: Vec<ImportedPage>,
     written: Vec<PathBuf>,
+    /// Images enregistrées avec leurs métadonnées (identifiants) : dites à la conversion.
+    unclean: HashSet<String>,
     report: NotionReport,
     done: usize,
     pending: usize,
@@ -145,6 +153,7 @@ pub async fn fetch(
         progress,
         pages: Vec::new(),
         written: Vec::new(),
+        unclean: HashSet::new(),
         report: NotionReport::default(),
         done: 0,
         pending: 0,
@@ -351,6 +360,7 @@ impl Fetcher<'_> {
         }
         let mut assets = Files {
             files: &files,
+            unclean: &self.unclean,
             report: &mut self.report,
             title,
         };
@@ -378,8 +388,9 @@ impl Fetcher<'_> {
         })
     }
 
-    /// Télécharge une ressource : petite image incorporée, sinon pièce jointe. `None` si elle
-    /// est illisible (signalée à la conversion) ; l'import continue.
+    /// Télécharge une ressource : une image devient la pièce jointe que son nœud citera (ADR 0020
+    /// §2), le reste un fichier joint. `None` si elle est illisible (signalée à la conversion) ;
+    /// l'import continue.
     async fn download(&mut self, resource: &html::Resource) -> Result<Option<FileBlock>> {
         let mut name = resource.name.clone();
         if resource.image && !mime(&name).starts_with("image/") {
@@ -401,15 +412,25 @@ impl Fetcher<'_> {
             }
         };
         let kind = mime(&name);
-        if resource.image && size <= MAX_INLINE_IMAGE {
+        if resource.image && size <= MAX_IMAGE {
+            // Préparée selon la règle commune (réduite au-delà de 5 Mio) et rangée sous
+            // l'identifiant de son contenu ; le fichier téléchargé est effacé.
             let data = std::fs::read(&path).map_err(|e| Error::failed(e.to_string()))?;
-            let _ = std::fs::remove_file(&path);
-            return Ok(Some(FileBlock::Image {
-                src: format!(
-                    "data:{kind};base64,{}",
-                    base64::engine::general_purpose::STANDARD.encode(data)
-                ),
-            }));
+            if let Ok((image, created)) = import::images::store_image(self.dir, &data, kind, &name) {
+                let _ = std::fs::remove_file(&path);
+                self.written.retain(|written| written != &path);
+                if let Some(created) = created {
+                    self.written.push(created);
+                    self.report.attachments += 1;
+                }
+                if image.metadata_kept {
+                    self.unclean.insert(image.id.clone());
+                }
+                return Ok(Some(FileBlock::AttachedImage {
+                    id: image.id,
+                    ratio: image.ratio,
+                }));
+            }
         }
         self.report.attachments += 1;
         Ok(Some(FileBlock::Attachment {

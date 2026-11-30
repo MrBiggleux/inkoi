@@ -2,6 +2,7 @@ import { strFromU8, unzipSync, zipSync } from 'fflate';
 import { TEXT_COLORS, translucent } from '@/features/theme/contentColors';
 import { currentLocale, t } from '@/i18n';
 import { BackendError } from './backend/errors';
+import { stripImageMetadata } from './imageMetadata';
 import type { PageKind } from './types';
 
 /*
@@ -22,6 +23,9 @@ export type ImportIssueCode =
   | 'unresolvedLink'
   | 'missingFile'
   | 'imageAsAttachment'
+  | 'remoteImage'
+  | 'metadataKept'
+  | 'metaNotApplied'
   | 'unreadableText'
   | 'invalidCsv'
   | 'orphanFile'
@@ -73,6 +77,9 @@ const ISSUE_CODES: ImportIssueCode[] = [
   'unresolvedLink',
   'missingFile',
   'imageAsAttachment',
+  'remoteImage',
+  'metadataKept',
+  'metaNotApplied',
   'unreadableText',
   'invalidCsv',
   'orphanFile',
@@ -135,7 +142,6 @@ export interface ConvertedExport {
   report: Omit<NotionReport, 'folderId' | 'pages'>;
 }
 
-const MAX_INLINE_IMAGE = 2 * 1024 * 1024;
 const uid = () => crypto.randomUUID().replaceAll('-', '').slice(0, 12);
 
 /** Identifiant Notion (32 chiffres hexadécimaux) mis en forme d'UUID. */
@@ -410,13 +416,6 @@ export function databaseFromCsv(rows: string[][]): Json {
   };
 }
 
-const toBase64 = (data: Uint8Array) => {
-  let binary = '';
-  for (let i = 0; i < data.length; i += 0x8000)
-    binary += String.fromCharCode(...data.subarray(i, i + 0x8000));
-  return btoa(binary);
-};
-
 /** Format d'export lu : Notion (Markdown & CSV) ou Craft (Markdown, #300). */
 export type ExportFormat = 'notion' | 'craft';
 
@@ -577,6 +576,8 @@ export function readNotionExport(
   // Documents.
   const referenced = new Set<string>();
   const attachments = new Map<string, { id: string; name: string; data: Uint8Array }>();
+  /** Images jointes par un nœud image : leurs métadonnées ont-elles pu être retirées ? */
+  const cleaned = new Map<string, boolean>();
   const attach = (path: string) => {
     let found = attachments.get(path);
     if (!found) {
@@ -624,20 +625,38 @@ export function readNotionExport(
       node.links.push(target);
       return nodes[target];
     };
-    const fileBlock = (href: string, alt: string): Json | null => {
+    const fileBlock = (href: string, alt: string, image: boolean): Json | null => {
       if (/^https?:/i.test(href))
         return { type: 'image', attrs: { src: href, alt, caption: null } };
       const path = resolve(href);
       if (!path || !files.has(path)) return null;
       referenced.add(path);
       const mime = MIME[extension(path)] ?? '';
-      const data = files.get(path)!;
-      if (mime.startsWith('image/') && data.byteLength <= MAX_INLINE_IMAGE) {
+      // Image : une pièce jointe citée par son nœud image (ADR 0020 §2), comme dans le cœur, et
+      // jointe sans ses métadonnées (position GPS, appareil, auteur). Celle qu'on ne sait pas
+      // nettoyer reste telle quelle et figure au rapport. La démo ne réduit pas une image lourde.
+      // Un lien vers une image reste un fichier joint, recopié tel quel : seul ce qui est montré
+      // comme une image dans la source suit la règle des images.
+      if (image && mime.startsWith('image/')) {
         const caption = alt && alt !== baseName(path) ? alt : null;
-        return {
-          type: 'image',
-          attrs: { src: `data:${mime};base64,${toBase64(data)}`, alt, caption },
-        };
+        // Une pièce jointe à elle, distincte de celle d'un lien vers le même fichier : l'image est
+        // nettoyée, le fichier lié reste tel quel.
+        const key = `image:${path}`;
+        let kept = attachments.get(key);
+        if (!kept) {
+          const source = files.get(path)!;
+          const data = stripImageMetadata(source);
+          cleaned.set(path, data !== null);
+          const ext = extension(path);
+          kept = {
+            id: `${crypto.randomUUID()}${ext ? `.${ext}` : ''}`,
+            name: baseName(path),
+            data: data ?? source,
+          };
+          attachments.set(key, kept);
+        }
+        if (!cleaned.get(path)) issue(node.title, 'metadataKept', baseName(path));
+        return { type: 'image', attrs: { attachment: kept.id, alt, caption } };
       }
       return attach(path);
     };
@@ -764,7 +783,8 @@ function plainText(node: Json): string {
 
 interface MarkdownContext {
   pageRef: (href: string) => Node | null;
-  fileBlock: (href: string, alt: string) => Json | null;
+  /** `image` : image incorporée (`![…](…)`) ; sinon un lien, dont le fichier reste un fichier joint. */
+  fileBlock: (href: string, alt: string, image: boolean) => Json | null;
   issue: (code: ImportIssueCode, detail: string) => void;
 }
 
@@ -787,7 +807,7 @@ function inline(source: string, ctx: MarkdownContext): { content: Json[]; blocks
     if (m[3] !== undefined) {
       const [, bang, label, href] = m;
       if (bang) {
-        const block = ctx.fileBlock(href, label);
+        const block = ctx.fileBlock(href, label, true);
         if (block) blocks.push(block);
         else {
           ctx.issue('missingFile', baseName(decode(href)));
@@ -806,7 +826,7 @@ function inline(source: string, ctx: MarkdownContext): { content: Json[]; blocks
       } else if (/^(https?|mailto):/i.test(href)) {
         content.push(text(label, [{ type: 'link', attrs: { href, target: null } }]));
       } else {
-        const block = ctx.fileBlock(href, label);
+        const block = ctx.fileBlock(href, label, false);
         if (block) {
           if (label !== baseName(decode(href))) content.push(text(label));
           blocks.push(block);

@@ -18,16 +18,15 @@
 use std::collections::{BTreeMap, HashSet};
 use std::io::{Read, Seek};
 
-use base64::Engine;
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-use crate::craft::shrink_image;
+use crate::import::images::{import_image_mime, ImportedImages};
 use crate::import::{self, ImportedPage};
 use crate::model::PageMetaPatch;
 use crate::notion::blocks::{self as b, Assets, FileBlock, PageRef};
-use crate::notion::export::{extension, mime, parent_dir, Plan, Source, MAX_INLINE_IMAGE};
+use crate::notion::export::{extension, mime, parent_dir, Plan, Source};
 use crate::notion::markdown::file_name;
 use crate::notion::{IssueCode, NotionError, NotionReport, Result};
 use crate::{PageKind, FIRST_SCHEMA};
@@ -193,6 +192,7 @@ pub fn plan<R: Read + Seek + 'static>(reader: R, existing: &HashSet<String>, arc
     let archive_id = id_of("archive/");
     let mut report = NotionReport::default();
     let mut attachments: BTreeMap<String, String> = BTreeMap::new();
+    let mut images = ImportedImages::default();
     let mut pages = Vec::new();
     let mut meta = Vec::new();
     let mut archive_needed = false;
@@ -246,24 +246,27 @@ pub fn plan<R: Read + Seek + 'static>(reader: R, existing: &HashSet<String>, arc
                 attachment.mimetype.clone()
             };
             let size = source.files[&file].size;
-            if kind.starts_with("image/") && kind != "image/svg+xml" {
-                let data = source.read(&file).ok();
-                let inline = data.and_then(|d| {
-                    if d.len() as u64 <= MAX_INLINE_IMAGE {
-                        Some((d, kind.as_str()))
-                    } else {
-                        shrink_image(&d)
+            // Image : une pièce jointe citée par son nœud image (ADR 0020 §2). Illisible ici (trop
+            // lourde, archive abîmée), elle reste un fichier joint, et c'est dit.
+            if kind.starts_with("image/") {
+                let image = match (images.known(&file), source.read(&file)) {
+                    (Some(image), _) => Some(image),
+                    // Un type que tous les appareils affichent, reconnu dans le fichier ou
+                    // annoncé ; HEIC et TIFF restent des fichiers joints.
+                    (None, Ok(data)) => import_image_mime(&data, &kind).map(|kind| {
+                        let image = images.attach(&data, &kind, &name, false);
+                        images.remember(&file, &image);
+                        (image.id, image.ratio)
+                    }),
+                    (None, Err(_)) => {
+                        report.issue(&title, IssueCode::ImageAsAttachment, name.clone());
+                        None
                     }
-                });
-                if let Some((data, kind)) = inline {
-                    let src = format!(
-                        "data:{kind};base64,{}",
-                        base64::engine::general_purpose::STANDARD.encode(data)
-                    );
-                    blocks.push(b::image(&src, "", None));
+                };
+                if let Some((id, ratio)) = image {
+                    blocks.push(b::attached_image(&id, "", None, ratio));
                     continue;
                 }
-                report.issue(&title, IssueCode::ImageAsAttachment, name.clone());
             }
             let id = attachments
                 .entry(file.clone())
@@ -328,7 +331,9 @@ pub fn plan<R: Read + Seek + 'static>(reader: R, existing: &HashSet<String>, arc
             },
         );
     }
-    Ok(Plan::new(source, pages, attachments, report, "💡").with_meta(meta))
+    Ok(Plan::new(source, pages, attachments, report, "💡")
+        .with_images(images)
+        .with_meta(meta))
 }
 
 #[cfg(test)]

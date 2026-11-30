@@ -9,8 +9,21 @@ use serde_json::{json, Map, Value};
 pub trait Assets {
     /// Page importée visée par un lien (chemin relatif de l'export ou adresse notion.so).
     fn page(&mut self, href: &str) -> Option<PageRef>;
-    /// Fichier visé par un lien ou une image ; `None` s'il est introuvable (le lien est gardé).
+    /// Fichier visé par un lien, ou bloc Fichier : un **fichier joint**, recopié octet pour octet,
+    /// même si c'est une image ; `None` s'il est introuvable (le lien est gardé).
     fn file(&mut self, href: &str, label: &str) -> Option<FileBlock>;
+    /// Image incorporée (`![…](…)`, `<img>`, bloc image) : elle suit la règle des images de
+    /// l'ADR 0020 (pièce jointe citée par un nœud image, réduite si elle est lourde, sans ses
+    /// métadonnées). Ce qui est un fichier dans la source reste un fichier : seule une image
+    /// montrée comme telle passe par ici.
+    fn image(&mut self, href: &str, label: &str) -> Option<FileBlock> {
+        self.file(href, label)
+    }
+    /// Image distante (`https:`) que l'import a enregistrée en pièce jointe (import par l'API,
+    /// ADR 0020 §2) ; `None` : elle garde son adresse. Un import de fichiers ne télécharge rien.
+    fn remote(&mut self, _url: &str, _label: &str) -> Option<FileBlock> {
+        None
+    }
     fn issue(&mut self, code: super::IssueCode, detail: String);
 }
 
@@ -24,8 +37,10 @@ pub struct PageRef {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum FileBlock {
-    /// Image incorporée (`data:`) ou distante (`https:`).
+    /// Image distante (`https:`), ou gardée incorporée (`data:`) faute d'avoir pu être enregistrée.
     Image { src: String },
+    /// Image enregistrée en pièce jointe (ADR 0020) : le nœud `image` la cite par son identifiant.
+    AttachedImage { id: String, ratio: Option<f64> },
     /// Pièce jointe copiée dans le dossier de l'application.
     Attachment {
         id: String,
@@ -158,6 +173,18 @@ pub fn image(src: &str, alt: &str, caption: Option<&str>) -> Value {
     )
 }
 
+/// Image en pièce jointe (ADR 0020) : citée par `attachment`, sans `src`. `ratio` : hauteur sur
+/// largeur, pour que le bloc ait sa place avant que l'image ne soit chargée.
+pub fn attached_image(id: &str, alt: &str, caption: Option<&str>, ratio: Option<f64>) -> Value {
+    node(
+        "image",
+        Some(json!({
+            "attachment": id, "alt": alt, "title": null, "caption": caption, "width": null, "ratio": ratio,
+        })),
+        vec![],
+    )
+}
+
 pub fn attachment(id: &str, name: &str, mime: &str, size: u64) -> Value {
     node(
         "attachment",
@@ -169,6 +196,7 @@ pub fn attachment(id: &str, name: &str, mime: &str, size: u64) -> Value {
 pub fn file_block(file: &FileBlock, alt: &str, caption: Option<&str>) -> Value {
     match file {
         FileBlock::Image { src } => image(src, alt, caption),
+        FileBlock::AttachedImage { id, ratio } => attached_image(id, alt, caption, *ratio),
         FileBlock::Attachment { id, name, mime, size } => attachment(id, name, mime, *size),
     }
 }

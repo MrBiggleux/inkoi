@@ -6,6 +6,7 @@ use serde_json::Value;
 use zip::write::SimpleFileOptions;
 
 use super::*;
+use crate::import::images::check;
 use crate::notion::IssueCode;
 
 const ESPACE: &str = "11111111-1111-1111-1111-111111111111";
@@ -98,7 +99,8 @@ fn check_fixture(store: &SqliteStore, files: &Path, report: &NotionReport) {
             report.attachments,
             report.skipped
         ),
-        (7, 1, 4, 2, 0),
+        // Trois pièces jointes : deux fichiers, et l'image de la réunion (ADR 0020).
+        (7, 1, 4, 3, 0),
         "{report:#?}"
     );
     let folder = report.folder_id.clone().unwrap();
@@ -151,13 +153,13 @@ fn check_fixture(store: &SqliteStore, files: &Path, report: &NotionReport) {
     let ancien = store.get_page(ANCIEN).unwrap();
     assert_eq!(find(&ancien.content, "pageMention")[0]["attrs"]["pageId"], ESPACE);
 
-    // Réunion : image incorporée, pièce jointe copiée, ligne sans page → sa base.
+    // Réunion : image en pièce jointe citée par son nœud, fichiers copiés, ligne sans page → sa base.
     let reunion = store.get_page(REUNION).unwrap();
     let image = find(&reunion.content, "image")[0];
-    assert!(image["attrs"]["src"]
-        .as_str()
-        .unwrap()
-        .starts_with("data:image/png;base64,"));
+    let id = check::attached(image);
+    assert!(id.ends_with(".png") && files.join(id).exists(), "{id}");
+    assert!(!reunion.content.to_string().contains("data:"), "{}", reunion.content);
+    check::schema_2(store, REUNION);
     assert_eq!(image["attrs"]["caption"], "Tableau blanc de la réunion");
     let attachments = find(&reunion.content, "attachment");
     assert_eq!(attachments.len(), 2);
@@ -288,6 +290,29 @@ fn zip_joint_garde_tel_quel() {
     assert_eq!((report.pages, report.attachments), (1, 1));
     let page = store.get_page("01234567-89ab-cdef-0123-456789abcdef").unwrap();
     assert_eq!(find(&page.content, "attachment")[0]["attrs"]["mime"], "application/zip");
+    std::fs::remove_dir_all(files).unwrap();
+}
+
+/// Image écrite dans le Markdown d'un export, en `data:` : une pièce jointe citée par son nœud.
+#[test]
+fn image_ecrite_dans_le_markdown_en_piece_jointe() {
+    use base64::Engine;
+    let store = SqliteStore::open_in_memory().unwrap();
+    let files = temp_dir();
+    // Vraie capture portant une position GPS : jointe sans ses métadonnées (ADR 0020 §2).
+    let png = check::GPS_PNG;
+    let data = base64::engine::general_purpose::STANDARD.encode(png);
+    let export = zip_of(&[(
+        "Page 0123456789abcdef0123456789abcdef.md".into(),
+        format!("# Page\n\n![Schéma](data:image/png;base64,{data})\n").into_bytes(),
+    )]);
+    let report = import_export(&store, &files, "x", Cursor::new(export)).unwrap();
+    assert!(report.issues.is_empty(), "{:?}", report.issues);
+    let id = "01234567-89ab-cdef-0123-456789abcdef";
+    let page = store.get_page(id).unwrap();
+    let image = check::attached(find(&page.content, "image")[0]);
+    check::cleaned(&files, image, check::CLEAN_PNG);
+    check::schema_2(&store, id);
     std::fs::remove_dir_all(files).unwrap();
 }
 

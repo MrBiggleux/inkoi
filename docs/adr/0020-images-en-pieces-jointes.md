@@ -1,7 +1,8 @@
 # 0020. Images des documents : en pièces jointes, plus dans le contenu
 
 - Statut : **accepté** (29 novembre 2026 ; proposé le même jour). Complété le même jour, après le lot M1.1 :
-  § 7, anciennes versions d'Inkoi ; puis au lot M1.6 : § 7, journal au format 2.
+  § 7, anciennes versions d'Inkoi ; puis au lot M1.6 : § 7, journal au format 2 ; puis le 30 novembre 2026,
+  après le lot M1.3 : § 2, entrées du journal et métadonnées des images.
 - Épique : M1 « Images des documents » (`scripts/github/backlog.mjs`, [ROADMAP](../ROADMAP.md)).
 - Touche : le schéma des documents (nœud `image`), l'éditeur, tous les importeurs, tous les exports, et le
   format des fichiers du journal du coffre pour les documents qui citent une image en pièce jointe (§ 7).
@@ -76,6 +77,18 @@ Contraintes qui s'appliquent (CLAUDE.md, ADR 0005, 0007, 0018) :
   disparaît ; une image n'est plus réduite que si elle est vraiment lourde.
 - **Distantes**, dans un import par l'API : téléchargées dans les pièces jointes, dans les limites et les
   permissions du connecteur. Une image injoignable reste une adresse et figure au rapport.
+- **Exception, les entrées du journal** (décision prise après le lot M1.3) : une image ajoutée à la main dans
+  une entrée du journal reste dans son contenu, en `data:`, redessinée comme avant cet ADR (1 800 px de large
+  au plus). Le verrouillage du journal (ADR [0012](0012-verrouillage-du-journal.md)) scelle le contenu d'une
+  entrée, pas le dossier des pièces jointes : une photo enregistrée là y resterait en clair. La règle vaut pour
+  toute entrée, verrouillage activé ou non. Aucun importeur ne crée d'entrée du journal.
+- **Métadonnées** (décision prise après le lot M1.3) : le fichier gardé n'a plus les siennes. EXIF (position
+  GPS, appareil, auteur, dates), XMP, IPTC, commentaires, miniature et tout ce qui suit la fin de l'image sont
+  retirés à l'ajout, sans recompresser l'image ; l'orientation et le profil de couleur sont gardés. Une image
+  qu'on ne sait pas nettoyer sans risque reste telle quelle. Les images importées suivent la même règle (lot
+  M1.4), celles d'un export comme celles qu'un import par l'API télécharge : une seule règle, tenue d'accord
+  entre l'interface et le cœur par une suite de cas partagée (mêmes fichiers d'essai, mêmes octets attendus).
+  Une image importée que la règle ne sait pas nettoyer reste telle quelle et figure au rapport de l'import.
 
 ### 3. Les exports
 
@@ -92,6 +105,7 @@ Contraintes qui s'appliquent (CLAUDE.md, ADR 0005, 0007, 0018) :
   conversion » (ADR 0018). Deux images identiques donnent une seule pièce jointe.
 - La conversion est une modification ordinaire : elle se synchronise, et les autres appareils gardent leur
   version « avant synchronisation ». C'est le comportement voulu.
+- « Alléger les pages » ne touche pas aux entrées du journal : leurs images restent dans leur contenu (§ 2).
 - Un appareil resté sur une version d'Inkoi qui ne connaît pas l'attribut ne doit pas perdre l'image en
   enregistrant la page. Le lot M1.1 a montré qu'il la perd : le garde-fou est au § 7.
 
@@ -249,3 +263,21 @@ réécrire. L'auteur a retenu le 29 novembre 2026 le journal au format 2 pour ce
 coffre au format 3 ou que d'accepter la limite. La phrase d'origine, « le schéma voyage déjà avec la page dans
 le coffre : son format ne change pas », était fausse sur ce point : l'en-tête du coffre ne change pas, le
 format des fichiers du journal si.
+
+## Décisions prises après le lot M1.3
+
+La relecture du lot M1.3 a relevé deux effets de l'ADR sur la confidentialité. L'auteur les a tranchés le
+30 novembre 2026.
+
+1. **Journal verrouillable.** Tant qu'elle était dans le contenu, la photo d'une entrée était scellée avec
+   elle ; devenue pièce jointe, elle s'écrivait en clair dans le dossier `attachments/`. Retenu : les images
+   d'une entrée du journal restent dans l'entrée chiffrée, comme avant (§ 2). Chiffrer les pièces jointes du
+   journal serait un lot à part. Un fichier, une vidéo ou un enregistrement joint à une entrée reste une pièce
+   jointe en clair, comme avant cet ADR ([SECURITY.md](../SECURITY.md)). Une entrée qui citait déjà une image en
+   pièce jointe (ajoutée entre le lot M1.3 et cette décision) continue de la citer : rien n'est converti ni
+   supprimé d'office.
+2. **Métadonnées des images.** Avant l'ADR, une image redessinée ne portait plus aucune métadonnée ; le fichier
+   d'origine, gardé jusqu'à 5 Mio, emportait les siennes dans les exports et dans la copie, position GPS
+   comprise. Retenu : les retirer à l'ajout, sans toucher à l'image (§ 2). Le même jour, l'auteur a étendu la
+   règle aux images importées (lot M1.4). Les pièces jointes enregistrées entre le lot M1.3 et cette décision
+   ne sont pas réécrites.

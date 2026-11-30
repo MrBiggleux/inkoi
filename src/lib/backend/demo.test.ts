@@ -464,7 +464,8 @@ describe('moteur de démonstration', () => {
       pickFile: async () => new Blob([bytes as Uint8Array<ArrayBuffer>]),
     });
     const report = (await demo.dataImportNotion('Importé de Notion'))!;
-    expect(report).toMatchObject({ pages: 7, databases: 1, rows: 4, attachments: 2, skipped: 0 });
+    // Trois pièces jointes : deux fichiers et l'image d'une page (ADR 0020).
+    expect(report).toMatchObject({ pages: 7, databases: 1, rows: 4, attachments: 3, skipped: 0 });
     expect(report.issues).toHaveLength(3);
     const tree = await demo.listPages();
     const folder = tree.find((p) => p.id === report.folderId)!;
@@ -473,7 +474,16 @@ describe('moteur de démonstration', () => {
       'Espace de travail',
       'Archives',
     ]);
+    // Image importée (ADR 0020) : en pièce jointe, citée par son nœud, et relue sans réseau. La
+    // page qui la cite a pris le schéma 2, comme dans le cœur ; une page sans image reste au 1.
+    const reunion = await demo.getPage('22222222-2222-2222-2222-222222222222');
+    const cited = /"attachment":"([^"]+\.png)"/.exec(JSON.stringify(reunion.content))?.[1];
+    expect(cited).toBeDefined();
+    expect(JSON.stringify(reunion.content)).not.toContain('data:image');
+    expect(await demo.attachmentUrl(cited!)).toMatch(/^blob:/);
+    expect(reunion.schema).toBe(2);
     const espace = await demo.getPage('11111111-1111-1111-1111-111111111111');
+    expect(espace.schema).toBe(1);
     await demo.updatePage(espace.id, { title: 'Renommé ici' });
     const again = (await demo.dataImportNotion('Importé de Notion'))!;
     expect(again).toMatchObject({ pages: 0, skipped: 6, folderId: null });

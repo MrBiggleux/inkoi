@@ -10,6 +10,12 @@
 //! - **Lecture seule** : `GET /documents`, puis `GET /blocks?id=…` en Markdown
 //!   (`Accept: text/markdown`, sous-pages en `<page>`, encadrés en `<callout>`). Aucune requête
 //!   n'écrit dans Craft.
+//! - **Images** (ADR 0020 §2) : le Markdown cite ses images par leur adresse. Celles que Craft
+//!   héberge (`https`, hôte de `craft.do`) sont téléchargées et enregistrées en pièces jointes,
+//!   une à la fois, chacune bornée en durée ([`IMAGE_TIMEOUT`]) et en taille ([`MAX_IMAGE`]),
+//!   sans jeton. Une image d'un autre hôte garde son adresse : le connecteur n'a pas la
+//!   permission d'y aller. Une image qu'il n'a pas pu lire garde la sienne aussi, et le rapport
+//!   la nomme.
 //! - **Débit** : 50 requêtes / 10 s par adresse IP et 100 / 60 s par espace (le plus strict : une
 //!   requête toutes les [`MIN_INTERVAL`]), reprise sur `429` (en-tête `Retry-After`, sinon
 //!   attente croissante). Import annulable à tout moment.
@@ -19,6 +25,7 @@
 //!   les autres, au même débit, et ses pages non modifiées dans Inkoi sont mises à jour.
 
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
@@ -30,6 +37,9 @@ use serde_json::{json, Value};
 use tokio::time::Instant;
 
 use inkoi_core::craft::connect::ConnectDocument;
+use inkoi_core::import::images::{store_image, RemoteImages};
+use inkoi_core::notion::export::mime;
+use inkoi_core::notion::markdown::file_name;
 
 use crate::{invalid_input, ActionSpec, Connector, ConnectorManifest, Error, ErrorCode, Permission, Result};
 
@@ -44,6 +54,14 @@ const MAX_WAIT: Duration = Duration::from_secs(60);
 const MAX_DOCUMENTS: usize = 5000;
 /// Taille maximale du Markdown d'un document (16 Mo).
 const MAX_MARKDOWN: usize = 16 * 1024 * 1024;
+/// Hôtes des images de Craft : le domaine de Craft, et lui seul.
+pub const IMAGE_HOSTS: &str = "*.craft.do";
+/// Image téléchargée au plus : ce que le cœur sait préparer en mémoire.
+pub const MAX_IMAGE: u64 = 32 * 1024 * 1024;
+/// Durée accordée au téléchargement d'une image.
+pub const IMAGE_TIMEOUT: Duration = Duration::from_secs(30);
+/// Images téléchargées au plus par import ; les suivantes gardent leur adresse, nommées au rapport.
+const MAX_IMAGES: usize = 5000;
 
 fn failed(message: impl Into<String>) -> Error {
     Error::failed(message.into())
@@ -114,12 +132,29 @@ pub fn documents_of(body: &Value) -> Vec<DocumentItem> {
         .collect()
 }
 
+/// Image que le connecteur a le droit de télécharger : en `https`, hébergée par Craft.
+pub fn is_craft_image(url: &str) -> bool {
+    let Ok(url) = Url::parse(url) else { return false };
+    let host = url.host_str().unwrap_or_default().to_ascii_lowercase();
+    url.scheme() == "https" && (host == "craft.do" || host.ends_with(".craft.do"))
+}
+
+/// Adresses des images d'un Markdown, dans l'ordre et sans doublon, lues par le cœur. L'import
+/// ne s'en sert pas pour savoir quoi télécharger : il part des pages converties
+/// (`Plan::remote_images`), seules à dire ce que les pages citeront vraiment.
+pub fn image_urls(markdown: &str) -> Vec<String> {
+    inkoi_core::notion::markdown::image_urls(markdown)
+}
+
 /// Ce que l'import demande à Craft ; remplacé par un faux espace dans les tests.
 #[async_trait]
 pub trait CraftApi: Send + Sync {
     async fn documents(&self) -> Result<Vec<DocumentItem>>;
     /// Un document entier en Markdown.
     async fn markdown(&self, id: &str) -> Result<String>;
+    /// Une image hébergée par Craft : ses octets et son type. `None` : refusée (hors de Craft,
+    /// trop lourde, pas une image) ou injoignable.
+    async fn image(&self, url: &str) -> Result<Option<(Vec<u8>, String)>>;
 }
 
 pub struct CraftClient {
@@ -129,6 +164,35 @@ pub struct CraftClient {
     cancel: Arc<AtomicBool>,
     next: tokio::sync::Mutex<Instant>,
     interval: Duration,
+    /// Client des images : sans jeton, et qui ne suit une redirection que vers un hôte permis.
+    /// `None` s'il n'a pas pu être construit : aucune image n'est alors téléchargée.
+    images: Option<reqwest::Client>,
+    /// Règle d'hôte des images ([`is_craft_image`] ; les tests en donnent une pour un serveur local).
+    image_rule: fn(&str) -> bool,
+    image_timeout: Duration,
+}
+
+/// Redirections suivies au plus pour une image.
+const MAX_IMAGE_REDIRECTS: usize = 5;
+
+/// Client des images. La règle d'hôte s'applique **à chaque saut, avant qu'il soit suivi** : la
+/// vérifier à l'arrivée seulement laisserait partir une requête vers n'importe quel hôte, réseau
+/// local compris, sur une simple redirection.
+fn image_client(rule: fn(&str) -> bool) -> Option<reqwest::Client> {
+    let policy = reqwest::redirect::Policy::custom(move |attempt| {
+        if attempt.previous().len() > MAX_IMAGE_REDIRECTS {
+            attempt.error("trop de redirections")
+        } else if rule(attempt.url().as_str()) {
+            attempt.follow()
+        } else {
+            attempt.stop()
+        }
+    });
+    reqwest::Client::builder()
+        .redirect(policy)
+        .user_agent(concat!("Inkoi/", env!("CARGO_PKG_VERSION")))
+        .build()
+        .ok()
 }
 
 impl CraftClient {
@@ -140,7 +204,19 @@ impl CraftClient {
             cancel,
             next: tokio::sync::Mutex::new(Instant::now()),
             interval: MIN_INTERVAL,
+            images: image_client(is_craft_image),
+            image_rule: is_craft_image,
+            image_timeout: IMAGE_TIMEOUT,
         }
+    }
+
+    /// Autre règle d'hôte pour les images (tests : serveur local).
+    #[cfg(test)]
+    fn with_image_rule(mut self, rule: fn(&str) -> bool, timeout: Duration) -> Self {
+        self.images = image_client(rule);
+        self.image_rule = rule;
+        self.image_timeout = timeout;
+        self
     }
 
     fn check(&self) -> Result<()> {
@@ -225,6 +301,50 @@ impl CraftClient {
     }
 }
 
+impl CraftClient {
+    /// Télécharge une image de Craft, dans les limites du connecteur : `https` et hôte de Craft,
+    /// au départ comme à chaque redirection (vérifiée avant d'être suivie), sans jeton, durée et
+    /// taille bornées.
+    async fn download_image(&self, url: &str) -> Result<Option<(Vec<u8>, String)>> {
+        let Some(images) = self.images.as_ref().filter(|_| (self.image_rule)(url)) else {
+            return Ok(None);
+        };
+        self.check()?;
+        let Ok(mut response) = images.get(url).timeout(self.image_timeout).send().await else {
+            return Ok(None);
+        };
+        let declared = response.content_length().unwrap_or(0);
+        // Redirection refusée : la réponse est le saut lui-même (3xx), pas une image.
+        let arrived = response.status().is_success() && (self.image_rule)(response.url().as_str());
+        if !arrived || declared > MAX_IMAGE {
+            return Ok(None);
+        }
+        let kind = response
+            .headers()
+            .get(reqwest::header::CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.split(';').next())
+            .unwrap_or_default()
+            .trim()
+            .to_ascii_lowercase();
+        let mut data = Vec::new();
+        loop {
+            self.check()?;
+            match response.chunk().await {
+                Ok(Some(chunk)) => {
+                    if (data.len() + chunk.len()) as u64 > MAX_IMAGE {
+                        return Ok(None);
+                    }
+                    data.extend_from_slice(&chunk);
+                }
+                Ok(None) => break,
+                Err(_) => return Ok(None),
+            }
+        }
+        Ok(Some((data, kind)))
+    }
+}
+
 fn error_of(status: StatusCode, body: &str) -> Error {
     let message = serde_json::from_str::<Value>(body)
         .ok()
@@ -282,6 +402,10 @@ impl CraftApi for CraftClient {
         let (kind, body) = self.get(&format!("/blocks?id={}", encode(id)), "text/markdown").await?;
         markdown_of(&kind, body)
     }
+
+    async fn image(&self, url: &str) -> Result<Option<(Vec<u8>, String)>> {
+        self.download_image(url).await
+    }
 }
 
 /// Document à importer, tel que choisi dans l'interface.
@@ -302,33 +426,117 @@ pub struct Progress {
     pub title: String,
 }
 
-/// Lit les documents choisis, un par un au débit permis ; `progress` après chacun. Interrompu ou
-/// en échec, rien n'est renvoyé (donc rien n'est écrit).
+/// Ce qu'un import a lu de Craft : les documents, et leurs images déjà enregistrées.
+#[derive(Debug, Default)]
+pub struct Fetched {
+    pub documents: Vec<ConnectDocument>,
+    pub images: RemoteImages,
+    /// Fichiers créés dans le dossier des pièces jointes : à retirer si l'import n'aboutit pas, ou
+    /// si aucune page écrite ne les cite.
+    pub written: Vec<PathBuf>,
+}
+
+/// Type d'une image téléchargée : celui que le serveur annonce, sinon celui de son extension.
+fn image_kind(declared: &str, name: &str) -> Option<String> {
+    if declared.starts_with("image/") {
+        return Some(declared.to_owned());
+    }
+    Some(mime(name).to_owned()).filter(|kind| kind.starts_with("image/"))
+}
+
+/// Télécharge et enregistre celles de ces images que Craft héberge, `limit` tentatives au plus.
+/// Chaque adresse de Craft finit enregistrée ou notée en échec : aucune ne reste sans suite.
+async fn fetch_images(
+    api: &dyn CraftApi,
+    urls: &[String],
+    dir: &Path,
+    limit: usize,
+    fetched: &mut Fetched,
+) -> Result<()> {
+    for url in urls {
+        let url = url.clone();
+        let seen = fetched.images.stored.contains_key(&url) || fetched.images.failed.contains(&url);
+        if seen || !is_craft_image(&url) {
+            continue;
+        }
+        // Toutes les tentatives comptent, réussies ou non : pas de requête sans borne.
+        if fetched.images.stored.len() + fetched.images.failed.len() >= limit {
+            fetched.images.failed.insert(url);
+            continue;
+        }
+        let name = file_name(url.split(['?', '#']).next().unwrap_or(&url));
+        let image = api.image(&url).await?.and_then(|(data, declared)| {
+            let kind = image_kind(&declared, &name)?;
+            store_image(dir, &data, &kind, &name).ok()
+        });
+        match image {
+            Some((image, created)) => {
+                fetched.written.extend(created);
+                if image.metadata_kept {
+                    fetched.images.unclean.insert(url.clone());
+                }
+                fetched.images.stored.insert(url, (image.id, image.ratio));
+            }
+            None => {
+                fetched.images.failed.insert(url);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Lit les documents choisis, un par un au débit permis, et enregistre leurs images dans `dir`
+/// (dossier des pièces jointes) ; `progress` après chaque document. Interrompu ou en échec, rien
+/// n'est renvoyé (donc rien n'est écrit) et les images déjà enregistrées sont retirées.
+///
+/// `wanted` : les adresses d'image à télécharger, une fois tous les documents lus. L'appelant les
+/// tire des pages qui seront écrites, telles que le convertisseur les produit
+/// (`Plan::remote_images`) : une lecture à part du Markdown en oubliait (image d'une sous-page,
+/// d'un encadré), et un saut par document oubliait celles d'une sous-page nouvelle d'un document
+/// déjà importé.
 pub async fn fetch(
     api: &dyn CraftApi,
     chosen: &[Chosen],
+    dir: &Path,
+    wanted: &(dyn Fn(&[ConnectDocument]) -> Vec<String> + Sync),
     progress: &(dyn Fn(Progress) + Sync),
-) -> Result<Vec<ConnectDocument>> {
-    let mut out = Vec::with_capacity(chosen.len());
-    for (index, doc) in chosen.iter().enumerate() {
-        progress(Progress {
-            done: index,
-            pending: chosen.len() - index,
-            title: doc.title.clone(),
-        });
-        let markdown = api.markdown(&doc.id).await?;
-        out.push(ConnectDocument {
-            id: doc.id.clone(),
-            title: doc.title.clone(),
-            markdown,
-        });
+) -> Result<Fetched> {
+    let mut fetched = Fetched::default();
+    let read = async {
+        for (index, doc) in chosen.iter().enumerate() {
+            progress(Progress {
+                done: index,
+                pending: chosen.len() - index,
+                title: doc.title.clone(),
+            });
+            let markdown = api.markdown(&doc.id).await?;
+            fetched.documents.push(ConnectDocument {
+                id: doc.id.clone(),
+                title: doc.title.clone(),
+                markdown,
+            });
+        }
+        let urls = wanted(&fetched.documents);
+        fetch_images(api, &urls, dir, MAX_IMAGES, &mut fetched).await
+    }
+    .await;
+    if let Err(error) = read {
+        remove_written(&fetched.written);
+        return Err(error);
     }
     progress(Progress {
         done: chosen.len(),
         pending: 0,
         title: String::new(),
     });
-    Ok(out)
+    Ok(fetched)
+}
+
+/// Retire des fichiers que cet import a créés et qu'aucune page ne citera.
+pub fn remove_written(written: &[PathBuf]) {
+    for path in written {
+        let _ = std::fs::remove_file(path);
+    }
 }
 
 /// Connexion : adresse de l'API et jeton éventuel.
@@ -366,8 +574,9 @@ impl CraftConnector {
                 name: "Craft".into(),
                 version: env!("CARGO_PKG_VERSION").into(),
                 description: "Importe les documents d'un espace Craft par l'API Craft Connect (lecture seule)".into(),
+                // L'API, et les images des documents, que Craft héberge sur son domaine.
                 permissions: vec![Permission::Network {
-                    hosts: vec![HOST.into()],
+                    hosts: vec![HOST.into(), IMAGE_HOSTS.into()],
                 }],
                 actions: vec![
                     action(

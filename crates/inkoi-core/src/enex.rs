@@ -25,10 +25,10 @@ use quick_xml::events::Event;
 use quick_xml::{Reader, XmlVersion};
 use serde_json::Value;
 
-use crate::craft::shrink_image;
+use crate::import::images::{import_image_mime, ImportedImages, MAX_IMAGE_BYTES};
 use crate::import::{self, ImportedPage};
 use crate::notion::blocks::{self as b, Assets, FileBlock, PageRef};
-use crate::notion::export::{Plan, Source, MAX_INLINE_IMAGE};
+use crate::notion::export::{Plan, Source};
 use crate::notion::{IssueCode, NotionError, NotionReport, Result};
 use crate::{PageKind, FIRST_SCHEMA};
 
@@ -231,12 +231,13 @@ fn enml_to_html(enml: &str, hashes: &[String], mimes: &[String]) -> (String, Has
     (out, used, encrypted)
 }
 
-/// Fichiers d'une note : images incorporées (réduites si besoin), sinon pièces jointes rangées
-/// dans l'archive en mémoire sous `paths[rang]`.
+/// Fichiers d'une note, rangés dans l'archive en mémoire sous `paths[rang]` : une image devient
+/// une pièce jointe citée par son nœud image (ADR 0020 §2), le reste un bloc fichier.
 struct NoteAssets<'a> {
     note: &'a Note,
     paths: &'a [String],
     attachments: &'a mut BTreeMap<String, String>,
+    images: &'a mut ImportedImages,
     report: &'a mut NotionReport,
     title: String,
 }
@@ -245,22 +246,28 @@ impl NoteAssets<'_> {
     fn resource(&mut self, index: usize) -> Option<FileBlock> {
         let resource = self.note.resources.get(index)?;
         let path = self.paths.get(index)?;
-        let image = resource.mime.starts_with("image/") && resource.mime != "image/svg+xml";
-        if image {
-            let size = resource.data.len() as u64;
-            let inline = if size <= MAX_INLINE_IMAGE {
-                Some((resource.data.clone(), resource.mime.as_str()))
-            } else {
-                shrink_image(&resource.data)
-            };
-            if let Some((data, kind)) = inline {
-                let encoded = base64::engine::general_purpose::STANDARD.encode(data);
-                return Some(FileBlock::Image {
-                    src: format!("data:{kind};base64,{encoded}"),
-                });
-            }
+        // Image pour l'import : un type que tous les appareils affichent, reconnu dans le fichier
+        // ou annoncé, et lisible en mémoire. HEIC, TIFF ou image de plus de 32 Mio : un fichier
+        // joint, recopié en flux comme avant (ADR 0020 §2).
+        // Seule une pièce jointe annoncée comme image peut l'être : un fichier texte qui commence
+        // par « BM », un PNG annoncé `application/octet-stream` restent des fichiers joints.
+        let announced = resource.mime.starts_with("image/");
+        let kind = import_image_mime(&resource.data, &resource.mime).filter(|_| announced);
+        if kind.is_none() && announced && resource.data.len() as u64 > MAX_IMAGE_BYTES {
             self.report
                 .issue(&self.title, IssueCode::ImageAsAttachment, resource.name.clone());
+        }
+        if let Some(kind) = kind {
+            if let Some((id, ratio)) = self.images.known(path) {
+                return Some(FileBlock::AttachedImage { id, ratio });
+            }
+            // Gardée telle quelle : recopiée de l'archive en mémoire au moment de l'écriture.
+            let image = self.images.attach(&resource.data, &kind, &resource.name, false);
+            self.images.remember(path, &image);
+            return Some(FileBlock::AttachedImage {
+                id: image.id,
+                ratio: image.ratio,
+            });
         }
         let id = self
             .attachments
@@ -332,6 +339,7 @@ pub fn plan(files: &[(String, Vec<u8>)], existing: &HashSet<String>) -> Result<P
 
     let mut report = NotionReport::default();
     let mut attachments = BTreeMap::new();
+    let mut images = ImportedImages::default();
     let mut pages = Vec::new();
     let mut tags = Vec::new();
     let several = notebooks.len() > 1;
@@ -381,6 +389,7 @@ pub fn plan(files: &[(String, Vec<u8>)], existing: &HashSet<String>) -> Result<P
                 note,
                 paths: &note_paths,
                 attachments: &mut attachments,
+                images: &mut images,
                 report: &mut report,
                 title: title.clone(),
             };
@@ -418,7 +427,9 @@ pub fn plan(files: &[(String, Vec<u8>)], existing: &HashSet<String>) -> Result<P
             });
         }
     }
-    Ok(Plan::new(source, pages, attachments, report, "🐘").with_meta(tags))
+    Ok(Plan::new(source, pages, attachments, report, "🐘")
+        .with_images(images)
+        .with_meta(tags))
 }
 
 #[cfg(test)]

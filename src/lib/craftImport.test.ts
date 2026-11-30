@@ -61,10 +61,15 @@ describe('import Craft (moteur démo)', () => {
     expect(byTitle('Notes rapides').parentId).toBe(byTitle('Mon espace').id);
 
     const content = atlas.content as Json;
-    expect(find(content, 'image')[0].attrs).toMatchObject({
-      src: expect.stringMatching(/^data:image\/png/),
-    });
-    expect(attachments.map((a) => a.name)).toEqual(['devis.pdf']);
+    // L'image est une pièce jointe citée par son nœud (ADR 0020), jamais une `data:` du contenu.
+    const image = find(content, 'image')[0].attrs as { attachment?: string; src?: string };
+    expect(image.attachment).toMatch(/^[0-9a-f-]{36}\.png$/);
+    expect(image.src).toBeUndefined();
+    expect(JSON.stringify(content)).not.toContain('data:image');
+    const names = attachments.map((a) => a.name).sort();
+    expect(names).toHaveLength(2);
+    expect(names).toContain('devis.pdf');
+    expect(attachments.map((a) => a.id)).toContain(image.attachment);
     expect(JSON.stringify(content)).toContain('"highlight"');
     expect(JSON.stringify(content)).not.toContain('==important==');
     expect(JSON.stringify(find(content, 'callout'))).toContain('Attention aux délais');

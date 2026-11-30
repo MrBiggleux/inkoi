@@ -279,7 +279,9 @@ enum Action {
     Keep,
 }
 
-/// Pièces jointes citées par un contenu : identifiant et nom.
+/// Pièces jointes citées par un contenu : identifiant et nom. Une image en pièce jointe (ADR
+/// 0020) en fait partie ; elle n'a pas de nom de fichier, son texte de remplacement en tient lieu
+/// (son identifiant, tiré de son contenu, à défaut).
 fn attachments_of(content: &Value) -> Vec<(String, String)> {
     let mut found = Vec::new();
     let mut stack = vec![content];
@@ -288,6 +290,12 @@ fn attachments_of(content: &Value) -> Vec<(String, String)> {
             if let Some(id) = node["attrs"]["id"].as_str() {
                 let name = node["attrs"]["name"].as_str().unwrap_or(id);
                 found.push((id.to_owned(), name.to_owned()));
+            }
+        }
+        if node["type"] == "image" {
+            if let Some(id) = node["attrs"]["attachment"].as_str().filter(|id| !id.is_empty()) {
+                let alt = node["attrs"]["alt"].as_str().filter(|alt| !alt.is_empty());
+                found.push((id.to_owned(), alt.unwrap_or(id).to_owned()));
             }
         }
         stack.extend(node["content"].as_array().into_iter().flatten());

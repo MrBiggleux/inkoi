@@ -21,7 +21,6 @@ use std::fs::File;
 use std::io::{Read, Seek};
 use std::path::{Path, PathBuf};
 
-use base64::Engine;
 use chrono::Utc;
 use serde_json::Value;
 use zip::ZipArchive;
@@ -29,12 +28,12 @@ use zip::ZipArchive;
 use super::blocks::{self as b, Assets, FileBlock, PageRef};
 use super::markdown::{self, file_name};
 use super::{database, split_title, IssueCode, NotionError, NotionReport, Result};
+use crate::import::images::{cited_images, clean_image, ImportedImages};
 use crate::import::{self, ImportFolder, ImportedPage};
 use crate::{PageKind, SqliteStore};
 
-/// Images incorporées aux pages jusqu'à cette taille ; au-delà, pièces jointes.
-pub(crate) const MAX_INLINE_IMAGE: u64 = 2 * 1024 * 1024;
-/// Fichiers texte (`.md`, `.csv`) convertis jusqu'à cette taille ; au-delà, pièces jointes.
+/// Fichiers lus en mémoire jusqu'à cette taille : textes (`.md`, `.csv`) à convertir, images à
+/// préparer. Au-delà, un fichier reste une pièce jointe recopiée telle quelle.
 const MAX_TEXT: u64 = 32 * 1024 * 1024;
 /// Profondeur des ZIP imbriqués (export découpé en parties, parfois rangées dans un dossier).
 const MAX_NESTING: usize = 2;
@@ -228,6 +227,7 @@ pub fn mime(path: &str) -> &'static str {
         "webp" => "image/webp",
         "svg" => "image/svg+xml",
         "bmp" => "image/bmp",
+        "avif" => "image/avif",
         "pdf" => "application/pdf",
         "mp3" => "audio/mpeg",
         "wav" => "audio/wav",
@@ -400,6 +400,33 @@ impl Tree {
     }
 }
 
+/// Image d'une archive devenue pièce jointe (ADR 0020 §2) : elle n'entre plus dans le contenu de la
+/// page, le nœud `image` la cite. Le fichier d'origine est recopié de l'archive à l'écriture ; une
+/// image réduite (plus de 5 Mio) attend en mémoire (`import::images`).
+///
+/// `None` : l'image reste un fichier joint ordinaire, parce qu'elle est trop lourde pour être lue
+/// ici. Le même fichier peut aussi être joint par un lien : c'est alors un autre fichier joint,
+/// recopié tel quel sous son propre identifiant.
+pub(crate) fn source_image(
+    source: &mut Source,
+    path: &str,
+    images: &mut ImportedImages,
+) -> std::io::Result<Option<FileBlock>> {
+    if let Some((id, ratio)) = images.known(path) {
+        return Ok(Some(FileBlock::AttachedImage { id, ratio }));
+    }
+    if source.files[path].size > MAX_TEXT {
+        return Ok(None);
+    }
+    let data = source.read(path)?;
+    let image = images.attach(&data, mime(path), &file_name(path), false);
+    images.remember(path, &image);
+    Ok(Some(FileBlock::AttachedImage {
+        id: image.id,
+        ratio: image.ratio,
+    }))
+}
+
 /* ── Conversion ──────────────────────────────────────────────────────────── */
 
 /// Ce que la conversion d'une page demande au reste de l'export.
@@ -411,6 +438,7 @@ struct PageAssets<'a> {
     report: &'a mut NotionReport,
     /// Pièces jointes à copier : chemin dans l'export → identifiant.
     attachments: &'a mut BTreeMap<String, String>,
+    images: &'a mut ImportedImages,
     referenced: &'a mut HashSet<String>,
     links: Vec<usize>,
 }
@@ -455,28 +483,38 @@ impl Assets for PageAssets<'_> {
         Some(self.tree.reference(index))
     }
 
-    fn file(&mut self, href: &str, label: &str) -> Option<FileBlock> {
+    fn image(&mut self, href: &str, label: &str) -> Option<FileBlock> {
+        // Image écrite dans le texte même (`![…](data:image/png;base64,…)`) : une pièce jointe
+        // comme les autres.
+        if let Some(image) = self.images.attach_embedded(href) {
+            return Some(FileBlock::AttachedImage {
+                id: image.id,
+                ratio: image.ratio,
+            });
+        }
         let path = self.resolve(href).filter(|p| self.source.files.contains_key(p))?;
-        self.referenced.insert(path.clone());
-        let size = self.source.files[&path].size;
-        let mime = mime(&path);
-        if mime.starts_with("image/") && size <= MAX_INLINE_IMAGE && !self.attachments.contains_key(&path) {
-            match self.source.read(&path) {
-                Ok(data) => {
-                    let encoded = base64::engine::general_purpose::STANDARD.encode(data);
-                    return Some(FileBlock::Image {
-                        src: format!("data:{mime};base64,{encoded}"),
-                    });
+        if mime(&path).starts_with("image/") {
+            match source_image(self.source, &path, self.images) {
+                Ok(Some(image)) => {
+                    self.referenced.insert(path);
+                    return Some(image);
                 }
+                // Trop lourde pour être lue : elle reste un fichier joint.
+                Ok(None) => self.issue(IssueCode::ImageAsAttachment, label.to_owned()),
                 Err(e) => {
                     self.issue(IssueCode::MissingFile, format!("{label} ({e})"));
                     return None;
                 }
             }
         }
-        if mime.starts_with("image/") {
-            self.issue(IssueCode::ImageAsAttachment, label.to_owned());
-        }
+        self.file(href, label)
+    }
+
+    fn file(&mut self, href: &str, _label: &str) -> Option<FileBlock> {
+        let path = self.resolve(href).filter(|p| self.source.files.contains_key(p))?;
+        self.referenced.insert(path.clone());
+        let size = self.source.files[&path].size;
+        let mime = mime(&path);
         let id = self
             .attachments
             .entry(path.clone())
@@ -559,6 +597,8 @@ pub struct Plan {
     source: Source,
     pages: Vec<ImportedPage>,
     attachments: BTreeMap<String, String>,
+    /// Images dont les octets attendent en mémoire (réduites, ou sans fichier dans la source).
+    images: ImportedImages,
     report: NotionReport,
     /// Icône du dossier qui reçoit les pages racines.
     folder_icon: &'static str,
@@ -585,6 +625,7 @@ impl Plan {
             source,
             pages,
             attachments,
+            images: ImportedImages::default(),
             report,
             folder_icon,
             meta: Vec::new(),
@@ -593,11 +634,39 @@ impl Plan {
         }
     }
 
+    /// Images de l'import gardées en mémoire jusqu'à l'écriture : seules celles que les pages
+    /// citent sont retenues.
+    ///
+    /// C'est aussi ici, pour tous les imports de fichiers, qu'une image gardée avec ses métadonnées
+    /// entre au rapport, sous la page qui la cite (ADR 0020 §2).
+    pub(crate) fn with_images(mut self, mut images: ImportedImages) -> Self {
+        let mut used = HashSet::new();
+        for page in &self.pages {
+            let mut cited = cited_images(&page.content);
+            cited.sort();
+            cited.dedup();
+            for id in cited {
+                if let Some(name) = images.metadata_kept(&id) {
+                    let rank = self.report.issues.len();
+                    self.report.issue(&page.title, IssueCode::MetadataKept, name.to_owned());
+                    if self.report.issues.len() > rank {
+                        self.issue_pages.push((rank, page.id.clone()));
+                    }
+                }
+                used.insert(id);
+            }
+        }
+        images.retain(|id| used.contains(id));
+        self.images = images;
+        self
+    }
+
     /// Source aux identifiants stables, que l'on peut réimporter : l'empreinte des pages écrites
     /// est notée. `issue_pages` : page de chaque remarque du rapport (rang, identifiant).
     pub(crate) fn tracked(mut self, issue_pages: Vec<(usize, String)>) -> Self {
         self.tracked = true;
-        self.issue_pages = issue_pages;
+        // Celles que le plan a ajoutées lui-même (images) sont déjà rangées.
+        self.issue_pages.extend(issue_pages);
         self
     }
 
@@ -615,6 +684,7 @@ pub fn plan<R: Read + Seek + 'static>(reader: R, existing: &HashSet<String>) -> 
     let mut tree = Tree::build(&source, existing);
     let mut report = NotionReport::default();
     let mut attachments = BTreeMap::new();
+    let mut images = ImportedImages::default();
     let mut referenced = HashSet::new();
     let now = Utc::now().to_rfc3339();
 
@@ -664,6 +734,7 @@ pub fn plan<R: Read + Seek + 'static>(reader: R, existing: &HashSet<String>) -> 
             title: title.clone(),
             report: &mut report,
             attachments: &mut attachments,
+            images: &mut images,
             referenced: &mut referenced,
             links: Vec::new(),
         };
@@ -843,7 +914,7 @@ pub fn plan<R: Read + Seek + 'static>(reader: R, existing: &HashSet<String>) -> 
     // Pièces jointes des pages écrites seulement.
     let used: HashSet<String> = pages.iter().flat_map(|p| attachment_ids(&p.content)).collect();
     attachments.retain(|_, id| used.contains(id));
-    Ok(Plan::new(source, pages, attachments, report, "📥"))
+    Ok(Plan::new(source, pages, attachments, report, "📥").with_images(images))
 }
 
 /// Remplace les liens vers des pages qui ne seront pas écrites.
@@ -866,8 +937,9 @@ fn retarget(node: &mut Value, dropped: &HashMap<String, PageRef>) {
     }
 }
 
-fn attachment_ids(content: &Value) -> Vec<String> {
-    let mut ids = Vec::new();
+/// Pièces jointes citées par un contenu : blocs fichier, et images en pièce jointe (ADR 0020).
+pub(crate) fn attachment_ids(content: &Value) -> Vec<String> {
+    let mut ids = cited_images(content);
     let mut stack = vec![content];
     while let Some(node) = stack.pop() {
         if node["type"] == "attachment" {
@@ -883,6 +955,43 @@ fn attachment_ids(content: &Value) -> Vec<String> {
 }
 
 impl Plan {
+    /// Une des pages à écrire cite-t-elle cette pièce jointe ? Un import par l'API l'a déjà
+    /// enregistrée : ce qu'aucune page ne cite n'a pas à rester sur le disque.
+    pub fn cites(&self, id: &str) -> bool {
+        self.cited().contains(id)
+    }
+
+    /// Pièces jointes que citent les pages à écrire, images comprises : à calculer une fois quand
+    /// on a plusieurs fichiers à trier.
+    pub fn cited(&self) -> HashSet<String> {
+        self.pages
+            .iter()
+            .flat_map(|page| attachment_ids(&page.content))
+            .collect()
+    }
+
+    /// Adresses `https:` des images que citent encore les pages à écrire, dans l'ordre et sans
+    /// doublon : ce que le convertisseur a réellement produit, sous-pages comprises. Un import par
+    /// l'API convertit une première fois pour savoir quelles images télécharger, puis une seconde
+    /// avec ce qu'il a enregistré : la liste ne peut ainsi ni oublier une image qu'une page
+    /// citera, ni demander celles d'une page déjà là.
+    pub fn remote_images(&self) -> Vec<String> {
+        let mut urls: Vec<String> = Vec::new();
+        for page in &self.pages {
+            let mut stack = vec![&page.content];
+            while let Some(node) = stack.pop() {
+                let src = node["attrs"]["src"].as_str().filter(|_| node["type"] == "image");
+                if let Some(src) = src.filter(|src| src.starts_with("https://")) {
+                    if !urls.iter().any(|known| known == src) {
+                        urls.push(src.to_owned());
+                    }
+                }
+                stack.extend(node["content"].as_array().into_iter().flatten().rev());
+            }
+        }
+        urls
+    }
+
     /// Nombre de pages à écrire.
     pub fn len(&self) -> usize {
         self.pages.len()
@@ -892,18 +1001,69 @@ impl Plan {
         self.pages.is_empty()
     }
 
-    /// Copie les pièces jointes, puis écrit les pages en une transaction, sans rien écraser.
-    pub fn commit(mut self, store: &SqliteStore, attachments_dir: &Path, folder_title: &str) -> Result<NotionReport> {
-        let mut report = std::mem::take(&mut self.report);
-        // Pièces jointes d'abord : un fichier sans page ne gêne pas, une page sans son fichier si.
-        for (path, id) in &self.attachments {
-            if self.source.copy_to(path, attachments_dir, id)? {
-                report.attachments += 1;
+    /// Écrit les fichiers des pièces jointes voulues : ceux de la source, recopiés, et les images
+    /// gardées en mémoire. Rien n'est écrasé. `created` reçoit chaque fichier créé, au fur et à
+    /// mesure : si l'import échoue ensuite, ce sont eux qu'il faut retirer.
+    fn write_attachments(
+        &mut self,
+        dir: &Path,
+        wanted: impl Fn(&str) -> bool,
+        created: &mut Vec<PathBuf>,
+    ) -> std::io::Result<()> {
+        // Images gardées telles quelles : recopiées de la source sans leurs métadonnées (ADR 0020
+        // §2), une à la fois, sans tenir en mémoire toutes celles d'un gros import.
+        let copies: Vec<(String, String)> = self.images.copies().collect();
+        for (path, id) in &copies {
+            if !wanted(id) || dir.join(id).exists() {
+                continue;
+            }
+            let data = self.source.read(path)?;
+            if import::copy_attachment(dir, id, &mut std::io::Cursor::new(clean_image(&data)))? {
+                created.push(dir.join(id));
             }
         }
+        // Fichiers joints : recopiés en flux, octet pour octet.
+        for (path, id) in &self.attachments {
+            if !wanted(id) {
+                continue;
+            }
+            let copied = self.source.copy_to(path, dir, id)?;
+            if copied {
+                created.push(dir.join(id));
+            }
+        }
+        self.images.write(dir, wanted, created)
+    }
+
+    /// Copie les pièces jointes, puis écrit les pages en une transaction, sans rien écraser. Si
+    /// l'import échoue en route, les fichiers qu'il vient de créer sont retirés : aucune page ne
+    /// les cite.
+    pub fn commit(mut self, store: &SqliteStore, attachments_dir: &Path, folder_title: &str) -> Result<NotionReport> {
+        let mut report = std::mem::take(&mut self.report);
+        let mut progress = Progress::default();
+        let done = self.commit_inner(store, attachments_dir, folder_title, &mut report, &mut progress);
+        // Pages écrites : leurs fichiers restent, quoi qu'il arrive ensuite (étiquettes, épingles).
+        // Les retirer laisserait des pages sans leurs images, qu'un second import ne recopierait pas.
+        if done.is_err() && !progress.written {
+            remove_created(&progress.created);
+        }
+        done.map(|()| report)
+    }
+
+    fn commit_inner(
+        &mut self,
+        store: &SqliteStore,
+        attachments_dir: &Path,
+        folder_title: &str,
+        report: &mut NotionReport,
+        progress: &mut Progress,
+    ) -> Result<()> {
+        // Pièces jointes d'abord : un fichier sans page ne gêne pas, une page sans son fichier si.
+        self.write_attachments(attachments_dir, |_| true, &mut progress.created)?;
+        report.attachments += progress.created.len();
         let pages = std::mem::take(&mut self.pages);
         let tracked = self.tracked;
-        let written = store.transaction(|s| {
+        let done = store.transaction(|s| {
             import::write_pages_inner(
                 s,
                 pages,
@@ -915,13 +1075,42 @@ impl Plan {
                 tracked,
             )
         })?;
-        report.pages = written.pages;
-        report.skipped += written.skipped;
-        report.folder_id = written.folder_id;
+        progress.written = true;
+        report.pages = done.pages;
+        report.skipped += done.skipped;
+        report.folder_id = done.folder_id;
         for (page, patch) in std::mem::take(&mut self.meta) {
-            store.update_page_meta(&page, patch)?;
+            apply_meta(store, &page, patch, report);
         }
-        Ok(report)
+        Ok(())
+    }
+}
+
+/// Pose les métadonnées d'une page écrite (étiquettes, épingle). Un échec ici n'arrête rien : les
+/// pages et leurs fichiers sont là, les métadonnées suivantes sont posées quand même, et le
+/// rapport dit ce qui manque au lieu d'être perdu avec une erreur.
+fn apply_meta(store: &SqliteStore, page: &str, patch: crate::model::PageMetaPatch, report: &mut NotionReport) {
+    if let Err(error) = store.update_page_meta(page, patch) {
+        let title = store
+            .get_page(page)
+            .map_or_else(|_| page.to_owned(), |found| found.title);
+        report.issue(&title, IssueCode::MetaNotApplied, error.to_string());
+    }
+}
+
+/// Où en est un import quand il s'arrête : les fichiers qu'il a créés, et si ses pages sont écrites.
+#[derive(Default)]
+struct Progress {
+    created: Vec<PathBuf>,
+    /// La transaction des pages a abouti : leurs fichiers ne sont plus à retirer.
+    written: bool,
+}
+
+/// Retire les fichiers qu'un import vient de créer et qu'aucune page ne citera (import échoué).
+/// Jamais un fichier qui était déjà là : seuls ceux que cet import a écrits lui sont passés.
+fn remove_created(created: &[PathBuf]) {
+    for path in created {
+        let _ = std::fs::remove_file(path);
     }
 }
 
@@ -938,13 +1127,27 @@ impl Plan {
         mode: import::reimport::Reimport,
     ) -> Result<NotionReport> {
         let mut report = std::mem::take(&mut self.report);
+        let mut progress = Progress::default();
+        let done = self.reimport_inner(store, attachments_dir, folder_title, mode, &mut report, &mut progress);
+        if done.is_err() && !progress.written {
+            remove_created(&progress.created);
+        }
+        done.map(|()| report)
+    }
+
+    fn reimport_inner(
+        &mut self,
+        store: &SqliteStore,
+        attachments_dir: &Path,
+        folder_title: &str,
+        mode: import::reimport::Reimport,
+        report: &mut NotionReport,
+        progress: &mut Progress,
+    ) -> Result<()> {
         let decided = import::reimport::decide(store, std::mem::take(&mut self.pages), mode)?;
         let needed = decided.attachments();
-        for (path, id) in &self.attachments {
-            if needed.contains(id) && self.source.copy_to(path, attachments_dir, id)? {
-                report.attachments += 1;
-            }
-        }
+        self.write_attachments(attachments_dir, |id| needed.contains(id), &mut progress.created)?;
+        report.attachments += progress.created.len();
         let done = store.transaction(|s| {
             decided.apply(
                 s,
@@ -955,6 +1158,7 @@ impl Plan {
                 },
             )
         })?;
+        progress.written = true;
         // Remarques de conversion : celles des pages écrites, et celles qui ne sont à aucune page.
         let owners: HashMap<usize, &String> = self.issue_pages.iter().map(|(i, id)| (*i, id)).collect();
         let mut index = 0;
@@ -980,10 +1184,10 @@ impl Plan {
         }
         for (page, patch) in std::mem::take(&mut self.meta) {
             if done.touched.contains(&page) {
-                store.update_page_meta(&page, patch)?;
+                apply_meta(store, &page, patch, report);
             }
         }
-        Ok(report)
+        Ok(())
     }
 }
 

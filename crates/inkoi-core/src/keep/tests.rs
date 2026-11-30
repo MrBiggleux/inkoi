@@ -8,13 +8,8 @@ use serde_json::Value;
 use zip::write::SimpleFileOptions;
 
 use super::*;
+use crate::import::images::check;
 use crate::SqliteStore;
-
-/// Plus petit PNG valable (1 × 1).
-const PNG: &[u8] = &[
-    0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 1, 0, 0, 0, 1, 8,
-    6, 0, 0, 0, 0x1F, 0x15, 0xC4, 0x89,
-];
 
 fn takeout() -> Vec<u8> {
     let files: Vec<(&str, Vec<u8>)> = vec![
@@ -25,13 +20,16 @@ fn takeout() -> Vec<u8> {
 "title":"Idées","userEditedTimestampUsec":1763980000000000,"createdTimestampUsec":1763900000000000,
 "labels":[{"name":"Travail"}],
 "annotations":[{"description":"","source":"WEBLINK","title":"Exemple","url":"https://exemple.fr"}],
-"attachments":[{"filePath":"photo.jpeg","mimetype":"image/jpeg"},{"filePath":"voix.3gp","mimetype":"audio/3gpp"}]}"#
+"attachments":[{"filePath":"photo.jpeg","mimetype":"image/jpeg"},{"filePath":"voix.3gp","mimetype":"audio/3gpp"},{"filePath":"IMG_2.heic","mimetype":"image/heic"}]}"#
                 .as_bytes()
                 .to_vec(),
         ),
         ("Takeout/Keep/Idées.html", b"<html></html>".to_vec()),
-        ("Takeout/Keep/photo.jpg", PNG.to_vec()),
+        // Photo d'essai portant une position GPS (suite partagée du nettoyage).
+        ("Takeout/Keep/photo.jpg", check::GPS_JPEG.to_vec()),
         ("Takeout/Keep/voix.3gp", b"audio".to_vec()),
+        // HEIC : pas une image pour l'import, un fichier joint (tous les appareils ne l'affichent pas).
+        ("Takeout/Keep/IMG_2.heic", b"\0\0\0\x18ftypheic".to_vec()),
         (
             "Takeout/Keep/Courses.json",
             r#"{"isTrashed":false,"isPinned":false,"isArchived":true,"title":"Courses",
@@ -77,7 +75,8 @@ fn importe_les_notes_de_keep() {
         .unwrap();
     // Deux notes (la supprimée est ignorée) et le dossier des archives.
     assert_eq!(report.pages, 3, "{report:#?}");
-    assert_eq!(report.attachments, 1, "{report:#?}");
+    // La photo et le fichier de la note : deux pièces jointes.
+    assert_eq!(report.attachments, 3, "{report:#?}");
     let pages = store.list_pages().unwrap();
     assert!(!pages.iter().any(|p| p.title == "Vieille"));
 
@@ -87,11 +86,19 @@ fn importe_les_notes_de_keep() {
     assert_eq!(find(&content, "paragraph").len(), 2, "{content}");
     let images = find(&content, "image");
     assert_eq!(images.len(), 1, "{content}");
-    assert!(images[0]["attrs"]["src"]
-        .as_str()
-        .unwrap()
-        .starts_with("data:image/jpeg;base64,"));
-    assert_eq!(find(&content, "attachment").len(), 1, "{content}");
+    // Image en pièce jointe (ADR 0020) : citée par son nœud, écrite dans le dossier, page au schéma 2.
+    let image = check::attached(images[0]);
+    assert!(image.ends_with(".jpg"), "{image}");
+    // Recopiée sans ses métadonnées (ADR 0020 §2).
+    check::cleaned(dir.path(), image, check::CLEAN_JPEG);
+    assert!(!content.to_string().contains("data:"), "{content}");
+    check::schema_2(&store, &idees.id);
+    let mut files: Vec<_> = find(&content, "attachment")
+        .iter()
+        .map(|a| a["attrs"]["name"].as_str().unwrap().to_owned())
+        .collect();
+    files.sort();
+    assert_eq!(files, ["IMG_2.heic", "voix.3gp"], "{content}");
     assert_eq!(find(&content, "linkPreview").len(), 1, "{content}");
     let meta = store.page_meta(&idees.id).unwrap();
     assert!(meta.pinned);

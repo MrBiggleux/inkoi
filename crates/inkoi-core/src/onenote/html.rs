@@ -428,14 +428,21 @@ impl Converter<'_> {
         match element.value().name() {
             "img" => {
                 let alt = element.attr("alt").unwrap_or_default();
-                match image_source(element).and_then(|url| self.assets.file(&url, alt)) {
+                let label = if alt.is_empty() { "image" } else { alt };
+                let source = image_source(element);
+                match source.as_deref().and_then(|url| self.assets.image(url, alt)) {
                     Some(file) => out.push(b::file_block(&file, alt, None)),
-                    None => {
-                        self.assets.issue(
-                            IssueCode::MissingFile,
-                            if alt.is_empty() { "image" } else { alt }.into(),
-                        );
-                    }
+                    // Aucune perte : une image que l'import n'a pas pu enregistrer garde ce qu'elle
+                    // portait, son adresse ou son image incorporée ; seule la première est signalée
+                    // (elle dépend du réseau).
+                    None => match source {
+                        Some(url) if url.starts_with("https://") => {
+                            self.assets.issue(IssueCode::RemoteImage, label.into());
+                            out.push(b::image(&url, alt, None));
+                        }
+                        Some(url) if url.starts_with("data:image/") => out.push(b::image(&url, alt, None)),
+                        _ => self.assets.issue(IssueCode::MissingFile, label.into()),
+                    },
                 }
             }
             "object" => {

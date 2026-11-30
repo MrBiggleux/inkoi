@@ -69,6 +69,51 @@ pub fn migrate_config(id: &str, config: &mut serde_json::Value) {
     }
 }
 
+/// Vérification commune aux tests des imports par l'API.
+#[cfg(test)]
+pub(crate) mod import_check {
+    use inkoi_core::import::{write_pages, ImportFolder, ImportedPage};
+    use inkoi_core::store::SqliteStore;
+    use inkoi_core::{ydoc, ATTACHMENT_IMAGE_SCHEMA};
+
+    /// Vraie capture portant une position GPS, un appareil, un auteur (suite partagée du nettoyage
+    /// des métadonnées, `inkoi-core/tests/fixtures/image_metadata/`), et ce qu'il doit en rester.
+    pub(crate) const GPS_PNG: &[u8] = include_bytes!("../../inkoi-core/tests/fixtures/image_metadata/capture-gps.png");
+    const CLEAN_PNG: &[u8] = include_bytes!("../../inkoi-core/tests/fixtures/image_metadata/attendu/capture-gps.png");
+
+    /// L'image téléchargée est enregistrée sans ses métadonnées (ADR 0020 §2) : mêmes octets que
+    /// la sortie attendue, plus aucune trace de l'appareil ni de l'auteur.
+    pub(crate) fn cleaned(dir: &std::path::Path, id: &str) {
+        let written = std::fs::read(dir.join(id)).unwrap();
+        assert!(written == CLEAN_PNG, "{id} : octets différents de la sortie attendue");
+        let text = String::from_utf8_lossy(&written);
+        assert!(!text.contains("Fairphone") && !text.contains("Camille"), "{id}");
+    }
+
+    /// Écrit les pages comme le fait la commande de l'import, puis vérifie que `id`, qui cite une
+    /// image en pièce jointe, a pris le schéma 2 et que son journal part au format 2. Les deux sont
+    /// posés par le cœur à l'écriture (ADR 0020 §2) : l'importeur ne les règle pas lui-même.
+    pub(crate) fn schema_2(pages: Vec<ImportedPage>, id: &str) {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let folder = ImportFolder {
+            title: "Import",
+            icon: "📥",
+            space: None,
+        };
+        store.transaction(|s| write_pages(s, pages, folder)).unwrap();
+        let page = store.get_page(id).unwrap();
+        assert_eq!(page.schema, ATTACHMENT_IMAGE_SCHEMA, "{}", page.title);
+        store.doc_state(id).unwrap();
+        let push = store
+            .doc_pushes()
+            .unwrap()
+            .into_iter()
+            .find(|push| push.page_id == id)
+            .expect("différence à publier");
+        assert_eq!(push.format, ydoc::ATTACHMENT_IMAGE_UPDATE_FORMAT, "{}", page.title);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

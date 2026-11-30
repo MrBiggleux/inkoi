@@ -28,8 +28,11 @@ use serde_json::{json, Value};
 use super::client::{is_notion_file, NotionApi};
 use crate::{invalid_input, Error, ErrorCode, Result};
 
-/// Images incorporées aux pages jusqu'à cette taille ; au-delà, pièces jointes (comme le ZIP).
+/// Image de couverture d'une page incorporée jusqu'à cette taille (la couverture n'est pas dans le
+/// contenu : l'ADR 0020 ne la concerne pas).
 const MAX_INLINE_IMAGE: u64 = 2 * 1024 * 1024;
+/// Image d'une page préparée en mémoire jusqu'à cette taille ; au-delà, elle reste un fichier joint.
+const MAX_IMAGE: u64 = 32 * 1024 * 1024;
 /// Icône image (hébergée par Notion) incorporée jusqu'à cette taille.
 const MAX_INLINE_ICON: u64 = 256 * 1024;
 
@@ -162,6 +165,8 @@ struct Fetcher<'a> {
     queued_rows: HashSet<String>,
     /// Fichiers téléchargés : adresse → bloc.
     files: HashMap<String, FileBlock>,
+    /// Images enregistrées avec leurs métadonnées (identifiants) : dites à la conversion.
+    unclean: HashSet<String>,
     /// Fichiers des propriétés Fichiers téléchargés : adresse → `{ ref, name, mime }`.
     property_files: HashMap<String, Value>,
     /// Images d'icônes et de couvertures téléchargées : adresse → image `data:` ou pièce jointe.
@@ -192,6 +197,7 @@ pub async fn fetch(
         queued: HashSet::new(),
         queued_rows: HashSet::new(),
         files: HashMap::new(),
+        unclean: HashSet::new(),
         property_files: HashMap::new(),
         images: HashMap::new(),
         ranks: HashMap::new(),
@@ -522,40 +528,28 @@ impl Fetcher<'_> {
 
     /// Télécharge les fichiers hébergés par Notion d'une page, avant que leur adresse expire.
     async fn download_files(&mut self, blocks: &[Value]) -> Result<()> {
-        let mut stack: Vec<&Value> = blocks.iter().collect();
-        let mut wanted: Vec<(String, String)> = Vec::new();
-        while let Some(block) = stack.pop() {
-            let kind = block["type"].as_str().unwrap_or_default();
-            if matches!(kind, "image" | "file" | "pdf" | "video" | "audio") && block[kind]["type"] == "file" {
-                if let Some(url) = block[kind]["file"]["url"].as_str() {
-                    let name = block[kind]["name"]
-                        .as_str()
-                        .map(str::to_owned)
-                        .unwrap_or_else(|| file_name(url.split('?').next().unwrap_or(url)));
-                    wanted.push((url.to_owned(), name));
-                }
-            }
-            stack.extend(block["children"].as_array().into_iter().flatten());
-        }
-        for (url, name) in wanted {
+        let wanted = hosted_files(blocks);
+        for (url, name, image_block) in wanted {
             if self.files.contains_key(&url) || !is_notion_file(&url) {
                 continue;
             }
             let Some(file) = self.download(&url, &name).await? else {
                 continue;
             };
-            let block = if file.mime.starts_with("image/") && file.size <= MAX_INLINE_IMAGE {
-                FileBlock::Image {
-                    src: self.inline(&file)?,
-                }
+            // Bloc image : une pièce jointe citée par son nœud image (ADR 0020 §2), préparée selon
+            // la règle commune. Trop lourde pour être lue, elle reste un fichier joint. Un bloc
+            // Fichier reste un fichier joint, octet pour octet, même s'il contient une image.
+            let image = if image_block && file.mime.starts_with("image/") && file.size <= MAX_IMAGE {
+                self.as_image(&file, &name)?
             } else {
-                FileBlock::Attachment {
-                    id: file.id,
-                    name: name.clone(),
-                    mime: file.mime.into(),
-                    size: file.size,
-                }
+                None
             };
+            let block = image.unwrap_or(FileBlock::Attachment {
+                id: file.id,
+                name: name.clone(),
+                mime: file.mime.into(),
+                size: file.size,
+            });
             self.files.insert(url, block);
         }
         Ok(())
@@ -584,6 +578,26 @@ impl Fetcher<'_> {
                 Ok(None)
             }
         }
+    }
+
+    /// Image téléchargée devenue la pièce jointe que son nœud citera : préparée (réduite au-delà
+    /// de 5 Mio) et rangée sous l'identifiant de son contenu. Le fichier téléchargé est effacé :
+    /// deux images identiques n'en font qu'une.
+    fn as_image(&mut self, file: &Downloaded, name: &str) -> Result<Option<FileBlock>> {
+        let data = std::fs::read(&file.path).map_err(|e| Error::failed(e.to_string()))?;
+        let Ok((image, created)) = import::images::store_image(self.dir, &data, file.mime, name) else {
+            return Ok(None);
+        };
+        let _ = std::fs::remove_file(&file.path);
+        self.written.retain(|path| path != &file.path);
+        self.written.extend(created);
+        if image.metadata_kept {
+            self.unclean.insert(image.id.clone());
+        }
+        Ok(Some(FileBlock::AttachedImage {
+            id: image.id,
+            ratio: image.ratio,
+        }))
     }
 
     /// Image `data:` d'un fichier téléchargé, effacé ensuite.
@@ -810,6 +824,7 @@ impl Fetcher<'_> {
                 known: &known,
                 existing: &self.request.existing,
                 files: &self.files,
+                unclean: &self.unclean,
                 report: &mut self.report,
                 title: &raw.title,
             };
@@ -831,6 +846,7 @@ impl Fetcher<'_> {
                 known: &known,
                 existing: &self.request.existing,
                 files: &self.files,
+                unclean: &self.unclean,
                 report: &mut self.report,
                 title: &raw.title,
             };
@@ -908,12 +924,13 @@ impl Fetcher<'_> {
     }
 }
 
-/// Pièces jointes citées : blocs des documents, et dans une base, contenu, couverture et
-/// fichiers de chaque ligne.
+/// Pièces jointes citées : blocs fichier et images des documents (ADR 0020), et dans une base,
+/// contenu, couverture et fichiers de chaque ligne.
 fn attachment_ids(content: &Value) -> Vec<String> {
-    let mut ids = Vec::new();
+    let mut ids = import::images::cited_images(content);
     let mut stack = vec![content];
     for row in content["rows"].as_array().into_iter().flatten() {
+        ids.extend(import::images::cited_images(&row["content"]));
         stack.push(&row["content"]);
         if let Some(cover) = row["cover"].as_str() {
             ids.push(cover.to_owned());
@@ -937,10 +954,34 @@ fn attachment_ids(content: &Value) -> Vec<String> {
     ids
 }
 
+/// Fichiers hébergés par Notion que citent ces blocs et leurs enfants : adresse, nom, et si le
+/// bloc est un **bloc image**. Ce qui est un fichier dans Notion (bloc Fichier, PDF, vidéo, son)
+/// reste un fichier joint dans Inkoi, même s'il contient une image.
+pub(crate) fn hosted_files(blocks: &[Value]) -> Vec<(String, String, bool)> {
+    let mut stack: Vec<&Value> = blocks.iter().collect();
+    let mut wanted = Vec::new();
+    while let Some(block) = stack.pop() {
+        let kind = block["type"].as_str().unwrap_or_default();
+        if matches!(kind, "image" | "file" | "pdf" | "video" | "audio") && block[kind]["type"] == "file" {
+            if let Some(url) = block[kind]["file"]["url"].as_str() {
+                let name = block[kind]["name"]
+                    .as_str()
+                    .map(str::to_owned)
+                    .unwrap_or_else(|| file_name(url.split('?').next().unwrap_or(url)));
+                wanted.push((url.to_owned(), name, kind == "image"));
+            }
+        }
+        stack.extend(block["children"].as_array().into_iter().flatten());
+    }
+    wanted
+}
+
 struct FetchAssets<'a> {
     known: &'a BTreeMap<String, PageRef>,
     existing: &'a HashSet<String>,
     files: &'a HashMap<String, FileBlock>,
+    /// Images enregistrées avec leurs métadonnées, faute de savoir les retirer (identifiants).
+    unclean: &'a HashSet<String>,
     report: &'a mut NotionReport,
     title: &'a str,
 }
@@ -959,8 +1000,12 @@ impl Assets for FetchAssets<'_> {
         })
     }
 
-    fn file(&mut self, href: &str, _label: &str) -> Option<FileBlock> {
-        self.files.get(href).cloned()
+    fn file(&mut self, href: &str, label: &str) -> Option<FileBlock> {
+        let file = self.files.get(href).cloned()?;
+        if matches!(&file, FileBlock::AttachedImage { id, .. } if self.unclean.contains(id)) {
+            self.issue(IssueCode::MetadataKept, label.to_owned());
+        }
+        Some(file)
     }
 
     fn issue(&mut self, code: IssueCode, detail: String) {

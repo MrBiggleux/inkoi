@@ -29,8 +29,17 @@ pub enum IssueCode {
     UnresolvedLink,
     /// Image ou fichier introuvable dans l'export.
     MissingFile,
-    /// Image trop lourde pour être incorporée : gardée en pièce jointe.
+    /// Image restée un fichier joint au lieu d'un bloc image : trop lourde pour être lue en
+    /// mémoire (plus de 32 Mio).
     ImageAsAttachment,
+    /// Image distante qui n'a pas pu être enregistrée (injoignable, refusée, trop lourde) : le
+    /// bloc garde son adresse, et l'image dépend du réseau.
+    RemoteImage,
+    /// Étiquettes ou épingle d'une page importée qui n'ont pas pu être posées : la page est là.
+    MetaNotApplied,
+    /// Image gardée avec ses métadonnées (position GPS, appareil, auteur…), faute de savoir les
+    /// retirer sans risque : format non pris en charge, fichier abîmé (ADR 0020 §2).
+    MetadataKept,
     /// Texte qui n'était pas en UTF-8 : caractères illisibles remplacés.
     UnreadableText,
     /// CSV illisible : gardé tel quel dans un document.
@@ -95,7 +104,14 @@ pub struct NotionReport {
 
 impl NotionReport {
     pub fn issue(&mut self, page: &str, code: IssueCode, detail: String) {
-        if self.issues.len() < MAX_ISSUES {
+        // Une image gardée avec ses métadonnées touche à la vie privée : cette remarque a sa propre
+        // réserve, et n'est pas omise parce que le rapport est déjà plein d'autres remarques.
+        let room = if code == IssueCode::MetadataKept {
+            self.issues.iter().filter(|issue| issue.code == code).count() < MAX_ISSUES
+        } else {
+            self.issues.len() < MAX_ISSUES
+        };
+        if room {
             self.issues.push(ImportIssue {
                 page: page.to_owned(),
                 code,
@@ -151,6 +167,32 @@ pub fn split_title(stem: &str) -> (String, Option<String>) {
         }
     }
     (stem.to_owned(), None)
+}
+
+#[cfg(test)]
+mod report_tests {
+    use super::*;
+
+    /// Une image gardée avec ses métadonnées est dite même quand le rapport est déjà plein.
+    #[test]
+    fn la_remarque_sur_les_metadonnees_n_est_pas_omise() {
+        let mut report = NotionReport::default();
+        for n in 0..MAX_ISSUES + 5 {
+            report.issue("Page", IssueCode::MissingFile, format!("fichier {n}"));
+        }
+        assert_eq!((report.issues.len(), report.issues_omitted), (MAX_ISSUES, 5));
+        report.issue("Page", IssueCode::MetadataKept, "photo.avif".into());
+        assert_eq!(
+            report.issues.last().map(|issue| issue.code),
+            Some(IssueCode::MetadataKept)
+        );
+        assert_eq!(report.issues_omitted, 5);
+        // Elle a sa propre limite.
+        for n in 0..MAX_ISSUES + 3 {
+            report.issue("Page", IssueCode::MetadataKept, format!("image {n}"));
+        }
+        assert_eq!((report.issues.len(), report.issues_omitted), (2 * MAX_ISSUES, 9));
+    }
 }
 
 #[cfg(test)]

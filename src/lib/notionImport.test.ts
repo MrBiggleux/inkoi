@@ -64,7 +64,12 @@ describe('import Notion (moteur démo)', () => {
     expect(content).toContain(`"pageId":"${TACHES}"`);
     const base = pages.find((p) => p.id === TACHES)!;
     expect((base.content as { rows: unknown[] }).rows).toHaveLength(4);
-    expect(attachments.map((a) => a.name).sort()).toEqual(['annexe.txt', 'compte-rendu.pdf']);
+    // Deux fichiers, et l'image de la réunion : en pièce jointe, citée par son nœud (ADR 0020).
+    expect(attachments.map((a) => a.name).sort()).toEqual([
+      'annexe.txt',
+      'compte-rendu.pdf',
+      'tableau-blanc.png',
+    ]);
     expect(report.issues.map((i) => i.code).sort()).toEqual([
       'htmlKept',
       'orphanFile',
@@ -73,7 +78,43 @@ describe('import Notion (moteur démo)', () => {
     // Une ligne sans contenu n'a pas de page : son lien mène à la base.
     const reunion = JSON.stringify(pages.find((p) => p.title === "Réunion d'équipe")!.content);
     expect(reunion).toContain(`"pageId":"${TACHES}"`);
-    expect(reunion).toContain('data:image/png;base64,');
+    expect(reunion).not.toContain('data:image');
+    const picture = attachments.find((a) => a.name === 'tableau-blanc.png')!;
+    expect(reunion).toContain(`"attachment":"${picture.id}"`);
+  });
+
+  it('image importée : jointe sans ses métadonnées ; non nettoyable, gardée et dite (comme le cœur)', () => {
+    const fixtures = join(process.cwd(), 'crates/inkoi-core/tests/fixtures/image_metadata');
+    const read = (name: string) => new Uint8Array(readFileSync(join(fixtures, name)));
+    const page = 'Vacances 0123456789abcdef0123456789abcdef';
+    const { attachments, report, pages } = readNotionExport(
+      zipSync({
+        [`${page}.md`]: new TextEncoder().encode(
+          `# Vacances\n\n![Plage](${encodeURI(page)}/plage.jpg)\n\n![Coupée](${encodeURI(page)}/coupee.jpg)\n\n[plan.png](${encodeURI(page)}/plan.png)\n\n[plage.jpg](${encodeURI(page)}/plage.jpg)\n`,
+        ),
+        [`${page}/plage.jpg`]: read('photo-gps.jpg'),
+        [`${page}/coupee.jpg`]: read('tronquee.jpg'),
+        [`${page}/plan.png`]: read('capture-gps.png'),
+      }),
+      new Set(),
+    );
+    const all = (name: string) =>
+      attachments.filter((a) => a.name === name).map((a) => Buffer.from(a.data));
+    const kept = (name: string) => all(name).sort((a, b) => a.length - b.length)[0];
+    expect(kept('plage.jpg').equals(readFileSync(join(fixtures, 'attendu/photo-gps.jpg')))).toBe(
+      true,
+    );
+    expect(kept('plage.jpg').toString('latin1')).not.toMatch(/Fairphone|Camille|GPS/);
+    expect(kept('coupee.jpg').equals(readFileSync(join(fixtures, 'tronquee.jpg')))).toBe(true);
+    expect(report.issues.map((i) => [i.code, i.detail])).toEqual([['metadataKept', 'coupee.jpg']]);
+    // Lien vers une image : un fichier joint, recopié octet pour octet (ni réduit, ni nettoyé).
+    expect(kept('plan.png').equals(readFileSync(join(fixtures, 'capture-gps.png')))).toBe(true);
+    expect(JSON.stringify(pages)).toContain('"type":"attachment"');
+    // Le même fichier incorporé et lié : deux pièces jointes, l'image nettoyée et le fichier intact.
+    expect(all('plage.jpg')).toHaveLength(2);
+    expect(
+      all('plage.jpg').some((data) => data.equals(readFileSync(join(fixtures, 'photo-gps.jpg')))),
+    ).toBe(true);
   });
 
   it('second import : rien de nouveau, ZIP imbriqués compris', () => {

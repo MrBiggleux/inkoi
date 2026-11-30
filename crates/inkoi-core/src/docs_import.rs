@@ -8,7 +8,8 @@
 //! - titre : celui des propriétés du document, sinon le nom du fichier ; un premier paragraphe
 //!   identique (le style « Titre » de Google Docs) est retiré ;
 //! - styles de titre (« Heading 1 », « Titre 2 »…) → titres 1 à 3 ;
-//! - images trop lourdes réduites comme pour les autres imports ([`crate::craft::shrink_image`]) ;
+//! - images sorties du contenu en pièces jointes, selon la règle commune des imports
+//!   ([`crate::import::images`]) ;
 //! - ZIP (Takeout de Drive) : ses `.docx`, les dossiers gardés (`Takeout/Drive/` retiré).
 //!
 //! Mêmes règles que les autres imports ([`crate::notion::export::Plan`]) : rien n'est écrasé,
@@ -17,13 +18,12 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::{Cursor, Read};
 
-use base64::Engine;
 use serde_json::{Map, Value};
 
-use crate::craft::shrink_image;
 use crate::docx::{self, Docx};
+use crate::import::images::{data_url, ImportedImages};
 use crate::import::ImportedPage;
-use crate::notion::export::{Plan, Source, MAX_INLINE_IMAGE};
+use crate::notion::export::{Plan, Source};
 use crate::notion::{IssueCode, NotionError, NotionReport, Result};
 use crate::{PageKind, FIRST_SCHEMA};
 
@@ -75,27 +75,29 @@ fn documents(files: &[(String, Vec<u8>)]) -> Vec<(String, Vec<u8>)> {
     out
 }
 
-/// Images trop lourdes du contenu réduites ; le reste tel quel.
-fn shrink_images(node: &mut Value) {
+/// Images du contenu devenues des pièces jointes (ADR 0020 §2). Le lecteur de `.docx` les rend
+/// incorporées (`data:`) : chacune est préparée, gardée en mémoire jusqu'à l'écriture, et son nœud
+/// la cite. Une `data:` qui ne se décode pas reste où elle est : rien n'est perdu.
+fn attach_images(node: &mut Value, images: &mut ImportedImages) {
     if node["type"] == "image" {
         let src = node["attrs"]["src"].as_str().unwrap_or_default();
-        if let Some((_, data)) = src.split_once(";base64,") {
-            if data.len() as u64 * 3 / 4 > MAX_INLINE_IMAGE {
-                let decoded = base64::engine::general_purpose::STANDARD.decode(data).ok();
-                if let Some((small, kind)) = decoded.as_deref().and_then(shrink_image) {
-                    let encoded = base64::engine::general_purpose::STANDARD.encode(small);
-                    node["attrs"]["src"] = format!("data:{kind};base64,{encoded}").into();
-                }
-            }
+        let decoded = data_url(src);
+        if let (Some((mime, bytes)), Some(attrs)) = (decoded, node["attrs"].as_object_mut()) {
+            let image = images.attach(&bytes, &mime, "image", true);
+            attrs.remove("src");
+            attrs.insert("attachment".into(), image.id.into());
+            attrs.insert("ratio".into(), image.ratio.into());
         }
     }
     if let Some(children) = node.get_mut("content").and_then(Value::as_array_mut) {
-        children.iter_mut().for_each(shrink_images);
+        for child in children {
+            attach_images(child, images);
+        }
     }
 }
 
 /// Blocs d'un document lu : styles de titre en titres, titre du document retiré s'il ouvre le texte.
-fn blocks(doc: Docx, title: &str) -> Vec<Value> {
+fn blocks(doc: Docx, title: &str, images: &mut ImportedImages) -> Vec<Value> {
     let mut out = Vec::new();
     for (index, block) in doc.blocks.into_iter().enumerate() {
         if index == 0 && block.text.trim() == title.trim() && !title.trim().is_empty() {
@@ -110,7 +112,7 @@ fn blocks(doc: Docx, title: &str) -> Vec<Value> {
             attrs.insert("level".into(), level.clamp(1, 3).into());
             node["attrs"] = Value::Object(attrs);
         }
-        shrink_images(&mut node);
+        attach_images(&mut node, images);
         out.push(node);
     }
     out
@@ -126,6 +128,7 @@ pub fn plan(files: &[(String, Vec<u8>)], existing: &HashSet<String>) -> Result<P
     documents.sort_by_key(|(path, _)| path.to_lowercase());
     let mut report = NotionReport::default();
     let mut pages = Vec::new();
+    let mut images = ImportedImages::default();
     // Dossiers du ZIP, créés à la demande avec leurs parents.
     let mut folders: HashMap<String, String> = HashMap::new();
     let mut folder_of = |dir: &str, pages: &mut Vec<ImportedPage>| -> Option<String> {
@@ -185,7 +188,7 @@ pub fn plan(files: &[(String, Vec<u8>)], existing: &HashSet<String>) -> Result<P
             .unwrap_or_else(|| name.clone());
         let dir = path.rsplit_once('/').map_or("", |(d, _)| d);
         let parent = folder_of(dir, &mut pages);
-        let content = blocks(doc, &title);
+        let content = blocks(doc, &title, &mut images);
         pages.push(ImportedPage {
             id,
             parent_id: parent,
@@ -204,11 +207,12 @@ pub fn plan(files: &[(String, Vec<u8>)], existing: &HashSet<String>) -> Result<P
     if written == 0 && report.skipped == 0 {
         return Err(NotionError::NotAnExport);
     }
-    // Aucune pièce jointe (images incorporées) : une archive vide suffit à `Plan::commit`.
+    // Aucun fichier à recopier (les images sont gardées en mémoire) : une archive vide suffit à
+    // `Plan::commit`.
     let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
     zip.start_file("docs.md", zip::write::SimpleFileOptions::default())?;
     let source = Source::open(Box::new(zip.finish()?))?;
-    Ok(Plan::new(source, pages, BTreeMap::new(), report, "📄"))
+    Ok(Plan::new(source, pages, BTreeMap::new(), report, "📄").with_images(images))
 }
 
 #[cfg(test)]

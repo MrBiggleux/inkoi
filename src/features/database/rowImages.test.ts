@@ -9,7 +9,8 @@ vi.mock('@/lib/attachments', () => ({
   }),
 }));
 // Pas de canevas sous jsdom : la réduction rend une petite image déjà prête.
-vi.mock('@/lib/files', () => ({
+vi.mock('@/lib/files', async (original) => ({
+  ...(await original<typeof import('@/lib/files')>()),
   imageToDataUrl: vi.fn(async () => 'data:image/jpeg;base64,/9j/4AAQ'),
 }));
 

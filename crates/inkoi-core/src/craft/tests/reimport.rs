@@ -463,6 +463,7 @@ fn reimport_par_l_api_craft_connect() {
     let dir = tempfile::tempdir().unwrap();
     let first = plan_connect(
         &documents("Date à fixer.", "Devis en attente.", annexe),
+        &RemoteImages::default(),
         &HashSet::new(),
     )
     .unwrap()
@@ -482,7 +483,7 @@ fn reimport_par_l_api_craft_connect() {
     saved_by_the_editor(&store, &notes.id);
     let changed = documents("Le 12 janvier.", "Devis signé.", planning);
     let again = |mode| {
-        plan_connect(&changed, &HashSet::new())
+        plan_connect(&changed, &RemoteImages::default(), &HashSet::new())
             .unwrap()
             .commit_reimport(&store, dir.path(), FOLDER, mode)
             .unwrap()
@@ -541,4 +542,74 @@ fn reimport_par_l_api_craft_connect() {
     );
     assert_eq!(versions(&store), count);
     assert_eq!(store.get_page(&atlas.id).unwrap().updated_at, stamp);
+}
+
+/// Petite image en PNG, différente selon `seed`.
+fn picture(seed: u8) -> Vec<u8> {
+    let image = image::RgbImage::from_fn(40, 20, |x, y| image::Rgb([x as u8 ^ seed, y as u8, seed]));
+    let mut png = Cursor::new(Vec::new());
+    image.write_to(&mut png, image::ImageFormat::Png).unwrap();
+    png.into_inner()
+}
+
+/// Lot M1.4 : les images sont des pièces jointes, et leur identifiant vient de leur contenu. Un
+/// réimport de la même source reconnaît la page inchangée et ne laisse aucun fichier en double.
+#[test]
+fn reimport_avec_images_sans_fichier_en_double() {
+    let export = |image: &[u8]| {
+        zip_of(&[
+            (
+                "Espace/Carnet.md",
+                "# Carnet\n\n![Le port](Carnet.assets/port.png)\n\nTexte.\n".as_bytes(),
+            ),
+            ("Espace/Carnet.assets/port.png", image),
+        ])
+    };
+    let store = SqliteStore::open_in_memory().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let files = || std::fs::read_dir(dir.path()).unwrap().count();
+    let image_of = |store: &SqliteStore| {
+        let content = by_title(store, "Carnet").content;
+        check::attached(find(&content, "image")[0]).to_owned()
+    };
+
+    let first = import(&store, dir.path(), export(&picture(1)));
+    assert_eq!((first.pages, first.attachments, files()), (2, 1, 1), "{first:#?}");
+    let before = image_of(&store);
+
+    // Même export : page inchangée, aucun fichier de plus.
+    let same = reimport(&store, dir.path(), export(&picture(1)), Reimport::Update);
+    assert_eq!(
+        (same.pages, same.updated, same.unchanged, same.attachments, files()),
+        (0, 0, 1, 0, 1),
+        "{same:#?}"
+    );
+    assert_eq!(image_of(&store), before);
+
+    // L'image a changé dans la source : la page est mise à jour et cite la nouvelle ; le fichier de
+    // l'ancienne reste (aucune pièce jointe n'est supprimée). Même texte de remplacement : c'est
+    // une image remplacée, pas une image abandonnée.
+    let changed = reimport(&store, dir.path(), export(&picture(2)), Reimport::Update);
+    assert_eq!(
+        (changed.updated, changed.attachments, files()),
+        (1, 1, 2),
+        "{changed:#?}"
+    );
+    let after = image_of(&store);
+    assert_ne!(after, before);
+    assert!(dir.path().join(&before).exists() && dir.path().join(&after).exists());
+    assert!(
+        issues(&changed, IssueCode::AttachmentDropped).is_empty(),
+        "{changed:#?}"
+    );
+
+    // L'image a disparu de la source : la page ne la cite plus, et le rapport la nomme.
+    let without = zip_of(&[("Espace/Carnet.md", "# Carnet\n\nTexte.\n".as_bytes())]);
+    let gone = reimport(&store, dir.path(), without, Reimport::Update);
+    assert_eq!((gone.updated, gone.attachments, files()), (1, 0, 2), "{gone:#?}");
+    assert!(find(&by_title(&store, "Carnet").content, "image").is_empty());
+    assert_eq!(
+        issues(&gone, IssueCode::AttachmentDropped),
+        [("Carnet".to_owned(), "Le port".to_owned())]
+    );
 }

@@ -49,3 +49,7 @@ opt-level = 3
 
 [profile.dev.package.blake2]
 opt-level = 3
+
+# Réduction et encodage des images importées : lents sans optimisations, tests compris.
+[profile.dev.package.image]
+opt-level = 3

@@ -414,6 +414,15 @@ export const editor: Messages['editor'] = {
     chooseFile: 'Izaberi fajl',
     link: 'Veza',
     notImage: 'Ovaj fajl nije slika.',
+    unreadableImage: 'Ova slika ne može da se pročita.',
+    metadataKept:
+      '„{name}“ je zadržana sa metapodacima (lokacija, uređaj, autor): Inkoi ne ume da ih ukloni iz ovog formata.',
+    pageChanged: 'stranica je zatvorena ili izmenjena tokom čuvanja',
+    copyWithoutImages: {
+      one: '{count} kopirana slika ne može da se nalepi u drugu aplikaciju; u Inkoi-ju može.',
+      few: '{count} kopirane slike ne mogu da se nalepe u drugu aplikaciju; u Inkoi-ju mogu.',
+      other: '{count} kopiranih slika ne može da se nalepi u drugu aplikaciju; u Inkoi-ju može.',
+    },
     preparingImage: 'Priprema slike…',
     resize: 'Promeni veličinu · dvoklik: puna širina',
     widthPercent: '{value} %',

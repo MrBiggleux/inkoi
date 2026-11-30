@@ -382,12 +382,7 @@ impl<'a> Converter<'a> {
     }
 
     fn run(mut self, source: &str) -> Vec<Value> {
-        let options = Options::ENABLE_TABLES
-            | Options::ENABLE_STRIKETHROUGH
-            | Options::ENABLE_TASKLISTS
-            | Options::ENABLE_MATH
-            | Options::ENABLE_FOOTNOTES;
-        for (event, range) in Parser::new_ext(source, options).into_offset_iter() {
+        for (event, range) in Parser::new_ext(source, options()).into_offset_iter() {
             if self.craft && matches!(event, Event::Start(Tag::Item)) {
                 self.next_toggle = source[range.start..].starts_with('+');
             }
@@ -788,12 +783,20 @@ impl<'a> Converter<'a> {
                 let name = file_name(&href);
                 let caption = (!alt.is_empty() && alt != name).then_some(alt.as_str());
                 let file = if href.starts_with("https://") || href.starts_with("http://") {
-                    Some(FileBlock::Image { src: href.clone() })
+                    // Enregistrée par un import par l'API, sinon gardée par son adresse.
+                    let stored = self.assets.remote(&href, if alt.is_empty() { &name } else { &alt });
+                    Some(stored.unwrap_or(FileBlock::Image { src: href.clone() }))
                 } else {
-                    self.assets.file(&href, &name)
+                    self.assets.image(&href, &name)
                 };
                 match file {
                     Some(file) => self.lift(b::file_block(&file, &alt, caption)),
+                    // Image incorporée que l'import n'a pas su lire : elle reste telle quelle,
+                    // rien n'est perdu (et son contenu n'entre pas dans le rapport).
+                    None if href.starts_with("data:image/") => {
+                        let kept = FileBlock::Image { src: href.clone() };
+                        self.lift(b::file_block(&kept, &alt, None));
+                    }
                     None => {
                         self.assets.issue(IssueCode::MissingFile, name.clone());
                         self.text(&format!("[{}]", if alt.is_empty() { &name } else { &alt }));
@@ -1023,6 +1026,31 @@ fn trim_breaks(mut inlines: Vec<Value>) -> Vec<Value> {
         inlines.pop();
     }
     inlines
+}
+
+/// Extensions de Markdown lues par le convertisseur.
+fn options() -> Options {
+    Options::ENABLE_TABLES
+        | Options::ENABLE_STRIKETHROUGH
+        | Options::ENABLE_TASKLISTS
+        | Options::ENABLE_MATH
+        | Options::ENABLE_FOOTNOTES
+}
+
+/// Adresses `https:` des images d'un Markdown, dans l'ordre et sans doublon, **lues comme le
+/// convertisseur les lit** (même analyseur, mêmes extensions). Un import par l'API s'en sert pour
+/// savoir quelles images télécharger : avec une autre lecture, une adresse entre chevrons ou qui
+/// porte des parenthèses ne serait ni enregistrée ni signalée.
+pub fn image_urls(source: &str) -> Vec<String> {
+    let mut urls: Vec<String> = Vec::new();
+    for event in Parser::new_ext(source, options()) {
+        if let Event::Start(Tag::Image { dest_url, .. }) = event {
+            if dest_url.starts_with("https://") && !urls.iter().any(|known| *known == *dest_url) {
+                urls.push(dest_url.into_string());
+            }
+        }
+    }
+    urls
 }
 
 #[cfg(test)]

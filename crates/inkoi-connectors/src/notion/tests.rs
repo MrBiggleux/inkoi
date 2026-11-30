@@ -89,7 +89,7 @@ impl FakeNotion {
                 block(
                     "b4",
                     "file",
-                    json!({ "type": "file", "name": "rapport.pdf", "caption": [], "file": { "url": FILE_URL, "expiry_time": "2026-10-30T15:00:00.000Z" } }),
+                    json!({ "type": "file", "name": "maquette.png", "caption": [], "file": { "url": FILE_URL, "expiry_time": "2026-10-30T15:00:00.000Z" } }),
                     false,
                 ),
                 block(
@@ -212,7 +212,7 @@ impl NotionApi for FakeNotion {
             return Err(Error::new(ErrorCode::Cancelled));
         }
         let data: &[u8] = if url == IMAGE_URL {
-            b"\x89PNG image"
+            crate::import_check::GPS_PNG
         } else {
             b"%PDF-1.7 rapport"
         };
@@ -270,7 +270,8 @@ async fn import_recursif_pagine_avec_fichiers() {
     assert_eq!(ids, [PAGE, CHILD, DATABASE]);
     assert!(fetched.updates.is_empty());
     let report = &fetched.report;
-    assert_eq!((report.databases, report.rows, report.attachments), (1, 2, 1));
+    // Deux pièces jointes : le fichier, et l'image de la page (ADR 0020).
+    assert_eq!((report.databases, report.rows, report.attachments), (1, 2, 2));
     // Le filtre « et » / « ou » de la galerie et le formulaire sont repris sans perte.
     assert!(report.issues.is_empty(), "{:?}", report.issues);
     assert_eq!(
@@ -288,17 +289,38 @@ async fn import_recursif_pagine_avec_fichiers() {
     assert_eq!(find(&root.content, "pageLink")[0]["attrs"]["pageId"], CHILD);
     assert_eq!(find(&root.content, "databaseView")[0]["attrs"]["pageId"], DATABASE);
     assert_eq!(find(&root.content, "details").len(), 1);
-    // Fichier téléchargé avant expiration et copié ; petite image incorporée.
+    // Fichier téléchargé avant expiration et copié.
     let attachment = find(&root.content, "attachment")[0];
     let id = attachment["attrs"]["id"].as_str().unwrap();
     assert_eq!(std::fs::read(dir.join(id)).unwrap(), b"%PDF-1.7 rapport");
-    assert_eq!(fetched.files, vec![dir.join(id)]);
+    // Bloc Fichier qui contient une image (`maquette.png`) : un fichier joint, tel que téléchargé,
+    // pas un nœud image réduit dont l'original serait effacé.
+    assert_eq!(
+        (
+            attachment["attrs"]["name"].as_str(),
+            attachment["attrs"]["mime"].as_str()
+        ),
+        (Some("maquette.png"), Some("image/png"))
+    );
+    assert_eq!(find(&root.content, "image").len(), 1);
+    // Image : une pièce jointe citée par son nœud (ADR 0020), sous l'identifiant de son contenu ;
+    // le fichier téléchargé sous un nom provisoire n'est pas resté.
     let image = find(&root.content, "image")[0];
-    assert!(image["attrs"]["src"]
-        .as_str()
-        .unwrap()
-        .starts_with("data:image/png;base64,"));
+    let picture = image["attrs"]["attachment"].as_str().unwrap();
+    assert!(
+        picture.ends_with(".png") && inkoi_core::is_attachment_id(picture),
+        "{picture}"
+    );
+    assert!(image["attrs"].get("src").is_none(), "{image}");
+    // Enregistrée sans ses métadonnées (position GPS, appareil, auteur).
+    crate::import_check::cleaned(&dir, picture);
     assert_eq!(image["attrs"]["caption"], "Schéma");
+    let mut kept = fetched.files.clone();
+    kept.sort();
+    let mut expected = vec![dir.join(id), dir.join(picture)];
+    expected.sort();
+    assert_eq!(kept, expected);
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2);
 
     // La sous-page cite la ligne vide : la mention mène à la base.
     let child = &fetched.pages[1];
@@ -337,6 +359,8 @@ async fn import_recursif_pagine_avec_fichiers() {
         .iter()
         .all(|c| c.starts_with("GET ") || c.ends_with("/query")));
     std::fs::remove_dir_all(dir).unwrap();
+    // Écrite comme par la commande : schéma 2 et journal au format 2, posés par le cœur.
+    crate::import_check::schema_2(fetched.pages, PAGE);
 }
 
 #[tokio::test]
@@ -541,6 +565,27 @@ async fn erreurs_expliquees_et_annulation() {
         cancelled.get("/v1/users/me").await,
         Err(ref e) if e.is(ErrorCode::Cancelled)
     ));
+}
+
+/// Ce qui est un fichier dans Notion reste un fichier : un bloc Fichier qui contient une image
+/// n'est pas traité comme un bloc image (il serait réduit, et l'original effacé).
+#[test]
+fn un_bloc_fichier_reste_un_fichier_meme_s_il_contient_une_image() {
+    let hosted = |kind: &str, name: &str| {
+        json!({ "type": kind, kind: { "type": "file", "name": name,
+            "file": { "url": format!("https://prod-files-secure.s3.us-west-2.amazonaws.com/w/{name}?X=1") } } })
+    };
+    let blocks = [
+        hosted("image", "photo.png"),
+        json!({ "type": "toggle", "children": [hosted("file", "maquette.png"), hosted("pdf", "devis.pdf")] }),
+    ];
+    let mut found = super::fetch::hosted_files(&blocks);
+    found.sort();
+    let kinds: Vec<_> = found.iter().map(|(_, name, image)| (name.as_str(), *image)).collect();
+    assert_eq!(
+        kinds,
+        [("devis.pdf", false), ("maquette.png", false), ("photo.png", true)]
+    );
 }
 
 #[test]

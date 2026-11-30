@@ -31,6 +31,7 @@ import { BlockHandle } from './BlockHandle';
 import { TableMenu } from './blocks';
 import { DocAttrsSync, FRAGMENT, fromBase64, toBase64 } from './collab';
 import { documentExtensions } from './extensions';
+import { returnPendingImages } from './imagePending';
 import { activateEditor } from './activeEditor';
 import { TableGridHost } from './tableGrid';
 import { AiSlashPrompt } from '@/features/ai/AiSlashPrompt';
@@ -146,6 +147,19 @@ function CollaborativeEditor({ page, doc }: { page: Page; doc: LoadedDoc }) {
   // Dernier JSON connu, pris à la destruction de l'éditeur : un enregistrement fait ensuite
   // (fermeture de la page) ne perd rien.
   const latest = useRef<JSONContent | null>(null);
+  // Page qui se ferme : les blocs image encore en attente de leur pièce jointe reprennent leur
+  // image, tant que l'éditeur vit. Astuce React : au démontage, le nettoyage d'un effet de mise en
+  // page (`useLayoutEffect`) d'un parent s'exécute avant le démontage de ses enfants ; celui d'un
+  // effet ordinaire, après. Or `EditorContent`, une fois démonté, ne répercute plus un changement
+  // dans le document Yjs : la restitution n'entrait que dans le JSON, et la page rouverte (lue de
+  // Yjs) montrait un bloc vide. Ici la mise à jour Yjs part encore, et l'enregistrement différé,
+  // dont le nettoyage vient ensuite, écrit la page une dernière fois, image comprise.
+  useLayoutEffect(() => {
+    return () => {
+      const live = editorRef.current;
+      if (live && !live.isDestroyed) returnPendingImages(live.view);
+    };
+  }, []);
   const save = useDebouncedCallback(() => {
     const updates = pending.current.splice(0);
     const live = editorRef.current;

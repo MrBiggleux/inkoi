@@ -68,7 +68,12 @@ export const notion: Messages['notion'] = {
     htmlKept: 'HTML kept as plain text',
     unresolvedLink: 'Link to a page or file missing from the export (text kept)',
     missingFile: 'Image or file not found in the export',
-    imageAsAttachment: 'Image too large, kept as an attachment',
+    imageAsAttachment: 'Image kept as an attached file, without an image block',
+    remoteImage:
+      'Remote image not saved: the block keeps its address, which may stop working (temporary link, restricted access)',
+    metadataKept:
+      'Image kept with its metadata (location, device, author): it could not be removed safely',
+    metaNotApplied: 'Tags or pin not carried over for this page: the page itself is imported',
     unreadableText: 'Badly encoded text: unreadable characters replaced',
     invalidCsv: 'Unreadable database, kept as is in a document',
     orphanFile: 'File cited by no page, added as an attachment',

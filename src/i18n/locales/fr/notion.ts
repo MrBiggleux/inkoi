@@ -72,7 +72,13 @@ export const notion = {
     htmlKept: 'HTML gardé en texte brut',
     unresolvedLink: 'Lien vers une page ou un fichier absent de l’export (texte gardé)',
     missingFile: 'Image ou fichier introuvable dans l’export',
-    imageAsAttachment: 'Image trop lourde, gardée en pièce jointe',
+    imageAsAttachment: 'Image gardée en fichier joint, sans bloc image',
+    remoteImage:
+      'Image distante non enregistrée : le bloc garde son adresse, qui peut ne plus répondre (lien temporaire, accès réservé)',
+    metadataKept:
+      "Image gardée avec ses métadonnées (position, appareil, auteur) : elles n'ont pas pu être retirées sans risque",
+    metaNotApplied:
+      'Étiquettes ou épingle non reprises pour cette page : la page, elle, est importée',
     unreadableText: 'Texte mal encodé : caractères illisibles remplacés',
     invalidCsv: 'Base illisible, gardée telle quelle dans un document',
     orphanFile: 'Fichier cité par aucune page, ajouté en pièce jointe',

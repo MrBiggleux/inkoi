@@ -88,7 +88,18 @@ pub async fn onenote_import(
             )
         }))
     })
-    .await?;
+    .await;
+    // L'écriture n'a pas pu se faire du tout (base indisponible) : comme pour une transaction
+    // refusée, les fichiers téléchargés ne restent pas, aucune page ne les cite.
+    let written = match written {
+        Ok(written) => written,
+        Err(e) => {
+            for path in &fetched.files {
+                let _ = std::fs::remove_file(path);
+            }
+            return Err(e);
+        }
+    };
     match written {
         Ok(written) => {
             report.pages = written.pages;
