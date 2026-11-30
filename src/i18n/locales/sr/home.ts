@@ -26,6 +26,7 @@ export const home: Messages['home'] = {
     value: '{columns} puta {rows}',
     changed: '„{name}“: {size}.',
     cancelled: 'Veličina „{name}“ nije promenjena.',
+    narrow: 'Na uskom ekranu veličina vidžeta se ne menja: važi za široke ekrane.',
   },
   /** Birač vidžeta: grupe i kratak opis ispod svakog naziva. */
   groups: { journal: 'Dnevnik', work: 'Posao', pages: 'Stranice' },

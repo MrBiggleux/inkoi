@@ -12,6 +12,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  // Une rafale ouverte se referme avant le test suivant (le magasin garde son minuteur).
+  vi.advanceTimersByTime(SIZE_SAVE_DELAY * 3);
   useHome.getState().flush();
   writes.mockRestore();
   vi.useRealTimers();
@@ -29,16 +31,22 @@ describe('réglage de l’accueil', () => {
     });
   });
 
-  it('une taille s’écrit après la dernière, une seule fois', () => {
+  it('la première taille s’écrit aussitôt, le reste d’une rafale une seule fois', () => {
     const { setSize } = useHome.getState();
     setSize('quote', { w: 2, h: 2 });
+    expect(writes).toHaveBeenCalledTimes(1);
     vi.advanceTimersByTime(SIZE_SAVE_DELAY - 1);
     setSize('quote', { w: 3, h: 2 });
-    vi.advanceTimersByTime(SIZE_SAVE_DELAY - 1);
-    expect(writes).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(1);
+    setSize('quote', { w: 3, h: 3 });
     expect(writes).toHaveBeenCalledTimes(1);
-    expect(writes.mock.calls[0][1]).toMatchObject({ sizes: { quote: { w: 3, h: 2 } } });
+    vi.advanceTimersByTime(1);
+    expect(writes).toHaveBeenCalledTimes(2);
+    expect(writes.mock.calls[1][1]).toMatchObject({ sizes: { quote: { w: 3, h: 3 } } });
+    // La rafale finie, plus rien ne part ; une nouvelle taille repart aussitôt.
+    vi.advanceTimersByTime(SIZE_SAVE_DELAY * 3);
+    expect(writes).toHaveBeenCalledTimes(2);
+    setSize('quote', { w: 1, h: 2 });
+    expect(writes).toHaveBeenCalledTimes(3);
   });
 
   it('la même taille ne déclenche rien', () => {
@@ -47,15 +55,47 @@ describe('réglage de l’accueil', () => {
     expect(writes).not.toHaveBeenCalled();
   });
 
-  it('écrit aussitôt en quittant le mode Personnaliser ou la page', () => {
-    useHome.getState().setSize('quote', { w: 2, h: 2 });
-    useHome.getState().setEditing(false);
+  it('ce qui attend part aussitôt : mode Personnaliser quitté, fenêtre cachée, page fermée', () => {
+    const { setSize } = useHome.getState();
+    const burst = (w: number) => {
+      setSize('quote', { w, h: 2 });
+      setSize('quote', { w, h: 3 });
+    };
+    const leaves: [string, () => void][] = [
+      ['setEditing', () => useHome.getState().setEditing(false)],
+      [
+        'visibilitychange',
+        () => {
+          Object.defineProperty(document, 'visibilityState', {
+            configurable: true,
+            value: 'hidden',
+          });
+          document.dispatchEvent(new Event('visibilitychange'));
+          delete (document as { visibilityState?: string }).visibilityState;
+        },
+      ],
+      ['beforeunload', () => window.dispatchEvent(new Event('beforeunload'))],
+      ['pagehide', () => window.dispatchEvent(new Event('pagehide'))],
+    ];
+    leaves.forEach(([name, leave], i) => {
+      writes.mockClear();
+      vi.advanceTimersByTime(SIZE_SAVE_DELAY * 3);
+      burst(i + 2);
+      expect(writes, name).toHaveBeenCalledTimes(1);
+      leave();
+      expect(writes, name).toHaveBeenCalledTimes(2);
+      expect(writes.mock.calls[1][1], name).toMatchObject({ sizes: { quote: { w: i + 2, h: 3 } } });
+    });
+    // La fenêtre qui redevient visible n'écrit rien de plus.
+    writes.mockClear();
+    vi.advanceTimersByTime(SIZE_SAVE_DELAY * 3);
+    burst(9);
+    document.dispatchEvent(new Event('visibilitychange'));
     expect(writes).toHaveBeenCalledTimes(1);
-    useHome.getState().setSize('tasks', { w: 2, h: 2 });
-    window.dispatchEvent(new Event('pagehide'));
-    expect(writes).toHaveBeenCalledTimes(2);
+    useHome.getState().flush();
     // Rien ne reste en attente.
-    vi.advanceTimersByTime(SIZE_SAVE_DELAY);
-    expect(writes).toHaveBeenCalledTimes(2);
+    writes.mockClear();
+    vi.advanceTimersByTime(SIZE_SAVE_DELAY * 3);
+    expect(writes).not.toHaveBeenCalled();
   });
 });

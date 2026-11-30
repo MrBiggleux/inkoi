@@ -30,3 +30,12 @@ export function gridMetrics(grid: HTMLElement): GridMetrics {
     rowGap,
   };
 }
+
+/**
+ * Écran étroit : une colonne et deux rangées au plus (`@media (max-width: 640px)` de home.css).
+ * La taille choisie ne s'y voit pas ; elle reste celle des écrans larges.
+ */
+export const NARROW_SCREEN = '(max-width: 640px)';
+
+export const isNarrowScreen = () =>
+  typeof window !== 'undefined' && !!window.matchMedia?.(NARROW_SCREEN).matches;

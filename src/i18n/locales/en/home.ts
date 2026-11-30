@@ -26,6 +26,7 @@ export const home: Messages['home'] = {
     value: '{columns} by {rows}',
     changed: '“{name}”: {size}.',
     cancelled: '“{name}” size unchanged.',
+    narrow: 'On a narrow screen, widget sizes don’t change: they apply to wide screens.',
   },
   /** Widget picker: groups and a short description under each name. */
   groups: { journal: 'Journal', work: 'Work', pages: 'Pages' },

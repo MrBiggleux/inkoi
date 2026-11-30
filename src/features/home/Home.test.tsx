@@ -28,6 +28,8 @@ let host: HTMLElement;
 let root: Root;
 let gridWidth = 1100;
 const restore: (() => void)[] = [];
+/** Pointeurs capturés par une poignée (`setPointerCapture`, simulé). */
+const captured = new Set<number>();
 
 /** Grille de `gridWidth` px (1 100 : quatre colonnes de 250 px au moins, sans gouttière sous jsdom). */
 function fakeLayout() {
@@ -42,7 +44,7 @@ function fakeLayout() {
   const kept = ['setPointerCapture', 'hasPointerCapture', 'releasePointerCapture'].map(
     (name) => [name, proto[name]] as const,
   );
-  const captured = new Set<number>();
+  captured.clear();
   proto.setPointerCapture = (id: number) => captured.add(id);
   proto.hasPointerCapture = (id: number) => captured.has(id);
   proto.releasePointerCapture = (id: number) => captured.delete(id);
@@ -110,6 +112,8 @@ afterEach(() => {
   host.remove();
   document.body.innerHTML = '';
   for (const undo of restore.splice(0)) undo();
+  // Une rafale d'écritures ouverte se referme avant le test suivant.
+  vi.advanceTimersByTime(SIZE_SAVE_DELAY * 3);
   writes.mockRestore();
   vi.useRealTimers();
 });
@@ -129,11 +133,11 @@ describe('taille au clavier : Maj + flèches sur la poignée de déplacement', (
       await key(handle, 'ArrowDown');
       await key(handle, 'ArrowUp');
     }
-    // Dix flèches, aucune écriture encore ; une seule après le délai.
-    expect(writes).not.toHaveBeenCalled();
-    act(() => vi.advanceTimersByTime(SIZE_SAVE_DELAY));
+    // Dix flèches : la première écrite aussitôt, le reste une seule fois après le délai.
     expect(writes).toHaveBeenCalledTimes(1);
-    expect(writes.mock.calls[0][1]).toMatchObject({ sizes: { quote: { w: 2, h: 3 } } });
+    act(() => vi.advanceTimersByTime(SIZE_SAVE_DELAY));
+    expect(writes).toHaveBeenCalledTimes(2);
+    expect(writes.mock.calls[1][1]).toMatchObject({ sizes: { quote: { w: 2, h: 3 } } });
   });
 
   it('une flèche sans effet n’annonce rien ; sans Maj, rien ne change', async () => {
@@ -147,9 +151,11 @@ describe('taille au clavier : Maj + flèches sur la poignée de déplacement', (
 
   it('quitter le mode Personnaliser écrit aussitôt la taille en attente', async () => {
     await key(grip('Citation du jour'), 'ArrowRight');
-    expect(writes).not.toHaveBeenCalled();
-    await act(async () => useHome.getState().setEditing(false));
+    await key(grip('Citation du jour'), 'ArrowDown');
     expect(writes).toHaveBeenCalledTimes(1);
+    await act(async () => useHome.getState().setEditing(false));
+    expect(writes).toHaveBeenCalledTimes(2);
+    expect(writes.mock.calls[1][1]).toMatchObject({ sizes: { quote: { w: 2, h: 3 } } });
   });
 
   it('la largeur suit les colonnes à l’écran, sans perdre celle qui est enregistrée', async () => {
@@ -161,6 +167,39 @@ describe('taille au clavier : Maj + flèches sur la poignée de déplacement', (
     expect(frame('quote').style.getPropertyValue('--span-w')).toBe('2');
     await key(grip('Citation du jour'), 'ArrowDown');
     expect(useHome.getState().sizes).toEqual({ quote: { w: 4, h: 3 } });
+  });
+});
+
+describe('taille affichée et écran étroit', () => {
+  it('une taille enregistrée hors bornes est bornée à l’affichage, pas réécrite', async () => {
+    await act(async () => useHome.setState({ sizes: { quote: { w: 99, h: 99 } } }));
+    expect(frame('quote').style.getPropertyValue('--span-w')).toBe('4');
+    expect(frame('quote').style.getPropertyValue('--span-h')).toBe('6');
+    expect(frame('quote').dataset.h).toBe('6');
+    expect(useHome.getState().sizes).toEqual({ quote: { w: 99, h: 99 } });
+  });
+
+  it('sous 640 px, Maj + flèches ne change rien et le dit', async () => {
+    const matchMedia = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query === '(max-width: 640px)',
+    })) as unknown as typeof window.matchMedia;
+    try {
+      await key(grip('Citation du jour'), 'ArrowDown');
+      expect(useHome.getState().sizes).toEqual({});
+      expect(live()).toBe(
+        'Sur un écran étroit, la taille des widgets ne change pas : elle vaut pour les écrans larges.',
+      );
+      expect(writes).not.toHaveBeenCalled();
+    } finally {
+      window.matchMedia = matchMedia;
+    }
+  });
+
+  it('en mode Personnaliser, le contenu des widgets est inerte (la poignée ne couvre rien)', async () => {
+    expect(frame('quote').querySelector('.widget-body')!.hasAttribute('inert')).toBe(true);
+    await act(async () => useHome.getState().setEditing(false));
+    expect(frame('quote').querySelector('.widget-body')!.hasAttribute('inert')).toBe(false);
   });
 });
 
@@ -195,8 +234,9 @@ describe('taille au pointeur : poignée du coin', () => {
     pointer(handle, 'pointerup', 500, 520);
     expect(useHome.getState().sizes).toEqual({ tasks: { w: 2, h: 4 } });
     expect(badge()).toBeNull();
-    act(() => vi.advanceTimersByTime(SIZE_SAVE_DELAY));
+    // Un geste fait une écriture, aussitôt.
     expect(writes).toHaveBeenCalledTimes(1);
+    expect(captured.size).toBe(0);
   });
 
   it('ignore le clic droit, et un autre pointeur que celui du geste', () => {
@@ -262,6 +302,29 @@ describe('taille au pointeur : poignée du coin', () => {
 });
 
 describe('sélecteur de widgets', () => {
+  it('reste sur la surface de contenu : aligné à droite de la tuile quand la place manque', async () => {
+    // Surface de 1 000 px ; tuile « Ajouter » de 900 à 1 000 px : 360 px n'y tiennent pas à droite.
+    act(() => root.unmount());
+    const main = document.createElement('main');
+    main.className = 'main';
+    document.body.append(main);
+    main.append(host);
+    // Le démontage de l'accueil a quitté le mode Personnaliser.
+    useHome.setState({ editing: true });
+    root = createRoot(host);
+    await act(async () => root.render(<Home />));
+    const rect = (left: number, right: number) =>
+      ({ left, right, top: 0, bottom: 100, width: right - left, height: 100 }) as DOMRect;
+    main.getBoundingClientRect = () => rect(0, 1000);
+    const add = host.querySelector<HTMLButtonElement>('.widget-add')!;
+    add.getBoundingClientRect = () => rect(900, 1000);
+    await act(async () => add.click());
+    const menu = document.querySelector<HTMLElement>('.home-add-menu')!;
+    // `bottom-end` : bord droit du menu sur celui de la tuile (le menu, sans taille sous jsdom,
+    // part de 1 000 px) ; `bottom-start` l'aurait fait partir de 900.
+    expect(parseFloat(menu.style.left)).toBeGreaterThan(900);
+  });
+
   it('groupes nommés (role="group"), icône, nom et précision ; un clic ajoute le widget', async () => {
     const add = host.querySelector<HTMLButtonElement>('.widget-add')!;
     await act(async () => add.click());

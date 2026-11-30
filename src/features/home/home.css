@@ -106,6 +106,13 @@
 .widget-tools {
   display: flex;
   gap: 2px;
+  /*
+   * Boutons de 44 px dans un en-tête dont la zone fait 34 px (44 moins ses 10 px du haut) : la
+   * rangée garde cette hauteur et les boutons débordent autant en haut qu'en bas, centrés sur le
+   * titre. Entrer dans le mode Personnaliser ne raccourcit ainsi aucun widget.
+   */
+  align-items: center;
+  height: calc(44px - 10px);
 }
 .widget-tools .icon-btn {
   width: 44px;
@@ -166,18 +173,7 @@
     height: 44px;
   }
 }
-/*
- * En mode Personnaliser, la zone de contenu laisse en bas la place de la poignée : elle ne
- * recouvre aucune commande du widget (« Actualiser » de Jira, « Toutes les tâches »).
- */
-.home-grid.editing .widget-body {
-  padding-bottom: calc(var(--control-h-sm) + 8px);
-}
-@media (pointer: coarse) {
-  .home-grid.editing .widget-body {
-    padding-bottom: 52px;
-  }
-}
+
 /* Une seule colonne : rien à élargir, et la hauteur y est bornée. */
 @media (max-width: 640px) {
   .widget-resize {

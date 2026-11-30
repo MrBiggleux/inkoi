@@ -17,9 +17,16 @@ import { useUiStore } from './ui';
 /** Réglage `ui.home` (liste blanche de `src-tauri/src/settings_access.rs`), propre à l'appareil. */
 const KEY = 'ui.home';
 /**
- * Délai avant d'écrire une taille : dix flèches de suite font une écriture, pas dix. L'écriture
- * en attente part aussitôt à la sortie du mode Personnaliser, quand l'accueil se ferme
- * (`setEditing(false)` au démontage) et quand la page se ferme (`pagehide`).
+ * Écriture des tailles : la première part tout de suite, les suivantes de la même rafale sont
+ * regroupées en une seule, écrite `SIZE_SAVE_DELAY` après la précédente. Dix flèches de suite font
+ * deux écritures, pas dix ; une taille changée seule (un geste) est écrite aussitôt. Ce qui attend
+ * part sans délai à la sortie du mode Personnaliser, quand l'accueil se ferme (`setEditing(false)`
+ * au démontage), quand la fenêtre est cachée (`visibilitychange` : réduite, ou fermée vers l'icône
+ * de la barre des menus) et quand la page se ferme (`beforeunload`, `pagehide`).
+ *
+ * Limite : « Quitter » (`app.exit` côté Rust) ne laisse aucun évènement à la page ; seule la fin
+ * d'une rafale de moins de `SIZE_SAVE_DELAY` peut s'y perdre (comme la frappe d'une page, écrite
+ * 400 ms après).
  */
 export const SIZE_SAVE_DELAY = 500;
 
@@ -41,10 +48,12 @@ let loading: Promise<void> | null = null;
 
 /** Accueil personnel (#88) : widgets affichés, leur ordre, leur taille et l'accueil au démarrage. */
 export const useHome = create<HomeState>((set, get) => {
-  let pending: ReturnType<typeof setTimeout> | null = null;
+  /** Rafale en cours : ouverte par la dernière écriture d'une taille, pour `SIZE_SAVE_DELAY`. */
+  let burst: ReturnType<typeof setTimeout> | null = null;
+  /** Une taille a changé depuis la dernière écriture. */
+  let dirty = false;
   const save = () => {
-    if (pending) clearTimeout(pending);
-    pending = null;
+    dirty = false;
     const { startup, widgets, sizes } = get();
     void backend
       .setSetting(KEY, { startup, widgets, sizes })
@@ -74,22 +83,39 @@ export const useHome = create<HomeState>((set, get) => {
       const sizes = withSize(get().sizes, type, size);
       if (sizes === get().sizes) return;
       set({ sizes });
-      if (pending) clearTimeout(pending);
-      pending = setTimeout(save, SIZE_SAVE_DELAY);
+      if (burst) {
+        dirty = true;
+        return;
+      }
+      save();
+      const close = () => {
+        burst = null;
+        if (dirty) {
+          save();
+          burst = setTimeout(close, SIZE_SAVE_DELAY);
+        }
+      };
+      burst = setTimeout(close, SIZE_SAVE_DELAY);
     },
     setEditing(editing) {
       set({ editing });
       if (!editing) get().flush();
     },
     flush() {
-      if (pending) save();
+      if (dirty) save();
     },
   };
 });
 
-// Page fermée (ou application quittée) juste après un changement de taille : rien ne se perd.
-if (typeof window !== 'undefined')
-  window.addEventListener('pagehide', () => useHome.getState().flush());
+// Fenêtre cachée ou page fermée juste après un changement de taille : rien ne se perd.
+if (typeof window !== 'undefined') {
+  const flush = () => useHome.getState().flush();
+  window.addEventListener('pagehide', flush);
+  window.addEventListener('beforeunload', flush);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flush();
+  });
+}
 
 /** Ouvre la page du jour, ou la crée (journal, #110). */
 export const openDailyPage = (now = new Date()) => openToday(now);

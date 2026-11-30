@@ -39,7 +39,7 @@ import { useLocale, useT } from '@/i18n';
 import { useNow } from '@/lib/useNow';
 import { useHome, openDailyPage } from '@/store/home';
 import { useLibrary } from '@/store/library';
-import { gridMetrics, type GridMetrics } from './grid';
+import { gridMetrics, isNarrowScreen, type GridMetrics } from './grid';
 import {
   clampSize,
   greetingOf,
@@ -347,6 +347,9 @@ export default function Home() {
       const next = sizeFromKey(type, stored, event.key, columns);
       if (!next) return;
       event.preventDefault();
+      // Écran étroit : la taille ne s'y voit pas (une colonne, deux rangées au plus) ; rien ne
+      // change, et l'annonce dit pourquoi.
+      if (isNarrowScreen()) return setLive(t('home.size.narrow'));
       if (sameSize(next, stored)) return;
       useHome.getState().setSize(type, next);
       // Le widget peut changer de place sur la grille : la poignée (qui a le focus) reste en vue.
@@ -354,7 +357,7 @@ export default function Home() {
       requestAnimationFrame(() => handle.scrollIntoView?.({ block: 'nearest' }));
       announce(type, next, columns);
     },
-    [announce, columns],
+    [announce, columns, t],
   );
 
   /* Sélecteur : placé pour rester sur la surface de contenu (pas sur le panneau de droite). */
@@ -597,7 +600,14 @@ const WidgetFrame = memo(function WidgetFrame({
           </span>
         )}
       </header>
-      <div className="widget-body">{children}</div>
+      {/*
+        En mode Personnaliser, on range les widgets, on ne s'en sert pas : leur contenu est inerte
+        (ni clic ni focus). La poignée du coin ne recouvre ainsi aucune commande (« Actualiser » de
+        Jira, un livre des récents), et aucun contenu n'est raccourci pour lui faire place.
+      */}
+      <div className="widget-body" inert={editing}>
+        {children}
+      </div>
       {editing && (
         // Poignée du pointeur seulement, comme sur la page Tableau de bord : au clavier, la
         // taille se règle par Maj + flèches sur la poignée de déplacement.

@@ -24,6 +24,8 @@ export const home = {
     value: '{columns} sur {rows}',
     changed: '« {name} » : {size}.',
     cancelled: 'Taille de « {name} » inchangée.',
+    narrow:
+      'Sur un écran étroit, la taille des widgets ne change pas : elle vaut pour les écrans larges.',
   },
   /** Sélecteur de widgets : groupes et précision sous chaque nom. */
   groups: { journal: 'Journal', work: 'Travail', pages: 'Pages' },
