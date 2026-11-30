@@ -238,7 +238,10 @@ export const settings = {
       already: 'La base était déjà compacte : {size}.',
       unreadable: 'Tailles indisponibles : {message}',
       pending:
-        'Base compactée, mais une lecture en cours retient encore l’ancien fichier : la place sera rendue au disque en relançant le compactage dans un instant.',
+        'Base compactée, mais l’ancien fichier n’est pas encore rendu au disque (une lecture en cours le retient, ou le système l’a refusé pour l’instant) : relancez le compactage dans un instant.',
+      unchecked:
+        'Son contrôle n’a pas pu se faire ({reason}) : rien n’a été relevé, et le prochain compactage contrôlera la base d’abord.',
+      openData: 'Ouvrir Données',
       diskSpace:
         'Il faut {needed} de libre sur le disque pour compacter la base, et il en reste {available}. Rien n’a été modifié.',
     },

@@ -958,8 +958,11 @@ recopiées) : pièce jointe d'abord, `src` en secours, identifiant invalide jama
     et vide le journal ; contrôle rapide. Jusqu'à la recopie, rien n'est écrit dans la base : un refus, une erreur,
     un disque plein (`diskSpace`) ou un contrôle en échec la laissent telle quelle (`databaseDamaged` le dit).
   - Après la recopie, la base est remplacée : un point de contrôle en échec ne fait pas échouer le compactage
-    (`pending`), et un contrôle rapide en échec est une erreur à part, `compactedDamaged` (« la base a été
-    compactée, mais son contrôle a ensuite relevé une anomalie »), qui ne dit pas « rien n'a été modifié ».
+    (`pending`, dit sans en supposer la cause) ; une anomalie relevée par le contrôle rapide est une erreur à
+    part, `compactedDamaged` (« la base a été compactée, mais son contrôle a ensuite relevé une anomalie »), qui ne
+    dit pas « rien n'a été modifié » ; une erreur qui empêche ce contrôle (interruption, entrée-sortie) ne dit rien
+    de la base : le compte rendu la nomme (`unchecked`), et le compactage suivant contrôle la base d'abord. Un
+    disque plein est dit avec la place libre lue tant que la copie est encore là.
   - Place libre : celle que donne le système (`fs4`, `statvfs`). Sous APFS, elle ne compte pas la place
     « purgeable » que le Finder ajoute (mesuré sur le poste de l'auteur : 1 731,7 Go contre 1 763,0 Go) : un refus
     est possible quand le Finder montre juste assez de place.
@@ -987,7 +990,10 @@ recopiées) : pièce jointe d'abord, `src` en secours, identifiant invalide jama
   - **Interface** : l'état du compactage est dans un store (`features/settings/compaction.ts`, comme `useLighten`) ;
     fermer les Réglages ne le perd pas, et la carte rouverte le montre en cours, puis son compte rendu. Le compte
     rendu, erreurs comprises, est dans une zone vivante (`role="status"`) toujours rendue : un lecteur d'écran
-    l'annonce, alors que le focus reste sur le bouton. Les tailles sont relues après chaque passage, réussi ou non ;
+    l'annonce, alors que le focus reste sur le bouton. Une erreur est gardée telle quelle et décrite à
+    l'affichage, dans la langue du moment. `compactedDamaged`, le seul échec qui demande d'agir, atteint
+    l'utilisateur où qu'il soit : un message qui ne s'efface pas seul (avec « Ouvrir Données »), et dans la carte
+    il reste, même après un allègement. Les tailles sont relues après chaque passage, réussi ou non ;
     illisibles, la carte reste, avec son action. La lecture d'un export Notion ou Craft, avant son écriture, ne tient pas la base :
     le compactage peut se faire pendant ce temps, l'écriture de l'import attend sa fin.
 - Les migrations SQLite sont versionnées via `PRAGMA user_version` (`crates/inkoi-core/src/store.rs`, #79) :

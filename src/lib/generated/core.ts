@@ -322,10 +322,16 @@ attachmentFiles: number, };
 
 export type Compaction = { before: number, after: number, 
 /**
- * La base est compactée, mais une lecture en cours retient encore l'ancien fichier : la
- * place n'est pas encore rendue au disque (`after` compte l'ancien fichier et le journal).
+ * La base est compactée, mais l'ancien fichier n'est pas encore rendu au disque : une
+ * lecture en cours le retient, ou le point de contrôle a échoué (`after` compte l'ancien
+ * fichier et le journal).
  */
-pending: boolean, };
+pending: boolean, 
+/**
+ * La base est compactée, mais son contrôle rapide n'a pas pu se faire (erreur passagère, qui
+ * ne dit rien de la base) : ce qui l'en a empêché.
+ */
+unchecked: string | null, };
 
 export type WritingDay = { day: string, words: number, };
 

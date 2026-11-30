@@ -226,7 +226,10 @@ export const settings: Messages['settings'] = {
       already: 'The database was already compact: {size}.',
       unreadable: 'Sizes unavailable: {message}',
       pending:
-        'Database compacted, but a read in progress still holds the old file: the space will be given back to the disk when you compact again in a moment.',
+        'Database compacted, but the old file has not been given back to the disk yet (a read in progress holds it, or the system refused for now): compact again in a moment.',
+      unchecked:
+        'Its check could not run ({reason}): nothing was found, and the next compaction will check the database first.',
+      openData: 'Open Data',
       diskSpace:
         'Compacting the database needs {needed} of free disk space, and {available} is left. Nothing was changed.',
     },

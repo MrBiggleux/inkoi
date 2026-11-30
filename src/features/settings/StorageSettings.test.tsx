@@ -13,6 +13,8 @@ vi.mock('@/lib/backend', async (original) => {
 });
 
 import { useLighten } from '@/features/lighten/lighten';
+import { describeError } from '@/i18n';
+import { useLanguageStore } from '@/store/language';
 import { backend } from '@/lib/backend';
 import { BackendError } from '@/lib/backend/errors';
 import type { Compaction } from '@/lib/types';
@@ -52,6 +54,20 @@ const live = () =>
     .replace(/\u202f|\u00a0/g, ' ');
 const text = () => host.textContent!.replace(/\u202f|\u00a0/g, ' ');
 
+const lightReport = () => ({
+  pages: 1,
+  images: 1,
+  before: 1,
+  after: 0,
+  kept: [],
+  metadataKept: [],
+  readOnly: 0,
+  failed: [],
+  busy: [],
+  evicted: 0,
+  remaining: 0,
+});
+
 beforeEach(() => {
   usage.mockReset();
   compact.mockReset();
@@ -60,6 +76,7 @@ beforeEach(() => {
   useCompaction.setState({ running: false, outcome: null, done: 0 });
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   unmount();
   host.remove();
 });
@@ -88,7 +105,9 @@ describe('Place sur le disque', () => {
     await act(async () => button().click());
     expect(compact).toHaveBeenCalledTimes(1);
 
-    await act(async () => finish({ before: 188_700_000, after: 61_200_000, pending: false }));
+    await act(async () =>
+      finish({ before: 188_700_000, after: 61_200_000, pending: false, unchecked: null }),
+    );
     expect(status()).toBe('');
     expect(button().getAttribute('aria-disabled')).toBe('false');
     expect(document.activeElement).toBe(button());
@@ -100,14 +119,24 @@ describe('Place sur le disque', () => {
 
   it('dit quand la base était déjà compacte, ou quand une lecture retient la place', async () => {
     usage.mockResolvedValue(sizes(20_000_000));
-    compact.mockResolvedValueOnce({ before: 20_010_000, after: 20_000_000, pending: false });
+    compact.mockResolvedValueOnce({
+      before: 20_010_000,
+      after: 20_000_000,
+      pending: false,
+      unchecked: null,
+    });
     await show();
     await act(async () => button().click());
     expect(text()).toContain('La base était déjà compacte : 20 Mo.');
 
-    compact.mockResolvedValueOnce({ before: 20_000_000, after: 31_000_000, pending: true });
+    compact.mockResolvedValueOnce({
+      before: 20_000_000,
+      after: 31_000_000,
+      pending: true,
+      unchecked: null,
+    });
     await act(async () => button().click());
-    expect(text()).toContain('une lecture en cours retient encore l’ancien fichier');
+    expect(text()).toContain('l’ancien fichier n’est pas encore rendu au disque');
   });
 
   it('dit la place qui manque sur le disque, dans la carte', async () => {
@@ -133,7 +162,12 @@ describe('Place sur le disque', () => {
 
   it('le compte rendu est annoncé : il est dans une zone vivante', async () => {
     usage.mockResolvedValue(sizes(188_700_000));
-    compact.mockResolvedValue({ before: 188_700_000, after: 61_200_000, pending: false });
+    compact.mockResolvedValue({
+      before: 188_700_000,
+      after: 61_200_000,
+      pending: false,
+      unchecked: null,
+    });
     await show();
     await act(async () => button().click());
     expect(live()).toContain('Base compactée : 188,7 Mo → 61,2 Mo.');
@@ -152,7 +186,9 @@ describe('Place sur le disque', () => {
     expect(status()).toContain('Compactage en cours');
     await act(async () => button().click());
     expect(compact).toHaveBeenCalledTimes(1);
-    await act(async () => finish({ before: 188_700_000, after: 61_200_000, pending: false }));
+    await act(async () =>
+      finish({ before: 188_700_000, after: 61_200_000, pending: false, unchecked: null }),
+    );
     expect(live()).toContain('Base compactée : 188,7 Mo → 61,2 Mo.');
   });
 
@@ -170,7 +206,12 @@ describe('Place sur le disque', () => {
 
   it('des tailles illisibles laissent la carte et son action', async () => {
     usage.mockRejectedValue(new BackendError('io', undefined, 'refusé'));
-    compact.mockResolvedValue({ before: 188_700_000, after: 61_200_000, pending: false });
+    compact.mockResolvedValue({
+      before: 188_700_000,
+      after: 61_200_000,
+      pending: false,
+      unchecked: null,
+    });
     await show();
     expect(text()).toContain('Tailles indisponibles');
     expect(button()).not.toBeNull();
@@ -178,9 +219,98 @@ describe('Place sur le disque', () => {
     expect(live()).toContain('Base compactée');
   });
 
+  it('la zone vivante du compte rendu est là avant tout passage, vide', async () => {
+    usage.mockResolvedValue(sizes(188_700_000));
+    await show();
+    const zone = host.querySelector('.data-storage-report');
+    expect(zone?.getAttribute('role')).toBe('status');
+    expect(zone?.textContent).toBe('');
+  });
+
+  it('une anomalie après la recopie, Réglages fermés : un message qui reste, et la carte rouverte le dit', async () => {
+    usage.mockResolvedValue(sizes(188_700_000));
+    let fail!: (error: unknown) => void;
+    compact.mockReturnValue(new Promise((_, reject) => (fail = reject)));
+    const push = vi.spyOn(useToasts.getState(), 'push');
+    await show();
+    await act(async () => button().click());
+    unmount();
+    host.remove();
+    await act(async () => fail(new BackendError('compactedDamaged', undefined, 'page 12')));
+    expect(push).toHaveBeenCalledTimes(1);
+    const [shown, duration] = push.mock.calls[0];
+    expect(shown.kind).toBe('error');
+    expect(shown.message).toContain(
+      'La base a été compactée, mais son contrôle a ensuite relevé une anomalie',
+    );
+    expect(duration).toBe(0);
+    expect(shown.action?.label).toBeTruthy();
+    await show();
+    expect(live()).toContain('La base a été compactée, mais son contrôle');
+  });
+
+  it('une anomalie après la recopie ne s’efface pas quand un allègement passe', async () => {
+    usage.mockResolvedValue(sizes(188_700_000));
+    compact.mockRejectedValue(new BackendError('compactedDamaged', undefined, 'page 12'));
+    await show();
+    await act(async () => button().click());
+    await act(async () =>
+      useLighten.setState({ run: { done: 0, total: 1, title: 'x' }, report: null }),
+    );
+    expect(live()).toContain('La base a été compactée, mais son contrôle');
+    await act(async () => useLighten.setState({ run: null, report: lightReport() }));
+    expect(live()).toContain('La base a été compactée, mais son contrôle');
+  });
+
+  it('un échec se dit dans la langue affichée, même changée après coup', async () => {
+    usage.mockResolvedValue(sizes(188_700_000));
+    compact.mockRejectedValue(new BackendError('databaseBusy'));
+    await show();
+    await act(async () => button().click());
+    expect(live()).toContain('La base est occupée');
+    try {
+      await act(async () => useLanguageStore.setState({ language: 'en' }));
+      expect(live()).toContain('The database is busy');
+    } finally {
+      useLanguageStore.setState({ language: 'fr' });
+    }
+  });
+
+  it('le détail technique ne suit pas un point final', () => {
+    try {
+      for (const language of ['fr', 'en', 'sr'] as const) {
+        useLanguageStore.setState({ language });
+        for (const code of ['databaseBusy', 'databaseDamaged', 'compactedDamaged'] as const)
+          expect(describeError(new BackendError(code, undefined, 'page 12'))).not.toMatch(/\.\s*:/);
+      }
+    } finally {
+      useLanguageStore.setState({ language: 'fr' });
+    }
+  });
+
+  it('un contrôle empêché après le compactage est nommé, sans parler d’anomalie', async () => {
+    usage.mockResolvedValue(sizes(61_200_000));
+    compact.mockResolvedValue({
+      before: 188_700_000,
+      after: 61_200_000,
+      pending: false,
+      unchecked: 'interrupted',
+    });
+    await show();
+    await act(async () => button().click());
+    expect(live()).toContain('Base compactée : 188,7 Mo → 61,2 Mo.');
+    expect(live()).toContain('Son contrôle n’a pas pu se faire (interrupted)');
+    expect(live()).not.toContain('anomalie');
+  });
+
   it('attend la fin d’un allègement des pages, puis relit les tailles', async () => {
     usage.mockResolvedValue(sizes(188_700_000));
-    compact.mockResolvedValue({ before: 188_700_000, after: 61_200_000, pending: false });
+    compact.mockResolvedValue({
+      before: 188_700_000,
+      after: 61_200_000,
+      pending: false,
+      unchecked: null,
+    });
     await show();
     await act(async () => button().click());
     expect(text()).toContain('Base compactée');

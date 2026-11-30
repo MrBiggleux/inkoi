@@ -5,7 +5,12 @@ import { describeError, useT } from '@/i18n';
 import { formatDiskSize } from '@/lib/attachments';
 import { backend } from '@/lib/backend';
 import type { StorageUsage } from '@/lib/types';
-import { compactDatabase, useCompaction, type CompactionOutcome } from './compaction';
+import {
+  compactDatabase,
+  isDamagedAfter,
+  useCompaction,
+  type CompactionOutcome,
+} from './compaction';
 
 /** Tailles lues dans le cœur, ou ce qui a empêché de les lire. */
 type Sizes = { usage: StorageUsage } | { error: string };
@@ -47,7 +52,10 @@ export function StorageSettings() {
   // Astuce React : la zone vivante (`role="status"`) est toujours rendue, vide ou non. Un
   // lecteur d'écran n'annonce que ce qui change dans une zone qu'il connaît déjà : une zone
   // apparue avec son texte passerait souvent sous silence.
-  const report = outcome && !waiting && outcome.since === lightened ? outcome : null;
+  const report =
+    outcome && (isDamagedAfter(outcome) || (!waiting && outcome.since === lightened))
+      ? outcome
+      : null;
   return (
     <div className="card data-storage">
       <div className="data-legacy-head">
@@ -109,7 +117,7 @@ function SizeList({ usage }: { usage: StorageUsage }) {
 function Report({ outcome }: { outcome: CompactionOutcome }) {
   const t = useT();
   if (outcome.kind === 'failed')
-    return <p className="hint data-versions-reached">{outcome.message}</p>;
+    return <p className="hint data-versions-reached">{describeError(outcome.error)}</p>;
   if (outcome.kind === 'room')
     return (
       <p className="hint data-versions-reached">
@@ -119,19 +127,37 @@ function Report({ outcome }: { outcome: CompactionOutcome }) {
         })}
       </p>
     );
-  const { before, after, pending } = outcome.compaction;
-  if (pending) return <p className="hint">{t('settings.data.storage.pending')}</p>;
+  const { before, after, pending, unchecked } = outcome.compaction;
+  // Le contrôle rapide n'a pas pu se faire : rien n'a été relevé, il est seulement dit qu'il manque.
+  const note = unchecked && (
+    <p className="hint">{t('settings.data.storage.unchecked', { reason: unchecked })}</p>
+  );
+  if (pending)
+    return (
+      <>
+        <p className="hint">{t('settings.data.storage.pending')}</p>
+        {note}
+      </>
+    );
   // Moins de 0,05 Mo rendu : les deux tailles s'afficheraient pareil, la base était déjà compacte.
   if (before - after < 50_000)
     return (
-      <p className="hint">{t('settings.data.storage.already', { size: formatDiskSize(after) })}</p>
+      <>
+        <p className="hint">
+          {t('settings.data.storage.already', { size: formatDiskSize(after) })}
+        </p>
+        {note}
+      </>
     );
   return (
-    <p className="hint">
-      {t('settings.data.storage.done', {
-        before: formatDiskSize(before),
-        after: formatDiskSize(after),
-      })}
-    </p>
+    <>
+      <p className="hint">
+        {t('settings.data.storage.done', {
+          before: formatDiskSize(before),
+          after: formatDiskSize(after),
+        })}
+      </p>
+      {note}
+    </>
   );
 }

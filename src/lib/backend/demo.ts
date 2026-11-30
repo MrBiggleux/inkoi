@@ -2099,7 +2099,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       const before = databaseBytes();
       await wait(900);
       databaseFile = liveBytes();
-      return { before, after: databaseFile, pending: false };
+      return { before, after: databaseFile, pending: false, unchecked: null };
     },
 
     async versionsUsage() {

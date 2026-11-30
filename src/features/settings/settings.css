@@ -296,9 +296,12 @@
 .data-versions,
 .data-lighten,
 .data-storage {
+  /* Écart entre les éléments d'une carte, déclaré une fois (repris par le compte rendu du
+     compactage). */
+  --card-gap: 8px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--card-gap);
   margin: 16px 0;
   padding: 14px 16px;
 }
@@ -371,7 +374,7 @@
    (sinon le lecteur d'écran ne l'annoncerait pas) ; vide, elle ne prend aucune place, c'est son
    texte qui porte l'écart. */
 .data-storage .data-storage-report > .hint {
-  margin-top: 8px;
+  margin-top: var(--card-gap);
 }
 .data-storage-sizes .data-storage-part {
   padding-left: 12px;

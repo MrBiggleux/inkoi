@@ -242,7 +242,10 @@ export const settings: Messages['settings'] = {
       already: 'Baza je već bila sažeta: {size}.',
       unreadable: 'Veličine nisu dostupne: {message}',
       pending:
-        'Baza je sažeta, ali čitanje koje je u toku još drži staru datoteku: prostor će biti vraćen disku kada za trenutak ponovo pokrenete sažimanje.',
+        'Baza je sažeta, ali stara datoteka još nije vraćena disku (drži je čitanje koje je u toku, ili ju je sistem za sada odbio): za trenutak ponovo pokrenite sažimanje.',
+      unchecked:
+        'Njena provera nije mogla da se obavi ({reason}): ništa nije pronađeno, a sledeće sažimanje će prvo proveriti bazu.',
+      openData: 'Otvori Podatke',
       diskSpace:
         'Za sažimanje baze potrebno je {needed} slobodnog prostora na disku, a ostalo je {available}. Ništa nije izmenjeno.',
     },
