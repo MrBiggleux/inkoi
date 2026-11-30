@@ -6,23 +6,35 @@
 //!
 //! **Déroulé** (`SqliteStore::compact`), écrivain tenu de bout en bout :
 //! 1. contrôle d'intégrité de la base : abîmée, elle n'est pas touchée ;
-//! 2. place libre vérifiée, journal d'écriture vidé ;
+//! 2. place libre vérifiée, journal d'écriture vidé ; une connexion témoin note la version de la
+//!    base (`PRAGMA data_version`) ;
 //! 3. `VACUUM INTO` : la base reconstruite s'écrit dans une copie voisine (`notylus.db-compact`) ;
 //! 4. contrôle d'intégrité de cette copie : la base n'a pas encore changé, un échec la laisse
 //!    telle quelle ;
-//! 5. la copie remplace le contenu de la base par l'API de sauvegarde de SQLite, en une seule
-//!    transaction d'écriture, à travers l'écrivain : aucune connexion n'est fermée, aucun fichier
-//!    n'est échangé ;
-//! 6. point de contrôle complet (`TRUNCATE`) : le journal est recopié dans le fichier, qui est
-//!    ramené à sa nouvelle taille, puis vidé ; contrôle rapide de la base ; copie retirée.
+//! 5. la base est verrouillée en écriture (premier pas de l'API de sauvegarde de SQLite, qui ne
+//!    copie encore rien) ; si la connexion témoin dit qu'une autre connexion a écrit depuis le 2,
+//!    la copie est périmée et la recopie est abandonnée (`Busy`), l'écriture reste. Verrouillée,
+//!    la base ne reçoit plus aucune autre écriture : il n'y a pas de moment entre le contrôle et
+//!    la recopie où une écriture passerait sans être vue ;
+//! 6. la copie remplace le contenu de la base, en une seule transaction d'écriture, à travers
+//!    l'écrivain : aucune connexion n'est fermée, aucun fichier n'est échangé ;
+//! 7. copie retirée ; point de contrôle complet (`TRUNCATE`) : le journal est recopié dans le
+//!    fichier, qui est ramené à sa nouvelle taille, puis vidé (en échec ou retenu par une
+//!    lecture : `pending`, la base est compactée quand même) ; contrôle rapide de la base. À ce
+//!    stade la base est déjà remplacée : un contrôle en échec est `DamagedAfterCompaction`, qui
+//!    ne dit pas « rien n'a été modifié ».
+//!
+//! Aujourd'hui aucun autre processus n'écrit dans la base (`inkoi --mcp` l'ouvre en lecture
+//! seule, une seule instance de l'application) : le 5 protège d'un changement futur, il ne
+//! corrige pas un défaut constaté.
 //!
 //! Un `VACUUM` en place serait atomique lui aussi, mais son résultat ne se contrôle qu'une fois
 //! validé : un contrôle en échec ne pourrait plus rendre la base d'avant. Échanger les fichiers
 //! demanderait de fermer toutes les connexions, celles d'un autre processus comprises
 //! (`inkoi --mcp` lit la même base) : c'est le chemin connu vers une base abîmée.
 //!
-//! **Arrêt brutal** : jusqu'au 5, la base n'a pas changé ; le 5 est une transaction (ses pages
-//! dans le journal ne comptent qu'une fois validées) ; le 6 se rejoue à l'ouverture. Une copie
+//! **Arrêt brutal** : jusqu'au 6, la base n'a pas changé ; le 6 est une transaction (ses pages
+//! dans le journal ne comptent qu'une fois validées) ; le 7 se rejoue à l'ouverture. Une copie
 //! laissée par un arrêt est retirée à l'ouverture suivante (essai `tests/compact_kill.rs`).
 //!
 //! **Pas de sauvegarde avant.** Les sauvegardes de `store.rs` protègent d'une migration, qui
@@ -30,6 +42,11 @@
 //! SQLite recopie les enregistrements tels quels, et la base n'est remplacée que par une copie
 //! contrôlée, en une transaction. Une sauvegarde de plus ajouterait une troisième fois la taille
 //! de la base au moment précis où l'on manque de place, sans rien garantir de plus.
+//!
+//! **Disque plein** pendant la reconstruction ou la recopie : `DiskSpace`, comme le refus du 2, la
+//! base reste comme elle était. La place libre lue est celle que donne le système (`statvfs`
+//! sous macOS et Linux) : sous APFS, elle ne compte pas la place « purgeable » que le Finder
+//! ajoute à la place disponible.
 //!
 //! **Lecteurs et journal.** Les lecteurs du pool continuent de lire pendant le compactage (WAL :
 //! chacun garde l'état qu'il a commencé à lire) ; les écritures attendent l'écrivain. Le fichier
@@ -101,6 +118,12 @@ pub struct CompactOptions<'a> {
     pub before_copy: Option<&'a dyn Fn(&Connection)>,
     /// Appelée avec la copie reconstruite, avant qu'elle ne soit contrôlée (essais).
     pub after_copy: Option<&'a dyn Fn(&Path)>,
+    /// Appelée juste avant que la base ne soit verrouillée pour la recopie (essais).
+    pub before_lock: Option<&'a dyn Fn(&Path)>,
+    /// Appelée une fois la base verrouillée, avant la recopie (essais).
+    pub locked: Option<&'a dyn Fn(&Path)>,
+    /// Appelée sur l'écrivain une fois la recopie validée, avant le point de contrôle (essais).
+    pub after_replace: Option<&'a dyn Fn(&Connection)>,
 }
 
 impl Default for CompactOptions<'_> {
@@ -111,6 +134,9 @@ impl Default for CompactOptions<'_> {
             free_space: &|dir| fs4::available_space(dir),
             before_copy: None,
             after_copy: None,
+            before_lock: None,
+            locked: None,
+            after_replace: None,
         }
     }
 }
@@ -185,17 +211,30 @@ impl SqliteStore {
         };
         let copy = compact_copy(path);
         let (pages, free, page_size) = page_counts(&self.conn)?;
-        check_room(path, (pages - free.min(pages)) * page_size, options.free_space)?;
+        let needed = room_needed((pages - free.min(pages)) * page_size);
+        check_room(path, needed, options.free_space)?;
         // Le journal vidé d'abord : la recopie le remplit depuis son début, sans s'ajouter à ce
         // qu'il portait. Retenu par une lecture en cours, il le sera après.
         let _ = checkpoint(&self.conn, Duration::ZERO);
-        let replaced = self.replace_with_copy(&copy, options);
+        let replaced = self.replace_with_copy(path, &copy, options);
         let _ = std::fs::remove_file(&copy);
-        replaced?;
+        replaced.map_err(|error| match error {
+            CoreError::Database(error) => storage_error(error, needed, path, options.free_space),
+            other => other,
+        })?;
+        // Ici la base est remplacée : plus rien ne peut la rendre telle qu'avant, et une erreur
+        // ne peut plus dire « rien n'a été modifié ».
+        if let Some(hook) = options.after_replace {
+            hook(&self.conn);
+        }
         // La base compactée est dans le journal : ce point de contrôle la recopie dans le
-        // fichier, le ramène à sa nouvelle taille et vide le journal.
-        let pending = !checkpoint(&self.conn, options.checkpoint_patience)?;
-        quick_check(&self.conn)?;
+        // fichier, le ramène à sa nouvelle taille et vide le journal. S'il échoue, la base est
+        // compactée quand même, et la place sera rendue par un point de contrôle suivant.
+        let pending = !checkpoint(&self.conn, options.checkpoint_patience).unwrap_or(false);
+        quick_check(&self.conn).map_err(|error| match error {
+            CoreError::Damaged(found) => CoreError::DamagedAfterCompaction(found),
+            other => CoreError::DamagedAfterCompaction(other.to_string()),
+        })?;
         Ok(Compaction {
             before,
             after: size(self)?,
@@ -205,14 +244,20 @@ impl SqliteStore {
 
     /// Reconstruit la base dans `copy`, la contrôle, puis en recopie le contenu dans la base, en
     /// une transaction. Rien n'est écrit dans la base avant que la copie n'ait passé son contrôle.
-    fn replace_with_copy(&mut self, copy: &Path, options: &CompactOptions) -> Result<()> {
+    ///
+    /// Une autre connexion qui écrirait pendant la reconstruction rendrait la copie périmée :
+    /// l'écrivain est tenu, mais un autre processus pourrait écrire. La base est donc d'abord
+    /// verrouillée en écriture (premier pas de la recopie, qui ne copie encore rien), et c'est
+    /// alors seulement qu'une connexion témoin, ouverte avant la reconstruction, dit si quelqu'un
+    /// a écrit depuis (`data_version`). Une fois la base verrouillée, plus personne ne peut y
+    /// écrire : toute écriture validée avant est vue, et la recopie est abandonnée.
+    fn replace_with_copy(&mut self, path: &Path, copy: &Path, options: &CompactOptions) -> Result<()> {
         let _ = std::fs::remove_file(copy);
         let target = copy
             .to_str()
             .ok_or_else(|| CoreError::Damaged("chemin de la base non UTF-8".into()))?;
-        // Une autre connexion qui écrirait pendant la reconstruction rendrait la copie périmée :
-        // l'écrivain est tenu, mais un autre processus pourrait écrire (`data_version` le dit).
-        let version = data_version(&self.conn)?;
+        let watch = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let version = data_version(&watch)?;
         if let Some(hook) = options.before_copy {
             hook(&self.conn);
         }
@@ -222,16 +267,46 @@ impl SqliteStore {
         }
         let source = Connection::open_with_flags(copy, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         check_integrity(&source)?;
-        if data_version(&self.conn)? != version {
+        if let Some(hook) = options.before_lock {
+            hook(copy);
+        }
+        // Abandonnée sans avoir fini (`Backup` lâché), la recopie annule sa transaction : la base
+        // reste comme elle était.
+        let backup = Backup::new(&source, &mut self.conn)?;
+        match backup.step(0)? {
+            StepResult::More => {}
+            // Un autre processus tient la base : refus.
+            _ => return Err(CoreError::Busy),
+        }
+        if let Some(hook) = options.locked {
+            hook(copy);
+        }
+        if data_version(&watch)? != version {
             return Err(CoreError::Busy);
         }
-        // Toutes les pages en un pas : une seule transaction d'écriture sur la base, que les
-        // lecteurs ne voient qu'une fois validée. Une base tenue par un autre processus : refus.
-        let backup = Backup::new(&source, &mut self.conn)?;
+        // Toutes les pages en un pas : une seule transaction d'écriture, que les lecteurs ne
+        // voient qu'une fois validée.
         match backup.step(-1)? {
             StepResult::Done => Ok(()),
             _ => Err(CoreError::Busy),
         }
+    }
+}
+
+/// Une erreur de SQLite pendant la reconstruction ou la recopie : un disque plein est la place
+/// qui manque (`DiskSpace`, avec la place libre lue à ce moment), une base abîmée `Damaged`.
+fn storage_error(
+    error: rusqlite::Error,
+    needed: u64,
+    database: &Path,
+    free_space: &dyn Fn(&Path) -> std::io::Result<u64>,
+) -> CoreError {
+    match &error {
+        rusqlite::Error::SqliteFailure(failure, _) if failure.code == rusqlite::ErrorCode::DiskFull => {
+            let available = free_space(folder_of(database)).unwrap_or(0);
+            CoreError::DiskSpace { needed, available }
+        }
+        _ => damaged(error),
     }
 }
 
@@ -309,19 +384,31 @@ fn damaged(error: rusqlite::Error) -> CoreError {
     }
 }
 
-/// Vérifie la place libre avant de reconstruire une base dont `live` octets sont occupés.
+/// Vérifie qu'il reste `needed` octets libres (`room_needed`) dans le dossier de la base.
 ///
 /// Avant de rendre quoi que ce soit, le compactage écrit la base reconstruite deux fois, dans le
 /// dossier de la base : la copie, puis sa recopie dans le journal d'écriture. Une place libre que
 /// le système ne sait pas dire ne bloque pas : SQLite échoue alors proprement si elle manque, et
 /// la base reste comme elle était.
-fn check_room(database: &Path, live: u64, free_space: &dyn Fn(&Path) -> std::io::Result<u64>) -> Result<()> {
-    let needed = 2 * (live + live / 10) + SPACE_MARGIN;
-    let dir = database.parent().filter(|dir| !dir.as_os_str().is_empty());
-    match free_space(dir.unwrap_or(Path::new("."))) {
+fn check_room(database: &Path, needed: u64, free_space: &dyn Fn(&Path) -> std::io::Result<u64>) -> Result<()> {
+    match free_space(folder_of(database)) {
         Ok(available) if available < needed => Err(CoreError::DiskSpace { needed, available }),
         _ => Ok(()),
     }
+}
+
+/// Place à prévoir pour une base dont `live` octets sont occupés : la copie, puis sa recopie
+/// dans le journal, chacune avec 10 % de marge, plus 1 Mio.
+fn room_needed(live: u64) -> u64 {
+    2 * (live + live / 10) + SPACE_MARGIN
+}
+
+/// Dossier de la base (`.` pour un chemin sans dossier).
+fn folder_of(database: &Path) -> &Path {
+    database
+        .parent()
+        .filter(|dir| !dir.as_os_str().is_empty())
+        .unwrap_or(Path::new("."))
 }
 
 /// Fichier de la base et son journal d'écriture (`-wal`), en octets.
@@ -549,6 +636,7 @@ mod tests {
         assert_eq!(after.database, main_file(dir.path()));
         assert!(after.database * 2 < file, "{file} → {done:?}");
         assert_eq!(file_size(&wal), 0);
+        assert!(!compact_copy(&dir.path().join("notylus.db")).exists(), "copie retirée");
         assert_eq!(
             (after.attachments, after.attachment_files, after.versions),
             (before.attachments, 6, before.versions)
@@ -603,6 +691,10 @@ mod tests {
         db.write(|s| s.delete_page(&ids[0])).unwrap();
         let files = || ["notylus.db", "notylus.db-wal"].map(|name| std::fs::read(dir.path().join(name)).unwrap());
         let untouched = files();
+        let live = db
+            .write(|s| page_counts(&s.conn))
+            .map(|(pages, free, size)| (pages - free) * size)
+            .unwrap();
         let asked = std::cell::RefCell::new(Vec::new());
         let free_space = |dir: &Path| {
             asked.borrow_mut().push(dir.to_owned());
@@ -617,7 +709,9 @@ mod tests {
             panic!("le compactage devait être refusé");
         };
         assert_eq!(available, 3 * 1024 * 1024);
-        assert!(needed > 4_000_000 && needed < 8_000_000, "{needed}");
+        // La copie, puis sa recopie dans le journal : deux fois les données, 10 % de marge chaque
+        // fois, plus 1 Mio.
+        assert_eq!(needed, 2 * (live + live / 10) + 1024 * 1024);
         assert_eq!(asked.borrow()[0], dir.path());
         assert!(files() == untouched, "aucun des deux fichiers n'a changé");
         // Avec la place qu'il faut, il passe.
@@ -788,6 +882,119 @@ mod tests {
         // Relancé, il compacte, et l'écriture est toujours là.
         db.compact().unwrap();
         assert_eq!(db.read(|s| s.get_setting("autre")).unwrap(), Some(json!("écrit")));
+    }
+
+    /// Une écriture validée par une autre connexion juste avant le verrouillage de la base : la
+    /// copie, périmée, ne la recouvre pas (relecture de la PR 509).
+    #[test]
+    fn a_write_just_before_the_lock_is_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("notylus.db");
+        let (db, ids) = heavy_base(dir.path());
+        db.write(|s| s.delete_page(&ids[0])).unwrap();
+        let other = |_: &Path| {
+            let conn = Connection::open(&path).unwrap();
+            conn.execute("INSERT INTO settings (key, value) VALUES ('course', '\"gardée\"')", [])
+                .unwrap();
+        };
+        let options = CompactOptions {
+            before_lock: Some(&other),
+            ..CompactOptions::default()
+        };
+        assert!(matches!(db.compact_with(&options), Err(CoreError::Busy)));
+        assert_eq!(db.read(|s| s.get_setting("course")).unwrap(), Some(json!("gardée")));
+        assert!(!compact_copy(&path).exists());
+        db.write(|s| check_integrity(&s.conn)).unwrap();
+    }
+
+    /// Une fois la base verrouillée pour la recopie, aucune autre connexion ne peut y écrire : il
+    /// n'y a pas de moment où une écriture passerait sans être vue.
+    #[test]
+    fn no_other_connection_can_write_once_the_base_is_locked() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("notylus.db");
+        let (db, ids) = heavy_base(dir.path());
+        db.write(|s| s.delete_page(&ids[0])).unwrap();
+        let refused = std::cell::Cell::new(None);
+        let other = |_: &Path| {
+            let conn = Connection::open(&path).unwrap();
+            conn.busy_timeout(Duration::ZERO).unwrap();
+            let tried = conn.execute("INSERT INTO settings (key, value) VALUES ('tard', '1')", []);
+            refused.set(Some(matches!(
+                tried,
+                Err(rusqlite::Error::SqliteFailure(ref e, _)) if e.code == rusqlite::ErrorCode::DatabaseBusy
+            )));
+        };
+        let options = CompactOptions {
+            locked: Some(&other),
+            ..CompactOptions::default()
+        };
+        let done = db.compact_with(&options).unwrap();
+        assert!(done.after < done.before);
+        assert_eq!(
+            refused.get(),
+            Some(true),
+            "l'écriture de l'autre connexion devait être refusée"
+        );
+        assert_eq!(db.read(|s| s.get_setting("tard")).unwrap(), None);
+    }
+
+    /// Le contrôle rapide de la base compactée échoue : la base est déjà remplacée, l'erreur le
+    /// dit (elle ne dit pas « rien n'a été modifié »), avec les tailles d'avant et d'après.
+    #[test]
+    fn a_failed_check_after_the_replacement_says_the_base_was_compacted() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("notylus.db");
+        let (db, ids) = heavy_base(dir.path());
+        db.write(|s| s.delete_page(&ids[0])).unwrap();
+        settle(&db);
+        let size = main_file(dir.path());
+        let damage = |conn: &Connection| {
+            // Base recopiée dans le fichier, journal vide : une page du fichier est écrasée, puis
+            // l'écrivain oublie les pages qu'il gardait en mémoire et doit relire le fichier.
+            assert!(checkpoint(conn, BUSY_TIMEOUT).unwrap());
+            let mut bytes = std::fs::read(&path).unwrap();
+            let middle = bytes.len() / 2 / 4096 * 4096;
+            bytes[middle..middle + 4096].fill(0x5A);
+            std::fs::write(&path, bytes).unwrap();
+            conn.execute_batch("PRAGMA shrink_memory").unwrap();
+        };
+        let options = CompactOptions {
+            after_replace: Some(&damage),
+            ..CompactOptions::default()
+        };
+        let Err(CoreError::DamagedAfterCompaction(found)) = db.compact_with(&options) else {
+            panic!("le contrôle de la base compactée devait échouer");
+        };
+        assert!(found.contains("invalid page number"), "{found}");
+        assert!(main_file(dir.path()) < size, "la base a bien été remplacée");
+        assert!(!compact_copy(&path).exists());
+    }
+
+    /// Disque plein pendant la reconstruction ou la recopie : c'est la place qui manque, dite
+    /// comme telle, pas une erreur de base de données.
+    #[test]
+    fn a_full_disk_while_writing_is_reported_as_missing_room() {
+        let full = rusqlite::Error::SqliteFailure(
+            rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_FULL),
+            Some("database or disk is full".into()),
+        );
+        let error = storage_error(full, 10_000_000, Path::new("."), &|_| Ok(1234));
+        assert!(
+            matches!(
+                error,
+                CoreError::DiskSpace {
+                    needed: 10_000_000,
+                    available: 1234
+                }
+            ),
+            "{error}"
+        );
+        let other = rusqlite::Error::SqliteFailure(rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_IOERR), None);
+        assert!(matches!(
+            storage_error(other, 1, Path::new("."), &|_| Ok(0)),
+            CoreError::Database(_)
+        ));
     }
 
     #[test]

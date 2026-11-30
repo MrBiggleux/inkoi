@@ -367,6 +367,12 @@
   margin: 0;
   font-variant-numeric: tabular-nums;
 }
+/* Action et compte rendu du compactage : la zone vivante du compte rendu est toujours rendue
+   (sinon le lecteur d'écran ne l'annoncerait pas) ; vide, elle ne prend aucune place, c'est son
+   texte qui porte l'écart. */
+.data-storage .data-storage-report > .hint {
+  margin-top: 8px;
+}
 .data-storage-sizes .data-storage-part {
   padding-left: 12px;
 }

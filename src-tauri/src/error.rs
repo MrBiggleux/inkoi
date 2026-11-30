@@ -66,8 +66,11 @@ pub enum ErrorCode {
     /// Place libre insuffisante pour compacter ; `subject` : octets nécessaires, `detail` :
     /// octets libres.
     DiskSpace,
-    /// Contrôle d'intégrité de la base en échec ; `detail` : ce que SQLite a relevé.
+    /// Contrôle d'intégrité de la base en échec, rien n'a été modifié ; `detail` : ce que SQLite
+    /// a relevé.
     DatabaseDamaged,
+    /// La base a été compactée, mais son contrôle a ensuite relevé une anomalie ; `detail`.
+    CompactedDamaged,
     /* Espaces (E1.3, ADR 0017) */
     /// `subject` : l'identifiant de l'espace.
     SpaceNotFound,
@@ -363,6 +366,7 @@ impl From<CoreError> for Error {
             CoreError::Busy => err!(DatabaseBusy),
             CoreError::DiskSpace { needed, available } => err!(DiskSpace, needed.to_string()).detail(available),
             CoreError::Damaged(found) => err!(DatabaseDamaged).detail(found),
+            CoreError::DamagedAfterCompaction(found) => err!(CompactedDamaged).detail(found),
         }
     }
 }

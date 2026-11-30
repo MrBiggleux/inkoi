@@ -951,10 +951,18 @@ recopiées) : pièce jointe d'abord, `src` en secours, identifiant invalide jama
   - `Database::compact`, sur demande seulement, l'écrivain tenu de bout en bout : contrôle d'intégrité (une base
     abîmée n'est pas touchée, `databaseDamaged`) ; place libre vérifiée, deux fois les données de la base
     (`diskSpace`) ; journal vidé ; `VACUUM INTO` dans une copie voisine (`notylus.db-compact`) ; contrôle
-    d'intégrité de la copie ; recopie de la copie dans la base par l'API de sauvegarde de SQLite, en **une
-    transaction**, à travers l'écrivain ; point de contrôle `TRUNCATE`, qui recopie le journal dans le fichier, le
-    ramène à sa nouvelle taille et vide le journal ; contrôle rapide. Jusqu'à la recopie, rien n'est écrit dans la
-    base : un refus, une erreur ou un contrôle en échec la laissent telle quelle.
+    d'intégrité de la copie ; base verrouillée en écriture (premier pas de l'API de sauvegarde de SQLite, qui ne
+    copie rien), puis seulement contrôle de `PRAGMA data_version` par une connexion témoin ouverte avant la
+    reconstruction ; recopie de la copie dans la base, en **une transaction**, à travers l'écrivain ; copie
+    retirée ; point de contrôle `TRUNCATE`, qui recopie le journal dans le fichier, le ramène à sa nouvelle taille
+    et vide le journal ; contrôle rapide. Jusqu'à la recopie, rien n'est écrit dans la base : un refus, une erreur,
+    un disque plein (`diskSpace`) ou un contrôle en échec la laissent telle quelle (`databaseDamaged` le dit).
+  - Après la recopie, la base est remplacée : un point de contrôle en échec ne fait pas échouer le compactage
+    (`pending`), et un contrôle rapide en échec est une erreur à part, `compactedDamaged` (« la base a été
+    compactée, mais son contrôle a ensuite relevé une anomalie »), qui ne dit pas « rien n'a été modifié ».
+  - Place libre : celle que donne le système (`fs4`, `statvfs`). Sous APFS, elle ne compte pas la place
+    « purgeable » que le Finder ajoute (mesuré sur le poste de l'auteur : 1 731,7 Go contre 1 763,0 Go) : un refus
+    est possible quand le Finder montre juste assez de place.
   - Pourquoi pas un `VACUUM` en place : il est atomique, mais son résultat ne se contrôle qu'une fois validé. Pourquoi
     pas un échange de fichiers : il faudrait fermer toutes les connexions, lecteurs du pool et `inkoi --mcp` compris.
   - **Pas de sauvegarde avant** : rien n'est transformé (SQLite recopie les enregistrements tels quels), la base
@@ -972,8 +980,15 @@ recopiées) : pièce jointe d'abord, `src` en secours, identifiant invalide jama
   - **Refus** (`databaseBusy`) : pendant une synchronisation (le verrou des passages de `SyncHandle`, gardé jusqu'à
     la fin, fait aussi attendre un passage qui voudrait commencer) ; quand l'écrivain reste tenu plus de 2 s (import
     d'une archive, écriture d'un import, page que l'on allège) ; quand un autre processus a écrit pendant la
-    reconstruction (`PRAGMA data_version`). « Alléger les pages » rend l'écrivain entre deux pages : c'est la carte
-    qui attend la fin du passage. La lecture d'un export Notion ou Craft, avant son écriture, ne tient pas la base :
+    reconstruction (`PRAGMA data_version`, vu une fois la base verrouillée : aucune écriture ne peut passer entre
+    le contrôle et la recopie). Aujourd'hui aucun autre processus n'écrit dans la base (`inkoi --mcp` l'ouvre en
+    lecture seule, une seule instance) : ce contrôle protège d'un changement futur. « Alléger les pages » rend
+    l'écrivain entre deux pages : c'est la carte qui attend la fin du passage.
+  - **Interface** : l'état du compactage est dans un store (`features/settings/compaction.ts`, comme `useLighten`) ;
+    fermer les Réglages ne le perd pas, et la carte rouverte le montre en cours, puis son compte rendu. Le compte
+    rendu, erreurs comprises, est dans une zone vivante (`role="status"`) toujours rendue : un lecteur d'écran
+    l'annonce, alors que le focus reste sur le bouton. Les tailles sont relues après chaque passage, réussi ou non ;
+    illisibles, la carte reste, avec son action. La lecture d'un export Notion ou Craft, avant son écriture, ne tient pas la base :
     le compactage peut se faire pendant ce temps, l'écriture de l'import attend sa fin.
 - Les migrations SQLite sont versionnées via `PRAGMA user_version` (`crates/inkoi-core/src/store.rs`, #79) :
   - avant la première migration d'une base existante, copie complète par `VACUUM INTO` dans `<données>/backups/`

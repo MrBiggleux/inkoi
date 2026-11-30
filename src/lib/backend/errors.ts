@@ -22,6 +22,7 @@ export type ErrorCode =
   | 'databaseBusy'
   | 'diskSpace'
   | 'databaseDamaged'
+  | 'compactedDamaged'
   | 'spaceNotFound'
   | 'spaceNotEmpty'
   | 'lastSpace'

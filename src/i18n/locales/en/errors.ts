@@ -23,6 +23,8 @@ export const errors: Messages['errors'] = {
   diskSpace: 'Not enough free space on the disk: nothing was changed',
   databaseDamaged:
     'The database integrity check found a problem: nothing was changed. Export your data (Settings › Data) before anything else.',
+  compactedDamaged:
+    'The database was compacted, but its check then found a problem. Export your data (Settings › Data) before anything else.',
   spaceNotFound: 'Space not found',
   spaceNotEmpty: 'This space still contains pages: move or delete them first',
   lastSpace: 'The last space cannot be deleted',

@@ -236,6 +236,7 @@ export const settings = {
       lightening: 'Le compactage attend la fin de l’allègement des pages.',
       done: 'Base compactée : {before} → {after}.',
       already: 'La base était déjà compacte : {size}.',
+      unreadable: 'Tailles indisponibles : {message}',
       pending:
         'Base compactée, mais une lecture en cours retient encore l’ancien fichier : la place sera rendue au disque en relançant le compactage dans un instant.',
       diskSpace:

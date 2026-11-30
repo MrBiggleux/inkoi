@@ -83,6 +83,10 @@ pub enum CoreError {
     /// Le contrôle d'intégrité de la base échoue : `{0}` dit ce que SQLite a relevé (M2.1).
     #[error("la base est abîmée : {0}")]
     Damaged(String),
+    /// La base a été compactée (elle est déjà remplacée), mais son contrôle rapide a ensuite
+    /// relevé une anomalie : `{0}` dit laquelle (M2.1).
+    #[error("la base compactée est abîmée : {0}")]
+    DamagedAfterCompaction(String),
 }
 
 pub type Result<T> = std::result::Result<T, CoreError>;

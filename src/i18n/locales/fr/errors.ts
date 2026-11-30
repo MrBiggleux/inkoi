@@ -28,6 +28,8 @@ export const errors = {
   diskSpace: 'Place libre insuffisante sur le disque : rien n’a été modifié',
   databaseDamaged:
     'Le contrôle d’intégrité de la base a relevé une anomalie : rien n’a été modifié. Exportez vos données (Réglages › Données) avant toute autre opération.',
+  compactedDamaged:
+    'La base a été compactée, mais son contrôle a ensuite relevé une anomalie. Exportez vos données (Réglages › Données) avant toute autre opération.',
   spaceNotFound: 'Espace introuvable',
   spaceNotEmpty: 'Cet espace contient encore des pages : déplacez-les ou supprimez-les d’abord',
   lastSpace: 'Le dernier espace ne peut pas être supprimé',

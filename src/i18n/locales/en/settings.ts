@@ -224,6 +224,7 @@ export const settings: Messages['settings'] = {
       lightening: 'Compacting waits until pages are lightened.',
       done: 'Database compacted: {before} → {after}.',
       already: 'The database was already compact: {size}.',
+      unreadable: 'Sizes unavailable: {message}',
       pending:
         'Database compacted, but a read in progress still holds the old file: the space will be given back to the disk when you compact again in a moment.',
       diskSpace:

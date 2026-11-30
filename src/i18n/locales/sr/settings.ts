@@ -240,6 +240,7 @@ export const settings: Messages['settings'] = {
       lightening: 'Sažimanje čeka da se završi olakšavanje stranica.',
       done: 'Baza je sažeta: {before} → {after}.',
       already: 'Baza je već bila sažeta: {size}.',
+      unreadable: 'Veličine nisu dostupne: {message}',
       pending:
         'Baza je sažeta, ali čitanje koje je u toku još drži staru datoteku: prostor će biti vraćen disku kada za trenutak ponovo pokrenete sažimanje.',
       diskSpace:

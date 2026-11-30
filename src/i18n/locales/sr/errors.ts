@@ -24,6 +24,8 @@ export const errors: Messages['errors'] = {
   diskSpace: 'Nema dovoljno slobodnog prostora na disku: ništa nije izmenjeno',
   databaseDamaged:
     'Provera integriteta baze je pronašla problem: ništa nije izmenjeno. Izvezite podatke (Podešavanja › Podaci) pre bilo čega drugog.',
+  compactedDamaged:
+    'Baza je sažeta, ali je njena provera zatim pronašla problem. Izvezite podatke (Podešavanja › Podaci) pre bilo čega drugog.',
   spaceNotFound: 'Prostor nije pronađen',
   spaceNotEmpty: 'Ovaj prostor još sadrži stranice: prvo ih premestite ili obrišite',
   lastSpace: 'Poslednji prostor ne može da se obriše',

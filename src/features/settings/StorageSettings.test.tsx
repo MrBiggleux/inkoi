@@ -17,6 +17,7 @@ import { backend } from '@/lib/backend';
 import { BackendError } from '@/lib/backend/errors';
 import type { Compaction } from '@/lib/types';
 import { useToasts } from '@/store/toasts';
+import { useCompaction } from './compaction';
 import { StorageSettings } from './StorageSettings';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -42,7 +43,13 @@ async function show() {
 }
 
 const button = () => host.querySelector<HTMLButtonElement>('.data-storage-run .btn')!;
-const status = () => host.querySelector('[role="status"]')!.textContent;
+const status = () => host.querySelector('.data-storage-run [role="status"]')!.textContent;
+/** Ce qu'un lecteur d'écran annonce : le texte des zones vivantes de la carte. */
+const live = () =>
+  [...host.querySelectorAll('[role="status"], [role="alert"], [aria-live]')]
+    .map((node) => node.textContent)
+    .join(' | ')
+    .replace(/\u202f|\u00a0/g, ' ');
 const text = () => host.textContent!.replace(/\u202f|\u00a0/g, ' ');
 
 beforeEach(() => {
@@ -50,6 +57,7 @@ beforeEach(() => {
   compact.mockReset();
   useToasts.setState({ toasts: [] });
   useLighten.setState({ run: null, report: null });
+  useCompaction.setState({ running: false, outcome: null, done: 0 });
 });
 afterEach(() => {
   unmount();
@@ -113,15 +121,61 @@ describe('Place sur le disque', () => {
     expect(useToasts.getState().toasts).toEqual([]);
   });
 
-  it('un refus du cœur (synchronisation, import) passe par un message', async () => {
+  it('un refus du cœur (synchronisation, import) est dit dans la carte, et annoncé', async () => {
     usage.mockResolvedValue(sizes(188_700_000));
     compact.mockRejectedValue(new BackendError('databaseBusy'));
     await show();
     await act(async () => button().click());
-    expect(useToasts.getState().toasts.map((toast) => toast.message)).toEqual([
-      expect.stringContaining('La base est occupée'),
-    ]);
+    expect(live()).toContain('La base est occupée');
+    expect(useToasts.getState().toasts).toEqual([]);
     expect(button().getAttribute('aria-disabled')).toBe('false');
+  });
+
+  it('le compte rendu est annoncé : il est dans une zone vivante', async () => {
+    usage.mockResolvedValue(sizes(188_700_000));
+    compact.mockResolvedValue({ before: 188_700_000, after: 61_200_000, pending: false });
+    await show();
+    await act(async () => button().click());
+    expect(live()).toContain('Base compactée : 188,7 Mo → 61,2 Mo.');
+  });
+
+  it('Réglages fermés puis rouverts pendant un compactage : toujours en cours, puis son compte rendu', async () => {
+    usage.mockResolvedValue(sizes(188_700_000));
+    let finish!: (done: Compaction) => void;
+    compact.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    await show();
+    await act(async () => button().click());
+    unmount();
+    host.remove();
+    await show();
+    expect(button().getAttribute('aria-disabled')).toBe('true');
+    expect(status()).toContain('Compactage en cours');
+    await act(async () => button().click());
+    expect(compact).toHaveBeenCalledTimes(1);
+    await act(async () => finish({ before: 188_700_000, after: 61_200_000, pending: false }));
+    expect(live()).toContain('Base compactée : 188,7 Mo → 61,2 Mo.');
+  });
+
+  it('une anomalie relevée après le compactage : dite telle quelle, et les tailles relues', async () => {
+    usage.mockResolvedValueOnce(sizes(188_700_000)).mockResolvedValue(sizes(61_200_000));
+    compact.mockRejectedValue(new BackendError('compactedDamaged', undefined, 'page 12'));
+    await show();
+    await act(async () => button().click());
+    expect(live()).toContain(
+      'La base a été compactée, mais son contrôle a ensuite relevé une anomalie',
+    );
+    expect(live()).not.toContain('rien n’a été modifié');
+    expect(text()).toContain('Base de données61,2 Mo');
+  });
+
+  it('des tailles illisibles laissent la carte et son action', async () => {
+    usage.mockRejectedValue(new BackendError('io', undefined, 'refusé'));
+    compact.mockResolvedValue({ before: 188_700_000, after: 61_200_000, pending: false });
+    await show();
+    expect(text()).toContain('Tailles indisponibles');
+    expect(button()).not.toBeNull();
+    await act(async () => button().click());
+    expect(live()).toContain('Base compactée');
   });
 
   it('attend la fin d’un allègement des pages, puis relit les tailles', async () => {
