@@ -24,9 +24,8 @@ const KEY = 'ui.home';
  * au démontage), quand la fenêtre est cachée (`visibilitychange` : réduite, ou fermée vers l'icône
  * de la barre des menus) et quand la page se ferme (`beforeunload`, `pagehide`).
  *
- * Limite : « Quitter » (`app.exit` côté Rust) ne laisse aucun évènement à la page ; seule la fin
- * d'une rafale de moins de `SIZE_SAVE_DELAY` peut s'y perdre (comme la frappe d'une page, écrite
- * 400 ms après).
+ * Avant de quitter, l'application vide aussi ce qui attend (`app/beforeQuit.ts`, appelé par le cœur :
+ * `src-tauri/src/quit.rs`).
  */
 export const SIZE_SAVE_DELAY = 500;
 
@@ -40,8 +39,8 @@ interface HomeState extends HomeSettings {
   /** Nouvelle taille d'un widget (retirée du réglage si c'est celle par défaut), écrite peu après. */
   setSize: (type: WidgetType, size: WidgetSize) => void;
   setEditing: (editing: boolean) => void;
-  /** Écrit tout de suite une taille en attente. */
-  flush: () => void;
+  /** Écrit tout de suite une taille en attente ; rend la fin de cette écriture. */
+  flush: () => Promise<unknown>;
 }
 
 let loading: Promise<void> | null = null;
@@ -55,7 +54,7 @@ export const useHome = create<HomeState>((set, get) => {
   const save = () => {
     dirty = false;
     const { startup, widgets, sizes } = get();
-    void backend
+    return backend
       .setSetting(KEY, { startup, widgets, sizes })
       .catch((e) => toast(describeError(e), 'error'));
   };
@@ -102,7 +101,7 @@ export const useHome = create<HomeState>((set, get) => {
       if (!editing) get().flush();
     },
     flush() {
-      if (dirty) save();
+      return dirty ? save() : Promise.resolve();
     },
   };
 });

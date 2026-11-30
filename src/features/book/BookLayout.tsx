@@ -39,7 +39,8 @@ export function BookLayout({
   // restent intacts.
   const save = useDebouncedCallback((next: BookContent) => {
     const { goalWords: _goal, dailyGoal: _daily, ...layout } = next;
-    patchBook(pageId, layout)
+    // Rendue pour être attendue avant de quitter : `patchBook` lit le livre avant d'écrire.
+    return patchBook(pageId, layout)
       .then(() => {
         setError(null);
         onSaved?.();

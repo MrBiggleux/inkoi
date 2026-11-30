@@ -50,7 +50,152 @@ const WRITES = [
   'setConnectorEnabled',
   'setConnectorConfig',
   'setBackgroundSettings',
+  'recordingStart',
+  'recordingDiscard',
+  'recipesSavePhoto',
+  'configureReminders',
+  'mcpServerSet',
+  'syncConfigure',
+  // Journal verrouillé : ce qui change sa phrase de passe ou son état chiffré
+  'journalEnable',
+  'journalDisable',
+  'journalChangePassphrase',
+  // Outil de l'IA confirmé par l'utilisateur : il écrit dans les pages
+  'aiToolRun',
+  // Pièces jointes orphelines mises de côté, ou rendues : une sortie au milieu laisserait les
+  // fichiers et leur trace en base en désaccord
+  'setAttachmentsAside',
+  'restoreAttachments',
 ] as const;
+
+/**
+ * Le reste du contrat, **pas** attendu avant de quitter : lectures, opérations longues ou
+ * distantes (IA, synchronisation, imports, exports, transcription, connecteurs, réseau), actions
+ * de l'interface (fenêtres, liens, notifications) et abonnements. Une commande ajoutée au contrat
+ * doit être rangée ici ou dans `WRITES` : un test le vérifie.
+ */
+const NOT_AWAITED = [
+  // Lectures
+  'listPages',
+  'getPage',
+  'listSpaces',
+  'backlinks',
+  'linkSources',
+  'rowLabels',
+  'searchRows',
+  'bookOutline',
+  'writingStats',
+  'searchPages',
+  'dashboardRun',
+  'listVersions',
+  'getVersion',
+  'versionsUsage',
+  'getDocState',
+  'pageWeight',
+  'lightenPlan',
+  'getRowContent',
+  'getRowContents',
+  'getNotebookPages',
+  'getPageMeta',
+  'listPageMeta',
+  'journalStatus',
+  'listTrash',
+  'getSetting',
+  'recordingsPending',
+  'transcribeModels',
+  'attachmentUrl',
+  'storageUsage',
+  'attachmentInventory',
+  'aiTools',
+  'aiToolLog',
+  'mcpServerInfo',
+  'shellDir',
+  'aiStatus',
+  'aiCheck',
+  'aiLocalModels',
+  'aiCopilotStatus',
+  'listConnectors',
+  'getConnectorConfig',
+  'githubRead',
+  'githubOutbox',
+  'listTasks',
+  'backgroundSettings',
+  'linkPreview',
+  'syncStatus',
+  'syncInspectFolder',
+  'syncCheckFolder',
+  'checkUpdate',
+  // Opérations longues, distantes ou interrompues par la sortie de toute façon
+  'bookPreview',
+  'bookExportPdf',
+  'bookExportEpub',
+  'bookCancel',
+  'saveFile',
+  'transcribeDownload',
+  'transcribeRemove',
+  'transcribeRun',
+  'transcribeCancel',
+  'dataExport',
+  'dataImport',
+  'dataImportNotion',
+  'dataImportCraft',
+  'dataImportMarkdown',
+  'dataImportEvernote',
+  'dataImportDocs',
+  'dataImportKeep',
+  'compactDatabase',
+  'manuscriptOpen',
+  'manuscriptImport',
+  'manuscriptDiscard',
+  'aiComplete',
+  'aiCancel',
+  'aiConverse',
+  'aiToolLogClear',
+  'aiTranscribe',
+  'shellPickDir',
+  'shellRun',
+  'shellStop',
+  'aiCopilotLogin',
+  'aiCopilotLoginCancel',
+  'invokeConnector',
+  'githubWrite',
+  'githubOutboxFlush',
+  'githubOutboxResolve',
+  'notionImport',
+  'notionCancel',
+  'craftImport',
+  'craftCancel',
+  'onenoteImport',
+  'onenoteCancel',
+  'recipesFetch',
+  'recipeBookPdf',
+  'syncChooseFolder',
+  'syncConnect',
+  'syncUnlock',
+  'syncNow',
+  'syncDisconnect',
+  'downloadUpdate',
+  'installUpdate',
+  'journalUnlock',
+  'journalUnlockRecovery',
+  'journalLock',
+  // Interface et abonnements
+  'openAttachment',
+  'onReminder',
+  'quickNoteShow',
+  'quickNoteHide',
+  'quickNoteSaved',
+  'onQuickNoteSaved',
+  'onBeforeQuit',
+  'openUrl',
+  'notify',
+] as const;
+
+/** Classement complet, pour le test qui refuse une commande oubliée. */
+export const QUIT_CLASSIFIED: { awaited: readonly string[]; notAwaited: readonly string[] } = {
+  awaited: WRITES,
+  notAwaited: NOT_AWAITED,
+};
 
 /** Commandes suivies, pour un test : une commande renommée sortirait du suivi sans bruit. */
 export const QUIT_WRITES: readonly string[] = WRITES;
@@ -74,6 +219,9 @@ export function trackWrites(engine: Backend): Backend {
   }
   return { ...engine, ...tracked } as Backend;
 }
+
+/** Nombre d'écritures suivies encore en vol (tests). */
+export const writesInFlightCount = () => inFlight.size;
 
 /**
  * Attend que les écritures en cours soient terminées, réussies ou non, y compris celles qui

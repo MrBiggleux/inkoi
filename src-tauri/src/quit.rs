@@ -1,15 +1,26 @@
 //! Quitter sans rien perdre.
 //!
-//! L'interface retarde certaines écritures (frappe dans une page, taille d'un widget de
-//! l'accueil, saisie en cours dans un champ) : elle les envoie quand on change de page, quand
-//! la fenêtre est cachée, ou quelques centaines de millisecondes après. « Quitter » (menu de
-//! l'icône, ⌘Q, installation d'une mise à jour) et la fermeture de la dernière fenêtre ne lui
-//! laissaient aucun évènement : ce qui attendait était perdu.
+//! L'interface retarde certaines écritures : frappe dans une page ou un document, diagramme,
+//! saisie en cours dans un champ, taille d'un widget de l'accueil, thème, onglets ouverts. Elle
+//! les envoie au changement de page, au démontage, ou quelques centaines de millisecondes après.
+//! Une sortie de l'application ne lui laissait aucun évènement : ce qui attendait était perdu.
 //!
-//! Désormais la sortie est retenue : le cœur prévient la fenêtre principale
-//! ([`EVENT`]), qui envoie ce qui attend, attend que ses écritures soient faites, puis répond
-//! par [`app_quit_ready`]. La sortie reprend alors, ou au bout de [`WAIT`] si la page ne répond
-//! pas (figée, ou pas encore chargée) : quitter ne reste jamais bloqué.
+//! Désormais la sortie est retenue : le cœur prévient la fenêtre principale ([`EVENT`]), qui
+//! envoie ce qui attend, attend que ce soit écrit, puis répond par [`app_quit_ready`]. La sortie
+//! reprend alors, ou au bout de [`WAIT`] si la page ne répond pas (figée, ou pas encore
+//! chargée) : quitter ne reste jamais bloqué.
+//!
+//! Sorties retenues :
+//! - « Quitter » du menu de l'application (⌘Q sous macOS, `app_menu.rs`), du menu de l'icône de
+//!   la zone de notification, et l'installation d'une mise à jour : `app.exit`, donc
+//!   `RunEvent::ExitRequested` ;
+//! - la fermeture de la fenêtre principale quand l'icône ne la garde pas (`background.rs`) : elle
+//!   quitte l'application (la note rapide, préchargée et cachée, ne la garderait pas en vie).
+//!
+//! Hors de portée : « Quitter » depuis le Dock et la fermeture de la session sous macOS (le
+//! système termine l'application sans passer par la boucle de Tauri, qui ne répond pas à
+//! `applicationShouldTerminate`), un arrêt forcé, une coupure de courant. Il reste alors ce qui
+//! était déjà écrit.
 
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::time::Duration;
@@ -25,65 +36,47 @@ const MAIN: &str = "main";
 /// Attente au plus de la réponse de la page.
 pub const WAIT: Duration = Duration::from_secs(3);
 
-/// Ce qui suit la réponse de la page.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Then {
-    /// Quitter l'application, avec ce code de sortie.
-    Exit(i32),
-    /// Fermer la fenêtre principale (rien ne la garde dans la zone de notification).
-    Close,
-}
-
-/// État de la sortie : une seule demande à la fois, conclue une seule fois.
+/// État de la sortie : une seule demande, conclue une seule fois, puis l'application quitte.
+///
+/// Il n'y a qu'un chemin (quitter) : une fermeture de fenêtre qui laisserait l'application
+/// ouverte n'est pas retenue ici. Une réponse de la page et la fin de l'attente ne peuvent donc
+/// pas conclure deux demandes différentes.
 #[derive(Default)]
 pub struct Quit {
     /// Une demande attend la réponse de la page.
     asked: AtomicBool,
-    /// La page a répondu (ou l'attente est finie) : la sortie qui suit n'est plus retenue.
+    /// La demande est conclue : la sortie qui suit (`app.exit`) n'est plus retenue.
     ready: AtomicBool,
-    /// Ce qui suit : 0 fermer la fenêtre, 1 quitter avec `code`.
-    exit: AtomicBool,
+    /// Code de sortie de la première demande.
     code: AtomicI32,
 }
 
 impl Quit {
-    /// Une sortie demandée maintenant doit-elle être retenue ? Non si la page a déjà répondu, s'il
-    /// n'y a plus de fenêtre principale pour écrire (déjà fermée), ou pour un redémarrage que
-    /// Tauri ne laisse pas retenir.
+    /// Une sortie demandée maintenant doit-elle être retenue ? Non si elle est déjà conclue, s'il
+    /// n'y a pas de fenêtre principale pour écrire, ou pour un redémarrage, que Tauri ne laisse
+    /// pas retenir.
     pub fn should_hold(&self, has_main: bool, restart: bool) -> bool {
         has_main && !restart && !self.ready.load(Ordering::SeqCst)
     }
 
     /// Enregistre une demande ; `true` pour la première (il faut alors prévenir la page),
-    /// `false` si une demande attend déjà (un second ⌘Q, un second clic sur Fermer). Quitter
-    /// l'emporte sur fermer la fenêtre.
-    pub fn begin(&self, then: Then) -> bool {
-        if let Then::Exit(code) = then {
-            self.code.store(code, Ordering::SeqCst);
-            self.exit.store(true, Ordering::SeqCst);
+    /// `false` si une demande attend déjà (un second ⌘Q, un second clic sur Fermer) : la page
+    /// n'est pas prévenue deux fois, et le code de la première demande est gardé.
+    pub fn begin(&self, code: i32) -> bool {
+        if self.asked.swap(true, Ordering::SeqCst) {
+            return false;
         }
-        !self.asked.swap(true, Ordering::SeqCst)
+        self.code.store(code, Ordering::SeqCst);
+        true
     }
 
-    /// Conclut la demande en cours : rend ce qui suit la première fois, `None` ensuite (la page
-    /// répond après la fin de l'attente, ou l'inverse).
-    pub fn finish(&self) -> Option<Then> {
+    /// Conclut la demande : rend le code de sortie la première fois, `None` ensuite (la page
+    /// répond après la fin de l'attente, ou l'inverse) ou sans demande.
+    pub fn finish(&self) -> Option<i32> {
         if !self.asked.load(Ordering::SeqCst) || self.ready.swap(true, Ordering::SeqCst) {
             return None;
         }
-        Some(if self.exit.load(Ordering::SeqCst) {
-            Then::Exit(self.code.load(Ordering::SeqCst))
-        } else {
-            Then::Close
-        })
-    }
-
-    /// Fenêtre fermée et l'application toujours là (une autre fenêtre reste ouverte) : une
-    /// prochaine sortie sera de nouveau retenue.
-    fn reset(&self) {
-        self.asked.store(false, Ordering::SeqCst);
-        self.ready.store(false, Ordering::SeqCst);
-        self.exit.store(false, Ordering::SeqCst);
+        Some(self.code.load(Ordering::SeqCst))
     }
 }
 
@@ -99,14 +92,14 @@ pub fn on_exit_requested(app: &AppHandle, code: Option<i32>, api: &ExitRequestAp
         return;
     }
     api.prevent_exit();
-    request(app, Then::Exit(code.unwrap_or(0)));
+    request(app, code.unwrap_or(0));
 }
 
-/// Demande de quitter ou de fermer la fenêtre principale : la page est prévenue, et la suite
-/// part à sa réponse ou au bout de [`WAIT`].
-pub fn request(app: &AppHandle, then: Then) {
+/// Demande de quitter : la page est prévenue, et la sortie part à sa réponse ou au bout de
+/// [`WAIT`].
+pub fn request(app: &AppHandle, code: i32) {
     let Some(state) = quit(app) else { return };
-    if !state.begin(then) {
+    if !state.begin(code) {
         return;
     }
     if app.emit_to(MAIN, EVENT, ()).is_err() {
@@ -119,20 +112,10 @@ pub fn request(app: &AppHandle, then: Then) {
     });
 }
 
-/// La page a fini (ou l'attente est écoulée) : on quitte, ou on ferme la fenêtre principale.
+/// La page a fini, ou l'attente est écoulée : l'application quitte (une seule fois).
 fn conclude(app: &AppHandle) {
-    let Some(state) = quit(app) else { return };
-    match state.finish() {
-        Some(Then::Exit(code)) => app.exit(code),
-        Some(Then::Close) => {
-            if let Some(window) = app.get_webview_window(MAIN) {
-                // `destroy` ne repasse pas par `CloseRequested` ; s'il ne reste aucune fenêtre,
-                // la sortie qui suit n'a plus de page à prévenir et n'est pas retenue.
-                let _ = window.destroy();
-            }
-            state.reset();
-        }
-        None => {}
+    if let Some(code) = quit(app).and_then(Quit::finish) {
+        app.exit(code);
     }
 }
 
@@ -145,39 +128,39 @@ pub async fn app_quit_ready(app: AppHandle) -> CmdResult<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Quit, Then};
+    use super::Quit;
 
     #[test]
-    fn une_demande_a_la_fois_conclue_une_fois() {
+    fn une_demande_conclue_une_fois_puis_la_sortie_passe() {
         let quit = Quit::default();
         assert!(quit.should_hold(true, false));
-        assert!(quit.begin(Then::Exit(0)));
-        // Second ⌘Q pendant l'attente : rien de plus à prévenir.
-        assert!(!quit.begin(Then::Exit(0)));
-        assert_eq!(quit.finish(), Some(Then::Exit(0)));
+        assert!(quit.begin(0));
+        // Second ⌘Q ou second clic sur Fermer pendant l'attente : la page n'est pas prévenue
+        // deux fois, le premier code est gardé.
+        assert!(!quit.begin(3));
+        assert!(quit.should_hold(true, false));
+        assert_eq!(quit.finish(), Some(0));
         // La réponse de la page après la fin de l'attente (ou l'inverse) ne conclut pas deux fois.
         assert_eq!(quit.finish(), None);
-        // La sortie relancée par `app.exit` passe.
+        // La sortie relancée par `app.exit` n'est plus retenue, ni une demande de plus.
         assert!(!quit.should_hold(true, false));
+        assert!(!quit.begin(0));
+        assert_eq!(quit.finish(), None);
     }
 
     #[test]
-    fn quitter_l_emporte_sur_fermer() {
-        let quit = Quit::default();
-        assert!(quit.begin(Then::Close));
-        assert!(!quit.begin(Then::Exit(3)));
-        assert_eq!(quit.finish(), Some(Then::Exit(3)));
-    }
-
-    #[test]
-    fn fermer_puis_rester_ouvert() {
-        let quit = Quit::default();
-        assert!(quit.begin(Then::Close));
-        assert_eq!(quit.finish(), Some(Then::Close));
-        quit.reset();
-        // L'application continue (note rapide) : la sortie suivante est retenue à son tour.
-        assert!(quit.should_hold(true, false));
-        assert!(quit.begin(Then::Exit(0)));
+    fn concurrence_entre_la_reponse_et_la_fin_de_l_attente() {
+        let quit = std::sync::Arc::new(Quit::default());
+        assert!(quit.begin(7));
+        let handles: Vec<_> = (0..8)
+            .map(|_| {
+                let quit = quit.clone();
+                std::thread::spawn(move || quit.finish())
+            })
+            .collect();
+        let results: Vec<_> = handles.into_iter().map(|h| h.join().unwrap()).collect();
+        assert_eq!(results.iter().filter(|r| r.is_some()).count(), 1);
+        assert!(results.contains(&Some(7)));
     }
 
     #[test]

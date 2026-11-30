@@ -72,6 +72,17 @@ export const RECORDINGS_CHANGED = 'inkoi:recordings';
 /** Enregistrements en cours dans cette fenêtre : ils ne sont pas « interrompus ». */
 export const activeRecordings = new Set<string>();
 
+/** Enregistrements en cours : de quoi envoyer leur dernier morceau avant de quitter. */
+const drains = new Set<() => Promise<unknown>>();
+
+/**
+ * Avant de quitter (`app/beforeQuit.ts`) : le dernier morceau de chaque enregistrement en cours
+ * est demandé et écrit. Rend la fin de ces écritures.
+ */
+export function drainRecordings(): Promise<void> {
+  return Promise.allSettled([...drains].map((drain) => drain())).then(() => undefined);
+}
+
 /**
  * Commence un enregistrement. Lève l'erreur d'accès au micro telle quelle (voir `micError`).
  * `onError` signale un morceau impossible à écrire (disque plein…).
@@ -123,6 +134,16 @@ export async function startRecording(options: {
 
   recorder.start(CHUNK_MS);
   activeRecordings.add(recording.id);
+  // Avant de quitter : le morceau commencé depuis le dernier envoi part aussi, et l'on attend
+  // qu'il soit écrit. L'enregistrement reste en attente, retrouvé au lancement suivant.
+  const drain = () =>
+    new Promise<void>((resolve) => {
+      if (recorder.state === 'inactive') return resolve();
+      // Après le gestionnaire `ondataavailable`, posé avant : `writing` porte déjà ce morceau.
+      recorder.addEventListener('dataavailable', () => resolve(), { once: true });
+      recorder.requestData();
+    }).then(() => writing);
+  drains.add(drain);
   const ended = () =>
     new Promise<void>((resolve) => {
       if (recorder.state === 'inactive') return resolve();
@@ -130,6 +151,7 @@ export async function startRecording(options: {
       recorder.stop();
     });
   const close = async () => {
+    drains.delete(drain);
     await ended();
     activeRecordings.delete(recording.id);
     release();

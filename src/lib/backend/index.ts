@@ -659,8 +659,9 @@ export interface Backend {
   /**
    * Avant de quitter (`src-tauri/src/quit.rs`) : le cœur retient la sortie, `handler` envoie ce
    * qui attendait et attend ses écritures, puis le cœur quitte (au plus quelques secondes après,
-   * même sans réponse). Renvoie de quoi arrêter d'écouter. Démo : jamais appelé (un onglet de
-   * navigateur se ferme sans prévenir ; `pagehide` y suffit).
+   * même sans réponse). Renvoie de quoi arrêter d'écouter. Démo : jamais appelé, un onglet de
+   * navigateur se ferme sans prévenir ; ce qui attend s'y perd (seule la taille d'un widget de
+   * l'accueil est encore écrite sur `pagehide`, `beforeunload` et `visibilitychange`).
    */
   onBeforeQuit(handler: () => Promise<void>): () => void;
 

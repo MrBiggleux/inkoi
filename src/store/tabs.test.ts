@@ -376,3 +376,17 @@ describe('onglet neuf sur l’Accueil (« + », #518)', () => {
     expect(useUiStore.getState().paletteOpen).toBe(false);
   });
 });
+
+describe('écriture retardée des onglets', () => {
+  it('part sans attendre avant de changer de page ou de quitter (`flushPendingSaves`)', async () => {
+    const { startPendingSaves } = await import('@/lib/hooks');
+    await useTabs.getState().load();
+    settings.clear();
+    // Un onglet épinglé : la liste change sans changer de page (ouvrir une page viderait déjà
+    // ce qui attend, `useWorkspace.open`).
+    useTabs.setState({ tabs: useTabs.getState().tabs.map((tab) => ({ ...tab, pinned: true })) });
+    expect(settings.has('ui.tabs')).toBe(false);
+    await startPendingSaves().started;
+    expect(settings.get('ui.tabs')).toMatchObject({ tabs: [{ pageId: 'b', pinned: true }] });
+  });
+});

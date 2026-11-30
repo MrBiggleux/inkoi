@@ -193,7 +193,8 @@ function CollaborativeEditor({ page, doc }: { page: Page; doc: LoadedDoc }) {
     // Garde à l'enregistrement : pendant que la page est convertie, rien ne part. Ce qui a été
     // saisi entre-temps (légende d'une image, bloc qui se rafraîchit, image en cours
     // d'enregistrement) est retenu, puis fusionné ou enregistré selon que la page a été réécrite.
-    if (!holdSave(page.id, write)) void write();
+    // Retenu par un gel : il repart à sa fin, que la sortie attend aussi (`freezesOver`).
+    if (!holdSave(page.id, write)) return write();
   }, 600);
   // Astuce React : une ref ne s'écrit pas pendant le rendu ; elle reçoit `save` juste après.
   useLayoutEffect(() => {

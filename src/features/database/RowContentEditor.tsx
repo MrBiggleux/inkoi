@@ -182,7 +182,7 @@ function Editor({
     // conversion, il remet l'ancien avec ce qui a été saisi entre-temps (rien n'est perdu), et
     // l'action reconvertit la base (`redo`).
     if (!holdSave(pageId, send, { redo: true, row: rowId, content: isEmpty(doc) ? null : doc }))
-      void send();
+      return send();
   }, 600);
   // Modifications de cet éditeur, comptées : une relecture ne remplace pas ce qui vient de changer.
   const changes = useRef(0);

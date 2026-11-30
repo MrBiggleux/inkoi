@@ -1,23 +1,96 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
 import { matchesShortcut, type ShortcutName } from './shortcuts';
 
-/** Sauvegardes en attente de tous les composants, à exécuter avant une synchronisation. */
-const pendingFlushes = new Set<() => void>();
+/**
+ * Sauvegardes en attente de tous les composants et des magasins, à exécuter avant une
+ * synchronisation, un changement de page ou de quitter. Chacune rend ce que rend son écriture
+ * (une promesse, le plus souvent), pour qu'on puisse l'attendre.
+ */
+const pendingFlushes = new Set<() => unknown>();
 
 /**
  * Saisies en cours qui ne s'écrivent qu'en quittant leur champ (titre d'une ligne, cellule d'une
  * base) : rien n'est encore parti, pas même vers une sauvegarde retardée.
  */
-const pendingEdits = new Set<() => void>();
+const pendingEdits = new Set<() => unknown>();
 
 /**
- * Exécute tout de suite ce qui attendait (rien ne reste seulement à l'écran) : d'abord les saisies
- * en cours, qui déclenchent une sauvegarde retardée, puis les sauvegardes retardées. Appelé avant
- * une synchronisation, une version, et avant de changer de page (`useWorkspace.open`).
+ * Enregistrements déjà demandés mais retenus jusqu'à la fin d'un geste (base dont une ligne est
+ * réécrite par le cœur, `features/database/rowSync.ts`) : ils ne sont plus dans la file des
+ * sauvegardes retardées, et leur écriture ne part qu'après la retenue. Attendus avant de quitter.
  */
-export function flushPendingSaves() {
-  for (const commit of [...pendingEdits]) commit();
-  for (const flush of [...pendingFlushes]) flush();
+const heldWrites = new Set<Promise<unknown>>();
+
+/** Inscrit un enregistrement retenu jusqu'à son écriture ; rend la même promesse. */
+export function heldUntilWritten<T>(write: Promise<T>): Promise<T> {
+  heldWrites.add(write);
+  const done = () => heldWrites.delete(write);
+  write.then(done, done);
+  return write;
+}
+
+/** Fin des enregistrements retenus, y compris ceux inscrits pendant l'attente. */
+export async function heldWritesSettled(): Promise<void> {
+  while (heldWrites.size) await Promise.allSettled([...heldWrites]);
+}
+
+/** Passages au plus : une sauvegarde peut en réarmer une autre (diagramme → son document). */
+const FLUSH_PASSES = 5;
+
+/**
+ * Lance tout de suite ce qui attendait, sans s'arrêter à une erreur : d'abord les saisies en
+ * cours, qui déclenchent une sauvegarde retardée, puis les sauvegardes retardées, en refaisant un
+ * passage tant qu'une sauvegarde en a armé une autre. Rend ce que chacune a lancé (pour
+ * l'attendre) et les erreurs levées en route.
+ */
+export function startPendingSaves(): { started: Promise<void>; errors: unknown[] } {
+  const results: unknown[] = [];
+  const errors: unknown[] = [];
+  const run = (fn: () => unknown) => {
+    try {
+      results.push(fn());
+    } catch (error) {
+      errors.push(error);
+    }
+  };
+  for (const commit of [...pendingEdits]) run(commit);
+  for (let pass = 0; pass < FLUSH_PASSES && pendingFlushes.size; pass++)
+    for (const flush of [...pendingFlushes]) run(flush);
+  return { started: Promise.allSettled(results).then(() => undefined), errors };
+}
+
+/**
+ * Exécute tout de suite ce qui attendait (rien ne reste seulement à l'écran). Appelé avant une
+ * synchronisation, une version, et avant de changer de page (`useWorkspace.open`). Une erreur
+ * n'empêche pas les autres de partir ; la première est levée ensuite, comme avant. Pour attendre
+ * ce qui est parti (avant de quitter : `app/beforeQuit.ts`), `startPendingSaves`.
+ */
+export function flushPendingSaves(): void {
+  const { errors } = startPendingSaves();
+  if (errors.length) throw errors[0];
+}
+
+/**
+ * Écriture retardée d'un magasin (hors d'un composant) : une rafale de changements fait une seule
+ * écriture, `delay` ms après le dernier, et `flushPendingSaves` l'envoie sans attendre (changement
+ * de page, synchronisation, avant de quitter). `schedule(write)` remplace l'écriture en attente.
+ */
+export function delayedWrite(delay: number) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let job: (() => unknown) | null = null;
+  const flush = () => {
+    clearTimeout(timer);
+    pendingFlushes.delete(flush);
+    const write = job;
+    job = null;
+    return write?.();
+  };
+  return (write: () => unknown) => {
+    job = write;
+    clearTimeout(timer);
+    timer = setTimeout(flush, delay);
+    pendingFlushes.add(flush);
+  };
 }
 
 /**
@@ -26,7 +99,7 @@ export function flushPendingSaves() {
  * de page ou d'onglet au clavier ne fait pas perdre le focus au champ avant de le démonter : sans
  * cela, la saisie resterait à l'écran et partirait avec lui.
  */
-export function usePendingEdit(commit: () => void) {
+export function usePendingEdit(commit: () => unknown) {
   const latest = useRef(commit);
   // Astuce React : la dernière version de `commit`, rangée après chaque rendu (voir plus bas).
   useLayoutEffect(() => {
@@ -46,7 +119,10 @@ export function usePendingEdit(commit: () => void) {
  * L'appel en attente est exécuté au démontage : rien n'est perdu en changeant de page. Un appel
  * fait après le démontage s'exécute sans attendre.
  */
-export function useDebouncedCallback<A extends unknown[]>(fn: (...args: A) => void, delay: number) {
+export function useDebouncedCallback<A extends unknown[]>(
+  fn: (...args: A) => unknown,
+  delay: number,
+) {
   const fnRef = useRef(fn);
   const pending = useRef<{ timer: ReturnType<typeof setTimeout>; args: A } | null>(null);
   // Composant démonté : plus rien ne viderait une attente (voir l'appel rendu plus bas).
@@ -57,7 +133,8 @@ export function useDebouncedCallback<A extends unknown[]>(fn: (...args: A) => vo
     const { args } = pending.current;
     pending.current = null;
     pendingFlushes.delete(flush.current);
-    fnRef.current(...args);
+    // Ce que rend l'écriture (sa promesse) : `startPendingSaves` l'attend avant de quitter.
+    return fnRef.current(...args);
   });
   // Astuce React : une ref ne s'écrit pas pendant le rendu (React Compiler) ; la dernière
   // version de `fn` y est rangée juste après chaque rendu, avant tout événement.

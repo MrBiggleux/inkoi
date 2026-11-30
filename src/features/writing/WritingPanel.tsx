@@ -40,7 +40,8 @@ export function WritingPanel({
   const flush = useDebouncedCallback(() => {
     const patch = pending.current;
     pending.current = {};
-    patchBook(bookId, patch).catch((e: unknown) =>
+    // Rendue pour être attendue avant de quitter : `patchBook` lit le livre avant d'écrire.
+    return patchBook(bookId, patch).catch((e: unknown) =>
       toast(t('writing.saveFailed', { error: describeError(e) }), 'error'),
     );
   }, 600);

@@ -13,6 +13,7 @@ import {
   type Theme,
 } from '@/features/theme/tokens';
 import { backend } from '@/lib/backend';
+import { delayedWrite } from '@/lib/hooks';
 import {
   asPersonal,
   cleanName,
@@ -107,12 +108,15 @@ const boot = readBootAppearance();
 /** Lecture des réglages en cours : un second appel la rejoint au lieu de relire. */
 let loading: Promise<void> | null = null;
 
-let saveTimer: ReturnType<typeof setTimeout> | undefined;
-let personalTimer: ReturnType<typeof setTimeout> | undefined;
-const savePersonalList = (list: Theme[]) => {
-  clearTimeout(personalTimer);
-  personalTimer = setTimeout(() => void backend.setSetting(PERSONAL_KEY, list), 300);
-};
+/**
+ * Thème et thèmes personnels : les curseurs émettent beaucoup d'évènements, on regroupe les
+ * écritures (une, 300 ms après la dernière), envoyées sans attendre avant de changer de page ou
+ * de quitter (`delayedWrite`, `flushPendingSaves`).
+ */
+const saveThemeSoon = delayedWrite(300);
+const savePersonalSoon = delayedWrite(300);
+const savePersonalList = (list: Theme[]) =>
+  savePersonalSoon(() => backend.setSetting(PERSONAL_KEY, list));
 
 /** Lit les réglages du thème et les pose dans le magasin (`load`). */
 async function readSettings(
@@ -187,8 +191,7 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
       savePersonalList(personal);
     }
     // Les curseurs émettent beaucoup d'événements : on regroupe les écritures.
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => void backend.setSetting(THEME_KEY, theme), 300);
+    saveThemeSoon(() => backend.setSetting(THEME_KEY, theme));
   },
 
   savePersonal(name) {

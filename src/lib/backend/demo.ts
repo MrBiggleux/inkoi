@@ -2397,7 +2397,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       quickNoteHandlers.add(handler);
       return () => void quickNoteHandlers.delete(handler);
     },
-    // Un onglet de navigateur se ferme sans prévenir : rien à retenir (`pagehide` y suffit).
+    // Un onglet de navigateur se ferme sans prévenir : il n'y a pas de sortie à retenir.
     onBeforeQuit: () => () => {},
     backgroundSettings: () => Promise.resolve(null),
     setBackgroundSettings: () => Promise.reject(new BackendError('unavailableInBrowser')),

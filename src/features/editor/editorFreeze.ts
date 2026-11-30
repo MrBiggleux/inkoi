@@ -96,6 +96,14 @@ export const rewritesOf = (pageId: string) => rewrites.get(pageId) ?? 0;
 export const freezeEnd = (pageId: string): Promise<void> =>
   freezes.get(pageId)?.over ?? Promise.resolve();
 
+/**
+ * Fin de tous les gels en cours : les enregistrements retenus sont repartis (un gel qui commence
+ * pendant l'attente est attendu aussi). Avant de quitter (`app/beforeQuit.ts`).
+ */
+export async function freezesOver(): Promise<void> {
+  while (freezes.size) await Promise.all([...freezes.values()].map((f) => f.over));
+}
+
 /** La page est-elle gelée (ou ses enregistrements retenus encore en train de repartir) ? */
 export const isFrozen = (pageId: string) => freezes.has(pageId);
 

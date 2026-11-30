@@ -99,3 +99,23 @@ describe('réglage de l’accueil', () => {
     expect(writes).not.toHaveBeenCalled();
   });
 });
+
+describe('vidage avant de quitter', () => {
+  it('rend la fin de l’écriture en attente', async () => {
+    let finish = () => {};
+    writes.mockImplementation(() => new Promise<void>((resolve) => (finish = resolve)) as never);
+    const { setSize } = useHome.getState();
+    setSize('quote', { w: 2, h: 2 });
+    setSize('quote', { w: 3, h: 2 });
+    let done = false;
+    const flushed = useHome
+      .getState()
+      .flush()
+      .then(() => (done = true));
+    await Promise.resolve();
+    expect(done).toBe(false);
+    finish();
+    await flushed;
+    expect(done).toBe(true);
+  });
+});

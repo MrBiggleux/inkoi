@@ -5,6 +5,7 @@ mod error;
 
 mod ai;
 mod ai_tools;
+mod app_menu;
 mod background;
 mod books;
 mod commands;
@@ -101,7 +102,8 @@ pub fn run_mcp_if_asked() -> Option<i32> {
 }
 
 pub fn run() {
-    tauri::Builder::default()
+    // Menu de l'application (macOS) : son « Quitter » (⌘Q) passe par `ExitRequested` (`app_menu.rs`).
+    app_menu::with_menu(tauri::Builder::default())
         // Un second lancement (raccourci, session) montre la fenêtre déjà ouverte (#98).
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             background::show_main(app)
@@ -389,7 +391,8 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("erreur au lancement d'Inkoi")
         .run(|app, event| {
-            // Quitter (menu de l'icône, ⌘Q, mise à jour) : la page envoie d'abord ce qui attend.
+            // Quitter (⌘Q, menu de l'icône, mise à jour, fenêtre fermée) : la page envoie d'abord
+            // ce qui attend (`quit.rs`).
             if let tauri::RunEvent::ExitRequested { code, api, .. } = &event {
                 quit::on_exit_requested(app, *code, api);
             }

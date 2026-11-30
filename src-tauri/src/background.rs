@@ -140,26 +140,44 @@ pub fn start(app: &AppHandle) {
     });
 }
 
-/// La fenêtre se ferme : cachée si l'icône est là pour la rouvrir.
+/// Ce que fait la fermeture d'une fenêtre.
+#[derive(Debug, PartialEq, Eq)]
+pub enum OnClose {
+    /// Cachée : la note rapide, ou la fenêtre principale quand l'icône est là pour la rouvrir.
+    Hide,
+    /// Quitter l'application, après que la page a envoyé ce qui attend (`quit.rs`) : la fenêtre
+    /// principale sans icône. Détruire la seule fenêtre principale laisserait le processus en
+    /// vie, sans fenêtre ni icône, tenu par la note rapide préchargée et cachée.
+    Quit,
+    /// Fermée : toute autre fenêtre.
+    Close,
+}
+
+/// La décision, à part pour être testée.
+pub fn on_close(label: &str, tray_kept: bool) -> OnClose {
+    match label {
+        quick_note::LABEL => OnClose::Hide,
+        "main" if tray_kept => OnClose::Hide,
+        "main" => OnClose::Quit,
+        _ => OnClose::Close,
+    }
+}
+
+/// La fenêtre se ferme : cachée si l'icône est là pour la rouvrir, sinon l'application quitte.
 pub fn on_close_requested(window: &tauri::Window, api: &tauri::CloseRequestApi) {
-    // Note rapide : toujours cachée, son brouillon reste prêt.
-    if window.label() == quick_note::LABEL {
-        api.prevent_close();
-        let _ = window.hide();
-        return;
-    }
     let app = window.app_handle();
-    let keep = app.state::<AppState>().background.tray.load(Ordering::Relaxed);
-    if keep && app.tray_by_id(TRAY_ID).is_some() {
-        api.prevent_close();
-        let _ = window.hide();
-        return;
-    }
-    // Fenêtre principale vraiment fermée : la page envoie d'abord ce qui attend (`quit.rs`),
-    // puis la fenêtre se ferme.
-    if window.label() == "main" {
-        api.prevent_close();
-        crate::quit::request(app, crate::quit::Then::Close);
+    let tray_kept =
+        app.state::<AppState>().background.tray.load(Ordering::Relaxed) && app.tray_by_id(TRAY_ID).is_some();
+    match on_close(window.label(), tray_kept) {
+        OnClose::Hide => {
+            api.prevent_close();
+            let _ = window.hide();
+        }
+        OnClose::Quit => {
+            api.prevent_close();
+            crate::quit::request(app, 0);
+        }
+        OnClose::Close => {}
     }
 }
 
@@ -176,6 +194,10 @@ pub fn show_main(app: &AppHandle) {
 fn refresh_tray(app: &AppHandle) {
     let state = app.state::<AppState>();
     let texts = state.background.texts.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    // « Quitter » du menu de l'application (macOS), dans la langue de l'interface.
+    if let Some(texts) = &texts {
+        crate::app_menu::set_quit_text(app, &texts.tray_quit);
+    }
     let wanted = state.background.tray.load(Ordering::Relaxed);
     let (true, Some(texts)) = (wanted, texts) else {
         let _ = app.remove_tray_by_id(TRAY_ID);
@@ -400,6 +422,17 @@ pub async fn system_background_set(app: AppHandle, patch: BackgroundPatch) -> Cm
 mod tests {
     use super::*;
     use inkoi_core::tasks::Task;
+
+    /// Relecture de la PR 538, point 5 : la fenêtre principale fermée sans icône quitte
+    /// l'application (la détruire laissait le processus en vie, tenu par la note rapide cachée).
+    #[test]
+    fn closing_the_main_window_quits_unless_the_tray_keeps_it() {
+        assert_eq!(on_close("main", true), OnClose::Hide);
+        assert_eq!(on_close("main", false), OnClose::Quit);
+        assert_eq!(on_close(quick_note::LABEL, false), OnClose::Hide);
+        assert_eq!(on_close(quick_note::LABEL, true), OnClose::Hide);
+        assert_eq!(on_close("autre", false), OnClose::Close);
+    }
 
     /// Relecture de la PR 511, point 8 : le rappel d'une tâche de fiche dit sa tâche et sa ligne
     /// à l'interface (« Ouvrir » mène à la fiche, sur la case) ; celui d'une autre tâche, non.

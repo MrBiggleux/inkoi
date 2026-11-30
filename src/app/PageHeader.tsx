@@ -49,10 +49,7 @@ export function PageHeader({
   // En-tête étroit : « Ajouter une couverture » passe par le menu de la page ; le choix s'ouvre
   // alors sous le bouton du menu, seul repère resté à l'écran.
   const menuButton = useRef<HTMLButtonElement>(null);
-  const saveTitle = useDebouncedCallback(
-    (value: string) => void update(page.id, { title: value }),
-    400,
-  );
+  const saveTitle = useDebouncedCallback((value: string) => update(page.id, { title: value }), 400);
   // Page vierge tout juste créée : le curseur attend dans le titre, on la nomme sans clic.
   const titleInput = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {

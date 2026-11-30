@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { backend } from '@/lib/backend';
+import { delayedWrite } from '@/lib/hooks';
 import {
   closeOthers,
   closeRight,
@@ -264,13 +265,12 @@ function saved() {
     : { tabs };
 }
 
-// Onglets enregistrés peu après chaque changement (un seul écrit pour une rafale).
-let saveTimer: number | undefined;
+// Onglets enregistrés peu après chaque changement (un seul écrit pour une rafale), envoyés sans
+// attendre avant de changer de page ou de quitter (`delayedWrite`, `flushPendingSaves`).
+const scheduleTabs = delayedWrite(400);
 function saveSoon() {
-  window.clearTimeout(saveTimer);
-  saveTimer = window.setTimeout(() => {
-    void backend.setSetting(TABS_KEY, saved()).catch(() => undefined);
-  }, 400);
+  // Lus au moment d'écrire : la dernière liste de la rafale.
+  scheduleTabs(() => backend.setSetting(TABS_KEY, saved()).catch(() => undefined));
 }
 useTabs.subscribe((state, previous) => {
   if (state.ready && state.tabs !== previous.tabs) saveSoon();

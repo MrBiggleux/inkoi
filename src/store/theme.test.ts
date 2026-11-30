@@ -270,3 +270,18 @@ describe('applyTheme', () => {
     expect(document.documentElement.dataset.halos).toBe('off');
   });
 });
+
+describe('écriture retardée du thème', () => {
+  it('part sans attendre avant de changer de page ou de quitter (`flushPendingSaves`)', async () => {
+    // Magasin et vidage du même chargement (les relancements plus haut rechargent les modules).
+    vi.resetModules();
+    const { startPendingSaves } = await import('@/lib/hooks');
+    const { useThemeStore: store } = await import('./theme');
+    settings.delete('ui.theme');
+    const { setTheme } = store.getState();
+    setTheme((theme) => ({ ...theme, id: 'retouche-avant-de-quitter' }));
+    expect(settings.has('ui.theme')).toBe(false);
+    await startPendingSaves().started;
+    expect((settings.get('ui.theme') as { id: string }).id).toBe('retouche-avant-de-quitter');
+  });
+});

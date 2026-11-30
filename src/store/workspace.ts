@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { getFullPage } from '@/features/export/fullPage';
 import { create } from 'zustand';
-import { flushPendingSaves, useDebouncedCallback } from '@/lib/hooks';
+import { flushPendingSaves, heldUntilWritten, useDebouncedCallback } from '@/lib/hooks';
 import { backend } from '@/lib/backend';
 import { isDemo } from '@/lib/platform';
 import { isReadOnlyPage } from '@/lib/pageKinds';
@@ -368,13 +368,17 @@ export function usePageSaver<T>(
   // Révision au montage : l'éditeur est recréé quand elle change.
   const revision = useRef(useWorkspace.getState().revisions[page.id] ?? 0);
   const send = (content: T) => {
-    void update(page.id, { content }, { revision: revision.current, page });
+    const written = update(page.id, { content }, { revision: revision.current, page });
     after?.(content);
+    return written;
   };
+  // La promesse rendue couvre l'attente et l'écriture : `startPendingSaves` l'attend avant de
+  // quitter. Un enregistrement déjà parti vers la retenue (délai écoulé pendant un geste) est
+  // inscrit jusqu'à son écriture (`heldUntilWritten`), attendu lui aussi (`app/beforeQuit.ts`).
   return useDebouncedCallback((content: T) => {
     const wait = hold?.wait();
-    if (wait && hold) void wait.then(() => send(hold.latest()));
-    else send(content);
+    if (wait && hold) return heldUntilWritten(wait.then(() => send(hold.latest())));
+    return send(content);
   }, delay);
 }
 

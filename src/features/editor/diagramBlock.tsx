@@ -1,10 +1,11 @@
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from '@tiptap/react';
 import { PencilRuler, Trash2, Waypoints } from 'lucide-react';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Modal } from '@/bestiaire/Modal';
 import type { DiagramContent } from '@/features/diagram/model';
 import { useT } from '@/i18n';
+import { useDelayedAttribute } from './delayedAttribute';
 import { toast } from '@/store/toasts';
 
 // Astuce React : `lazy` garde React Flow (lourd) hors du morceau de l'éditeur ; il n'est
@@ -14,7 +15,6 @@ const DiagramCanvas = lazy(() =>
 );
 
 /** Sauvegarde retardée : une seule transaction du document par rafale de changements. */
-const SAVE_DELAY = 400;
 
 type Read = { diagram: DiagramContent; svg: string | null } | { error: 'newer' | 'invalid' };
 
@@ -45,8 +45,6 @@ function DiagramView({
   const [read, setRead] = useState<Read | null>(null);
   // Un bloc qui vient d'être inséré (vide) s'ouvre aussitôt pour être dessiné.
   const [open, setOpen] = useState(value === null && editor.isEditable);
-  const pending = useRef<DiagramContent | null>(null);
-  const timer = useRef<number | undefined>(undefined);
 
   useEffect(() => {
     let alive = true;
@@ -56,25 +54,14 @@ function DiagramView({
     };
   }, [value]);
 
-  const flush = () => {
-    window.clearTimeout(timer.current);
-    if (pending.current) updateAttributes({ diagram: pending.current });
-    pending.current = null;
-  };
-  const save = (diagram: DiagramContent) => {
-    pending.current = diagram;
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(flush, SAVE_DELAY);
-  };
+  const { save, flush } = useDelayedAttribute<DiagramContent>(
+    (diagram) => updateAttributes({ diagram }),
+    () => !editor.isDestroyed,
+  );
   const close = () => {
     flush();
     setOpen(false);
   };
-  // Pas de minuterie orpheline quand le bloc disparaît.
-  useEffect(() => {
-    const pendingTimer = timer;
-    return () => window.clearTimeout(pendingTimer.current);
-  }, []);
 
   const editable = editor.isEditable && read !== null && !('error' in read);
   const diagram = read && !('error' in read) ? read.diagram : null;
