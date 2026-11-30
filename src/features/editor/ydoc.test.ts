@@ -53,6 +53,22 @@ const INPUTS: Case[] = [
     },
   },
   {
+    // Gras sur un appareil, code sur l'autre : Yjs garde les deux, le cœur et l'éditeur aussi.
+    // L'éditeur ne montre que le code (`sharedContent.ts`), sans réécrire le document.
+    name: 'marques fusionnées de deux appareils',
+    input: {
+      type: 'doc',
+      content: [
+        p(
+          text('lancer '),
+          text('npm test', [{ type: 'bold' }, { type: 'code' }]),
+          text(' ou '),
+          text('make', [{ type: 'code' }, { type: 'link', attrs: { href: 'https://exemple.fr' } }]),
+        ),
+      ],
+    },
+  },
+  {
     name: 'mentions et tâches',
     input: {
       type: 'doc',

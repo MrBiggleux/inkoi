@@ -1411,8 +1411,20 @@ le contenu de la page : l'index, les relations, les tâches, la recherche et les
   (`drop_deleted_pages_data`, à côté de ses versions) que sur un appareil qui n'a rien échangé avec un coffre
   depuis sa dernière connexion ; la règle et ses raisons sont dans [SYNC-FORMAT.md](SYNC-FORMAT.md) § 5.
 - **Éditeur** (`DocumentEditor.tsx`) : l'état est chargé avant l'éditeur ; chaque mise à jour Yjs part, regroupée
-  toutes les 600 ms, avec le JSON de l'éditeur (`pages_save_doc`). Annuler et rétablir passent par Yjs. Un contenu que
-  le schéma ne sait pas afficher met l'éditeur en lecture seule (`enableContentCheck`) au lieu d'être supprimé.
+  toutes les 600 ms, avec le JSON de l'éditeur (`pages_save_doc`). Annuler et rétablir passent par Yjs.
+- **Contenu fusionné, contenu inconnu** (`src/features/editor/sharedContent.ts`) : Yjs fusionne sans connaître le
+  schéma, et deux gestes valides faits chacun de son côté peuvent laisser ce que le schéma refuse (gras ici et code
+  là sur le même texte, liste ou encadré vidé par deux suppressions, colonnes réduites à une ou passées à sept,
+  élément de liste qui ne commence plus par un paragraphe).
+  - La projection du `Y.Doc` vers ProseMirror le **répare à la lecture**, par une règle déterministe : le code
+    l'emporte sur les autres marques (règle `addToSet` de ProseMirror, le résultat de deux gestes faits l'un après
+    l'autre), un conteneur reçoit le bloc vide qui lui manque, une colonne en trop rejoint la précédente.
+  - Rien n'est écrit à l'ouverture : un bloc réparé rejoint le `Y.Doc` quand l'utilisateur le modifie, et deux
+    appareils qui le modifient écrivent la même réparation, sans va-et-vient. Le cœur garde le `Y.Doc` tel quel
+    (cas partagé « marques fusionnées ») ; les exports et le livre montrent le code seul, comme l'éditeur.
+  - Un contenu inconnu (nœud ou marque d'une version plus récente) met l'éditeur en lecture seule sans toucher au
+    `Y.Doc` (`onInvalidContent` de `y-tiptap`, puis `enableContentCheck`). Sans `onInvalidContent`, `y-tiptap` 3.3
+    effaçait du document partagé tout élément qu'il ne savait pas construire.
 - **Écritures hors de l'éditeur** (agenda, modèles, IA, archive, corbeille) : `update_page` et `import_page` amènent
   l'état Yjs au nouveau contenu en ne remplaçant que les blocs changés (comparés sur le JSON d'avant, sans dériver tout
   le document) ; une modification faite ailleurs dans un autre bloc est gardée à la fusion.

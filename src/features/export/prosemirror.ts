@@ -634,9 +634,22 @@ function simplify(node: PMNode): PMNode[] {
         },
       ];
     }
+    case 'text':
+      return [shownMarks(node)];
     default:
       return node.content ? [{ ...node, content: inner() }] : [node];
   }
+}
+
+/**
+ * Texte avec les marques que l'éditeur montre : le code exclut toutes les autres. Deux appareils
+ * peuvent les avoir posées chacun de son côté (gras ici, code là) ; l'éditeur garde alors le code
+ * (`compatibleMarks`, `src/features/editor/sharedContent.ts`) et l'export fait de même.
+ */
+function shownMarks(node: PMNode): PMNode {
+  const marks = node.marks ?? [];
+  if (marks.length < 2 || !marks.some((m) => m.type === 'code')) return node;
+  return { ...node, marks: marks.filter((m) => m.type === 'code') };
 }
 
 export const children = (node: PMNode): PMNode[] => node.content ?? [];

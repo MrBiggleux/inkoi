@@ -170,9 +170,21 @@ pub fn plain_text(node: &Value) -> String {
     out.trim().to_owned()
 }
 
+/// Marques d'un texte telles que l'éditeur les montre : le code exclut toutes les autres. Deux
+/// appareils peuvent les avoir posées chacun de son côté (gras ici, code là) ; l'éditeur garde
+/// alors le code (`compatibleMarks`, `src/features/editor/sharedContent.ts`), le livre aussi.
+fn shown_marks(node: &Value) -> Vec<&Value> {
+    let marks = node
+        .get("marks")
+        .and_then(Value::as_array)
+        .map_or(&[][..], Vec::as_slice);
+    let code = marks.iter().any(|m| kind(m) == "code");
+    marks.iter().filter(|m| !code || kind(m) == "code").collect()
+}
+
 /// Marque d'index (`indexTerm`) d'un texte, comparée par valeur d'un texte à l'autre.
 fn index_mark(node: &Value) -> Option<&Value> {
-    node.get("marks")?.as_array()?.iter().find(|m| kind(m) == "indexTerm")
+    shown_marks(node).into_iter().find(|m| kind(m) == "indexTerm")
 }
 
 /// Éléments en ligne d'un paragraphe ou d'un titre.
@@ -215,13 +227,11 @@ pub fn inlines(nodes: &[Value]) -> Vec<Inline> {
                 if text.is_empty() {
                     continue;
                 }
-                let marks = node
-                    .get("marks")
-                    .and_then(Value::as_array)
-                    .map_or(&[][..], Vec::as_slice);
+                let marks = shown_marks(node);
                 let has = |t: &str| marks.iter().any(|m| kind(m) == t);
                 let link = marks
                     .iter()
+                    .copied()
                     .find(|m| kind(m) == "link")
                     .and_then(|m| attr_str(m, "href"))
                     .and_then(safe_link);
@@ -512,6 +522,47 @@ mod tests {
         assert_eq!(inlines[4], Inline::text(" "));
         assert_eq!(inlines[5], Inline::Break);
         assert_eq!(inlines[6], Inline::text("Chapitre 2"));
+    }
+
+    #[test]
+    fn code_hides_the_marks_another_device_added() {
+        // Gras, lien et terme d'index posés sur un appareil, code sur l'autre : le livre montre le
+        // code seul, comme l'éditeur.
+        let marks = json!([
+            { "type": "bold" }, { "type": "italic" }, { "type": "code" },
+            { "type": "link", "attrs": { "href": "https://inkoi.app" } },
+            { "type": "indexTerm", "attrs": { "entry": "phare" } }
+        ]);
+        let inlines = inlines(&[json!({ "type": "text", "text": "phare", "marks": marks })]);
+        assert_eq!(
+            inlines,
+            vec![Inline::Text {
+                text: "phare".into(),
+                bold: false,
+                italic: false,
+                underline: false,
+                strike: false,
+                code: true,
+                sup: false,
+                sub: false,
+                link: None,
+            }]
+        );
+        // Sans code, les marques restent.
+        let bold = inlines_of(json!([{ "type": "bold" }, { "type": "italic" }]));
+        assert!(matches!(
+            &bold[0],
+            Inline::Text {
+                bold: true,
+                italic: true,
+                code: false,
+                ..
+            }
+        ));
+    }
+
+    fn inlines_of(marks: Value) -> Vec<Inline> {
+        inlines(&[json!({ "type": "text", "text": "x", "marks": marks })])
     }
 
     #[test]

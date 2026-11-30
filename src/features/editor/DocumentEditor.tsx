@@ -3,7 +3,6 @@ import { FootnoteEditorHost, FootnoteList } from './FootnoteViews';
 import { SelectionMenu } from './moveText';
 import { Spellcheck } from './spellcheck';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import Collaboration from '@tiptap/extension-collaboration';
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
 import { Bold, Highlighter, Italic as ItalicIcon, Tags } from 'lucide-react';
@@ -30,7 +29,8 @@ import { DocumentToolbar } from './DocumentToolbar';
 import { openIndexTerm } from './indexTerms';
 import { BlockHandle } from './BlockHandle';
 import { TableMenu } from './blocks';
-import { DocAttrsSync, FRAGMENT, fromBase64, toBase64 } from './collab';
+import { FRAGMENT, fromBase64, toBase64 } from './collab';
+import { collaborationExtensions } from './sharedContent';
 import { documentExtensions } from './extensions';
 import { returnPendingImages } from './imagePending';
 import { activateEditor } from './activeEditor';
@@ -236,11 +236,13 @@ function CollaborativeEditor({ page, doc }: { page: Page; doc: LoadedDoc }) {
       SelectionMenu.configure({ pageId: page.id }),
       // Propositions de « Relire et corriger » (#103), en décorations.
       AiReview,
-      Collaboration.configure({ document: ydoc, field: FRAGMENT }),
-      DocAttrsSync.configure({ document: ydoc }),
+      // Contenu fusionné de deux appareils réparé à la lecture ; un contenu que ce schéma ne sait
+      // pas afficher (version plus récente…) n'est ni supprimé ni réécrit : l'éditeur passe en
+      // lecture seule (`sharedContent.ts`).
+      ...collaborationExtensions(ydoc, (error) => setInvalid(error.message || '?')),
     ],
-    // Un contenu que ce schéma ne sait pas afficher (version plus récente…) n'est ni supprimé
-    // ni réécrit : l'éditeur passe en lecture seule.
+    // Seconde garde : un document que ProseMirror refuse encore (`check()`) met aussi en lecture
+    // seule.
     enableContentCheck: true,
     onContentError: ({ error }) => setInvalid(error.message || '?'),
     editable: !doc.awaiting,
