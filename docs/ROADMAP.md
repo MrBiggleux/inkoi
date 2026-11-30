@@ -708,6 +708,9 @@ l'ADR 0020.
   suppression à la demande, en deux temps, qui suit la synchronisation.
 - `feat(export): option pour réduire les images d'un export` (S, M1.2). Désactivée par défaut ; les données
   enregistrées ne changent pas.
+- `feat(sync): déplacer ou copier le coffre, sans en créer un nouveau` (L, M2.1). Demande de l'auteur du 30 novembre
+  2026 : changer le dossier du coffre en gardant le même coffre et le même appareil, sans rien republier ; copie
+  contrôlée sur une clé USB, un disque externe ou un partage réseau.
 
 ### Plus tard
 

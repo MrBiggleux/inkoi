@@ -4160,6 +4160,35 @@ Le suivi de {{C7.3}} récupère déjà les tickets assignés (non terminés) à 
     ],
     domaines: ['editor', 'core'],
   },
+  {
+    cle: 'M2.5',
+    numero: 514,
+    epique: 'M2',
+    titre: 'feat(sync): déplacer ou copier le coffre, sans en créer un nouveau',
+    taille: 'L',
+    dependances: ['M2.1'],
+    contexte:
+      'Demande de l’auteur (30 novembre 2026) : démarrer une synchronisation sur le coffre actuel, sans en créer un nouveau ; cela revient à déplacer le coffre, et autant proposer d’en faire une copie sur une clé USB, un disque externe ou un espace réseau. Aujourd’hui, changer de dossier oblige à déconnecter l’appareil, puis à créer un coffre neuf (nouvelle phrase secrète, tout est republié, chaque autre appareil doit le rejoindre) ou à copier le dossier « Inkoi » à la main et à le rejoindre : l’appareil y entre sous un nouvel identifiant (`device_id` tiré au sort à chaque connexion), son état de synchronisation est effacé (`clear_sync_state`), tout est republié, et son ancien dossier d’appareil reste dans le coffre. Rien ne fait non plus une copie contrôlée du coffre ailleurs.',
+    aFaire: [
+      'À décider d’abord : faut-il un ADR (le format du coffre ne devrait pas changer, mais le comportement des autres appareils après un déplacement est à fixer) ; la copie sur un support externe est-elle seulement manuelle, ou aussi rappelée',
+      'Déplacer le coffre (Réglages › Synchronisation, appareil connecté) : destination choisie dans le dialogue natif (jeton, comme {{F0.4}}), copie, contrôle de la copie (en-tête et texte de contrôle relus avec la clé, nombre et taille des fichiers), puis l’appareil est relié au nouveau dossier avec le même coffre, le même identifiant d’appareil, la même clé et son état de synchronisation : rien n’est republié',
+      'L’ancien dossier n’est jamais supprimé d’office : sa suppression est proposée à part, après confirmation, une fois la copie contrôlée',
+      'Changer de dossier sans copier : la destination contient déjà ce même coffre (déplacé par l’outil de synchronisation ou copié à la main) ; l’appareil y est relié tel quel. Un autre coffre dans la destination : refus, avec le message qui le dit',
+      'Autres appareils : ce qu’ils voient quand le coffre a bougé (dossier absent ou vide), et le même « Changer de dossier » pour les y relier',
+      'Copier le coffre vers un dossier au choix (clé USB, disque externe, partage réseau), contrôlée de la même façon, sans changer le dossier de synchronisation ; la carte dit ce que la copie contient et ne contient pas (chiffrée ; ni réglages propres à l’appareil, ni versions non nommées) et renvoie vers « Toutes mes données » pour une archive complète',
+      'Reprendre une copie : vérifier que « Rejoindre › Reprendre le coffre » suffit depuis une copie faite ainsi, et le dire dans l’aide',
+      'Refusé pendant un passage de synchronisation (verrou des passages, comme le compactage {{M2.1}}) ; place libre de la destination vérifiée avant de copier ; support retiré ou réseau coupé en cours de copie : la copie partielle est retirée, le coffre d’origine et la configuration ne changent pas',
+      'Avancement et annulation pour un gros coffre, hors du fil de l’interface ; `docs/ARCHITECTURE.md` et `docs/SYNC-FORMAT.md` si un fichier du coffre change',
+    ],
+    criteres: [
+      'Après un déplacement, le passage suivant ne republie rien ; les autres appareils, une fois reliés au nouveau dossier, ne voient ni appareil en double ni page revenue',
+      'Arrêt brutal à chaque étape (essai) : l’appareil reste relié à l’ancien dossier ou au nouveau, jamais à un coffre incomplet ; aucune page, pièce jointe ni version n’est perdue',
+      'Une copie faite sur un support externe se reprend sur un autre ordinateur avec la phrase secrète',
+      'Aucun chemin de dossier ne vient de l’interface (dialogue natif et jeton) ; la phrase secrète et la clé ne quittent pas le trousseau, rien de plus n’est écrit en clair dans le coffre',
+      'Textes dans les trois langues ; le moteur de démonstration fait de même',
+    ],
+    domaines: ['storage', 'ui'],
+  },
 ];
 
 /**
