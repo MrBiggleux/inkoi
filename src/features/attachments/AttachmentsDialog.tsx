@@ -21,6 +21,7 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { holdFocus } from '@/app/focus';
+import { askConfirm } from '@/bestiaire/confirm';
 import { Modal } from '@/bestiaire/Modal';
 import { Select } from '@/bestiaire/Select';
 import { recordDraftFiles } from '@/features/quicknote/draftFiles';
@@ -37,6 +38,7 @@ import {
   displayName,
   FILTERS,
   kindOf,
+  selectable,
   SORTS,
   visibleFiles,
   type AttachmentFilter,
@@ -65,6 +67,9 @@ const STATUS_COLORS: Record<AttachmentUse['status'], string> = {
   orphan: 'orange',
 };
 
+/** Étiquette d'un fichier mis de côté et encore orphelin. */
+const ASIDE_COLOR = 'purple';
+
 /** Filtres toujours proposés ; les autres seulement quand ils ont des fichiers. */
 const ALWAYS_SHOWN: AttachmentFilter[] = ['all', 'orphan', 'kept'];
 
@@ -87,7 +92,12 @@ async function readInventory(): Promise<AttachmentInventory> {
  * Vue « Pièces jointes » (M2.2, Réglages › Données) : chaque fichier du dossier des pièces
  * jointes, avec ce qui le cite, calculé par le cœur à l'ouverture (toute la base lue, hors du fil
  * de l'interface). Liste virtualisée, tri, filtres, recherche ; le détail d'un fichier dit les
- * pages et les lignes qui le citent, et les ouvre. Rien n'est supprimé ici (lot M2.3).
+ * pages et les lignes qui le citent, et les ouvre.
+ *
+ * Nettoyage (M2.3, ADR 0020) : les orphelines se choisissent (une case par ligne, ou toutes celles
+ * du filtre), puis se mettent de côté après une confirmation qui dit leur nombre, la place rendue
+ * et la date du retrait. Le cœur revoit le choix ; le fichier reste lisible jusqu'à son retrait, et
+ * « Remettre » l'annule. Rien n'est effacé ici.
  *
  * Journal verrouillé : le cœur n'en lit rien. Ce que rien d'autre ne cite est « inconnu » ; un
  * tel fichier n'a ni nom (il viendrait de l'entrée) ni aperçu (ce pourrait être sa photo), ni dans
@@ -104,6 +114,9 @@ export default function AttachmentsDialog({ onClose }: { onClose: () => void }) 
   const [selected, setSelected] = useState<string | null>(null);
   // Fichier dont le détail vient d'être fermé : la liste lui rend le focus.
   const [returnTo, setReturnTo] = useState<string | null>(null);
+  // Orphelines choisies pour la mise de côté, et ce que la dernière action a donné (zone vivante).
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [notice, setNotice] = useState<string | null>(null);
   const body = useRef<HTMLDivElement>(null);
 
   const unlocked = useJournalLock((s) => !!s.status?.unlocked);
@@ -147,6 +160,63 @@ export default function AttachmentsDialog({ onClose }: { onClose: () => void }) 
   // verrouillé ou une source abîmée (une entrée scellée indéchiffrable, peut-être) : c'est voulu,
   // ce pourrait être une photo du journal, même journal ouvert.
   const hideUnknown = !!inventory && (inventory.unread > 0 || inventory.unreadable.length > 0);
+  // Seules comptent les choisies encore orphelines dans ce qui vient d'être lu : une relecture
+  // retire d'elle-même du choix ce qui ne l'est plus. Dérivé, sans effet.
+  const picked = useMemo(() => {
+    const ids = new Set(chosen);
+    return inventory ? inventory.files.filter((f) => ids.has(f.id) && selectable(f)) : [];
+  }, [inventory, chosen]);
+  const pickedIds = useMemo(() => new Set(picked.map((f) => f.id)), [picked]);
+  const toggle = useCallback(
+    (id: string) =>
+      setChosen((list) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id])),
+    [],
+  );
+
+  const setAside = async () => {
+    if (!inventory || !picked.length) return;
+    const bytes = picked.reduce((sum, f) => sum + f.size, 0);
+    const until = new Date(Date.now() + inventory.asideDays * 86_400_000);
+    const ok = await askConfirm({
+      title: t('settings.data.attachments.asideTitle', { count: picked.length }),
+      message: t('settings.data.attachments.asideConfirm', {
+        count: picked.length,
+        days: inventory.asideDays,
+        date: longDate(until.toISOString(), locale),
+        size: formatFileSize(bytes),
+      }),
+      confirmLabel: t('settings.data.attachments.setAside'),
+    });
+    if (!ok) return;
+    try {
+      const report = await backend.setAttachmentsAside(picked.map((f) => f.id));
+      const done = t('settings.data.attachments.asideDone', {
+        count: report.ids.length,
+        size: formatFileSize(report.bytes),
+        date: longDate(report.until, locale),
+      });
+      const refused = report.refused.length
+        ? ` ${t('settings.data.attachments.asideRefused', { count: report.refused.length })}`
+        : '';
+      setNotice(done + refused);
+      setChosen([]);
+      // Ce qui vient d'être mis de côté se montre, avec sa date de retrait.
+      if (report.ids.length) setFilter('aside');
+    } catch (error) {
+      setNotice(t('settings.data.attachments.asideFailed', { message: describeError(error) }));
+    }
+    setAttempt((n) => n + 1);
+  };
+
+  const restore = async (id: string) => {
+    try {
+      await backend.restoreAttachments([id]);
+      setNotice(t('settings.data.attachments.restored'));
+    } catch (error) {
+      setNotice(t('settings.data.attachments.restoreFailed', { message: describeError(error) }));
+    }
+    setAttempt((n) => n + 1);
+  };
 
   return (
     <Modal
@@ -161,7 +231,7 @@ export default function AttachmentsDialog({ onClose }: { onClose: () => void }) 
       <div ref={body} className="modal-body attachments-body" tabIndex={-1}>
         {/* Astuce React : la zone vivante est toujours rendue ; seul son texte change. */}
         <p className="hint" role="status">
-          {!current ? t('settings.data.attachments.loading') : null}
+          {!current ? t('settings.data.attachments.loading') : notice}
         </p>
         {current && 'error' in current && (
           <div className="attachments-failed">
@@ -178,6 +248,7 @@ export default function AttachmentsDialog({ onClose }: { onClose: () => void }) 
             file={file}
             days={inventory.orphanAfterDays}
             hidden={hideUnknown && file.status === 'unknown'}
+            onRestore={() => void restore(file.id)}
             onBack={() => {
               setReturnTo(file.id);
               setSelected(null);
@@ -201,9 +272,25 @@ export default function AttachmentsDialog({ onClose }: { onClose: () => void }) 
               focusSearch={returnTo === null}
             />
             <Notes inventory={inventory} />
+            {(shown === 'orphan' || picked.length > 0) && total && total.orphan > 0 && (
+              <SelectionBar
+                total={total.orphan}
+                picked={picked}
+                allPicked={picked.length === total.orphan}
+                onAll={(all) =>
+                  setChosen(all ? inventory.files.filter(selectable).map((f) => f.id) : [])
+                }
+                onSetAside={() => void setAside()}
+              />
+            )}
             {files.length ? (
               <FileList
                 files={files}
+                // Les cases ne vont qu'avec le filtre « Orphelines », où chaque ligne en a une : à
+                // 390 px, une colonne vide sur les autres lignes leur prendrait 44 px.
+                selecting={shown === 'orphan'}
+                picked={pickedIds}
+                onToggle={toggle}
                 hideUnknown={hideUnknown}
                 focusId={returnTo}
                 onFocused={() => setReturnTo(null)}
@@ -255,6 +342,45 @@ function Notes({ inventory }: { inventory: AttachmentInventory }) {
         </p>
       )}
     </>
+  );
+}
+
+/** Choix des orphelines : tout ou rien, ce qui est choisi, et l'action. Un seul `.primary`. */
+function SelectionBar(props: {
+  total: number;
+  picked: AttachmentUse[];
+  allPicked: boolean;
+  onAll: (all: boolean) => void;
+  onSetAside: () => void;
+}) {
+  const t = useT();
+  const size = props.picked.reduce((sum, f) => sum + f.size, 0);
+  return (
+    <div className="attachments-selection">
+      <label className="attachments-select-all">
+        <input
+          type="checkbox"
+          checked={props.allPicked}
+          onChange={(event) => props.onAll(event.target.checked)}
+        />
+        {t('settings.data.attachments.selectAll')}
+      </label>
+      <span className="muted attachments-picked">
+        {t('settings.data.attachments.selection', {
+          count: props.picked.length,
+          total: props.total,
+          size: formatFileSize(size),
+        })}
+      </span>
+      <button
+        type="button"
+        className="btn primary small"
+        disabled={!props.picked.length}
+        onClick={props.onSetAside}
+      >
+        {t('settings.data.attachments.setAside')}
+      </button>
+    </div>
   );
 }
 
@@ -340,13 +466,18 @@ function Toolbar(props: {
 
 function FileList(props: {
   files: AttachmentUse[];
+  /** Une case avant chaque ligne qui peut être choisie. */
+  selecting: boolean;
+  /** Orphelines choisies pour la mise de côté. */
+  picked: Set<string>;
+  onToggle: (id: string) => void;
   hideUnknown: boolean;
   focusId: string | null;
   onFocused: () => void;
   onSelect: (id: string) => void;
 }) {
   const t = useT();
-  const { files, focusId, onFocused } = props;
+  const { files, focusId, onFocused, selecting } = props;
   const scroller = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
   const current = Math.max(0, Math.min(active, files.length - 1));
@@ -431,6 +562,9 @@ function FileList(props: {
                 file={file}
                 index={item.index}
                 hidePreview={props.hideUnknown && file.status === 'unknown'}
+                selecting={selecting}
+                picked={props.picked.has(file.id)}
+                onToggle={props.onToggle}
                 tabbable={item.index === current}
                 onSelect={props.onSelect}
                 onFocus={setActive}
@@ -449,6 +583,9 @@ const FileRow = memo(function FileRow({
   file,
   index,
   hidePreview,
+  selecting,
+  picked,
+  onToggle,
   tabbable,
   onSelect,
   onFocus,
@@ -456,6 +593,10 @@ const FileRow = memo(function FileRow({
   file: AttachmentUse;
   index: number;
   hidePreview: boolean;
+  /** La liste a une colonne de cases. */
+  selecting: boolean;
+  picked: boolean;
+  onToggle: (id: string) => void;
   tabbable: boolean;
   onSelect: (id: string) => void;
   onFocus: (index: number) => void;
@@ -463,37 +604,68 @@ const FileRow = memo(function FileRow({
   const t = useT();
   const locale = useLocale();
   const kind = kindOf(file.id);
+  const removal = file.aside
+    ? t('settings.data.attachments.removalOn', { date: shortDate(file.aside.until, locale) })
+    : '';
   return (
-    <button
-      type="button"
-      className="attachments-item"
-      tabIndex={tabbable ? 0 : -1}
-      onClick={() => onSelect(file.id)}
-      // Un clic ou un Tab qui pose le focus ici en fait la ligne active, gardée dessinée.
-      onFocus={() => onFocus(index)}
-    >
-      <Thumb id={file.id} kind={kind} hidden={hidePreview} />
-      <span className="attachments-text">
-        <span className="attachments-name">{displayName(file)}</span>
-        <span className="attachments-meta faint">
-          {[typeLabel(t, file.id, kind), formatFileSize(file.size), dateLabel(file, locale)]
-            .filter(Boolean)
-            .join(' · ')}
+    <div className="attachments-line">
+      {selecting && selectable(file) && (
+        // Case à part du bouton (un champ ne va pas dans un bouton) ; même place dans l'ordre
+        // du clavier que la ligne, et une zone de toucher de toute la hauteur.
+        <label className="attachments-check">
+          <input
+            type="checkbox"
+            checked={picked}
+            tabIndex={tabbable ? 0 : -1}
+            aria-label={t('settings.data.attachments.select', { name: displayName(file) })}
+            onChange={() => onToggle(file.id)}
+            onFocus={() => onFocus(index)}
+          />
+        </label>
+      )}
+      <button
+        type="button"
+        className="attachments-item"
+        tabIndex={tabbable ? 0 : -1}
+        onClick={() => onSelect(file.id)}
+        // Un clic ou un Tab qui pose le focus ici en fait la ligne active, gardée dessinée.
+        onFocus={() => onFocus(index)}
+      >
+        <Thumb id={file.id} kind={kind} hidden={hidePreview} />
+        <span className="attachments-text">
+          <span className="attachments-name">{displayName(file)}</span>
+          <span className="attachments-meta faint">
+            {[
+              typeLabel(t, file.id, kind),
+              formatFileSize(file.size),
+              dateLabel(file, locale),
+              removal,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </span>
         </span>
-      </span>
-      <StatusBadge file={file} />
-    </button>
+        <StatusBadge file={file} />
+      </button>
+    </div>
   );
 });
 
 function StatusBadge({ file }: { file: AttachmentUse }) {
   const t = useT();
-  const label =
-    file.status === 'cited'
+  // Mise de côté et toujours orpheline : c'est ce qui compte. De nouveau citée, son statut le dit,
+  // et le détail ajoute qu'elle restera.
+  const aside = !!file.aside && file.status === 'orphan';
+  const label = aside
+    ? t('settings.data.attachments.aside')
+    : file.status === 'cited'
       ? t('settings.data.attachments.cited', { count: file.cited })
       : t(`settings.data.attachments.${file.status}`);
   return (
-    <span className="tag attachments-status" data-color={STATUS_COLORS[file.status]}>
+    <span
+      className="tag attachments-status"
+      data-color={aside ? ASIDE_COLOR : STATUS_COLORS[file.status]}
+    >
       {label}
     </span>
   );
@@ -531,20 +703,31 @@ function typeLabel(t: Translate, id: string, kind: AttachmentKindLabel) {
   return extension && extension !== label ? `${label} ${extension}` : label;
 }
 
+function shortDate(at: string, locale: string) {
+  return new Date(at).toLocaleDateString(locale, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+function longDate(at: string, locale: string) {
+  return new Date(at).toLocaleDateString(locale, {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+}
+
 function dateLabel(file: AttachmentUse, locale: string) {
-  return file.modified
-    ? new Date(file.modified).toLocaleDateString(locale, {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-      })
-    : '';
+  return file.modified ? shortDate(file.modified, locale) : '';
 }
 
 function Detail({
   file,
   days,
   hidden,
+  onRestore,
   onBack,
   onOpened,
 }: {
@@ -553,6 +736,8 @@ function Detail({
   days: number;
   /** Inconnue alors qu'une source n'a pas été lue : ni aperçu (photo du journal, peut-être). */
   hidden: boolean;
+  /** Annule la mise de côté (« Remettre »). */
+  onRestore: () => void;
   onBack: () => void;
   onOpened: () => void;
 }) {
@@ -566,6 +751,15 @@ function Detail({
   useEffect(() => {
     back.current?.focus();
   }, []);
+  const aside = file.aside;
+  const asideNote = !aside
+    ? null
+    : file.status !== 'orphan'
+      ? t('settings.data.attachments.asideCitedAgain')
+      : t(`settings.data.attachments.${aside.received ? 'asideReceived' : 'asideNote'}`, {
+          at: longDate(aside.at, locale),
+          date: longDate(aside.until, locale),
+        });
   const note =
     file.status === 'orphan'
       ? t('settings.data.attachments.noneCited', { days })
@@ -599,10 +793,24 @@ function Detail({
             <dd>{dateLabel(file, locale)}</dd>
           </>
         )}
+        {aside && file.status === 'orphan' && (
+          <>
+            <dt>{t('settings.data.attachments.removal')}</dt>
+            <dd>{longDate(aside.until, locale)}</dd>
+          </>
+        )}
         <dt>{t('settings.data.attachments.id')}</dt>
         <dd className="attachments-id">{file.id}</dd>
       </dl>
-      {note && <p className="hint">{note}</p>}
+      {asideNote && (
+        <div className="attachments-aside">
+          <p className="hint">{asideNote}</p>
+          <button type="button" className="btn small" onClick={onRestore}>
+            {t('settings.data.attachments.restore')}
+          </button>
+        </div>
+      )}
+      {note && !(aside && file.status === 'orphan') && <p className="hint">{note}</p>}
       {live.length > 0 && (
         <CitationList
           title={t('settings.data.attachments.citedBy')}

@@ -1146,18 +1146,11 @@ recopiées) : pièce jointe d'abord, `src` en secours, identifiant invalide jama
     - les enregistrements en cours, rangés à part jusqu'à leur fin (`recordings`), puis cités par la note ou le
       brouillon ;
     - le journal verrouillé et les sources abîmées, eux, sont dits (« inconnue »).
-  - **Questions laissées à M2.3** :
-    - **Le délai part de la date du fichier**, pas du moment où il a perdu sa dernière citation : le cœur ne sait pas
-      depuis quand rien ne cite un fichier. Un fichier ancien qui perd sa dernière citation sans version pour le
-      garder (décor retiré de la bibliothèque, icône d'un espace changée, modification faite juste après la dernière
-      version automatique) est « orphelin » aussitôt, et la vue dit seulement « plus de 7 jours, rien d'enregistré ne le
-      cite aujourd'hui ». Une suppression devra dater la première fois qu'une pièce jointe a été vue sans citation
-      (première observation enregistrée), et compter son délai à partir de là, pas de la date du fichier.
-    - **Un état Yjs détaché garde ses fichiers sans fin** : celui d'une page synchronisée puis supprimée pour de bon
-      reste en base (`drop_unsynced_orphan_states` ne retire que ce qu'aucun coffre n'a vu), au même titre que celui
-      d'une page pas encore arrivée. La vue dit « état d'un document sans page : pas encore arrivée, ou supprimée ».
-      M2.3 devra distinguer les deux cas (piste à vérifier : la suppression publiée par la synchronisation, colonne
-      `deleted` de `sync_pages`), ou purger ces états.
+  - **Questions laissées à M2.3**, tranchées par l'amendement de l'ADR 0020 :
+    - **le délai part de la date du fichier** : le nettoyage ne s'en sert plus. Il compte son délai à partir de la
+      mise de côté, une action datée et confirmée ; le délai de 7 jours reste contre un fichier tout juste ajouté ;
+    - **un état Yjs détaché garde ses fichiers** : ils restent « gardés », jamais retirés. Sa page peut revenir d'un
+      autre appareil ; retirer ces états demande une décision sur la synchronisation des documents, hors du lot.
   - **Tables** : chacune est rangée dans `SCANNED` (avec ses colonnes) ou `IGNORED` (avec la raison) ; un essai
     compare ces listes au schéma, et une migration qui ajoute une table ou une colonne le fait échouer tant qu'on n'a
     pas dit si elle peut citer une pièce jointe. Un essai par sorte de citation, et des mutations (chaque source
@@ -1167,11 +1160,40 @@ recopiées) : pièce jointe d'abord, `src` en secours, identifiant invalide jama
     (toutes, orphelines, gardées ; récentes et inconnues quand il y en a). La ligne active reste dessinée hors de la
     vue (le focus ne se perd pas en défilant, Tab la trouve toujours) ; pendant une relecture, le focus reste dans la
     fenêtre. Le détail dit ce qui cite et ce qui garde, et ouvre la page, la ligne (fiche en pleine page) ou la page
-    d'une version ; une branche à la corbeille, un état détaché ou un réglage ne s'ouvrent pas. Rien n'est supprimé
-    (lot M2.3, qui attend un amendement de l'ADR 0020).
+    d'une version ; une branche à la corbeille, un état détaché ou un réglage ne s'ouvrent pas.
   - Moteur de démonstration : `src/lib/backend/demoAttachments.ts`, mêmes règles sur les données simulées. Ses
     illustrations sont datées d'un mois avant son lancement : la démo montre une pièce citée, une citée seulement par
-    une version et une orpheline ; un fichier ajouté pendant l'essai est « récent ».
+    une version, une orpheline et une mise de côté ; un fichier ajouté pendant l'essai est « récent ».
+- **Nettoyage des pièces jointes orphelines** (lot M2.3, amendement de l'ADR 0020,
+  `crates/inkoi-core/src/citations/cleanup.rs`, `crates/inkoi-sync/src/removals.rs`) :
+  - **Ce qui peut partir** : une orpheline au sens ci-dessus, et elle seule. Citée, gardée (version, corbeille,
+    quarantaine, état détaché), récente ou inconnue (journal verrouillé, source abîmée) : jamais. Un nom qui n'est
+    pas `uuid.ext` (`couverture-<page>.jpg`, fichier déposé à la main) n'est jamais touché.
+  - **Mise de côté** (`storage_attachments_set_aside`) : la vue envoie les orphelines choisies ; le cœur refait
+    l'inventaire sur l'écrivain, qui ne laisse passer aucune écriture entre le calcul et la note, et refuse ce qui ne
+    l'est plus (`refused`). Le fichier ne bouge pas : il reste lisible, se synchronise, et une page qui le cite de
+    nouveau l'affiche. Table `attachments_aside` (date, retrait reçu ou non). « Remettre »
+    (`storage_attachments_restore`) efface la note.
+  - **Retrait** (`attachments_purge_due`), au bout de `ASIDE_DAYS` jours (30) : l'inventaire est refait ; de nouveau
+    citée ou gardée, elle quitte la liste ; encore orpheline, son fichier est effacé et le retrait noté
+    (`attachments_removed`) ; inconnue ou récente, elle attend. Il passe dans l'entretien de fond des versions
+    (`src-tauri/src/versions.rs` : 30 s après le lancement, puis toutes les 6 heures) et à l'ouverture du journal. Sans
+    échéance passée, rien n'est calculé : aucun parcours au lancement.
+  - **Synchronisation** (`docs/SYNC-FORMAT.md` § 6) : la liste des retraits de l'appareil est publiée dans
+    `devices/<appareil>/attachments-removed.enc` (180 jours), puis la copie du coffre est effacée une fois. L'union des
+    dossiers laisse de côté les identifiants listés par un appareil ; après l'application des pages reçues, chacun
+    est réglé sur ce qui le cite ici : cité ou gardé, gardé (et remis au coffre s'il y manque) ; inconnu, il attend ;
+    libre, il est mis de côté (retrait reçu, appliqué une fois : `attachments_removals_seen`). Un fichier listé qui
+    manque ici n'est téléchargé que s'il est cité ou gardé ici. Le calcul de ce qui cite n'est refait que si la liste
+    en attente ou la base a changé (empreinte rangée dans le réglage `sync.attachmentRemovals`).
+  - **Ce que le délai couvre** : une modification pas encore enregistrée, l'historique d'annulation et le presse-papiers
+    vivent moins de 30 jours ; une page qui cite le fichier sur un autre appareil le garde là-bas et le remet au
+    coffre. **Ce qu'il ne couvre pas** : une sauvegarde de `backups/` restaurée après le retrait cite un fichier qui
+    n'est plus là, et l'image y manque (les sauvegardes ne contiennent pas les pièces jointes).
+  - **Interface** : dans le filtre « Orphelines », une case par ligne (hors du bouton de la ligne, même place dans
+    l'ordre du clavier) et « Toutes les orphelines » ; la barre dit le compte et le poids choisis ; « Mettre de côté »
+    demande confirmation (nombre, place rendue, date du retrait), puis la vue passe sur le filtre « Mises de côté ».
+    Le détail d'un fichier mis de côté dit sa date de retrait, s'il vient d'un retrait reçu, et propose « Remettre ».
 - Les migrations SQLite sont versionnées via `PRAGMA user_version` (`crates/inkoi-core/src/store.rs`, #79) :
   - avant la première migration d'une base existante, copie complète par `VACUUM INTO` dans `<données>/backups/`
     (`notylus-<date>-<n°>-v<version>.db`, 5 gardées) ; si la copie échoue, rien n'est migré, et le fichier

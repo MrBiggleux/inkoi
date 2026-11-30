@@ -75,7 +75,12 @@ import {
   lightenDemoDoc,
   openDemoDoc,
 } from './demoLighten';
-import { attachmentInventory } from './demoAttachments';
+import {
+  attachmentInventory,
+  purgeDue,
+  setAside,
+  type DemoAttachmentSources,
+} from './demoAttachments';
 import { DemoPages } from './demoSchema';
 import { BackendError } from './errors';
 import type { DatabaseContent } from '@/features/database/model';
@@ -987,6 +992,38 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
   // `at` : date d'enregistrement (celle du fichier dans le cœur) ; à défaut, le lancement de la démo.
   const attachments = new Map<string, { name: string; data: Blob; url?: string; at?: string }>();
   const startedAt = new Date().toISOString();
+  /** Mises de côté (M2.3) : identifiant → date, retrait reçu. */
+  const attachmentsAside = new Map<string, { at: string; received: boolean }>();
+  /** Ce que l'inventaire des pièces jointes lit (M2.2), sur les données simulées. */
+  const attachmentSources = (): DemoAttachmentSources => ({
+    files: [...attachments].map(([id, file]) => ({
+      id,
+      size: file.data.size,
+      modified: file.at ?? startedAt,
+    })),
+    pages: [...pages.values()],
+    metas,
+    trash: [...trash.values()].map(({ entry, pages: branch, metas: branchMetas }) => ({
+      pageId: entry.pageId,
+      title: entry.title,
+      kind: entry.kind,
+      pages: branch,
+      metas: branchMetas,
+    })),
+    versions: versions.map((v) => ({
+      pageId: v.summary.pageId,
+      title: v.summary.title,
+      sealed: v.summary.sealed,
+      page: v.page,
+    })),
+    settings,
+    spaces: [...spaces.values()],
+    sealed: (page, meta) => {
+      const date = (meta?.appearance as { journal?: { date?: unknown } } | null)?.journal?.date;
+      return journal.enabled && page.kind === 'document' && typeof date === 'string';
+    },
+    unlocked: journal.unlocked,
+  });
   const DEMO_ILLUSTRATIONS = new Set([
     'potager.svg',
     'club-photo.svg',
@@ -994,6 +1031,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
     'vagues.svg',
     'affiche.svg',
     'ancien-plan.svg',
+    'esquisse.svg',
   ]);
   // Clés « enregistrées » dans le trousseau simulé : seule leur présence compte.
   const keys = new Set<string>();
@@ -2181,35 +2219,18 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
 
     async attachmentInventory() {
       await wait(250);
-      return attachmentInventory({
-        files: [...attachments].map(([id, file]) => ({
-          id,
-          size: file.data.size,
-          modified: file.at ?? startedAt,
-        })),
-        pages: [...pages.values()],
-        metas,
-        trash: [...trash.values()].map(({ entry, pages: branch, metas: branchMetas }) => ({
-          pageId: entry.pageId,
-          title: entry.title,
-          kind: entry.kind,
-          pages: branch,
-          metas: branchMetas,
-        })),
-        versions: versions.map((v) => ({
-          pageId: v.summary.pageId,
-          title: v.summary.title,
-          sealed: v.summary.sealed,
-          page: v.page,
-        })),
-        settings,
-        spaces: [...spaces.values()],
-        sealed: (page, meta) => {
-          const date = (meta?.appearance as { journal?: { date?: unknown } } | null)?.journal?.date;
-          return journal.enabled && page.kind === 'document' && typeof date === 'string';
-        },
-        unlocked: journal.unlocked,
-      });
+      // Comme l'entretien de fond du cœur : ce qui est échu part avant la lecture.
+      for (const id of purgeDue(attachmentSources(), attachmentsAside)) attachments.delete(id);
+      return attachmentInventory({ ...attachmentSources(), aside: attachmentsAside });
+    },
+    async setAttachmentsAside(ids) {
+      await wait(250);
+      return setAside(attachmentSources(), attachmentsAside, ids);
+    },
+    async restoreAttachments(ids) {
+      let count = 0;
+      for (const id of ids) if (attachmentsAside.delete(id)) count++;
+      return count;
     },
     async storageUsage() {
       return storageUsage();

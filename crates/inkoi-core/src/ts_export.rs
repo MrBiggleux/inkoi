@@ -64,6 +64,8 @@ fn generated() -> String {
         crate::citations::AttachmentUse::decl(&cfg),
         crate::citations::Unreadable::decl(&cfg),
         crate::citations::AttachmentInventory::decl(&cfg),
+        crate::citations::cleanup::Aside::decl(&cfg),
+        crate::citations::cleanup::AsideReport::decl(&cfg),
         crate::writing::WritingDay::decl(&cfg),
         crate::writing::WritingStats::decl(&cfg),
         crate::manuscript::HeadingSource::decl(&cfg),

@@ -79,6 +79,9 @@ const COMMANDS: &[&str] = &[
     "storage_compact",
     // Pièces jointes et leurs citations (M2.2)
     "storage_attachments",
+    // Nettoyage des pièces jointes (M2.3)
+    "storage_attachments_set_aside",
+    "storage_attachments_restore",
     "recordings_start",
     "recordings_append",
     "recordings_finish",

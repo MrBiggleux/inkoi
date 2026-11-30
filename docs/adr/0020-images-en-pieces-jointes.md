@@ -3,6 +3,7 @@
 - Statut : **accepté** (29 novembre 2026 ; proposé le même jour). Complété le même jour, après le lot M1.1 :
   § 7, anciennes versions d'Inkoi ; puis au lot M1.6 : § 7, journal au format 2 ; puis le 30 novembre 2026,
   après le lot M1.3 : § 2, entrées du journal et métadonnées des images.
+  **Amendement du lot M2.3 accepté** le 1er décembre 2026 (nettoyage des pièces jointes, en fin de fichier).
 - Épique : M1 « Images des documents » (`scripts/github/backlog.mjs`, [ROADMAP](../ROADMAP.md)).
 - Touche : le schéma des documents (nœud `image`), l'éditeur, tous les importeurs, tous les exports, et le
   format des fichiers du journal du coffre pour les documents qui citent une image en pièce jointe (§ 7).
@@ -119,7 +120,8 @@ Contraintes qui s'appliquent (CLAUDE.md, ADR 0005, 0007, 0018) :
 L'en-tête du coffre et ses versions de pages (le format des fichiers du journal change pour certains
 documents, § 7), la recherche (seule la légende est indexée), les images `https:` choisies par
 l'utilisateur, et la règle des pièces jointes : aucune n'est supprimée. Un nettoyage des pièces jointes qui ne
-sont plus citées demandera une décision à part, avec un inventaire des références, versions comprises.
+sont plus citées demandera une décision à part, avec un inventaire des références, versions comprises. (Remplacé
+par l'amendement du lot M2.3, en fin de fichier : une orpheline se met de côté, puis part au bout de 30 jours.)
 
 ### 7. Anciennes versions d'Inkoi
 
@@ -316,3 +318,152 @@ Ce que le lot a dû préciser pour tenir les § 4 et § 5 ; rien de ce qui préc
    L'action prévient avant de commencer si la place manque et demande confirmation, et son compte rendu dit
    combien de versions d'avant ont dû partir. Coût accepté : au-delà du budget, les premières pages allégées
    n'ont plus de version d'avant.
+
+## Amendement du lot M2.3 : nettoyer les pièces jointes orphelines
+
+- Statut : **accepté** le 1er décembre 2026 (proposé le même jour). Il remplace la phrase du § 6 « aucune n'est
+  supprimée » par les règles ci-dessous ; le reste de l'ADR ne change pas.
+- Ticket : M2.3 (`scripts/github/backlog.mjs`), après la vue des pièces jointes du lot M2.2.
+
+### Constat
+
+- Le § 6 garde toute pièce jointe. Les fichiers que plus rien ne cite s'accumulent, et une image retirée d'une
+  entrée du journal reste en clair dans `attachments/` ([SECURITY.md](../SECURITY.md)).
+- Le lot M2.2 sait dire ce qu'une pièce jointe est (`SqliteStore::attachment_inventory`, calcul à la demande :
+  350 ms environ pour 5 000 pages et 2 000 fichiers, [PERFORMANCE.md](../PERFORMANCE.md)) :
+  - **citée** par une page, une ligne, un réglage, un espace ou le brouillon de la note rapide ;
+  - **gardée** par une version, la corbeille, la quarantaine ou l'état Yjs d'un document sans page ;
+  - **inconnue** quand une source n'a pas été lue (journal verrouillé, source abîmée) ;
+  - **récente** si rien ne la cite mais que son fichier a moins de 7 jours ;
+  - **orpheline** sinon.
+- La synchronisation fait l'union des dossiers (`sync_attachments`, `crates/inkoi-sync/src/engine.rs`). Un fichier
+  retiré d'un appareil revient du coffre au passage suivant, et un fichier retiré du coffre y revient depuis tout
+  appareil qui le garde. Une suppression faite à la main aujourd'hui ne tient donc pas.
+
+### 1. Ce qui peut partir, ce qui ne part jamais
+
+- **Peut partir** : une pièce jointe orpheline au sens du lot M2.2, et elle seule.
+- **Ne part jamais** :
+  - une pièce jointe citée ou gardée, quelle que soit la source : page, ligne, réglage, espace, brouillon, version,
+    corbeille, quarantaine, état Yjs d'un document sans page ;
+  - une pièce jointe récente ;
+  - une pièce jointe inconnue : tant qu'une source n'a pas été lue, rien ne part. Journal verrouillé, la sélection
+    est refusée et la vue dit pourquoi.
+- **Noms** : seuls les fichiers nommés `<uuid>.<ext>`, ceux qu'écrit Inkoi, peuvent partir. Les autres noms
+  (`couverture-<page>.jpg` d'une bibliothèque, fichiers déposés à la main) ne sont jamais touchés. Ils restent comptés
+  à part, comme au lot M2.2.
+- **Décidé par le cœur** (ADR 0006). La liste montrée par l'interface n'est qu'une demande : le cœur recalcule
+  l'inventaire sur l'écrivain, dans la transaction qui écrit, et écarte ce qui n'est plus orphelin. Une page
+  enregistrée entre l'affichage de la vue et la confirmation ne peut pas perdre son fichier.
+- **États Yjs détachés** (question laissée par le lot M2.2) : ils gardent leurs fichiers. Un tel état peut encore
+  servir, car sa page peut revenir d'un autre appareil (`drop_unsynced_orphan_states`, `ydoc.rs`). Les retirer
+  demande une décision sur la synchronisation des documents, hors de ce lot.
+
+### 2. Suppression en deux temps
+
+1. **Mise de côté.**
+   - Depuis la vue « Pièces jointes », l'utilisateur sélectionne des orphelines : une à une, ou toutes celles du
+     filtre « orphelines ».
+   - La confirmation (`askConfirm`) dit leur nombre, la place rendue et la date du retrait. Rien ne part sans elle.
+   - Le cœur note chaque fichier mis de côté, avec sa date et son poids, dans une table nouvelle.
+   - **Le fichier ne bouge pas** : il reste lisible, et il se synchronise comme avant. Une page qui le cite de
+     nouveau (version restaurée, page reçue d'un autre appareil, collage) l'affiche sans rien à réparer.
+2. **Délai : 30 jours**, comme celui de la corbeille par défaut. Pendant ce délai, la vue liste les fichiers mis de
+   côté, avec leur date de retrait, sous un filtre à eux. L'action « Remettre » annule la mise de côté.
+3. **Retrait.** Le délai passé, le cœur recalcule l'inventaire :
+   - un fichier mis de côté qui est de nouveau cité ou gardé quitte la liste et reste ;
+   - un fichier toujours orphelin est retiré du disque pour de bon, puis du coffre (§ 4) ;
+   - si une source n'a pas été lue (journal verrouillé, source abîmée), le retrait attend : on ne retire jamais ce
+     qu'on n'a pas pu vérifier.
+4. **Quand.** Dans l'entretien de fond qui tient déjà les versions (`spawn_maintenance` : 30 s après le lancement,
+   puis toutes les 6 heures), et dès que le journal s'ouvre. Le calcul de l'inventaire ne se lance que si une mise
+   de côté est échue : sinon il ne coûte rien, et aucun parcours n'a lieu au lancement.
+5. **Le délai part de la mise de côté** (question laissée par le lot M2.2). Il ne part plus de la date du fichier :
+   la mise de côté est une action datée, confirmée par l'utilisateur. Le délai de 7 jours d'une pièce jointe
+   « récente » reste, contre un fichier tout juste ajouté dont la page n'est pas encore enregistrée.
+6. **Retrait définitif.** Le fichier n'est pas déplacé dans la corbeille du système. Les sauvegardes de la base
+   (`backups/`) ne contiennent pas les pièces jointes : une base restaurée depuis une sauvegarde ancienne peut citer
+   un fichier retiré depuis, et l'image y manque.
+
+### 3. Le journal verrouillable
+
+Une image retirée d'une entrée, et que rien d'autre ne cite, quitte le disque 30 jours après sa mise de côté, à
+condition que le journal soit ouvert au moment du choix et du retrait. Le passage de [SECURITY.md](../SECURITY.md)
+« Inkoi ne supprime pas une pièce jointe qui n'est plus citée » est corrigé dans le même lot.
+
+### 4. Synchronisation
+
+La suppression suit le coffre. Elle ne fait pas revenir le fichier depuis un autre appareil, et elle ne le retire
+pas d'un appareil où une page le cite encore.
+
+- **Retrait publié.**
+  - L'appareil qui retire un fichier le note dans son dossier, dans `devices/<appareil>/attachments-removed.enc`
+    (nature `attachments-removed`, JSON scellé : identifiant et date de retrait).
+  - Il efface aussi le fichier du coffre (`attachments/<nom>.enc`). C'est la seule suppression qu'un appareil fasse
+    dans `attachments/` : la règle « on n'y écrit que des fichiers nouveaux » de
+    [SYNC-FORMAT](../SYNC-FORMAT.md) est amendée en ce sens.
+- **À la réception**, chaque appareil lit les listes des autres, comme les enveloppes du journal (§ 7 de
+  SYNC-FORMAT). Pour un identifiant listé, il se règle sur l'état de la pièce jointe chez lui :
+
+  | Chez lui                          | Il fait                                                                   |
+  | --------------------------------- | ------------------------------------------------------------------------- |
+  | Fichier présent, cité ou gardé    | Il le garde. S'il manque au coffre, il l'y remet.                         |
+  | Fichier présent, inconnu          | Il le garde, sans le remettre, et réexamine au passage suivant.           |
+  | Fichier présent, orphelin         | Il le met de côté, avec son propre délai de 30 jours. Il ne le remet pas. |
+  | Fichier absent, présent au coffre | Il le télécharge seulement s'il y est cité ou gardé.                      |
+  - Quand le fichier revient au coffre, l'appareil qui l'avait retiré le reçoit avec la page qui le cite.
+  - Sur les autres appareils, la confirmation donnée sur le premier vaut : un seul utilisateur, un seul coffre.
+    Chaque appareil garde son délai, et l'action « Remettre » y reste possible.
+
+- **Une seule fois par retrait.** Un retrait reçu est appliqué une fois, puis noté. Après un « Remettre » sur un
+  appareil, le passage suivant ne remet pas le fichier de côté.
+- **Durée des listes.** Un retrait reste 180 jours dans la liste de son appareil, puis en sort. Passé ce délai, un
+  appareil qui revient avec le fichier le republie, et il redevient une orpheline à nettoyer.
+- **Coût.**
+  - Il faut l'inventaire pour décider, donc un parcours complet de la base. Il n'a lieu que lors d'un passage où un
+    identifiant listé concerne l'appareil : un fichier présent chez lui et pas encore traité, ou un fichier au
+    coffre qui lui manque.
+  - Dans le second cas, l'appareil ne recalcule que si des pages ont été reçues ou écrites depuis le dernier
+    calcul. Les autres passages ne changent pas.
+- **Anciennes versions d'Inkoi.**
+  - Elles ne lisent pas ces listes. Elles gardent leur copie, et la republient au coffre puisqu'il ne l'a plus.
+  - Une page qu'elles tiennent garde donc son fichier. Les appareils à jour ne le téléchargent pas si rien ne le
+    cite chez eux : il ne revient pas.
+  - Il occupe la place au coffre jusqu'à la mise à jour de ces appareils.
+  - Elles signalent `attachments-removed.enc` comme un fichier étranger dans leurs réglages (lecture seule, rien
+    n'est supprimé).
+- **En-tête du coffre** : inchangé (format 2). Seul un fichier s'ajoute dans le dossier de chaque appareil.
+
+### 5. Interface
+
+- **Vue « Pièces jointes »** du lot M2.2 :
+  - une case par ligne orpheline, et « Tout sélectionner » dans le filtre « orphelines » ;
+  - l'action « Mettre de côté », puis la confirmation ;
+  - un filtre « mises de côté », avec la date de retrait et l'action « Remettre ».
+- Le détail d'un fichier mis de côté dit quand il partira. Un fichier mis de côté par un retrait reçu d'un autre
+  appareil le dit aussi.
+- Mêmes règles dans le moteur de démonstration. Textes dans les trois langues.
+
+### 6. Vérifications attendues
+
+- **Un test par cas** où rien ne part : citée par une page, par une ligne, par un réglage ou un espace, par le
+  brouillon, par une version, par la corbeille, par la quarantaine, par un état détaché ; récente ; inconnue
+  (journal verrouillé, source abîmée) ; nom hors du format `<uuid>.<ext>`.
+- **Mise de côté** : la page enregistrée entre la vue et la confirmation garde son fichier. « Remettre » l'annule.
+  Au retrait, un fichier de nouveau cité reste.
+- **Synchronisation, essai à deux appareils** (`crates/inkoi-sync/tests/`) :
+  - le fichier retiré ne revient pas ;
+  - le fichier encore cité sur l'autre appareil y reste, et revient au coffre ;
+  - un ancien appareil qui republie ne fait rien revenir ;
+  - un retrait reçu n'est appliqué qu'une fois.
+
+### Décisions prises à l'acceptation
+
+L'auteur a accepté l'amendement le 1er décembre 2026 avec les réponses proposées aux questions restées ouvertes.
+
+1. **Délai de la mise de côté** : 30 jours fixes, et non le délai de la corbeille choisi dans les réglages.
+2. **Copie du coffre** : effacée au retrait. La garder chiffrée pour toujours aurait été plus simple, mais le coffre
+   n'aurait jamais rendu sa place, et chaque nouvel appareil aurait téléchargé puis remis de côté tous les fichiers
+   déjà retirés.
+3. **Retrait reçu** : mis de côté sur les autres appareils où le fichier est orphelin, plutôt que seulement plus
+   téléchargé, ce qui aurait laissé chaque appareil à nettoyer à la main.

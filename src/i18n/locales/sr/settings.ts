@@ -282,6 +282,7 @@ export const settings: Messages['settings'] = {
         recent: 'Skorašnji · {count}',
         kept: 'Sačuvani · {count}',
         unknown: 'Nepoznati · {count}',
+        aside: 'Odloženi · {count}',
       },
       summary: {
         one: '{count} prilog, {size}',
@@ -357,6 +358,47 @@ export const settings: Messages['settings'] = {
       untitled: 'Bez naslova',
       journal: 'Unos u dnevnik',
       openPage: 'Otvori',
+      aside: 'Odložen',
+      select: 'Izaberi „{name}”',
+      selectAll: 'Svi napušteni',
+      selection: {
+        one: 'Izabran {count} od {total}, {size}',
+        few: 'Izabrana {count} od {total}, {size}',
+        other: 'Izabrano {count} od {total}, {size}',
+      },
+      setAside: 'Odloži',
+      asideTitle: {
+        one: 'Odložiti {count} prilog?',
+        few: 'Odložiti {count} priloga?',
+        other: 'Odložiti {count} priloga?',
+      },
+      asideConfirm: {
+        one: 'Ostaje čitljiv {days} dana. Dana {date}, ako ga do tada ništa ne navodi, trajno se uklanja sa ovog uređaja i iz trezora sinhronizacije: oslobađa se {size}. Do tada ga možete vratiti.',
+        few: 'Ostaju čitljivi {days} dana. Dana {date}, oni koje do tada ništa ne navodi trajno se uklanjaju sa ovog uređaja i iz trezora sinhronizacije: oslobađa se {size}. Do tada ih možete vratiti.',
+        other:
+          'Ostaju čitljivi {days} dana. Dana {date}, oni koje do tada ništa ne navodi trajno se uklanjaju sa ovog uređaja i iz trezora sinhronizacije: oslobađa se {size}. Do tada ih možete vratiti.',
+      },
+      asideDone: {
+        one: 'Odložen je {count} prilog: {size} se oslobađa {date}.',
+        few: 'Odložena su {count} priloga: {size} se oslobađa {date}.',
+        other: 'Odloženo je {count} priloga: {size} se oslobađa {date}.',
+      },
+      asideRefused: {
+        one: '{count} više nije napušten: ostaje.',
+        few: '{count} više nisu napušteni: ostaju.',
+        other: '{count} više nisu napušteni: ostaju.',
+      },
+      asideFailed: 'Odlaganje nije uspelo: {message}',
+      removal: 'Uklanjanje',
+      removalOn: 'uklanja se {date}',
+      asideNote:
+        'Odložen {at}. Trajno se uklanja {date} ako ga do tada ništa ne navodi; do tada ostaje čitljiv.',
+      asideReceived:
+        'Odložen {at}, posle uklanjanja na drugom sinhronizovanom uređaju. Trajno se uklanja {date} ako ga do tada ovde ništa ne navodi.',
+      asideCitedAgain: 'Odložen, ali ponovo naveden: ostaje.',
+      restore: 'Vrati',
+      restored: 'Prilog je vraćen: neće biti uklonjen.',
+      restoreFailed: 'Vraćanje nije uspelo: {message}',
     },
     versions: {
       title: 'Istorija verzija',

@@ -383,7 +383,11 @@ kept: number,
 /**
  * Toutes les citations, celles qui comptent d'abord.
  */
-citations: Array<Citation>, };
+citations: Array<Citation>, 
+/**
+ * Mise de côté (M2.3) : retirée à l'échéance si elle est encore orpheline.
+ */
+aside: Aside | null, };
 
 export type Unreadable = { 
 /**
@@ -417,7 +421,35 @@ foreign: number,
 /**
  * [`ORPHAN_AFTER_DAYS`], pour que la vue le dise.
  */
-orphanAfterDays: number, };
+orphanAfterDays: number, 
+/**
+ * [`ASIDE_DAYS`] : délai entre la mise de côté et le retrait.
+ */
+asideDays: number, };
+
+export type Aside = { at: string, 
+/**
+ * Échéance : retirée à partir de cette date si elle est encore orpheline.
+ */
+until: string, 
+/**
+ * Mise de côté par un retrait reçu d'un autre appareil, pas par un choix fait ici.
+ */
+received: boolean, };
+
+export type AsideReport = { 
+/**
+ * Mises de côté.
+ */
+ids: Array<string>, 
+/**
+ * Leur poids : la place rendue à l'échéance.
+ */
+bytes: number, until: string, 
+/**
+ * Demandées, mais plus orphelines (citées depuis l'affichage de la vue, absentes…).
+ */
+refused: Array<string>, };
 
 export type WritingDay = { day: string, words: number, };
 

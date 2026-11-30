@@ -131,3 +131,63 @@ describe('pièces jointes (démo), brouillon et noms', () => {
     await backend.journalDisable();
   });
 });
+
+describe('pièces jointes (démo), nettoyage (M2.3)', () => {
+  it('ne met de côté que les orphelines, puis les remet', async () => {
+    // Datée d'avant le lancement de la démo : orpheline.
+    const lost = await file('esquisse.svg', 'image/svg+xml');
+    const fresh = await file('nouvelle.png');
+    const cited = await file('potager.svg', 'image/svg+xml');
+    await page('Jardin', {
+      type: 'doc',
+      content: [{ type: 'image', attrs: { attachment: cited } }],
+    });
+    const report = await backend.setAttachmentsAside([lost, fresh, cited]);
+    expect(report.ids).toEqual([lost]);
+    expect(report.bytes).toBe(2048);
+    expect([...report.refused].sort()).toEqual([cited, fresh].sort());
+    const parked = await of(lost);
+    expect(parked.status).toBe('orphan');
+    expect(parked.aside).toMatchObject({ received: false, until: report.until });
+    expect((await backend.attachmentInventory()).asideDays).toBe(30);
+    // Déjà mise de côté : ni refusée, ni comptée deux fois.
+    expect(await backend.setAttachmentsAside([lost])).toMatchObject({ ids: [], refused: [] });
+    expect(await backend.restoreAttachments([lost])).toBe(1);
+    expect((await of(lost)).aside).toBeNull();
+  });
+});
+
+describe('purgeDue (démo)', () => {
+  it('retire l’orpheline échue, garde celle qui est de nouveau citée', async () => {
+    const { purgeDue } = await import('./demoAttachments');
+    const old = new Date(Date.now() - 40 * 86_400_000).toISOString();
+    const files = [
+      { id: '11111111-1111-4111-8111-111111111111.png', size: 1, modified: old },
+      { id: '22222222-2222-4222-8222-222222222222.png', size: 1, modified: old },
+    ];
+    const aside = new Map(files.map((f) => [f.id, { at: old, received: false }]));
+    const removed = purgeDue(
+      {
+        files,
+        pages: [
+          {
+            id: 'p',
+            kind: 'document',
+            title: 'Cite',
+            content: { attachment: files[1].id },
+          } as never,
+        ],
+        metas: new Map(),
+        trash: [],
+        versions: [],
+        settings: new Map(),
+        spaces: [],
+        sealed: () => false,
+        unlocked: true,
+      },
+      aside,
+    );
+    expect(removed).toEqual([files[0].id]);
+    expect(aside.size).toBe(0);
+  });
+});

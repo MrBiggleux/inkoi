@@ -282,6 +282,7 @@ export const settings = {
         recent: 'Récentes · {count}',
         kept: 'Gardées · {count}',
         unknown: 'Inconnues · {count}',
+        aside: 'Mises de côté · {count}',
       },
       summary: {
         one: '{count} pièce jointe, {size}',
@@ -350,6 +351,42 @@ export const settings = {
       untitled: 'Sans titre',
       journal: 'Entrée du journal',
       openPage: 'Ouvrir',
+      aside: 'Mise de côté',
+      select: 'Choisir « {name} »',
+      selectAll: 'Toutes les orphelines',
+      selection: {
+        one: '{count} choisie sur {total}, {size}',
+        other: '{count} choisies sur {total}, {size}',
+      },
+      setAside: 'Mettre de côté',
+      asideTitle: {
+        one: 'Mettre de côté {count} pièce jointe ?',
+        other: 'Mettre de côté {count} pièces jointes ?',
+      },
+      asideConfirm: {
+        one: 'Elle reste lisible pendant {days} jours. Le {date}, si rien ne la cite d’ici là, elle est retirée pour de bon de cet appareil et du coffre de synchronisation : {size} rendus. Vous pouvez la remettre jusque-là.',
+        other:
+          'Elles restent lisibles pendant {days} jours. Le {date}, celles que rien ne cite d’ici là sont retirées pour de bon de cet appareil et du coffre de synchronisation : {size} rendus. Vous pouvez les remettre jusque-là.',
+      },
+      asideDone: {
+        one: '{count} pièce jointe mise de côté : {size} rendus le {date}.',
+        other: '{count} pièces jointes mises de côté : {size} rendus le {date}.',
+      },
+      asideRefused: {
+        one: '{count} n’est plus orpheline : elle reste.',
+        other: '{count} ne sont plus orphelines : elles restent.',
+      },
+      asideFailed: 'Mise de côté impossible : {message}',
+      removal: 'Retrait',
+      removalOn: 'retrait le {date}',
+      asideNote:
+        'Mise de côté le {at}. Elle sera retirée pour de bon le {date} si rien ne la cite d’ici là ; elle reste lisible jusque-là.',
+      asideReceived:
+        'Mise de côté le {at}, après un retrait fait sur un autre appareil de la synchronisation. Elle sera retirée pour de bon le {date} si rien ne la cite ici d’ici là.',
+      asideCitedAgain: 'Mise de côté, mais de nouveau citée : elle restera.',
+      restore: 'Remettre',
+      restored: 'Pièce jointe remise : elle ne sera pas retirée.',
+      restoreFailed: 'Impossible de la remettre : {message}',
     },
     versions: {
       title: 'Historique des versions',

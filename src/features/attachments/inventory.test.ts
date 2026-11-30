@@ -1,7 +1,7 @@
 // Vue « Pièces jointes » (M2.2) : tri, filtre et recherche sur la liste rendue par le cœur.
 import { describe, expect, it } from 'vitest';
 import type { AttachmentInventory, AttachmentUse } from '@/lib/types';
-import { counts, kindOf, visibleFiles } from './inventory';
+import { counts, kindOf, selectable, visibleFiles, type AttachmentFilter } from './inventory';
 
 const entry = (id: string, over: Partial<AttachmentUse> = {}): AttachmentUse => ({
   id,
@@ -12,6 +12,7 @@ const entry = (id: string, over: Partial<AttachmentUse> = {}): AttachmentUse => 
   cited: 1,
   kept: 0,
   citations: [],
+  aside: null,
   ...over,
 });
 
@@ -20,6 +21,7 @@ const inventory: AttachmentInventory = {
   unreadable: [],
   foreign: 0,
   orphanAfterDays: 7,
+  asideDays: 30,
   files: [
     entry('a.png', { name: 'Éléphant', size: 5000, modified: '2026-11-03T10:00:00Z', cited: 3 }),
     entry('b.pdf', { name: 'devis', size: 9000, modified: '2026-11-01T10:00:00Z' }),
@@ -61,7 +63,32 @@ describe('vue des pièces jointes', () => {
   it('filtre les orphelines et les gardées, et les compte', () => {
     expect(show({ filter: 'orphan' })).toEqual(['c.mp4']);
     expect(show({ filter: 'kept' })).toEqual(['d.m4a']);
-    expect(counts(inventory)).toEqual({ all: 4, orphan: 1, recent: 0, kept: 1, unknown: 0 });
+    expect(counts(inventory)).toEqual({
+      all: 4,
+      orphan: 1,
+      aside: 0,
+      recent: 0,
+      kept: 1,
+      unknown: 0,
+    });
+  });
+
+  it('range les mises de côté à part des orphelines, et seules les orphelines se choisissent', () => {
+    const aside = { at: '2026-12-01T10:00:00Z', until: '2026-12-31T10:00:00Z', received: false };
+    const files = [
+      entry('libre.png', { status: 'orphan', cited: 0 }),
+      entry('de-cote.png', { status: 'orphan', cited: 0, aside }),
+      // Mise de côté, puis citée de nouveau : dans « mises de côté », pas choisissable.
+      entry('revenue.png', { aside }),
+      entry('gardee.png', { status: 'kept', cited: 0, kept: 1 }),
+    ];
+    const list: AttachmentInventory = { ...inventory, files };
+    const ids = (filter: AttachmentFilter) =>
+      visibleFiles(list, { filter, sort: 'name', query: '', locale: 'fr' }).map((f) => f.id);
+    expect(ids('orphan')).toEqual(['libre.png']);
+    expect(ids('aside')).toEqual(['de-cote.png', 'revenue.png']);
+    expect(counts(list)).toMatchObject({ all: 4, orphan: 1, aside: 2, kept: 1 });
+    expect(files.filter(selectable).map((f) => f.id)).toEqual(['libre.png']);
   });
 
   it('cherche dans le nom, l’identifiant et ce qui cite, sans accents', () => {

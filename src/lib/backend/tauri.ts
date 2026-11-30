@@ -212,6 +212,8 @@ export const tauriBackend: Backend = {
   storageUsage: () => invoke('storage_usage'),
   compactDatabase: () => invoke('storage_compact'),
   attachmentInventory: () => invoke('storage_attachments'),
+  setAttachmentsAside: (ids) => invoke('storage_attachments_set_aside', { ids }),
+  restoreAttachments: (ids) => invoke('storage_attachments_restore', { ids }),
   dataImportKeep: (folderTitle, { archiveTitle, folder }) =>
     invoke('data_import_keep', { folderTitle, archiveTitle, folder }),
   dataImportMarkdown: (folderTitle, { obsidian, folder }) =>

@@ -2,6 +2,7 @@
 //! Les règles sont dans le cœur (`inkoi_core::storage`) : ici, seulement ce que l'application
 //! sait de plus que lui, le dossier des pièces jointes et la synchronisation en cours.
 
+use inkoi_core::citations::cleanup::AsideReport;
 use inkoi_core::citations::AttachmentInventory;
 use inkoi_core::storage::{Compaction, StorageUsage};
 use inkoi_core::Database;
@@ -29,6 +30,38 @@ pub async fn storage_attachments(app: AppHandle) -> CmdResult<AttachmentInventor
         Ok(state.db.read(|s| s.attachment_inventory(&files))?)
     })
     .await
+}
+
+/// Met de côté celles des pièces jointes `ids` qui sont orphelines (M2.3, ADR 0020) : le cœur
+/// recalcule l'inventaire sur l'écrivain, et refuse ce qui ne l'est plus. Rien n'est effacé ici :
+/// le retrait se fait au bout du délai (`attachments_purge_due`).
+#[tauri::command]
+pub async fn storage_attachments_set_aside(app: AppHandle, ids: Vec<String>) -> CmdResult<AsideReport> {
+    let files = attachments_dir(&app)?;
+    db::blocking(app, move |state| {
+        Ok(state.db.write(|s| s.attachments_set_aside(&files, &ids))?)
+    })
+    .await
+}
+
+/// Annule la mise de côté des pièces jointes `ids` (« Remettre »).
+#[tauri::command]
+pub async fn storage_attachments_restore(app: AppHandle, ids: Vec<String>) -> CmdResult<u32> {
+    db::blocking(app, move |state| Ok(state.db.write(|s| s.attachments_restore(&ids))?)).await
+}
+
+/// Retire, en tâche de fond, ce qui est mis de côté depuis le délai et toujours orphelin : à
+/// l'ouverture du journal, dont les entrées scellées empêchaient de le vérifier. Sans échéance
+/// passée, rien n'est calculé.
+pub(crate) fn spawn_attachments_purge(app: AppHandle) {
+    tauri::async_runtime::spawn_blocking(move || {
+        use tauri::Manager;
+        let Ok(files) = attachments_dir(&app) else { return };
+        let state = app.state::<crate::AppState>();
+        if let Err(e) = state.db.write(|s| s.attachments_purge_due(&files)) {
+            eprintln!("retrait des pièces jointes reporté : {e}");
+        }
+    });
 }
 
 /// Compacte la base, hors du fil de l'interface : rend la taille avant et après. Refusée pendant

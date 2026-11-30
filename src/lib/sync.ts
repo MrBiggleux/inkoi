@@ -27,6 +27,8 @@ export interface SyncReport {
   changed: string[];
   attachmentsSent: number;
   attachmentsReceived: number;
+  /** Pièces jointes mises de côté par un retrait reçu d'un autre appareil (M2.3). */
+  attachmentsSetAside: number;
   unreadable: number;
   postponed: number;
   /** Versions écrites par une version plus récente d'Inkoi, laissées de côté (#94). */

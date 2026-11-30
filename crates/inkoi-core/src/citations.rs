@@ -1,8 +1,8 @@
 //! Pièces jointes et leurs citations (M2.2, Réglages › Données › Pièces jointes).
 //!
-//! Lecture seule : rien n'est supprimé ici (le nettoyage est le lot M2.3, qui attend un
-//! amendement de l'ADR 0020). C'est pourtant de ce calcul que dépendra le nettoyage : une pièce
-//! jointe citée ne doit jamais sortir « orpheline ».
+//! Lecture seule : rien n'est supprimé ici. C'est pourtant de ce calcul que dépend le nettoyage
+//! ([`cleanup`], lot M2.3, amendement de l'ADR 0020) : une pièce jointe citée ne doit jamais
+//! sortir « orpheline ».
 //!
 //! **Calculé à la demande**, par la vue, sur un lecteur du pool : aucun index tenu à l'écriture,
 //! donc aucun parcours à l'ouverture d'une page ni au lancement, et aucun chemin d'écriture
@@ -47,6 +47,10 @@ use serde_json::Value;
 use crate::error::{CoreError, Result};
 use crate::model::{is_attachment_id, PageKind};
 use crate::store::SqliteStore;
+
+pub mod cleanup;
+
+pub use cleanup::{Aside, ASIDE_DAYS};
 
 /// Où une pièce jointe est citée.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
@@ -172,6 +176,8 @@ pub struct AttachmentUse {
     pub kept: u32,
     /// Toutes les citations, celles qui comptent d'abord.
     pub citations: Vec<Citation>,
+    /// Mise de côté (M2.3) : retirée à l'échéance si elle est encore orpheline.
+    pub aside: Option<Aside>,
 }
 
 /// Toutes les pièces jointes, à un instant donné.
@@ -191,6 +197,8 @@ pub struct AttachmentInventory {
     pub foreign: u32,
     /// [`ORPHAN_AFTER_DAYS`], pour que la vue le dise.
     pub orphan_after_days: u32,
+    /// [`ASIDE_DAYS`] : délai entre la mise de côté et le retrait.
+    pub aside_days: u32,
 }
 
 /// Tables lues, avec leurs colonnes, et ce qui en est lu. Un essai compare cette liste et
@@ -297,6 +305,18 @@ pub const IGNORED: &[(&str, &str)] = &[
     ("page_imports", "empreintes des pages importées"),
     ("connector_cache", "valeurs lues chez un connecteur"),
     ("connector_outbox", "écritures en attente chez un connecteur"),
+    (
+        "attachments_aside",
+        "pièces jointes mises de côté (M2.3) : identifiants, pas des citations",
+    ),
+    (
+        "attachments_removed",
+        "pièces jointes retirées par cet appareil (M2.3) : elles ne sont plus là",
+    ),
+    (
+        "attachments_removals_seen",
+        "retraits reçus d'un autre appareil, déjà appliqués (M2.3)",
+    ),
 ];
 
 /// Les identifiants des fichiers du dossier, cherchés partout où ils paraissent dans un texte ou
@@ -588,9 +608,11 @@ impl SqliteStore {
         let (files, foreign) = list_files(dir)?;
         let finder = Finder::new(files.iter().map(|file| file.id.clone()).collect())?;
         let mut found = Found::default();
+        let mut aside = HashMap::new();
         if !files.is_empty() {
             let tx = self.conn.unchecked_transaction()?;
             self.scan_all(&finder, &mut found)?;
+            aside = self.attachments_aside_map()?;
             drop(tx);
         }
         let unread = found.unread > 0 || !found.unreadable.is_empty();
@@ -620,6 +642,7 @@ impl SqliteStore {
                 let status = status_of(cited, kept, unread, file.modified, settled);
                 AttachmentUse {
                     name: found.names.remove(&index),
+                    aside: aside.remove(&file.id),
                     id: file.id,
                     size: file.size,
                     modified: file.modified,
@@ -637,6 +660,7 @@ impl SqliteStore {
             unreadable: found.unreadable,
             foreign,
             orphan_after_days: ORPHAN_AFTER_DAYS as u32,
+            aside_days: ASIDE_DAYS as u32,
         })
     }
 

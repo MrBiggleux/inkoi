@@ -47,6 +47,9 @@ export type AttachmentStatus = Core.AttachmentStatus;
 export type Citation = Core.Citation;
 export type CitationPlace = Core.CitationPlace;
 export type Unreadable = Core.Unreadable;
+/** Nettoyage des pièces jointes (M2.3). */
+export type Aside = Core.Aside;
+export type AsideReport = Core.AsideReport;
 
 /** Projets Livre (L1.2, ADR 0016) : mise en page, rôles des parties et plan. */
 export type BookContent = Core.BookContent;

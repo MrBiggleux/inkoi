@@ -266,6 +266,7 @@ export const settings: Messages['settings'] = {
         recent: 'Recent · {count}',
         kept: 'Kept · {count}',
         unknown: 'Unknown · {count}',
+        aside: 'Set aside · {count}',
       },
       summary: {
         one: '{count} attachment, {size}',
@@ -333,6 +334,42 @@ export const settings: Messages['settings'] = {
       untitled: 'Untitled',
       journal: 'Journal entry',
       openPage: 'Open',
+      aside: 'Set aside',
+      select: 'Choose “{name}”',
+      selectAll: 'All orphaned',
+      selection: {
+        one: '{count} of {total} chosen, {size}',
+        other: '{count} of {total} chosen, {size}',
+      },
+      setAside: 'Set aside',
+      asideTitle: {
+        one: 'Set aside {count} attachment?',
+        other: 'Set aside {count} attachments?',
+      },
+      asideConfirm: {
+        one: 'It stays readable for {days} days. On {date}, if nothing cites it by then, it is removed for good from this device and from the sync vault: {size} freed. You can put it back until then.',
+        other:
+          'They stay readable for {days} days. On {date}, those nothing cites by then are removed for good from this device and from the sync vault: {size} freed. You can put them back until then.',
+      },
+      asideDone: {
+        one: '{count} attachment set aside: {size} freed on {date}.',
+        other: '{count} attachments set aside: {size} freed on {date}.',
+      },
+      asideRefused: {
+        one: '{count} is no longer orphaned: it stays.',
+        other: '{count} are no longer orphaned: they stay.',
+      },
+      asideFailed: 'Could not set aside: {message}',
+      removal: 'Removal',
+      removalOn: 'removed on {date}',
+      asideNote:
+        'Set aside on {at}. It will be removed for good on {date} if nothing cites it by then; it stays readable until then.',
+      asideReceived:
+        'Set aside on {at}, after a removal made on another synced device. It will be removed for good on {date} if nothing here cites it by then.',
+      asideCitedAgain: 'Set aside, but cited again: it will stay.',
+      restore: 'Put back',
+      restored: 'Attachment put back: it will not be removed.',
+      restoreFailed: 'Could not put it back: {message}',
     },
     versions: {
       title: 'Version history',

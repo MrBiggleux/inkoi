@@ -1102,3 +1102,343 @@ fn only_damage_is_an_unreadable_source() {
         "disque"
     ))));
 }
+
+// ------------------------------------------------------------------------------------------
+// Nettoyage (M2.3) : rien de ce qui est cité, gardé, récent ou inconnu ne part
+
+/// Date d'une mise de côté dans ces essais : passé le délai des fichiers récents.
+fn settled() -> DateTime<Utc> {
+    Utc::now() + chrono::Duration::days(ORPHAN_AFTER_DAYS + 1)
+}
+
+/// Date d'un retrait : passé le délai de la mise de côté faite à [`settled`].
+fn due() -> DateTime<Utc> {
+    settled() + chrono::Duration::days(ASIDE_DAYS)
+}
+
+impl Bench {
+    fn set_aside(&self, ids: &[&String]) -> cleanup::AsideReport {
+        let ids: Vec<String> = ids.iter().map(|id| (*id).clone()).collect();
+        self.store
+            .attachments_set_aside_at(self.dir.path(), &ids, settled())
+            .unwrap()
+    }
+
+    fn purge(&self) -> cleanup::PurgeReport {
+        self.store.attachments_purge_due_at(self.dir.path(), due()).unwrap()
+    }
+
+    fn exists(&self, id: &str) -> bool {
+        self.dir.path().join(id).exists()
+    }
+
+    /// Note `id` mise de côté sans passer par l'inventaire, comme si elle avait été orpheline
+    /// au moment du choix.
+    fn force_aside(&self, id: &str) {
+        self.store
+            .conn
+            .execute(
+                "INSERT INTO attachments_aside (id, aside_at, received) VALUES (?1, ?2, 0)",
+                params![id, settled().to_rfc3339()],
+            )
+            .unwrap();
+    }
+
+    /// Ni la mise de côté ni le retrait ne la touchent : refusée au choix, et, mise de côté de
+    /// force, gardée à l'échéance.
+    fn assert_never_removed(&self, id: &String) {
+        let report = self.set_aside(&[id]);
+        assert!(report.ids.is_empty(), "{id} mise de côté");
+        assert_eq!(report.refused, vec![id.clone()]);
+        self.force_aside(id);
+        let purged = self.purge();
+        assert!(!purged.removed.contains(id), "{id} retirée");
+        assert!(self.exists(id), "{id} effacée du disque");
+    }
+}
+
+use rusqlite::params;
+
+#[test]
+fn an_orphan_is_set_aside_then_removed_at_the_due_date() {
+    let b = Bench::new();
+    let lost = b.file(&uuid("png"));
+    let report = b.set_aside(&[&lost]);
+    assert_eq!(report.ids, vec![lost.clone()]);
+    assert_eq!(report.bytes, lost.len() as u64);
+    let aside_at = b.store.attachments_aside_map().unwrap()[&lost].at;
+    assert_eq!(report.until, aside_at + chrono::Duration::days(30));
+    assert!(report.refused.is_empty());
+    // Le fichier ne bouge pas pendant le délai : la vue le dit mis de côté.
+    let found = b.of(&lost);
+    assert_eq!(found.status, AttachmentStatus::Orphan);
+    let aside = found.aside.expect("mise de côté");
+    assert_eq!((aside.until, aside.received), (report.until, false));
+    assert_eq!(b.inventory().aside_days, 30);
+    // Un jour avant l'échéance : rien ne part, aucun calcul.
+    let early = b
+        .store
+        .attachments_purge_due_at(b.dir.path(), due() - chrono::Duration::days(1))
+        .unwrap();
+    assert_eq!(early, cleanup::PurgeReport::default());
+    assert!(b.exists(&lost));
+    // À l'échéance : retirée du disque, notée pour la synchronisation, plus mise de côté.
+    let purged = b.purge();
+    assert_eq!(purged.removed, vec![lost.clone()]);
+    assert_eq!(purged.bytes, lost.len() as u64);
+    assert!(!b.exists(&lost));
+    assert!(b.store.attachments_aside_map().unwrap().is_empty());
+    let published = b.store.attachments_removed_published(due()).unwrap();
+    assert_eq!(published.len(), 1);
+    assert_eq!(published[0].id, lost);
+    assert_eq!(b.store.attachments_vault_pending().unwrap(), vec![lost.clone()]);
+    b.store.attachments_vault_cleared(std::slice::from_ref(&lost)).unwrap();
+    assert!(b.store.attachments_vault_pending().unwrap().is_empty());
+    // Oublié du coffre au bout de 180 jours.
+    let later = due() + chrono::Duration::days(cleanup::REMOVALS_KEPT_DAYS + 1);
+    assert!(b.store.attachments_removed_published(later).unwrap().is_empty());
+}
+
+#[test]
+fn restoring_cancels_the_removal() {
+    let b = Bench::new();
+    let lost = b.file(&uuid("png"));
+    b.set_aside(&[&lost]);
+    assert_eq!(b.store.attachments_restore(std::slice::from_ref(&lost)).unwrap(), 1);
+    assert!(b.of(&lost).aside.is_none());
+    assert_eq!(b.purge(), cleanup::PurgeReport::default());
+    assert!(b.exists(&lost));
+}
+
+#[test]
+fn a_file_cited_again_during_the_delay_stays() {
+    let b = Bench::new();
+    let photo = b.file(&uuid("png"));
+    b.set_aside(&[&photo]);
+    // Collée de nouveau dans une page pendant le délai.
+    b.page(PageKind::Document, "Retour", doc(vec![image(&photo, "")]));
+    let purged = b.purge();
+    assert_eq!((purged.kept, purged.removed), (vec![photo.clone()], vec![]));
+    assert!(b.exists(&photo));
+    assert!(b.of(&photo).aside.is_none(), "elle quitte la liste");
+}
+
+/// La vue a montré une orpheline ; une page la cite avant la confirmation : le cœur la refuse.
+#[test]
+fn a_page_saved_between_the_view_and_the_confirmation_keeps_its_file() {
+    let b = Bench::new();
+    let photo = b.file(&uuid("png"));
+    assert_eq!(b.of(&photo).status, AttachmentStatus::Orphan);
+    b.page(PageKind::Document, "Entre-temps", doc(vec![image(&photo, "")]));
+    let report = b.set_aside(&[&photo]);
+    assert!(report.ids.is_empty());
+    assert_eq!(report.refused, vec![photo.clone()]);
+}
+
+#[test]
+fn a_file_cited_by_a_page_is_never_removed() {
+    let b = Bench::new();
+    let photo = b.file(&uuid("jpg"));
+    b.page(PageKind::Document, "Voyage", doc(vec![image(&photo, "")]));
+    b.assert_never_removed(&photo);
+}
+
+#[test]
+fn a_file_cited_by_a_row_is_never_removed() {
+    let b = Bench::new();
+    let quote = b.file(&uuid("pdf"));
+    database(
+        &b,
+        vec![json!({ "id": "r1", "cells": { "t": "A", "f": [{ "ref": quote, "name": "q.pdf" }] } })],
+    );
+    b.assert_never_removed(&quote);
+}
+
+#[test]
+fn a_file_cited_by_a_setting_a_space_or_the_draft_is_never_removed() {
+    let b = Bench::new();
+    let decor = b.file(&uuid("svg"));
+    let icon = b.file(&uuid("png"));
+    let sound = b.file(&uuid("webm"));
+    b.store
+        .set_setting("decor.library", &json!([{ "id": decor, "name": "Fougère" }]))
+        .unwrap();
+    b.store
+        .create_space(crate::spaces::NewSpace {
+            name: "Atelier".into(),
+            icon: Some(icon.clone()),
+            color: None,
+        })
+        .unwrap();
+    b.store.set_setting(QUICK_NOTE_DRAFT_KEY, &json!([sound])).unwrap();
+    for id in [&decor, &icon, &sound] {
+        b.assert_never_removed(id);
+    }
+}
+
+#[test]
+fn a_file_kept_by_a_version_is_never_removed() {
+    let b = Bench::new();
+    let photo = b.file(&uuid("png"));
+    let page = b.page(PageKind::Document, "Notes", doc(vec![image(&photo, "")]));
+    b.store.create_version(&page, VersionOrigin::Manual, None).unwrap();
+    b.write(&page, doc(vec![paragraph("Sans l'image")]));
+    assert_eq!(b.of(&photo).status, AttachmentStatus::Kept);
+    b.assert_never_removed(&photo);
+}
+
+#[test]
+fn a_file_kept_by_the_trash_is_never_removed() {
+    let b = Bench::new();
+    let photo = b.file(&uuid("png"));
+    let page = b.page(PageKind::Document, "Plans", doc(vec![image(&photo, "")]));
+    b.store.trash_page(&page).unwrap();
+    assert_eq!(b.of(&photo).status, AttachmentStatus::Kept);
+    b.assert_never_removed(&photo);
+}
+
+#[test]
+fn a_file_kept_by_the_quarantine_or_a_detached_state_is_never_removed() {
+    let b = Bench::new();
+    let quarantined = b.file(&uuid("png"));
+    let detached = b.file(&uuid("png"));
+    b.store
+        .conn
+        .execute(
+            "INSERT INTO pages_quarantine (page_id, content, error, quarantined_at) VALUES ('p', ?1, 'illisible', '')",
+            [format!("{{\"attachment\":\"{quarantined}\"")],
+        )
+        .unwrap();
+    let update = crate::ydoc::seed(&doc(vec![image(&detached, "")]), 42);
+    b.store.apply_remote_doc("page-pas-encore-recue", &update).unwrap();
+    for id in [&quarantined, &detached] {
+        assert_eq!(b.of(id).status, AttachmentStatus::Kept);
+        b.assert_never_removed(id);
+    }
+}
+
+#[test]
+fn a_recent_file_is_never_set_aside() {
+    let b = Bench::new();
+    let fresh = b.file(&uuid("png"));
+    let report = b
+        .store
+        .attachments_set_aside_at(b.dir.path(), std::slice::from_ref(&fresh), Utc::now())
+        .unwrap();
+    assert_eq!((report.ids.len(), report.refused.clone()), (0, vec![fresh.clone()]));
+    assert!(b.store.attachments_aside_map().unwrap().is_empty());
+}
+
+#[test]
+fn nothing_leaves_while_the_journal_is_locked() {
+    let b = Bench::new();
+    let sound = b.file(&uuid("m4a"));
+    let lost = b.file(&uuid("png"));
+    journal_entry(&b, &sound);
+    // Journal ouvert : l'orpheline est mise de côté.
+    assert_eq!(b.set_aside(&[&lost]).ids, vec![lost.clone()]);
+    b.store.journal_lock().unwrap();
+    // Verrouillé : rien n'est choisi, et l'échéance passée, rien ne part.
+    let other = b.file(&uuid("png"));
+    assert_eq!(b.set_aside(&[&other]).refused, vec![other.clone()]);
+    let purged = b.purge();
+    assert_eq!(purged.waiting, vec![lost.clone()]);
+    assert!(b.exists(&lost));
+    // Ouvert de nouveau : le retrait se fait.
+    b.store.journal_unlock(PASSPHRASE).unwrap();
+    assert_eq!(b.purge().removed, vec![lost.clone()]);
+    assert!(!b.exists(&lost));
+}
+
+#[test]
+fn nothing_leaves_while_a_source_is_damaged() {
+    let b = Bench::new();
+    let photo = b.file(&uuid("png"));
+    let lost = b.file(&uuid("png"));
+    let page = b.page(PageKind::Document, "Notes", doc(vec![image(&photo, "")]));
+    b.store.create_version(&page, VersionOrigin::Manual, None).unwrap();
+    b.store
+        .conn
+        .execute("UPDATE version_chunks SET data = x'01ffff' WHERE page_id = ?1", [&page])
+        .unwrap();
+    assert_eq!(b.set_aside(&[&lost]).refused, vec![lost.clone()]);
+    b.force_aside(&lost);
+    assert_eq!(b.purge().waiting, vec![lost.clone()]);
+    assert!(b.exists(&lost));
+}
+
+#[test]
+fn a_file_with_another_name_is_never_removed() {
+    let b = Bench::new();
+    let cover = b.file("couverture-page.jpg");
+    let report = b.set_aside(&[&cover]);
+    assert_eq!(report.refused, vec![cover.clone()]);
+    b.force_aside(&cover);
+    let purged = b.purge();
+    assert_eq!((purged.kept, purged.removed), (vec![cover.clone()], vec![]));
+    assert!(b.exists(&cover));
+    assert!(b.store.attachments_removed_published(due()).unwrap().is_empty());
+}
+
+#[test]
+fn a_file_already_gone_is_noted_removed() {
+    let b = Bench::new();
+    let lost = b.file(&uuid("png"));
+    b.set_aside(&[&lost]);
+    std::fs::remove_file(b.dir.path().join(&lost)).unwrap();
+    let purged = b.purge();
+    assert_eq!((purged.removed, purged.bytes), (vec![lost.clone()], 0));
+}
+
+#[test]
+fn a_received_removal_is_applied_once() {
+    let b = Bench::new();
+    let photo = b.file(&uuid("png"));
+    let lost = b.file(&uuid("png"));
+    let unsure = b.file(&uuid("png"));
+    b.page(PageKind::Document, "Garde", doc(vec![image(&photo, "")]));
+    let ids = vec![photo.clone(), lost.clone()];
+    let holds = b.store.attachment_holds(&ids).unwrap();
+    assert_eq!(holds.of(&photo), Some(true));
+    assert_eq!(holds.of(&lost), Some(false));
+    let put = b.store.attachments_apply_removals(&ids, &holds, settled()).unwrap();
+    assert_eq!(put, vec![lost.clone()]);
+    assert!(b.of(&lost).aside.as_ref().is_some_and(|a| a.received));
+    assert!(b.of(&photo).aside.is_none());
+    let seen = b.store.attachments_removals_seen().unwrap();
+    assert!(seen.contains(&photo) && seen.contains(&lost));
+    // Inconnue : rien n'est noté, elle sera revue.
+    let unknown = cleanup::Holds {
+        held: Default::default(),
+        unread: true,
+    };
+    assert_eq!(unknown.of(&unsure), None);
+    let put = b
+        .store
+        .attachments_apply_removals(std::slice::from_ref(&unsure), &unknown, settled())
+        .unwrap();
+    assert!(put.is_empty());
+    assert!(!b.store.attachments_removals_seen().unwrap().contains(&unsure));
+    assert!(b.of(&unsure).aside.is_none());
+}
+
+#[test]
+fn holds_see_files_missing_from_the_disk() {
+    let b = Bench::new();
+    let elsewhere = uuid("png");
+    b.page(PageKind::Document, "Cite", doc(vec![image(&elsewhere, "")]));
+    let nobody = uuid("png");
+    let holds = b.store.attachment_holds(&[elsewhere.clone(), nobody.clone()]).unwrap();
+    assert_eq!((holds.of(&elsewhere), holds.of(&nobody)), (Some(true), Some(false)));
+}
+
+#[test]
+fn the_holds_stamp_changes_with_what_can_cite() {
+    let b = Bench::new();
+    let pending = vec![uuid("png")];
+    let before = b.store.attachment_holds_stamp(&pending).unwrap();
+    assert_eq!(before, b.store.attachment_holds_stamp(&pending).unwrap());
+    assert_ne!(before, b.store.attachment_holds_stamp(&[uuid("png")]).unwrap());
+    b.page(PageKind::Document, "Nouvelle", doc(vec![paragraph("x")]));
+    assert_ne!(before, b.store.attachment_holds_stamp(&pending).unwrap());
+}

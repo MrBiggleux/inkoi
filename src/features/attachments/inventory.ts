@@ -4,16 +4,28 @@ import type { AttachmentInventory, AttachmentStatus, AttachmentUse } from '@/lib
 
 /*
  * Vue « Pièces jointes » (M2.2) : ce qui se décide sur la liste rendue par le cœur. Le cœur dit
- * ce qui cite chaque fichier et son statut (ADR 0006) ; ici, seulement le tri, le filtre et la
- * recherche, sur une liste déjà en mémoire.
+ * ce qui cite chaque fichier, son statut et sa mise de côté (ADR 0006, M2.3) ; ici, seulement le
+ * tri, le filtre et la recherche, sur une liste déjà en mémoire.
  */
 
-export type AttachmentFilter = 'all' | 'orphan' | 'recent' | 'kept' | 'unknown';
+export type AttachmentFilter = 'all' | 'orphan' | 'aside' | 'recent' | 'kept' | 'unknown';
 export type AttachmentSort = 'date' | 'name' | 'size' | 'type' | 'citations';
 export type AttachmentKindLabel = 'image' | 'pdf' | 'video' | 'audio' | 'file';
 
 export const SORTS: AttachmentSort[] = ['date', 'name', 'size', 'type', 'citations'];
-export const FILTERS: AttachmentFilter[] = ['all', 'orphan', 'recent', 'kept', 'unknown'];
+export const FILTERS: AttachmentFilter[] = ['all', 'orphan', 'aside', 'recent', 'kept', 'unknown'];
+
+/** Une orpheline pas encore mise de côté : la seule qu'on puisse choisir pour le nettoyage. Le
+ * cœur revoit le choix (ADR 0006) ; ceci ne décide que des cases montrées. */
+export const selectable = (file: AttachmentUse) => file.status === 'orphan' && !file.aside;
+
+/** Le fichier est-il dans ce filtre ? « Orphelines » laisse les mises de côté à leur filtre. */
+function inFilter(file: AttachmentUse, filter: AttachmentFilter) {
+  if (filter === 'all') return true;
+  if (filter === 'aside') return !!file.aside;
+  if (filter === 'orphan') return selectable(file);
+  return file.status === filter;
+}
 
 /** Genre du fichier, lu sur l'extension de son identifiant (celle du vrai fichier). */
 export function kindOf(id: string): AttachmentKindLabel {
@@ -26,11 +38,12 @@ export const displayName = (file: AttachmentUse) => file.name ?? file.id;
 
 /** Fichiers de chaque filtre. */
 export function counts(inventory: AttachmentInventory): Record<AttachmentFilter, number> {
-  const of = (status: AttachmentStatus) =>
-    inventory.files.filter((file) => file.status === status).length;
+  const of = (filter: AttachmentFilter) =>
+    inventory.files.filter((file) => inFilter(file, filter)).length;
   return {
     all: inventory.files.length,
     orphan: of('orphan'),
+    aside: of('aside'),
     recent: of('recent'),
     kept: of('kept'),
     unknown: of('unknown'),
@@ -65,7 +78,7 @@ export function visibleFiles(
 ): AttachmentUse[] {
   const words = fold(options.query).split(/\s+/).filter(Boolean);
   const files = inventory.files.filter((file) => {
-    if (options.filter !== 'all' && file.status !== options.filter) return false;
+    if (!inFilter(file, options.filter)) return false;
     if (!words.length) return true;
     const text = fold(
       [file.name ?? '', file.id, ...file.citations.map((citation) => citation.title)].join(' '),

@@ -185,6 +185,14 @@ ne cache la barre qu'à la sortie de l'éditeur. Une sortie de la barre elle-mê
 traite à part (`leaveBar`), en cachant la barre à l'image suivante : la retirer du document pendant `focusout`
 fait lever « The node to be removed is no longer a child of this node » à Chromium.
 
+### Un choix qui se nettoie seul : le dériver, pas l'effacer dans un effet
+
+La vue des pièces jointes (M2.3) garde les identifiants choisis dans un état (`chosen`). Après une relecture, certains
+ne sont plus orphelins : plutôt qu'un `useEffect` qui retirerait du choix ce qui ne l'est plus (un rendu de plus, et un
+instant où l'écran montre un choix faux), le rendu calcule `picked` avec `useMemo`, l'intersection du choix et de ce
+qui peut encore être choisi. L'état garde l'intention de l'utilisateur ; ce qui compte est dérivé. Côté Angular, c'est
+la différence entre un `subscribe` qui modifie un champ et un `computed()` des signaux.
+
 ## Notions qui arriveront avec la refonte (phase 1 et suivantes)
 
 - **`useSyncExternalStore`** : la bonne façon de s'abonner à une source extérieure à React

@@ -1,4 +1,6 @@
 import type {
+  Aside,
+  AsideReport,
   AttachmentInventory,
   AttachmentStatus,
   AttachmentUse,
@@ -19,6 +21,9 @@ import type { DatabaseContent } from '@/features/database/model';
 
 /** Même délai que le cœur (`ORPHAN_AFTER_DAYS`). */
 export const ORPHAN_AFTER_DAYS = 7;
+/** Même délai que le cœur (`ASIDE_DAYS`) : de la mise de côté au retrait (M2.3). */
+export const ASIDE_DAYS = 30;
+const DAY = 86_400_000;
 /** Même clé que le cœur (`QUICK_NOTE_DRAFT_KEY`). */
 const QUICK_NOTE_DRAFT_KEY = 'quickNote.draftFiles';
 /** Même forme que le cœur (`is_saved_attachment_name`) : un UUID, une extension facultative. */
@@ -47,7 +52,15 @@ export interface DemoAttachmentSources {
   sealed: Journal;
   /** Le journal est ouvert : une entrée scellée se lit. */
   unlocked: boolean;
+  /** Mises de côté (M2.3) : date, et retrait reçu d'un autre appareil. */
+  aside?: Map<string, { at: string; received: boolean }>;
   now?: Date;
+}
+
+function asideOf(mark: { at: string; received: boolean } | undefined): Aside | null {
+  if (!mark) return null;
+  const until = new Date(new Date(mark.at).getTime() + ASIDE_DAYS * DAY).toISOString();
+  return { at: mark.at, until, received: mark.received };
 }
 
 const LIVE: CitationPlace[] = ['page', 'row', 'settings', 'space', 'draft'];
@@ -173,7 +186,7 @@ export function attachmentInventory(sources: DemoAttachmentSources): AttachmentI
     });
   }
 
-  const settled = (sources.now ?? new Date()).getTime() - ORPHAN_AFTER_DAYS * 86_400_000;
+  const settled = (sources.now ?? new Date()).getTime() - ORPHAN_AFTER_DAYS * DAY;
   const listed: AttachmentUse[] = files.map((file) => {
     const found = citations.get(file.id) ?? [];
     found.sort((a, b) => Number(!LIVE.includes(a.place)) - Number(!LIVE.includes(b.place)));
@@ -199,6 +212,7 @@ export function attachmentInventory(sources: DemoAttachmentSources): AttachmentI
       cited,
       kept,
       citations: found,
+      aside: asideOf(sources.aside?.get(file.id)),
     };
   });
   listed.sort(
@@ -210,5 +224,65 @@ export function attachmentInventory(sources: DemoAttachmentSources): AttachmentI
     unreadable: [],
     foreign: sources.files.length - files.length,
     orphanAfterDays: ORPHAN_AFTER_DAYS,
+    asideDays: ASIDE_DAYS,
   };
+}
+
+/**
+ * Mise de côté (M2.3), comme le cœur : seules les orphelines qui ne le sont pas déjà ; le reste
+ * est refusé. Le calcul est refait ici, pas repris de la vue.
+ */
+export function setAside(
+  sources: DemoAttachmentSources,
+  aside: Map<string, { at: string; received: boolean }>,
+  ids: string[],
+): AsideReport {
+  const now = sources.now ?? new Date();
+  const files = attachmentInventory({ ...sources, aside }).files;
+  const accepted: string[] = [];
+  const already = new Set<string>();
+  let bytes = 0;
+  for (const file of files) {
+    if (!ids.includes(file.id) || file.status !== 'orphan') continue;
+    if (file.aside) already.add(file.id);
+    else {
+      accepted.push(file.id);
+      bytes += file.size;
+    }
+  }
+  for (const id of accepted) aside.set(id, { at: now.toISOString(), received: false });
+  const refused = [...new Set(ids)].filter((id) => !accepted.includes(id) && !already.has(id));
+  refused.sort();
+  return {
+    ids: accepted,
+    bytes,
+    until: new Date(now.getTime() + ASIDE_DAYS * DAY).toISOString(),
+    refused,
+  };
+}
+
+/**
+ * Retrait à l'échéance (M2.3), comme le cœur : de nouveau citée ou gardée, elle quitte la liste ;
+ * orpheline, elle est retirée ; inconnue ou récente, elle attend. Rend les identifiants retirés.
+ */
+export function purgeDue(
+  sources: DemoAttachmentSources,
+  aside: Map<string, { at: string; received: boolean }>,
+): string[] {
+  const now = (sources.now ?? new Date()).getTime();
+  const due = [...aside].filter(
+    ([, mark]) => new Date(mark.at).getTime() + ASIDE_DAYS * DAY <= now,
+  );
+  if (!due.length) return [];
+  const files = new Map(attachmentInventory({ ...sources, aside }).files.map((f) => [f.id, f]));
+  const removed: string[] = [];
+  for (const [id] of due) {
+    const status = files.get(id)?.status;
+    if (status === 'cited' || status === 'kept') aside.delete(id);
+    else if (status === 'orphan' || status === undefined) {
+      aside.delete(id);
+      removed.push(id);
+    }
+  }
+  return removed;
 }

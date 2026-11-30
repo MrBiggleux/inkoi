@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-storage-attachments-restore"
+description = "Enables the storage_attachments_restore command without any pre-configured scope."
+commands.allow = ["storage_attachments_restore"]
+
+[[permission]]
+identifier = "deny-storage-attachments-restore"
+description = "Denies the storage_attachments_restore command without any pre-configured scope."
+commands.deny = ["storage_attachments_restore"]

@@ -134,7 +134,7 @@ pub fn run() {
                 inkoi_core::pool::DEFAULT_READERS,
             )?);
             // Versions des pages (V1.2) : entretien en tâche de fond.
-            versions::spawn_maintenance(db.clone());
+            versions::spawn_maintenance(db.clone(), data_dir.join("attachments"));
             // Démarrage : l'écrivain, le temps des reprises et de la lecture des réglages.
             let store = db.writer().lock().map_err(|_| inkoi_core::CoreError::Unavailable)?;
             // Versions automatiques avant les écritures de l'interface (V1.2, ADR 0018 §2).
@@ -347,6 +347,8 @@ pub fn run() {
             storage::storage_usage,
             storage::storage_compact,
             storage::storage_attachments,
+            storage::storage_attachments_set_aside,
+            storage::storage_attachments_restore,
             recordings::recordings_start,
             recordings::recordings_append,
             recordings::recordings_finish,

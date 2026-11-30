@@ -83,12 +83,15 @@ l'entrée, l'épingle et la marque `locked`.
   garde ses métadonnées (position, appareil). Seule une image mise dans un bloc image reste dans l'entrée.
 - **La couverture de bibliothèque d'une entrée** (image choisie dans « Couverture » de la bibliothèque) est
   enregistrée en pièce jointe (`couverture-<identifiant de la page>.jpg`) : elle est en clair, et son nom dit à
-  quelle entrée elle appartient.
+  quelle entrée elle appartient. Son nom n'ayant pas la forme `<uuid>.<ext>`, le nettoyage des pièces jointes (lot
+  M2.3) ne la retire jamais : la supprimer à la main si besoin.
 - **Une image d'entrée ajoutée entre le 29 et le 30 novembre 2026** (lot M1.3 de l'ADR 0020, avant la décision
   ci-dessus) : elle a été enregistrée en pièce jointe, et l'entrée la cite toujours. Son fichier reste en clair dans
-  `attachments/`, même si l'image est ensuite retirée de l'entrée : Inkoi ne supprime pas une pièce jointe qui n'est
-  plus citée. Pour la sceller, retirer l'image de l'entrée, l'y ajouter de nouveau, puis supprimer le fichier à la
-  main.
+  `attachments/` tant que quelque chose le cite : l'entrée, une de ses versions, la corbeille. Pour la sceller,
+  retirer l'image de l'entrée et l'y ajouter de nouveau : elle revient dans l'entrée chiffrée. L'ancien fichier
+  devient orphelin quand plus aucune version ne le cite ; Réglages › Données › Pièces jointes le met alors de côté, et
+  il est retiré de l'appareil et du coffre de synchronisation 30 jours plus tard (lot M2.3), journal ouvert au
+  moment du choix et du retrait. Une sauvegarde de `backups/` ou une archive exportée avant le retrait le garde.
 - **Une phrase oubliée sans clé de secours** : le journal est perdu. Personne, Inkoi compris, ne peut le rouvrir.
 
 ### Limites connues

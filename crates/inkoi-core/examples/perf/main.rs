@@ -1508,6 +1508,54 @@ fn run(dir: &Path) {
         "lancé par la vue (Réglages › Données), sur un lecteur du pool ; versions décompressées comprises",
     );
 
+    // Nettoyage (M2.3) : les 200 orphelines mises de côté, puis retirées à l'échéance. Sur
+    // l'écrivain, comme la commande et l'entretien de fond ; une seule mesure de chaque (le retrait
+    // efface les fichiers).
+    let orphans: Vec<String> = inventory
+        .files
+        .iter()
+        .filter(|f| f.status == Status::Orphan)
+        .map(|f| f.id.clone())
+        .collect();
+    let start = Instant::now();
+    let aside = db
+        .write(|s| s.attachments_set_aside_at(&files, &orphans, later))
+        .expect("mise de côté");
+    let aside_ms = start.elapsed().as_secs_f64() * 1e3;
+    assert_eq!(aside.ids.len(), 200, "les 200 orphelines");
+    let start = Instant::now();
+    let idle = db
+        .write(|s| s.attachments_purge_due_at(&files, later))
+        .expect("retrait");
+    let idle_ms = start.elapsed().as_secs_f64() * 1e3;
+    assert!(idle.removed.is_empty(), "rien d'échu");
+    let due = later + chrono::Duration::days(inkoi_core::citations::ASIDE_DAYS);
+    let start = Instant::now();
+    let purged = db.write(|s| s.attachments_purge_due_at(&files, due)).expect("retrait");
+    let purge_ms = start.elapsed().as_secs_f64() * 1e3;
+    assert_eq!(purged.removed.len(), 200, "les 200, et elles seules");
+    println!(
+        "- Nettoyage : 200 mises de côté en {aside_ms:.0} ms ; entretien sans échéance {idle_ms:.2} ms ; retrait de 200 en {purge_ms:.0} ms\n"
+    );
+    add(
+        "Mise de côté de 200 orphelines (inventaire refait sur l'écrivain)",
+        (aside_ms, aside_ms),
+        None,
+        "une mesure ; à la confirmation dans la vue",
+    );
+    add(
+        "Entretien des pièces jointes sans échéance passée",
+        (idle_ms, idle_ms),
+        None,
+        "une mesure ; au lancement puis toutes les 6 heures : aucun parcours",
+    );
+    add(
+        "Retrait de 200 pièces jointes échues (inventaire refait, fichiers effacés)",
+        (purge_ms, purge_ms),
+        None,
+        "une mesure ; entretien de fond, sur l'écrivain",
+    );
+
     // Volumes réels de la base mesurée.
     let mut links = 0;
     for id in &documents {

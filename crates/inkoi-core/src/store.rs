@@ -130,6 +130,8 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     crate::tasks::MIGRATION_ROWS,
     // Titres des lignes et leur index plein texte, pour « [[ » (relecture de la PR 510).
     crate::search::MIGRATION_ROW_TITLES,
+    // Nettoyage des pièces jointes (M2.3, ADR 0020) : mises de côté, retraits, retraits reçus.
+    crate::citations::cleanup::MIGRATION,
 ];
 
 /// Rattrapages des index dérivés (`init`) : nom montré dans Réglages › Données, et drapeau que

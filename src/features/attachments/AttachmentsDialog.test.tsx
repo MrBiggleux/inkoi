@@ -11,11 +11,16 @@ vi.mock('@/lib/backend', async (original) => {
     backend: {
       ...actual.backend,
       attachmentInventory: vi.fn(),
+      setAttachmentsAside: vi.fn(),
+      restoreAttachments: vi.fn(async () => 1),
       attachmentUrl: vi.fn(async (id: string) => `blob:${id}`),
     },
   };
 });
 
+vi.mock('@/bestiaire/confirm', () => ({ askConfirm: vi.fn(async () => true) }));
+
+import { askConfirm } from '@/bestiaire/confirm';
 import { backend } from '@/lib/backend';
 import { BackendError } from '@/lib/backend/errors';
 import type { AttachmentInventory, AttachmentUse, PageSummary } from '@/lib/types';
@@ -28,6 +33,8 @@ import AttachmentsDialog from './AttachmentsDialog';
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const inventory = vi.mocked(backend.attachmentInventory);
+const setAside = vi.mocked(backend.setAttachmentsAside);
+const confirm = vi.mocked(askConfirm);
 
 const entry = (id: string, over: Partial<AttachmentUse> = {}): AttachmentUse => ({
   id,
@@ -38,6 +45,7 @@ const entry = (id: string, over: Partial<AttachmentUse> = {}): AttachmentUse => 
   cited: 1,
   kept: 0,
   citations: [],
+  aside: null,
   ...over,
 });
 
@@ -102,6 +110,7 @@ const inv = (files: AttachmentUse[]): AttachmentInventory => ({
   unreadable: [],
   foreign: 0,
   orphanAfterDays: 7,
+  asideDays: 30,
 });
 
 let host: HTMLDivElement;
@@ -168,6 +177,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   inventory.mockReset();
+  setAside.mockReset();
+  vi.mocked(backend.restoreAttachments).mockClear();
+  confirm.mockReset();
+  confirm.mockResolvedValue(true);
   onClose.mockReset();
 });
 
@@ -478,5 +491,136 @@ describe('vue des pièces jointes', () => {
     await show();
     expect(await backend.getSetting('quickNote.draftFiles')).toEqual(['son.webm']);
     localStorage.removeItem('notylus-quick-note-draft');
+  });
+
+  // ----------------------------------------------------------------------------------------
+  // Nettoyage (M2.3)
+
+  const filter = (label: string) =>
+    all('.attachments-filters button').find((b) => b.textContent!.startsWith(label))!;
+  const boxes = () => all('.attachments-check input');
+
+  it('choisit des orphelines, confirme, les met de côté et relit', async () => {
+    const lost = entry('vieux.png', { status: 'orphan', cited: 0, size: 2_048 });
+    await show(inv([...FILES, lost]));
+    // Des cases dans le filtre « Orphelines » seulement, une par ligne.
+    expect(boxes()).toHaveLength(0);
+    await click(filter('Orphelines'));
+    expect(boxes()).toHaveLength(2);
+    expect(text(q('.attachments-picked'))).toMatch(/^0 choisie sur 2, /);
+    expect(q<HTMLButtonElement>('.attachments-selection .btn.primary').disabled).toBe(true);
+    await click(boxes().find((b) => b.getAttribute('aria-label') === 'Choisir « perdu.png »')!);
+    expect(text(q('.attachments-picked'))).toMatch(/^1 choisie sur 2, /);
+    const parked = { at: '2026-12-01T10:00:00Z', until: '2027-01-08T10:00:00Z', received: false };
+    inventory.mockResolvedValue(
+      inv([...FILES.map((f) => (f.id === 'perdu.png' ? { ...f, aside: parked } : f)), lost]),
+    );
+    setAside.mockResolvedValue({
+      ids: ['perdu.png'],
+      bytes: 4_000,
+      until: '2027-01-08T10:00:00Z',
+      refused: [],
+    });
+    const reads = inventory.mock.calls.length;
+    await click(q('.attachments-selection .btn.primary'));
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(confirm).toHaveBeenCalledTimes(1);
+    const asked = confirm.mock.calls[0][0];
+    expect(asked.title).toBe('Mettre de côté 1 pièce jointe ?');
+    expect(asked.message).toMatch(/30 jours/);
+    expect(setAside).toHaveBeenCalledWith(['perdu.png']);
+    expect(inventory.mock.calls.length).toBe(reads + 1);
+    expect(text(q('.attachments-body [role="status"]'))).toBe(
+      '1 pièce jointe mise de côté : 4 ko rendus le 8 janvier 2027.',
+    );
+    // La vue montre ce qui vient d'être mis de côté, et le focus est dans la recherche.
+    expect(filter('Mises de côté').getAttribute('aria-pressed')).toBe('true');
+    expect(names()).toEqual(['perdu.png']);
+    expect(document.activeElement).toBe(q('.attachments-controls input'));
+  });
+
+  it('ne met rien de côté sans confirmation', async () => {
+    confirm.mockResolvedValue(false);
+    await show();
+    await click(filter('Orphelines'));
+    await click(q('.attachments-select-all input'));
+    await click(q('.attachments-selection .btn.primary'));
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(setAside).not.toHaveBeenCalled();
+  });
+
+  it('tout choisir, puis dire ce que le cœur a refusé', async () => {
+    const lost = entry('vieux.png', { status: 'orphan', cited: 0 });
+    await show(inv([...FILES, lost]));
+    await click(filter('Orphelines'));
+    await click(q('.attachments-select-all input'));
+    expect(boxes().every((b) => (b as HTMLInputElement).checked)).toBe(true);
+    setAside.mockResolvedValue({
+      ids: ['perdu.png'],
+      bytes: 4_000,
+      until: '2027-01-08T10:00:00Z',
+      refused: ['vieux.png'],
+    });
+    await click(q('.attachments-selection .btn.primary'));
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(setAside).toHaveBeenCalledWith(['perdu.png', 'vieux.png']);
+    expect(text(q('.attachments-body [role="status"]'))).toMatch(
+      /1 n’est plus orpheline : elle reste\.$/,
+    );
+  });
+
+  it('un choix qui n’est plus orphelin après une relecture ne compte plus', async () => {
+    await show();
+    await click(filter('Orphelines'));
+    await click(boxes()[0]);
+    expect(text(q('.attachments-picked'))).toMatch(/^1 choisie/);
+    // Citée entre-temps : le journal s'ouvre, la vue relit.
+    inventory.mockResolvedValue(
+      inv([
+        ...FILES.map((f) =>
+          f.id === 'perdu.png' ? { ...f, status: 'cited' as const, cited: 1 } : f,
+        ),
+        entry('autre.png', { status: 'orphan', cited: 0 }),
+      ]),
+    );
+    await act(async () =>
+      useJournalLock.setState({ status: { enabled: true, unlocked: true, sealed: 0 } }),
+    );
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(text(q('.attachments-picked'))).toMatch(/^0 choisie sur 1, /);
+    expect(boxes().map((b) => (b as HTMLInputElement).checked)).toEqual([false]);
+  });
+
+  it('montre une mise de côté, sa date de retrait, et la remet', async () => {
+    const aside = { at: '2026-12-01T10:00:00Z', until: '2026-12-31T10:00:00Z', received: true };
+    const parked = entry('esquisse.svg', { status: 'orphan', cited: 0, aside });
+    await show(inv([...FILES, parked]));
+    await click(filter('Mises de côté'));
+    expect(names()).toEqual(['esquisse.svg']);
+    expect(text(q('.attachments-item .attachments-meta'))).toMatch(/retrait le 31 déc\. 2026$/);
+    expect(q('.attachments-item .attachments-status').textContent).toBe('Mise de côté');
+    // Pas de case : elle est déjà mise de côté.
+    expect(boxes()).toHaveLength(0);
+    await click(q('.attachments-item'));
+    expect(text(q('.attachments-aside .hint'))).toMatch(
+      /après un retrait fait sur un autre appareil.*le 31 décembre 2026/,
+    );
+    inventory.mockResolvedValue(inv([...FILES, { ...parked, aside: null }]));
+    await click(q('.attachments-aside .btn'));
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(backend.restoreAttachments).toHaveBeenCalledWith(['esquisse.svg']);
+    expect(document.querySelector('.attachments-aside')).toBeNull();
+    // Le détail revient, et le focus avec lui sur le bouton du retour.
+    expect(document.activeElement).toBe(q('.attachments-detail > .btn'));
+  });
+
+  it('une mise de côté de nouveau citée dit qu’elle restera', async () => {
+    const aside = { at: '2026-12-01T10:00:00Z', until: '2026-12-31T10:00:00Z', received: false };
+    await show(inv([entry('revenue.png', { aside })]));
+    await click(q('.attachments-item'));
+    expect(q('.attachments-status').textContent).toBe('1 citation');
+    expect(text(q('.attachments-aside .hint'))).toBe(
+      'Mise de côté, mais de nouveau citée : elle restera.',
+    );
   });
 });

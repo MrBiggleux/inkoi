@@ -49,6 +49,7 @@ import type {
   StorageUsage,
   Compaction,
   AttachmentInventory,
+  AsideReport,
   NewPage,
   OutboxChoice,
   OutboxItem,
@@ -479,6 +480,14 @@ export interface Backend {
    * rien d'autre ne cite est « inconnu », jamais orphelin. Lecture seule.
    */
   attachmentInventory(): Promise<AttachmentInventory>;
+  /**
+   * Met de côté celles de ces pièces jointes qui sont orphelines (M2.3, ADR 0020) : le cœur
+   * recalcule l'inventaire et refuse ce qui ne l'est plus (`refused`). Le fichier ne bouge pas ; il
+   * est retiré au bout de `asideDays` jours s'il est encore orphelin.
+   */
+  setAttachmentsAside(ids: string[]): Promise<AsideReport>;
+  /** Annule la mise de côté de ces pièces jointes (« Remettre ») ; rend leur nombre. */
+  restoreAttachments(ids: string[]): Promise<number>;
   dataImportKeep(
     folderTitle: string,
     options: { archiveTitle: string; folder: boolean },

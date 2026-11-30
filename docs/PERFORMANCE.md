@@ -891,6 +891,27 @@ macOS, build `--release`, deux passages :
   SQLite garde à la plus grande taille qu'il a atteinte (aucune limite `journal_size_limit` n'est posée) et que
   seul un point de contrôle `TRUNCATE` ramène à zéro.
 
+### Nettoyage des pièces jointes (lot M2.3, 1er décembre 2026)
+
+Même base et mêmes 2 050 fichiers que le lot M2.2 ci-dessous. `--run` met de côté les 200 orphelines, lance
+l'entretien avant l'échéance, puis le retrait à l'échéance (`crates/inkoi-core/src/citations/cleanup.rs`), sur
+l'écrivain comme la commande et l'entretien de fond. Apple M4 Pro, macOS, build `--release`, trois passages, une mesure
+de chaque par passage (le retrait efface les fichiers) :
+
+| Opération                                                            |  Durée (ms) | Remarque                                                  |
+| -------------------------------------------------------------------- | ----------: | --------------------------------------------------------- |
+| Mise de côté de 200 orphelines (inventaire refait sur l'écrivain)    |   323 à 337 | à la confirmation dans la vue                             |
+| Entretien des pièces jointes sans échéance passée                    | 0,05 à 0,06 | au lancement puis toutes les 6 heures : aucun parcours    |
+| Retrait de 200 pièces jointes échues (inventaire refait, effacement) |   329 à 334 | entretien de fond ; une fois par échéance                 |
+| Inventaire de la vue, pour comparaison                               |   320 à 341 | inchangé : la note des mises de côté se lit avec le reste |
+
+- La mise de côté et le retrait tiennent l'écrivain le temps d'un inventaire, un tiers de seconde : c'est voulu, aucune
+  écriture ne passe entre le calcul et la note. Ils ne se lancent qu'à la confirmation de l'utilisateur et à une
+  échéance passée, jamais à l'ouverture d'une page.
+- La synchronisation ne refait l'inventaire (sur un lecteur) que si un retrait listé concerne l'appareil et que la
+  liste en attente ou la base a changé depuis le dernier calcul ; sinon, un passage coûte la lecture des listes des
+  appareils, quelques fichiers.
+
 ### Pièces jointes et leurs citations (lot M2.2, 30 novembre 2026)
 
 `--run` ajoute à la base de travail 2 000 fichiers : 1 200 cités par des documents, 400 par des cellules de la base de

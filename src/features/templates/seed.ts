@@ -188,6 +188,12 @@ async function attachDemoLeftovers(): Promise<void> {
   const save = (name: string, svg: string) =>
     backend.saveAttachment(new Blob([svg], { type: 'image/svg+xml' }), name);
   await save('affiche.svg', artworkSvg(ink('pink'), ink('orange'), 600, 840, 'grid'));
+  // Une orpheline déjà mise de côté (M2.3) : la vue montre le filtre et l'action « Remettre ».
+  const sketch = await save(
+    'esquisse.svg',
+    artworkSvg(ink('blue'), ink('pink'), 600, 600, 'waves'),
+  );
+  await backend.setAttachmentsAside([sketch]);
   if (!summary) return;
   const page = await backend.getPage(summary.id);
   const content = page.content as { type: string; content: unknown[] };

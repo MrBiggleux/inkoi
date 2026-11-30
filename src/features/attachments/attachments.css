@@ -93,14 +93,15 @@
   height: 56px;
   padding: 0 10px;
   border: none;
-  border-bottom: var(--border-line);
   background: transparent;
   color: var(--text);
   text-align: left;
   cursor: pointer;
+}
+.attachments-line {
   transition: background var(--motion-duration) var(--ease);
 }
-.attachments-item:hover {
+.attachments-line:hover {
   background: var(--bg-hover);
 }
 .attachments-item:focus-visible {
@@ -230,4 +231,54 @@
   .attachments-detail > .btn {
     min-height: 44px;
   }
+}
+
+/* Nettoyage (M2.3) : choix des orphelines au-dessus de la liste, une case avant chaque ligne. */
+.attachments-selection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.attachments-select-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+.attachments-picked {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.attachments-line {
+  display: flex;
+  align-items: stretch;
+  border-bottom: var(--border-line);
+}
+.attachments-line .attachments-item {
+  flex: 1;
+  min-width: 0;
+}
+/* Zone de toucher : toute la hauteur de la ligne, 44 px de large (docs/UI.md §3). */
+.attachments-check {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  cursor: pointer;
+}
+.attachments-aside {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.attachments-aside .hint {
+  flex: 1 1 16rem;
+  margin: 0;
 }

@@ -307,23 +307,36 @@ pub async fn journal_enable(state: State<'_, AppState>, passphrase: String, lang
 }
 
 #[tauri::command]
-pub async fn journal_unlock(state: State<'_, AppState>, passphrase: String) -> CmdResult<JournalStatus> {
+pub async fn journal_unlock(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    passphrase: String,
+) -> CmdResult<JournalStatus> {
     let passphrase = zeroize::Zeroizing::new(passphrase);
-    write(&state, move |s| {
+    let status = write(&state, move |s| {
         s.journal_unlock(&passphrase)?;
         s.journal_status()
     })
-    .await
+    .await?;
+    // Journal ouvert : un retrait de pièces jointes qui attendait de pouvoir tout lire se fait.
+    crate::storage::spawn_attachments_purge(app);
+    Ok(status)
 }
 
 #[tauri::command]
-pub async fn journal_unlock_recovery(state: State<'_, AppState>, words: String) -> CmdResult<JournalStatus> {
+pub async fn journal_unlock_recovery(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    words: String,
+) -> CmdResult<JournalStatus> {
     let words = zeroize::Zeroizing::new(words);
-    write(&state, move |s| {
+    let status = write(&state, move |s| {
         s.journal_unlock_with_recovery(&words)?;
         s.journal_status()
     })
-    .await
+    .await?;
+    crate::storage::spawn_attachments_purge(app);
+    Ok(status)
 }
 
 #[tauri::command]

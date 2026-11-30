@@ -19,6 +19,7 @@ devices/<appareil>/pages/<nom>.enc               dernière version de chaque pag
 devices/<appareil>/docs/<nom>/<seq>.enc          journal Yjs : une mise à jour (§ 5)
 devices/<appareil>/docs/<nom>/s<seq>.enc         journal Yjs : instantané des mises à jour 1..=seq (§ 5)
 devices/<appareil>/versions/<page>/<nom>.enc      versions nommées (§ 11)
+devices/<appareil>/attachments-removed.enc       pièces jointes retirées par l'appareil (§ 6)
 attachments/<nom>.enc                            pièces jointes, écrites une fois (§ 6)
 ```
 
@@ -26,7 +27,8 @@ attachments/<nom>.enc                            pièces jointes, écrites une f
   première connexion et n'est jamais réutilisé.
 - **Un appareil n'écrit que dans son dossier** `devices/<appareil>/`, et dans `attachments/` pour des fichiers
   nouveaux. Le client de synchronisation ne voit donc jamais deux appareils modifier le même fichier, et ne crée pas
-  de « copie en conflit ».
+  de « copie en conflit ». Seule exception, une suppression : l'appareil qui retire une pièce jointe en efface la
+  copie du coffre, une fois (§ 6).
 - **Écritures atomiques** : chaque fichier est d'abord écrit sous un nom temporaire (`.<nom>.<aléa>.tmp`), puis
   renommé. Les lecteurs ignorent les noms qui commencent par un point.
 - **Fichier incomplet** : un fichier copié à moitié par le client échoue au déchiffrement. Il est compté comme
@@ -406,7 +408,37 @@ Depuis #124, les pages Diagramme passent aussi par le journal, en un seul état 
 - l'identifiant ;
 - les octets du fichier, non recompressés (images, PDF et vidéos le sont déjà).
 
-Une pièce jointe est écrite une fois et jamais modifiée. Elle n'est pas encore supprimée du coffre.
+Une pièce jointe est écrite une fois et jamais modifiée. Sans retrait, la synchronisation fait l'union des dossiers :
+un fichier qui manque d'un côté est envoyé ou reçu.
+
+### Retraits (M2.3, amendement de l'ADR 0020)
+
+Une pièce jointe orpheline mise de côté puis retirée au bout de son délai (30 jours) est publiée :
+
+- `devices/<appareil>/attachments-removed.enc` (nature `attachments-removed`, JSON scellé et compressé comme les
+  autres) liste les retraits de l'appareil : `[{ "id": "<identifiant>", "removedAt": "<date RFC 3339>" }]`, triés par
+  identifiant. Un retrait y reste 180 jours. Le fichier n'est écrit que si la liste a changé, et pas du tout tant
+  qu'elle est vide.
+- La liste est publiée **avant** que la copie du coffre (`attachments/<nom>.enc`) soit effacée, une seule fois : un
+  appareil qui verrait la copie disparaître sans la liste la remettrait. Un fichier remis ensuite par un autre
+  appareil (il le cite encore) reste au coffre.
+- **À la réception**, chaque appareil réunit les listes de tous. L'union des dossiers laisse de côté les identifiants
+  listés ; après l'application des pages reçues, chacun est réglé sur ce qui le cite ici (inventaire du cœur) :
+
+  | Ici                               | L'appareil                                                  |
+  | --------------------------------- | ----------------------------------------------------------- |
+  | Fichier présent, cité ou gardé    | le garde ; s'il manque au coffre, l'y remet                 |
+  | Fichier présent, inconnu          | le garde, sans le remettre, et réexamine au passage suivant |
+  | Fichier présent, rien ne le cite  | le met de côté (30 jours ici aussi), sans le remettre       |
+  | Fichier absent, présent au coffre | le télécharge seulement s'il est cité ou gardé ici          |
+
+  Un retrait reçu est appliqué une fois par fichier : après « Remettre », il n'est pas réappliqué. L'inventaire n'est
+  refait que si un identifiant listé concerne l'appareil et que la liste en attente ou la base a changé depuis le
+  dernier calcul.
+
+- **Ancienne version d'Inkoi** : elle ne lit pas ces listes, garde sa copie et la republie au coffre. Les appareils à
+  jour ne la téléchargent pas si rien ne la cite chez eux. Elle signale `attachments-removed.enc` comme un fichier
+  étranger (§ 10), sans rien supprimer.
 
 ## 7. Journal intime verrouillé (#111)
 
@@ -465,7 +497,7 @@ En rejoignant, deux façons de traiter ce que l'appareil contient déjà :
 ## 10. Fichiers étrangers (#171)
 
 `inkoi_sync::foreign_files` liste ce que le coffre contient hors de ses noms attendus (§ Vue d'ensemble) : en-tête,
-`devices/<32 hex>/` avec `device.enc`, `spaces.enc`, `journal-keys.enc`, `pages/<32 hex>.enc` et
+`devices/<32 hex>/` avec `device.enc`, `spaces.enc`, `journal-keys.enc`, `attachments-removed.enc`, `pages/<32 hex>.enc` et
 `docs/<32 hex>/<seq>.enc` ou `s<seq>.enc`, `versions/<32 hex>/<32 hex>.enc` (§ 11), `attachments/<32 hex>.enc`. Les fichiers cachés (temporaires d'Inkoi,
 `.DS_Store`, dossiers de service des outils) et `desktop.ini` / `Thumbs.db` sont ignorés. Le reste est le plus souvent
 une copie en conflit d'un outil de synchronisation (« (1) », « conflicted copy », « .sync-conflict-… ») : Inkoi ne la

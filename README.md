@@ -174,7 +174,10 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
 - 📎 **Pièces jointes** (Réglages › Données) : chaque fichier joint, son aperçu, son poids, sa date et ce qui le cite
   (pages, lignes, versions, corbeille), avec un lien qui ouvre la page ou la ligne ; tri, recherche, filtre des
   orphelines. Une pièce jointe que seule une version ou la corbeille cite n'est pas dite orpheline, ni un fichier de
-  moins de 7 jours, ni celui d'une entrée du journal verrouillé (« inconnue »). Lecture seule
+  moins de 7 jours, ni celui d'une entrée du journal verrouillé (« inconnue »). Les orphelines se mettent de côté
+  (choix, confirmation qui dit leur nombre et la place rendue), restent lisibles et se remettent pendant 30 jours,
+  puis sont retirées de l'appareil et du coffre de synchronisation si rien ne les cite d'ici là ; un autre appareil
+  où une page les cite encore les garde
 - 📥 **Import depuis Notion** (Réglages › Données) : un export « Markdown & CSV » (ZIP, exports découpés compris),
   sans compte ni réseau : arborescence, titres, icônes, listes, cases à cocher, encadrés, dépliants, code, équations,
   tableaux, images, pièces jointes, bases typées dont chaque ligne garde son contenu et son icône, liens entre pages
