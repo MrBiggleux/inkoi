@@ -7,6 +7,7 @@ import {
   Sun,
   Check,
   ChevronDown,
+  ChevronRight,
   ChevronsUp,
   ChevronUp,
   ExternalLink,
@@ -40,11 +41,13 @@ import { openExternal } from '@/lib/links';
 import type { JiraIssue } from '@/lib/jira';
 import { useGoogleCalendarWatch } from '@/store/googleCalendarWatch';
 import { issueId, useJiraWatch } from '@/store/jiraWatch';
-import { toggleAgendaItem, useAgenda } from '@/store/agenda';
-import { openRow } from '@/store/rowTarget';
+import { RowIcon } from '@/features/database/RowIcon';
+import { openAgendaItem, toggleAgendaItem, useAgenda } from '@/store/agenda';
+import { useRowLabel } from '@/store/rowLabels';
 import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
 import { useInScope, useSpaces } from '@/store/spaces';
+import type { PageSummary } from '@/lib/types';
 import { SpaceFilter, SpaceTag } from '@/features/spaces/SpaceFilter';
 import { EmptyState } from '@/components/Illustration';
 
@@ -142,7 +145,6 @@ export function AgendaPanel() {
     });
     return [...kept, ...jiraItems];
   }, [pageItems, jiraItems, pages, inScope]);
-  const { open } = useWorkspace.getState();
   const { setTemplatesOpen, closeSidebarOnMobile } = useUiStore.getState();
   const [showDone, setShowDone] = useState(false);
   const mentions = useJiraWatch((s) => s.mentions);
@@ -311,10 +313,9 @@ export function AgendaPanel() {
                   <button
                     className="agenda-main"
                     onClick={() => {
-                      // Ligne de base seulement : une date ou une puce (#116) ouvre son document.
-                      if (['mention', 'bullet', 'task'].includes(item.propertyId))
-                        open(item.pageId);
-                      else openRow(item.pageId, item.rowId);
+                      // La ligne d'une date de cellule, la fiche d'une ligne sur la case de son
+                      // contenu (ADR 0021 §5), ou le document qui porte la date ou la puce (#116).
+                      openAgendaItem(item);
                       closeSidebarOnMobile();
                     }}
                   >
@@ -348,11 +349,12 @@ export function AgendaPanel() {
                           aria-label={t('editor.taskDetails.flagged')}
                         />
                       )}
-                      {page && list !== 'byPage' && (
-                        <span className="agenda-source">
-                          <PageIcon kind={page.kind} icon={page.icon} size={11} />{' '}
-                          {page.title || t('common.untitled')}
-                        </span>
+                      {page && (list !== 'byPage' || item.sourceRow) && (
+                        <TaskSource
+                          page={page}
+                          sourceRow={item.sourceRow}
+                          withPage={list !== 'byPage'}
+                        />
                       )}
                       {/* Tous les espaces : celui de chaque tâche en étiquette (E1.4). */}
                       {page && scope === 'all' && <SpaceTag spaceId={page.spaceId} />}
@@ -437,5 +439,43 @@ export function AgendaPanel() {
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * D'où vient une tâche : sa page ; pour une tâche du contenu d'une ligne (ADR 0021 §5), sa base
+ * et sa ligne, dont le titre et l'icône se lisent dans le cœur (`useRowLabel`, un appel pour
+ * toute la liste). `withPage` : la base est nommée (pas dans la liste « Par page », dont l'en-tête
+ * la nomme déjà).
+ */
+function TaskSource({
+  page,
+  sourceRow,
+  withPage,
+}: {
+  page: PageSummary;
+  sourceRow?: string;
+  withPage: boolean;
+}) {
+  const t = useT();
+  const row = useRowLabel(sourceRow ? page.id : null, sourceRow ?? null);
+  return (
+    <span className="agenda-source">
+      {withPage && (
+        <>
+          <PageIcon kind={page.kind} icon={page.icon} size={11} />
+          <span className={`agenda-source-name${sourceRow ? ' agenda-source-base' : ''}`}>
+            {page.title || t('common.untitled')}
+          </span>
+        </>
+      )}
+      {sourceRow && row !== undefined && (
+        <>
+          {withPage && <ChevronRight size={11} aria-hidden />}
+          {row?.icon && <RowIcon icon={row.icon} size={11} />}
+          <span className="agenda-source-name">{row?.title || t('database.untitled')}</span>
+        </>
+      )}
+    </span>
   );
 }

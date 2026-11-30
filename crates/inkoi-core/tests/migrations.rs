@@ -715,48 +715,63 @@ fn a_relation_erased_before_the_update_comes_back() {
     assert_eq!(store.backlinks("auteurs").unwrap(), ["lectures", "courses"]);
 }
 
-/// Une base déjà passée au schéma 23 avant cette correction (rattrapage d'alors déjà fait) est
-/// réparée une fois, à l'ouverture suivante, et pas à chaque lancement.
-#[test]
-fn a_base_already_at_schema_23_is_repaired_once() {
-    use inkoi_core::links::Backlink;
+// --- Tâches du contenu des lignes (ADR 0021 §5, lot R1.4) -----------------------------------
 
+/// Une fiche écrite avant le lot porte une case à cocher datée : le cœur d'avant n'en tirait pas
+/// de tâche. Au premier lancement, la base est relue une fois : la tâche apparaît, avec sa ligne,
+/// et les tâches qui existaient déjà ne changent pas.
+#[test]
+fn a_row_content_written_before_row_tasks_gets_its_task() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("notylus.db");
     std::fs::copy(BEFORE_ROW_LINKS, &path).unwrap();
-    drop(SqliteStore::open(&path).unwrap());
-    // Ce qu'aurait laissé le premier rattrapage : la base au schéma 23, son drapeau consommé, un
-    // document reçu avant la mise à jour et une relation effacée, restés tels quels.
+    let raw_tasks = |path: &Path| -> Vec<(String, String, String, String)> {
+        let conn = Connection::open(path).unwrap();
+        let mut stmt = conn
+            .prepare("SELECT page_id, row_id, property_id, date FROM tasks ORDER BY page_id, row_id, property_id")
+            .unwrap();
+        stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    };
     {
         let conn = Connection::open(&path).unwrap();
-        // Ni l'index des identifiants (n° 24) ni la réparation (n° 25) : une base restée au schéma 23.
-        conn.execute_batch(
-            "PRAGMA user_version = 23; DROP INDEX db_rows_id; DELETE FROM settings WHERE key LIKE 'core.rowLinks%';",
-        )
-        .unwrap();
-        conn.execute("DELETE FROM row_links WHERE source = 'courses'", [])
+        let sheet = json!({ "type": "doc", "content": [{ "type": "taskList", "content": [{
+            "type": "taskItem",
+            "attrs": { "id": "case-1", "due": "2026-12-08", "checked": false },
+            "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Acheter des graines" }] }],
+        }] }] });
+        let changed = conn
+            .execute(
+                "UPDATE db_rows SET content = ?1 WHERE page_id = 'courses' AND json_extract(data, '$.id') = 'c1'",
+                [sheet.to_string()],
+            )
             .unwrap();
+        assert_eq!(changed, 1);
     }
-    insert_received_document(&path, "recu", &received_row_mention(), "lectures");
-    erase_courses_relation(&path);
+    let before = raw_tasks(&path);
+    assert!(!before.iter().any(|t| t.1 == "case-1"));
 
     let store = SqliteStore::open(&path).unwrap();
-    assert_eq!(store.schema_version().unwrap(), SCHEMA_VERSION);
-    assert_eq!(
-        store.backlinks_of("lectures", Some("r1")).unwrap(),
-        [Backlink {
-            page_id: "recu".into(),
-            row_id: None
-        }]
-    );
-    assert_eq!(store.backlinks("auteurs").unwrap(), ["lectures", "courses"]);
-    drop(store);
-
-    // Une fois : un lien abîmé après coup n'est plus réparé à l'ouverture suivante.
-    Connection::open(&path)
+    let after = raw_tasks(&path);
+    for kept in &before {
+        assert!(after.contains(kept), "tâche perdue : {kept:?}");
+    }
+    let task = store
+        .list_tasks()
         .unwrap()
-        .execute("DELETE FROM links WHERE source = 'courses'", [])
-        .unwrap();
-    let store = SqliteStore::open(&path).unwrap();
-    assert_eq!(store.backlinks("auteurs").unwrap(), ["lectures"]);
+        .into_iter()
+        .find(|t| t.row_id == "case-1")
+        .expect("la tâche de la fiche");
+    assert_eq!(
+        (
+            task.page_id.as_str(),
+            task.source_row.as_deref(),
+            task.title.as_str(),
+            task.date.as_str()
+        ),
+        ("courses", Some("c1"), "Acheter des graines", "2026-12-08")
+    );
+    assert_eq!(after.len(), before.len() + 1);
 }

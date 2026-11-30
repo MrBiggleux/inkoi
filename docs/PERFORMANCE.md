@@ -799,6 +799,28 @@ porte ce qui est tapé (le cœur filtre) ; la mesure d'avant fait la même deman
   n'a pas changé ici ; l'écart n'est pas expliqué (un écart de même sens, plus petit, se voyait déjà aux mesures
   du lot R1.3).
 
+### Tâches du contenu d'une ligne (ADR 0021 §5, lot R1.4, 30 novembre 2026)
+
+Base de référence générée par le cœur d'avant le lot (branche de la PR 510, schéma 25), puis mesurée par les deux
+cœurs, `--release`, Apple M4 Pro, deux passages alternés. Un passage « avant » a été perturbé par la machine (la
+mesure « Agenda, méthode d'avant #98 » y monte à 752 ms) : les écarts de une à deux millisecondes ne disent rien.
+
+| Opération                                                                 | Avant, froid (ms) | Avant, chaud (ms) | Après, froid (ms) | Après, chaud (ms) |
+| ------------------------------------------------------------------------- | ----------------: | ----------------: | ----------------: | ----------------: |
+| Ouverture de la base, arborescence et métadonnées                         |      88,1 à 120,6 |       10,9 à 14,1 |     501,6 à 699,0 |       10,8 à 13,3 |
+| Fiche d'une ligne : enregistrement de son contenu                         |         0,9 à 1,4 |               0,2 |         0,5 à 0,7 |         0,2 à 0,4 |
+| Fiche d'une ligne : enregistrement d'un contenu qui porte une tâche datée |         0,1 à 0,2 |         0,1 à 0,2 |         0,3 à 0,5 |               0,2 |
+| Vue Tâches : toutes les tâches, lues dans l'index                         |         2,3 à 3,8 |         1,0 à 1,1 |         1,3 à 1,5 |         1,0 à 1,2 |
+| Enregistrement d'une cellule de la base de 20 000 lignes                  |       44,3 à 45,9 |       35,4 à 36,7 |       44,8 à 49,1 |       36,6 à 38,9 |
+
+- **Écrire le contenu d'une fiche** ne réécrit que les tâches de sa ligne, par l'index partiel `tasks_source_row` :
+  le contenu des autres lignes n'est pas relu (critère du ticket), et l'écriture reste sous la milliseconde.
+- **Enregistrer une cellule** recalcule les tâches de toute la base, contenu des lignes compris : ce contenu est déjà
+  lu à cette écriture (`store_rows` le garde pour les lignes envoyées sans lui), seule son extraction s'ajoute, sur
+  les 200 fiches qui en ont un dans la base de référence.
+- **Première ouverture après la mise à jour** : 500 à 700 ms, une seule fois : la sauvegarde de 113 Mo qui précède la
+  migration n° 26, et le calcul des tâches des seules bases dont une ligne a un contenu.
+
 ### Place sur le disque et compactage de la base (lot M2.1, 30 novembre 2026)
 
 `--run` mesure en fin de passage la lecture des tailles et le compactage (`Database::compact`,

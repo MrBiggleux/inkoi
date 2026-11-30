@@ -772,6 +772,30 @@ la suite de cas partagée `crates/inkoi-core/tests/fixtures/tasks_cases.json`. U
 est cochée ou si son statut est une option marquée « terminé ». L'agenda lit `tasks_list` au lieu d'ouvrir toutes les
 pages ; un titre vide reçoit un titre par défaut traduit (`withFallbackTitle`).
 
+**Tâches du contenu d'une ligne** (ADR 0021 §5, lot R1.4, migration n° 26) : le contenu d'une ligne de base donne
+les mêmes tâches qu'un document (case à cocher datée, date écrite dans une tâche, date avec rappel ; pas de registre
+du jour), à la suite des dates de ses cellules. Chacune garde sa ligne dans `tasks.source_row` (`sourceRow` côté
+interface) ; son `row_id` est alors l'identifiant de la tâche dans ce contenu, comme dans un document. Une ligne sans
+identifiant n'en donne pas.
+
+- **À l'écriture** : `set_row_content` ne réécrit que les tâches de cette ligne (`index_row_tasks`, index partiel
+  `tasks_source_row`), sans relire le contenu des autres lignes ni les cellules ; une base aux lignes inhabituelles
+  (identifiants en double, ligne sans identifiant qui a un contenu) est relue en entière. Écrire toute la base
+  (import, synchronisation, version restaurée, cellule) les recalcule avec le reste : le contenu des lignes y est
+  déjà, gardé par `store_rows`. Une ligne retirée emporte ses tâches ; la corbeille, celles de toute la base.
+- **Bases existantes** : au premier lancement (`reindex_row_tasks_if_needed`, drapeau `core.rowTasks`), les seules
+  bases dont une ligne a un contenu, trouvées par `db_rows`.
+- **Interface** : `databaseTasks` (`src/lib/tasks.ts`) lit aussi le contenu des lignes (moteur de démonstration,
+  suite partagée) ; la vue d'une base, qui n'a que des lignes allégées, ne refait que les tâches de ses cellules et
+  garde les autres (`useAgenda.updateDatabase`), sauf celles d'une ligne retirée. La fiche refait celles de sa ligne
+  à chaque enregistrement (`useAgenda.updateRow`).
+- **Vue Tâches** : la tâche nomme sa base et sa ligne (`TaskSource`, libellé de la ligne lu par `useRowLabel`), et
+  s'ouvre sur la case (`openAgendaItem` → `openRowAt` : la fiche de la ligne, en volet ou dans son onglet, sélectionne
+  et met en valeur le nœud de cet identifiant). Cocher réécrit le contenu de la ligne seul (`rewriteRowContent`,
+  `features/database/rowRewrite.ts`), sous le gel des éditeurs de la base (`editorFreeze.ts`) : une fiche ouverte sur
+  cette ligne finit d'écrire, puis relit ; une saisie retenue pendant le gel repart après, et la coche est alors
+  refaite par-dessus. Le rappel d'une telle tâche ouvre la fiche (`ReminderEvent.sourceRow`).
+
 **Tâches enrichies** (migration `tasks::MIGRATION_DETAILS`) : une case à cocher porte ses détails dans les attributs
 du `taskItem` : `id`, `due` (`YYYY-MM-DD`), `time` (`HH:mm`), `reminder` (`none`, minutes avant l'échéance, ou
 `at:YYYY-MM-DDTHH:mm` pour un moment choisi), `repeat` (`daily`, `weekdays`, `weekly`, `monthly`, `yearly`),

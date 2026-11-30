@@ -26,6 +26,11 @@ export interface TaskItem {
   priority?: TaskPriority;
   flagged?: boolean;
   repeat?: TaskRepeat;
+  /**
+   * Tâche écrite dans le contenu d'une ligne de base (ADR 0021 §5) : la ligne qui la porte.
+   * `rowId` est alors l'identifiant de la tâche dans ce contenu, comme dans un document.
+   */
+  sourceRow?: string;
 }
 
 export const TASK_PRIORITIES = ['low', 'medium', 'high'] as const;
@@ -73,8 +78,29 @@ type Json = Record<string, unknown>;
 const obj = (v: unknown): Json => (v && typeof v === 'object' ? (v as Json) : {});
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 
-/** `agendaItems` : une tâche par date renseignée de chaque ligne. */
+/**
+ * `agendaItems` : une tâche par date renseignée de chaque ligne, puis les tâches du contenu de
+ * chaque ligne qui en a un (ADR 0021 §5), avec la ligne pour source. Une ligne sans identifiant
+ * n'en donne pas. Les lignes allégées que lit l'interface n'ont pas leur contenu : seules leurs
+ * cellules donnent des tâches (`store/agenda.ts` garde les autres).
+ */
 export function databaseTasks(pageId: string, content: unknown): TaskItem[] {
+  const rowTasks = list(obj(content).rows).flatMap((raw) => {
+    const row = obj(raw);
+    const rowContent = row.content;
+    if (typeof row.id !== 'string' || !rowContent || typeof rowContent !== 'object') return [];
+    return rowContentTasks(pageId, row.id, rowContent);
+  });
+  return [...cellTasks(pageId, content), ...rowTasks];
+}
+
+/** Tâches du contenu d'une ligne : celles d'un document (sans registre du jour), avec leur ligne. */
+export function rowContentTasks(pageId: string, rowId: string, content: unknown): TaskItem[] {
+  return documentTasks(pageId, content).map((task) => ({ ...task, sourceRow: rowId }));
+}
+
+/** Une tâche par date renseignée de chaque ligne (cellules). */
+function cellTasks(pageId: string, content: unknown): TaskItem[] {
   const properties = list(obj(content).properties).map(obj);
   const title = properties.find((p) => p.type === 'title') ?? properties[0];
   const dates = properties.filter((p) => p.type === 'date');
@@ -258,6 +284,9 @@ export interface ReminderNotice {
   /** Titre de la tâche, heure comprise. */
   title: string;
   body: string;
+  /** Tâche du contenu d'une ligne (ADR 0021 §5) : son identifiant et sa ligne. */
+  rowId?: string;
+  sourceRow?: string;
 }
 
 /** Inkoi en arrière-plan : zone de notification et lancement avec la session. */

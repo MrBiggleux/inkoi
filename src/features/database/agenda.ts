@@ -23,6 +23,11 @@ export interface AgendaItem {
   priority?: TaskPriority;
   flagged?: boolean;
   repeat?: TaskRepeat;
+  /**
+   * Tâche du contenu d'une ligne de base (ADR 0021 §5) : la ligne qui la porte ; `rowId` est
+   * alors l'identifiant de la tâche dans ce contenu.
+   */
+  sourceRow?: string;
 }
 
 /** Heure du rappel pour une date sans heure. */

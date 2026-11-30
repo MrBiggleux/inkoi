@@ -712,6 +712,35 @@ fn run(dir: &Path) {
         Some(100.0),
         "une ligne réécrite et réindexée (#163)",
     );
+    // Tâches du contenu d'une ligne (ADR 0021 §5, lot R1.4) : une case à cocher datée, cochée puis
+    // décochée ; seules les tâches de cette ligne sont réécrites.
+    let mut checked = [true, false].into_iter();
+    let (cold, warm, _) = twice(|| {
+        let content = serde_json::json!({ "type": "doc", "content": [
+            { "type": "taskList", "content": [{
+                "type": "taskItem",
+                "attrs": { "id": "perf-tache", "due": "2026-12-10", "checked": checked.next().unwrap_or(true) },
+                "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Relancer le fournisseur" }] }]
+            }] }
+        ]});
+        store
+            .set_row_content(&marks.heavy_database, &row_id, Some(content))
+            .expect("contenu de la fiche")
+    });
+    add(
+        "Fiche d'une ligne : enregistrement d'un contenu qui porte une tâche datée",
+        (cold, warm),
+        Some(100.0),
+        "les tâches de cette ligne seulement (R1.4)",
+    );
+    // Mesurée aussi par le cœur d'avant le lot (sans la tâche de la fiche) : rien n'y est vérifié.
+    let (cold, warm, _) = twice(|| store.list_tasks().expect("tâches"));
+    add(
+        "Vue Tâches : toutes les tâches, lues dans l'index",
+        (cold, warm),
+        Some(100.0),
+        "dates des bases et des documents, tâches du contenu des lignes",
+    );
     let (cold, warm, _) = twice(|| store.row_content(&marks.heavy_database, &row_id).expect("contenu"));
     add(
         "Fiche d'une ligne de cette base : lecture de son contenu",

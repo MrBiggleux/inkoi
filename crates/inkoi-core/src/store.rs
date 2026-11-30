@@ -126,6 +126,8 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     crate::db_rows::MIGRATION_ROW_IDS,
     // Réparation unique de ce que le rattrapage de la n° 23 laissait (relecture de la PR 508).
     crate::links::MIGRATION_ROWS_REPAIR,
+    // Tâches du contenu des lignes (R1.4, ADR 0021 §5) : la ligne qui porte chaque tâche.
+    crate::tasks::MIGRATION_ROWS,
 ];
 
 /// Nombre de sauvegardes d'avant migration gardées dans `backups/` ; les plus anciennes partent.
@@ -302,8 +304,10 @@ impl SqliteStore {
         // puis les documents qui citent une ligne et les relations effacées par le passé.
         store.reindex_row_links_if_needed()?;
         store.repair_row_links_if_needed()?;
-        // Données dérivées à recalculer après une migration (tâches, #98).
+        // Données dérivées à recalculer après une migration (tâches, #98), puis les tâches du
+        // contenu des lignes des bases existantes (ADR 0021 §5).
         store.reindex_tasks_if_needed()?;
+        store.reindex_row_tasks_if_needed()?;
         store.reindex_search_if_needed()?;
         Ok(store)
     }

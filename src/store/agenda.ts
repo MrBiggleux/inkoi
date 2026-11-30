@@ -9,9 +9,10 @@ import {
   type AgendaItem,
 } from '@/features/database/agenda';
 import type { DatabaseContent } from '@/features/database/model';
+import { rewriteRowContent } from '@/features/database/rowRewrite';
 import { documentAgendaItems, setBulletDone, setMentionDone } from '@/features/editor/docAgenda';
 import { setTaskDone } from '@/features/editor/taskDetails';
-import { logDay } from '@/lib/tasks';
+import { logDay, rowContentTasks } from '@/lib/tasks';
 import { useLibrary } from './library';
 import {
   dueGoogleReminders,
@@ -28,6 +29,8 @@ import { useLanguageStore } from './language';
 import { useGoogleCalendarWatch } from './googleCalendarWatch';
 import { playSound } from './sounds';
 import { useToasts } from './toasts';
+import { openRow } from './rowTarget';
+import { openRowAt } from './searchTarget';
 import { useWorkspace } from './workspace';
 
 const FIRED_KEY = 'reminders.fired';
@@ -45,6 +48,11 @@ interface AgendaState {
   updateDatabase: (pageId: string, db: DatabaseContent | null) => void;
   /** Appelé à chaque sauvegarde d'un document (dates avec rappel, dates dans les tâches). */
   updateDocument: (pageId: string, content: unknown) => void;
+  /**
+   * Appelé à chaque enregistrement du contenu d'une ligne (ADR 0021 §5) : ses tâches, celles de
+   * la vue Tâches qui ont cette ligne pour source. `null` : la ligne n'a plus de contenu.
+   */
+  updateRow: (pageId: string, rowId: string, content: unknown) => void;
   /** Remplace les tâches venues de Jira (à chaque interrogation). */
   setJiraItems: (items: AgendaItem[]) => void;
 }
@@ -83,9 +91,22 @@ export const useAgenda = create<AgendaState>((set, get) => ({
   },
 
   updateDatabase(pageId, db) {
+    // La vue d'une base n'a pas le contenu de ses lignes : leurs tâches (ADR 0021 §5) restent,
+    // sauf celles d'une ligne qui n'y est plus.
+    const rows = new Set(db?.rows.map((row) => row.id));
     const items = [
-      ...get().items.filter((i) => i.pageId !== pageId),
+      ...get().items.filter(
+        (i) => i.pageId !== pageId || (i.sourceRow !== undefined && rows.has(i.sourceRow)),
+      ),
       ...(db ? agendaItems(pageId, db) : []),
+    ];
+    set({ items, urgentCount: countUrgent([...items, ...get().jira]) });
+  },
+
+  updateRow(pageId, rowId, content) {
+    const items = [
+      ...get().items.filter((i) => i.pageId !== pageId || i.sourceRow !== rowId),
+      ...(content ? rowContentTasks(pageId, rowId, content).map(withFallbackTitle) : []),
     ];
     set({ items, urgentCount: countUrgent([...items, ...get().jira]) });
   },
@@ -101,6 +122,18 @@ export const useAgenda = create<AgendaState>((set, get) => ({
  */
 export async function toggleAgendaItem(item: AgendaItem): Promise<void> {
   if (!item.done) playSound('check');
+  // Tâche du contenu d'une ligne (ADR 0021 §5) : ce contenu seul est réécrit, sans lire la base,
+  // et une fiche ouverte sur cette ligne le relit (`rewriteRowContent`).
+  const { sourceRow } = item;
+  if (sourceRow !== undefined) {
+    const content = await rewriteRowContent(item.pageId, sourceRow, (current) =>
+      item.propertyId === 'task'
+        ? setTaskDone(current, item.rowId, !item.done)
+        : setMentionDone(current, item.rowId, !item.done),
+    );
+    useAgenda.getState().updateRow(item.pageId, sourceRow, content);
+    return;
+  }
   const page = await backend.getPage(item.pageId);
   const { updateContent } = useWorkspace.getState();
   // Date écrite dans un document : la tâche qui la contient est cochée. Puce du bullet journal
@@ -168,13 +201,30 @@ function sendReminderTexts() {
     .catch(() => undefined);
 }
 
-/** Toast d'un rappel de page : ouvre la page. */
-function reminderToast(pageId: string, message: string) {
+/**
+ * Ouvre l'endroit d'une tâche : la fiche d'une ligne sur la case de son contenu (ADR 0021 §5), la
+ * ligne d'une date de cellule, ou le document qui porte la date.
+ */
+export function openAgendaItem(
+  item: Pick<AgendaItem, 'pageId' | 'rowId' | 'propertyId' | 'sourceRow'>,
+) {
+  if (item.sourceRow !== undefined) openRowAt(item.pageId, item.sourceRow, item.rowId);
+  else if (['mention', 'bullet', 'task'].includes(item.propertyId))
+    useWorkspace.getState().open(item.pageId);
+  else openRow(item.pageId, item.rowId);
+}
+
+/** Toast d'un rappel de page : ouvre la page, ou la fiche de la ligne qui porte la tâche. */
+function reminderToast(pageId: string, message: string, at?: { rowId: string; sourceRow: string }) {
   useToasts.getState().push(
     {
       kind: 'reminder',
       message,
-      action: { label: t('notices.open'), run: () => useWorkspace.getState().open(pageId) },
+      action: {
+        label: t('notices.open'),
+        run: () =>
+          at ? openRowAt(pageId, at.sourceRow, at.rowId) : useWorkspace.getState().open(pageId),
+      },
     },
     12_000,
   );
@@ -194,7 +244,15 @@ export function startReminderLoop(): () => void {
   const stopLanguage = useLanguageStore.subscribe((s, previous) => {
     if (s.language !== previous.language) sendReminderTexts();
   });
-  const stopCore = backend.onReminder((notice) => reminderToast(notice.pageId, notice.title));
+  const stopCore = backend.onReminder((notice) =>
+    reminderToast(
+      notice.pageId,
+      notice.title,
+      notice.sourceRow && notice.rowId
+        ? { rowId: notice.rowId, sourceRow: notice.sourceRow }
+        : undefined,
+    ),
+  );
 
   const check = async () => {
     fired ??= new Set((await backend.getSetting<string[]>(FIRED_KEY)) ?? []);
@@ -240,7 +298,11 @@ export function startReminderLoop(): () => void {
         t('notices.reminder', { title: item.title }),
         `${page?.title || t('notices.tasks')}${when}`,
       );
-      reminderToast(item.pageId, `${item.title}${when}`);
+      reminderToast(
+        item.pageId,
+        `${item.title}${when}`,
+        item.sourceRow ? { rowId: item.rowId, sourceRow: item.sourceRow } : undefined,
+      );
     }
     await backend.setSetting(FIRED_KEY, [...fired].slice(-500));
     // Le passage d'un jour à l'autre change aussi le nombre d'échéances urgentes.

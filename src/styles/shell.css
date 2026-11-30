@@ -742,6 +742,16 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Base et ligne d'une tâche du contenu d'une ligne (ADR 0021 §5) : chaque nom se raccourcit,
+   celui de la base d'abord, la ligne étant ce que l'on cherche. */
+.agenda-source-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.agenda-source-base {
+  flex-shrink: 3;
+}
 
 /* --- Onglets des pages ouvertes (issue 292), dans la barre de titre (ADR 0019 §2) --- */
 

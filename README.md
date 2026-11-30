@@ -93,7 +93,8 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   couverture, d'une propriété Fichiers ou du contenu ; groupes repliables) et **formulaire** (une ligne ajoutée par envoi) ; groupes sur toute propriété (sélection, étiquettes, case, texte, lien, nombre ; groupes vides masquables), **lignes ouvertes comme des pages** (icône devant le titre dans chaque vue, couverture en dégradé, couleur ou image, fiche avec l'en-tête d'une page ; une ligne s'ouvre en volet, en pleine page dans la coque ou dans un onglet, par le menu de sa fiche, `Ctrl + clic` ou le clic du milieu ; Insérer, Format et le sommaire d'Infos agissent sur son contenu), onglets des vues à glisser, avec un menu contextuel (renommer, dupliquer, déplacer) ; filtres « et » / « ou » en groupes, dates relatives (« aujourd'hui », « il y a une semaine ») et périodes, tris, recherche, fiche détaillée avec un contenu riche comme un document (commande « / », cases à cocher, ticket Jira ; aperçu sur la carte du kanban ; navigation, « Nouvelle ligne » / `Ctrl + Entrée`),
   import/export CSV
 - ⏰ **Tâches et rappels** : échéances avec heure, rappels (à l'heure, 5 min… 1 jour avant), notification système, panneau des échéances
-  (en retard, aujourd'hui, demain…) avec coche rapide
+  (en retard, aujourd'hui, demain…) avec coche rapide ; les cases à cocher datées écrites dans la fiche d'une ligne de
+  base y entrent aussi, avec leur base et leur ligne, et s'ouvrent sur la case
 - 🖼️ **Portfolios** : images, vidéos (YouTube, Vimeo… ou fichiers), liens avec aperçu, fichiers et notes rassemblés en
   mosaïque, grille ou liste ; ajout par glisser-déposer ou collage, étiquettes, filtres, recherche, visionneuse au
   clavier ; bloc `/Portfolio` pour les montrer dans un document

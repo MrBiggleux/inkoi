@@ -421,10 +421,12 @@ impl SqliteStore {
             if unusual {
                 // Lignes inhabituelles : toute la base est relue, comme avant le lot R1.3.
                 s.reindex_links(page_id)?;
+                s.reindex_tasks(page_id)?;
             } else {
-                // Les liens de cette ligne seulement (ADR 0021 §5) : ceux des autres lignes sont
-                // déjà dans `row_links`, leur contenu n'est pas relu.
+                // Les liens et les tâches de cette ligne seulement (ADR 0021 §5) : ceux des autres
+                // lignes sont déjà dans les index, leur contenu n'est pas relu.
                 s.index_row_links(page_id, row_id, content.as_ref())?;
+                s.index_row_tasks(page_id, row_id, content.as_ref())?;
             }
             Ok(preview)
         })

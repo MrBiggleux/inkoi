@@ -1,5 +1,5 @@
 {
-  "description": "Suite de cas partagée de l'extraction des tâches (#98). Lue par src/store/tasks.test.ts (agendaItems, documentAgendaItems, puces du bullet journal #116) et crates/inkoi-core/src/tasks.rs (extract) : mêmes tâches, même ordre. Titre vide : l'interface affiche un titre par défaut traduit.",
+  "description": "Suite de cas partagée de l'extraction des tâches (#98). Lue par src/store/tasks.test.ts (agendaItems, documentAgendaItems, puces du bullet journal #116) et crates/inkoi-core/src/tasks.rs (extract) : mêmes tâches, même ordre. Titre vide : l'interface affiche un titre par défaut traduit. Bases : les dates des cellules, puis les tâches du contenu de chaque ligne (ADR 0021 §5, lot R1.4), avec la ligne pour source (`sourceRow`) ; une ligne sans identifiant n'en donne pas.",
   "database": {
     "pageId": "base",
     "content": {
@@ -53,7 +53,90 @@
             "d": "2026-11-20"
           },
           "createdAt": "",
-          "updatedAt": ""
+          "updatedAt": "",
+          "content": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "taskList",
+                "content": [
+                  {
+                    "type": "taskItem",
+                    "attrs": {
+                      "id": "t1",
+                      "checked": false,
+                      "due": "2026-11-22",
+                      "priority": "high"
+                    },
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Appeler le client"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "taskItem",
+                    "attrs": {
+                      "id": "t-sans-date",
+                      "checked": false
+                    },
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Sans échéance"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "taskItem",
+                    "attrs": {
+                      "checked": false,
+                      "due": "2026-11-22"
+                    },
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Sans identifiant"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Relancer "
+                  },
+                  {
+                    "type": "dateMention",
+                    "attrs": {
+                      "id": "m1",
+                      "date": "2026-11-23",
+                      "reminder": "60"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "b",
@@ -72,7 +155,55 @@
             "t": "Sans date"
           },
           "createdAt": "",
-          "updatedAt": ""
+          "updatedAt": "",
+          "content": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "taskList",
+                "content": [
+                  {
+                    "type": "taskItem",
+                    "attrs": {
+                      "id": "t2",
+                      "checked": true,
+                      "due": "2026-11-24",
+                      "time": "09:30"
+                    },
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Envoyer la facture"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "bulletEntry",
+                "attrs": {
+                  "kind": "task",
+                  "state": "open"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Puce sans registre"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "n",
@@ -81,6 +212,42 @@
             "c": true,
             "d": "",
             "e": "2026-12-01"
+          },
+          "createdAt": "",
+          "updatedAt": ""
+        },
+        {
+          "cells": {
+            "t": "Ligne sans identifiant"
+          },
+          "content": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "taskList",
+                "content": [
+                  {
+                    "type": "taskItem",
+                    "attrs": {
+                      "id": "t3",
+                      "checked": false,
+                      "due": "2026-11-26"
+                    },
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Perdue"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
           },
           "createdAt": "",
           "updatedAt": ""
@@ -124,6 +291,37 @@
         "date": "2026-12-01",
         "reminder": "none",
         "done": true
+      },
+      {
+        "pageId": "base",
+        "rowId": "t1",
+        "propertyId": "task",
+        "title": "Appeler le client",
+        "date": "2026-11-22",
+        "reminder": "none",
+        "done": false,
+        "priority": "high",
+        "sourceRow": "a"
+      },
+      {
+        "pageId": "base",
+        "rowId": "m1",
+        "propertyId": "mention",
+        "title": "Relancer",
+        "date": "2026-11-23",
+        "reminder": "60",
+        "done": false,
+        "sourceRow": "a"
+      },
+      {
+        "pageId": "base",
+        "rowId": "t2",
+        "propertyId": "task",
+        "title": "Envoyer la facture",
+        "date": "2026-11-24T09:30",
+        "reminder": "none",
+        "done": true,
+        "sourceRow": "c"
       }
     ]
   },

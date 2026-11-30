@@ -254,6 +254,11 @@ struct ReminderEvent {
     page_id: String,
     title: String,
     body: String,
+    /// Tâche du contenu d'une ligne (ADR 0021 §5) : la tâche et sa ligne, que « Ouvrir » montre.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    row_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    source_row: Option<String>,
 }
 
 fn check_reminders(app: &AppHandle) {
@@ -299,6 +304,8 @@ fn check_reminders(app: &AppHandle) {
                 page_id: task.page_id.clone(),
                 title: format!("{title}{when}"),
                 body,
+                row_id: task.source_row.as_ref().map(|_| task.row_id.clone()),
+                source_row: task.source_row.clone(),
             },
         );
     }

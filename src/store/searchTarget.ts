@@ -9,16 +9,39 @@ import { useWorkspace } from './workspace';
  */
 export type BlockTarget = { index: number } | { blockId: string };
 
+/**
+ * Endroit du contenu d'une ligne à montrer dès que sa fiche est prête (ADR 0021 §5) : le nœud
+ * dont l'attribut `id` vaut `nodeId` (case à cocher, date écrite), dans la fiche de `rowId`.
+ */
+export interface RowNodeTarget {
+  pageId: string;
+  rowId: string;
+  nodeId: string;
+}
+
 interface SearchTarget {
   target: ({ pageId: string } & BlockTarget) | null;
   /** Cible de cette page, sans la retirer. */
   peek: (pageId: string) => BlockTarget | null;
   /** La cible a été montrée : retirée. */
   done: () => void;
+  rowTarget: RowNodeTarget | null;
+  /** Nœud à montrer dans la fiche de cette ligne, sans le retirer. */
+  peekRow: (pageId: string, rowId: string) => string | null;
+  /** Le nœud a été montré : retiré. */
+  doneRow: () => void;
 }
 
 export const useSearchTarget = create<SearchTarget>((set, get) => ({
   target: null,
+  rowTarget: null,
+  peekRow(pageId, rowId) {
+    const target = get().rowTarget;
+    return target?.pageId === pageId && target.rowId === rowId ? target.nodeId : null;
+  },
+  doneRow() {
+    set({ rowTarget: null });
+  },
   // Astuce React : la cible n'est retirée qu'une fois montrée. En développement, StrictMode
   // monte chaque effet deux fois ; une cible retirée au premier passage serait perdue.
   peek(pageId) {
@@ -50,4 +73,14 @@ export function openSearchHit(hit: SearchHit) {
 export function openBlock(pageId: string, blockId: string) {
   useSearchTarget.setState({ target: { pageId, blockId } });
   useWorkspace.getState().open(pageId);
+}
+
+/**
+ * Ouvre la fiche d'une ligne sur un nœud de son contenu (une tâche de la vue Tâches, ADR 0021
+ * §5) : en volet sur sa base, ou dans son onglet si elle en a un ; le nœud y est sélectionné,
+ * montré et mis en valeur.
+ */
+export function openRowAt(pageId: string, rowId: string, nodeId: string) {
+  useSearchTarget.setState({ rowTarget: { pageId, rowId, nodeId } });
+  openRow(pageId, rowId);
 }

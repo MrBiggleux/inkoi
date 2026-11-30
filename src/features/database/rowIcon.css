@@ -22,7 +22,8 @@
 /* Rangée flexible (cellule du tableau, évènement, pastille) : son propre écart suffit presque. */
 .cell-text .row-icon,
 .event-chip .row-icon,
-.relation-chip .row-icon {
+.relation-chip .row-icon,
+.agenda-source .row-icon {
   top: 0;
   margin-right: 2px;
 }

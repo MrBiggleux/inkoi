@@ -219,3 +219,17 @@ elle ne demandait pas de schéma 3 ; elle rendait en revanche la page, ou la bas
 ses fiches cite une ligne, non modifiable sur un appareil resté en arrière. Tant que tous les appareils ne
 sont pas à jour, citer une ligne dans un document qu'un ancien appareil modifie fait donc perdre la ligne
 visée, sans correction possible depuis une version récente.
+
+## Précisions de mise en œuvre du lot R1.4
+
+Le § 5 demandait que les cases à cocher du contenu d'une ligne entrent dans la vue Tâches, avec leur ligne pour
+source. Retenu au lot R1.4 (30 novembre 2026) :
+
+- **Les mêmes tâches qu'un document** : case à cocher datée, date écrite dans une tâche, date avec rappel. Une case
+  sans échéance n'entre pas dans la vue Tâches, pas plus que dans un document : la vue range les tâches par date.
+- **Une colonne de plus**, `tasks.source_row` (migration n° 26, ajout seul) : la ligne qui porte la tâche. Écrire le
+  contenu d'une ligne ne réécrit que ses tâches, sans relire celui des autres lignes.
+- **Cocher depuis la vue Tâches** réécrit le contenu de la ligne, sous le gel des éditeurs de la base de l'ADR 0020
+  § 4 : une fiche ouverte sur cette ligne relit son contenu, et rien de ce qui venait d'y être tapé ne se perd.
+- **Ouvrir une tâche** ouvre la fiche de sa ligne et y sélectionne la case. Les tâches d'un document s'ouvrent comme
+  avant, sur le document.

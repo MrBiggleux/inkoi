@@ -41,6 +41,10 @@ pub struct Task {
     /// Répétition (`daily`, `weekdays`, `weekly`, `monthly`, `yearly`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub repeat: Option<String>,
+    /// Tâche écrite dans le contenu d'une ligne de base (ADR 0021 §5) : la ligne qui la porte.
+    /// `row_id` est alors l'identifiant de la tâche dans ce contenu, comme dans un document.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_row: Option<String>,
 }
 
 impl Task {
@@ -144,8 +148,35 @@ fn str_of<'a>(value: &'a Value, key: &str) -> Option<&'a str> {
     value.get(key).and_then(Value::as_str)
 }
 
-/// `agendaItems` : une tâche par date renseignée de chaque ligne.
+/// `agendaItems` : une tâche par date renseignée de chaque ligne, puis les tâches du contenu de
+/// chaque ligne (ADR 0021 §5), avec la ligne pour source. Une ligne sans identifiant n'en donne
+/// pas : rien ne pourrait l'ouvrir ni la cocher.
 fn database_tasks(page_id: &str, content: &Value) -> Vec<Task> {
+    let mut tasks = cell_tasks(page_id, content);
+    let rows = content
+        .get("rows")
+        .and_then(Value::as_array)
+        .map_or(&[][..], Vec::as_slice);
+    for row in rows {
+        let (Some(id), Some(content)) = (str_of(row, "id"), row.get("content").filter(|c| c.is_object())) else {
+            continue;
+        };
+        tasks.extend(row_content_tasks(page_id, id, content));
+    }
+    tasks
+}
+
+/// Tâches du contenu d'une ligne : celles d'un document (sans registre du jour), avec leur ligne.
+pub(crate) fn row_content_tasks(page_id: &str, row_id: &str, content: &Value) -> Vec<Task> {
+    let mut tasks = document_tasks(page_id, content, None);
+    for task in &mut tasks {
+        task.source_row = Some(row_id.to_owned());
+    }
+    tasks
+}
+
+/// Une tâche par date renseignée de chaque ligne (cellules).
+fn cell_tasks(page_id: &str, content: &Value) -> Vec<Task> {
     let empty = Vec::new();
     let properties = content.get("properties").and_then(Value::as_array).unwrap_or(&empty);
     let rows = content.get("rows").and_then(Value::as_array).unwrap_or(&empty);
@@ -308,6 +339,7 @@ fn document_tasks(page_id: &str, content: &Value, day: Option<&str>) -> Vec<Task
                     priority: one_of("priority", &["low", "medium", "high"]),
                     flagged: attrs.get("flagged") == Some(&Value::Bool(true)),
                     repeat: one_of("repeat", &["daily", "weekdays", "weekly", "monthly", "yearly"]),
+                    ..Task::default()
                 });
             }
         }
@@ -397,6 +429,18 @@ pub(crate) const MIGRATION_DETAILS: &str = r#"
 
 const REINDEX_KEY: &str = "core.tasksReindex";
 
+/// Migration n° 26 (ADR 0021 §5, lot R1.4) : les tâches du contenu des lignes. Ajout seulement :
+/// la ligne qui porte une tâche (`source_row`, vide pour les autres), un index pour réécrire les
+/// tâches d'une seule ligne, et le calcul de celles des bases existantes au premier lancement
+/// ([`SqliteStore::reindex_row_tasks_if_needed`]).
+pub(crate) const MIGRATION_ROWS: &str = r#"
+    ALTER TABLE tasks ADD COLUMN source_row TEXT;
+    CREATE INDEX tasks_source_row ON tasks(page_id, source_row) WHERE source_row IS NOT NULL;
+    INSERT OR REPLACE INTO settings (key, value) VALUES ('core.rowTasks', 'true');
+"#;
+
+const ROW_TASKS_KEY: &str = "core.rowTasks";
+
 /// Un rappel à envoyer, avec sa clé à marquer ensuite (`mark_reminders_fired`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -412,21 +456,26 @@ impl SqliteStore {
     /// Remplace les tâches d'une page par celles de son contenu (dans la transaction qui l'écrit).
     pub(crate) fn index_tasks(&self, page_id: &str, kind: &PageKind, content: &Value) -> Result<()> {
         self.conn.execute("DELETE FROM tasks WHERE page_id = ?1", [page_id])?;
-        let mut insert = self.conn.prepare_cached(
-            "INSERT INTO tasks (page_id, seq, row_id, property_id, title, date, reminder, done,
-                                priority, flagged, repeat)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
-        )?;
         // Registre d'un jour (#114) : ses puces sans date en prennent le jour (#116).
         let day = if *kind == PageKind::Document {
             self.log_day_of(page_id)?
         } else {
             None
         };
-        for (seq, task) in extract_in(page_id, kind, content, day.as_deref()).iter().enumerate() {
+        self.insert_tasks(page_id, 0, &extract_in(page_id, kind, content, day.as_deref()))
+    }
+
+    /// Écrit `tasks` pour la page, numérotées à partir de `first`.
+    fn insert_tasks(&self, page_id: &str, first: i64, tasks: &[Task]) -> Result<()> {
+        let mut insert = self.conn.prepare_cached(
+            "INSERT INTO tasks (page_id, seq, row_id, property_id, title, date, reminder, done,
+                                priority, flagged, repeat, source_row)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+        )?;
+        for (seq, task) in (first..).zip(tasks) {
             insert.execute(params![
                 page_id,
-                seq as i64,
+                seq,
                 task.row_id,
                 task.property_id,
                 task.title,
@@ -435,10 +484,58 @@ impl SqliteStore {
                 task.done,
                 task.priority,
                 task.flagged,
-                task.repeat
+                task.repeat,
+                task.source_row
             ])?;
         }
         Ok(())
+    }
+
+    /// Remplace les tâches du contenu d'une seule ligne (`set_row_content`), sans relire le contenu
+    /// des autres lignes ni les cellules de la base (ADR 0021 §5). Dans la transaction qui l'écrit.
+    pub(crate) fn index_row_tasks(&self, page_id: &str, row_id: &str, content: Option<&Value>) -> Result<()> {
+        self.conn.execute(
+            "DELETE FROM tasks INDEXED BY tasks_source_row WHERE page_id = ?1 AND source_row = ?2",
+            params![page_id, row_id],
+        )?;
+        let tasks = content
+            .map(|c| row_content_tasks(page_id, row_id, c))
+            .unwrap_or_default();
+        if tasks.is_empty() {
+            return Ok(());
+        }
+        let next: i64 = self.conn.query_row(
+            "SELECT COALESCE(MAX(seq), -1) + 1 FROM tasks WHERE page_id = ?1",
+            [page_id],
+            |r| r.get(0),
+        )?;
+        self.insert_tasks(page_id, next, &tasks)
+    }
+
+    /// Après la migration n° 26 : les tâches des bases dont une ligne a un contenu, une fois, en
+    /// une transaction. Trouvées par `db_rows` (et les bases gardées entières dans leur JSON), sans
+    /// parcourir les autres pages.
+    pub(crate) fn reindex_row_tasks_if_needed(&self) -> Result<()> {
+        if self.get_setting(ROW_TASKS_KEY)?.is_none() {
+            return Ok(());
+        }
+        self.transaction(|s| {
+            let ids: Vec<String> = {
+                let mut stmt = s.conn.prepare(
+                    "SELECT DISTINCT page_id FROM db_rows WHERE content IS NOT NULL
+                     UNION
+                     SELECT id FROM pages
+                     WHERE kind = 'database' AND instr(content, '\"content\"') > 0",
+                )?;
+                let rows = stmt.query_map([], |r| r.get(0))?;
+                rows.collect::<std::result::Result<_, _>>()?
+            };
+            for id in ids {
+                s.reindex_tasks(&id)?;
+            }
+            s.conn.execute("DELETE FROM settings WHERE key = ?1", [ROW_TASKS_KEY])?;
+            Ok(())
+        })
     }
 
     /// Jour du registre quotidien d'une page (`log_day` de ses métadonnées), sinon `None`.
@@ -492,7 +589,8 @@ impl SqliteStore {
     /// Toutes les tâches, par date (agenda, accueil, panneau Tâches).
     pub fn list_tasks(&self) -> Result<Vec<Task>> {
         let mut stmt = self.conn.prepare_cached(
-            "SELECT page_id, row_id, property_id, title, date, reminder, done, priority, flagged, repeat
+            "SELECT page_id, row_id, property_id, title, date, reminder, done, priority, flagged, repeat,
+                    source_row
              FROM tasks ORDER BY date, page_id, seq",
         )?;
         let rows = stmt.query_map([], |r| {
@@ -507,6 +605,7 @@ impl SqliteStore {
                 priority: r.get(7)?,
                 flagged: r.get(8)?,
                 repeat: r.get(9)?,
+                source_row: r.get(10)?,
             })
         })?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
@@ -521,11 +620,13 @@ impl SqliteStore {
             // Rappels avant l'échéance (par l'index des dates), puis rappels à un moment choisi
             // (`at:…`, par l'index des rappels), dédoublonnés par leur clé plus bas.
             "SELECT * FROM (
-                 SELECT t.page_id, t.row_id, t.property_id, t.title, t.date, t.reminder, p.title
+                 SELECT t.page_id, t.row_id, t.property_id, t.title, t.date, t.reminder, p.title,
+                        t.source_row
                  FROM tasks t JOIN pages p ON p.id = t.page_id
                  WHERE t.date >= ?1 AND t.date <= ?2 AND t.done = 0 AND t.reminder <> 'none'
                  UNION
-                 SELECT t.page_id, t.row_id, t.property_id, t.title, t.date, t.reminder, p.title
+                 SELECT t.page_id, t.row_id, t.property_id, t.title, t.date, t.reminder, p.title,
+                        t.source_row
                  FROM tasks t JOIN pages p ON p.id = t.page_id
                  WHERE t.reminder >= 'at:' || ?1 AND t.reminder <= 'at:' || ?2 AND t.done = 0
              ) ORDER BY 5, 1",
@@ -540,6 +641,7 @@ impl SqliteStore {
                     date: r.get(4)?,
                     reminder: r.get(5)?,
                     done: false,
+                    source_row: r.get(7)?,
                     ..Task::default()
                 },
                 r.get::<_, String>(6)?,
@@ -701,7 +803,8 @@ mod tests {
         let base = page(&store, PageKind::Database, &suite["database"]["content"]);
         let doc = page(&store, PageKind::Document, &suite["document"]["content"]);
         let tasks = store.list_tasks().unwrap();
-        assert_eq!(tasks.len(), 4 + 5);
+        // Base : quatre dates de cellules et trois tâches du contenu de ses lignes (ADR 0021 §5).
+        assert_eq!(tasks.len(), 7 + 5);
         assert!(tasks.windows(2).all(|w| w[0].date <= w[1].date), "triées par date");
 
         // 20 novembre 2026, 9 h : rappel de la ligne « a » (8 h 45) et de « Appeler Lou »
@@ -726,9 +829,9 @@ mod tests {
 
         // Corbeille : les tâches partent avec la page et reviennent avec elle.
         store.trash_page(&doc).unwrap();
-        assert_eq!(store.list_tasks().unwrap().len(), 4);
+        assert_eq!(store.list_tasks().unwrap().len(), 7);
         store.trash_restore(&doc, None).unwrap();
-        assert_eq!(store.list_tasks().unwrap().len(), 9);
+        assert_eq!(store.list_tasks().unwrap().len(), 12);
         // Une ligne cochée n'est plus à rappeler.
         let mut content = store.get_page(&base).unwrap().content;
         content["rows"][0]["cells"]["c"] = Value::Bool(true);
@@ -747,6 +850,203 @@ mod tests {
             .iter()
             .filter(|t| t.row_id == "a")
             .all(|t| t.done));
+    }
+
+    // --- Tâches du contenu d'une ligne (ADR 0021 §5, lot R1.4) ---------------------------------
+
+    fn checkbox(id: &str, due: &str, checked: bool, text: &str) -> Value {
+        serde_json::json!({ "type": "taskList", "content": [{
+            "type": "taskItem",
+            "attrs": { "id": id, "due": due, "checked": checked },
+            "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": text }] }],
+        }] })
+    }
+
+    fn sheet(blocks: Vec<Value>) -> Value {
+        serde_json::json!({ "type": "doc", "content": blocks })
+    }
+
+    fn rows_base() -> Value {
+        serde_json::json!({
+            "properties": [
+                { "id": "t", "name": "Nom", "type": "title" },
+                { "id": "d", "name": "Échéance", "type": "date" },
+            ],
+            "rows": [
+                { "id": "r1", "cells": { "t": "Potager", "d": "2026-12-01" } },
+                { "id": "r2", "cells": { "t": "Lectures" } },
+            ],
+            "views": [],
+        })
+    }
+
+    /// Tâches de la base, par (ligne source, identifiant, fait).
+    fn row_tasks(store: &SqliteStore, base: &str) -> Vec<(Option<String>, String, bool)> {
+        let mut tasks: Vec<_> = store
+            .list_tasks()
+            .unwrap()
+            .into_iter()
+            .filter(|t| t.page_id == base)
+            .map(|t| (t.source_row, t.row_id, t.done))
+            .collect();
+        tasks.sort();
+        tasks
+    }
+
+    fn some(row: &str, id: &str, done: bool) -> (Option<String>, String, bool) {
+        (Some(row.into()), id.into(), done)
+    }
+
+    /// Ajout, coche, suppression de la ligne, suppression de la base.
+    #[test]
+    fn a_row_content_brings_its_tasks_with_its_row() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let base = page(&store, PageKind::Database, &rows_base());
+        let cell = (None, "r1".to_owned(), false);
+        assert_eq!(row_tasks(&store, &base), std::slice::from_ref(&cell));
+
+        // Ajout : une case à cocher datée dans la fiche de r2.
+        store
+            .set_row_content(
+                &base,
+                "r2",
+                Some(sheet(vec![checkbox("t1", "2026-12-03", false, "Rendre")])),
+            )
+            .unwrap();
+        assert_eq!(row_tasks(&store, &base), [cell.clone(), some("r2", "t1", false)]);
+        let task = store
+            .list_tasks()
+            .unwrap()
+            .into_iter()
+            .find(|t| t.row_id == "t1")
+            .unwrap();
+        assert_eq!((task.title.as_str(), task.date.as_str()), ("Rendre", "2026-12-03"));
+
+        // Coche : le contenu de la ligne réécrit, la tâche faite.
+        store
+            .set_row_content(
+                &base,
+                "r2",
+                Some(sheet(vec![checkbox("t1", "2026-12-03", true, "Rendre")])),
+            )
+            .unwrap();
+        assert_eq!(row_tasks(&store, &base), [cell.clone(), some("r2", "t1", true)]);
+
+        // La base enregistrée par l'interface (lignes sans leur contenu) : la tâche reste.
+        let mut light = rows_base();
+        light["rows"][0]["cells"]["t"] = Value::from("Potager du nord");
+        store
+            .update_page(
+                &base,
+                PagePatch {
+                    content: Some(light),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert_eq!(row_tasks(&store, &base), [cell.clone(), some("r2", "t1", true)]);
+
+        // Suppression de la ligne : sa tâche part avec elle.
+        let mut without = rows_base();
+        without["rows"].as_array_mut().unwrap().remove(1);
+        store
+            .update_page(
+                &base,
+                PagePatch {
+                    content: Some(without),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert_eq!(row_tasks(&store, &base), [cell]);
+
+        // Suppression de la base : plus aucune tâche, à la corbeille comme pour de bon.
+        store
+            .set_row_content(
+                &base,
+                "r1",
+                Some(sheet(vec![checkbox("t2", "2026-12-04", false, "Semer")])),
+            )
+            .unwrap();
+        assert_eq!(row_tasks(&store, &base).len(), 2);
+        store.trash_page(&base).unwrap();
+        assert!(row_tasks(&store, &base).is_empty());
+        store.trash_restore(&base, None).unwrap();
+        assert_eq!(row_tasks(&store, &base).len(), 2, "revenues avec la base");
+        store.trash_page(&base).unwrap();
+        store.trash_delete(&base).unwrap();
+        assert!(row_tasks(&store, &base).is_empty());
+    }
+
+    /// Écrire le contenu d'une ligne ne touche que ses tâches : celles des autres lignes et des
+    /// cellules restent, sans être recalculées. Même résultat que si la base était relue.
+    #[test]
+    fn writing_one_row_content_only_touches_its_tasks() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let base = page(&store, PageKind::Database, &rows_base());
+        store
+            .set_row_content(&base, "r1", Some(sheet(vec![checkbox("a", "2026-12-02", false, "Un")])))
+            .unwrap();
+        store
+            .set_row_content(
+                &base,
+                "r2",
+                Some(sheet(vec![checkbox("b", "2026-12-03", false, "Deux")])),
+            )
+            .unwrap();
+        // Une tâche ajoutée à la main pour la base, hors de toute ligne : une écriture ciblée ne
+        // la recalcule pas (une relecture de la base l'effacerait).
+        store
+            .conn
+            .execute(
+                "UPDATE tasks SET title = 'gardé tel quel' WHERE page_id = ?1 AND row_id = 'a'",
+                [&base],
+            )
+            .unwrap();
+        store
+            .set_row_content(
+                &base,
+                "r2",
+                Some(sheet(vec![checkbox("c", "2026-12-05", false, "Trois")])),
+            )
+            .unwrap();
+        let tasks = store.list_tasks().unwrap();
+        assert!(tasks.iter().any(|t| t.row_id == "a" && t.title == "gardé tel quel"));
+        assert!(!tasks.iter().any(|t| t.row_id == "b"));
+        assert_eq!(
+            row_tasks(&store, &base),
+            [
+                (None, "r1".to_owned(), false),
+                some("r1", "a", false),
+                some("r2", "c", false)
+            ]
+        );
+        // Contenu effacé : la ligne n'a plus de tâche.
+        store.set_row_content(&base, "r2", None).unwrap();
+        assert_eq!(row_tasks(&store, &base).len(), 2);
+        // Relue en entier, la base donne les mêmes tâches (au titre près, remis par la relecture).
+        let before = row_tasks(&store, &base);
+        store.reindex_tasks(&base).unwrap();
+        assert_eq!(row_tasks(&store, &base), before);
+    }
+
+    /// Lignes au même identifiant (inhabituelles) : la base est relue, rien ne se perd.
+    #[test]
+    fn rows_sharing_an_id_keep_the_tasks_of_both() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let mut content = rows_base();
+        content["rows"] = serde_json::json!([
+            { "id": "r1", "cells": { "t": "Un" }, "content": sheet(vec![checkbox("a", "2026-12-02", false, "A")]) },
+            { "id": "r1", "cells": { "t": "Deux" }, "content": sheet(vec![checkbox("b", "2026-12-03", false, "B")]) },
+        ]);
+        let base = page(&store, PageKind::Database, &content);
+        store
+            .set_row_content(&base, "r1", Some(sheet(vec![checkbox("c", "2026-12-04", false, "C")])))
+            .unwrap();
+        assert_eq!(
+            row_tasks(&store, &base),
+            [some("r1", "b", false), some("r1", "c", false)]
+        );
     }
 
     /// Base au schéma 8 : la migration n° 9 reprend les rappels déjà envoyés par l'interface

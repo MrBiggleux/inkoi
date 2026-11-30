@@ -1189,6 +1189,62 @@ mod tests {
         assert_eq!((rows(&store), row_rows(&store)), (pages, by_row));
     }
 
+    /// Relecture de la PR 508, points 3 et 5 : une base déjà passée au schéma 23 (son rattrapage
+    /// fait) est réparée une fois à l'ouverture suivante. La base est amenée au schéma 23 par les
+    /// 23 premières migrations : le test ne dépend pas de celles qui viennent après.
+    #[test]
+    fn a_base_already_at_schema_23_is_repaired_once() {
+        use crate::store::{migrate, MIGRATIONS};
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("notylus.db");
+        let base_content = r#"{"properties":[{"id":"t","type":"title"},{"id":"a","type":"relation","relation":{"databaseId":"auteurs"}}],"rows":[],"views":[]}"#;
+        {
+            let mut conn = rusqlite::Connection::open(&path).unwrap();
+            migrate(&mut conn, &MIGRATIONS[..23], None).unwrap();
+            // Le rattrapage de la n° 23 a eu lieu : son drapeau est consommé.
+            conn.execute("DELETE FROM settings WHERE key = ?1", [ROW_LINKS_KEY])
+                .unwrap();
+            let insert = "INSERT INTO pages (id, parent_id, title, icon, kind, content, position, created_at, updated_at)
+                          VALUES (?1, NULL, ?1, NULL, ?2, ?3, 1, '2026-11-01T00:00:00+00:00', '2026-11-01T00:00:00+00:00')";
+            conn.execute(
+                insert,
+                params!["auteurs", "database", r#"{"properties":[],"rows":[],"views":[]}"#],
+            )
+            .unwrap();
+            conn.execute(insert, params!["base", "database", base_content]).unwrap();
+            conn.execute(
+                "INSERT INTO db_rows (page_id, position, data) VALUES ('base', 0, ?1)",
+                [r#"{"id":"r1","cells":{"t":"Un"}}"#],
+            )
+            .unwrap();
+            // Un document reçu avant la mise à jour, indexé par le cœur d'avant comme citant la base.
+            conn.execute(
+                insert,
+                params!["recu", "document", doc(vec![row_mention("base", "r1")]).to_string()],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO links (source, target, kind) VALUES ('recu', 'base', 'pageMention')",
+                [],
+            )
+            .unwrap();
+            // La relation de la base, effacée de `links` par l'ancien `set_row_content` : absente.
+        }
+        let store = SqliteStore::open(&path).unwrap();
+        assert_eq!(store.backlinks_of("base", Some("r1")).unwrap(), [from_page("recu")]);
+        assert!(!store.backlinks("base").unwrap().contains(&"recu".to_owned()));
+        assert_eq!(store.backlinks("auteurs").unwrap(), ["base"]);
+        drop(store);
+
+        // Une fois : un lien abîmé après coup n'est plus réparé à l'ouverture suivante.
+        rusqlite::Connection::open(&path)
+            .unwrap()
+            .execute("DELETE FROM links WHERE source = 'base'", [])
+            .unwrap();
+        let store = SqliteStore::open(&path).unwrap();
+        assert!(store.backlinks("auteurs").unwrap().is_empty());
+    }
+
     /// Une base reliée à la page qu'une de ses lignes cite : la base en son nom, et la ligne.
     #[test]
     fn a_base_related_to_what_its_row_cites_is_listed_twice() {

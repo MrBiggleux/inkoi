@@ -1,4 +1,5 @@
 import type { Editor as TiptapEditor, JSONContent } from '@tiptap/core';
+import type { Node as PMNode } from '@tiptap/pm/model';
 import { Spellcheck } from '@/features/editor/spellcheck';
 import { EditorContent, useEditor } from '@tiptap/react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -12,11 +13,14 @@ import {
 } from '@/features/editor/editorFreeze';
 import { documentExtensions } from '@/features/editor/extensions';
 import { returnPendingImages } from '@/features/editor/imagePending';
+import { flashBlock } from '@/features/editor/searchFlash';
 import { useT } from '@/i18n';
 import { describeError } from '@/i18n/errors';
 import { backend } from '@/lib/backend';
 import { useDebouncedCallback } from '@/lib/hooks';
 import type { RowPreview } from '@/lib/rowContent';
+import { useAgenda } from '@/store/agenda';
+import { useSearchTarget } from '@/store/searchTarget';
 import { toast } from '@/store/toasts';
 import { useWorkspace } from '@/store/workspace';
 import '@/features/editor/editor.css';
@@ -98,6 +102,25 @@ export function RowContentEditor({ pageId, rowId, onPreview, overlay }: Props) {
   );
 }
 
+/**
+ * Étendue du bloc qui porte le nœud d'identifiant `nodeId` : la case à cocher elle-même, ou le
+ * bloc où est écrite une date. `null` s'il n'est plus là.
+ */
+function nodeRange(doc: PMNode, nodeId: string): { from: number; to: number } | null {
+  let range: { from: number; to: number } | null = null;
+  doc.descendants((node, pos) => {
+    if (range) return false;
+    if (node.attrs.id !== nodeId) return true;
+    if (node.isBlock) range = { from: pos, to: pos + node.nodeSize };
+    else {
+      const $pos = doc.resolve(pos);
+      range = { from: $pos.before(), to: $pos.after() };
+    }
+    return false;
+  });
+  return range;
+}
+
 /** Document vide : un seul paragraphe sans texte (la ligne n'a alors pas de contenu). */
 function isEmpty(doc: JSONContent): boolean {
   const blocks = doc.content ?? [];
@@ -133,8 +156,10 @@ function Editor({
       const write = backend.setRowContent(pageId, rowId, isEmpty(doc) ? null : doc).then(
         (preview) => {
           onPreview(preview);
-          // La base a changé (ADR 0021 §5) : rétroliens et libellés qui la suivent sont relus.
+          // La base a changé (ADR 0021 §5) : rétroliens et libellés qui la suivent sont relus,
+          // et les tâches de ce contenu rejoignent la vue Tâches.
           useWorkspace.getState().touched(pageId);
+          useAgenda.getState().updateRow(pageId, rowId, isEmpty(doc) ? null : doc);
         },
         (error: unknown) => toast(describeError(error), 'error'),
       );
@@ -174,6 +199,32 @@ function Editor({
     if (!editor) return;
     return activateEditor(editor, { overlay });
   }, [editor, overlay]);
+  // Tâche ouverte depuis la vue Tâches (ADR 0021 §5) : la case est sélectionnée, montrée et mise
+  // en valeur, une fois la vue de l'éditeur montée.
+  useEffect(() => {
+    if (!editor) return;
+    const nodeId = useSearchTarget.getState().peekRow(pageId, rowId);
+    if (nodeId === null) return;
+    let timer = 0;
+    const show = () => {
+      if (editor.isDestroyed) return;
+      useSearchTarget.getState().doneRow();
+      const range = nodeRange(editor.state.doc, nodeId);
+      if (!range) return;
+      editor
+        .chain()
+        .focus(range.from + 1)
+        .scrollIntoView()
+        .run();
+      timer = flashBlock(editor.view, range.from, range.to);
+    };
+    if (editor.isInitialized) show();
+    else editor.on('create', show);
+    return () => {
+      editor.off('create', show);
+      window.clearTimeout(timer);
+    };
+  }, [editor, pageId, rowId]);
   // « Alléger les pages » (ADR 0020 §4) réécrit cette fiche hors de l'éditeur : il est gelé le
   // temps de la conversion, son écriture en cours est attendue, puis il relit son contenu sans
   // rien enregistrer (sauf s'il a été modifié entre-temps : il garde alors le sien, voir `save`).
