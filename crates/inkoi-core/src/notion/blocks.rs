@@ -33,6 +33,9 @@ pub struct PageRef {
     pub title: String,
     /// La page visée est une base : incorporée en vue plutôt qu'en lien.
     pub database: bool,
+    /// Ligne de la base `id` visée (ADR 0021 §5, lot R1.5) : le lien mène à la ligne, et `title`
+    /// est le sien.
+    pub row: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -202,6 +205,14 @@ pub fn file_block(file: &FileBlock, alt: &str, caption: Option<&str>) -> Value {
 }
 
 pub fn page_link(page: &PageRef) -> Value {
+    // Une ligne visée : un bloc « page » qui l'ouvre, jamais une vue de toute sa base.
+    if let Some(row) = &page.row {
+        return node(
+            "pageLink",
+            Some(json!({ "pageId": page.id, "rowId": row, "title": page.title })),
+            vec![],
+        );
+    }
     if page.database {
         node(
             "databaseView",
@@ -218,11 +229,11 @@ pub fn page_link(page: &PageRef) -> Value {
 }
 
 pub fn page_mention(page: &PageRef) -> Value {
-    node(
-        "pageMention",
-        Some(json!({ "pageId": page.id, "title": page.title })),
-        vec![],
-    )
+    let attrs = match &page.row {
+        Some(row) => json!({ "pageId": page.id, "rowId": row, "title": page.title }),
+        None => json!({ "pageId": page.id, "title": page.title }),
+    };
+    node("pageMention", Some(attrs), vec![])
 }
 
 pub fn math_block(latex: &str) -> Value {

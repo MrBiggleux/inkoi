@@ -163,12 +163,14 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   taille avant et après. La base est contrôlée avant et après, et reste comme elle était en cas d'échec
 - 📥 **Import depuis Notion** (Réglages › Données) : un export « Markdown & CSV » (ZIP, exports découpés compris),
   sans compte ni réseau : arborescence, titres, icônes, listes, cases à cocher, encadrés, dépliants, code, équations,
-  tableaux, images, pièces jointes, bases typées, liens entre pages réécrits ; rien n'est écrasé, pas de doublon au
+  tableaux, images, pièces jointes, bases typées dont chaque ligne garde son contenu et son icône, liens entre pages
+  réécrits (un lien vers une ligne mène à la ligne) ; rien n'est écrasé, pas de doublon au
   second import, et un rapport liste ce qui n'a pas pu être converti tel quel ; ou directement depuis l'API avec le
   **connecteur Notion** (Réglages › Connecteurs) : jeton d'intégration au trousseau, choix des pages et bases dans un
   arbre, lecture seule, débit de Notion respecté, import annulable, mise à jour d'une page déjà importée seulement
   après confirmation ; arborescence et ordre des pages gardés (même en cochant une page et ses sous-pages), icônes et
-  couvertures (images de Notion téléchargées), lignes des bases avec leur contenu et leur couverture, propriétés
+  couvertures (images de Notion téléchargées), lignes des bases avec leur contenu, leur couverture et leur icône,
+  liens vers une ligne qui y mènent, propriétés
   Fichiers, formats monétaires, vues des bases (tableau, kanban, calendrier, chronologie, galerie, liste : filtres,
   tris, regroupements, image des cartes), signets en aperçus de liens
 - ✏️ **Import depuis Craft** (Réglages › Données) : un export Markdown d'un dossier ou d'un document (ZIP ou `.md`),

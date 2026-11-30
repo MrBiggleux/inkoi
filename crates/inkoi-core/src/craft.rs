@@ -197,6 +197,7 @@ impl Tree {
             id: self.nodes[index].id.clone(),
             title: self.nodes[index].title.clone(),
             database: false,
+            row: None,
         }
     }
 }

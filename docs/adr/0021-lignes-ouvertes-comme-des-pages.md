@@ -233,3 +233,20 @@ source. Retenu au lot R1.4 (30 novembre 2026) :
   § 4 : une fiche ouverte sur cette ligne relit son contenu, et rien de ce qui venait d'y être tapé ne se perd.
 - **Ouvrir une tâche** ouvre la fiche de sa ligne et y sélectionne la case. Les tâches d'un document s'ouvrent comme
   avant, sur le document.
+
+## Précisions de mise en œuvre du lot R1.5
+
+Le § 6 demandait que l'import Notion garde l'icône et les liens d'une ligne, et mette son corps dans la ligne.
+Retenu au lot R1.5 (30 novembre 2026) :
+
+- **Par l'API** : l'icône d'une ligne est gardée ; une image hébergée par Notion devient une pièce jointe préparée
+  comme une image de bloc (une ligne n'écrit jamais d'image `data:`), un emoji ou une image externe restent tels
+  quels. Un lien vers une ligne (mention, lien dans le texte, bloc « lien vers une page ») mène à la ligne : une
+  mention ou un bloc « page » avec `rowId`, au titre de la ligne, jamais une vue de toute la base.
+- **Par l'export ZIP** : le CSV ne porte pas l'identifiant des lignes ; une ligne et son fichier se retrouvent par
+  le titre, dans l'ordre pour deux lignes de même titre. La ligne prend l'identifiant Notion du fichier (le même
+  que par l'API), l'emoji en tête de son titre pour icône et le corps du fichier pour contenu. Un fichier qu'aucune
+  ligne ne nomme reste une page, comme avant.
+- **Réimport** : le document qu'un import d'avant avait fait du corps d'une ligne n'est ni déplacé ni supprimé, et
+  les liens vers la ligne y mènent toujours. Une base déjà importée reste telle qu'elle est, ses lignes et leurs
+  fichiers avec elle : un second import du même export ne duplique rien.

@@ -264,6 +264,11 @@ interface Node {
   keep: boolean;
   content: unknown;
   links: number[];
+  /**
+   * Fichier d'une ligne retrouvé dans le CSV de sa base (lot R1.5) : la ligne prend son
+   * identifiant, son icône et son corps ; il n'est pas une page à part.
+   */
+  inRow?: boolean;
 }
 
 /* Blocs (mêmes formes que `notion/blocks.rs`). */
@@ -573,6 +578,13 @@ export function readNotionExport(
     report.rows += Math.max(0, rows.length - 1);
   });
 
+  // Fichiers des lignes d'une base déjà importée : la base reste telle qu'elle est, ses lignes
+  // avec elle, et leur corps n'en sort pas en page à part (lot R1.5, comme le cœur).
+  nodes.forEach((node) => {
+    const base = node.parent === null ? null : nodes[node.parent];
+    if (node.row && !existing.has(node.id) && base && existing.has(base.id)) node.keep = false;
+  });
+
   // Documents.
   const referenced = new Set<string>();
   const attachments = new Map<string, { id: string; name: string; data: Uint8Array }>();
@@ -600,7 +612,7 @@ export function readNotionExport(
     };
   };
   nodes.forEach((node) => {
-    if (node.kind !== 'document' || existing.has(node.id)) return;
+    if (node.kind !== 'document' || existing.has(node.id) || !node.keep) return;
     let source = strFromU8(files.get(node.path)!);
     if (craft) source = craftHighlights(source);
     if (node.row) {
@@ -677,6 +689,42 @@ export function readNotionExport(
     node.content = { type: 'doc', content: blocks.length ? blocks : [paragraph([])] };
   });
 
+  // Lignes des bases (lot R1.5, ADR 0021 §6) : le fichier d'une ligne lui donne son identifiant
+  // Notion, son icône et son corps, et n'est plus une page à part. Retrouvés par le titre, dans
+  // l'ordre pour deux lignes de même titre ; un fichier qu'aucune ligne ne nomme reste une page,
+  // le document d'un import d'avant reste où il est (`attach_rows` du cœur).
+  const bodies: [number, number, number][] = [];
+  nodes.forEach((base, baseIndex) => {
+    const db = base.content as Json | null;
+    if (base.kind !== 'database' || existing.has(base.id) || !Array.isArray(db?.rows)) return;
+    const rows = db.rows as Json[];
+    const titleId = (db.properties as Json[]).find((p) => p.type === 'title')?.id as string;
+    if (!titleId) return;
+    const cellOf = (row: Json) => String((row.cells as Json)[titleId] ?? '').trim();
+    const titleOf = (row: Json) => leadingEmoji(cellOf(row))?.[2]?.trim() || cellOf(row);
+    const taken = rows.map(() => false);
+    nodes.forEach((file, index) => {
+      if (!file.row || file.parent !== baseIndex) return;
+      const position = rows.findIndex((row, i) => !taken[i] && titleOf(row) === file.title.trim());
+      if (position < 0) return;
+      taken[position] = true;
+      const row = rows[position];
+      row.id = file.id;
+      if (file.icon) {
+        // L'emoji du titre devient l'icône de la ligne, comme pour une page.
+        const emoji = leadingEmoji(cellOf(row));
+        if (emoji?.[1] === file.icon && emoji[2]?.trim())
+          (row.cells as Json)[titleId] = emoji[2].trim();
+        row.icon = file.icon;
+      }
+      file.inRow = true;
+      if (!existing.has(file.id)) {
+        file.keep = false;
+        bodies.push([index, baseIndex, position]);
+      }
+    });
+  });
+
   // Fichiers cités par aucune page : joints à la page qui porte leur dossier.
   const loose: Json[] = [];
   for (const path of files.keys()) {
@@ -686,7 +734,7 @@ export function readNotionExport(
     while (ownerIndex !== null) {
       const n = nodes[ownerIndex];
       if (existing.has(n.id)) skip = true;
-      if (skip || (n.kind === 'document' && n.keep)) break;
+      if (skip || (n.kind === 'document' && (n.keep || n.inRow))) break;
       ownerIndex = n.parent;
     }
     if (skip) continue;
@@ -710,9 +758,16 @@ export function readNotionExport(
     const attrs = block.attrs as Json | undefined;
     const target = attrs?.pageId ? nodes.find((n) => n.id === attrs.pageId) : undefined;
     if (target?.row && !target.keep) {
-      const ref = reference(nodes.indexOf(target));
-      attrs!.pageId = ref.id;
-      attrs!.title = ref.title;
+      if (target.inRow && target.parent !== null) {
+        // La ligne, dans sa base (lot R1.5) : mention ou bloc « page » avec `rowId`.
+        attrs!.pageId = nodes[target.parent].id;
+        attrs!.rowId = target.id;
+        attrs!.title = target.title;
+      } else {
+        const ref = reference(nodes.indexOf(target));
+        attrs!.pageId = ref.id;
+        attrs!.title = ref.title;
+      }
     }
     (block.content as Json[] | undefined)?.forEach(retarget);
   };
@@ -721,6 +776,16 @@ export function readNotionExport(
     if (n.parent !== null && nodes[n.parent].row && !nodes[n.parent].keep)
       n.parent = nodes[n.parent].parent;
   });
+  // Corps des lignes, liens reciblés et fichiers joints compris : dans leur ligne. Un document
+  // vide (un paragraphe sans texte) n'en est pas un.
+  for (const [index, baseIndex, position] of bodies) {
+    const body = nodes[index].content as Json;
+    const blocks = (body.content as Json[] | undefined) ?? [];
+    const empty = blocks.every(
+      (b) => b.type === 'paragraph' && !(b.content as Json[] | undefined)?.length,
+    );
+    if (!empty) ((nodes[baseIndex].content as Json).rows as Json[])[position].content = body;
+  }
   const hasNewChild = new Set<number>();
   nodes.forEach((n) => {
     if (n.kind === 'folder' || !n.keep || existing.has(n.id)) return;

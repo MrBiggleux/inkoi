@@ -24,6 +24,7 @@ fn assets() -> KnownAssets {
             id: "11111111-1111-1111-1111-111111111111".into(),
             title: "Sous-page".into(),
             database: false,
+            row: None,
         },
     );
     assets.pages.insert(
@@ -32,6 +33,7 @@ fn assets() -> KnownAssets {
             id: "33333333-3333-3333-3333-333333333333".into(),
             title: "Tâches".into(),
             database: true,
+            row: None,
         },
     );
     assets.files.insert(
@@ -171,6 +173,43 @@ fn texte_enrichi_et_mentions() {
     assert_eq!(out[4]["text"], "30 octobre 2026");
     assert_eq!(out[5]["type"], "mathInline");
     assert_eq!(out[7]["type"], "hardBreak");
+}
+
+/// Lot R1.5 (ADR 0021 §5) : un lien vers une ligne de base mène à la ligne. Mention, lien dans le
+/// texte et bloc « lien vers une page » : une mention ou un bloc « page » avec `rowId`, jamais une
+/// vue de toute la base.
+#[test]
+fn un_lien_vers_une_ligne_mene_a_la_ligne() {
+    let mut a = assets();
+    a.pages.insert(
+        "55555555-5555-5555-5555-555555555555".into(),
+        PageRef {
+            id: "33333333-3333-3333-3333-333333333333".into(),
+            title: "Préparer la démo".into(),
+            database: false,
+            row: Some("55555555-5555-5555-5555-555555555555".into()),
+        },
+    );
+    let rich = json!([
+        { "type": "mention", "mention": { "type": "page", "page": { "id": "55555555-5555-5555-5555-555555555555" } }, "plain_text": "Préparer la démo", "href": "https://www.notion.so/55555555555555555555555555555555", "annotations": {} },
+        { "type": "text", "text": { "content": "là", "link": { "url": "/55555555555555555555555555555555" } }, "plain_text": "là", "href": "https://www.notion.so/55555555555555555555555555555555", "annotations": {} }
+    ]);
+    let wanted = json!({
+        "pageId": "33333333-3333-3333-3333-333333333333",
+        "rowId": "55555555-5555-5555-5555-555555555555",
+        "title": "Préparer la démo"
+    });
+    let out = rich_text(&rich, &mut a);
+    assert_eq!((&out[0]["type"], &out[0]["attrs"]), (&json!("pageMention"), &wanted));
+    assert_eq!((&out[1]["type"], &out[1]["attrs"]), (&json!("pageMention"), &wanted));
+    let blocks = convert_blocks(
+        &[block(
+            "link_to_page",
+            json!({ "type": "page_id", "page_id": "55555555-5555-5555-5555-555555555555" }),
+        )],
+        &mut a,
+    );
+    assert_eq!(blocks, [json!({ "type": "pageLink", "attrs": wanted })]);
 }
 
 #[test]

@@ -21,6 +21,9 @@ const ROW_WITH_CONTENT: &str = "55555555-5555-5555-5555-555555555555";
 const ROW_EMPTY: &str = "66666666-6666-6666-6666-666666666666";
 const FILE_URL: &str = "https://prod-files-secure.s3.us-west-2.amazonaws.com/w/x/rapport.pdf?X-Amz-Signature=1";
 const IMAGE_URL: &str = "https://prod-files-secure.s3.us-west-2.amazonaws.com/w/y/schema.png?X-Amz-Signature=2";
+/// Icône image de la ligne vide, hébergée par Notion (lot R1.5) : une autre image que `IMAGE_URL`.
+const ICON_URL: &str = "https://prod-files-secure.s3.us-west-2.amazonaws.com/w/z/icone.png?X-Amz-Signature=3";
+const ICON_PNG: &[u8] = include_bytes!("../../../inkoi-core/tests/fixtures/image_metadata/palette-gps.png");
 
 fn rt(text: &str) -> Value {
     json!([{ "type": "text", "text": { "content": text, "link": null }, "plain_text": text, "href": null, "annotations": {} }])
@@ -170,6 +173,10 @@ impl FakeNotion {
             json!({ "type": "data_source_id", "data_source_id": SOURCE, "database_id": DATABASE }),
         );
         row["properties"]["Fait"] = json!({ "type": "checkbox", "checkbox": done });
+        if id == ROW_EMPTY {
+            row["icon"] =
+                json!({ "type": "file", "file": { "url": ICON_URL, "expiry_time": "2026-10-30T15:00:00.000Z" } });
+        }
         row
     }
 
@@ -211,10 +218,10 @@ impl NotionApi for FakeNotion {
             std::fs::write(dest, b"entame").unwrap();
             return Err(Error::new(ErrorCode::Cancelled));
         }
-        let data: &[u8] = if url == IMAGE_URL {
-            crate::import_check::GPS_PNG
-        } else {
-            b"%PDF-1.7 rapport"
+        let data: &[u8] = match url {
+            IMAGE_URL => crate::import_check::GPS_PNG,
+            ICON_URL => ICON_PNG,
+            _ => b"%PDF-1.7 rapport",
         };
         std::fs::write(dest, data).unwrap();
         Ok(data.len() as u64)
@@ -270,8 +277,8 @@ async fn import_recursif_pagine_avec_fichiers() {
     assert_eq!(ids, [PAGE, CHILD, DATABASE]);
     assert!(fetched.updates.is_empty());
     let report = &fetched.report;
-    // Deux pièces jointes : le fichier, et l'image de la page (ADR 0020).
-    assert_eq!((report.databases, report.rows, report.attachments), (1, 2, 2));
+    // Trois pièces jointes : le fichier, l'image de la page (ADR 0020) et l'icône d'une ligne.
+    assert_eq!((report.databases, report.rows, report.attachments), (1, 2, 3));
     // Le filtre « et » / « ou » de la galerie et le formulaire sont repris sans perte.
     assert!(report.issues.is_empty(), "{:?}", report.issues);
     assert_eq!(
@@ -315,18 +322,24 @@ async fn import_recursif_pagine_avec_fichiers() {
     // Enregistrée sans ses métadonnées (position GPS, appareil, auteur).
     crate::import_check::cleaned(&dir, picture);
     assert_eq!(image["attrs"]["caption"], "Schéma");
+    // Icône image de la ligne vide (lot R1.5) : une pièce jointe, préparée comme une image de bloc.
+    let base = &fetched.pages[2];
+    let icon = base.content["rows"][1]["icon"].as_str().unwrap();
+    assert!(icon.ends_with(".png") && inkoi_core::is_attachment_id(icon), "{icon}");
     let mut kept = fetched.files.clone();
     kept.sort();
-    let mut expected = vec![dir.join(id), dir.join(picture)];
+    let mut expected = vec![dir.join(id), dir.join(picture), dir.join(icon)];
     expected.sort();
     assert_eq!(kept, expected);
-    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2);
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 3);
 
-    // La sous-page cite la ligne vide : la mention mène à la base.
+    // La sous-page cite la ligne vide : la mention mène à la ligne, dans sa base (lot R1.5).
     let child = &fetched.pages[1];
     assert_eq!(child.parent_id.as_deref(), Some(PAGE));
-    assert_eq!(find(&child.content, "pageMention")[0]["attrs"]["pageId"], DATABASE);
-    let base = &fetched.pages[2];
+    assert_eq!(
+        find(&child.content, "pageMention")[0]["attrs"],
+        json!({ "pageId": DATABASE, "rowId": ROW_EMPTY, "title": "Relire" })
+    );
     assert_eq!(base.parent_id.as_deref(), Some(PAGE));
     let rows = base.content["rows"].as_array().unwrap();
     assert_eq!(rows.len(), 2);
@@ -334,6 +347,8 @@ async fn import_recursif_pagine_avec_fichiers() {
     assert_eq!(rows[0]["id"], ROW_WITH_CONTENT);
     assert_eq!(find(&rows[0]["content"], "text")[0]["text"], "Notes de la tâche");
     assert!(rows[1].get("content").is_none());
+    // Icône emoji de la ligne gardée telle quelle.
+    assert_eq!(rows[0]["icon"], "📘");
     // Vue galerie reprise : filtre « et » avec son groupe « ou », tri, image du contenu, grande
     // taille ; puis le formulaire.
     let views = base.content["views"].as_array().unwrap();
@@ -422,6 +437,13 @@ async fn tout_coche_sans_doublon_ni_ligne_perdue() {
     let rows = base.content["rows"].as_array().unwrap();
     assert_eq!(rows.len(), 2);
     assert_eq!(find(&rows[0]["content"], "text")[0]["text"], "Notes de la tâche");
+    // Ligne cochée seule, lue d'abord comme une page : son icône image devient quand même une
+    // pièce jointe de la ligne, jamais l'image `data:` d'une page (lot R1.5).
+    let icon = rows[1]["icon"].as_str().unwrap();
+    assert!(
+        inkoi_core::is_attachment_id(icon) && fetched.files.contains(&dir.join(icon)),
+        "{icon}"
+    );
     // Avancement : chaque élément compté une fois, la file se vide.
     let progress = progress.lock().unwrap();
     let done: Vec<usize> = progress.iter().map(|p| p.0).collect();
@@ -440,8 +462,13 @@ async fn deja_importee_mise_a_jour_seulement_si_confirmee() {
     assert_eq!(fetched.report.skipped, 1);
     assert!(fetched.pages.iter().all(|p| p.id != PAGE));
     assert_eq!(fetched.pages[0].parent_id.as_deref(), Some(PAGE));
-    // Le fichier de la page gardée n'est pas téléchargé.
-    assert!(fetched.files.is_empty());
+    // Le fichier de la page gardée n'est pas téléchargé ; seule l'icône d'une ligne de la base,
+    // nouvelle, l'est (lot R1.5).
+    let icon = fetched.pages.iter().find(|p| p.id == DATABASE).unwrap().content["rows"][1]["icon"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert_eq!(fetched.files, [dir.join(icon)]);
 
     // Avec confirmation : la page est à mettre à jour.
     let fetched = fetch(&FakeNotion::new(), &request(&[PAGE], &[PAGE]), &dir, &|_| {})

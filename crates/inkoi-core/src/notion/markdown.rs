@@ -498,6 +498,7 @@ impl<'a> Converter<'a> {
                             id: only["attrs"]["pageId"].as_str().unwrap_or_default().to_owned(),
                             title: only["attrs"]["title"].as_str().unwrap_or_default().to_owned(),
                             database: only["attrs"]["database"] == true,
+                            row: only["attrs"]["rowId"].as_str().map(str::to_owned),
                         };
                         return vec![b::page_link(&page)];
                     }
@@ -1071,11 +1072,13 @@ mod tests {
                     id: "p1".into(),
                     title: "Autre page".into(),
                     database: false,
+                    row: None,
                 }),
                 "Tâches 0123456789abcdef0123456789abcdee.csv" => Some(PageRef {
                     id: "db".into(),
                     title: "Tâches".into(),
                     database: true,
+                    row: None,
                 }),
                 _ => None,
             }

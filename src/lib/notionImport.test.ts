@@ -21,6 +21,9 @@ function fixtureFiles(dir = FIXTURE, prefix = ''): Zippable {
 
 const ESPACE = '11111111-1111-1111-1111-111111111111';
 const TACHES = '33333333-3333-3333-3333-333333333333';
+/** Lignes de la base : « Préparer la démo » (avec un corps), « Relire le plan » (sans). */
+const DEMO = '44444444-4444-4444-4444-444444444444';
+const RELIRE = '55555555-5555-5555-5555-555555555555';
 
 describe('import Notion (moteur démo)', () => {
   it('titres et identifiants', () => {
@@ -47,7 +50,6 @@ describe('import Notion (moteur démo)', () => {
       'Archives',
       'Espace de travail',
       'Notes techniques',
-      'Préparer la démo',
       "Réunion d'équipe",
       'Tâches',
     ]);
@@ -63,7 +65,14 @@ describe('import Notion (moteur démo)', () => {
     expect(content).toContain('"type":"databaseView"');
     expect(content).toContain(`"pageId":"${TACHES}"`);
     const base = pages.find((p) => p.id === TACHES)!;
-    expect((base.content as { rows: unknown[] }).rows).toHaveLength(4);
+    const rows = (base.content as { rows: { id: string; content?: unknown }[] }).rows;
+    expect(rows).toHaveLength(4);
+    // Lot R1.5 (comme le cœur) : le corps d'une ligne est son contenu, sous l'identifiant Notion
+    // de son fichier ; une ligne sans corps est retrouvée aussi, sans contenu.
+    const demo = rows.find((r) => r.id === DEMO)!;
+    expect(JSON.stringify(demo.content)).toContain('Penser à répéter');
+    expect(JSON.stringify(demo.content)).not.toContain('Statut');
+    expect(rows.find((r) => r.id === RELIRE)?.content).toBeUndefined();
     // Deux fichiers, et l'image de la réunion : en pièce jointe, citée par son nœud (ADR 0020).
     expect(attachments.map((a) => a.name).sort()).toEqual([
       'annexe.txt',
@@ -75,9 +84,10 @@ describe('import Notion (moteur démo)', () => {
       'orphanFile',
       'unresolvedLink',
     ]);
-    // Une ligne sans contenu n'a pas de page : son lien mène à la base.
+    // Les lignes citées : chaque mention mène à la ligne, dans sa base (lot R1.5).
     const reunion = JSON.stringify(pages.find((p) => p.title === "Réunion d'équipe")!.content);
-    expect(reunion).toContain(`"pageId":"${TACHES}"`);
+    expect(reunion).toContain(`"pageId":"${TACHES}","title":"Préparer la démo","rowId":"${DEMO}"`);
+    expect(reunion).toContain(`"pageId":"${TACHES}","title":"Relire le plan","rowId":"${RELIRE}"`);
     expect(reunion).not.toContain('data:image');
     const picture = attachments.find((a) => a.name === 'tableau-blanc.png')!;
     expect(reunion).toContain(`"attachment":"${picture.id}"`);
@@ -128,10 +138,11 @@ describe('import Notion (moteur démo)', () => {
       ),
     });
     const first = readNotionExport(nested, new Set());
-    expect(first.pages).toHaveLength(7);
+    expect(first.pages).toHaveLength(6);
     const again = readNotionExport(nested, new Set(first.pages.map((p) => p.id)));
     expect(again.pages).toHaveLength(0);
-    expect(again.report.skipped).toBe(6);
+    // Cinq pages gardées (le dossier n'en est pas une) ; la ligne et son corps restent dans la base.
+    expect(again.report.skipped).toBe(5);
   });
 
   it('refuse ce qui n’est pas un export', () => {

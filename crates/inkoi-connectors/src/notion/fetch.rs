@@ -114,6 +114,9 @@ struct Raw {
     notion_parent: Option<String>,
     title: String,
     icon: Option<String>,
+    /// Icône telle que Notion la donne (emoji ou adresse), avant téléchargement : une page relue
+    /// comme ligne de sa base reprend son icône en pièce jointe.
+    icon_source: Option<String>,
     cover: Option<Value>,
     kind: Kind,
     row: bool,
@@ -319,12 +322,16 @@ impl Fetcher<'_> {
             // Ligne déjà lue comme une page ordinaire (cochée seule, avant sa base) : elle
             // redevient une ligne de sa base, sans être relue.
             if row {
-                if let Some(raw) = self.raws.iter_mut().find(|r| r.id == page_id && !r.row) {
+                if let Some(index) = self.raws.iter().position(|r| r.id == page_id && !r.row) {
+                    let raw = &mut self.raws[index];
                     raw.row = true;
                     raw.parent = parent;
-                    let skip = raw.skip;
+                    let (skip, source) = (raw.skip, raw.icon_source.clone());
                     if let (false, Some(page)) = (skip, &page) {
                         self.download_property_files(page).await?;
+                        // Icône d'une ligne : pièce jointe, et non l'image incorporée d'une page.
+                        let icon = self.hosted_icon(source, true).await?;
+                        self.raws[index].icon = icon;
                     }
                 }
             }
@@ -341,11 +348,12 @@ impl Fetcher<'_> {
         let title = Some(api::page_title(&page)).filter(|t| !t.trim().is_empty());
         let skip = self.skip(&page_id);
         let blocks = self.children(id, &page_id).await?;
-        let mut icon = api::icon(&page["icon"]);
+        let icon_source = api::icon(&page["icon"]);
+        let mut icon = icon_source.clone();
         let mut cover = api::cover(&page["cover"]);
         if !skip {
             self.download_files(&blocks).await?;
-            icon = self.hosted_icon(icon).await?;
+            icon = self.hosted_icon(icon, row).await?;
             // Couverture d'une ligne : pièce jointe (la carte la lit) ; d'une page : image `data:`.
             cover = self.hosted_cover(cover, row).await?;
             if row {
@@ -358,6 +366,7 @@ impl Fetcher<'_> {
             notion_parent: parent_of(&page),
             title: title.clone().unwrap_or_else(|| "Sans titre".into()),
             icon,
+            icon_source,
             cover,
             kind: Kind::Document { blocks },
             row,
@@ -382,8 +391,9 @@ impl Fetcher<'_> {
         let skip = self.skip(&page_id);
         let mut icon = api::icon(&database["icon"]);
         let mut cover = api::cover(&database["cover"]);
+        let icon_source = icon.clone();
         if !skip {
-            icon = self.hosted_icon(icon).await?;
+            icon = self.hosted_icon(icon, false).await?;
             cover = self.hosted_cover(cover, false).await?;
         }
         let views = if skip { Vec::new() } else { self.views(id).await? };
@@ -434,6 +444,7 @@ impl Fetcher<'_> {
                 notion_parent: parent_of(&database),
                 title: target_title,
                 icon: icon.clone(),
+                icon_source: icon_source.clone(),
                 cover: cover.clone(),
                 kind: Kind::Database {
                     schema: schema["properties"].clone(),
@@ -621,22 +632,33 @@ impl Fetcher<'_> {
         }
     }
 
-    /// Icône image hébergée par Notion (elle expire) : téléchargée et incorporée ; une icône trop
-    /// lourde ou illisible est abandonnée (l'icône du type de page la remplace).
-    async fn hosted_icon(&mut self, icon: Option<String>) -> Result<Option<String>> {
+    /// Icône image hébergée par Notion (elle expire) : téléchargée. D'une page, incorporée ; d'une
+    /// ligne de base, pièce jointe préparée comme une image de bloc (ADR 0021 §2 : une ligne
+    /// n'écrit jamais d'image `data:`). Trop lourde ou illisible : abandonnée (l'icône du type de
+    /// page la remplace, la ligne n'en a pas).
+    async fn hosted_icon(&mut self, icon: Option<String>, row: bool) -> Result<Option<String>> {
         let Some(url) = icon.clone().filter(|i| is_notion_file(i)) else {
             return Ok(icon);
         };
-        if let Some(found) = self.images.get(&url) {
+        let key = format!("{}{url}", if row { "row-icon:" } else { "" });
+        if let Some(found) = self.images.get(&key) {
             return Ok(Some(found.clone()));
         }
         let name = Self::image_name(&url);
         let image = match self.download(&url, &name).await? {
-            Some(file) if file.mime.starts_with("image/") && file.size <= MAX_INLINE_ICON => Some(self.inline(&file)?),
+            Some(file) if row && file.mime.starts_with("image/") && file.size <= MAX_IMAGE => {
+                match self.as_image(&file, &name)? {
+                    Some(FileBlock::AttachedImage { id, .. }) => Some(id),
+                    _ => None,
+                }
+            }
+            Some(file) if !row && file.mime.starts_with("image/") && file.size <= MAX_INLINE_ICON => {
+                Some(self.inline(&file)?)
+            }
             _ => None,
         };
         if let Some(image) = &image {
-            self.images.insert(url, image.clone());
+            self.images.insert(key, image.clone());
         }
         Ok(image)
     }
@@ -745,29 +767,26 @@ impl Fetcher<'_> {
         let now = Utc::now().to_rfc3339();
         let raws = std::mem::take(&mut self.raws);
         // Lignes de base : leur contenu devient celui de la ligne (pas de page à part) ; un lien
-        // vers une ligne mène à sa base.
+        // vers une ligne mène à la ligne, dans sa base (ADR 0021 §5, lot R1.5).
         let row_base: HashMap<String, String> = raws
             .iter()
             .filter(|r| r.row)
             .filter_map(|r| Some((r.id.clone(), r.parent.clone()?)))
             .collect();
-        let database_titles: HashMap<String, String> = raws
-            .iter()
-            .filter(|r| matches!(r.kind, Kind::Database { .. }))
-            .map(|r| (r.id.clone(), r.title.clone()))
-            .collect();
         let mut known: BTreeMap<String, PageRef> = BTreeMap::new();
         for raw in &raws {
             let reference = match row_base.get(&raw.id) {
                 Some(base) => PageRef {
-                    title: database_titles.get(base).cloned().unwrap_or_default(),
                     id: base.clone(),
-                    database: true,
+                    title: raw.title.clone(),
+                    database: false,
+                    row: Some(raw.id.clone()),
                 },
                 None => PageRef {
                     id: raw.id.clone(),
                     title: raw.title.clone(),
                     database: matches!(raw.kind, Kind::Database { .. }),
+                    row: None,
                 },
             };
             known.insert(raw.id.clone(), reference);
@@ -816,8 +835,8 @@ impl Fetcher<'_> {
             position_of.insert(i, *position);
         }
 
-        // Contenu et couverture des lignes.
-        let mut row_extras: HashMap<String, (Option<Value>, Option<String>)> = HashMap::new();
+        // Contenu, couverture et icône des lignes.
+        let mut row_extras: HashMap<String, RowExtras> = HashMap::new();
         for raw in raws.iter().filter(|r| r.row && !r.skip) {
             let Kind::Document { blocks } = &raw.kind else { continue };
             let mut assets = FetchAssets {
@@ -830,7 +849,9 @@ impl Fetcher<'_> {
             };
             let content = (!blocks.is_empty()).then(|| doc(api::convert_blocks(blocks, &mut assets)));
             let cover = raw.cover.as_ref().and_then(|c| c["value"].as_str()).map(str::to_owned);
-            row_extras.insert(raw.id.clone(), (content, cover));
+            // Emoji, pièce jointe ou image distante ; jamais une image `data:` (ADR 0020).
+            let icon = raw.icon.clone().filter(|i| !i.starts_with("data:"));
+            row_extras.insert(raw.id.clone(), RowExtras { content, cover, icon });
         }
 
         let mut fetched = Fetched::default();
@@ -866,14 +887,17 @@ impl Fetcher<'_> {
                         assets.report.issue(&raw.title, IssueCode::ViewPartial, issue);
                     }
                     for row in content["rows"].as_array_mut().into_iter().flatten() {
-                        let Some((body, cover)) = row["id"].as_str().and_then(|id| row_extras.get(id)) else {
+                        let Some(extras) = row["id"].as_str().and_then(|id| row_extras.get(id)) else {
                             continue;
                         };
-                        if let Some(body) = body {
+                        if let Some(body) = &extras.content {
                             row["content"] = body.clone();
                         }
-                        if let Some(cover) = cover {
+                        if let Some(cover) = &extras.cover {
                             row["cover"] = cover.clone().into();
+                        }
+                        if let Some(icon) = &extras.icon {
+                            row["icon"] = icon.clone().into();
                         }
                     }
                     (PageKind::Database, content)
@@ -924,16 +948,26 @@ impl Fetcher<'_> {
     }
 }
 
+/// Contenu, couverture et icône d'une ligne lue comme une page.
+struct RowExtras {
+    content: Option<Value>,
+    cover: Option<String>,
+    icon: Option<String>,
+}
+
 /// Pièces jointes citées : blocs fichier et images des documents (ADR 0020), et dans une base,
-/// contenu, couverture et fichiers de chaque ligne.
+/// contenu, couverture, icône et fichiers de chaque ligne.
 fn attachment_ids(content: &Value) -> Vec<String> {
     let mut ids = import::images::cited_images(content);
     let mut stack = vec![content];
     for row in content["rows"].as_array().into_iter().flatten() {
         ids.extend(import::images::cited_images(&row["content"]));
         stack.push(&row["content"]);
-        if let Some(cover) = row["cover"].as_str() {
-            ids.push(cover.to_owned());
+        // Une icône emoji n'est pas un nom de fichier : elle ne retient rien.
+        for image in [&row["cover"], &row["icon"]] {
+            if let Some(id) = image.as_str() {
+                ids.push(id.to_owned());
+            }
         }
         for cell in row["cells"].as_object().into_iter().flat_map(|c| c.values()) {
             for file in cell.as_array().into_iter().flatten() {
@@ -997,6 +1031,7 @@ impl Assets for FetchAssets<'_> {
             id,
             title: String::new(),
             database: false,
+            row: None,
         })
     }
 

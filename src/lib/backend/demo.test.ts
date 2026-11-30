@@ -464,8 +464,14 @@ describe('moteur de démonstration', () => {
       pickFile: async () => new Blob([bytes as Uint8Array<ArrayBuffer>]),
     });
     const report = (await demo.dataImportNotion('Importé de Notion'))!;
-    // Trois pièces jointes : deux fichiers et l'image d'une page (ADR 0020).
-    expect(report).toMatchObject({ pages: 7, databases: 1, rows: 4, attachments: 3, skipped: 0 });
+    // Trois pièces jointes : deux fichiers et l'image d'une page (ADR 0020). Six pages : le corps
+    // d'une ligne est dans sa ligne (lot R1.5).
+    expect(report).toMatchObject({ pages: 6, databases: 1, rows: 4, attachments: 3, skipped: 0 });
+    const body = await demo.getRowContent(
+      '33333333-3333-3333-3333-333333333333',
+      '44444444-4444-4444-4444-444444444444',
+    );
+    expect(JSON.stringify(body)).toContain('Penser à répéter');
     expect(report.issues).toHaveLength(3);
     const tree = await demo.listPages();
     const folder = tree.find((p) => p.id === report.folderId)!;
@@ -486,7 +492,7 @@ describe('moteur de démonstration', () => {
     expect(espace.schema).toBe(1);
     await demo.updatePage(espace.id, { title: 'Renommé ici' });
     const again = (await demo.dataImportNotion('Importé de Notion'))!;
-    expect(again).toMatchObject({ pages: 0, skipped: 6, folderId: null });
+    expect(again).toMatchObject({ pages: 0, skipped: 5, folderId: null });
     expect((await demo.getPage(espace.id)).title).toBe('Renommé ici');
   });
 
@@ -519,6 +525,13 @@ describe('moteur de démonstration', () => {
     expect(progress).toEqual(['Feuille de route', 'Sprint 12', 'Anomalies']);
     const tree = await demo.listPages();
     expect(tree.find((p) => p.title === 'Sprint 12')?.parentId).toBe(roadmap.id);
+    // Lot R1.5 : icône et corps d'une ligne gardés ; le lien vers une ligne mène à la ligne.
+    const bugs = tree.find((p) => p.title === 'Anomalies')!;
+    const row = (await demo.getPage(bugs.id)).content as { rows: { id: string; icon?: string }[] };
+    expect(row.rows[0].icon).toBe('📄');
+    expect(JSON.stringify(await demo.getRowContent(bugs.id, 'r0'))).toContain('tableaux larges');
+    const sprint = await demo.getPage(tree.find((p) => p.title === 'Sprint 12')!.id);
+    expect(JSON.stringify(sprint.content)).toContain(`"pageId":"${bugs.id}","rowId":"r0"`);
 
     // Second import : gardée, sauf mise à jour confirmée.
     await demo.updatePage(roadmap.id, { title: 'Renommée ici' });

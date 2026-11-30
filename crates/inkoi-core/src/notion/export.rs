@@ -275,6 +275,9 @@ struct Node {
     links: Vec<usize>,
     /// La page sera écrite (un dossier vide ou une ligne sans contenu ne l'est pas).
     keep: bool,
+    /// Fichier d'une ligne retrouvé dans le CSV de sa base (lot R1.5) : la ligne prend son
+    /// identifiant, son icône et son corps ; il n'est pas une page à part.
+    in_row: bool,
 }
 
 struct Tree {
@@ -339,6 +342,7 @@ impl Tree {
                 content: Value::Null,
                 links: Vec::new(),
                 keep: true,
+                in_row: false,
             });
         }
         for index in 0..tree.nodes.len() {
@@ -379,24 +383,44 @@ impl Tree {
             content: Value::Null,
             links: Vec::new(),
             keep: true,
+            in_row: false,
         });
         Some(index)
     }
 
-    /// Page à citer pour un nœud : une ligne de base sans page mène à sa base.
-    fn reference(&self, mut index: usize) -> PageRef {
+    /// Page à citer pour un nœud, pendant la lecture. Une ligne de base est citée sous son propre
+    /// identifiant : sa place (la ligne dans sa base, sa base, ou sa page) n'est connue qu'une fois
+    /// toutes les pages lues, et ses liens sont alors reciblés (`row_target`, `retarget`).
+    fn reference(&self, index: usize) -> PageRef {
+        let node = &self.nodes[index];
+        PageRef {
+            id: node.id.clone(),
+            title: node.title.clone(),
+            database: node.kind == NodeKind::Database,
+            row: None,
+        }
+    }
+
+    /// Où mène un lien vers le fichier d'une ligne qui n'est pas une page : la ligne, dans sa base
+    /// (lot R1.5) ; à défaut (ligne sans corps que le CSV ne nomme pas), la base.
+    fn row_target(&self, index: usize) -> PageRef {
+        let node = &self.nodes[index];
+        if let Some(base) = node.parent.filter(|_| node.in_row) {
+            return PageRef {
+                id: self.nodes[base].id.clone(),
+                title: node.title.clone(),
+                database: false,
+                row: Some(node.id.clone()),
+            };
+        }
+        let mut index = index;
         while self.nodes[index].row && !self.nodes[index].keep {
             match self.nodes[index].parent {
                 Some(parent) => index = parent,
                 None => break,
             }
         }
-        let node = &self.nodes[index];
-        PageRef {
-            id: node.id.clone(),
-            title: node.title.clone(),
-            database: node.kind == NodeKind::Database,
-        }
+        self.reference(index)
     }
 }
 
@@ -714,10 +738,21 @@ pub fn plan<R: Read + Seek + 'static>(reader: R, existing: &HashSet<String>) -> 
         }
     }
 
+    // Fichiers des lignes d'une base déjà importée : la base reste telle qu'elle est, ses lignes
+    // avec elle, et leur corps n'en sort pas en page à part (lot R1.5 : un second import du même
+    // export ne duplique rien). Le document qu'un import d'avant en avait fait reste, lui, où il
+    // est.
+    for index in 0..tree.nodes.len() {
+        let node = &tree.nodes[index];
+        if node.row && !node.existing && node.parent.is_some_and(|p| tree.nodes[p].existing) {
+            tree.nodes[index].keep = false;
+        }
+    }
+
     // 2. Documents (et pages des lignes).
     for index in 0..tree.nodes.len() {
         let node = &tree.nodes[index];
-        if node.kind != NodeKind::Document || node.existing || !node.content.is_null() {
+        if node.kind != NodeKind::Document || node.existing || !node.keep || !node.content.is_null() {
             continue;
         }
         let (path, title, row, parent) = (node.path.clone(), node.title.clone(), node.row, node.parent);
@@ -759,6 +794,14 @@ pub fn plan<R: Read + Seek + 'static>(reader: R, existing: &HashSet<String>) -> 
         node.content = b::doc(blocks);
     }
 
+    // 2 bis. Lignes des bases (lot R1.5, ADR 0021 §6) : le fichier d'une ligne lui donne son
+    // identifiant Notion, son icône et son corps, comme l'import par l'API, et n'est plus une page
+    // à part. Le CSV ne porte pas l'identifiant : ligne et fichier se retrouvent par le titre,
+    // dans l'ordre pour deux lignes de même titre. Un fichier qu'aucune ligne ne nomme reste une
+    // page, comme avant ; le document d'un import précédent reste où il est (ni déplacé, ni
+    // supprimé), et ses liens y mènent toujours.
+    let bodies = attach_rows(&mut tree);
+
     // 3. Fichiers cités par aucune page : joints à la page qui porte leur dossier.
     let orphans: Vec<String> = source
         .files
@@ -776,7 +819,7 @@ pub fn plan<R: Read + Seek + 'static>(reader: R, existing: &HashSet<String>) -> 
             if node.existing {
                 continue 'files;
             }
-            if node.kind == NodeKind::Document && node.keep {
+            if node.kind == NodeKind::Document && (node.keep || node.in_row) {
                 break;
             }
             owner = node.parent;
@@ -815,14 +858,28 @@ pub fn plan<R: Read + Seek + 'static>(reader: R, existing: &HashSet<String>) -> 
             }
         }
     }
-    // Liens vers une ligne restée sans page : vers sa base.
+    // Liens vers le fichier d'une ligne qui n'est pas une page : vers la ligne, ou sa base.
     let dropped: HashMap<String, PageRef> = (0..tree.nodes.len())
         .filter(|i| tree.nodes[*i].row && !tree.nodes[*i].keep)
-        .map(|i| (tree.nodes[i].id.clone(), tree.reference(i)))
+        .map(|i| (tree.nodes[i].id.clone(), tree.row_target(i)))
         .collect();
     if !dropped.is_empty() {
         for node in &mut tree.nodes {
             retarget(&mut node.content, &dropped);
+        }
+    }
+    // Corps des lignes, liens reciblés et fichiers joints compris : dans leur ligne.
+    for (index, base, position) in bodies {
+        let body = std::mem::take(&mut tree.nodes[index].content);
+        // Un document vide (`b::doc` d'aucun bloc rend un paragraphe vide) : la ligne n'a pas de
+        // contenu, comme dans Notion.
+        let empty = body["content"].as_array().is_none_or(|blocks| {
+            blocks
+                .iter()
+                .all(|block| block["type"] == "paragraph" && block.get("content").is_none())
+        });
+        if !empty {
+            tree.nodes[base].content["rows"][position]["content"] = body;
         }
     }
     let mut has_new_child = vec![false; tree.nodes.len()];
@@ -917,6 +974,72 @@ pub fn plan<R: Read + Seek + 'static>(reader: R, existing: &HashSet<String>) -> 
     Ok(Plan::new(source, pages, attachments, report, "📥").with_images(images))
 }
 
+/// Relie chaque fichier de ligne lu (étape 2) à la ligne de même titre du CSV de sa base, si
+/// celle-ci est importée : la ligne prend l'identifiant Notion du fichier et son icône. Rend, pour
+/// chaque fichier relié lu à cet import, sa ligne (nœud, base, rang) : son corps y passera une
+/// fois ses liens reciblés.
+fn attach_rows(tree: &mut Tree) -> Vec<(usize, usize, usize)> {
+    let mut bodies = Vec::new();
+    for base in 0..tree.nodes.len() {
+        let node = &tree.nodes[base];
+        if node.kind != NodeKind::Database || node.existing || !node.content["rows"].is_array() {
+            continue;
+        }
+        let title_id = node.content["properties"]
+            .as_array()
+            .and_then(|p| p.iter().find(|p| p["type"] == "title"))
+            .and_then(|p| p["id"].as_str())
+            .map(str::to_owned);
+        let Some(title_id) = title_id else { continue };
+        let files: Vec<usize> = (0..tree.nodes.len())
+            .filter(|i| tree.nodes[*i].row && tree.nodes[*i].parent == Some(base))
+            .collect();
+        let mut taken = vec![false; tree.nodes[base].content["rows"].as_array().map_or(0, Vec::len)];
+        for index in files {
+            let (id, title, icon) = {
+                let file = &tree.nodes[index];
+                (file.id.clone(), file.title.clone(), file.icon.clone())
+            };
+            let rows = tree.nodes[base].content["rows"].as_array_mut().expect("lignes");
+            // Titre de la cellule, sans l'emoji qu'il porterait en tête (l'icône de la ligne).
+            let cell_title = |row: &Value| -> String {
+                let cell = row["cells"][title_id.as_str()].as_str().unwrap_or_default().trim();
+                b::leading_emoji(cell)
+                    .map(|(_, rest)| rest.trim().to_owned())
+                    .filter(|rest| !rest.is_empty())
+                    .unwrap_or_else(|| cell.to_owned())
+            };
+            let Some(position) = (0..rows.len()).find(|i| !taken[*i] && cell_title(&rows[*i]) == title.trim()) else {
+                continue;
+            };
+            taken[position] = true;
+            let row = &mut rows[position];
+            row["id"] = id.into();
+            if let Some(icon) = icon {
+                // L'emoji du titre devient l'icône de la ligne, comme pour une page.
+                let cell = row["cells"][title_id.as_str()]
+                    .as_str()
+                    .unwrap_or_default()
+                    .trim()
+                    .to_owned();
+                if let Some((emoji, rest)) = b::leading_emoji(&cell) {
+                    if emoji == icon && !rest.trim().is_empty() {
+                        row["cells"][title_id.as_str()] = rest.trim().into();
+                    }
+                }
+                row["icon"] = icon.into();
+            }
+            let file = &mut tree.nodes[index];
+            file.in_row = true;
+            if !file.existing {
+                file.keep = false;
+                bodies.push((index, base, position));
+            }
+        }
+    }
+    bodies
+}
+
 /// Remplace les liens vers des pages qui ne seront pas écrites.
 fn retarget(node: &mut Value, dropped: &HashMap<String, PageRef>) {
     let target = node["attrs"]["pageId"].as_str().and_then(|id| dropped.get(id)).cloned();
@@ -950,6 +1073,7 @@ pub(crate) fn attachment_ids(content: &Value) -> Vec<String> {
         if let Some(children) = node["content"].as_array() {
             stack.extend(children);
         }
+        stack.extend(node["rows"].as_array().into_iter().flatten().map(|row| &row["content"]));
     }
     ids
 }

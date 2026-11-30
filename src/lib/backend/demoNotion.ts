@@ -131,6 +131,11 @@ export function demoNotionPages(rootId: string): DemoNotionPage[] {
               type: 'pageMention',
               attrs: { pageId: NOTION_IDS.roadmap, title: 'Feuille de route' },
             }),
+            // Un lien vers une ligne de base mène à la ligne (lot R1.5), comme par l'API.
+            p(text('Anomalie à suivre : '), {
+              type: 'pageMention',
+              attrs: { pageId: NOTION_IDS.bugs, rowId: 'r0', title: 'Export PDF tronqué' },
+            }),
             {
               type: 'bulletList',
               content: [{ type: 'listItem', content: [p(text('Démo vendredi'))] }],
@@ -171,6 +176,14 @@ export function demoNotionPages(rootId: string): DemoNotionPage[] {
               cells: { [title]: name, [status]: option, [done]: checked },
               createdAt: '2026-10-20T08:00:00.000Z',
               updatedAt: '2026-10-29T08:00:00.000Z',
+              // Icône et corps de la ligne gardés à l'import (lot R1.5), comme par l'API.
+              ...(index === 0 && {
+                icon: '📄',
+                content: {
+                  type: 'doc',
+                  content: [p(text('Les tableaux larges sont coupés à droite de la page.'))],
+                },
+              }),
             })),
             views: [
               { id: 'v1', name: 'Tableau', type: 'table' },

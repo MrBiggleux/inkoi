@@ -472,7 +472,8 @@ pub struct RemoteImages {
     pub unclean: std::collections::HashSet<String>,
 }
 
-/// Pièces jointes citées par les nœuds `image` d'un contenu (ADR 0020), dans l'ordre du document.
+/// Pièces jointes citées par les nœuds `image` d'un contenu (ADR 0020), dans l'ordre du document ;
+/// dans une base, celles du contenu de chaque ligne (ADR 0021), ligne après ligne.
 pub fn cited_images(content: &serde_json::Value) -> Vec<String> {
     let mut ids = Vec::new();
     let mut stack = vec![content];
@@ -482,6 +483,14 @@ pub fn cited_images(content: &serde_json::Value) -> Vec<String> {
                 ids.push(id.to_owned());
             }
         }
+        stack.extend(
+            node["rows"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .rev()
+                .map(|row| &row["content"]),
+        );
         stack.extend(node["content"].as_array().into_iter().flatten().rev());
     }
     ids

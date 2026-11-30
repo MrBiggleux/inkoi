@@ -1161,8 +1161,15 @@ recopiées) : pièce jointe d'abord, `src` en secours, identifiant invalide jama
     - Hors du contenu, donc hors de l'ADR : la couverture et l'icône d'une page importée de Notion restent
       incorporées (`hosted_cover`, `hosted_icon`).
   - `database.rs` déduit le type des colonnes au plus prudent (case, nombre, date, adresse, courriel, sélection,
-    multi-sélection, sinon texte : une plage de dates ou une relation restent en texte, intactes). Une ligne dont la
-    page a du contenu garde cette page, sous la base ; sans contenu, les liens vers elle mènent à la base.
+    multi-sélection, sinon texte : une plage de dates ou une relation restent en texte, intactes).
+  - **Lignes** (lot R1.5, ADR 0021 §6, `attach_rows`) : le fichier d'une ligne (`Base <id>/Ligne <id>.md`) est relié à
+    la ligne du CSV de même titre (le CSV ne porte pas l'identifiant ; deux lignes de même titre, dans l'ordre). La
+    ligne prend l'identifiant Notion du fichier, l'emoji en tête du titre pour icône, et le corps du fichier pour
+    contenu (propriétés retirées, liens reciblés, pièces jointes comprises) : plus de document à part. Un lien vers
+    elle mène à la ligne (`pageMention` ou `pageLink` avec `rowId`). Un fichier qu'aucune ligne ne nomme reste une
+    page, comme avant. Réimport : le document qu'un import d'avant avait fait d'une ligne n'est ni déplacé ni
+    supprimé, et ses liens y mènent toujours ; les fichiers des lignes d'une base déjà importée restent avec elle
+    (rien n'est dupliqué). Le moteur de démonstration suit la même règle (`lib/notionImport.ts`).
   - Ce qui ne se convertit pas reste dans la page, en texte ou en pièce jointe, et figure au rapport
     (`IssueCode`, libellés dans `lib/notionImport.ts`) ; un fichier cité par aucune page est joint à la page de son
     dossier.
@@ -1815,6 +1822,11 @@ réglages) va au trousseau ; l'interface ne voit que `hasToken`.
   suivent. Les fichiers hébergés par Notion (adresse signée valable une heure, hôtes `*.amazonaws.com`,
   `file.notion.so`…) sont téléchargés dès la page lue ; un fichier externe garde son adresse. La conversion
   (`inkoi_core::notion::api`, mêmes blocs et même rapport que le ZIP) se fait une fois tout lu.
+- Lignes d'une base (ADR 0021, lot R1.5) : leur corps devient leur contenu, leur couverture et leur icône une pièce
+  jointe s'il s'agit d'une image hébergée par Notion (préparée comme une image de bloc ; un emoji ou une image
+  externe restent tels quels, jamais une image `data:`), même pour une ligne cochée seule et lue d'abord comme une
+  page. Un lien vers une ligne (mention, lien dans le texte, bloc « lien vers une page ») mène à la ligne :
+  `PageRef.row`, `pageMention` ou `pageLink` avec `rowId`, jamais une vue de toute la base.
 - Écriture en une transaction (`import::write_pages`, puis `import::update_pages` pour les pages déjà importées dont
   l'utilisateur a confirmé la mise à jour, `askConfirm`). Interrompu ou en échec : rien n'est écrit, les fichiers
   téléchargés sont effacés. Avancement : événement `inkoi://notion-progress`.

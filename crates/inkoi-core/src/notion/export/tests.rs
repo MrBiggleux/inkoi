@@ -14,6 +14,8 @@ const REUNION: &str = "22222222-2222-2222-2222-222222222222";
 const TACHES: &str = "33333333-3333-3333-3333-333333333333";
 const DEMO: &str = "44444444-4444-4444-4444-444444444444";
 const NOTES: &str = "66666666-6666-6666-6666-666666666666";
+/// Ligne « Relire le plan », sans corps.
+const RELIRE: &str = "55555555-5555-5555-5555-555555555555";
 const ANCIEN: &str = "77777777-7777-7777-7777-777777777777";
 
 fn fixture() -> PathBuf {
@@ -66,14 +68,19 @@ fn temp_dir() -> PathBuf {
     dir
 }
 
+/// Texte de toutes les pages, et du contenu des lignes de chaque base (lot R1.5 : le corps d'une
+/// ligne y est).
 fn texts(store: &SqliteStore) -> String {
-    store
-        .all_pages()
-        .unwrap()
-        .iter()
-        .map(|p| format!("{}\n{}", p.title, b::plain_text(&p.content)))
-        .collect::<Vec<_>>()
-        .join("\n")
+    let mut texts = Vec::new();
+    for page in store.all_pages().unwrap() {
+        texts.push(format!("{}\n{}", page.title, b::plain_text(&page.content)));
+        if page.kind == PageKind::Database {
+            let mut rows: Vec<_> = store.row_contents(&page.id).unwrap().into_iter().collect();
+            rows.sort_by(|a, b| a.0.cmp(&b.0));
+            texts.extend(rows.into_iter().map(|(_, content)| b::plain_text(&content)));
+        }
+    }
+    texts.join("\n")
 }
 
 fn find<'a>(node: &'a Value, kind: &str) -> Vec<&'a Value> {
@@ -99,8 +106,9 @@ fn check_fixture(store: &SqliteStore, files: &Path, report: &NotionReport) {
             report.attachments,
             report.skipped
         ),
-        // Trois pièces jointes : deux fichiers, et l'image de la réunion (ADR 0020).
-        (7, 1, 4, 3, 0),
+        // Trois pièces jointes : deux fichiers, et l'image de la réunion (ADR 0020). Six pages : le
+        // corps d'une ligne va dans sa ligne (lot R1.5), plus dans un document à part.
+        (6, 1, 4, 3, 0),
         "{report:#?}"
     );
     let folder = report.folder_id.clone().unwrap();
@@ -169,14 +177,22 @@ fn check_fixture(store: &SqliteStore, files: &Path, report: &NotionReport) {
     }
     assert_eq!(attachments[0]["attrs"]["name"], "compte-rendu.pdf");
     assert_eq!(attachments[1]["attrs"]["name"], "annexe.txt");
+    // Les deux lignes citées : chaque mention mène à la ligne, dans sa base (lot R1.5).
     let mentions: Vec<&Value> = find(&reunion.content, "pageMention");
-    assert_eq!(mentions[0]["attrs"]["pageId"], DEMO);
-    assert_eq!(mentions[1]["attrs"]["pageId"], TACHES);
+    assert_eq!(
+        (&mentions[0]["attrs"]["pageId"], &mentions[0]["attrs"]["rowId"]),
+        (&Value::from(TACHES), &Value::from(DEMO))
+    );
+    assert_eq!(
+        (&mentions[1]["attrs"]["pageId"], &mentions[1]["attrs"]["rowId"]),
+        (&Value::from(TACHES), &Value::from(RELIRE))
+    );
     let tasks = find(&reunion.content, "taskItem");
     assert_eq!(tasks.len(), 2);
     assert_eq!(tasks[0]["attrs"]["checked"], true);
 
-    // Base : lignes de `_all.csv`, colonnes typées ; la ligne avec du contenu a sa page.
+    // Base : lignes de `_all.csv`, colonnes typées ; le corps d'une ligne est son contenu, et elle
+    // prend l'identifiant Notion de son fichier (lot R1.5, ADR 0021 §6).
     let base = store.get_page(TACHES).unwrap();
     assert_eq!(base.kind, PageKind::Database);
     let types: Vec<&str> = base.content["properties"]
@@ -187,12 +203,14 @@ fn check_fixture(store: &SqliteStore, files: &Path, report: &NotionReport) {
         .collect();
     assert_eq!(types, ["title", "select", "multiSelect", "date", "checkbox", "number"]);
     assert_eq!(base.content["rows"].as_array().unwrap().len(), 4);
-    let demo = store.get_page(DEMO).unwrap();
-    assert_eq!(demo.parent_id.as_deref(), Some(TACHES));
-    let demo_text = b::plain_text(&demo.content);
+    assert!(store.get_page(DEMO).is_err(), "plus de document à part pour la ligne");
+    let demo = store.row_content(TACHES, DEMO).unwrap().expect("corps de la ligne");
+    let demo_text = b::plain_text(&demo);
     assert!(demo_text.starts_with("Penser à répéter"), "{demo_text}");
     assert!(!demo_text.contains("Statut"));
-    assert!(store.get_page("55555555-5555-5555-5555-555555555555").is_err());
+    // Ligne sans corps : retrouvée elle aussi, sans contenu ni page.
+    assert_eq!(store.row_content(TACHES, RELIRE).unwrap(), None);
+    assert!(store.get_page(RELIRE).is_err());
 
     // Notes : encadré, dépliant, code, équation, tableau.
     let notes = store.get_page(NOTES).unwrap();
@@ -240,9 +258,134 @@ fn export_fictif_importe_sans_perte() {
     // Second import : rien n'est dupliqué ni écrasé, aucun dossier vide.
     let count = store.list_pages().unwrap().len();
     let again = import_export(&store, &files, "Importé de Notion", Cursor::new(export_zip())).unwrap();
-    assert_eq!((again.pages, again.skipped, again.attachments), (0, 6, 0), "{again:#?}");
+    // Cinq pages gardées (le dossier n'en est pas une) ; la ligne et son corps restent dans la base.
+    assert_eq!((again.pages, again.skipped, again.attachments), (0, 5, 0), "{again:#?}");
+    assert!(store.get_page(DEMO).is_err());
     assert_eq!(again.folder_id, None);
     assert_eq!(store.list_pages().unwrap().len(), count);
+    std::fs::remove_dir_all(files).unwrap();
+}
+
+/// Lot R1.5 (ADR 0021 §6), réimport (C10.3) : le document qu'un import d'avant avait fait du corps
+/// d'une ligne n'est ni déplacé ni supprimé, et les liens vers la ligne y mènent toujours. La
+/// base, nouvelle, a ses lignes ; celle-ci prend l'identifiant du document, sans son corps.
+#[test]
+fn un_document_de_ligne_d_un_import_d_avant_reste_ou_il_est() {
+    let store = SqliteStore::open_in_memory().unwrap();
+    let files = temp_dir();
+    let old = ImportedPage {
+        id: DEMO.into(),
+        parent_id: None,
+        title: "Préparer la démo".into(),
+        icon: None,
+        cover: None,
+        kind: PageKind::Document,
+        content: b::doc(vec![b::paragraph(vec![b::text("Corps d'avant", &[])])]),
+        schema: crate::content::FIRST_SCHEMA,
+        position: 1.0,
+        created_at: None,
+        updated_at: None,
+    };
+    let folder = import::ImportFolder {
+        title: "Import d'avant",
+        icon: "📥",
+        space: None,
+    };
+    import::write_pages(&store, vec![old], folder).unwrap();
+    let before = store.get_page(DEMO).unwrap();
+
+    let report = import_export(&store, &files, "Importé de Notion", Cursor::new(export_zip())).unwrap();
+    // Le document est gardé tel quel, à sa place ; il compte parmi les pages déjà là.
+    let after = store.get_page(DEMO).unwrap();
+    assert_eq!(
+        (after.parent_id, after.content, after.title),
+        (before.parent_id, before.content, before.title)
+    );
+    assert_eq!(report.skipped, 1);
+    // La ligne a l'identifiant Notion, sans le corps resté dans le document.
+    let rows = store.get_page(TACHES).unwrap().content["rows"].clone();
+    assert!(rows.as_array().unwrap().iter().any(|r| r["id"] == DEMO));
+    assert_eq!(store.row_content(TACHES, DEMO).unwrap(), None);
+    // La réunion cite toujours le document.
+    let reunion = store.get_page(REUNION).unwrap();
+    assert_eq!(find(&reunion.content, "pageMention")[0]["attrs"]["pageId"], DEMO);
+    assert!(find(&reunion.content, "pageMention")[0]["attrs"].get("rowId").is_none());
+    std::fs::remove_dir_all(files).unwrap();
+}
+
+/// Lot R1.5 : l'emoji en tête du titre d'une ligne devient son icône (fichier ou cellule) ; deux
+/// lignes de même titre prennent chacune le corps de son fichier, dans l'ordre.
+#[test]
+fn icone_et_corps_des_lignes_par_leur_titre() {
+    let base = "Lectures aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    let file = |name: &str, text: &str| (format!("{base}/{name}.md"), text.as_bytes().to_vec());
+    let zip = zip_of(&[
+        (
+            format!("{base}.csv"),
+            "Nom,Lu\n🎤 Répétition,Yes\nPlan,No\nPlan,Yes\n".as_bytes().to_vec(),
+        ),
+        file(
+            "Répétition bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "# 🎤 Répétition\n\nLu: Yes\n\nScène deux.\n\n![Décor](R%C3%A9p%C3%A9tition%20bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/decor.png)\n",
+        ),
+        (
+            format!("{base}/Répétition bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/decor.png"),
+            check::GPS_PNG.to_vec(),
+        ),
+        file("Plan cccccccccccccccccccccccccccccccc", "# Plan\n\nLu: No\n\nPremier plan.\n"),
+        file("Plan dddddddddddddddddddddddddddddddd", "# Plan\n\nLu: Yes\n\nSecond plan.\n"),
+    ]);
+    let store = SqliteStore::open_in_memory().unwrap();
+    let files = temp_dir();
+    let report = import_export(&store, &files, "Importé de Notion", Cursor::new(zip)).unwrap();
+    // Une page (la base) ; l'image du corps d'une ligne est gardée en pièce jointe.
+    assert_eq!(
+        (report.pages, report.rows, report.attachments),
+        (1, 3, 1),
+        "{report:#?}"
+    );
+    let id = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+    let content = store.get_page(id).unwrap().content;
+    let title = content["properties"][0]["id"].as_str().unwrap().to_owned();
+    let rows: Vec<(String, String, Value)> = content["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| {
+            let id = r["id"].as_str().unwrap().to_owned();
+            (r["cells"][&title].as_str().unwrap().to_owned(), id, r["icon"].clone())
+        })
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            (
+                "Répétition".into(),
+                "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb".into(),
+                Value::from("🎤")
+            ),
+            (
+                "Plan".into(),
+                "cccccccc-cccc-cccc-cccc-cccccccccccc".into(),
+                Value::Null
+            ),
+            (
+                "Plan".into(),
+                "dddddddd-dddd-dddd-dddd-dddddddddddd".into(),
+                Value::Null
+            ),
+        ]
+    );
+    let body = |row: &str| b::plain_text(&store.row_content(id, row).unwrap().unwrap());
+    assert!(body("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb").starts_with("Scène deux."));
+    let scene = store
+        .row_content(id, "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")
+        .unwrap()
+        .unwrap();
+    let image = check::attached(find(&scene, "image")[0]);
+    assert!(files.join(image).exists(), "{image}");
+    assert_eq!(body("cccccccc-cccc-cccc-cccc-cccccccccccc"), "Premier plan.");
+    assert_eq!(body("dddddddd-dddd-dddd-dddd-dddddddddddd"), "Second plan.");
     std::fs::remove_dir_all(files).unwrap();
 }
 
