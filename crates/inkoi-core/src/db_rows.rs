@@ -1391,6 +1391,58 @@ mod tests {
         assert_eq!(store.row_content(&id, "r1").unwrap(), Some(with_image));
     }
 
+    /// Une base écrite par l'interface avec le contenu d'une ligne (copie d'une ligne, #163) : ce
+    /// contenu est vérifié comme celui qu'écrit la fiche (`set_row_content`), avant d'écrire quoi
+    /// que ce soit. Reçue d'ailleurs (synchronisation, archive), la même base n'est pas refusée.
+    #[test]
+    fn a_row_content_written_with_its_base_is_validated() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let id = base(&store);
+        let mut first = row("r1", "Un");
+        first["content"] = doc("Gardé");
+        write(&store, &id, content(vec![first]));
+        let before = store.get_page(&id).unwrap();
+
+        let mut copy = row("r2", "Copie");
+        copy["content"] = json!({ "type": "paragraph" });
+        let refused = store.update_page(
+            &id,
+            PagePatch {
+                content: Some(content(vec![row("r1", "Un renommé"), copy.clone()])),
+                ..Default::default()
+            },
+        );
+        match refused {
+            Err(CoreError::InvalidContent { page, reason }) => {
+                assert_eq!(page, id);
+                assert!(reason.contains("ligne « r2 »"), "{reason}");
+            }
+            other => panic!("attendu InvalidContent, obtenu {other:?}"),
+        }
+        // Rien d'écrit : ni le titre changé, ni la ligne ajoutée.
+        assert_eq!(store.get_page(&id).unwrap().content, before.content);
+        assert_eq!(store.row_content(&id, "r1").unwrap(), Some(doc("Gardé")));
+
+        // Un contenu effacé (`null`) ou un document passent.
+        let mut cleared = row("r1", "Un");
+        cleared["content"] = Value::Null;
+        let mut copied = row("r2", "Copie");
+        copied["content"] = doc("Copié");
+        write(&store, &id, content(vec![cleared, copied]));
+        assert_eq!(store.row_content(&id, "r1").unwrap(), None);
+        assert_eq!(store.row_content(&id, "r2").unwrap(), Some(doc("Copié")));
+
+        // Reçue d'un autre appareil : gardée telle quelle.
+        let mut received = store.get_page(&id).unwrap();
+        received.content["rows"][1]["content"] = json!({ "type": "paragraph" });
+        let other = SqliteStore::open_in_memory().unwrap();
+        other.import_page(&received).unwrap();
+        assert_eq!(
+            other.row_content(&id, "r2").unwrap(),
+            Some(json!({ "type": "paragraph" }))
+        );
+    }
+
     #[test]
     fn unusual_rows_stay_in_the_content() {
         let store = SqliteStore::open_in_memory().unwrap();

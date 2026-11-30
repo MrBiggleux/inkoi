@@ -1291,6 +1291,30 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
   // l'interface n'en reçoit qu'un aperçu et le lit à l'ouverture de la fiche.
   const isRecord = (v: unknown): v is Record<string, unknown> =>
     !!v && typeof v === 'object' && !Array.isArray(v);
+  /**
+   * Contenu riche d'une ligne envoyé avec sa base, vérifié comme le fait le cœur
+   * (`content::validate`) : un document (`doc`, `content` en liste). `null` l'efface ; une ligne
+   * sans `content` garde le sien. Rend la raison d'un refus, `null` sinon.
+   */
+  const rowContentError = (base: unknown): string | null => {
+    if (!isRecord(base) || !Array.isArray(base.rows)) return null;
+    for (const row of base.rows as unknown[]) {
+      if (!isRecord(row) || row.content === undefined || row.content === null) continue;
+      const doc = row.content;
+      const id = typeof row.id === 'string' ? row.id : '?';
+      const reason = !isRecord(doc)
+        ? 'objet attendu'
+        : doc.type !== 'doc'
+          ? typeof doc.type === 'string'
+            ? `nœud racine « ${doc.type} » au lieu de « doc »`
+            : 'nœud racine « doc » attendu'
+          : doc.content !== undefined && !Array.isArray(doc.content)
+            ? '« content » doit être une liste'
+            : null;
+      if (reason) return `ligne « ${id} » : ${reason}`;
+    }
+    return null;
+  };
   const mergeRowContents = (previous: unknown, next: unknown): unknown => {
     if (!isRecord(next) || !Array.isArray(next.rows)) return next;
     const kept = new Map<unknown, unknown>(
@@ -1661,6 +1685,12 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       // Contenu d'une version plus récente : jamais réécrit (#94), comme dans le cœur.
       if (patch.content !== undefined && isReadOnlyPage(current))
         throw new BackendError('readOnlyContent', id);
+      // Contenu d'une ligne envoyé avec la base (copie d'une ligne) : un document, comme le cœur
+      // le vérifie (`content::validate`).
+      if (patch.content !== undefined && current.kind === 'database') {
+        const reason = rowContentError(patch.content);
+        if (reason) throw new BackendError('invalidContent', id, reason);
+      }
       // Mise en page d'un livre : mêmes bornes que le cœur (L1.2).
       if (patch.content !== undefined && current.kind === 'book') {
         const reason = bookContentError(patch.content);

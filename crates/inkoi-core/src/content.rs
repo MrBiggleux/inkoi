@@ -235,7 +235,9 @@ pub enum PageContent {
 pub struct ContentShapeError(pub String);
 
 /// Vérifie la forme d'un contenu sans le copier (enregistrement : chemin chaud, ADR 0007). Mêmes
-/// règles que [`PageContent::read`] pour un type et un schéma que cette version sait écrire.
+/// règles que [`PageContent::read`] pour un type et un schéma que cette version sait écrire, plus,
+/// pour une base, la forme du contenu riche de chaque ligne envoyé avec elle : la lecture ne le
+/// vérifie pas (une ligne abîmée ne doit pas rendre toute la base illisible), l'écriture si.
 pub fn validate(kind: &PageKind, value: &Value) -> Result<(), ContentShapeError> {
     if value.is_null() {
         return Ok(());
@@ -271,7 +273,21 @@ pub fn validate(kind: &PageKind, value: &Value) -> Result<(), ContentShapeError>
         PageKind::Database => {
             array("properties")?;
             array("rows")?;
-            array("views")
+            array("views")?;
+            // Contenu riche d'une ligne envoyé avec la base (copie d'une ligne, #163) : un document,
+            // comme celui qu'écrit sa fiche (`set_row_content`). `null` l'efface ; une ligne sans
+            // `content` garde le sien. Seule l'écriture le vérifie : une base reçue (import,
+            // synchronisation, archive, corbeille) n'est jamais refusée pour une ligne.
+            for row in object.get("rows").and_then(Value::as_array).into_iter().flatten() {
+                let Some(content) = row.get("content").filter(|c| !c.is_null()) else {
+                    continue;
+                };
+                validate(&PageKind::Document, content).map_err(|e| {
+                    let id = row.get("id").and_then(Value::as_str).unwrap_or("?");
+                    ContentShapeError(format!("ligne « {id} » : {}", e.0))
+                })?;
+            }
+            Ok(())
         }
         PageKind::Book => crate::book::BookContent::from_value(value).map(|_| ()),
         PageKind::Project => {
@@ -453,6 +469,34 @@ mod tests {
             PageContent::read(&PageKind::Diagram, 1, &Value::Null).unwrap(),
             PageContent::Empty
         );
+    }
+
+    /// Contenu riche d'une ligne envoyé avec sa base : vérifié à l'écriture comme celui qu'écrit sa
+    /// fiche, jamais à la lecture (une ligne abîmée ne rend pas la base illisible).
+    #[test]
+    fn a_row_content_written_with_its_base_is_a_document() {
+        let base = |row: Value| json!({ "properties": [], "rows": [{ "id": "a" }, row], "views": [] });
+        for good in [
+            json!({ "id": "r" }),
+            json!({ "id": "r", "content": null }),
+            json!({ "id": "r", "content": { "type": "doc", "content": [] } }),
+        ] {
+            assert!(validate(&PageKind::Database, &base(good.clone())).is_ok(), "{good}");
+        }
+        for bad in [
+            json!({ "id": "r", "content": "texte" }),
+            json!({ "id": "r", "content": {} }),
+            json!({ "id": "r", "content": { "type": "paragraph" } }),
+            json!({ "id": "r", "content": { "type": "doc", "content": "x" } }),
+        ] {
+            let error = validate(&PageKind::Database, &base(bad.clone())).unwrap_err();
+            assert!(error.0.starts_with("ligne « r » : "), "{bad} : {}", error.0);
+            // La lecture, elle, l'accepte : rien n'est mis en quarantaine pour une ligne.
+            assert!(
+                PageContent::read(&PageKind::Database, 1, &base(bad.clone())).is_ok(),
+                "{bad}"
+            );
+        }
     }
 
     #[test]
