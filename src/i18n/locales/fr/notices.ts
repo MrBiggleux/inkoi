@@ -61,6 +61,7 @@ export const notices = {
     message:
       '« {title} » a changé sur un autre appareil pendant votre saisie : vos dernières modifications sont dans une copie.',
     openCopy: 'Ouvrir la copie',
+    notWritten: 'La page a changé ailleurs entre-temps : rien n’y a été écrit.',
   },
   syncFailed: 'Synchronisation impossible : {error}.',
   /** Dossier qui reçoit les pages d'une archive importée. */

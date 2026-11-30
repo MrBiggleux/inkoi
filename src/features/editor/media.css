@@ -125,6 +125,50 @@
   font-family: var(--font-ui);
   font-size: 0.75rem;
 }
+/* Actions de l'image (« Mettre en couverture ») : le modèle de celles d'une couverture
+   (`.cover-actions`, cover.css), en haut à droite de l'image. */
+.image-actions {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--media-scrim);
+  box-shadow: var(--shadow-md);
+  backdrop-filter: blur(10px);
+  opacity: 0;
+  transform: translateY(-4px);
+  transition:
+    opacity var(--motion-duration),
+    transform var(--motion-duration) var(--ease);
+}
+.image-block:hover .image-actions,
+.image-block.selected .image-actions,
+.image-actions:focus-within {
+  opacity: 1;
+  transform: none;
+}
+.image-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border: none;
+  background: transparent;
+  color: var(--on-media);
+  font: inherit;
+  font-family: var(--font-ui);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+.image-actions button:hover {
+  background: var(--media-hover);
+}
+.image-actions button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
 .image-caption {
   display: block;
   width: 100%;
@@ -150,8 +194,16 @@
   .image-resizer {
     display: none;
   }
-  .image-caption {
+  .image-caption,
+  .image-actions {
     opacity: 1;
+    transform: none;
+  }
+}
+/* Au doigt : 44 px de haut, comme toute commande (docs/UI.md §2). */
+@media (pointer: coarse) {
+  .image-actions button {
+    min-height: 44px;
   }
 }
 

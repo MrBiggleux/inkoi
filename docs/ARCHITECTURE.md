@@ -504,6 +504,16 @@ data)`, une ligne JSON par ligne de la base. `pages.content` garde propriétés 
     - **Images** (`rowImages.ts`) : une image choisie pour la couverture ou l'icône est enregistrée en pièce jointe
       (ADR 0020), jamais en `data:` dans la ligne, relue en entier à chaque ouverture de la base. Une `data:` déjà
       là (recettes d'exemple, anciens imports) reste lue.
+    - **Image du contenu ↔ couverture** (`rowImageMove.ts`, `useRowImageMove.ts`, demande du 30 novembre 2026) :
+      « Mettre en couverture » sur une image du contenu d'une fiche (bouton de l'image, présent seulement quand
+      l'éditeur a l'extension `ImageCover`, que lui donne la fiche), « Déplacer dans le contenu » sur la couverture.
+      Seule la référence bouge (pièce jointe ou `https:` ; jamais une `data:`), aucun fichier n'est créé ni retiré.
+      La ligne et son contenu partent dans **une seule écriture** de la base (`commit` du contexte de la vue,
+      `pages_update`) : le cœur range la ligne et son contenu dans la même transaction (`store_rows`, test
+      `moving_an_image_between_content_and_cover_is_one_transaction`), l'image est donc toujours à un endroit au
+      moins. L'éditeur ne suit qu'après l'écriture ; le geste n'entre pas dans son historique, et le message du geste
+      porte « Annuler ». Une couverture image déjà en place prend la place de l'image dans le contenu ; légende,
+      texte de remplacement, largeur et proportions suivent la couverture dans `coverLook.image`.
     - **Fiche** (`RowHead.tsx`) : de haut en bas, couverture, icône, titre, propriétés, contenu, avec les composants
       de l'en-tête d'une page : `PageCover` (qui reçoit l'adresse résolue de la pièce jointe et le rangement de
       l'image ; pas d'option « titre sur la couverture »), `IconTile` et `PageTitleField`

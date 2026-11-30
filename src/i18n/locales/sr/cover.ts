@@ -3,12 +3,14 @@ import type { Messages } from '../../index';
 export const cover: Messages['cover'] = {
   add: 'Dodaj naslovnu sliku',
   change: 'Promeni naslovnu sliku',
+  changeShort: 'Promeni',
   reposition: 'Promeni položaj',
   repositionHint: 'Prevucite sliku da biste joj promenili položaj',
   save: 'Sačuvaj',
   cancel: 'Otkaži',
   remove: 'Ukloni naslovnu sliku',
   removeShort: 'Ukloni',
+  toContent: 'Premesti u sadržaj',
   tabs: { gallery: 'Galerija', upload: 'Uvezi', link: 'Veza' },
   gradients: 'Prelivi',
   gradientNames: {

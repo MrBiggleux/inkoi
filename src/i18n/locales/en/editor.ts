@@ -421,6 +421,7 @@ export const editor: Messages['editor'] = {
     resize: 'Resize · double-click: full width',
     widthPercent: '{value}%',
     caption: 'Add a caption…',
+    toCover: 'Make cover',
     saving: 'Saving the file…',
     saveFailed: 'Unable to save the file: {error}',
     fileMissing: 'File not found on this device.',

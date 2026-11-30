@@ -14,7 +14,9 @@ import type { Row } from './model';
 import { setCell, setRowCover, setRowIcon } from './ops';
 import { RowIconImage } from './RowIcon';
 import { saveRowCoverImage, storedRowIcon } from './rowImages';
+import { imageOfCover } from './rowImageMove';
 import { rowCover, rowIcon, rowIconImage } from './rowLook';
+import { useRowEditor, useRowImageMove } from './useRowImageMove';
 import { titleProperty } from './values';
 
 /**
@@ -39,10 +41,16 @@ function useRowCoverChange(rowId: string) {
  * surface quand l'en-tête reste dans la colonne du texte, comme pour une page.
  */
 export function RowCover({ row }: { row: Row }) {
+  const { pageId } = useDatabase();
   const cover = rowCover(row);
   // Image de la couverture : une pièce jointe est résolue par le moteur, une adresse reste telle quelle.
   const coverUrl = useImageUrl(cover?.type === 'image' ? cover.value : null);
   const changeCover = useRowCoverChange(row.id);
+  // « Déplacer dans le contenu » : une image (pièce jointe ou `https:`), une fois le contenu de la
+  // fiche chargé et modifiable. Pas pour un dégradé ou une couleur, ni pour une image `data:`.
+  const { toContent } = useRowImageMove(row.id);
+  const editor = useRowEditor(pageId, row.id);
+  const movable = !!editor?.isEditable && !!imageOfCover(row);
   if (!cover) return null;
   return (
     <PageCover
@@ -51,6 +59,7 @@ export function RowCover({ row }: { row: Row }) {
       onChange={changeCover}
       saveImage={saveRowCoverImage}
       titleOption={false}
+      onMoveToContent={movable && editor ? () => void toContent(editor) : undefined}
     />
   );
 }

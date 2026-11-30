@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useCallback, useRef } from 'react';
 import { getFullPage } from '@/features/export/fullPage';
 import { create } from 'zustand';
 import { flushPendingSaves, useDebouncedCallback } from '@/lib/hooks';
@@ -361,6 +361,28 @@ export function usePageSaver<T>(page: Page, delay: number, after?: (content: T) 
     void update(page.id, { content }, { revision: revision.current, page });
     after?.(content);
   }, delay);
+}
+
+/**
+ * Écriture immédiate et attendue du contenu d'une page, avec la garde de `usePageSaver` (révision
+ * au montage). Pour un geste dont la suite dépend de l'écriture (déplacer une image entre le
+ * contenu d'une ligne et sa couverture) : elle rejette si le moteur refuse, et aussi si la page a
+ * été remplacée entre-temps (le contenu part alors dans une copie, comme une saisie périmée).
+ */
+export function usePageWrite<T>(page: Page) {
+  // Même révision que `usePageSaver`, lue au même montage.
+  const revision = useRef(useWorkspace.getState().revisions[page.id] ?? 0);
+  return useCallback(
+    async (content: T) => {
+      const saved = await useWorkspace
+        .getState()
+        .update(page.id, { content }, { revision: revision.current, page });
+      // Page remplacée entre-temps : l'écriture est allée dans une copie (`keepStaleEdit`, qui
+      // le dit), la page elle-même n'a pas changé.
+      if (saved.id !== page.id) throw new Error(t('notices.staleEdit.notWritten'));
+    },
+    [page],
+  );
 }
 
 /** Saisie faite sur une version remplacée entre-temps : gardée dans une copie, rien n'est perdu. */

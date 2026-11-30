@@ -138,7 +138,9 @@ function demoNotebook(): TemplatePage {
 /**
  * Démo : l'image de couverture du « Plan du potager » et l'icône en image du « Compte rendu du
  * club photo », enregistrées en pièces jointes comme le fait la fiche (ADR 0020 et 0021) : une
- * illustration dessinée pour Inkoi, sans ressource extérieure.
+ * illustration dessinée pour Inkoi, sans ressource extérieure. Le club photo a aussi une image
+ * dans son contenu, légendée, à mettre en couverture (« Mettre en couverture ») ; la couverture
+ * du potager se déplace, elle, dans son contenu.
  */
 async function attachDemoNotebook(): Promise<void> {
   const summary = (await backend.listPages()).find(
@@ -153,6 +155,7 @@ async function attachDemoNotebook(): Promise<void> {
     'club-photo.svg',
     artworkSvg(ink('blue'), ink('purple'), 128, 128, 'grid'),
   );
+  const photo = await save('quais.svg', artworkSvg(ink('orange'), ink('blue'), 960, 540, 'waves'));
   const titleId = content.properties.find((property) => property.type === 'title')?.id ?? '';
   const titled = (key: 'garden' | 'club') => (row: Row) =>
     row.cells[titleId] === t(`samples.demo.notes.rows.${key}`);
@@ -160,7 +163,14 @@ async function attachDemoNotebook(): Promise<void> {
     titled('garden')(row)
       ? { ...row, cover, coverLook: { y: 60 } }
       : titled('club')(row)
-        ? { ...row, icon }
+        ? {
+            ...row,
+            icon,
+            content: doc(p(t('samples.demo.notes.summaries.club')), {
+              type: 'image',
+              attrs: { attachment: photo, caption: t('samples.demo.notes.photoCaption') },
+            }),
+          }
         : row,
   );
   await backend.updatePage(summary.id, { content: { ...content, rows } });

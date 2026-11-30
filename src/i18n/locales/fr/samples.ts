@@ -594,6 +594,8 @@ export const samples = {
         club: 'Sortie du mois : les quais au lever du jour.',
         plain: 'Une ligne sans icône ni couverture.',
       },
+      /** Légende de la photo du « club photo », une image de son contenu à mettre en couverture. */
+      photoCaption: 'Les quais au lever du jour',
       body: 'Cette ligne s’ouvre comme une page : une couverture, une icône, un titre, ses propriétés, puis ce texte.',
     },
     /** Livre d'exemple (L1.2). */

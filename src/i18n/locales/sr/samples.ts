@@ -586,6 +586,7 @@ export const samples: Messages['samples'] = {
         club: 'Izlet meseca: kej u svitanje.',
         plain: 'Red bez ikone i bez naslovne slike.',
       },
+      photoCaption: 'Kejovi u svitanje',
       body: 'Ovaj red se otvara kao stranica: naslovna slika, ikona, naslov, svojstva, pa ovaj tekst.',
     },
     /** Livre d'exemple (L1.2). */

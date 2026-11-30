@@ -314,6 +314,14 @@ export const database: Messages['database'] = {
     addIcon: 'Add icon',
     iconTitle: 'Row icon',
     removeIcon: 'Remove icon',
+    imageMove: {
+      toCover: 'Image made the cover.',
+      swapped: 'Image made the cover; the previous cover took its place in the content.',
+      toContent: 'Cover moved to the top of the content.',
+      failed: 'The image was not moved: {error}',
+      undo: 'Undo',
+      undoGone: 'Nothing to undo: the image has moved since, or the record is closed.',
+    },
     taskConflict: 'The task was not changed: its record was saving at the same time. Try again.',
     taskGone: 'This task is no longer in its record.',
     taskTimeout:

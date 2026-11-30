@@ -12,7 +12,8 @@ import type { Page } from '@/lib/types';
 import { useAgenda } from '@/store/agenda';
 import { openRowAsPage, openRowInTab } from '@/store/rowTarget';
 import { useUiStore } from '@/store/ui';
-import { usePageSaver } from '@/store/workspace';
+import { flushPendingSaves } from '@/lib/hooks';
+import { usePageSaver, usePageWrite } from '@/store/workspace';
 import { BoardView } from './BoardView';
 import { FormView } from './FormView';
 import { CalendarView } from './CalendarView';
@@ -118,6 +119,39 @@ export function DatabaseView({ page, viewId, onViewChange, rowId = null }: Datab
     },
     [save, onViewChange, withStaged],
   );
+  /*
+   * Écriture immédiate et attendue (`commit`). Ce qui attendait part d'abord (`flushPendingSaves` :
+   * la base, le contenu d'une fiche ouverte) : le moteur écrit une page dans l'ordre d'envoi
+   * (`backend/readAfterWrite.ts`), une ancienne version ne passe donc pas après celle-ci. La vue
+   * prend le nouvel état avant l'envoi : une modification faite pendant l'attente part de lui, et
+   * ne réécrit pas la ligne comme avant.
+   */
+  const writeNow = usePageWrite<DatabaseContent>(page);
+  const commit = useCallback(
+    async (
+      fn: (current: DatabaseContent) => DatabaseContent,
+      row?: { rowId: string; content: unknown },
+    ) => {
+      flushPendingSaves();
+      const next = fn(dbRef.current);
+      if (next !== dbRef.current) {
+        dbRef.current = next;
+        setDb(next);
+      }
+      const sent = withStaged(next);
+      await writeNow(
+        row
+          ? {
+              ...sent,
+              rows: sent.rows.map((r) => (r.id === row.rowId ? { ...r, content: row.content } : r)),
+            }
+          : sent,
+      );
+      for (const r of sent.rows) if (r.content !== undefined) staged.current.delete(r.id);
+      useAgenda.getState().updateDatabase(page.id, next);
+    },
+    [page.id, writeNow, withStaged],
+  );
   // Contenu riche d'une ligne (copie) à enregistrer avec la base.
   const stageContent = useCallback(
     (rowId: string, content: unknown) => {
@@ -157,6 +191,7 @@ export function DatabaseView({ page, viewId, onViewChange, rowId = null }: Datab
       view,
       rows,
       change,
+      commit,
       stageContent,
       showPreview,
       openRow: (id, how) => {
@@ -166,7 +201,7 @@ export function DatabaseView({ page, viewId, onViewChange, rowId = null }: Datab
         else setOpenRow({ pageId: page.id, rowId: id });
       },
     }),
-    [page.id, db, view, rows, change, stageContent, showPreview, setOpenRow, rowPage],
+    [page.id, db, view, rows, change, commit, stageContent, showPreview, setOpenRow, rowPage],
   );
 
   // Ligne en pleine page : elle seule, sans la barre ni les vues de la base, ni le volet.

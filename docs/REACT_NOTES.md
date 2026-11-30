@@ -388,6 +388,13 @@ doit le refaire.
 document.activeElement)`, exécuté pendant le premier rendu, quand la page n'a pas encore changé. Côté Angular, c'est
   la différence entre le constructeur et `ngAfterViewInit`. Le focus est ensuite rendu dans le geste même qui ferme
   (`holdFocus`, `app/focus.ts`), pas au démontage : `AnimatePresence` garde le composant monté le temps de sa sortie.
+- **Des options lues une fois, à la création d'un objet** (`features/database/useRowImageMove.ts`) : l'éditeur
+  Tiptap garde les options de ses extensions telles qu'à sa création. Une fonction passée là qui lirait la base du
+  rendu courant (`useDatabase()`) la lirait donc figée. Le crochet rend des fonctions stables (`useMemo` sur les seuls
+  identifiants) qui lisent l'état du dernier rendu dans une ref, mise à jour après chaque rendu. Et pour savoir, dans
+  un autre composant, quel éditeur est ouvert sur une ligne, un petit registre hors de React suffit, lu par
+  `useSyncExternalStore` : le composant se redessine quand le registre change, sans contexte ni prop à faire
+  descendre. Côté Angular, c'est un service avec un `BehaviorSubject`, lu par `async`.
 - **Une ref de rappel sur un composant de Motion n'est appelée qu'au montage** (`app/pageViewMemory.ts`) : sur un
   élément ordinaire, React rappelle `ref={fn}` dès que `fn` change (l'ancienne avec `null`, la nouvelle avec
   l'élément). `motion.article` compose sa propre ref et ne transmet la nôtre qu'au montage et au démontage. Tant que

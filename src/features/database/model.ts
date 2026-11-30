@@ -112,6 +112,23 @@ export interface RowCoverLook {
   /** Position verticale de l'image, de 0 (haut) à 100 (bas). */
   y?: number;
   height?: CoverHeight;
+  /**
+   * Image venue du contenu de la ligne (« Mettre en couverture ») : ce qu'elle avait et qu'une
+   * couverture n'a pas, gardé pour son retour dans le contenu (`rowImageMove.ts`). Suit la
+   * couverture tant que son image ne change pas.
+   */
+  image?: CoverImageKeep;
+}
+
+/** Attributs d'un bloc image sans équivalent sur une couverture, gardés avec elle. */
+export interface CoverImageKeep {
+  alt?: string;
+  title?: string;
+  caption?: string;
+  /** Largeur choisie, en % de la colonne. */
+  width?: number;
+  /** Hauteur / largeur de l'image d'origine (exports Word et PDF). */
+  ratio?: number;
 }
 
 export interface Row {

@@ -1321,6 +1321,76 @@ mod tests {
         assert_eq!(other.get_page(&id).unwrap().content["rows"], json!(expected));
     }
 
+    /// Image déplacée entre le contenu d'une ligne et sa couverture (« Mettre en couverture »,
+    /// « Déplacer dans le contenu », `useRowImageMove.ts`) : l'interface envoie la ligne et son
+    /// contenu dans une seule écriture de la base. Le cœur les écrit dans une transaction : un
+    /// échec au milieu ne laisse pas la couverture écrite sans le contenu, donc jamais l'image à
+    /// aucun des deux endroits.
+    #[test]
+    fn moving_an_image_between_content_and_cover_is_one_transaction() {
+        const PHOTO: &str = "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg";
+        let store = SqliteStore::open_in_memory().unwrap();
+        let id = base(&store);
+        let image = json!({ "type": "image", "attrs": { "attachment": PHOTO, "caption": "Quais" } });
+        let with_image = json!({ "type": "doc", "content": [doc("Avant")["content"][0], image] });
+        let mut first = row("r1", "Club photo");
+        first["content"] = with_image.clone();
+        write(&store, &id, content(vec![first]));
+        let schema = |store: &SqliteStore| -> u16 {
+            store
+                .conn
+                .query_row("SELECT content_schema FROM pages WHERE id = ?1", [&id], |r| r.get(0))
+                .unwrap()
+        };
+        // L'image citée en pièce jointe fait passer la base au schéma 2 (ADR 0020 §7).
+        assert_eq!(schema(&store), 2);
+
+        // Vers la couverture : la ligne et son contenu, ensemble.
+        let mut moved = row("r1", "Club photo");
+        moved["cover"] = json!(PHOTO);
+        moved["coverLook"] = json!({ "image": { "caption": "Quais" } });
+        moved["content"] = doc("Avant");
+        write(&store, &id, content(vec![moved]));
+        let data =
+            |store: &SqliteStore| -> Value { serde_json::from_str(&store.stored_rows(&id).unwrap()[0]).unwrap() };
+        assert_eq!(data(&store)["cover"], json!(PHOTO));
+        assert_eq!(store.row_content(&id, "r1").unwrap(), Some(doc("Avant")));
+        // Le schéma ne redescend pas : une version de la base cite encore l'image dans le contenu.
+        assert_eq!(schema(&store), 2);
+
+        // Retour vers le contenu, avec un échec au milieu de la transaction : la ligne est écrite,
+        // puis l'écriture de son contenu est refusée. Rien ne reste de la ligne écrite.
+        store
+            .conn
+            .execute_batch(
+                "CREATE TEMP TRIGGER refuse_content BEFORE UPDATE OF content ON db_rows
+                 BEGIN SELECT RAISE(ABORT, 'disque plein'); END;",
+            )
+            .unwrap();
+        let mut back = row("r1", "Club photo");
+        back["content"] = with_image.clone();
+        let failed = store.update_page(
+            &id,
+            PagePatch {
+                content: Some(content(vec![back.clone()])),
+                ..Default::default()
+            },
+        );
+        assert!(failed.is_err());
+        assert_eq!(
+            data(&store)["cover"],
+            json!(PHOTO),
+            "la couverture n'a pas été retirée seule"
+        );
+        assert_eq!(store.row_content(&id, "r1").unwrap(), Some(doc("Avant")));
+
+        // Sans l'échec, le retour se fait entier.
+        store.conn.execute_batch("DROP TRIGGER refuse_content;").unwrap();
+        write(&store, &id, content(vec![back]));
+        assert!(data(&store).get("cover").is_none());
+        assert_eq!(store.row_content(&id, "r1").unwrap(), Some(with_image));
+    }
+
     #[test]
     fn unusual_rows_stay_in_the_content() {
         let store = SqliteStore::open_in_memory().unwrap();

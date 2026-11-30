@@ -588,6 +588,7 @@ export const samples: Messages['samples'] = {
         club: 'Outing of the month: the quays at sunrise.',
         plain: 'A row with no icon and no cover.',
       },
+      photoCaption: 'The quays at sunrise',
       body: 'This row opens like a page: a cover, an icon, a title, its properties, then this text.',
     },
     /** Livre d'exemple (L1.2). */

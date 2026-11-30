@@ -73,6 +73,12 @@ export function rowCoverImage(row: Pick<Row, 'cover' | 'coverLook'>): string | n
  */
 export function withRowCover<R extends Row>(row: R, cover: PageCover | null): R {
   if (cover?.type === 'image' && isData(cover.value) && cover.value !== row.cover) return row;
+  // Ce que l'image avait dans le contenu (légende, largeur…) suit la couverture tant que l'image
+  // ne change pas : la repositionner ou changer sa hauteur ne le perd pas.
+  const kept =
+    cover?.type === 'image' && cover.value === row.cover && isRecord(row.coverLook?.image)
+      ? { image: row.coverLook.image }
+      : {};
   const next = { ...row };
   delete next.cover;
   delete next.coverLook;
@@ -82,6 +88,7 @@ export function withRowCover<R extends Row>(row: R, cover: PageCover | null): R 
     const look = {
       ...(typeof cover.y === 'number' && Number.isFinite(cover.y) ? { y: cover.y } : {}),
       ...height,
+      ...kept,
     };
     next.cover = cover.value;
     if (Object.keys(look).length) next.coverLook = look;

@@ -464,6 +464,8 @@ export const editor = {
     resize: 'Redimensionner · double-clic : pleine largeur',
     widthPercent: '{value} %',
     caption: 'Ajouter une légende…',
+    /** Image du contenu d'une ligne de base : elle devient sa couverture et quitte le contenu. */
+    toCover: 'Mettre en couverture',
     saving: 'Enregistrement du fichier…',
     saveFailed: "Impossible d'enregistrer le fichier : {error}",
     fileMissing: 'Fichier introuvable sur cet appareil.',

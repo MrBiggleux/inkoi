@@ -35,6 +35,7 @@ import { rowTitle } from './relations';
 import { useRowActions, type Direction, type RowFrame } from './rowActions';
 import type { RowHeadAdd } from './RowHead';
 import { rowCover } from './rowLook';
+import { useRowImageMove } from './useRowImageMove';
 import { titleProperty } from './values';
 import { openFrom, opener, wantsNewTab } from '@/app/pageOpener';
 
@@ -241,6 +242,8 @@ export function RowBody({ row, frame }: { row: Row; frame: RowFrame }) {
   const title = titleProperty(db);
   const layout = readRowLayout(db);
   const cover = rowCover(row);
+  // « Mettre en couverture » sur les images du contenu (et l'éditeur, pour le geste inverse).
+  const imageMove = useRowImageMove(row.id);
 
   const props = (
     <div className="row-props">
@@ -280,6 +283,7 @@ export function RowBody({ row, frame }: { row: Row; frame: RowFrame }) {
             pageId={pageId}
             rowId={row.id}
             overlay={frame === 'drawer'}
+            imageCover={imageMove.options}
             onPreview={(preview) => showPreview(row.id, preview)}
           />
         </Suspense>

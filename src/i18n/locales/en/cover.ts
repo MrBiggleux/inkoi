@@ -3,12 +3,14 @@ import type { Messages } from '../../index';
 export const cover: Messages['cover'] = {
   add: 'Add a cover',
   change: 'Change cover',
+  changeShort: 'Change',
   reposition: 'Reposition',
   repositionHint: 'Drag the image to reposition it',
   save: 'Save',
   cancel: 'Cancel',
   remove: 'Remove cover',
   removeShort: 'Remove',
+  toContent: 'Move into the content',
   tabs: { gallery: 'Gallery', upload: 'Upload', link: 'Link' },
   gradients: 'Gradients',
   gradientNames: {

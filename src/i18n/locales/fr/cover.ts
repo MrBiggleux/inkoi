@@ -2,12 +2,15 @@
 export const cover = {
   add: 'Ajouter une couverture',
   change: 'Changer la couverture',
+  changeShort: 'Changer',
   reposition: 'Repositionner',
   repositionHint: "Faites glisser l'image pour la repositionner",
   save: 'Enregistrer',
   cancel: 'Annuler',
   remove: 'Retirer la couverture',
   removeShort: 'Retirer',
+  /** Couverture d'une ligne de base : l'image passe en tête de son contenu. */
+  toContent: 'Déplacer dans le contenu',
   tabs: { gallery: 'Galerie', upload: 'Importer', link: 'Lien' },
   gradients: 'Dégradés',
   /** Noms affichés des dégradés, par identifiant (`COVER_GRADIENTS` de contentColors.ts). */

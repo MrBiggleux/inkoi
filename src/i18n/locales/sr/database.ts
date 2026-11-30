@@ -318,6 +318,16 @@ export const database: Messages['database'] = {
     addIcon: 'Dodaj ikonu',
     iconTitle: 'Ikona reda',
     removeIcon: 'Ukloni ikonu',
+    imageMove: {
+      toCover: 'Slika je postavljena kao naslovna.',
+      swapped:
+        'Slika je postavljena kao naslovna; prethodna naslovna slika je zauzela njeno mesto u sadržaju.',
+      toContent: 'Naslovna slika je premeštena na početak sadržaja.',
+      failed: 'Slika nije premeštena: {error}',
+      undo: 'Poništi',
+      undoGone:
+        'Nema šta da se poništi: slika je u međuvremenu premeštena, ili je kartica zatvorena.',
+    },
     taskConflict: 'Zadatak nije izmenjen: njegova kartica se istovremeno čuvala. Pokušajte ponovo.',
     taskGone: 'Ovaj zadatak više nije u svojoj kartici.',
     taskTimeout:

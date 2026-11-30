@@ -27,6 +27,7 @@ import { toast } from '@/store/toasts';
 import { useWorkspace } from '@/store/workspace';
 import '@/features/editor/editor.css';
 import '@/features/editor/rich.css';
+import { ImageCover, type ImageCoverOptions } from '@/features/editor/imageCover';
 
 interface Props {
   pageId: string;
@@ -35,13 +36,15 @@ interface Props {
   onPreview: (preview: RowPreview | null) => void;
   /** Fiche en volet, posée par-dessus la page : son éditeur passe devant celui de la page. */
   overlay?: boolean;
+  /** « Mettre en couverture » sur ses images (`useRowImageMove`) ; lu à la création de l'éditeur. */
+  imageCover?: ImageCoverOptions;
 }
 
 /**
  * Contenu riche d'une ligne (#163) : l'éditeur des documents, avec toute la commande « / » (blocs
  * des connecteurs compris). Le contenu est lu à l'ouverture de la fiche, jamais avec la base.
  */
-export function RowContentEditor({ pageId, rowId, onPreview, overlay }: Props) {
+export function RowContentEditor({ pageId, rowId, onPreview, overlay, imageCover }: Props) {
   const t = useT();
   // `undefined` : en cours de lecture ; `null` : ligne sans contenu.
   const [content, setContent] = useState<JSONContent | null | undefined>(undefined);
@@ -100,6 +103,7 @@ export function RowContentEditor({ pageId, rowId, onPreview, overlay }: Props) {
       initial={content}
       onPreview={onPreview}
       overlay={overlay}
+      imageCover={imageCover}
     />
   );
 }
@@ -138,6 +142,7 @@ function Editor({
   initial,
   onPreview,
   overlay,
+  imageCover,
 }: Props & { initial: JSONContent | null }) {
   const t = useT();
   // Fiche qui se ferme : les blocs image encore en attente reprennent leur image avant la
@@ -180,7 +185,11 @@ function Editor({
   // Modifications de cet éditeur, comptées : une relecture ne remplace pas ce qui vient de changer.
   const changes = useRef(0);
   const editor = useEditor({
-    extensions: [...documentExtensions(pageId), Spellcheck],
+    extensions: [
+      ...documentExtensions(pageId),
+      Spellcheck,
+      ...(imageCover ? [ImageCover.configure(imageCover)] : []),
+    ],
     content: initial ?? '',
     editorProps: {
       attributes: {

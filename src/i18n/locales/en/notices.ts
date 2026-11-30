@@ -52,6 +52,7 @@ export const notices: Messages['notices'] = {
     message:
       '“{title}” changed on another device while you were typing: your latest changes are in a copy.',
     openCopy: 'Open the copy',
+    notWritten: 'The page changed elsewhere in the meantime: nothing was written to it.',
   },
   syncFailed: 'Sync failed: {error}.',
   importFolder: 'Imported data — {date}',

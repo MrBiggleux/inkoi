@@ -144,7 +144,11 @@ export function duplicateRow(db: DatabaseContent, rowId: string): DatabaseConten
 }
 
 /** Réécrit une ligne ; la base n'est pas copiée si la ligne ne change pas. */
-function changeRow(db: DatabaseContent, rowId: string, change: (row: Row) => Row): DatabaseContent {
+export function changeRow(
+  db: DatabaseContent,
+  rowId: string,
+  change: (row: Row) => Row,
+): DatabaseContent {
   let changed = false;
   const rows = db.rows.map((r) => {
     if (r.id !== rowId) return r;

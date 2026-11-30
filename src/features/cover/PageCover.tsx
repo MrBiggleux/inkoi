@@ -1,4 +1,12 @@
-import { ImageUp, LayoutPanelTop, Link2, Move, Palette, Trash2 } from 'lucide-react';
+import {
+  ArrowDownToLine,
+  ImageUp,
+  LayoutPanelTop,
+  Link2,
+  Move,
+  Palette,
+  Trash2,
+} from 'lucide-react';
 import { motion } from 'motion/react';
 import {
   useEffect,
@@ -258,6 +266,7 @@ export function PageCover({
   imageUrl,
   saveImage,
   titleOption = true,
+  onMoveToContent,
 }: {
   cover: Cover;
   onChange: (cover: Cover | null) => void;
@@ -270,6 +279,11 @@ export function PageCover({
   saveImage?: (file: Blob) => Promise<string>;
   /** Proposer « Titre sur la couverture » ; la fiche d'une ligne ne l'a pas. */
   titleOption?: boolean;
+  /**
+   * « Déplacer dans le contenu » : l'image de la couverture passe en tête du contenu, et la
+   * couverture est retirée. Absent : pas d'entrée (couverture d'une page, dégradé, couleur).
+   */
+  onMoveToContent?: () => void;
 }) {
   const t = useT();
   const picker = useAnchor();
@@ -383,7 +397,11 @@ export function PageCover({
         </>
       ) : (
         <div className={`cover-actions${picker.anchor || layout.anchor ? ' visible' : ''}`}>
-          <button onClick={picker.toggle}>{t('cover.change')}</button>
+          {/* À l'étroit, le libellé court : la barre garde ses cinq boutons sur une ligne. */}
+          <button onClick={picker.toggle} aria-label={t('cover.change')}>
+            <span className="cover-action-long">{t('cover.change')}</span>
+            <span className="cover-action-short">{t('cover.changeShort')}</span>
+          </button>
           {cover.type === 'image' && (
             <button ref={repositionButton} onClick={() => setDraftY(cover.y ?? 50)}>
               {t('cover.reposition')}
@@ -397,6 +415,15 @@ export function PageCover({
           >
             <LayoutPanelTop size={13} />
           </button>
+          {onMoveToContent && (
+            <button
+              title={t('cover.toContent')}
+              aria-label={t('cover.toContent')}
+              onClick={onMoveToContent}
+            >
+              <ArrowDownToLine size={13} />
+            </button>
+          )}
           <button
             title={t('cover.remove')}
             aria-label={t('cover.remove')}

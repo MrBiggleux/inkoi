@@ -327,6 +327,15 @@ export const database = {
     addIcon: 'Ajouter une icône',
     iconTitle: 'Icône de la ligne',
     removeIcon: "Retirer l'icône",
+    /** Image déplacée entre le contenu d'une ligne et sa couverture (`useRowImageMove.ts`). */
+    imageMove: {
+      toCover: 'Image mise en couverture.',
+      swapped: 'Image mise en couverture ; l’ancienne couverture a pris sa place dans le contenu.',
+      toContent: 'Couverture déplacée en tête du contenu.',
+      failed: 'L’image n’a pas été déplacée : {error}',
+      undo: 'Annuler',
+      undoGone: 'Rien à annuler : l’image a changé de place depuis, ou la fiche est fermée.',
+    },
     /**
      * Tâche du contenu d'une ligne cochée depuis la vue Tâches (ADR 0021 §5) : la fiche ouverte
      * de cette ligne a écrit par-dessus à chaque reprise.

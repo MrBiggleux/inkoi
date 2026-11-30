@@ -55,6 +55,7 @@ export const notices: Messages['notices'] = {
     message:
       '„{title}” je izmenjena na drugom uređaju dok ste kucali: vaše poslednje izmene su u kopiji.',
     openCopy: 'Otvori kopiju',
+    notWritten: 'Stranica se u međuvremenu promenila na drugom mestu: ništa nije upisano u nju.',
   },
   syncFailed: 'Sinhronizacija nije uspela: {error}.',
   importFolder: 'Uvezeni podaci — {date}',

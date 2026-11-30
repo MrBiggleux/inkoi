@@ -19,6 +19,7 @@ import {
   ImageOff,
   ImagePlus,
   Link2,
+  PanelTop,
   Paperclip,
   ScrollText,
   Upload,
@@ -46,6 +47,7 @@ import { TranscribeDialog } from '@/features/voice/TranscribeDialog';
 import { useWorkspace } from '@/store/workspace';
 import { Selection, TextSelection } from '@tiptap/pm/state';
 import { imageClipboardPlugin } from './imageClipboard';
+import { imageCoverAction } from './imageCover';
 import { holdAnchor, imagePendingPlugin, lostMessage, takeAnchor } from './imagePending';
 import { imageAttachment, imageDisplay } from './imageSource';
 import {
@@ -68,13 +70,14 @@ const stopDropZoneEvents = ({ event }: { event: Event }) =>
 
 /**
  * Bloc image : en plus, la souris et le clavier dans un de ses champs (légende, adresse d'une
- * image en ligne) sont pour ce champ. Sans cela, ProseMirror sélectionne le bloc au clic et
- * reprend le focus : la saisie remplace alors le bloc par le texte tapé.
+ * image en ligne) ou sur un de ses boutons (« Mettre en couverture ») sont pour eux. Sans cela,
+ * ProseMirror sélectionne le bloc au clic et reprend le focus : la saisie remplace alors le bloc
+ * par le texte tapé, et Entrée sur le bouton irait au document.
  */
 const stopImageEvents = ({ event }: { event: Event }) =>
   stopDropZoneEvents({ event }) ||
   (!/^(drag|drop)/.test(event.type) &&
-    !!(event.target as HTMLElement | null)?.closest?.('input, textarea'));
+    !!(event.target as HTMLElement | null)?.closest?.('input, textarea, button'));
 
 /** Fichiers venus du système (et non un bloc déplacé dans la page) ? */
 const carriesFiles = (event: Event) =>
@@ -227,6 +230,9 @@ function ImageView({
   const display = imageDisplay(node.attrs, address, !!address.url && unreadable === address.url);
   // Image collée dont la pièce jointe s'enregistre encore (`imagePending.ts`).
   const pending = decorations.some((decoration) => decoration.spec?.imagePending === true);
+  // « Mettre en couverture » : seulement si l'éditeur a un hôte qui sait le faire (contenu d'une
+  // ligne de base, `imageCover.ts`).
+  const toCover = editor.isEditable ? imageCoverAction(editor) : null;
 
   /**
    * La commande qui avait le focus (bouton « Importer », champ d'adresse) disparaît avec la zone
@@ -329,6 +335,10 @@ function ImageView({
 
   const shown = display.state === 'shown' ? display : null;
   const sized = !!(draft ?? node.attrs.width);
+  // Une pièce jointe ou une adresse `https:` peut devenir une couverture ; une image intégrée
+  // (`data:`, d'avant l'ADR 0020) non : une ligne n'en écrit jamais (ADR 0021 §2).
+  const coverable =
+    !!toCover && !pending && !!shown && (shown.from === 'attachment' || /^https:/i.test(shown.src));
   return (
     <NodeViewWrapper className={`media-block image-block${selected ? ' selected' : ''}`}>
       {/* Sans largeur choisie, l'image garde sa taille réelle (sans dépasser la colonne). */}
@@ -358,6 +368,24 @@ function ImageView({
               onPointerDown={resize}
               onDoubleClick={() => updateAttributes({ width: null })}
             />
+            {coverable && draft === null && (
+              // Actions de l'image, sur le modèle de celles d'une couverture (`.cover-actions`) ;
+              // masquées pendant un redimensionnement, dont la largeur s'affiche au même endroit.
+              <div className="image-actions" contentEditable={false}>
+                <button
+                  type="button"
+                  // Explicite : sans lui, Tab saute les boutons dans WebKit (WKWebView de macOS),
+                  // et l'action ne s'atteindrait pas au clavier.
+                  tabIndex={0}
+                  onClick={() => {
+                    const pos = getPos();
+                    if (typeof pos === 'number') toCover(pos);
+                  }}
+                >
+                  <PanelTop size={13} aria-hidden /> {t('editor.media.toCover')}
+                </button>
+              </div>
+            )}
           </>
         ) : (
           // Pièce jointe pas encore lue (cadre vide, un instant) ou introuvable : le bloc reste,

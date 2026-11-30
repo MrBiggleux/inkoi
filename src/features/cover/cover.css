@@ -64,6 +64,26 @@
 .cover-actions button:hover {
   background: var(--media-hover);
 }
+/* Au doigt : 44 px de haut, comme toute commande (docs/UI.md §2). */
+@media (pointer: coarse) {
+  .cover-actions button {
+    min-height: 44px;
+  }
+}
+.cover-actions button {
+  white-space: nowrap;
+}
+.cover-action-short {
+  display: none;
+}
+@media (max-width: 480px) {
+  .cover-action-long {
+    display: none;
+  }
+  .cover-action-short {
+    display: inline;
+  }
+}
 .cover-hint {
   position: absolute;
   top: 50%;

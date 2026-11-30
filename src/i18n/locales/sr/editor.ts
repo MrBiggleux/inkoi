@@ -435,6 +435,7 @@ export const editor: Messages['editor'] = {
     resize: 'Promeni veličinu · dvoklik: puna širina',
     widthPercent: '{value} %',
     caption: 'Dodaj natpis…',
+    toCover: 'Postavi kao naslovnu sliku',
     saving: 'Čuvanje fajla…',
     saveFailed: 'Fajl nije mogao da se sačuva: {error}',
     fileMissing: 'Fajl nije pronađen na ovom uređaju.',
