@@ -1180,16 +1180,22 @@ recopiées) : pièce jointe d'abord, `src` en secours, identifiant invalide jama
     (`storage_attachments_restore`) efface la note.
   - **Retrait** (`attachments_purge_due`), au bout de `ASIDE_DAYS` jours (30) : l'inventaire est refait ; de nouveau
     citée ou gardée, elle quitte la liste ; encore orpheline, son fichier est effacé et le retrait noté
-    (`attachments_removed`) ; inconnue ou récente, elle attend. Il passe dans l'entretien de fond des versions
+    (`attachments_removed`) ; inconnue ou récente, elle attend. Un fichier absent du disque est jugé d'après ce qui
+    cite son identifiant (`attachment_holds`) : cité, il quitte la liste sans être noté retiré. La date d'un fichier
+    est relue juste avant de l'effacer : `copy_attachment` redonne la date du jour à un fichier qu'un import réutilise
+    (écrit avant la page qui le cite). Il passe dans l'entretien de fond des versions
     (`src-tauri/src/versions.rs` : 30 s après le lancement, puis toutes les 6 heures) et à l'ouverture du journal. Sans
     échéance passée, rien n'est calculé : aucun parcours au lancement.
   - **Synchronisation** (`docs/SYNC-FORMAT.md` § 6) : la liste des retraits de l'appareil est publiée dans
-    `devices/<appareil>/attachments-removed.enc` (180 jours), puis la copie du coffre est effacée une fois. L'union des
-    dossiers laisse de côté les identifiants listés par un appareil ; après l'application des pages reçues, chacun
-    est réglé sur ce qui le cite ici : cité ou gardé, gardé (et remis au coffre s'il y manque) ; inconnu, il attend ;
-    libre, il est mis de côté (retrait reçu, appliqué une fois : `attachments_removals_seen`). Un fichier listé qui
-    manque ici n'est téléchargé que s'il est cité ou gardé ici. Le calcul de ce qui cite n'est refait que si la liste
-    en attente ou la base a changé (empreinte rangée dans le réglage `sync.attachmentRemovals`).
+    `devices/<appareil>/attachments-removed.enc` (180 jours), en tête du passage. L'union des dossiers laisse de côté
+    les identifiants listés par un appareil ; après l'application des pages reçues, chacun est réglé sur ce qui le
+    cite ici. Retrait de cet appareil : copie du coffre effacée une fois si rien ne le cite (noté avant, compté et
+    retenté s'il échoue, sans arrêter le passage), retiré de la liste s'il est cité de nouveau (la copie redescend),
+    en attente s'il est inconnu. Retrait reçu : cité ou gardé, gardé (et remis au coffre s'il y manque) ; inconnu, il
+    attend ; libre, il est mis de côté (appliqué une fois : `attachments_removals_seen`). Un fichier listé qui manque
+    ici n'est téléchargé que s'il est cité ou gardé ici. Le calcul de ce qui cite est refait si la liste en attente
+    ou les clés du journal ont changé, si le passage a envoyé ou reçu quelque chose, si le dernier a échoué, et au
+    moins une fois par heure (`crates/inkoi-sync/src/removals.rs`, mémoire du processus).
   - **Ce que le délai couvre** : une modification pas encore enregistrée, l'historique d'annulation et le presse-papiers
     vivent moins de 30 jours ; une page qui cite le fichier sur un autre appareil le garde là-bas et le remet au
     coffre. **Ce qu'il ne couvre pas** : une sauvegarde de `backups/` restaurée après le retrait cite un fichier qui

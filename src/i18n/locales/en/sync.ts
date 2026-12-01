@@ -102,6 +102,11 @@ export const sync: Messages['sync'] = {
       one: 'item written by a newer version of Inkoi: update Inkoi to receive it',
       other: 'items written by a newer version of Inkoi: update Inkoi to receive them',
     },
+    unremoved: {
+      one: 'removed attachment whose vault copy could not be deleted: trying again on the next sync',
+      other:
+        'removed attachments whose vault copy could not be deleted: trying again on the next sync',
+    },
   },
   devices: 'Linked devices',
   thisDevice: 'this device',

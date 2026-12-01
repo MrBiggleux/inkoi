@@ -419,9 +419,14 @@ Une pièce jointe orpheline mise de côté puis retirée au bout de son délai (
   autres) liste les retraits de l'appareil : `[{ "id": "<identifiant>", "removedAt": "<date RFC 3339>" }]`, triés par
   identifiant. Un retrait y reste 180 jours. Le fichier n'est écrit que si la liste a changé, et pas du tout tant
   qu'elle est vide.
-- La liste est publiée **avant** que la copie du coffre (`attachments/<nom>.enc`) soit effacée, une seule fois : un
-  appareil qui verrait la copie disparaître sans la liste la remettrait. Un fichier remis ensuite par un autre
-  appareil (il le cite encore) reste au coffre.
+- La liste est publiée en tête du passage, **avant** que la copie du coffre (`attachments/<nom>.enc`) soit effacée :
+  un appareil qui verrait la copie disparaître sans la liste la remettrait. L'effacement vient après l'application
+  des pages reçues, une seule fois, et seulement si rien ne cite plus le fichier ici (relu sous le verrou de
+  l'écrivain, tenu jusqu'à l'effacement). Cité de nouveau (une page reçue
+  dans le même passage), le retrait sort de la liste, la copie reste et le fichier redescend ; inconnu (journal
+  verrouillé), l'effacement attend. Il est noté avant d'être fait : un arrêt entre les deux laisse la copie au coffre.
+  Une copie qui ne s'efface pas est comptée (`attachmentsUnremoved`) et retentée au passage suivant, sans arrêter le
+  passage. Un fichier remis ensuite par un autre appareil (il le cite encore) reste au coffre.
 - **À la réception**, chaque appareil réunit les listes de tous. L'union des dossiers laisse de côté les identifiants
   listés ; après l'application des pages reçues, chacun est réglé sur ce qui le cite ici (inventaire du cœur) :
 
@@ -432,9 +437,11 @@ Une pièce jointe orpheline mise de côté puis retirée au bout de son délai (
   | Fichier présent, rien ne le cite  | le met de côté (30 jours ici aussi), sans le remettre       |
   | Fichier absent, présent au coffre | le télécharge seulement s'il est cité ou gardé ici          |
 
-  Un retrait reçu est appliqué une fois par fichier : après « Remettre », il n'est pas réappliqué. L'inventaire n'est
-  refait que si un identifiant listé concerne l'appareil et que la liste en attente ou la base a changé depuis le
-  dernier calcul.
+  Un retrait reçu est appliqué une fois par fichier : après « Remettre », il n'est pas réappliqué. Un identifiant
+  listé qui n'a pas la forme d'une pièce jointe (`../…`) est écarté. L'inventaire n'est refait que si un identifiant
+  listé concerne l'appareil, et que la liste en attente ou les clés du journal ouvertes ont changé, que le passage a
+  envoyé ou reçu des pages, des documents, des versions ou des espaces, que le dernier calcul a échoué (téléchargement
+  illisible, copie non effacée), ou qu'il date de plus d'une heure.
 
 - **Ancienne version d'Inkoi** : elle ne lit pas ces listes, garde sa copie et la republie au coffre. Les appareils à
   jour ne la téléchargent pas si rien ne la cite chez eux. Elle signale `attachments-removed.enc` comme un fichier

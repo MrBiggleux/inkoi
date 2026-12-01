@@ -373,10 +373,10 @@ export const settings: Messages['settings'] = {
         other: 'Odložiti {count} priloga?',
       },
       asideConfirm: {
-        one: 'Ostaje čitljiv {days} dana. Dana {date}, ako ga do tada ništa ne navodi, trajno se uklanja sa ovog uređaja i iz trezora sinhronizacije: oslobađa se {size}. Do tada ga možete vratiti.',
-        few: 'Ostaju čitljivi {days} dana. Dana {date}, oni koje do tada ništa ne navodi trajno se uklanjaju sa ovog uređaja i iz trezora sinhronizacije: oslobađa se {size}. Do tada ih možete vratiti.',
+        one: 'Ostaje čitljiv {days} dana. Dana {date}, ako ga do tada ništa ne navodi, trajno se uklanja sa ovog uređaja i iz trezora sinhronizacije: oslobađa se {size}. Drugi uređaji će ga zatim i sami odložiti, osim tamo gde ga neka stranica navodi. Do tada ga možete vratiti.',
+        few: 'Ostaju čitljivi {days} dana. Dana {date}, oni koje do tada ništa ne navodi trajno se uklanjaju sa ovog uređaja i iz trezora sinhronizacije: oslobađa se {size}. Drugi uređaji će ih zatim i sami odložiti, osim tamo gde ih neka stranica navodi. Do tada ih možete vratiti.',
         other:
-          'Ostaju čitljivi {days} dana. Dana {date}, oni koje do tada ništa ne navodi trajno se uklanjaju sa ovog uređaja i iz trezora sinhronizacije: oslobađa se {size}. Do tada ih možete vratiti.',
+          'Ostaju čitljivi {days} dana. Dana {date}, oni koje do tada ništa ne navodi trajno se uklanjaju sa ovog uređaja i iz trezora sinhronizacije: oslobađa se {size}. Drugi uređaji će ih zatim i sami odložiti, osim tamo gde ih neka stranica navodi. Do tada ih možete vratiti.',
       },
       asideDone: {
         one: 'Odložen je {count} prilog: {size} se oslobađa {date}.',
@@ -394,8 +394,14 @@ export const settings: Messages['settings'] = {
       asideNote:
         'Odložen {at}. Trajno se uklanja {date} ako ga do tada ništa ne navodi; do tada ostaje čitljiv.',
       asideReceived:
-        'Odložen {at}, posle uklanjanja na drugom sinhronizovanom uređaju. Trajno se uklanja {date} ako ga do tada ovde ništa ne navodi.',
+        'Odložen {at}, posle uklanjanja na drugom sinhronizovanom uređaju. Trajno se uklanja {date} ako ga do tada ovde ništa ne navodi. „Vrati” ga čuva samo na ovom uređaju.',
       asideCitedAgain: 'Odložen, ali ponovo naveden: ostaje.',
+      asideKeptAgain:
+        'Odložen, ali ga od tada čuva verzija, korpa ili stanje dokumenta bez stranice: ostaje.',
+      asideUnknown:
+        'Odložen {at}. Jedan izvor nije mogao da se pročita (zaključan dnevnik ili oštećen izvor): čeka da se sve pročita, i biće uklonjen od {date} samo ako ga ništa ne navodi.',
+      asideRecent:
+        'Odložen {at}, ali je njegov fajl mlađi od {days} dana (možda ga je uvoz ponovo upotrebio): čeka taj rok, i biće uklonjen od {date} samo ako ga ništa ne navodi.',
       restore: 'Vrati',
       restored: 'Prilog je vraćen: neće biti uklonjen.',
       restoreFailed: 'Vraćanje nije uspelo: {message}',

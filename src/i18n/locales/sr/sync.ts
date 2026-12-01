@@ -104,6 +104,12 @@ export const sync: Messages['sync'] = {
       few: 'stavke iz novije verzije Inkoija: ažurirajte Inkoi da biste ih primili',
       other: 'stavki iz novije verzije Inkoija: ažurirajte Inkoi da biste ih primili',
     },
+    unremoved: {
+      one: 'uklonjen prilog čija kopija u sefu nije mogla da se obriše: novi pokušaj pri sledećoj sinhronizaciji',
+      few: 'uklonjena priloga čija kopija u sefu nije mogla da se obriše: novi pokušaj pri sledećoj sinhronizaciji',
+      other:
+        'uklonjenih priloga čija kopija u sefu nije mogla da se obriše: novi pokušaj pri sledećoj sinhronizaciji',
+    },
   },
   devices: 'Povezani uređaji',
   thisDevice: 'ovaj uređaj',

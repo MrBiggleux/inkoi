@@ -908,9 +908,11 @@ de chaque par passage (le retrait efface les fichiers) :
 - La mise de côté et le retrait tiennent l'écrivain le temps d'un inventaire, un tiers de seconde : c'est voulu, aucune
   écriture ne passe entre le calcul et la note. Ils ne se lancent qu'à la confirmation de l'utilisateur et à une
   échéance passée, jamais à l'ouverture d'une page.
-- La synchronisation ne refait l'inventaire (sur un lecteur) que si un retrait listé concerne l'appareil et que la
-  liste en attente ou la base a changé depuis le dernier calcul ; sinon, un passage coûte la lecture des listes des
-  appareils, quelques fichiers.
+- La synchronisation ne refait l'inventaire (sur un lecteur) que si un retrait listé concerne l'appareil, et que la
+  liste en attente ou les clés du journal ont changé, que le passage a envoyé ou reçu quelque chose, que le dernier
+  calcul a échoué, ou qu'il date de plus d'une heure (relecture de la PR 543) ; sinon, un passage coûte la lecture des
+  listes des appareils, quelques fichiers. Le cas qui dure (copie remise au coffre par une ancienne version, que rien
+  ne cite ici) coûte donc un inventaire par passage où l'on écrit, un tiers de seconde sur 5 000 pages.
 
 ### Pièces jointes et leurs citations (lot M2.2, 30 novembre 2026)
 

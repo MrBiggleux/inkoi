@@ -190,4 +190,30 @@ describe('purgeDue (démo)', () => {
     expect(removed).toEqual([files[0].id]);
     expect(aside.size).toBe(0);
   });
+
+  it('un fichier absent mais cité quitte la liste sans être retiré', async () => {
+    const { purgeDue } = await import('./demoAttachments');
+    const old = new Date(Date.now() - 40 * 86_400_000).toISOString();
+    const cited = '33333333-3333-4333-8333-333333333333.png';
+    const free = '44444444-4444-4444-8444-444444444444.png';
+    const aside = new Map([cited, free].map((id) => [id, { at: old, received: false }]));
+    const removed = purgeDue(
+      {
+        files: [],
+        pages: [
+          { id: 'p', kind: 'document', title: 'Cite', content: { attachment: cited } } as never,
+        ],
+        metas: new Map(),
+        trash: [],
+        versions: [],
+        settings: new Map(),
+        spaces: [],
+        sealed: () => false,
+        unlocked: true,
+      },
+      aside,
+    );
+    expect(removed).toEqual([free]);
+    expect(aside.size).toBe(0);
+  });
 });

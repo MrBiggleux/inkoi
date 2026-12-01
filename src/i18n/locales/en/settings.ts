@@ -347,9 +347,9 @@ export const settings: Messages['settings'] = {
         other: 'Set aside {count} attachments?',
       },
       asideConfirm: {
-        one: 'It stays readable for {days} days. On {date}, if nothing cites it by then, it is removed for good from this device and from the sync vault: {size} freed. You can put it back until then.',
+        one: 'It stays readable for {days} days. On {date}, if nothing cites it by then, it is removed for good from this device and from the sync vault: {size} freed. Other devices will set it aside in turn, except where a page cites it. You can put it back until then.',
         other:
-          'They stay readable for {days} days. On {date}, those nothing cites by then are removed for good from this device and from the sync vault: {size} freed. You can put them back until then.',
+          'They stay readable for {days} days. On {date}, those nothing cites by then are removed for good from this device and from the sync vault: {size} freed. Other devices will set them aside in turn, except where a page cites them. You can put them back until then.',
       },
       asideDone: {
         one: '{count} attachment set aside: {size} freed on {date}.',
@@ -365,8 +365,14 @@ export const settings: Messages['settings'] = {
       asideNote:
         'Set aside on {at}. It will be removed for good on {date} if nothing cites it by then; it stays readable until then.',
       asideReceived:
-        'Set aside on {at}, after a removal made on another synced device. It will be removed for good on {date} if nothing here cites it by then.',
+        'Set aside on {at}, after a removal made on another synced device. It will be removed for good on {date} if nothing here cites it by then. “Put back” keeps it on this device only.',
       asideCitedAgain: 'Set aside, but cited again: it will stay.',
+      asideKeptAgain:
+        'Set aside, but since kept by a version, the trash or the state of a document without a page: it will stay.',
+      asideUnknown:
+        'Set aside on {at}. A source could not be read (locked journal or damaged source): it waits until everything can be read, and will be removed from {date} only if nothing cites it.',
+      asideRecent:
+        'Set aside on {at}, but its file is less than {days} days old (an import may have reused it): it waits out that delay, and will be removed from {date} only if nothing cites it.',
       restore: 'Put back',
       restored: 'Attachment put back: it will not be removed.',
       restoreFailed: 'Could not put it back: {message}',

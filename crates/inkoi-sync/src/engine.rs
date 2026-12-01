@@ -175,6 +175,9 @@ pub struct SyncReport {
     pub attachments_received: usize,
     /// Pièces jointes mises de côté par un retrait reçu d'un autre appareil (M2.3).
     pub attachments_set_aside: usize,
+    /// Copies du coffre de pièces jointes retirées ici qui n'ont pas pu être effacées : nouvel
+    /// essai au passage suivant.
+    pub attachments_unremoved: usize,
     /// Fichiers illisibles pour l'instant (copie en cours par le client de synchronisation…).
     pub unreadable: usize,
     /// Pages laissées pour le prochain passage (modifiées pendant la synchronisation).
@@ -304,6 +307,7 @@ impl SyncReport {
         self.attachments_sent += next.attachments_sent;
         self.attachments_received += next.attachments_received;
         self.attachments_set_aside += next.attachments_set_aside;
+        self.attachments_unremoved = next.attachments_unremoved;
         self.unreadable = next.unreadable;
         self.postponed = next.postponed;
         self.newer = next.newer;
@@ -419,10 +423,13 @@ fn pass(store: &Mutex<SqliteStore>, db: Option<&Database>, options: &SyncOptions
     push_docs(store, options, &mut report)?;
     // Retraits de pièces jointes (M2.3) : publiés avant l'union, qui laisse les fichiers listés.
     let listed = match options.attachments {
-        Some(_) => crate::removals::publish(store, options)?,
+        Some(_) => {
+            crate::removals::publish(store, options)?;
+            crate::removals::listed(store, options)?
+        }
         None => HashSet::new(),
     };
-    sync_attachments(store, options, &listed, &mut report)?;
+    sync_attachments(options, &listed, &mut report)?;
 
     // 5. Application.
     lock()?.transaction(|store| apply(store, &locals, &plan, &mut report))?;
@@ -430,7 +437,8 @@ fn pass(store: &Mutex<SqliteStore>, db: Option<&Database>, options: &SyncOptions
     // 6. Versions nommées (V1.6) : après les pages, dont elles ont besoin pour être rangées.
     crate::versions::sync_versions(store, options, &mut report)?;
 
-    // 7. Fichiers listés par un retrait : réglés sur ce qui les cite ici, pages reçues comprises.
+    // 7. Fichiers listés par un retrait, et copie du coffre des retraits d'ici : réglés sur ce qui
+    // les cite ici, pages reçues comprises.
     crate::removals::settle(store, db, options, &listed, &mut report)?;
 
     write_device_info(options, &mut report)?;
@@ -1122,12 +1130,7 @@ fn push_docs(store: &Mutex<SqliteStore>, options: &SyncOptions, report: &mut Syn
 
 /// Union des dossiers de pièces jointes, sauf les fichiers listés par un retrait (`listed`,
 /// réglés par `removals::settle`).
-fn sync_attachments(
-    store: &Mutex<SqliteStore>,
-    options: &SyncOptions,
-    listed: &HashSet<String>,
-    report: &mut SyncReport,
-) -> Result<()> {
+fn sync_attachments(options: &SyncOptions, listed: &HashSet<String>, report: &mut SyncReport) -> Result<()> {
     let Some(local_dir) = options.attachments else {
         return Ok(());
     };
@@ -1178,18 +1181,9 @@ fn sync_attachments(
         }
         local_names.insert(name);
     }
-    // Retraits de cet appareil relus juste avant de télécharger : un retrait fait par l'entretien de
-    // fond depuis la publication de la liste ne fait pas redescendre son fichier du coffre.
-    let removed_here: HashSet<String> = store
-        .lock()
-        .map_err(|_| SyncError::Poisoned)?
-        .attachments_removed_ids()?
-        .iter()
-        .map(|id| options.vault.file_name("attachment", id))
-        .collect();
     for name in remote
         .difference(&local_names)
-        .filter(|name| !listed_names.contains(*name) && !removed_here.contains(*name))
+        .filter(|name| !listed_names.contains(*name))
     {
         let received = std::fs::read(remote_dir.join(format!("{name}.enc")))
             .map_err(SyncError::from)

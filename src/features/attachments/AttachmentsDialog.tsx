@@ -604,9 +604,12 @@ const FileRow = memo(function FileRow({
   const t = useT();
   const locale = useLocale();
   const kind = kindOf(file.id);
-  const removal = file.aside
-    ? t('settings.data.attachments.removalOn', { date: shortDate(file.aside.until, locale) })
-    : '';
+  // La date du retrait n'est dite que pour une mise de côté encore orpheline : citée, gardée,
+  // inconnue ou récente, elle ne part pas à cette date.
+  const removal =
+    file.aside && file.status === 'orphan'
+      ? t('settings.data.attachments.removalOn', { date: shortDate(file.aside.until, locale) })
+      : '';
   return (
     <div className="attachments-line">
       {selecting && selectable(file) && (
@@ -752,14 +755,24 @@ function Detail({
     back.current?.focus();
   }, []);
   const aside = file.aside;
-  const asideNote = !aside
+  // Une phrase par statut : le cœur garde une mise de côté citée ou gardée, fait attendre une
+  // inconnue (jusqu'à ce que tout se relise) ou une récente (un import l'a peut-être reprise), et ne
+  // retire qu'une orpheline.
+  const dates = aside && { at: longDate(aside.at, locale), date: longDate(aside.until, locale) };
+  const asideNote = !dates
     ? null
-    : file.status !== 'orphan'
+    : file.status === 'cited'
       ? t('settings.data.attachments.asideCitedAgain')
-      : t(`settings.data.attachments.${aside.received ? 'asideReceived' : 'asideNote'}`, {
-          at: longDate(aside.at, locale),
-          date: longDate(aside.until, locale),
-        });
+      : file.status === 'kept'
+        ? t('settings.data.attachments.asideKeptAgain')
+        : file.status === 'unknown'
+          ? t('settings.data.attachments.asideUnknown', dates)
+          : file.status === 'recent'
+            ? t('settings.data.attachments.asideRecent', { ...dates, days })
+            : t(
+                `settings.data.attachments.${aside.received ? 'asideReceived' : 'asideNote'}`,
+                dates,
+              );
   const note =
     file.status === 'orphan'
       ? t('settings.data.attachments.noneCited', { days })
@@ -810,7 +823,7 @@ function Detail({
           </button>
         </div>
       )}
-      {note && !(aside && file.status === 'orphan') && <p className="hint">{note}</p>}
+      {note && !aside && <p className="hint">{note}</p>}
       {live.length > 0 && (
         <CitationList
           title={t('settings.data.attachments.citedBy')}

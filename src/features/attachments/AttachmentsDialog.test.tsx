@@ -623,4 +623,44 @@ describe('vue des pièces jointes', () => {
       'Mise de côté, mais de nouveau citée : elle restera.',
     );
   });
+
+  // Relecture de la PR 543 (sonde 4) : une phrase par statut pour une mise de côté.
+  it.each([
+    ['cited', 1, 0, /^Mise de côté, mais de nouveau citée : elle restera\.$/],
+    ['kept', 0, 1, /gardée depuis par une version.*elle restera\.$/],
+    ['unknown', 0, 0, /Une source n’a pas pu être lue.*attend que tout se relise/],
+    ['recent', 0, 0, /moins de 7 jours.*elle attend ce délai/],
+    ['orphan', 0, 0, /^Mise de côté le .*retirée pour de bon le 31 décembre 2026/],
+  ] as const)('une mise de côté « %s » le dit', async (status, cited, kept, expected) => {
+    const aside = { at: '2026-12-01T10:00:00Z', until: '2026-12-31T10:00:00Z', received: false };
+    await show(inv([entry('photo.png', { status, cited, kept, aside })]));
+    // La date du retrait n'est dans la liste que pour une orpheline.
+    const meta = text(q('.attachments-item .attachments-meta'));
+    expect(/retrait le/.test(meta)).toBe(status === 'orphan');
+    await click(q('.attachments-item'));
+    expect(text(q('.attachments-aside .hint'))).toMatch(expected);
+    expect(document.querySelectorAll('.attachments-detail > .hint')).toHaveLength(0);
+    const facts = text(q('.attachments-facts'));
+    expect(facts.includes('Retrait')).toBe(status === 'orphan');
+  });
+
+  it('un retrait reçu dit que « Remettre » ne vaut que pour cet appareil', async () => {
+    const aside = { at: '2026-12-01T10:00:00Z', until: '2026-12-31T10:00:00Z', received: true };
+    await show(inv([entry('photo.png', { status: 'orphan', cited: 0, aside })]));
+    await click(q('.attachments-item'));
+    expect(text(q('.attachments-aside .hint'))).toMatch(
+      /« Remettre » la garde sur cet appareil seulement\.$/,
+    );
+  });
+
+  it('la confirmation dit que les autres appareils suivront', async () => {
+    await show();
+    await click(filter('Orphelines'));
+    await click(q('.attachments-select-all input'));
+    confirm.mockResolvedValue(false);
+    await click(q('.attachments-selection .btn.primary'));
+    expect(confirm.mock.calls[0][0].message).toMatch(
+      /Les autres appareils la mettront de côté à leur tour, sauf là où une page la cite\./,
+    );
+  });
 });

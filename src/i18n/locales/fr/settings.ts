@@ -364,9 +364,9 @@ export const settings = {
         other: 'Mettre de côté {count} pièces jointes ?',
       },
       asideConfirm: {
-        one: 'Elle reste lisible pendant {days} jours. Le {date}, si rien ne la cite d’ici là, elle est retirée pour de bon de cet appareil et du coffre de synchronisation : {size} rendus. Vous pouvez la remettre jusque-là.',
+        one: 'Elle reste lisible pendant {days} jours. Le {date}, si rien ne la cite d’ici là, elle est retirée pour de bon de cet appareil et du coffre de synchronisation : {size} rendus. Les autres appareils la mettront de côté à leur tour, sauf là où une page la cite. Vous pouvez la remettre jusque-là.',
         other:
-          'Elles restent lisibles pendant {days} jours. Le {date}, celles que rien ne cite d’ici là sont retirées pour de bon de cet appareil et du coffre de synchronisation : {size} rendus. Vous pouvez les remettre jusque-là.',
+          'Elles restent lisibles pendant {days} jours. Le {date}, celles que rien ne cite d’ici là sont retirées pour de bon de cet appareil et du coffre de synchronisation : {size} rendus. Les autres appareils les mettront de côté à leur tour, sauf là où une page les cite. Vous pouvez les remettre jusque-là.',
       },
       asideDone: {
         one: '{count} pièce jointe mise de côté : {size} rendus le {date}.',
@@ -382,8 +382,14 @@ export const settings = {
       asideNote:
         'Mise de côté le {at}. Elle sera retirée pour de bon le {date} si rien ne la cite d’ici là ; elle reste lisible jusque-là.',
       asideReceived:
-        'Mise de côté le {at}, après un retrait fait sur un autre appareil de la synchronisation. Elle sera retirée pour de bon le {date} si rien ne la cite ici d’ici là.',
+        'Mise de côté le {at}, après un retrait fait sur un autre appareil de la synchronisation. Elle sera retirée pour de bon le {date} si rien ne la cite ici d’ici là. « Remettre » la garde sur cet appareil seulement.',
       asideCitedAgain: 'Mise de côté, mais de nouveau citée : elle restera.',
+      asideKeptAgain:
+        'Mise de côté, mais gardée depuis par une version, la corbeille ou l’état d’un document sans page : elle restera.',
+      asideUnknown:
+        'Mise de côté le {at}. Une source n’a pas pu être lue (journal verrouillé ou source abîmée) : elle attend que tout se relise, et ne sera retirée, à partir du {date}, que si rien ne la cite.',
+      asideRecent:
+        'Mise de côté le {at}, mais son fichier a moins de {days} jours (un import l’a peut-être repris) : elle attend ce délai, et ne sera retirée, à partir du {date}, que si rien ne la cite.',
       restore: 'Remettre',
       restored: 'Pièce jointe remise : elle ne sera pas retirée.',
       restoreFailed: 'Impossible de la remettre : {message}',

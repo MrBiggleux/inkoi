@@ -109,6 +109,11 @@ export const sync = {
       other:
         'éléments écrits par une version plus récente d’Inkoi : mettez Inkoi à jour pour les recevoir',
     },
+    unremoved: {
+      one: 'pièce jointe retirée dont la copie du coffre n’a pas pu être effacée : nouvel essai au prochain passage',
+      other:
+        'pièces jointes retirées dont la copie du coffre n’a pas pu être effacée : nouvel essai au prochain passage',
+    },
   },
   devices: 'Appareils reliés',
   thisDevice: 'cet appareil',

@@ -467,3 +467,34 @@ L'auteur a accepté l'amendement le 1er décembre 2026 avec les réponses propos
    déjà retirés.
 3. **Retrait reçu** : mis de côté sur les autres appareils où le fichier est orphelin, plutôt que seulement plus
    téléchargé, ce qui aurait laissé chaque appareil à nettoyer à la main.
+
+### Précisions après la relecture de la PR 543
+
+La relecture après coup du lot M2.3 a trouvé deux chemins qui cassaient « aucune perte », et des défauts plus légers.
+Les règles ci-dessus ne changent pas ; elles se précisent ainsi (2 décembre 2026, PR de suite).
+
+1. **Fichier absent à l'échéance** (effacé à la main, dossier vidé ou introuvable) : l'inventaire, qui part des
+   fichiers, ne dit rien de lui. Ce qui cite son identifiant est lu à part (`attachment_holds`) : cité ou gardé, il
+   quitte la liste sans être noté retiré ; inconnu, il attend ; libre seulement, il est noté retiré. Sans cela, un
+   fichier qu'une page citait de nouveau aurait vu effacer sa copie du coffre, la seule qui restait.
+2. **Identifiant réutilisé par un import** (même image, même fichier ; import par l'API, archive, allègement des
+   pages) : `copy_attachment` ne réécrit pas le fichier, mais lui redonne la date du jour. Les images d'un import par
+   l'API sont écrites hors de l'écrivain, avant les pages qui les citent : redevenue « récente », la pièce jointe ne
+   part pas entre les deux, et le retrait relit sa date juste avant de l'effacer. L'interface, elle, donne toujours un
+   identifiant neuf (collage, glisser-déposer, note rapide).
+3. **Copie du coffre** : la liste des retraits est publiée en tête du passage, mais la copie n'est effacée qu'après
+   l'application des pages reçues, et après avoir relu ce qui cite le fichier sous le verrou de l'écrivain, tenu jusqu'à
+   l'effacement : aucune écriture ne peut le citer entre les deux. Cité de nouveau (une page reçue dans le
+   même passage), le retrait sort de la liste, la copie reste et le fichier redescend ; inconnu, l'effacement attend.
+   L'effacement est noté avant d'être fait : un arrêt entre les deux laisse la copie au coffre (de la place, pas une
+   perte). Une copie qui ne s'efface pas (droits, verrou du client de synchronisation) est comptée et retentée au
+   passage suivant ; le passage, lui, continue.
+4. **Calcul pendant la synchronisation** : refait si la liste en attente ou les clés du journal ouvertes changent,
+   si le passage a envoyé ou reçu des pages, des documents, des versions ou des espaces, si le dernier calcul a échoué
+   (téléchargement illisible, copie non effacée), et au moins une fois par heure (une citation dans un réglage ne
+   passe par aucun envoi).
+5. **Date de mise de côté illisible** : reposée à la date du retrait suivant, d'où part le délai ; jamais prise pour
+   ancienne.
+6. **« Remettre » après un retrait reçu** ne vaut que pour l'appareil : le fichier y reste, mais n'est pas remis au
+   coffre tant que rien ne le cite. La vue le dit, et la confirmation dit que les autres appareils mettront le fichier
+   de côté à leur tour.

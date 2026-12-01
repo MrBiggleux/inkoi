@@ -1432,13 +1432,211 @@ fn holds_see_files_missing_from_the_disk() {
     assert_eq!((holds.of(&elsewhere), holds.of(&nobody)), (Some(true), Some(false)));
 }
 
+/// L'empreinte suit la liste en attente et les clés du journal ouvertes ; le reste (pages
+/// envoyées ou reçues, délai) est décidé par la synchronisation.
 #[test]
-fn the_holds_stamp_changes_with_what_can_cite() {
+fn the_holds_stamp_follows_the_pending_list_and_the_journal() {
     let b = Bench::new();
     let pending = vec![uuid("png")];
     let before = b.store.attachment_holds_stamp(&pending).unwrap();
     assert_eq!(before, b.store.attachment_holds_stamp(&pending).unwrap());
     assert_ne!(before, b.store.attachment_holds_stamp(&[uuid("png")]).unwrap());
-    b.page(PageKind::Document, "Nouvelle", doc(vec![paragraph("x")]));
-    assert_ne!(before, b.store.attachment_holds_stamp(&pending).unwrap());
+    let sound = b.file(&uuid("m4a"));
+    journal_entry(&b, &sound);
+    let open = b.store.attachment_holds_stamp(&pending).unwrap();
+    assert_ne!(before, open, "clé du journal ouverte");
+    b.store.journal_lock().unwrap();
+    assert_eq!(before, b.store.attachment_holds_stamp(&pending).unwrap());
+}
+
+// ------------------------------------------------------------------------------------------
+// Relecture de la PR 543 : sondes et mutations devenues des essais
+
+impl Bench {
+    /// Mise de côté notée à une date donnée (texte libre : une date illisible aussi).
+    fn force_aside_at(&self, id: &str, at: &str) {
+        self.store
+            .conn
+            .execute(
+                "INSERT INTO attachments_aside (id, aside_at, received) VALUES (?1, ?2, 0)",
+                params![id, at],
+            )
+            .unwrap();
+    }
+
+    /// Date du fichier reculée de `days` jours (le fichier de l'essai vient d'être écrit).
+    fn age(&self, id: &str, days: u64) {
+        let file = std::fs::OpenOptions::new()
+            .write(true)
+            .open(self.dir.path().join(id))
+            .unwrap();
+        let at = std::time::SystemTime::now() - std::time::Duration::from_secs(days * 86_400);
+        file.set_modified(at).unwrap();
+    }
+}
+
+/// Sonde 1 : un fichier absent du disque à l'échéance, qu'une page cite de nouveau, n'est pas noté
+/// retiré (sa copie du coffre est peut-être la seule qui reste).
+#[test]
+fn a_missing_file_that_a_page_cites_again_is_not_noted_removed() {
+    let b = Bench::new();
+    let photo = b.file(&uuid("png"));
+    let other = b.file(&uuid("png"));
+    b.page(PageKind::Document, "Autre", doc(vec![image(&other, "")]));
+    b.set_aside(&[&photo]);
+    b.page(PageKind::Document, "Cite encore", doc(vec![image(&photo, "")]));
+    std::fs::remove_file(b.dir.path().join(&photo)).unwrap();
+    let purged = b.purge();
+    assert_eq!((purged.kept, purged.removed), (vec![photo.clone()], vec![]));
+    assert!(b.store.attachments_vault_pending().unwrap().is_empty());
+    assert!(
+        b.store.attachments_aside_map().unwrap().is_empty(),
+        "elle quitte la liste"
+    );
+}
+
+/// Variante : dossier des pièces jointes introuvable. Rien n'est lu sur le disque : seul ce qui
+/// cite chaque identifiant décide.
+#[test]
+fn a_missing_folder_decides_by_what_cites_each_file() {
+    let b = Bench::new();
+    let cited = b.file(&uuid("png"));
+    let free = b.file(&uuid("png"));
+    b.set_aside(&[&cited, &free]);
+    b.page(PageKind::Document, "Cite", doc(vec![image(&cited, "")]));
+    std::fs::remove_dir_all(b.dir.path()).unwrap();
+    let purged = b.purge();
+    assert_eq!(purged.kept, vec![cited.clone()]);
+    assert_eq!(purged.removed, vec![free.clone()]);
+    assert_eq!(b.store.attachments_vault_pending().unwrap(), vec![free]);
+}
+
+/// Absente du disque, et une source n'a pas été lue : elle attend.
+#[test]
+fn a_missing_file_waits_while_the_journal_is_locked() {
+    let b = Bench::new();
+    let sound = b.file(&uuid("m4a"));
+    let lost = b.file(&uuid("png"));
+    journal_entry(&b, &sound);
+    b.set_aside(&[&lost]);
+    std::fs::remove_file(b.dir.path().join(&lost)).unwrap();
+    b.store.journal_lock().unwrap();
+    let purged = b.purge();
+    assert_eq!((purged.waiting, purged.removed), (vec![lost.clone()], vec![]));
+}
+
+/// Sonde 2 : un import qui retrouve une image mise de côté et échue (même contenu, même
+/// identifiant) lui redonne une date récente ; le retrait, qui passe entre l'écriture des images
+/// et celle des pages, ne l'efface pas. Horloge réelle : mise de côté et fichier vieillis.
+#[test]
+fn an_import_reusing_an_image_set_aside_keeps_it_until_its_page_is_written() {
+    let b = Bench::new();
+    let data = b"octets d'une image importee".to_vec();
+    let id = crate::import::images::image_attachment_id(&data, "photo.png");
+    assert!(crate::import::copy_attachment(b.dir.path(), &id, &mut &data[..]).unwrap());
+    b.age(&id, 60);
+    let long_ago = (Utc::now() - chrono::Duration::days(ASIDE_DAYS + 1)).to_rfc3339();
+    b.force_aside_at(&id, &long_ago);
+    // Sans import, elle partirait maintenant.
+    let report_before = b.store.attachment_inventory(b.dir.path()).unwrap();
+    assert_eq!(report_before.files[0].status, AttachmentStatus::Orphan);
+    // L'import la retrouve : pas réécrite, mais datée de maintenant.
+    assert!(!crate::import::copy_attachment(b.dir.path(), &id, &mut &data[..]).unwrap());
+    let purged = b.store.attachments_purge_due(b.dir.path()).unwrap();
+    assert_eq!((purged.waiting, purged.removed), (vec![id.clone()], vec![]));
+    b.page(PageKind::Document, "Importée", doc(vec![image(&id, "")]));
+    assert!(b.exists(&id));
+    // Au retrait suivant, citée : elle quitte la liste.
+    assert_eq!(b.store.attachments_purge_due(b.dir.path()).unwrap().kept, vec![id]);
+}
+
+/// La date reposée par `copy_attachment` est relue juste avant d'effacer : un import qui reprend
+/// le fichier après le calcul de l'inventaire le garde aussi.
+#[test]
+fn a_file_reused_after_the_inventory_is_read_again_before_removal() {
+    let b = Bench::new();
+    let lost = b.file(&uuid("png"));
+    b.age(&lost, 60);
+    let long_ago = (Utc::now() - chrono::Duration::days(ASIDE_DAYS + 1)).to_rfc3339();
+    b.force_aside_at(&lost, &long_ago);
+    assert!(super::cleanup::tests_settled_file(
+        &b.dir.path().join(&lost),
+        Utc::now()
+    ));
+    b.age(&lost, 0);
+    assert!(!super::cleanup::tests_settled_file(
+        &b.dir.path().join(&lost),
+        Utc::now() - chrono::Duration::days(ORPHAN_AFTER_DAYS)
+    ));
+}
+
+/// Mutation M7 : une source abîmée rend inconnu ce que rien d'autre ne cite, pour les
+/// identifiants absents du disque comme pour l'inventaire.
+#[test]
+fn holds_see_a_damaged_source() {
+    let b = Bench::new();
+    let photo = b.file(&uuid("png"));
+    let page = b.page(PageKind::Document, "Notes", doc(vec![image(&photo, "")]));
+    b.store.create_version(&page, VersionOrigin::Manual, None).unwrap();
+    b.store
+        .conn
+        .execute("UPDATE version_chunks SET data = x'01ffff' WHERE page_id = ?1", [&page])
+        .unwrap();
+    let elsewhere = uuid("png");
+    let holds = b.store.attachment_holds(std::slice::from_ref(&elsewhere)).unwrap();
+    assert!(holds.unread);
+    assert_eq!(holds.of(&elsewhere), None);
+}
+
+/// Mutation M10 : un fichier qui ne s'efface pas reste mis de côté, et n'est pas noté retiré.
+#[cfg(unix)]
+#[test]
+fn a_file_that_cannot_be_deleted_waits() {
+    use std::os::unix::fs::PermissionsExt;
+    let b = Bench::new();
+    let lost = b.file(&uuid("png"));
+    b.set_aside(&[&lost]);
+    std::fs::set_permissions(b.dir.path(), std::fs::Permissions::from_mode(0o555)).unwrap();
+    let purged = b.purge();
+    std::fs::set_permissions(b.dir.path(), std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!((purged.waiting, purged.removed), (vec![lost.clone()], vec![]));
+    assert!(b.exists(&lost));
+    assert!(b.store.attachments_vault_pending().unwrap().is_empty());
+    assert!(b.of(&lost).aside.is_some());
+}
+
+/// Mutation M11 : une date de mise de côté illisible compte comme aujourd'hui, jamais comme
+/// très ancienne.
+#[test]
+fn an_unreadable_aside_date_never_makes_a_file_due() {
+    let b = Bench::new();
+    let lost = b.file(&uuid("png"));
+    b.force_aside_at(&lost, "pas une date");
+    let when = due();
+    let purged = b.store.attachments_purge_due_at(b.dir.path(), when).unwrap();
+    assert_eq!(purged, cleanup::PurgeReport::default());
+    assert!(b.exists(&lost));
+    // Reposée à la date du retrait : le délai part de là.
+    assert_eq!(b.store.attachments_aside_map().unwrap()[&lost].at, when);
+    let later = b
+        .store
+        .attachments_purge_due_at(b.dir.path(), when + chrono::Duration::days(ASIDE_DAYS))
+        .unwrap();
+    assert_eq!(later.removed, vec![lost]);
+}
+
+#[test]
+fn copy_attachment_refreshes_the_date_of_a_reused_file() {
+    let b = Bench::new();
+    let id = b.file(&uuid("png"));
+    b.age(&id, 60);
+    assert!(!crate::import::copy_attachment(b.dir.path(), &id, &mut &b"autre"[..]).unwrap());
+    let modified: DateTime<Utc> = std::fs::metadata(b.dir.path().join(&id))
+        .unwrap()
+        .modified()
+        .unwrap()
+        .into();
+    assert!(Utc::now() - modified < chrono::Duration::minutes(1));
+    // Le contenu n'est pas réécrit.
+    assert_eq!(std::fs::read(b.dir.path().join(&id)).unwrap(), id.as_bytes());
 }

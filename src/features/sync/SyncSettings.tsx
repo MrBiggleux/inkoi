@@ -550,6 +550,13 @@ function Dashboard({
                 <strong>{report.newer}</strong> {t('sync.stats.newer', { count: report.newer })}
               </span>
             )}
+            {/* Un ancien rapport (version d'avant M2.3) n'a pas ce compte. */}
+            {(report.attachmentsUnremoved ?? 0) > 0 && (
+              <span className="warn">
+                <strong>{report.attachmentsUnremoved}</strong>{' '}
+                {t('sync.stats.unremoved', { count: report.attachmentsUnremoved })}
+              </span>
+            )}
           </div>
         )}
       </div>

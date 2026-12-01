@@ -120,6 +120,19 @@ impl Holds {
     }
 }
 
+/// Le fichier est-il toujours plus ancien que `settled` ? Une date illisible ou un fichier qui ne
+/// se lit plus ne le sont pas : rien n'est effacé sur un doute.
+fn settled_file(path: &Path, settled: DateTime<Utc>) -> bool {
+    std::fs::metadata(path)
+        .and_then(|meta| meta.modified())
+        .is_ok_and(|at| DateTime::<Utc>::from(at) <= settled)
+}
+
+#[cfg(test)]
+pub(super) fn tests_settled_file(path: &Path, settled: DateTime<Utc>) -> bool {
+    settled_file(path, settled)
+}
+
 fn parse_time(text: &str) -> Option<DateTime<Utc>> {
     DateTime::parse_from_rfc3339(text).ok().map(|at| at.with_timezone(&Utc))
 }
@@ -196,9 +209,10 @@ impl SqliteStore {
                 bytes += file.size;
             }
         }
+        let taken: HashSet<&str> = accepted.iter().map(String::as_str).collect();
         let mut refused: Vec<String> = ids
             .iter()
-            .filter(|id| !accepted.contains(id) && !already.contains(id.as_str()))
+            .filter(|id| !taken.contains(id.as_str()) && !already.contains(id.as_str()))
             .cloned()
             .collect();
         refused.sort();
@@ -242,28 +256,65 @@ impl SqliteStore {
     /// [`SqliteStore::attachments_purge_due`] à la date `now`. Sans échéance passée, rien n'est
     /// calculé : aucun parcours de la base. À appeler sur l'écrivain.
     pub fn attachments_purge_due_at(&self, dir: &Path, now: DateTime<Utc>) -> Result<PurgeReport> {
-        let due: Vec<String> = self
-            .attachments_aside_map()?
-            .into_iter()
-            .filter(|(_, aside)| aside.until <= now)
-            .map(|(id, _)| id)
-            .collect();
+        // Une date illisible n'est jamais échue : elle est reposée à `now`, et le délai part de là.
+        let mut due = Vec::new();
+        let mut unreadable = Vec::new();
+        {
+            let mut stmt = self.conn.prepare("SELECT id, aside_at FROM attachments_aside")?;
+            let rows = stmt.query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)))?;
+            for row in rows {
+                let (id, at) = row?;
+                match parse_time(&at) {
+                    Some(at) if at + Duration::days(ASIDE_DAYS) <= now => due.push(id),
+                    Some(_) => {}
+                    None => unreadable.push(id),
+                }
+            }
+        }
+        if !unreadable.is_empty() {
+            let at = now.to_rfc3339();
+            self.transaction(|store| {
+                let mut stmt = store
+                    .conn
+                    .prepare("UPDATE attachments_aside SET aside_at = ?2 WHERE id = ?1")?;
+                for id in &unreadable {
+                    stmt.execute(params![id, at])?;
+                }
+                Ok(())
+            })?;
+        }
         let mut report = PurgeReport::default();
         if due.is_empty() {
             return Ok(report);
         }
         let inventory = self.attachment_inventory_at(dir, now)?;
         let files: HashMap<&str, _> = inventory.files.iter().map(|f| (f.id.as_str(), f)).collect();
+        // Absentes du disque (fichier effacé à la main, dossier vidé ou introuvable) : l'inventaire,
+        // qui part des fichiers, ne dit rien d'elles. Ce qui les cite est lu à part : une page qui
+        // en cite une encore ne la voit pas notée retirée, ce qui effacerait la copie du coffre.
+        let missing: Vec<String> = due
+            .iter()
+            .filter(|id| !files.contains_key(id.as_str()) && !dir.join(id).exists())
+            .cloned()
+            .collect();
+        let holds = self.attachment_holds(&missing)?;
+        let settled = now - Duration::days(super::ORPHAN_AFTER_DAYS);
         for id in due {
             match files.get(id.as_str()) {
                 // Hors de l'inventaire mais sur le disque : un nom qui n'est pas celui d'une pièce
                 // jointe. Il n'est jamais retiré, et quitte la liste.
                 None if dir.join(&id).exists() => report.kept.push(id),
-                // Déjà absent du disque : il ne reste qu'à le noter retiré.
-                None => report.removed.push(id),
+                None => match holds.of(&id) {
+                    Some(true) => report.kept.push(id),
+                    None => report.waiting.push(id),
+                    Some(false) => report.removed.push(id),
+                },
                 Some(file) => match file.status {
                     AttachmentStatus::Cited | AttachmentStatus::Kept => report.kept.push(id),
                     AttachmentStatus::Unknown | AttachmentStatus::Recent => report.waiting.push(id),
+                    // Relu juste avant d'effacer : un import a pu le reprendre depuis l'inventaire
+                    // (`copy_attachment` lui redonne une date récente).
+                    AttachmentStatus::Orphan if !settled_file(&dir.join(&id), settled) => report.waiting.push(id),
                     AttachmentStatus::Orphan => match std::fs::remove_file(dir.join(&id)) {
                         Ok(()) => {
                             report.bytes += file.size;
@@ -390,35 +441,42 @@ impl SqliteStore {
         })
     }
 
-    /// Empreinte de ce qui peut changer ce que tiennent des pièces jointes : pages, versions,
-    /// corbeille, quarantaine, états Yjs, clés du journal ouvertes. La synchronisation ne
-    /// refait le calcul pour des retraits en attente que si elle change (ou si la liste change).
-    /// Ni identifiant ni contenu : elle est rangée dans un réglage, que l'inventaire lit.
+    /// Empreinte des retraits en attente `pending` et des clés du journal ouvertes : la
+    /// synchronisation y ajoute ce que son passage a changé (pages, documents, versions, espaces
+    /// reçus ou envoyés) et l'heure du dernier calcul pour décider de le refaire
+    /// (`inkoi-sync`, `removals::settle`). Aucune écriture : elle se garde en mémoire.
     pub fn attachment_holds_stamp(&self, pending: &[String]) -> Result<String> {
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
         pending.hash(&mut hasher);
-        let counts: (i64, Option<String>, i64, Option<String>, i64, i64, i64) = self.conn.query_row(
-            "SELECT (SELECT count(*) FROM pages), (SELECT max(updated_at) FROM pages),
-                    (SELECT count(*) FROM page_versions), (SELECT max(created_at) FROM page_versions),
-                    (SELECT count(*) FROM trash), (SELECT count(*) FROM pages_quarantine),
-                    (SELECT count(*) FROM doc_states)",
-            [],
-            |row| {
-                Ok((
-                    row.get(0)?,
-                    row.get(1)?,
-                    row.get(2)?,
-                    row.get(3)?,
-                    row.get(4)?,
-                    row.get(5)?,
-                    row.get(6)?,
-                ))
-            },
-        )?;
-        counts.hash(&mut hasher);
         let mut open = self.journal_open_ids();
         open.sort();
         open.hash(&mut hasher);
         Ok(format!("{:016x}", hasher.finish()))
+    }
+
+    /// Retire de la liste publiée des retraits que quelque chose cite de nouveau ici (une page
+    /// reçue, une version restaurée) : leur copie du coffre n'est pas effacée, et l'union des
+    /// dossiers la fait redescendre, puisque le fichier manque ici.
+    pub fn attachments_withdraw_removals(&self, ids: &[String]) -> Result<()> {
+        self.transaction(|store| {
+            let mut stmt = store.conn.prepare("DELETE FROM attachments_removed WHERE id = ?1")?;
+            for id in ids {
+                stmt.execute([id])?;
+            }
+            Ok(())
+        })
+    }
+
+    /// Une copie du coffre n'a pas pu être effacée : elle le sera au passage suivant.
+    pub fn attachments_vault_not_cleared(&self, ids: &[String]) -> Result<()> {
+        self.transaction(|store| {
+            let mut stmt = store
+                .conn
+                .prepare("UPDATE attachments_removed SET vault_cleared = 0 WHERE id = ?1")?;
+            for id in ids {
+                stmt.execute([id])?;
+            }
+            Ok(())
+        })
     }
 }

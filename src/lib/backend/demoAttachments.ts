@@ -263,7 +263,9 @@ export function setAside(
 
 /**
  * Retrait à l'échéance (M2.3), comme le cœur : de nouveau citée ou gardée, elle quitte la liste ;
- * orpheline, elle est retirée ; inconnue ou récente, elle attend. Rend les identifiants retirés.
+ * orpheline, elle est retirée ; inconnue ou récente, elle attend. Un fichier absent est jugé
+ * d'après ce qui le cite (il est compté comme un fichier ancien et vide) : cité, il quitte la liste
+ * sans être retiré. Rend les identifiants retirés.
  */
 export function purgeDue(
   sources: DemoAttachmentSources,
@@ -274,12 +276,21 @@ export function purgeDue(
     ([, mark]) => new Date(mark.at).getTime() + ASIDE_DAYS * DAY <= now,
   );
   if (!due.length) return [];
-  const files = new Map(attachmentInventory({ ...sources, aside }).files.map((f) => [f.id, f]));
+  const present = new Set(sources.files.map((f) => f.id));
+  const absent = due
+    .map(([id]) => id)
+    .filter((id) => !present.has(id))
+    .map((id) => ({ id, size: 0, modified: new Date(0).toISOString() }));
+  const files = new Map(
+    attachmentInventory({ ...sources, files: [...sources.files, ...absent], aside }).files.map(
+      (f) => [f.id, f],
+    ),
+  );
   const removed: string[] = [];
   for (const [id] of due) {
     const status = files.get(id)?.status;
     if (status === 'cited' || status === 'kept') aside.delete(id);
-    else if (status === 'orphan' || status === undefined) {
+    else if (status === 'orphan') {
       aside.delete(id);
       removed.push(id);
     }

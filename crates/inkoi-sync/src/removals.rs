@@ -5,18 +5,24 @@
 //! appareil qui le garde. Un retrait est donc publié :
 //!
 //! - l'appareil qui retire un fichier le note dans `devices/<appareil>/attachments-removed.enc`
-//!   (identifiant et date), puis efface une fois la copie du coffre ;
-//! - les autres lisent ces listes et se règlent sur ce qui cite le fichier chez eux : cité ou
-//!   gardé, il reste (et revient au coffre s'il y manque) ; inconnu, il attend ; libre, il est mis
-//!   de côté avec son propre délai. Un fichier listé qui manque ici n'est téléchargé que s'il est
-//!   cité ou gardé ici.
+//!   (identifiant et date), en tête du passage ([`publish`]) ;
+//! - l'union des dossiers laisse de côté les identifiants listés par un appareil ([`listed`]) ;
+//! - après l'application des pages reçues ([`settle`]), chacun est réglé sur ce qui le cite ici.
+//!   Un retrait de cet appareil : copie du coffre effacée une fois si rien ne le cite, retrait
+//!   retiré de la liste si quelque chose le cite de nouveau (la copie redescend), attente si une
+//!   source n'a pas été lue. Un retrait reçu : fichier cité ou gardé, il reste (et revient au
+//!   coffre s'il y manque) ; inconnu, il attend ; libre, il est mis de côté avec son propre délai.
+//!   Un fichier listé qui manque ici n'est téléchargé que s'il est cité ou gardé ici.
 //!
 //! Le calcul de ce qui cite (tout l'inventaire du cœur) ne se fait que si un identifiant listé
-//! concerne l'appareil, et que la liste ou la base a changé depuis le dernier calcul.
+//! concerne l'appareil, et qu'il peut avoir changé : liste en attente ou clés du journal ouvertes
+//! différentes, pages, documents, versions ou espaces envoyés ou reçus par ce passage, dernier
+//! calcul en échec, ou plus d'une heure depuis le dernier.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
-use std::sync::Mutex;
+use std::sync::{LazyLock, Mutex};
+use std::time::{Duration, Instant};
 
 use chrono::Utc;
 use inkoi_core::citations::cleanup::RemovedAttachment;
@@ -30,26 +36,41 @@ use crate::record::{open_attachment, open_json, seal_attachment, seal_json};
 pub(crate) const REMOVED_FILE: &str = "attachments-removed.enc";
 /// Nature du fichier, liée à son chiffré.
 const NATURE: &str = "attachments-removed";
-/// Empreinte du dernier calcul (`SqliteStore::attachment_holds_stamp`) : ni identifiant ni
-/// contenu.
-pub const CHECKED_KEY: &str = "sync.attachmentRemovals";
 
-/// Publie la liste des retraits de cet appareil, puis efface du coffre, une fois, la copie de
-/// ceux qui n'y ont pas encore été effacés. Rend les identifiants listés par tous les appareils.
-pub(crate) fn publish(store: &Mutex<SqliteStore>, options: &SyncOptions) -> Result<HashSet<String>> {
-    let lock = || store.lock().map_err(|_| SyncError::Poisoned);
-    let (local, pending) = {
-        let store = lock()?;
-        (
-            store.attachments_removed_published(Utc::now())?,
-            store.attachments_vault_pending()?,
-        )
-    };
+/// Dernier calcul mené à bien, par coffre, appareil et base ouverte : empreinte des retraits en
+/// attente et des clés du journal ouvertes, et son heure. En mémoire ; au lancement, le calcul
+/// est refait une fois.
+static CHECKED: LazyLock<Mutex<HashMap<String, (String, Instant)>>> = LazyLock::new(Default::default);
+
+/// Au plus tard, le calcul est refait au bout de ce délai : une citation nouvelle hors des pages
+/// (réglage, bibliothèque des décors) ne passe par aucun envoi.
+const RECHECK: Duration = Duration::from_secs(60 * 60);
+
+/// Le passage a reçu ou envoyé quelque chose qui peut citer une pièce jointe : une écriture locale
+/// part au passage qui la suit, une page reçue est déjà appliquée.
+fn pass_changed(report: &SyncReport) -> bool {
+    report.sent
+        + report.received
+        + report.deleted
+        + report.docs_sent
+        + report.docs_received
+        + report.versions_sent
+        + report.versions_received
+        > 0
+        || report.spaces_changed
+}
+
+/// Publie la liste des retraits de cet appareil (avant tout effacement de la copie du coffre :
+/// un appareil qui verrait la copie disparaître sans elle la remettrait).
+pub(crate) fn publish(store: &Mutex<SqliteStore>, options: &SyncOptions) -> Result<()> {
+    let local = store
+        .lock()
+        .map_err(|_| SyncError::Poisoned)?
+        .attachments_removed_published(Utc::now())?;
     let own = options.root.join(DEVICES_DIR).join(options.device).join(REMOVED_FILE);
     let published = std::fs::read(&own)
         .ok()
         .and_then(|data| open_json::<Vec<RemovedAttachment>>(options.vault, NATURE, &data).ok());
-    // La liste d'abord : un appareil qui verrait la copie disparaître sans elle la remettrait.
     let stale = match &published {
         Some(list) => *list != local,
         None => !local.is_empty(),
@@ -57,19 +78,16 @@ pub(crate) fn publish(store: &Mutex<SqliteStore>, options: &SyncOptions) -> Resu
     if stale {
         write_atomic(&own, &seal_json(options.vault, NATURE, &local)?)?;
     }
-    if !pending.is_empty() {
-        let remote_dir = options.root.join(ATTACHMENTS_DIR);
-        for id in &pending {
-            let path = remote_dir.join(format!("{}.enc", options.vault.file_name("attachment", id)));
-            match std::fs::remove_file(&path) {
-                Ok(()) => {}
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-                Err(error) => return Err(error.into()),
-            }
-        }
-        lock()?.attachments_vault_cleared(&pending)?;
-    }
-    let mut listed: HashSet<String> = local.into_iter().map(|r| r.id).collect();
+    Ok(())
+}
+
+/// Identifiants listés par un retrait, de cet appareil (relus en base juste avant l'union) ou
+/// d'un autre ; un identifiant qui n'en est pas un (`../…`) est écarté.
+pub(crate) fn listed(store: &Mutex<SqliteStore>, options: &SyncOptions) -> Result<HashSet<String>> {
+    let mut listed = store
+        .lock()
+        .map_err(|_| SyncError::Poisoned)?
+        .attachments_removed_ids()?;
     if let Ok(devices) = std::fs::read_dir(options.root.join(DEVICES_DIR)) {
         for device in devices.flatten() {
             if device.file_name().to_str() == Some(options.device) {
@@ -80,15 +98,20 @@ pub(crate) fn publish(store: &Mutex<SqliteStore>, options: &SyncOptions) -> Resu
             };
             // Illisible pour l'instant (copie en cours) : relue au prochain passage.
             if let Ok(list) = open_json::<Vec<RemovedAttachment>>(options.vault, NATURE, &data) {
-                listed.extend(list.into_iter().map(|r| r.id).filter(|id| is_attachment_id(id)));
+                listed.extend(list.into_iter().map(|r| r.id));
             }
         }
     }
+    listed.retain(|id| is_attachment_id(id));
     Ok(listed)
 }
 
-/// Règle les fichiers listés que l'union a laissés de côté (`listed`), après l'application des
-/// pages reçues : ce qui les cite ici est alors à jour.
+/// Règle les fichiers listés que l'union a laissés de côté (`listed`), et la copie du coffre des
+/// retraits de cet appareil, après l'application des pages reçues : ce qui les cite ici est
+/// alors à jour. Une copie du coffre qui ne s'efface pas est comptée, pas fatale : le passage
+/// continue, et l'essai reprend au suivant. Une remise au coffre ou un téléchargement qui échouent
+/// à l'écriture font échouer le passage, comme dans l'union des dossiers ; une copie reçue
+/// illisible (copie en cours) est comptée et retentée.
 pub(crate) fn settle(
     store: &Mutex<SqliteStore>,
     db: Option<&Database>,
@@ -99,23 +122,23 @@ pub(crate) fn settle(
     let Some(local_dir) = options.attachments else {
         return Ok(());
     };
-    if listed.is_empty() {
-        return Ok(());
-    }
     let lock = || store.lock().map_err(|_| SyncError::Poisoned);
     let remote_dir = options.root.join(ATTACHMENTS_DIR);
-    let in_vault = |id: &str| {
-        remote_dir
-            .join(format!("{}.enc", options.vault.file_name("attachment", id)))
-            .is_file()
-    };
+    let vault_path = |id: &str| remote_dir.join(format!("{}.enc", options.vault.file_name("attachment", id)));
     let here = |id: &str| local_dir.join(id).is_file();
-    let seen = lock()?.attachments_removals_seen()?;
+    let (seen, own, mut clear) = {
+        let store = lock()?;
+        (
+            store.attachments_removals_seen()?,
+            store.attachments_removed_ids()?,
+            store.attachments_vault_pending()?,
+        )
+    };
     let mut unseen = Vec::new();
     let mut upload = Vec::new();
     let mut download = Vec::new();
     for id in listed {
-        match (here(id), in_vault(id)) {
+        match (here(id), vault_path(id).is_file()) {
             (true, vault) => {
                 if !seen.contains(id) {
                     unseen.push(id.clone());
@@ -128,21 +151,79 @@ pub(crate) fn settle(
             (false, false) => {}
         }
     }
-    let mut pending: Vec<String> = unseen.iter().chain(&upload).chain(&download).cloned().collect();
+    let mut pending: Vec<String> = unseen
+        .iter()
+        .chain(&upload)
+        .chain(&download)
+        .chain(&clear)
+        .cloned()
+        .collect();
     pending.sort();
     pending.dedup();
     if pending.is_empty() {
         return Ok(());
     }
+    let key = format!(
+        "{}|{}|{:p}",
+        options.root.display(),
+        options.device,
+        store as *const Mutex<SqliteStore>
+    );
     let stamp = lock()?.attachment_holds_stamp(&pending)?;
-    let checked = lock()?.get_setting(CHECKED_KEY)?;
-    if checked.as_ref().and_then(|v| v.as_str()) == Some(stamp.as_str()) {
+    let fresh = CHECKED
+        .lock()
+        .map_err(|_| SyncError::Poisoned)?
+        .get(&key)
+        .is_some_and(|(last, at)| *last == stamp && at.elapsed() < RECHECK);
+    if fresh && !pass_changed(report) {
         return Ok(());
     }
     let holds = match db {
         Some(db) => db.read(|s| s.attachment_holds(&pending))?,
         None => lock()?.attachment_holds(&pending)?,
     };
+    let mut failed = false;
+
+    // Retraits de cet appareil : cités de nouveau, ils sortent de la liste (leur copie reste au
+    // coffre et redescend) ; inconnus, ils attendent ; libres, leur copie est effacée.
+    let withdrawn: Vec<String> = pending
+        .iter()
+        .filter(|id| own.contains(*id) && holds.of(id) == Some(true))
+        .cloned()
+        .collect();
+    lock()?.attachments_withdraw_removals(&withdrawn)?;
+    // Les autres attendent l'effacement, décidé plus bas sous l'écrivain.
+    clear.retain(|id| !withdrawn.contains(id) && holds.of(id).is_none_or(|held| !held));
+    let mut kept = Vec::new();
+    if !clear.is_empty() {
+        // Relu sous le verrou de l'écrivain, tenu jusqu'à l'effacement : aucune écriture (version
+        // restaurée, page enregistrée) ne peut citer le fichier entre la lecture et l'effacement de
+        // ce qui est peut-être sa dernière copie. Seul ce calcul décide : libre, la copie part ;
+        // cité ou inconnu (journal verrouillé, source abîmée), elle attend.
+        let store = lock()?;
+        let now = store.attachment_holds(&clear)?;
+        clear.retain(|id| now.of(id) == Some(false));
+        // Noté effacé d'abord : un arrêt entre les deux laisse la copie au coffre (de la place,
+        // pas une perte), plutôt qu'un effacement refait plus tard sur une copie qu'un autre
+        // appareil vient de remettre.
+        store.attachments_vault_cleared(&clear)?;
+        for id in &clear {
+            match std::fs::remove_file(vault_path(id)) {
+                Ok(()) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(_) => kept.push(id.clone()),
+            }
+        }
+        if !kept.is_empty() {
+            store.attachments_vault_not_cleared(&kept)?;
+        }
+    }
+    if !kept.is_empty() {
+        report.attachments_unremoved += kept.len();
+        failed = true;
+    }
+
+    // Retraits reçus.
     unseen.sort();
     let put = lock()?.attachments_apply_removals(&unseen, &holds, Utc::now())?;
     report.attachments_set_aside += put.len();
@@ -163,10 +244,18 @@ pub(crate) fn settle(
         if receive(options, &remote_dir, local_dir, id)? {
             report.attachments_received += 1;
         } else {
+            // Copie en cours chez le client de synchronisation : retentée au passage suivant.
             report.unreadable += 1;
+            failed = true;
         }
     }
-    lock()?.set_setting(CHECKED_KEY, &serde_json::json!(stamp))?;
+    // Un échec efface le dernier calcul : le passage suivant le refait, même sans rien de neuf.
+    let mut checked = CHECKED.lock().map_err(|_| SyncError::Poisoned)?;
+    if failed {
+        checked.remove(&key);
+    } else {
+        checked.insert(key, (stamp, Instant::now()));
+    }
     Ok(())
 }
 

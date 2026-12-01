@@ -210,7 +210,17 @@ pub fn copy_attachment(dir: &Path, id: &str, reader: &mut dyn Read) -> std::io::
     std::fs::create_dir_all(dir)?;
     let target = dir.join(id);
     if target.exists() {
-        return Ok(false);
+        // Déjà là (même image, même fichier d'un import, image d'un allègement) : il est réutilisé
+        // tel quel, mais sa date est remise à maintenant. Écrit hors de l'écrivain, avant la page qui
+        // le citera, il redevient « récent » : un retrait en attente (M2.3) ne l'efface pas entre
+        // les deux. Si la date ne se pose pas (retiré entre-temps, droits), il est réécrit.
+        let touched = std::fs::OpenOptions::new()
+            .write(true)
+            .open(&target)
+            .and_then(|file| file.set_modified(std::time::SystemTime::now()));
+        if touched.is_ok() {
+            return Ok(false);
+        }
     }
     // Écriture dans un fichier voisin renommé à la fin : jamais de pièce jointe tronquée.
     let partial = dir.join(format!(".{id}.partiel"));
