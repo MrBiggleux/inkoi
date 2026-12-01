@@ -11,4 +11,9 @@ permissions = [
   "allow-sync-now",
   "allow-sync-configure",
   "allow-sync-disconnect",
+  "allow-sync-choose-destination",
+  "allow-sync-inspect-destination",
+  "allow-sync-relocate",
+  "allow-sync-relocate-cancel",
+  "allow-sync-old-folder",
 ]

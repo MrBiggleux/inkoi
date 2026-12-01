@@ -457,7 +457,7 @@ export const en: HelpContent = {
       title: 'Sync',
       summary: 'Find your pages on several devices, end-to-end encrypted.',
       keywords:
-        'sync device folder onedrive drive nas syncthing qsync passphrase encryption conflict copy merge mirror join take over yjs',
+        'sync device folder onedrive drive nas syncthing qsync passphrase encryption conflict copy merge mirror join take over move change folder usb external drive yjs',
       blocks: [
         {
           type: 'p',
@@ -474,6 +474,10 @@ export const en: HelpContent = {
         {
           type: 'p',
           text: 'Each device only writes in its own folder of the vault: your sync tool should never create a conflicted copy. If it leaves some (“(1)”, “conflicted copy”, “sync-conflict”…), the dashboard lists them: Inkoi ignores them and you can delete them; if they come back, check that the tool syncs the folder only once.',
+        },
+        {
+          type: 'p',
+          text: 'To **change the vault folder** without creating a new vault, use **Move the vault…** (Settings › Sync): the vault is copied to the chosen folder, the copy is checked, then this device is linked to it without sending anything again. The old folder stays in place; deleting it is offered separately. On your other devices, **Change folder…** links them to the new folder. **Copy the vault…** makes a copy on a USB stick, an external drive or a network share: it can be taken over on any computer with **Join a vault** then **Take over the vault**, with the passphrase.',
         },
         {
           type: 'tip',

@@ -10,6 +10,7 @@ pub mod error;
 mod foreign;
 pub mod journal;
 pub mod record;
+pub mod relocate;
 mod removals;
 pub mod versions;
 pub mod vv;

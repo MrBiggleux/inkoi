@@ -10,6 +10,8 @@ argon2 = "0.5"
 chacha20poly1305 = "0.10"
 chrono.workspace = true
 flate2 = "1"
+# Place libre de la destination avant de copier le coffre (M2.5), comme le cœur pour la base.
+fs4 = { version = "1", default-features = false, features = ["sync"] }
 getrandom = "0.3"
 hex = "0.4"
 hmac = "0.12"

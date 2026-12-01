@@ -125,6 +125,7 @@ const NOT_AWAITED = [
   'secretsStatus',
   'syncStatus',
   'syncInspectFolder',
+  'syncInspectDestination',
   'syncCheckFolder',
   'checkUpdate',
   // Opérations longues, distantes ou interrompues par la sortie de toute façon
@@ -176,6 +177,11 @@ const NOT_AWAITED = [
   'syncUnlock',
   'syncNow',
   'syncDisconnect',
+  // Déplacer ou copier le coffre (M2.5) : copie longue, annulée et retirée par une sortie
+  'syncChooseDestination',
+  'syncRelocate',
+  'syncRelocateCancel',
+  'syncOldFolder',
   'downloadUpdate',
   'installUpdate',
   'journalUnlock',

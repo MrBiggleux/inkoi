@@ -36,6 +36,7 @@ import './sync.css';
 import { describeError, useT } from '@/i18n';
 import { toast } from '@/store/toasts';
 import { useNow } from '@/lib/useNow';
+import { MovedNotice, OldFolderNotice, RelocateButton } from './RelocateVault';
 
 export function SyncSettings() {
   const t = useT();
@@ -59,6 +60,11 @@ export function SyncSettings() {
     setStatus(next);
     void run(true);
   };
+  // Coffre déplacé ou dossier changé (M2.5) : un passage confirme que rien n'est à renvoyer.
+  const relocated = (next: SyncStatus) => {
+    setStatus(next);
+    void run();
+  };
 
   return (
     <AnimatePresence mode="wait" initial={false}>
@@ -71,12 +77,18 @@ export function SyncSettings() {
         {!status.configured ? (
           <Setup defaultName={status.deviceName} onDone={connected} />
         ) : !status.unlocked ? (
-          <Unlock onDone={connected} onDisconnect={setStatus} />
+          <Unlock
+            status={status}
+            onDone={connected}
+            onDisconnect={setStatus}
+            onRelocated={relocated}
+          />
         ) : (
           <Dashboard
             status={status}
             phase={phase}
             onChange={setStatus}
+            onRelocated={relocated}
             onRun={() => void run(true)}
           />
         )}
@@ -86,7 +98,7 @@ export function SyncSettings() {
 }
 
 /** Champ de phrase secrète avec bouton « afficher ». */
-function SecretInput({
+export function SecretInput({
   value,
   onChange,
   placeholder,
@@ -417,17 +429,24 @@ function Setup({
 }
 
 function Unlock({
+  status,
   onDone,
   onDisconnect,
+  onRelocated,
 }: {
+  status: SyncStatus;
   onDone: (status: SyncStatus) => void;
   onDisconnect: (status: SyncStatus) => void;
+  onRelocated: (status: SyncStatus) => void;
 }) {
   const t = useT();
   const [passphrase, setPassphrase] = useState('');
   const [remember, setRemember] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Le coffre n'est plus dans le dossier (déplacé depuis un autre appareil) : la phrase ne suffit
+  // pas, il faut d'abord dire où il est.
+  const [moved, setMoved] = useState(false);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -438,6 +457,7 @@ function Unlock({
       onDone(await syncApi.unlock(passphrase, remember));
     } catch (e) {
       setError(describeError(e));
+      setMoved((e as { code?: string } | null)?.code === 'syncFolderMissing');
       setBusy(false);
     }
   };
@@ -463,6 +483,7 @@ function Unlock({
         <Switch on={remember} onChange={setRemember} label={t('sync.rememberSwitch')} />
       </Setting>
       {error && <p className="sync-error">{error}</p>}
+      {moved && <MovedNotice status={status} onDone={onRelocated} />}
       <div className="row">
         <button type="submit" className="btn primary" disabled={!passphrase || busy}>
           {busy ? <RefreshCw size={15} className="spin" /> : <LockKeyhole size={15} />}{' '}
@@ -488,11 +509,13 @@ function Dashboard({
   status,
   phase,
   onChange,
+  onRelocated,
   onRun,
 }: {
   status: SyncStatus;
   phase: SyncPhase;
   onChange: (status: SyncStatus) => void;
+  onRelocated: (status: SyncStatus) => void;
   onRun: () => void;
 }) {
   const t = useT();
@@ -502,7 +525,10 @@ function Dashboard({
   const { icon: Icon } = HERO[phase];
   const title = t(`sync.phase.${phase}`);
   const attachments = report ? report.attachmentsSent + report.attachmentsReceived : 0;
-  const foreign = useForeignFiles();
+  const foreign = useForeignFiles(status.folder);
+  // Le coffre n'est plus dans son dossier : lecteur déconnecté, ou coffre déplacé ailleurs.
+  const vaultMissing =
+    status.lastError?.code === 'syncFolderMissing' || status.lastError?.code === 'notAVault';
 
   const saveName = async () => {
     if (name.trim() && name.trim() !== status.deviceName)
@@ -528,6 +554,7 @@ function Dashboard({
             <RefreshCw size={14} /> {t('sync.syncNow')}
           </button>
         </div>
+        {vaultMissing && <MovedNotice status={status} onDone={onRelocated} />}
         {report && (
           <div className="sync-stats">
             <span>
@@ -618,7 +645,14 @@ function Dashboard({
             onRecheck={() => void foreign.check()}
           />
         )}
-        <DisconnectButton onDone={onChange} />
+        {status.previousFolder && (
+          <OldFolderNotice folder={status.previousFolder} onChange={onChange} />
+        )}
+        <div className="row sync-vault-actions">
+          <RelocateButton intent="move" status={status} onDone={onRelocated} />
+          <RelocateButton intent="copy" status={status} onDone={onRelocated} />
+          <DisconnectButton onDone={onChange} />
+        </div>
       </div>
     </>
   );
@@ -665,7 +699,7 @@ function ForeignNotice({
 }
 
 /** Vérification du coffre relié à l'ouverture du tableau de bord : une lecture du dossier. */
-function useForeignFiles() {
+function useForeignFiles(folder: string | null) {
   const [files, setFiles] = useState<ForeignFiles | null>(null);
   // Vrai dès le départ : la première lecture part avec l'effet.
   const [checking, setChecking] = useState(true);
@@ -688,7 +722,8 @@ function useForeignFiles() {
     return () => {
       alive = false;
     };
-  }, []);
+    // Le coffre a changé de dossier (M2.5) : le nouveau est relu.
+  }, [folder]);
   return { files, checking, check };
 }
 

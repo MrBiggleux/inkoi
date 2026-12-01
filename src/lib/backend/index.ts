@@ -25,7 +25,17 @@ import type {
   Transcript,
 } from '../transcribe';
 import type { ShellChunk, ShellResult, ShellRunRequest } from '../shell';
-import type { ConnectRequest, FolderInfo, ForeignFiles, SyncReport, SyncStatus } from '../sync';
+import type {
+  ConnectRequest,
+  DestinationInfo,
+  FolderInfo,
+  ForeignFiles,
+  RelocateProgress,
+  RelocateRequest,
+  RelocateResult,
+  SyncReport,
+  SyncStatus,
+} from '../sync';
 import type { RecipeBookRequest, WebRecipe } from '../recipes';
 import type { RowPreview } from '../rowContent';
 import type { SearchHit } from '../searchText';
@@ -723,6 +733,24 @@ export interface Backend {
   syncNow(): Promise<SyncReport>;
   syncConfigure(settings: { deviceName?: string; auto?: boolean }): Promise<SyncStatus>;
   syncDisconnect(): Promise<SyncStatus>;
+  /**
+   * Déplacer ou copier le coffre (M2.5) : choix de la destination par la boîte de dialogue native,
+   * ouverte par le cœur (`null` si annulé). Aucun chemin ne vient de l'interface.
+   */
+  syncChooseDestination(): Promise<DestinationInfo | null>;
+  /** Relit la destination déjà choisie (copie arrivée entre-temps). */
+  syncInspectDestination(token: string): Promise<DestinationInfo>;
+  /**
+   * Déplace le coffre, relie l'appareil à un dossier qui le contient déjà, ou en fait une copie.
+   * Refusé pendant un passage de synchronisation ; annulable (`syncRelocateCancel`).
+   */
+  syncRelocate(
+    request: RelocateRequest,
+    onProgress: (progress: RelocateProgress) => void,
+  ): Promise<RelocateResult>;
+  syncRelocateCancel(opId: string): Promise<void>;
+  /** Ancien dossier du coffre : le retirer s'il est couvert par le nouveau, ou le garder. */
+  syncOldFolder(action: 'remove' | 'forget'): Promise<SyncStatus>;
 
   /* Mises à jour (#72) */
   /** Cherche une version plus récente sur le site du Bestiaire ; `null` : à jour. */

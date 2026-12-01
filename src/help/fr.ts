@@ -462,7 +462,7 @@ export const fr: HelpContent = {
       title: 'Synchronisation',
       summary: 'Retrouver ses pages sur plusieurs appareils, chiffrées de bout en bout.',
       keywords:
-        'synchronisation appareil dossier onedrive drive nas syncthing qsync phrase secrète chiffrement conflit copie fusion miroir rejoindre reprendre yjs',
+        'synchronisation appareil dossier onedrive drive nas syncthing qsync phrase secrète chiffrement conflit copie fusion miroir rejoindre reprendre déplacer changer de dossier clé usb disque externe yjs',
       blocks: [
         {
           type: 'p',
@@ -479,6 +479,10 @@ export const fr: HelpContent = {
         {
           type: 'p',
           text: 'Chaque appareil n’écrit que dans son propre dossier du coffre : votre outil de synchronisation ne devrait jamais créer de copie en conflit. S’il en laisse (« (1) », « conflicted copy », « sync-conflict »…), le tableau de bord les liste : Inkoi les ignore et vous pouvez les supprimer ; s’il en revient, vérifiez que l’outil ne synchronise le dossier qu’une fois.',
+        },
+        {
+          type: 'p',
+          text: 'Pour **changer le dossier du coffre** sans en créer un nouveau, utilisez **Déplacer le coffre…** (Réglages › Synchronisation) : le coffre est copié dans le dossier choisi, la copie est contrôlée, puis cet appareil y est relié sans rien renvoyer. L’ancien dossier reste en place ; sa suppression vous est proposée à part. Sur les autres appareils, **Changer de dossier…** les relie au nouveau dossier. **Copier le coffre…** en fait une copie sur une clé USB, un disque externe ou un partage réseau : elle se reprend sur n’importe quel ordinateur par **Rejoindre un coffre** puis **Reprendre le coffre**, avec la phrase secrète.',
         },
         {
           type: 'tip',

@@ -125,6 +125,84 @@ export const sync: Messages['sync'] = {
   disconnectConfirm: 'Potvrdi prekid veze',
   disconnectHint:
     'Stranice ostaju na ovom uređaju i u fascikli; ključ se uklanja iz priveska ključeva.',
+  /** Premeštanje ili kopiranje sefa (M2.5, `RelocateVault.tsx`). */
+  relocate: {
+    move: 'Premesti sef…',
+    copy: 'Kopiraj sef…',
+    change: 'Promeni fasciklu…',
+    moveTitle: 'Premeštanje sefa',
+    copyTitle: 'Kopiranje sefa',
+    changeTitle: 'Promena fascikle',
+    moveIntro:
+      'Sef se kopira u izabranu fasciklu, kopija se proverava, a zatim se ovaj uređaj povezuje sa njom: isti sef, ista tajna fraza, ništa se ne šalje ponovo. Ako fascikla već sadrži ovaj sef, uređaj se povezuje bez kopiranja. Stara fascikla ostaje na mestu.',
+    copyIntro:
+      'Proverena kopija sefa, na USB memoriji, spoljnom disku ili mrežnom deljenju. Fascikla za sinhronizaciju se ne menja.',
+    copyContains:
+      'Kopija je šifrovana kao i sef: čita se pomoću tajne fraze, na bilo kom računaru, preko „Pridruži se sefu“ pa „Preuzmi sef“. Ne sadrži podešavanja ovog uređaja ni neimenovane verzije stranica: za potpunu arhivu koristite „Izvezi sve moje podatke“ (Podešavanja › Podaci).',
+    changeIntro:
+      'Sef je promenio mesto: izaberite fasciklu u kojoj se sada nalazi. Ovaj uređaj se povezuje sa njom takav kakav jeste, pod istim imenom, bez ponovnog slanja.',
+    noFolder: 'Nijedna fascikla nije izabrana',
+    choose: 'Izaberi fasciklu…',
+    chooseAnother: 'Promeni',
+    state: {
+      free: 'Slobodna fascikla: sef će biti kopiran ovde',
+      sameVault: 'Ova fascikla već sadrži ovaj sef: uređaj će biti povezan sa njom bez kopiranja',
+      sameVaultCopy:
+        'Ova fascikla već sadrži kopiju ovog sefa: izaberite drugu, ili je prvo uklonite',
+      otherVault: 'Ova fascikla sadrži drugi sef: izaberite drugu',
+      occupied: 'Ova fascikla već sadrži druge datoteke: izaberite praznu fasciklu',
+      current: 'Ovo je već fascikla sefa',
+      notYet:
+        'Ovde za sada nema sefa: proverite fasciklu ili sačekajte da alat za sinhronizaciju završi kopiranje',
+    },
+    recheck: 'Proveri ponovo',
+    passphraseHint: 'Sef je zaključan na ovom uređaju: unesite njegovu tajnu frazu.',
+    startMove: 'Kopiraj i poveži ovaj uređaj',
+    startRelink: 'Poveži ovaj uređaj',
+    startCopy: 'Kopiraj sef',
+    preparing: 'Priprema…',
+    progress: '{done} od {total} datoteka ({size})',
+    progressLabel: 'Napredak kopiranja',
+    verifying: 'Provera kopije…',
+    cancel: 'Otkaži',
+    cancelling: 'Otkazivanje…',
+    doneMove: {
+      one: 'Sef je premešten: {count} datoteka kopirana i proverena ({size}). Ovaj uređaj sada sinhronizuje u novoj fascikli.',
+      few: 'Sef je premešten: {count} datoteke kopirane i proverene ({size}). Ovaj uređaj sada sinhronizuje u novoj fascikli.',
+      other:
+        'Sef je premešten: {count} datoteka kopirano i provereno ({size}). Ovaj uređaj sada sinhronizuje u novoj fascikli.',
+    },
+    doneCopy: {
+      one: 'Proverena kopija: {count} datoteka ({size}).',
+      few: 'Proverena kopija: {count} datoteke ({size}).',
+      other: 'Proverena kopija: {count} datoteka ({size}).',
+    },
+    doneRelink: 'Ovaj uređaj sada sinhronizuje u ovoj fascikli. Ništa nije poslato ponovo.',
+    carried: {
+      one: 'Preuzeta je {count} datoteka koju je ovaj uređaj zapisao posle kopiranja.',
+      few: 'Preuzete su {count} datoteke koje je ovaj uređaj zapisao posle kopiranja.',
+      other: 'Preuzeto je {count} datoteka koje je ovaj uređaj zapisao posle kopiranja.',
+    },
+    sourceMissing: 'Stara fascikla više nije dostupna: ništa nije moglo da se uporedi sa njom.',
+    otherDevices:
+      'Na ostalim uređajima otvorite Podešavanja › Sinhronizacija, zatim „Promeni fasciklu…“, i izaberite novu fasciklu: povezuju se sa njom bez ponovnog slanja.',
+  },
+  /** Sef više nije u fascikli za sinhronizaciju (premešten sa drugog uređaja). */
+  moved: {
+    title: 'Sef više nije u ovoj fascikli',
+    hint: 'Ako disk nije povezan, povežite ga ponovo. Ako je sef premešten sa drugog uređaja, povežite ovaj sa novom fasciklom: ništa neće biti poslato ponovo.',
+  },
+  /** Stara fascikla sefa, ostavljena na mestu posle premeštanja. */
+  oldFolder: {
+    title: 'Stara fascikla sefa je ostala na mestu',
+    hint: 'Zadržite je dok ostali uređaji ne promene fasciklu. Inkoi je briše samo ako ne sadrži ništa više od nove.',
+    remove: 'Obriši staru fasciklu',
+    keep: 'Zadrži je',
+    confirmTitle: 'Obrisati staru fasciklu sefa?',
+    confirmMessage:
+      'Datoteke sefa biće trajno obrisane iz „{folder}“. Sef ostaje netaknut u novoj fascikli.',
+    removed: 'Stara fascikla sefa je obrisana.',
+  },
   indicator: {
     syncing: 'Sinhronizacija u toku…',
     locked: 'Sef je zaključan: kliknite da ga otključate',

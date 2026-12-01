@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-sync-old-folder"
+description = "Enables the sync_old_folder command without any pre-configured scope."
+commands.allow = ["sync_old_folder"]
+
+[[permission]]
+identifier = "deny-sync-old-folder"
+description = "Denies the sync_old_folder command without any pre-configured scope."
+commands.deny = ["sync_old_folder"]

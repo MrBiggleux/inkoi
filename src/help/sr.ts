@@ -462,7 +462,7 @@ export const sr: HelpContent = {
       title: 'Sinhronizacija',
       summary: 'Pronađi svoje stranice na više uređaja, šifrovano s kraja na kraj.',
       keywords:
-        'sinhronizacija uređaj fascikla onedrive drive nas syncthing qsync lozinka šifrovanje sukob kopija spajanje ogledalo pridruživanje preuzimanje yjs',
+        'sinhronizacija uređaj fascikla onedrive drive nas syncthing qsync lozinka šifrovanje sukob kopija spajanje ogledalo pridruživanje preuzimanje premeštanje promena fascikle usb spoljni disk yjs',
       blocks: [
         {
           type: 'p',
@@ -479,6 +479,10 @@ export const sr: HelpContent = {
         {
           type: 'p',
           text: 'Svaki uređaj piše samo u svoju fasciklu sefa: alat za sinhronizaciju ne bi trebalo da pravi kopije u sukobu. Ako ih ostavi („(1)”, „conflicted copy”, „sync-conflict”…), kontrolna tabla ih navodi: Inkoi ih zanemaruje i možeš ih obrisati; ako se ponovo pojave, proveri da alat sinhronizuje fasciklu samo jednom.',
+        },
+        {
+          type: 'p',
+          text: 'Da **promeniš fasciklu sefa** bez pravljenja novog sefa, koristi **Premesti sef…** (Podešavanja › Sinhronizacija): sef se kopira u izabranu fasciklu, kopija se proverava, a zatim se ovaj uređaj povezuje sa njom bez ponovnog slanja. Stara fascikla ostaje na mestu; njeno brisanje se nudi posebno. Na ostalim uređajima, **Promeni fasciklu…** ih povezuje sa novom fasciklom. **Kopiraj sef…** pravi kopiju na USB memoriji, spoljnom disku ili mrežnom deljenju: može se preuzeti na bilo kom računaru preko **Pridruži se sefu** pa **Preuzmi sef**, pomoću tajne fraze.',
         },
         {
           type: 'tip',

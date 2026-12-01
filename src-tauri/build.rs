@@ -176,6 +176,12 @@ const COMMANDS: &[&str] = &[
     "sync_now",
     "sync_configure",
     "sync_disconnect",
+    // Déplacer ou copier le coffre (M2.5)
+    "sync_choose_destination",
+    "sync_inspect_destination",
+    "sync_relocate",
+    "sync_relocate_cancel",
+    "sync_old_folder",
     // Mises à jour (#72)
     "updates_check",
     "updates_download",

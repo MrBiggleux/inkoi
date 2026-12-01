@@ -1553,6 +1553,62 @@ tenu à jour à chaque changement de format.
 - **Choix du dossier** : la boîte de dialogue est ouverte par le cœur (`sync_choose_folder`). L'interface ne reçoit
   qu'un jeton et la description du dossier, et `sync_connect` n'accepte que ce jeton : aucun chemin ne vient de
   l'interface (même patron que `files_write`, `src-tauri/src/save_targets.rs`).
+- **Déplacer ou copier le coffre** (M2.5, #514, `crates/inkoi-sync/src/relocate.rs`, commandes `sync_relocate`,
+  `sync_choose_destination`, `sync_old_folder`) : changer de dossier sans créer de coffre. **Aucun fichier du coffre
+  ne change** ([SYNC-FORMAT.md](SYNC-FORMAT.md) reste tel quel) : l'état de synchronisation ne désigne les fichiers
+  que par leur chemin dans le coffre, et le dossier n'est qu'un réglage local (`sync.config`, champ `folder`).
+  - **Copie contrôlée** (`copy_vault`) : le dossier d'origine est relu avec la clé ; la place libre de la destination
+    est vérifiée avant d'écrire (taille du coffre, un bloc par fichier, 1 Mio de marge ; une place que le système ne
+    sait pas dire ne bloque pas) ; les fichiers sont copiés par morceaux dans un dossier d'attente caché, à côté de la
+    destination (`.inkoi-copie-<32 hex>`), en-têtes en dernier, chacun avec sa date de modification (l'état
+    `sync_files` reconnaît un fichier déjà lu à sa date et à sa taille) et vidé sur le support ; la copie est
+    contrôlée (en-tête et texte de contrôle relus avec la clé, nombre et taille des fichiers comparés à ce qui a été
+    lu) ; le dossier d'attente prend alors la place de la destination, par un renommage. Tout est copié, y compris ce
+    que cette version ne connaît pas (fichiers d'une version plus récente), sauf les fichiers cachés (temporaires,
+    dossiers de service des outils de synchronisation) et ceux du système. Erreur, annulation, support retiré : le
+    dossier d'attente est retiré, et la copie suivante au même endroit retire ce qu'un arrêt brutal aurait laissé. La
+    destination n'est donc jamais un coffre incomplet : absente, ou complète.
+  - **Déplacer** : copie contrôlée, puis l'appareil est relié au nouveau dossier par **une seule écriture** des
+    réglages (`switch_folder` : la base d'abord, la session ensuite). Même coffre, même identifiant d'appareil, même
+    clé au trousseau (rangée sous l'identifiant du coffre, pas sous son dossier), même état de synchronisation : le
+    passage suivant ne republie rien. Un arrêt avant cette écriture laisse l'appareil relié à l'ancien dossier,
+    intact ; après, au nouveau, complet.
+  - **Changer de dossier sans copier** : la destination contient déjà ce coffre (même identifiant, texte de contrôle
+    relu avec la clé : déplacé par l'outil de synchronisation, copié à la main ou par un autre appareil). L'appareil
+    y est relié tel quel. Ce qu'il a écrit dans son dossier d'appareil de l'ancien dossier, et que le nouveau n'a pas
+    ou n'a pas à l'identique, y est d'abord recopié (`carry_own_files`, dans `devices/<appareil>/` seulement : la
+    règle « un appareil n'écrit que dans son dossier » tient) ; sans cela, son état tiendrait pour publiées des
+    écritures que personne n'aurait. Un autre coffre dans la destination : refus (`vaultDifferent`). Coffre verrouillé
+    ici : la clé du trousseau, sinon la phrase secrète, ouvre la destination (`sync_unlock` lit l'ancien dossier, qui
+    n'a plus d'en-tête).
+  - **Copier** : la même copie contrôlée, sans toucher aux réglages. Elle se reprend sur un autre ordinateur par
+    « Rejoindre un coffre » puis « Reprendre le coffre », avec la phrase secrète. Copier sur une copie déjà là est
+    refusé (rien n'est remplacé) ; seulement à la demande, ni rappel ni planification.
+  - **Ancien dossier** : jamais retiré d'office. Les réglages le retiennent (`previousFolder`) tant qu'il contient
+    ce coffre, et l'interface propose de le garder ou de le supprimer, après confirmation. `remove_vault` refuse si
+    le nouveau dossier n'est pas ce coffre relu avec la clé, ou si l'ancien contient un fichier que le nouveau n'a
+    pas (`uncovered_files` : absent, ou plus ancien ; un fichier de journal couvert par un instantané du nouveau
+    dossier est tenu pour compacté) : un autre appareil y écrit encore. L'en-tête part en premier ; les dossiers de
+    service des outils de synchronisation restent.
+  - **Verrou** : `sync_relocate` et le retrait de l'ancien dossier prennent le verrou des passages
+    (`SyncHandle::idle`, comme le compactage de la base) : refusés pendant un passage (`syncBusy`), et un passage
+    demandé entre-temps attend. Aucun passage n'écrit donc dans l'ancien dossier pendant la copie. Hors du fil de
+    l'interface ; avancement par l'événement `inkoi://sync-relocate-progress`, annulation par `sync_relocate_cancel`.
+    Aucun chemin ne vient de l'interface : la destination se choisit dans le dialogue natif et reste derrière un
+    jeton, comme pour `sync_connect`.
+  - **Autres appareils** : rien ne leur est écrit dans le coffre. Tant qu'ils ne sont pas reliés au nouveau dossier,
+    ils continuent dans l'ancien (leurs écritures suivront, par `carry_own_files`). Si l'ancien dossier disparaît,
+    le passage échoue par `syncFolderMissing`, que le coffre ait déjà été ouvert ou non, et les réglages proposent
+    « Changer de dossier… ».
+  - **Limites** : un appareil dont l'ancien dossier a disparu avant qu'il ait changé de dossier ne peut pas y
+    reprendre ses dernières écritures ; celles que la copie n'avait pas ne repartent qu'à la modification suivante
+    de la page (le retrait gardé de l'ancien dossier couvre le cas où elles y sont arrivées). Une version nommée
+    retirée depuis par son auteur peut rester dans un dossier où l'on revient. Le titre du dialogue natif est celui
+    du système.
+  - **Essais** : `crates/inkoi-sync/tests/relocate.rs` (rien n'est republié, ni appareil en double ; arrêt brutal à
+    chaque étape de la copie ; copie reprise avec la phrase secrète ; autre coffre refusé ; place libre ; support
+    retiré et annulation ; contrôle de la copie ; ancien dossier) et `src-tauri/src/sync.rs` (bascule, arrêt brutal
+    vu du relancement, refus pendant un passage, coffre verrouillé, trousseau simulé).
 - **Un dossier par appareil** : un appareil n'écrit que dans le sien, le client de synchronisation ne voit donc jamais
   deux appareils modifier le même fichier (pas de « copie en conflit » OneDrive). Écritures atomiques (fichier
   temporaire puis renommage) ; un fichier incomplet échoue au déchiffrement et sera relu au passage suivant.
@@ -1615,7 +1671,7 @@ tenu à jour à chaque changement de format.
 - Après un passage qui a changé des pages, les métadonnées sont relues (`useLibrary.load`).
 - Limites actuelles : fusion bloc par bloc pour les documents seulement (carnets, diagrammes et bases à la page,
   phases 4 à 7), pièces jointes jamais supprimées du coffre, réglages (thème, connecteurs) propres à chaque appareil,
-  pas de changement de phrase secrète.
+  pas de changement de phrase secrète, copie du coffre seulement à la demande.
 
 ### Documents en Yjs (ADR 0005, #101)
 

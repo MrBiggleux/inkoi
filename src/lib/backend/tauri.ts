@@ -441,6 +441,25 @@ export const tauriBackend: Backend = {
   syncNow: () => invoke('sync_now'),
   syncConfigure: (settings) => invoke('sync_configure', { settings }),
   syncDisconnect: () => invoke('sync_disconnect'),
+  syncChooseDestination: () => invoke('sync_choose_destination'),
+  syncInspectDestination: (token) => invoke('sync_inspect_destination', { token }),
+  async syncRelocate(request, onProgress) {
+    // Avancement par l'événement `inkoi://sync-relocate-progress` (src-tauri/src/sync.rs).
+    const { listen } = await import('@tauri-apps/api/event');
+    const unlisten = await listen<{ opId: string } & Parameters<typeof onProgress>[0]>(
+      'inkoi://sync-relocate-progress',
+      ({ payload: { opId, ...progress } }) => {
+        if (opId === request.opId) onProgress(progress);
+      },
+    );
+    try {
+      return await invoke('sync_relocate', { request });
+    } finally {
+      unlisten();
+    }
+  },
+  syncRelocateCancel: (opId) => invoke('sync_relocate_cancel', { opId }),
+  syncOldFolder: (action) => invoke('sync_old_folder', { action }),
 
   checkUpdate: (prerelease) => invoke('updates_check', { prerelease }),
   async downloadUpdate(version, onProgress) {

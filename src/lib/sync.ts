@@ -60,6 +60,11 @@ export interface SyncStatus {
   lastSync: string | null;
   lastError: EngineError | null;
   lastReport: SyncReport | null;
+  /**
+   * Ancien dossier du coffre, resté en place après un déplacement (M2.5) : il n'est jamais retiré
+   * d'office, son retrait est proposé à part.
+   */
+  previousFolder?: string | null;
 }
 
 export interface FolderInfo {
@@ -95,6 +100,65 @@ export interface ConnectRequest {
   replaceLocal: boolean;
 }
 
+/** Ce que contient le dossier choisi pour déplacer ou copier le coffre (M2.5). */
+export type DestinationState =
+  /** Absent ou vide : le coffre peut y être copié. */
+  | 'free'
+  /** Il contient déjà ce coffre : l'appareil peut s'y relier sans copier. */
+  | 'same-vault'
+  | 'other-vault'
+  /** Il contient autre chose qu'un coffre. */
+  | 'occupied'
+  /** C'est le dossier où l'appareil synchronise déjà. */
+  | 'current';
+
+export interface DestinationInfo {
+  /** Jeton du dossier choisi, à renvoyer à `relocate` : l'interface ne manipule jamais de chemin. */
+  token: string;
+  /** Dossier que le coffre occuperait (affichage seulement). */
+  vaultDir: string;
+  state: DestinationState;
+  /** Le dossier courant contient encore le coffre : sans lui, ni copie ni déplacement. */
+  sourceAvailable: boolean;
+}
+
+/**
+ * - `move` : copie contrôlée, puis l'appareil est relié au nouveau dossier ;
+ * - `relink` : le dossier contient déjà ce coffre, l'appareil y est relié sans copier ;
+ * - `copy` : copie contrôlée seulement, le dossier de synchronisation ne change pas.
+ */
+export type RelocateMode = 'move' | 'relink' | 'copy';
+
+export interface RelocateRequest {
+  folderToken: string;
+  /** Identifiant de l'opération : son avancement et son annulation. */
+  opId: string;
+  mode: RelocateMode;
+  /** Changer de dossier, coffre verrouillé : la phrase secrète (jamais gardée). */
+  passphrase?: string;
+  remember?: boolean;
+}
+
+export interface RelocateProgress {
+  filesDone: number;
+  filesTotal: number;
+  bytesDone: number;
+  bytesTotal: number;
+  /** Tout est copié : la copie est relue. */
+  verifying: boolean;
+}
+
+export interface RelocateResult {
+  /** Fichiers et octets copiés et contrôlés (déplacer, copier). */
+  files: number;
+  bytes: number;
+  /** Fichiers de cet appareil repris de son ancien dossier (changer de dossier). */
+  carried: number;
+  /** L'ancien dossier n'était plus lisible : rien n'a pu y être comparé. */
+  sourceMissing: boolean;
+  status: SyncStatus;
+}
+
 export const syncApi = {
   status: () => backend.syncStatus(),
   /** Choix du dossier par la boîte de dialogue native, ouverte par le cœur (`null` si annulé). */
@@ -106,6 +170,14 @@ export const syncApi = {
   now: () => backend.syncNow(),
   configure: (settings: { deviceName?: string; auto?: boolean }) => backend.syncConfigure(settings),
   disconnect: () => backend.syncDisconnect(),
+  /** Choix de la destination du coffre, par la boîte de dialogue native (`null` si annulé). */
+  chooseDestination: () => backend.syncChooseDestination(),
+  inspectDestination: (token: string) => backend.syncInspectDestination(token),
+  relocate: (request: RelocateRequest, onProgress: (progress: RelocateProgress) => void) =>
+    backend.syncRelocate(request, onProgress),
+  cancelRelocate: (opId: string) => backend.syncRelocateCancel(opId),
+  /** Retirer l'ancien dossier du coffre (après confirmation), ou le garder sans plus le proposer. */
+  oldFolder: (action: 'remove' | 'forget') => backend.syncOldFolder(action),
 };
 
 /** Longueur minimale d'une phrase secrète de coffre. */

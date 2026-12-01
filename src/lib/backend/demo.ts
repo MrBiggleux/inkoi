@@ -909,6 +909,7 @@ const NO_SYNC: SyncStatus = {
   lastSync: null,
   lastError: null,
   lastReport: null,
+  previousFolder: null,
 };
 
 /* ── Moteur ──────────────────────────────────────────────────────────────── */
@@ -3784,6 +3785,12 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
     syncNow: unavailable,
     syncConfigure: unavailable,
     syncDisconnect: () => Promise.resolve({ ...NO_SYNC }),
+    // Déplacer ou copier le coffre (M2.5) : il n'y a pas de coffre ici, donc rien à déplacer.
+    syncChooseDestination: unavailable,
+    syncInspectDestination: unavailable,
+    syncRelocate: unavailable,
+    syncRelocateCancel: () => Promise.resolve(),
+    syncOldFolder: () => Promise.resolve({ ...NO_SYNC }),
 
     /*
      * Mises à jour (#72) : la démo est à jour, sauf avec `?update` dans l'adresse (captures de

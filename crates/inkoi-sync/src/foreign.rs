@@ -54,7 +54,7 @@ fn is_sealed_object(name: &str) -> bool {
 }
 
 /// Entrées ignorées : cachées ou propres au système de fichiers.
-fn ignored(name: &str) -> bool {
+pub(crate) fn ignored(name: &str) -> bool {
     name.starts_with('.') || matches!(name.to_lowercase().as_str(), "desktop.ini" | "thumbs.db" | "icon\r")
 }
 

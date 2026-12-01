@@ -104,7 +104,8 @@ export const errors: Messages['errors'] = {
   timeout: 'Vreme je isteklo ({subject})',
   syncNotConfigured: 'Sinhronizacija nije podešena',
   syncLocked: 'Sef je zaključan: unesite tajnu frazu',
-  syncFolderMissing: 'Fascikla za sinhronizaciju nije pronađena (mrežni disk nije povezan?)',
+  syncFolderMissing:
+    'Sef nije pronađen u fascikli za sinhronizaciju: disk nije povezan, ili je sef premešten sa drugog uređaja?',
   syncPassphraseChanged: 'Tajna fraza sefa je promenjena: ponovo ga otključajte',
   syncVaultNotFound:
     'U ovoj fascikli nema sefa: proverite izabranu fasciklu ili sačekajte da alat za sinhronizaciju završi kopiranje',
@@ -113,6 +114,14 @@ export const errors: Messages['errors'] = {
   unsupportedVault: 'Ovaj sef koristi noviji format: ažurirajte Inkoi da biste ga sinhronizovali',
   vaultExists: 'Sef već postoji u ovoj fascikli',
   vaultCorrupt: 'Datoteka sefa je nečitljiva (nepotpuna ili izmenjena)',
+  syncBusy: 'Sinhronizacija je u toku: pokušajte ponovo kada se završi. Ništa nije izmenjeno',
+  vaultDifferent: 'Ova fascikla sadrži drugi sef: ništa nije izmenjeno',
+  syncDestinationNotEmpty: 'Ova fascikla već sadrži druge datoteke: izaberite praznu fasciklu',
+  syncSameFolder: 'Ova fascikla je već fascikla sefa: izaberite drugu',
+  vaultCopyMismatch:
+    'Ponovo pročitana kopija se razlikuje od izvornog sefa: uklonjena je, ništa drugo nije izmenjeno',
+  syncFolderAhead:
+    'Stara fascikla sadrži datoteke kojih nema u novoj ({subject}): neki drugi uređaj i dalje piše u nju. Prvo ga povežite sa novom fasciklom; ništa nije obrisano',
   updateFailed: 'Ažuriranje nije uspelo',
   updateChecksum: 'Oštećena datoteka ažuriranja ({subject}): otisak se ne poklapa, obrisana je',
   updateSignature:

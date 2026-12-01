@@ -363,3 +363,58 @@
   gap: 8px;
   justify-items: start;
 }
+
+/* --- Déplacer ou copier le coffre (M2.5) -------------------------------------- */
+
+.sync-vault-actions {
+  flex-wrap: wrap;
+}
+/* Avertissement qui porte un titre, un chemin et des boutons. */
+.sync-notice > div {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 6px;
+  justify-items: start;
+}
+.sync-notice code {
+  max-width: 100%;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sync-notice .sync-error {
+  margin: 0;
+}
+.sync-relocate-body {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+.sync-relocate-body > * {
+  margin: 0;
+}
+.sync-relocate-body > .sync-folder,
+.sync-relocate-body > .field,
+.sync-relocate-body > .sync-error,
+.sync-relocate-progress,
+.sync-relocate-done {
+  width: 100%;
+}
+.sync-relocate-progress,
+.sync-relocate-done {
+  display: grid;
+  gap: 8px;
+}
+.sync-relocate-progress p,
+.sync-relocate-done p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.sync-relocate-progress progress {
+  width: 100%;
+  accent-color: var(--accent);
+}

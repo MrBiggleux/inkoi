@@ -111,7 +111,8 @@ export const errors = {
   timeout: 'Délai dépassé ({subject})',
   syncNotConfigured: 'Synchronisation non configurée',
   syncLocked: 'Coffre verrouillé : saisissez la phrase secrète',
-  syncFolderMissing: 'Dossier de synchronisation introuvable (lecteur réseau déconnecté ?)',
+  syncFolderMissing:
+    'Coffre introuvable dans le dossier de synchronisation : lecteur déconnecté, ou coffre déplacé depuis un autre appareil ?',
   syncPassphraseChanged: 'La phrase secrète du coffre a changé : déverrouillez-le à nouveau',
   syncVaultNotFound:
     'Aucun coffre dans ce dossier : vérifiez le dossier choisi ou attendez que votre outil de synchronisation ait fini de le copier',
@@ -121,6 +122,16 @@ export const errors = {
     'Ce coffre utilise un format plus récent : mettez Inkoi à jour pour le synchroniser',
   vaultExists: 'Un coffre existe déjà dans ce dossier',
   vaultCorrupt: 'Fichier du coffre illisible (incomplet ou modifié)',
+  syncBusy:
+    'Une synchronisation est en cours : réessayez une fois le passage terminé. Rien n’a été modifié',
+  vaultDifferent: 'Ce dossier contient un autre coffre : rien n’a été modifié',
+  syncDestinationNotEmpty:
+    'Ce dossier contient déjà d’autres fichiers : choisissez un dossier vide',
+  syncSameFolder: 'Ce dossier est déjà celui du coffre : choisissez-en un autre',
+  vaultCopyMismatch:
+    'La copie relue diffère du coffre d’origine : elle a été retirée, rien d’autre n’a changé',
+  syncFolderAhead:
+    'L’ancien dossier contient des fichiers que le nouveau n’a pas ({subject}) : un autre appareil y écrit encore. Reliez-le d’abord au nouveau dossier ; rien n’a été supprimé',
   updateFailed: 'Mise à jour impossible',
   updateChecksum:
     'Fichier de mise à jour abîmé ({subject}) : son empreinte ne correspond pas, il a été supprimé',

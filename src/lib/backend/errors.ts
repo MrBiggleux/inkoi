@@ -112,6 +112,13 @@ export type ErrorCode =
   | 'unsupportedVault'
   | 'vaultExists'
   | 'vaultCorrupt'
+  /* Déplacer ou copier le coffre (M2.5) */
+  | 'syncBusy'
+  | 'vaultDifferent'
+  | 'syncDestinationNotEmpty'
+  | 'syncSameFolder'
+  | 'vaultCopyMismatch'
+  | 'syncFolderAhead'
   /* Mises à jour */
   | 'updateFailed'
   | 'updateChecksum'

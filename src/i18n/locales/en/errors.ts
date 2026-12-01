@@ -105,7 +105,8 @@ export const errors: Messages['errors'] = {
   timeout: 'Timed out ({subject})',
   syncNotConfigured: 'Sync not configured',
   syncLocked: 'Vault locked: enter the passphrase',
-  syncFolderMissing: 'Sync folder not found (network drive disconnected?)',
+  syncFolderMissing:
+    'Vault not found in the sync folder: drive disconnected, or vault moved from another device?',
   syncPassphraseChanged: 'The vault passphrase changed: unlock it again',
   syncVaultNotFound:
     'No vault in this folder: check the chosen folder or wait for your sync tool to finish copying it',
@@ -114,6 +115,14 @@ export const errors: Messages['errors'] = {
   unsupportedVault: 'This vault uses a newer format: update Inkoi to sync it',
   vaultExists: 'A vault already exists in this folder',
   vaultCorrupt: 'Unreadable vault file (incomplete or modified)',
+  syncBusy: 'A sync is running: try again once it has finished. Nothing was changed',
+  vaultDifferent: 'This folder contains another vault: nothing was changed',
+  syncDestinationNotEmpty: 'This folder already contains other files: choose an empty folder',
+  syncSameFolder: 'This folder is already the vault folder: choose another one',
+  vaultCopyMismatch:
+    'The copy read back differs from the original vault: it was removed, nothing else changed',
+  syncFolderAhead:
+    'The old folder contains files the new one does not have ({subject}): another device is still writing there. Link it to the new folder first; nothing was deleted',
   updateFailed: 'Update failed',
   updateChecksum: 'Damaged update file ({subject}): its checksum does not match, it was deleted',
   updateSignature: 'Update refused: its signature is missing or invalid. Nothing was installed',

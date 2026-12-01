@@ -242,6 +242,20 @@ pub enum ErrorCode {
     VaultExists,
     /// Fichier du coffre incomplet, modifié ou illisible ; `detail`.
     VaultCorrupt,
+    /* Déplacer ou copier le coffre (M2.5) */
+    /// Un passage de synchronisation est en cours : l'action est refusée, rien n'a changé.
+    SyncBusy,
+    /// Le dossier choisi contient un autre coffre.
+    VaultDifferent,
+    /// Le dossier de destination contient déjà autre chose.
+    SyncDestinationNotEmpty,
+    /// La destination est le dossier du coffre, ou l'un des deux contient l'autre.
+    SyncSameFolder,
+    /// La copie relue diffère de l'original : elle a été retirée ; `detail` : le premier écart.
+    VaultCopyMismatch,
+    /// L'ancien dossier contient des fichiers que le nouveau n'a pas : il n'est pas retiré ;
+    /// `subject` : leur nombre, `detail` : les premiers.
+    SyncFolderAhead,
     /* Mises à jour */
     /// Manifeste illisible, version introuvable, installation impossible ; `detail`.
     UpdateFailed,
@@ -527,6 +541,15 @@ impl From<SyncError> for Error {
             SyncError::NotAVault => err!(NotAVault),
             SyncError::UnsupportedVault => err!(UnsupportedVault),
             SyncError::VaultExists => err!(VaultExists),
+            SyncError::VaultDifferent => err!(VaultDifferent),
+            SyncError::DestinationNotEmpty => err!(SyncDestinationNotEmpty),
+            SyncError::SameFolder => err!(SyncSameFolder),
+            SyncError::NoRoom { needed, available } => err!(DiskSpace, needed.to_string()).detail(available),
+            SyncError::CopyMismatch(detail) => err!(VaultCopyMismatch).detail(detail),
+            SyncError::FolderAhead(missing) => {
+                err!(SyncFolderAhead, missing.total.to_string()).detail(missing.sample.join("\n"))
+            }
+            SyncError::Cancelled => err!(Cancelled),
             SyncError::Crypto => err!(VaultCorrupt),
             SyncError::Corrupt(detail) => err!(VaultCorrupt).detail(detail),
             SyncError::Io(e) => e.into(),

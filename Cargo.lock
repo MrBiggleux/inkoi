@@ -3146,6 +3146,7 @@ dependencies = [
  "chacha20poly1305",
  "chrono",
  "flate2",
+ "fs4",
  "getrandom 0.3.4",
  "hex",
  "hmac",

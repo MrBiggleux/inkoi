@@ -122,6 +122,82 @@ export const sync: Messages['sync'] = {
   disconnectConfirm: 'Confirm disconnection',
   disconnectHint:
     'The pages stay on this device and in the folder; the key is removed from the keychain.',
+  /** Move or copy the vault (M2.5, `RelocateVault.tsx`). */
+  relocate: {
+    move: 'Move the vault…',
+    copy: 'Copy the vault…',
+    change: 'Change folder…',
+    moveTitle: 'Move the vault',
+    copyTitle: 'Copy the vault',
+    changeTitle: 'Change folder',
+    moveIntro:
+      'The vault is copied to the chosen folder, the copy is checked, then this device is linked to it: same vault, same passphrase, nothing is sent again. If the folder already contains this vault, the device is linked to it without copying. The old folder stays in place.',
+    copyIntro:
+      'A checked copy of the vault, on a USB stick, an external drive or a network share. The sync folder does not change.',
+    copyContains:
+      'The copy is encrypted like the vault: it can be read with the passphrase, on any computer, with “Join a vault” then “Take over the vault”. It contains neither the settings specific to this device nor the unnamed versions of pages: for a complete archive, use “Export all my data” (Settings › Data).',
+    changeIntro:
+      'The vault has moved: choose the folder where it now is. This device is linked to it as it is, under the same name, without sending anything again.',
+    noFolder: 'No folder chosen',
+    choose: 'Choose the folder…',
+    chooseAnother: 'Change',
+    state: {
+      free: 'Free folder: the vault will be copied here',
+      sameVault:
+        'This folder already contains this vault: this device will be linked to it without copying',
+      sameVaultCopy:
+        'This folder already contains a copy of this vault: choose another one, or remove it first',
+      otherVault: 'This folder contains another vault: choose another one',
+      occupied: 'This folder already contains other files: choose an empty folder',
+      current: 'This is already the vault folder',
+      notYet:
+        'No vault here for now: check the folder, or wait for your sync tool to finish copying it',
+    },
+    recheck: 'Check again',
+    passphraseHint: 'The vault is locked on this device: enter its passphrase.',
+    startMove: 'Copy and link this device',
+    startRelink: 'Link this device',
+    startCopy: 'Copy the vault',
+    preparing: 'Preparing…',
+    progress: '{done} of {total} files ({size})',
+    progressLabel: 'Copy progress',
+    verifying: 'Checking the copy…',
+    cancel: 'Cancel',
+    cancelling: 'Cancelling…',
+    doneMove: {
+      one: 'Vault moved: {count} file copied and checked ({size}). This device now syncs in the new folder.',
+      other:
+        'Vault moved: {count} files copied and checked ({size}). This device now syncs in the new folder.',
+    },
+    doneCopy: {
+      one: 'Checked copy: {count} file ({size}).',
+      other: 'Checked copy: {count} files ({size}).',
+    },
+    doneRelink: 'This device now syncs in this folder. Nothing was sent again.',
+    carried: {
+      one: '{count} file written by this device since the copy was carried over.',
+      other: '{count} files written by this device since the copy were carried over.',
+    },
+    sourceMissing: 'The old folder is no longer reachable: nothing could be compared with it.',
+    otherDevices:
+      'On your other devices, open Settings › Sync, then “Change folder…”, and choose the new folder: they are linked to it without sending anything again.',
+  },
+  /** The vault is no longer in the sync folder (moved from another device). */
+  moved: {
+    title: 'The vault is no longer in this folder',
+    hint: 'If the drive is disconnected, plug it back in. If the vault was moved from another device, link this one to the new folder: nothing will be sent again.',
+  },
+  /** Old vault folder, left in place after a move. */
+  oldFolder: {
+    title: 'The old vault folder was left in place',
+    hint: 'Keep it until your other devices have changed folder. Inkoi only deletes it if it contains nothing more than the new one.',
+    remove: 'Delete the old folder',
+    keep: 'Keep it',
+    confirmTitle: 'Delete the old vault folder?',
+    confirmMessage:
+      'The vault files will be permanently deleted from “{folder}”. The vault stays intact in its new folder.',
+    removed: 'Old vault folder deleted.',
+  },
   indicator: {
     syncing: 'Syncing…',
     locked: 'Vault locked: click to unlock it',

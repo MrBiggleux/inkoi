@@ -7,16 +7,20 @@
 //! même élément que les autres secrets (une seule demande d'accès) ; l'ancien service
 //! (« Notylus ») est repris à sa lecture, et rien n'est effacé à l'aveugle (`GuardedStore`).
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use bestiaire_secrets::SecretStore;
 use chrono::{DateTime, Utc};
 use inkoi_core::SqliteStore;
+use inkoi_sync::relocate::{self, CopyHooks, CopyProgress, Destination};
 use inkoi_sync::{read_header, ForeignFiles, SyncError, SyncOptions, SyncReport, Vault};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use tauri::{AppHandle, Manager, State, WebviewWindow};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
 use zeroize::Zeroizing;
 
@@ -47,6 +51,11 @@ struct SyncConfig {
     /// de « trousseau qui refuse »).
     #[serde(default)]
     key_kept: Option<bool>,
+    /// Dossier que le coffre occupait avant d'être déplacé ou que l'appareil ne change de dossier
+    /// (M2.5), tant qu'il contient encore ce coffre : il n'est jamais retiré d'office, son retrait
+    /// est proposé à part (`sync_old_folder`).
+    #[serde(default)]
+    previous_folder: Option<String>,
 }
 
 #[derive(Default)]
@@ -54,6 +63,8 @@ pub struct SyncHandle {
     session: Mutex<Option<Session>>,
     /// Un seul passage à la fois.
     running: tokio::sync::Mutex<()>,
+    /// Copies du coffre en cours (M2.5), par identifiant d'opération : leur demande d'annulation.
+    transfers: Mutex<HashMap<String, Arc<AtomicBool>>>,
 }
 
 impl SyncHandle {
@@ -102,6 +113,8 @@ pub struct SyncStatus {
     last_sync: Option<DateTime<Utc>>,
     last_error: Option<Error>,
     last_report: Option<SyncReport>,
+    /// Ancien dossier du coffre, encore en place après un déplacement (M2.5).
+    previous_folder: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -189,6 +202,7 @@ fn status(state: &AppState) -> CmdResult<SyncStatus> {
             last_sync,
             last_error: s.last_error.clone(),
             last_report: s.last_report.clone(),
+            previous_folder: s.config.previous_folder.clone(),
         },
         None => SyncStatus {
             configured: false,
@@ -200,6 +214,7 @@ fn status(state: &AppState) -> CmdResult<SyncStatus> {
             last_sync: None,
             last_error: None,
             last_report: None,
+            previous_folder: None,
         },
     })
 }
@@ -281,6 +296,394 @@ pub async fn sync_check_folder(app: AppHandle) -> CmdResult<ForeignFiles> {
     Ok(tauri::async_runtime::spawn_blocking(move || inkoi_sync::foreign_files(&root)).await?)
 }
 
+/// Ce que contient la destination choisie pour déplacer ou copier le coffre (M2.5).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum DestinationState {
+    /// Absente ou vide : le coffre peut y être copié.
+    Free,
+    /// Elle contient déjà ce coffre : l'appareil peut s'y relier sans copier.
+    SameVault,
+    OtherVault,
+    /// Elle contient autre chose qu'un coffre.
+    Occupied,
+    /// C'est le dossier où l'appareil synchronise déjà.
+    Current,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DestinationInfo {
+    /// Jeton du dossier choisi, à renvoyer à `sync_relocate` (l'interface ne fournit jamais de chemin).
+    token: String,
+    /// Dossier que le coffre occuperait (le dossier choisi ou son sous-dossier « Inkoi »).
+    vault_dir: String,
+    state: DestinationState,
+    /// Le dossier courant contient encore le coffre : sans lui, ni copie ni déplacement, seulement
+    /// « changer de dossier ».
+    source_available: bool,
+}
+
+fn describe_destination(config: &SyncConfig, dir: &Path, token: String) -> CmdResult<DestinationInfo> {
+    let current = Path::new(&config.folder);
+    let state = if relocate::same_folder(current, dir) {
+        DestinationState::Current
+    } else {
+        match relocate::inspect_destination(dir, &config.vault)? {
+            Destination::Free => DestinationState::Free,
+            Destination::SameVault => DestinationState::SameVault,
+            Destination::OtherVault => DestinationState::OtherVault,
+            Destination::Occupied => DestinationState::Occupied,
+        }
+    };
+    Ok(DestinationInfo {
+        token,
+        vault_dir: dir.to_string_lossy().into_owned(),
+        state,
+        source_available: holds_vault(current, &config.vault),
+    })
+}
+
+/// Le dossier contient-il ce coffre (même identifiant) ?
+fn holds_vault(dir: &Path, vault: &str) -> bool {
+    matches!(read_header(dir), Ok(Some(header)) if header.vault == vault)
+}
+
+fn linked_config(state: &AppState) -> CmdResult<SyncConfig> {
+    let session = state.sync.session.lock()?;
+    Ok(session.as_ref().ok_or(err!(SyncNotConfigured))?.config.clone())
+}
+
+/// Ouvre le choix du dossier où déplacer ou copier le coffre, côté cœur comme
+/// `sync_choose_folder`, puis dit ce qu'il contient. Le dossier reste derrière un jeton (`None`
+/// si l'utilisateur annule).
+#[tauri::command]
+pub async fn sync_choose_destination(
+    window: WebviewWindow,
+    state: State<'_, AppState>,
+) -> CmdResult<Option<DestinationInfo>> {
+    let config = linked_config(&state)?;
+    let (sender, receiver) = tokio::sync::oneshot::channel();
+    window.dialog().file().set_parent(&window).pick_folder(move |folder| {
+        let _ = sender.send(folder);
+    });
+    let Some(folder) = receiver.await.map_err(|_| err!(Interrupted))? else {
+        return Ok(None);
+    };
+    let dir = vault_dir(&folder.into_path().map_err(|e| err!(Io).detail(e))?);
+    let token = state.sync_folders.grant(dir.clone());
+    Ok(Some(
+        tauri::async_runtime::spawn_blocking(move || describe_destination(&config, &dir, token)).await??,
+    ))
+}
+
+/// Relit la destination déjà choisie : la copie faite par un autre appareil vient peut-être
+/// d'arriver.
+#[tauri::command]
+pub async fn sync_inspect_destination(state: State<'_, AppState>, token: String) -> CmdResult<DestinationInfo> {
+    let config = linked_config(&state)?;
+    let dir = state.sync_folders.get(&token).ok_or(err!(PathNotAllowed))?;
+    tauri::async_runtime::spawn_blocking(move || describe_destination(&config, &dir, token)).await?
+}
+
+/// Ce que l'on fait du dossier choisi (M2.5).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum RelocateMode {
+    /// Copie contrôlée du coffre, puis l'appareil est relié au nouveau dossier.
+    Move,
+    /// Le dossier contient déjà ce coffre : l'appareil y est relié tel quel, sans copier.
+    Relink,
+    /// Copie contrôlée seulement : le dossier de synchronisation ne change pas.
+    Copy,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RelocateRequest {
+    /// Jeton obtenu par `sync_choose_destination`.
+    folder_token: String,
+    /// Identifiant de l'opération, pour son avancement et son annulation.
+    op_id: String,
+    mode: RelocateMode,
+    /// Changer de dossier, coffre verrouillé : la phrase secrète, vérifiée sur l'en-tête de la
+    /// destination. Jamais gardée.
+    #[serde(default)]
+    passphrase: Option<String>,
+    /// Garder au trousseau la clé dérivée de cette phrase.
+    #[serde(default)]
+    remember: bool,
+}
+
+/// Ce qu'a fait `sync_relocate`.
+#[derive(Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Relocated {
+    /// Fichiers et octets copiés et contrôlés (déplacer, copier).
+    files: u64,
+    bytes: u64,
+    /// Fichiers de cet appareil repris de son ancien dossier (changer de dossier).
+    carried: u64,
+    /// L'ancien dossier n'était plus lisible : rien n'a pu y être comparé.
+    source_missing: bool,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RelocateResult {
+    #[serde(flatten)]
+    done: Relocated,
+    status: SyncStatus,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct RelocateProgress<'a> {
+    op_id: &'a str,
+    #[serde(flatten)]
+    progress: CopyProgress,
+}
+
+/// Intervalle entre deux annonces d'avancement : une copie lit des milliers de petits fichiers.
+const PROGRESS_EVERY: Duration = Duration::from_millis(80);
+
+/// Déplace le coffre, relie l'appareil à un dossier qui le contient déjà, ou en fait une copie
+/// (M2.5). Hors du fil de l'interface ; avancement par l'événement
+/// `inkoi://sync-relocate-progress`, annulation par `sync_relocate_cancel`. Refusé pendant un
+/// passage de synchronisation ; un passage demandé entre-temps attend.
+#[tauri::command]
+pub async fn sync_relocate(app: AppHandle, request: RelocateRequest) -> CmdResult<RelocateResult> {
+    let dest = app
+        .state::<AppState>()
+        .sync_folders
+        .get(&request.folder_token)
+        .ok_or(err!(PathNotAllowed))?;
+    let RelocateRequest {
+        folder_token,
+        op_id,
+        mode,
+        passphrase,
+        remember,
+    } = request;
+    let passphrase = passphrase.map(Zeroizing::new);
+    db::blocking(app.clone(), move |state| {
+        let cancel = Arc::new(AtomicBool::new(false));
+        state.sync.transfers.lock()?.insert(op_id.clone(), cancel.clone());
+        let last = Mutex::new(Instant::now() - PROGRESS_EVERY);
+        let progress = |progress: CopyProgress| {
+            let mut last = last.lock().unwrap_or_else(|e| e.into_inner());
+            let closing = progress.verifying || progress.files_done == progress.files_total;
+            if closing || last.elapsed() >= PROGRESS_EVERY {
+                *last = Instant::now();
+                let _ = app.emit(
+                    "inkoi://sync-relocate-progress",
+                    RelocateProgress {
+                        op_id: &op_id,
+                        progress,
+                    },
+                );
+            }
+        };
+        let hooks = CopyHooks {
+            progress: &progress,
+            cancelled: &|| cancel.load(Ordering::SeqCst),
+            ..CopyHooks::default()
+        };
+        let done = relocate_vault(
+            &state.sync,
+            state.db.writer(),
+            &dest,
+            mode,
+            passphrase.as_ref().map(|p| p.as_str()),
+            &hooks,
+        );
+        state.sync.transfers.lock()?.remove(&op_id);
+        let done = done?;
+        // Le jeton reste valable après un échec (phrase erronée, place libérée) ; consommé ici.
+        state.sync_folders.take(&folder_token);
+        if remember && passphrase.is_some() {
+            let kept = {
+                let session = state.sync.session.lock()?;
+                session
+                    .as_ref()
+                    .and_then(|s| Some((s.config.vault.clone(), s.vault.as_ref()?.master_key())))
+            };
+            if let Some((vault_id, key)) = kept {
+                remember_key(state, &vault_id, &key)?;
+            }
+        }
+        Ok(RelocateResult {
+            done,
+            status: status(state)?,
+        })
+    })
+    .await
+}
+
+/// Interrompt une copie du coffre en cours : la copie partielle est retirée, rien d'autre ne change.
+#[tauri::command]
+pub fn sync_relocate_cancel(state: State<'_, AppState>, op_id: String) {
+    if let Ok(transfers) = state.sync.transfers.lock() {
+        if let Some(cancel) = transfers.get(&op_id) {
+            cancel.store(true, Ordering::SeqCst);
+        }
+    }
+}
+
+/// Le travail de `sync_relocate`, sans Tauri.
+///
+/// Le verrou des passages est tenu du début à la fin (le même que le compactage de la base) :
+/// aucun passage n'écrit dans l'ancien dossier pendant la copie, et le suivant part dans le
+/// dossier que les réglages désignent alors. L'appareil garde son identifiant, sa clé et son état
+/// de synchronisation : seul le dossier change, par une seule écriture des réglages, faite après
+/// que la copie a été contrôlée et mise en place. Un arrêt avant cette écriture laisse l'appareil
+/// relié à l'ancien dossier, intact ; après, au nouveau, complet.
+fn relocate_vault(
+    sync: &SyncHandle,
+    writer: &Mutex<SqliteStore>,
+    dest: &Path,
+    mode: RelocateMode,
+    passphrase: Option<&str>,
+    hooks: &CopyHooks,
+) -> CmdResult<Relocated> {
+    let _no_sync = sync.idle().ok_or(err!(SyncBusy))?;
+    // Copie de la session : son verrou n'est pas gardé pendant la copie (l'interface lit l'état).
+    let (config, opened, key) = {
+        let mut session = sync.session.lock()?;
+        let session = session.as_mut().ok_or(err!(SyncNotConfigured))?;
+        let opened = match mode {
+            // Copier demande le coffre d'origine, ouvert avec la clé.
+            RelocateMode::Move | RelocateMode::Copy => Some(session.ensure_vault()?),
+            RelocateMode::Relink => session.vault.clone(),
+        };
+        (session.config.clone(), opened, session.key.clone())
+    };
+    let old = PathBuf::from(&config.folder);
+    if relocate::same_folder(&old, dest) {
+        return Err(err!(SyncSameFolder));
+    }
+    match mode {
+        RelocateMode::Copy => {
+            let vault = opened.ok_or(err!(SyncLocked))?;
+            let report = relocate::copy_vault(&old, dest, &vault, hooks)?;
+            Ok(Relocated {
+                files: report.files,
+                bytes: report.bytes,
+                ..Relocated::default()
+            })
+        }
+        RelocateMode::Move => {
+            let vault = opened.ok_or(err!(SyncLocked))?;
+            let report = relocate::copy_vault(&old, dest, &vault, hooks)?;
+            switch_folder(&sync.session, writer, &config.vault, &old, dest, vault)?;
+            Ok(Relocated {
+                files: report.files,
+                bytes: report.bytes,
+                ..Relocated::default()
+            })
+        }
+        RelocateMode::Relink => {
+            // Le coffre de la destination, ouvert avec ce que l'appareil a : le coffre déjà
+            // ouvert, la clé du trousseau, sinon la phrase secrète (Argon2 : hors de tout verrou).
+            let header = read_header(dest)?.ok_or(err!(SyncVaultNotFound))?;
+            if header.vault != config.vault {
+                return Err(err!(VaultDifferent));
+            }
+            let vault = match (opened, key, passphrase) {
+                (Some(vault), ..) => vault,
+                (None, Some(key), _) => Arc::new(Vault::from_key(&header, &key).map_err(|e| match e {
+                    SyncError::WrongPassphrase => err!(VaultDifferent),
+                    e => Error::from(e),
+                })?),
+                (None, None, Some(passphrase)) => Arc::new(Vault::unlock(&header, passphrase)?),
+                (None, None, None) => return Err(err!(SyncLocked)),
+            };
+            // Même identifiant ne suffit pas : le texte de contrôle est relu avec la clé.
+            relocate::verify_vault(dest, &vault)?;
+            let carried = relocate::carry_own_files(&old, dest, &vault, &config.device_id)?;
+            switch_folder(&sync.session, writer, &config.vault, &old, dest, vault)?;
+            Ok(Relocated {
+                carried: carried.files,
+                source_missing: carried.source_missing,
+                ..Relocated::default()
+            })
+        }
+    }
+}
+
+/// Relie l'appareil au dossier `dest` : les réglages d'abord, sous le verrou de la base et
+/// seulement si l'appareil est toujours relié à ce coffre, puis la session. L'ancien dossier est
+/// retenu s'il contient encore ce coffre : son retrait sera proposé à part.
+fn switch_folder(
+    slot: &Mutex<Option<Session>>,
+    writer: &Mutex<SqliteStore>,
+    vault_id: &str,
+    old: &Path,
+    dest: &Path,
+    vault: Arc<Vault>,
+) -> CmdResult<()> {
+    let previous = holds_vault(old, vault_id).then(|| old.to_string_lossy().into_owned());
+    let store = writer.lock().map_err(|_| err!(DatabaseUnavailable))?;
+    let mut config = {
+        let session = slot.lock()?;
+        let session = session.as_ref().filter(|s| s.config.vault == vault_id);
+        session.ok_or(err!(SyncNotConfigured))?.config.clone()
+    };
+    config.folder = dest.to_string_lossy().into_owned();
+    config.previous_folder = previous;
+    // La base d'abord : si l'écriture échoue, la session reste sur l'ancien dossier.
+    save_config(&store, &config)?;
+    if let Some(session) = slot.lock()?.as_mut().filter(|s| s.config.vault == vault_id) {
+        // Réglages changés entre-temps (nom de l'appareil) : seuls les dossiers sont reportés.
+        session.config.folder = config.folder;
+        session.config.previous_folder = config.previous_folder;
+        session.vault = Some(vault);
+        session.last_error = None;
+    }
+    Ok(())
+}
+
+/// Ce que l'on fait de l'ancien dossier du coffre, resté en place après un déplacement.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum OldFolderAction {
+    /// Le retirer, après confirmation dans l'interface.
+    Remove,
+    /// Le garder et ne plus le proposer.
+    Forget,
+}
+
+/// Retire l'ancien dossier du coffre ou cesse de le proposer (M2.5). Rien n'est retiré si le
+/// nouveau dossier ne contient pas tout ce que l'ancien contient.
+#[tauri::command]
+pub async fn sync_old_folder(app: AppHandle, action: OldFolderAction) -> CmdResult<SyncStatus> {
+    db::blocking(app, move |state| {
+        old_folder(&state.sync, state.db.writer(), action)?;
+        status(state)
+    })
+    .await
+}
+
+fn old_folder(sync: &SyncHandle, writer: &Mutex<SqliteStore>, action: OldFolderAction) -> CmdResult<()> {
+    if action == OldFolderAction::Remove {
+        // Pas pendant un passage : le nouveau dossier est comparé à l'ancien.
+        let _no_sync = sync.idle().ok_or(err!(SyncBusy))?;
+        let (config, vault) = {
+            let mut session = sync.session.lock()?;
+            let session = session.as_mut().ok_or(err!(SyncNotConfigured))?;
+            (session.config.clone(), session.ensure_vault()?)
+        };
+        if let Some(previous) = config.previous_folder.as_deref().map(Path::new) {
+            // Déjà retiré à la main : il n'y a plus qu'à l'oublier.
+            if inkoi_sync::is_vault(previous) {
+                relocate::remove_vault(previous, Path::new(&config.folder), &vault)?;
+            }
+        }
+    }
+    update_config(&sync.session, writer, None, |config| config.previous_folder = None)?;
+    Ok(())
+}
+
 /// Créer un coffre ou en rejoindre un : dit explicitement par l'utilisateur (#171).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -359,6 +762,7 @@ pub async fn sync_connect(app: AppHandle, request: ConnectRequest) -> CmdResult<
         vault: vault_id.clone(),
         auto: true,
         key_kept,
+        previous_folder: None,
     };
     with_store(&state, |store| {
         store.transaction(|store| {
@@ -400,9 +804,11 @@ pub async fn sync_unlock(app: AppHandle, passphrase: String, remember: bool) -> 
         session.as_ref().ok_or(err!(SyncNotConfigured))?.config.folder.clone()
     };
     let passphrase = Zeroizing::new(passphrase);
-    let vault = tauri::async_runtime::spawn_blocking(move || -> Result<Vault, SyncError> {
-        let header = read_header(Path::new(&folder))?.ok_or(SyncError::NotAVault)?;
-        Vault::unlock(&header, &passphrase)
+    let vault = tauri::async_runtime::spawn_blocking(move || -> CmdResult<Vault> {
+        // Coffre absent du dossier (déplacé depuis un autre appareil, lecteur déconnecté) : dit
+        // comme pour un passage, l'interface propose alors de changer de dossier (M2.5).
+        let header = read_header(Path::new(&folder))?.ok_or(err!(SyncFolderMissing))?;
+        Ok(Vault::unlock(&header, &passphrase)?)
     })
     .await??;
     let key = Zeroizing::new(vault.master_key());
@@ -514,7 +920,13 @@ pub async fn sync_now(app: AppHandle) -> CmdResult<SyncReport> {
                     attachments: Some(&attachments),
                 },
             )
-            .map_err(Error::from)
+            // Coffre ouvert plus tôt, dont le dossier ne contient plus l'en-tête (déplacé depuis
+            // un autre appareil, lecteur absent) : même erreur qu'au lancement, l'interface
+            // propose alors de changer de dossier (M2.5).
+            .map_err(|e| match e {
+                SyncError::NotAVault if !inkoi_sync::is_vault(Path::new(&config.folder)) => err!(SyncFolderMissing),
+                e => Error::from(e),
+            })
         });
         if let Some(session) = state.sync.session.lock()?.as_mut() {
             match &result {
@@ -746,6 +1158,8 @@ mod tests {
 
     use bestiaire_secrets::{MemoryStore, SecretError};
 
+    use crate::error::ErrorCode;
+
     /// Trousseau simulé d'un service : un jeton de connecteur illisible (« Refuser »), et des
     /// pannes à la demande : effacement refusé, effacement rendu `Ok` sans avoir lieu (comme
     /// `keyring` sous macOS), trousseau absent (tout échoue : Linux sans Secret Service). Un
@@ -904,6 +1318,7 @@ mod tests {
             vault: vault.into(),
             auto: true,
             key_kept,
+            previous_folder: None,
         }
     }
 
@@ -1067,5 +1482,494 @@ mod tests {
         assert_eq!(clean_name("  PC du bureau "), "PC du bureau");
         assert!(!clean_name("   ").is_empty());
         assert_eq!(clean_name(&"x".repeat(100)).len(), 60);
+    }
+
+    /* Déplacer ou copier le coffre (M2.5) */
+
+    use inkoi_core::{NewPage, PageKind, PagePatch};
+    use inkoi_sync::relocate::CopyStep;
+    use std::collections::BTreeMap;
+    use std::panic::{catch_unwind, AssertUnwindSafe};
+
+    const PASSPHRASE: &str = "cheval correct agrafe";
+    const DEVICE: &str = "0123456789abcdef0123456789abcdef";
+
+    /// Un appareil relié à un coffre réel (dossier temporaire), base en mémoire, deux pages
+    /// déjà synchronisées.
+    struct Linked {
+        dir: tempfile::TempDir,
+        old: PathBuf,
+        sync: SyncHandle,
+        writer: Mutex<SqliteStore>,
+        vault_id: String,
+        key: Zeroizing<[u8; 32]>,
+    }
+
+    impl Linked {
+        fn new() -> Self {
+            let dir = tempfile::tempdir().unwrap();
+            let old = dir.path().join("OneDrive").join("Inkoi");
+            let vault = inkoi_sync::create_vault(&old, PASSPHRASE, true).unwrap();
+            let (vault_id, key) = (vault.id().to_owned(), vault.master_key());
+            let config = SyncConfig {
+                folder: old.to_string_lossy().into_owned(),
+                device_id: DEVICE.into(),
+                ..config(&vault_id, Some(true))
+            };
+            let writer = Mutex::new(SqliteStore::open_in_memory().unwrap());
+            save_config(&writer.lock().unwrap(), &config).unwrap();
+            let sync = SyncHandle::default();
+            *sync.session.lock().unwrap() = Some(Session {
+                vault: Some(Arc::new(vault)),
+                ..session(config)
+            });
+            let linked = Self {
+                dir,
+                old,
+                sync,
+                writer,
+                vault_id,
+                key,
+            };
+            for title in ["Courses", "Budget"] {
+                linked.write(title, "contenu");
+            }
+            assert_eq!(linked.pass().sent, 2);
+            assert_eq!(linked.pass().sent, 0);
+            linked
+        }
+
+        fn write(&self, title: &str, text: &str) {
+            let store = self.writer.lock().unwrap();
+            let page = store
+                .create_page(NewPage {
+                    parent_id: None,
+                    title: title.into(),
+                    icon: None,
+                    kind: PageKind::Spreadsheet,
+                })
+                .unwrap();
+            let content = Some(serde_json::json!({ "v": text }));
+            store
+                .update_page(
+                    &page.id,
+                    PagePatch {
+                        content,
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+        }
+
+        /// Un passage, comme `sync_now` : dans le dossier et sous l'identité que dit la session.
+        fn pass(&self) -> SyncReport {
+            let _running = self.sync.idle().expect("aucun passage en cours");
+            let (vault, config) = {
+                let mut session = self.sync.session.lock().unwrap();
+                let session = session.as_mut().unwrap();
+                (session.ensure_vault().unwrap(), session.config.clone())
+            };
+            inkoi_sync::sync(
+                &self.writer,
+                &SyncOptions {
+                    root: Path::new(&config.folder),
+                    vault: &vault,
+                    device: &config.device_id,
+                    device_name: &config.device_name,
+                    attachments: None,
+                },
+            )
+            .unwrap()
+        }
+
+        fn config(&self) -> SyncConfig {
+            self.sync.session.lock().unwrap().as_ref().unwrap().config.clone()
+        }
+
+        fn folder(&self) -> PathBuf {
+            PathBuf::from(self.config().folder)
+        }
+
+        fn relocate(&self, dest: &Path, mode: RelocateMode) -> CmdResult<Relocated> {
+            relocate_vault(&self.sync, &self.writer, dest, mode, None, &CopyHooks::default())
+        }
+
+        /// Relance de l'application : la session est relue de la base, la clé du trousseau
+        /// (simulé). Renvoie le dossier auquel l'appareil est relié, coffre ouvert et vérifié.
+        fn relaunch(&self) -> PathBuf {
+            let (current, legacy) = (Keyring::default(), Keyring::default());
+            let secrets = crate::secrets::session_store(&current, &legacy);
+            assert!(keychain::save(&secrets, &self.vault_id, &self.key));
+            let handle = restore(&self.writer.lock().unwrap(), &secrets);
+            let mut session = handle.session.lock().unwrap();
+            let session = session.as_mut().expect("appareil délié");
+            assert_eq!(session.config.device_id, DEVICE);
+            assert_eq!(session.config.vault, self.vault_id);
+            session.ensure_vault().expect("coffre incomplet ou illisible");
+            PathBuf::from(&session.config.folder)
+        }
+    }
+
+    /// Fichiers d'un dossier : chemin relatif, contenu.
+    fn tree(root: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
+        fn visit(dir: &Path, base: &Path, found: &mut BTreeMap<PathBuf, Vec<u8>>) {
+            for entry in std::fs::read_dir(dir).unwrap().flatten() {
+                let relative = base.join(entry.file_name());
+                if entry.file_type().unwrap().is_dir() {
+                    visit(&entry.path(), &relative, found);
+                } else {
+                    found.insert(relative, std::fs::read(entry.path()).unwrap());
+                }
+            }
+        }
+        let mut found = BTreeMap::new();
+        visit(root, Path::new(""), &mut found);
+        found
+    }
+
+    fn code<T: std::fmt::Debug>(result: CmdResult<T>) -> crate::error::ErrorCode {
+        result.expect_err("refus attendu").code
+    }
+
+    /// Déplacer : même coffre, même identifiant d'appareil, même clé, même état. Le passage
+    /// suivant ne republie rien, et l'ancien dossier reste en place, tel quel.
+    #[test]
+    fn deplacer_garde_l_appareil_et_ne_republie_rien() {
+        let linked = Linked::new();
+        let before = linked.config();
+        let original = tree(&linked.old);
+        let state = linked.writer.lock().unwrap().sync_rows().unwrap().len();
+        assert_eq!(state, 2);
+        let dest = linked.dir.path().join("NAS").join("Inkoi");
+
+        let done = linked.relocate(&dest, RelocateMode::Move).unwrap();
+        assert_eq!(done.files as usize, original.len());
+        let after = linked.config();
+        assert_eq!(PathBuf::from(&after.folder), dest);
+        assert_eq!(after.previous_folder.as_deref(), Some(before.folder.as_str()));
+        assert_eq!(
+            (&after.device_id, &after.vault, &after.device_name, after.key_kept),
+            (&before.device_id, &before.vault, &before.device_name, before.key_kept)
+        );
+        // Les réglages enregistrés disent la même chose que la session.
+        let saved = load_config(&linked.writer.lock().unwrap()).unwrap();
+        assert_eq!(
+            (saved.folder, saved.previous_folder),
+            (after.folder, after.previous_folder)
+        );
+        assert_eq!(linked.writer.lock().unwrap().sync_rows().unwrap().len(), state);
+
+        let copied = tree(&dest);
+        assert_eq!(copied, original);
+        let report = linked.pass();
+        assert_eq!((report.sent, report.docs_sent, report.received), (0, 0, 0));
+        assert_eq!(tree(&dest), copied, "le passage a republié");
+        assert_eq!(report.devices.len(), 1, "appareil en double");
+        assert_eq!(report.devices[0].id, DEVICE);
+        // L'ancien dossier n'est jamais retiré d'office.
+        assert_eq!(tree(&linked.old), original);
+
+        // La suite s'écrit dans le nouveau dossier seulement.
+        linked.write("Voyage", "billets");
+        assert_eq!(linked.pass().sent, 1);
+        assert_eq!(tree(&linked.old), original);
+        assert_eq!(linked.relaunch(), dest);
+    }
+
+    /// Critère d'acceptation : arrêt brutal à chaque étape. Au relancement, l'appareil est relié
+    /// à l'ancien dossier ou au nouveau, jamais à un coffre incomplet, et rien n'est perdu.
+    #[test]
+    fn arret_brutal_l_appareil_reste_relie_a_un_coffre_complet() {
+        for stop in [
+            CopyStep::Started,
+            CopyStep::File(1),
+            CopyStep::Copied,
+            CopyStep::Verified,
+            CopyStep::Placed,
+        ] {
+            let linked = Linked::new();
+            let original = tree(&linked.old);
+            let dest = linked.dir.path().join("NAS").join("Inkoi");
+            let hooks = CopyHooks {
+                step: &|step| {
+                    if step == stop {
+                        panic!("arrêt brutal simulé");
+                    }
+                    Ok(())
+                },
+                ..CopyHooks::default()
+            };
+            let stopped = catch_unwind(AssertUnwindSafe(|| {
+                relocate_vault(&linked.sync, &linked.writer, &dest, RelocateMode::Move, None, &hooks)
+            }));
+            assert!(stopped.is_err(), "{stop:?}");
+
+            // Relancement : toujours relié à l'ancien dossier, intact.
+            assert_eq!(linked.relaunch(), linked.old, "{stop:?}");
+            assert_eq!(tree(&linked.old), original, "{stop:?}");
+            assert!(linked.sync.idle().is_some(), "verrou des passages resté pris");
+            assert_eq!(linked.pass().sent, 0, "{stop:?}");
+            // La destination n'est un coffre que complète.
+            assert!(!inkoi_sync::is_vault(&dest) || tree(&dest) == original, "{stop:?}");
+
+            // On recommence : la copie se refait, ou le coffre déjà en place est adopté tel quel.
+            let mode = if stop == CopyStep::Placed {
+                assert_eq!(code(linked.relocate(&dest, RelocateMode::Move)), ErrorCode::VaultExists);
+                RelocateMode::Relink
+            } else {
+                RelocateMode::Move
+            };
+            linked.relocate(&dest, mode).unwrap();
+            assert_eq!(linked.relaunch(), dest, "{stop:?}");
+            assert_eq!(tree(&dest), original, "{stop:?}");
+            assert_eq!(linked.pass().sent, 0, "{stop:?}");
+            assert_eq!(linked.writer.lock().unwrap().list_pages().unwrap().len(), 2);
+        }
+    }
+
+    /// Les réglages ne s'enregistrent pas (base indisponible) : l'appareil reste relié à l'ancien
+    /// dossier, en mémoire comme au relancement.
+    #[test]
+    fn la_bascule_qui_echoue_laisse_l_ancien_dossier() {
+        let linked = Linked::new();
+        let dest = linked.dir.path().join("NAS").join("Inkoi");
+        let vault = linked
+            .sync
+            .session
+            .lock()
+            .unwrap()
+            .as_ref()
+            .unwrap()
+            .vault
+            .clone()
+            .unwrap();
+        inkoi_sync::relocate::copy_vault(&linked.old, &dest, &vault, &CopyHooks::default()).unwrap();
+        // Coffre d'un autre identifiant dans la session : la bascule est refusée, rien n'est écrit.
+        let refused = switch_folder(&linked.sync.session, &linked.writer, "autre", &linked.old, &dest, vault);
+        assert_eq!(code(refused), ErrorCode::SyncNotConfigured);
+        assert_eq!(linked.folder(), linked.old);
+        assert_eq!(linked.relaunch(), linked.old);
+    }
+
+    /// Refusé pendant un passage (même verrou que le compactage) ; et pendant la copie, c'est le
+    /// passage qui attend.
+    #[test]
+    fn refuse_pendant_un_passage() {
+        let linked = Linked::new();
+        let dest = linked.dir.path().join("NAS").join("Inkoi");
+        let running = linked.sync.idle().expect("aucun passage en cours");
+        for mode in [RelocateMode::Move, RelocateMode::Copy, RelocateMode::Relink] {
+            assert_eq!(code(linked.relocate(&dest, mode)), ErrorCode::SyncBusy);
+        }
+        assert_eq!(
+            code(old_folder(&linked.sync, &linked.writer, OldFolderAction::Remove)),
+            ErrorCode::SyncBusy
+        );
+        assert!(!linked.dir.path().join("NAS").exists(), "rien ne doit être écrit");
+        assert_eq!(linked.folder(), linked.old);
+        drop(running);
+
+        let held = Mutex::new(Vec::new());
+        let hooks = CopyHooks {
+            step: &|_| {
+                held.lock().unwrap().push(linked.sync.idle().is_none());
+                Ok(())
+            },
+            ..CopyHooks::default()
+        };
+        relocate_vault(&linked.sync, &linked.writer, &dest, RelocateMode::Move, None, &hooks).unwrap();
+        let held = held.into_inner().unwrap();
+        assert!(held.len() > 4 && held.iter().all(|held| *held), "{held:?}");
+        assert!(linked.sync.idle().is_some());
+    }
+
+    /// Changer de dossier sans copier : la destination contient déjà ce coffre. Un autre coffre,
+    /// ou pas de coffre : refus, et rien ne change.
+    #[test]
+    fn changer_de_dossier_sans_copier() {
+        let linked = Linked::new();
+        let before = linked.config();
+        let other = linked.dir.path().join("Autre").join("Inkoi");
+        inkoi_sync::create_vault(&other, "une autre phrase", true).unwrap();
+        let empty = linked.dir.path().join("Vide");
+        for (dest, expected) in [
+            (&other, ErrorCode::VaultDifferent),
+            (&empty, ErrorCode::SyncVaultNotFound),
+            (&linked.old, ErrorCode::SyncSameFolder),
+        ] {
+            assert_eq!(code(linked.relocate(dest, RelocateMode::Relink)), expected);
+            assert_eq!(linked.folder(), linked.old);
+            assert_eq!(linked.relaunch(), linked.old);
+        }
+        // Déplacer ou copier sur un autre coffre : refusé aussi, il n'est pas touché.
+        let untouched = tree(&other);
+        for mode in [RelocateMode::Move, RelocateMode::Copy] {
+            assert_eq!(code(linked.relocate(&other, mode)), ErrorCode::VaultExists);
+        }
+        assert_eq!(tree(&other), untouched);
+
+        // Copié à la main (ou déplacé par l'outil de synchronisation) : relié tel quel.
+        let moved = linked.dir.path().join("Dropbox").join("Inkoi");
+        std::fs::create_dir_all(moved.parent().unwrap()).unwrap();
+        for (path, data) in tree(&linked.old) {
+            std::fs::create_dir_all(moved.join(&path).parent().unwrap()).unwrap();
+            std::fs::write(moved.join(&path), data).unwrap();
+        }
+        let copied = tree(&moved);
+        let done = linked.relocate(&moved, RelocateMode::Relink).unwrap();
+        assert_eq!((done.files, done.carried, done.source_missing), (0, 0, false));
+        let after = linked.config();
+        assert_eq!(PathBuf::from(&after.folder), moved);
+        assert_eq!((&after.device_id, &after.vault), (&before.device_id, &before.vault));
+        assert_eq!(linked.pass().sent, 0, "rien à republier");
+        assert_eq!(tree(&moved), copied);
+        assert_eq!(linked.relaunch(), moved);
+    }
+
+    /// Le coffre a été déplacé depuis un autre appareil : l'ancien dossier a disparu, le coffre
+    /// est verrouillé ici. La clé du trousseau, sinon la phrase secrète, ouvre la destination.
+    #[test]
+    fn changer_de_dossier_quand_l_ancien_a_disparu() {
+        let linked = Linked::new();
+        let moved = linked.dir.path().join("NAS").join("Inkoi");
+        std::fs::create_dir_all(moved.parent().unwrap()).unwrap();
+        std::fs::rename(&linked.old, &moved).unwrap();
+        let relink = |passphrase: Option<&str>| {
+            relocate_vault(
+                &linked.sync,
+                &linked.writer,
+                &moved,
+                RelocateMode::Relink,
+                passphrase,
+                &CopyHooks::default(),
+            )
+        };
+        let lock = |key: Option<Zeroizing<[u8; 32]>>| {
+            let mut session = linked.sync.session.lock().unwrap();
+            let session = session.as_mut().unwrap();
+            session.config.folder = linked.old.to_string_lossy().into_owned();
+            session.vault = None;
+            session.key = key;
+        };
+
+        // Ni coffre ouvert, ni clé, ni phrase : rien ne bouge.
+        lock(None);
+        assert_eq!(code(relink(None)), ErrorCode::SyncLocked);
+        assert_eq!(code(relink(Some("mauvaise phrase"))), ErrorCode::WrongPassphrase);
+        assert_eq!(linked.folder(), linked.old);
+        // Un autre coffre : refusé pour ce qu'il est, sans même essayer la phrase dessus.
+        let other = linked.dir.path().join("Autre").join("Inkoi");
+        inkoi_sync::create_vault(&other, "une autre phrase", true).unwrap();
+        let wrong_vault = relocate_vault(
+            &linked.sync,
+            &linked.writer,
+            &other,
+            RelocateMode::Relink,
+            Some("une autre phrase"),
+            &CopyHooks::default(),
+        );
+        assert_eq!(code(wrong_vault), ErrorCode::VaultDifferent);
+        assert_eq!(linked.folder(), linked.old);
+        // Déplacer ou copier demande le coffre d'origine.
+        assert_eq!(code(linked.relocate(&moved, RelocateMode::Copy)), ErrorCode::SyncLocked);
+
+        let done = relink(Some(PASSPHRASE)).unwrap();
+        assert!(done.source_missing);
+        assert_eq!(linked.folder(), moved);
+        // L'ancien dossier n'existe plus : rien à proposer au retrait.
+        assert_eq!(linked.config().previous_folder, None);
+        assert!(linked.sync.session.lock().unwrap().as_ref().unwrap().vault.is_some());
+        assert_eq!(linked.pass().sent, 0);
+
+        // Avec la clé du trousseau, sans phrase. Une clé d'un autre coffre est refusée.
+        lock(Some(Zeroizing::new([9u8; 32])));
+        assert_eq!(code(relink(None)), ErrorCode::VaultDifferent);
+        lock(Some(linked.key.clone()));
+        relink(None).unwrap();
+        assert_eq!(linked.folder(), moved);
+        assert_eq!(linked.pass().sent, 0);
+    }
+
+    /// Copier le coffre : une copie contrôlée, et le dossier de synchronisation ne change pas.
+    #[test]
+    fn copier_ne_change_pas_le_dossier() {
+        let linked = Linked::new();
+        let before = linked.config();
+        let usb = linked.dir.path().join("Clé USB").join("Inkoi");
+        let done = linked.relocate(&usb, RelocateMode::Copy).unwrap();
+        assert_eq!(tree(&usb), tree(&linked.old));
+        assert_eq!(done.files as usize, tree(&usb).len());
+        let after = linked.config();
+        assert_eq!((&after.folder, &after.previous_folder), (&before.folder, &None));
+        assert_eq!(linked.relaunch(), linked.old);
+        assert_eq!(linked.pass().sent, 0);
+        // La copie s'ouvre avec la phrase secrète seule.
+        let header = read_header(&usb).unwrap().unwrap();
+        assert_eq!(Vault::unlock(&header, PASSPHRASE).unwrap().id(), linked.vault_id);
+    }
+
+    /// L'ancien dossier : gardé, ou retiré à la demande seulement si le nouveau le couvre.
+    #[test]
+    fn l_ancien_dossier_se_garde_ou_se_retire_a_la_demande() {
+        let linked = Linked::new();
+        let dest = linked.dir.path().join("NAS").join("Inkoi");
+        linked.relocate(&dest, RelocateMode::Move).unwrap();
+        assert!(linked.config().previous_folder.is_some());
+
+        // Un autre appareil y a encore écrit : il n'est pas retiré, et reste proposé.
+        let late = linked.old.join("devices").join("f".repeat(32)).join("pages");
+        std::fs::create_dir_all(&late).unwrap();
+        std::fs::write(late.join(format!("{}.enc", "a".repeat(32))), b"x").unwrap();
+        let before = tree(&linked.old);
+        let refused = old_folder(&linked.sync, &linked.writer, OldFolderAction::Remove).unwrap_err();
+        assert_eq!(refused.code, ErrorCode::SyncFolderAhead);
+        assert_eq!(refused.subject.as_deref(), Some("1"));
+        assert_eq!(tree(&linked.old), before);
+        assert!(linked.config().previous_folder.is_some());
+
+        // Garder : il n'est plus proposé, et reste en place.
+        old_folder(&linked.sync, &linked.writer, OldFolderAction::Forget).unwrap();
+        assert_eq!(linked.config().previous_folder, None);
+        assert_eq!(
+            load_config(&linked.writer.lock().unwrap()).unwrap().previous_folder,
+            None
+        );
+        assert_eq!(tree(&linked.old), before);
+
+        // Retour à l'ancien dossier sans copier, puis retrait de l'autre, couvert.
+        std::fs::remove_dir_all(linked.old.join("devices").join("f".repeat(32))).unwrap();
+        linked.relocate(&linked.old.clone(), RelocateMode::Relink).unwrap();
+        assert_eq!(linked.config().previous_folder.map(PathBuf::from), Some(dest.clone()));
+        old_folder(&linked.sync, &linked.writer, OldFolderAction::Remove).unwrap();
+        assert!(!dest.exists());
+        assert_eq!(linked.config().previous_folder, None);
+        assert_eq!(linked.relaunch(), linked.old);
+        assert_eq!(linked.pass().sent, 0);
+    }
+
+    /// Ce que l'interface apprend de la destination, sans jamais fournir de chemin.
+    #[test]
+    fn la_destination_est_decrite() {
+        let linked = Linked::new();
+        let config = linked.config();
+        let state = |dir: &Path| describe_destination(&config, dir, "jeton".into()).unwrap().state;
+        assert_eq!(state(&linked.old), DestinationState::Current);
+        assert_eq!(state(&linked.dir.path().join("Absent")), DestinationState::Free);
+        assert_eq!(state(linked.dir.path()), DestinationState::Occupied);
+        let other = linked.dir.path().join("Autre");
+        inkoi_sync::create_vault(&other, "une autre phrase", true).unwrap();
+        assert_eq!(state(&other), DestinationState::OtherVault);
+        let usb = linked.dir.path().join("USB").join("Inkoi");
+        linked.relocate(&usb, RelocateMode::Copy).unwrap();
+        let info = describe_destination(&config, &usb, "jeton".into()).unwrap();
+        assert_eq!((info.state, info.source_available), (DestinationState::SameVault, true));
+        // Le dossier choisi est celui de la copie, pas son parent : le coffre y est retrouvé.
+        assert_eq!(vault_dir(usb.parent().unwrap()), usb);
+        std::fs::remove_dir_all(&linked.old).unwrap();
+        assert!(
+            !describe_destination(&config, &usb, "jeton".into())
+                .unwrap()
+                .source_available
+        );
     }
 }

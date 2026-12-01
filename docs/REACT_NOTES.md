@@ -513,3 +513,12 @@ AttachmentsDialog.tsx`, M2.2). Des milliers de boutons tabulables rendraient la 
   sont calculées dans le gestionnaire du clic (`menuItems()`), qui lit `editor.isEditable` à cet instant. De même,
   `event.detail === 0` dit qu'un clic vient du clavier (Entrée, Espace, `button.click()`), sans état de plus.
   Côté Angular, c'est lire le service dans le gestionnaire plutôt que de lier le gabarit à une valeur copiée.
+- **Un bouton qui change de libellé reste le même élément, et garde le focus** (`features/sync/RelocateVault.tsx`,
+  M2.5). « Choisir le dossier… » devient « Changer » une fois le dossier choisi : écrit comme un seul `<button>` à la
+  même place dans l'arbre, React le met à jour au lieu de le remplacer, et le focus y reste au retour du dialogue
+  natif. Deux boutons rendus l'un ou l'autre (`a ? <button/> : <button/>` à des places différentes) feraient
+  retomber le focus sur `<body>`. Quand l'élément doit vraiment disparaître (début de la copie), un effet sur l'étape
+  pose le focus sur le bouton du pied de la fenêtre. Dans le même fichier, ce qui doit se faire **à la disparition**
+  de la fenêtre (annuler la copie en cours, annoncer le changement de dossier) vit dans des refs lues par le
+  nettoyage d'un effet sans dépendance : il ne tourne qu'au démontage, et lit la valeur du moment. Côté Angular,
+  c'est `ngOnDestroy`.

@@ -71,6 +71,7 @@ mod tests {
         "attachments_path",
         "craft_cancel",
         "notion_cancel",
+        "sync_relocate_cancel",
         "updates_install",
     ];
 
