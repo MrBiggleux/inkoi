@@ -90,6 +90,24 @@ node scripts/github/sync.mjs --pr        # comme l'action (change de branche : c
 Une issue ouverte en cours de route reprend l'en-tête des autres (« **Épique :** #n · **Phase :**
 … · **Taille :** … ») : la PR de synchronisation la reporte alors d'elle-même.
 
+## Site public (GitHub Pages)
+
+Le dossier `site/` est le site public d'Inkoi : une page d'accueil et les règles de confidentialité, en anglais
+(`site/index.html`, `site/privacy/`) et en français (`site/fr/`, `site/fr/confidentialite/`). Pages statiques, sans
+script ni construction ; elles ne font pas partie de l'application (`public/`, lui, est embarqué dans l'application).
+Leurs adresses, sous `https://mrbiggleux.github.io/inkoi/`, servent à l'écran de consentement de Google (connecteur
+Google Agenda) et aux fiches des boutiques d'applications.
+
+- **Publier** : Actions › Site public › Run workflow, ou une étiquette de version (`site.yml`). Jamais sur un push
+  de branche ni sur une PR.
+- **Adresse de contact** : celle de l'auteur, à la fin des deux pages de règles (choisie le 1er décembre 2026). La
+  publication refuse un repère `CONTACT_EMAIL` qui y serait resté.
+- **Tenir les règles à jour** : elles décrivent ce que le code fait (ce que le connecteur Google Agenda lit, où
+  c'est gardé, ce que l'assistant d'IA peut envoyer). Une PR qui change l'un de ces points change aussi
+  `site/privacy/index.html` et `site/fr/confidentialite/index.html`, avec leur date.
+- **Réglage à faire une fois** : Settings › Pages › Build and deployment › Source : « GitHub Actions ». Le dépôt
+  peut rester privé (GitHub Pro) : le site publié est public.
+
 ## Mise en place (une seule fois)
 
 ### 1. Réglages du dépôt

@@ -1,0 +1,50 @@
+# Site public d'Inkoi (dossier `site/`) : page d'accueil et règles de confidentialité, publiées sur
+# GitHub Pages (https://mrbiggleux.github.io/inkoi/). Ces adresses servent à l'écran de consentement
+# de Google (connecteur Google Agenda) et aux fiches des boutiques d'applications.
+#
+# Pages statiques, sans construction : un seul job Linux de moins d'une minute. Lancé à la main, et
+# à chaque version (étiquette `vX.Y.Z`) ; jamais sur un push de branche ni sur une pull request
+# (minutes Actions, voir ci.yml). Réglage à faire une fois : Settings › Pages › Source :
+# « GitHub Actions » (docs/GITHUB.md, « Site public »).
+name: Site public
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+concurrency:
+  group: site-public
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  publier:
+    name: Publier le site
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: github-pages
+      url: ${{ steps.deploiement.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: site
+      # L'adresse de contact des règles de confidentialité n'est pas dans le dépôt tant que
+      # l'auteur ne l'a pas choisie : une page publiée avec le repère à sa place serait fausse.
+      - name: Refuser un repère non rempli
+        run: |
+          if grep -rn "CONTACT_EMAIL" site; then
+            echo "::error::Adresse de contact non renseignée dans site/ (repère CONTACT_EMAIL)."
+            exit 1
+          fi
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site
+      - id: deploiement
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

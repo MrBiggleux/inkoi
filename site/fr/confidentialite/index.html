@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Règles de confidentialité · Inkoi</title>
+    <meta
+      name="description"
+      content="Ce qu’Inkoi fait de vos données&nbsp;: ce qu’il lit dans Google Agenda, où c’est gardé et comment le supprimer."
+    />
+    <link rel="icon" href="../../icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../../site.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Aller au contenu</a>
+    <header class="wrap top">
+      <a class="brand" href="../">
+        <img src="../../icon.svg" alt="" width="40" height="40" />
+        Inkoi
+      </a>
+      <nav aria-label="Site">
+        <a href="./" aria-current="page">Règles de confidentialité</a>
+        <a href="../../privacy/" lang="en" hreflang="en">English</a>
+      </nav>
+    </header>
+
+    <main id="main" class="wrap doc">
+      <h1>Règles de confidentialité d’Inkoi</h1>
+      <p class="updated">Dernière mise à jour&nbsp;: 1er décembre 2026</p>
+
+      <p>
+        Inkoi est une application de bureau pour les notes, les documents, les carnets et les
+        projets. Elle fonctionne en local d’abord&nbsp;: vos pages restent sur votre appareil. Inkoi
+        n’a ni compte utilisateur, ni serveur tenu par son auteur, ni publicité, ni mesure
+        d’audience.
+      </p>
+
+      <h2 id="google-agenda">Google Agenda (facultatif)</h2>
+      <p>
+        Inkoi peut afficher les évènements de Google Agenda à côté de vos notes. Ce connecteur reste
+        éteint tant que vous n’avez pas relié un compte Google dans les réglages. Il demande une
+        seule autorisation, en lecture seule&nbsp;:
+        <code>https://www.googleapis.com/auth/calendar.readonly</code>.
+      </p>
+
+      <h3>Ce qu’Inkoi lit</h3>
+      <ul>
+        <li>la liste de vos agendas&nbsp;: nom, couleur et niveau d’accès&nbsp;;</li>
+        <li>
+          les évènements des agendas que vous cochez&nbsp;: titre, début et fin, lieu, lien vers
+          l’évènement, récurrence et rappels&nbsp;;
+        </li>
+        <li>l’adresse du compte relié, pour distinguer vos comptes.</li>
+      </ul>
+
+      <h3>Ce qu’Inkoi en fait</h3>
+      <p>
+        Il affiche ces évènements dans l’application&nbsp;: dans le panneau d’agenda, dans les vues
+        Calendrier et sous forme de rappels. Inkoi ne peut rien créer, modifier ni supprimer dans
+        Google Agenda.
+      </p>
+
+      <h3>Où c’est gardé</h3>
+      <p>
+        Les évènements sont mis en cache dans la base locale de l’application, sur votre appareil,
+        pour rester lisibles hors ligne. Les jetons de connexion sont rangés dans le trousseau de
+        votre système&nbsp;; le jeton d’accès, de courte durée, ne vit qu’en mémoire. Rien de cela
+        n’est envoyé à l’auteur.
+      </p>
+
+      <h3>Partage</h3>
+      <p>
+        Vos données Google ne sont ni vendues, ni utilisées pour de la publicité, ni transmises à
+        l’auteur ou à un tiers, à une exception près, que vous décidez&nbsp;: l’assistant d’IA. Il
+        est désactivé par défaut. Si vous l’activez, choisissez un fournisseur et posez une question
+        qui demande votre agenda, les évènements utiles à la réponse partent de votre appareil
+        directement vers le fournisseur choisi, avec votre propre clé. Inkoi n’utilise pas les
+        données Google pour développer ou entraîner des modèles d’IA.
+      </p>
+
+      <h3>Conservation et suppression</h3>
+      <p>
+        Déconnecter un compte dans les réglages révoque l’accès d’Inkoi chez Google et efface de
+        votre appareil le cache de ses agendas et de ses évènements. Vous pouvez aussi retirer
+        l’accès à tout moment depuis votre compte Google, rubrique Sécurité, dans la liste des
+        connexions tierces. Désinstaller Inkoi et supprimer son dossier de données efface tout.
+      </p>
+
+      <h3>Usage limité</h3>
+      <p>
+        L’usage et le transfert, par Inkoi, des informations reçues des API Google respectent les
+        <a href="https://developers.google.com/terms/api-services-user-data-policy" hreflang="en"
+          >règles de Google sur les données des utilisateurs de ses API</a
+        >, exigences d’usage limité comprises.
+      </p>
+
+      <h2 id="autres">Autres accès au réseau</h2>
+      <ul>
+        <li>
+          Inkoi cherche ses mises à jour sur le site du Bestiaire. Cette demande porte la version de
+          l’application et aucune donnée personnelle.
+        </li>
+        <li>
+          Les autres connecteurs (Notion, Jira, GitHub et d’autres) et le dossier de synchronisation
+          chiffré ne servent que si vous les réglez, avec vos propres identifiants.
+        </li>
+      </ul>
+
+      <h2 id="contact">Contact</h2>
+      <p>
+        Pour toute question sur ces règles&nbsp;:
+        <a href="mailto:sylfournier78@gmail.com">sylfournier78@gmail.com</a>.
+      </p>
+    </main>
+
+    <footer class="wrap foot">
+      <p>Inkoi fait partie de la suite d’applications Bestiaire.</p>
+      <p><a href="../">Accueil</a> · <a href="./">Règles de confidentialité</a></p>
+    </footer>
+  </body>
+</html>
