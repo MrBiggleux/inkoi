@@ -6,7 +6,7 @@ import { useLooks } from '@/store/looks';
 import { useThemeStore } from '@/store/theme';
 import { toast } from '@/store/toasts';
 import { buildPack, PACK_EXTENSION, PackError, readPack, type PackImage } from './packs';
-import { keepSidebarLayout, parseTheme } from './tokens';
+import { parseTheme } from './tokens';
 
 /** Nom de fichier à partir d'un nom affiché. */
 const fileName = (name: string) =>
@@ -63,16 +63,18 @@ export async function importAppearance(): Promise<void> {
   const store = useThemeStore.getState();
   try {
     if (file.name.toLowerCase().endsWith('.json')) {
-      store.setTheme(keepSidebarLayout(parseTheme(JSON.parse(await file.text())), store.theme));
+      store.chooseTheme(parseTheme(JSON.parse(await file.text())));
       toast(t('appearance.themes.imported'), 'success');
       return;
     }
     const pack = readPack(new Uint8Array(await file.arrayBuffer()));
+    // Les thèmes s'ajoutent à ceux du profil : il faut les avoir lus (sinon, l'erreur est dite).
+    await store.loadOnce();
     const added = store.addPersonal(pack.themes);
     // Le thème actif du pack, relié à sa copie dans « Mes thèmes » s'il en fait partie.
     const index = pack.themes.findIndex((theme) => theme.id === pack.theme.id);
     const active = index >= 0 && added[index] ? added[index] : pack.theme;
-    store.setTheme(keepSidebarLayout(active, store.theme));
+    store.chooseTheme(active);
     await useLooks.getState().load();
     const looks = useLooks.getState().addMany(pack.looks);
     await useDecorLibrary.getState().load();

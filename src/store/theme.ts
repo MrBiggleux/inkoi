@@ -76,11 +76,25 @@ interface ThemeState {
   duplicatePersonal: (id: string) => void;
   deletePersonal: (id: string) => void;
   applyPersonal: (id: string) => void;
-  /** Ajoute des thèmes (pack importé), sous des noms libres ; renvoie ceux ajoutés. */
+  /**
+   * Ajoute des thèmes (pack importé), sous des noms libres ; renvoie ceux ajoutés. Aucun tant
+   * que les réglages ne sont pas lus (`loadOnce` d'abord) : la liste écrite remplacerait la vraie.
+   */
   addPersonal: (themes: Theme[]) => Theme[];
-  /** Remplace le thème (préréglage, import) ou le modifie via une fonction. */
+  /**
+   * Remplace le thème ou le modifie via une fonction. Tant que les réglages ne sont pas lus, le
+   * changement se voit mais rien ne s'écrit : il est rejoué sur le thème du profil une fois lu
+   * (`untilLoaded`), d'où l'intérêt de la forme fonction.
+   */
   setTheme: (next: Theme | ((current: Theme) => Theme)) => void;
-  /** Applique un préréglage en conservant la disposition de la barre latérale. */
+  /**
+   * Choix explicite d'un thème (galerie, palette de commandes, thème personnel, import), en
+   * conservant la disposition de la barre latérale. Choisir un thème de l'autre luminosité que
+   * le système arrête le suivi du système, comme le bouton soleil / lune : sinon le lancement
+   * suivant le remplaçait par son thème associé.
+   */
+  chooseTheme: (theme: Theme) => void;
+  /** Applique un préréglage : un choix explicite (`chooseTheme`). */
   applyPreset: (preset: Theme) => void;
   /** Largeur de la barre latérale (poignée de redimensionnement), sans créer de thème « perso ». */
   setSidebarWidth: (width: number) => void;
@@ -118,20 +132,30 @@ const savePersonalSoon = delayedWrite(300);
 const savePersonalList = (list: Theme[]) =>
   savePersonalSoon(() => backend.setSetting(PERSONAL_KEY, list));
 
-/** Lit les réglages du thème et les pose dans le magasin (`load`). */
+/** Réglage secondaire : `undefined` si sa lecture échoue (`null` : il n'est pas enregistré). */
+const optional = <T>(key: string) => backend.getSetting<T>(key).catch(() => undefined);
+
+/**
+ * Lit les réglages du thème et les pose dans le magasin (`load`).
+ *
+ * Le thème et les thèmes personnels sont les données du profil : si l'un des deux ne se lit pas,
+ * la lecture échoue en entier, rien n'est écrit et le magasin reste « non lu ». Les autres
+ * réglages ne doivent jamais empêcher de les lire (une clé refusée par le moteur a ainsi fait
+ * perdre le thème à chaque lancement) : illisibles, ils gardent leur valeur du moment.
+ */
 async function readSettings(
   set: (partial: Partial<ThemeState>) => void,
   get: () => ThemeState,
 ): Promise<void> {
-  const [saved, follow, contrast, personal, followPage, formatBar, ...signs] = await Promise.all([
+  const [saved, personal, follow, contrast, followPage, formatBar, ...signs] = await Promise.all([
     backend.getSetting<unknown>(THEME_KEY),
-    backend.getSetting<boolean>(FOLLOW_SYSTEM_KEY),
-    backend.getSetting<boolean>(SYSTEM_CONTRAST_KEY),
     backend.getSetting<unknown>(PERSONAL_KEY),
-    backend.getSetting<boolean>(FOLLOW_PAGE_KEY),
-    backend.getSetting<boolean>(FORMAT_BAR_KEY),
+    optional<boolean>(FOLLOW_SYSTEM_KEY),
+    optional<boolean>(SYSTEM_CONTRAST_KEY),
+    optional<boolean>(FOLLOW_PAGE_KEY),
+    optional<boolean>(FORMAT_BAR_KEY),
     // Lus dans la même volée que le thème, avant que le reste du démarrage n'écrive les siens.
-    ...KNOWN_PROFILE_KEYS.map((key) => backend.getSetting<unknown>(key)),
+    ...KNOWN_PROFILE_KEYS.map((key) => optional<unknown>(key)),
   ]);
   // Aucun thème enregistré : un profil neuf prend la palette par défaut, un profil qui a déjà
   // servi garde Papeterie, qu'il avait sans l'avoir choisie (ADR 0019 §3). Le choix est noté
@@ -143,21 +167,40 @@ async function readSettings(
   // système, plutôt que de revenir aux valeurs par défaut.
   const copy = theme && follow !== null && contrast !== null ? null : readBootAppearance();
   if (!theme) {
+    // Un signe illisible compte pour un profil connu : jamais le thème d'un profil neuf par erreur.
     theme = copy ? copy.theme : startingTheme(signs.some((value) => value !== null));
     void backend.setSetting(THEME_KEY, copy ? theme : { id: theme.id, palette: theme.palette });
   }
+  const current = get();
   set({
     personal: readPersonalThemes(personal),
     theme,
-    followSystem: follow ?? copy?.followSystem ?? true,
-    systemContrast: contrast ?? copy?.systemContrast ?? true,
+    followSystem:
+      follow === undefined ? current.followSystem : (follow ?? copy?.followSystem ?? true),
+    systemContrast:
+      contrast === undefined ? current.systemContrast : (contrast ?? copy?.systemContrast ?? true),
     // Activé par défaut (décision prise à l'acceptation de l'ADR 0019).
-    followPage: followPage ?? true,
+    followPage: followPage === undefined ? current.followPage : (followPage ?? true),
     // Masquée par défaut, pour tous (même décision) : seul un choix explicite la rétablit.
-    formatBar: formatBar === true,
+    formatBar: formatBar === undefined ? current.formatBar : formatBar === true,
     loaded: true,
   });
-  get().syncWithSystem(systemDark());
+  // « Suivre le système » illisible : on ne bascule pas d'après une valeur supposée.
+  if (follow !== undefined) get().syncWithSystem(systemDark());
+}
+
+/**
+ * Réglages pas encore lus (démarrage, ou lecture en échec) : le magasin ne connaît ni le thème du
+ * profil ni ses thèmes personnels, seulement ceux par défaut ou la copie du lancement précédent.
+ * Ce qu'il écrirait alors remplacerait les vrais. L'action attend donc une lecture réussie,
+ * qu'elle relance, et `replay` la rejoue sur les réglages du profil ; si la lecture échoue encore,
+ * rien n'est écrit. Rend `true` quand l'action est remise à plus tard.
+ */
+function untilLoaded(replay: () => void): boolean {
+  const { loaded, load } = useThemeStore.getState();
+  if (loaded) return false;
+  void load().then(replay, () => {});
+  return true;
 }
 
 export const useThemeStore = create<ThemeState>((set, get) => ({
@@ -184,6 +227,9 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
   setTheme(next) {
     const theme = typeof next === 'function' ? next(get().theme) : next;
     set({ theme });
+    // Astuce React : comme `setState((prev) => …)`, une fonction s'applique au thème du moment où
+    // elle s'exécute. Rejouée après la lecture des réglages, elle retouche le thème du profil.
+    if (untilLoaded(() => get().setTheme(next))) return;
     // Thème personnel actif : sa copie enregistrée suit les retouches.
     if (isPersonalId(theme.id) && get().personal.some((p) => p.id === theme.id)) {
       const personal = get().personal.map((p) => (p.id === theme.id ? theme : p));
@@ -195,6 +241,7 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
   },
 
   savePersonal(name) {
+    if (untilLoaded(() => get().savePersonal(name))) return;
     const { theme, personal } = get();
     if (personal.length >= MAX_PERSONAL_THEMES) return;
     const saved = asPersonal(
@@ -209,6 +256,7 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
   },
 
   renamePersonal(id, name) {
+    if (untilLoaded(() => get().renamePersonal(id, name))) return;
     const { personal, theme } = get();
     const others = personal.filter((p) => p.id !== id).map((p) => p.name);
     const list = personal.map((p) =>
@@ -217,10 +265,11 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
     set({ personal: list });
     savePersonalList(list);
     const renamed = list.find((p) => p.id === id);
-    if (renamed && theme.id === id) get().setTheme({ ...theme, name: renamed.name });
+    if (renamed && theme.id === id) get().setTheme((t) => ({ ...t, name: renamed.name }));
   },
 
   duplicatePersonal(id) {
+    if (untilLoaded(() => get().duplicatePersonal(id))) return;
     const { personal } = get();
     const source = personal.find((p) => p.id === id);
     if (!source || personal.length >= MAX_PERSONAL_THEMES) return;
@@ -236,19 +285,21 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
   },
 
   deletePersonal(id) {
+    if (untilLoaded(() => get().deletePersonal(id))) return;
     const list = get().personal.filter((p) => p.id !== id);
     set({ personal: list });
     savePersonalList(list);
     // Le thème affiché reste à l'écran, mais n'est plus lié à la liste.
-    if (get().theme.id === id) get().setTheme({ ...get().theme, id: 'custom' });
+    if (get().theme.id === id) get().setTheme((t) => ({ ...t, id: 'custom' }));
   },
 
   applyPersonal(id) {
     const theme = get().personal.find((p) => p.id === id);
-    if (theme) get().setTheme(keepSidebarLayout(theme, get().theme));
+    if (theme) get().chooseTheme(theme);
   },
 
   addPersonal(themes) {
+    if (!get().loaded) return [];
     const list = [...get().personal];
     const added: Theme[] = [];
     for (const theme of themes) {
@@ -266,8 +317,21 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
     return added;
   },
 
+  chooseTheme(theme) {
+    if (untilLoaded(() => get().chooseTheme(theme))) {
+      // Visible tout de suite ; enregistré, avec le suivi du système, une fois les réglages lus.
+      set({ theme: keepSidebarLayout(theme, get().theme) });
+      return;
+    }
+    // Choisir manuellement la luminosité désactive le suivi du système : il ramènerait le thème
+    // associé dès le prochain lancement (des couleurs personnalisées fixent déjà la famille, mais
+    // les retirer la libère).
+    if (get().followSystem && theme.dark !== systemDark()) get().setFollowSystem(false);
+    get().setTheme((current) => keepSidebarLayout(theme, current));
+  },
+
   applyPreset(preset) {
-    get().setTheme(keepSidebarLayout(preset, get().theme));
+    get().chooseTheme(preset);
   },
 
   setSidebarWidth(width) {
@@ -278,9 +342,11 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
   },
 
   toggleDark() {
+    // Avant la lecture des réglages, on ne sait pas de quelle luminosité est le thème du profil.
+    if (untilLoaded(() => get().toggleDark())) return;
     // Choisir manuellement la luminosité désactive le suivi du système.
     get().setFollowSystem(false);
-    get().applyPreset(pairedTheme(get().theme));
+    get().setTheme((current) => keepSidebarLayout(pairedTheme(current), current));
   },
 
   setFollowSystem(followSystem) {
@@ -306,10 +372,12 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
   },
 
   syncWithSystem(systemDark) {
-    const { followSystem, theme } = get();
+    const { followSystem, theme, loaded } = get();
+    // Réglages pas encore lus : on ignore si ce thème suit le système (`readSettings` le fera).
+    if (!loaded) return;
     // Des couleurs personnalisées fixent la famille : jamais effacées sans action explicite.
     if (followSystem && theme.dark !== systemDark && !theme.colors)
-      get().applyPreset(pairedTheme(theme));
+      get().setTheme(keepSidebarLayout(pairedTheme(theme), theme));
   },
 }));
 

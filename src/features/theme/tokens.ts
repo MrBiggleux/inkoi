@@ -306,11 +306,16 @@ export function keepSidebarLayout(next: Theme, current: Theme): Theme {
  * Thème de l'autre luminosité : le préréglage associé pour un préréglage ; pour un thème
  * personnel, ses réglages avec la palette associée (ses couleurs personnalisées, propres à une
  * famille, ne suivent pas).
+ *
+ * Un préréglage garde ce qui se règle sans le rendre personnel (`patch`, ThemeEditor.tsx) : la
+ * disposition entière et la coloration du code. Sans cela, le suivi du système les remettait à
+ * leur valeur par défaut au premier passage du clair au sombre.
  */
 export function pairedTheme(theme: Theme): Theme {
   const pair = paletteInfo(theme.palette).pair;
   const pairPreset = PRESETS.find((p) => p.palette === pair)!;
-  if (PRESETS.some((p) => p.id === theme.id)) return pairPreset;
+  if (PRESETS.some((p) => p.id === theme.id))
+    return { ...pairPreset, codeColors: theme.codeColors, layout: theme.layout };
   const { colors: _colors, ...rest } = theme;
   return { ...rest, palette: pair, dark: pairPreset.dark };
 }

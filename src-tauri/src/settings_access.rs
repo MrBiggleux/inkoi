@@ -16,6 +16,10 @@ const UI_KEYS: &[&str] = &[
     "ui.followSystem",
     "ui.lastPage",
     "ui.systemContrast",
+    // Coque immersive (ADR 0019) : « l'interface suit la page » et barre de mise en forme. Lus
+    // avec le thème (`src/store/theme.ts`) : une clé refusée ici ferait échouer cette lecture.
+    "ui.followPage",
+    "ui.formatBar",
     "ui.language",
     // Palette de commandes : identifiants des dernières commandes lancées (#73).
     "ui.recentCommands",
@@ -96,6 +100,19 @@ mod tests {
     #[test]
     fn seules_les_cles_de_l_interface_sont_accessibles() {
         assert!(check_key("ui.theme").is_ok());
+        // Tout ce que le thème lit au démarrage (`src/store/theme.ts`) : une seule clé refusée et
+        // le thème du profil n'est plus lu (`src/lib/backend/settingKeys.test.ts` tient la liste
+        // complète de l'interface).
+        for key in [
+            "ui.themes",
+            "ui.followSystem",
+            "ui.systemContrast",
+            "ui.followPage",
+            "ui.formatBar",
+            "ui.lastPage",
+        ] {
+            assert!(check_key(key).is_ok(), "{key}");
+        }
         assert!(check_key("ui.language").is_ok());
         assert!(check_key("ui.recentCommands").is_ok());
         assert!(check_key("ui.onboarding").is_ok());

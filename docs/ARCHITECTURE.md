@@ -2340,6 +2340,26 @@ de relire, et `load` rejoint une lecture en cours. Si le moteur n'a pas de thèm
 remis à zéro ; moteur de démonstration, qui repart de rien à chaque rechargement), le thème et le suivi du système de
 la copie sont gardés.
 
+**Aucune perte du thème** (`store/theme.restart.test.ts`, avec un moteur simulé qui refuse ce que le vrai refuse) :
+
+- **réglages autorisés** : le moteur ne lit et n'écrit que les clés de `settings_access.rs`, alors que le moteur de
+  démonstration accepte tout. Une clé oubliée ne se voit donc que dans l'application installée ; lue avec le thème,
+  elle faisait échouer toute sa lecture (`ui.followPage` et `ui.formatBar` : le thème retombait sur celui par défaut à
+  chaque lancement). `lib/backend/settingKeys.test.ts` compare chaque clé lue ou écrite par l'interface à cette liste ;
+- **lecture** : le thème et les thèmes personnels sont les données du profil, leur lecture ratée fait échouer `load`
+  sans rien écrire. Les autres réglages (suivis du système, de la page, barre de mise en forme) ne l'empêchent jamais :
+  illisibles, ils gardent leur valeur du moment, et le thème ne bascule pas d'après un suivi du système supposé ;
+- **écriture** : tant que les réglages ne sont pas lus, le magasin ne connaît que le thème par défaut ou la copie de
+  l'apparence. Une action faite à ce moment-là (`untilLoaded`) attend une lecture réussie, qu'elle relance, et se
+  rejoue sur les réglages du profil ; rien n'est écrit avant. D'où les changements écrits en fonction du thème courant
+  (`setTheme((t) => …)`) ;
+- **choix explicite** (`chooseTheme` : galerie, palette de commandes, thème personnel, import) : choisir un thème de
+  l'autre luminosité que le système arrête « Suivre le système », comme le bouton soleil / lune. Sinon le suivi
+  ramenait le thème associé au lancement suivant ;
+- **thème associé** (`pairedTheme`) : seule la palette change. Un préréglage garde la disposition et la coloration du
+  code, qui se règlent sans le rendre personnel ; un thème personnel garde tout sauf ses couleurs personnalisées (elles
+  fixent d'ailleurs sa famille : il ne bascule pas). Un aller et retour clair / sombre rend le thème de départ.
+
 Avant que l'application ne démarre, le navigateur peint une page vide : elle prend le fond du système
 (`:root:not([data-palette])`), pas celui de la palette par défaut. Un thème gardé sans « suivre le système » peut
 être de l'autre luminosité (sombre sous un système clair) : `public/first-paint.js`, un script bloquant chargé par

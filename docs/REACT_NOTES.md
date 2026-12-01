@@ -489,6 +489,12 @@ document.activeElement)`, exécuté pendant le premier rendu, quand la page n'a 
   (`if (page && onPage && …) setShownRow(…)`), et React relance aussitôt le rendu. Une ref lue pendant le rendu
   ferait la même chose, mais les règles de React l'interdisent. Côté Angular, c'est un champ mis à jour dans
   `ngOnChanges` seulement quand l'entrée est valable.
+- **Une modification d'état se décrit par une fonction quand elle dépend de l'état courant** (`store/theme.ts`).
+  `setTheme((t) => ({ ...t, layout: { ...t.layout, uiScale } }))` plutôt que `setTheme({ ...theme, … })` : comme
+  `setState((prev) => …)` de React, la fonction s'applique à l'état du moment où elle s'exécute, pas à celui du
+  moment où on l'a écrite. Ici, cela permet de **rejouer** le changement plus tard : fait avant que les réglages ne
+  soient lus, il est appliqué au thème du profil une fois lu, au lieu d'enregistrer le thème par défaut retouché.
+  Côté Angular, c'est `signal.update((v) => …)` face à `signal.set(…)` ; côté NgRx, un réducteur.
 - **Une liste virtualisée au clavier : une seule ligne dans l'ordre de tabulation** (`features/attachments/
 AttachmentsDialog.tsx`, M2.2). Des milliers de boutons tabulables rendraient la sortie de la liste interminable,
   et la plupart ne sont pas dessinés. Seule la ligne « active » a `tabIndex={0}`, les autres `-1` ; les flèches,

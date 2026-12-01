@@ -312,6 +312,75 @@ fn v0_1_database_is_migrated_field_by_field() {
     assert_eq!(count(&backups), saved);
 }
 
+/// L'apparence d'un profil traverse toutes les migrations : un thème retouché, des thèmes
+/// personnels dont l'actif, et les réglages lus avec eux (`src/store/theme.ts`) sont relus tels
+/// qu'ils ont été écrits, au premier lancement après la mise à jour comme aux suivants. Aucune
+/// migration, reprise ni sauvegarde ne réécrit un réglage `ui.*`.
+#[test]
+fn appearance_settings_survive_every_migration_untouched() {
+    let (_dir, path) = copy_fixture();
+    let theme = json!({
+        "id": "perso-1",
+        "name": "Le mien",
+        "palette": "lanterne-sombre",
+        "dark": true,
+        "codeColors": "github",
+        "colors": { "accent": "#ff0066" },
+        "typography": { "contentFont": "literata", "baseSize": 18 },
+        "shape": { "radius": 2, "borderWidth": 2, "shadow": "none", "halos": false },
+        "density": "compact",
+        "motion": { "enabled": true, "duration": 0.5 },
+        "layout": { "sidebarSide": "right", "sidebarWidth": 320, "contentWidth": "wide", "uiScale": 1.25 },
+        "customCss": ".page { letter-spacing: 0.01em; }"
+    });
+    let appearance = [
+        ("ui.theme", theme.clone()),
+        (
+            "ui.themes",
+            json!([theme, { "id": "perso-2", "name": "Soir", "palette": "ardoise" }]),
+        ),
+        ("ui.followSystem", json!(false)),
+        ("ui.systemContrast", json!(false)),
+        ("ui.followPage", json!(false)),
+        ("ui.formatBar", json!(true)),
+        ("ui.onboarding", json!({ "seenVersion": "0.1.0", "releaseNotes": true })),
+    ];
+    // Écrits tels que l'interface les enregistre, dans la base encore au schéma de la v0.1.
+    {
+        let conn = Connection::open(&path).unwrap();
+        for (key, value) in &appearance {
+            conn.execute(
+                "INSERT OR REPLACE INTO settings (key, value) VALUES (?1, ?2)",
+                rusqlite::params![key, value.to_string()],
+            )
+            .unwrap();
+        }
+        assert_eq!(
+            conn.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
+                .unwrap(),
+            V0_1_SCHEMA
+        );
+    }
+    // Premier lancement après la mise à jour (toutes les migrations), puis un lancement ordinaire.
+    for launch in ["mise à jour", "lancement suivant"] {
+        let store = SqliteStore::open(&path).unwrap();
+        assert_eq!(store.schema_version().unwrap(), SCHEMA_VERSION);
+        for (key, value) in &appearance {
+            assert_eq!(
+                store.get_setting(key).unwrap().as_ref(),
+                Some(value),
+                "{key} ({launch})"
+            );
+        }
+    }
+    // Octet pour octet : rien n'a été relu puis réécrit sous une autre forme.
+    let raw = raw_settings(&path);
+    for (key, value) in &appearance {
+        let stored = raw.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str());
+        assert_eq!(stored, Some(value.to_string().as_str()), "{key}");
+    }
+}
+
 #[test]
 fn v0_1_database_stays_writable() {
     let (_dir, path) = copy_fixture();

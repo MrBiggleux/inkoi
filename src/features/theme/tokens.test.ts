@@ -81,6 +81,24 @@ describe('préréglages', () => {
     expect(sombre.typography.baseSize).toBe(20);
     expect(sombre.colors).toBeUndefined();
   });
+
+  it('thème associé d’un préréglage : la disposition et la coloration du code sont gardées', () => {
+    // Réglées dans l'éditeur sans que le préréglage devienne personnel (son identifiant reste).
+    const layout = {
+      sidebarSide: 'right',
+      sidebarWidth: 320,
+      contentWidth: 'wide',
+      uiScale: 1.25,
+    } as const;
+    const pivoine = PRESETS.find((p) => p.id === 'pivoine')!;
+    const figue = PRESETS.find((p) => p.id === 'figue')!;
+    const retouched = { ...pivoine, codeColors: 'github' as const, layout };
+    expect(pairedTheme(retouched)).toEqual({ ...figue, codeColors: 'github', layout });
+    // Aller et retour : exactement le thème de départ.
+    expect(pairedTheme(pairedTheme(retouched))).toEqual(retouched);
+    // Un préréglage intact donne le préréglage associé, à la valeur près.
+    expect(pairedTheme(pivoine)).toEqual(figue);
+  });
 });
 
 describe('parseTheme', () => {

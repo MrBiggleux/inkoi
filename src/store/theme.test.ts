@@ -277,6 +277,8 @@ describe('écriture retardée du thème', () => {
     vi.resetModules();
     const { startPendingSaves } = await import('@/lib/hooks');
     const { useThemeStore: store } = await import('./theme');
+    // Réglages lus d'abord : avant cela, une retouche attend et rien ne s'écrit.
+    await store.getState().load();
     settings.delete('ui.theme');
     const { setTheme } = store.getState();
     setTheme((theme) => ({ ...theme, id: 'retouche-avant-de-quitter' }));
