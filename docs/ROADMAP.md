@@ -98,6 +98,8 @@ flowchart LR
   I1 --> R1
   M1 --> M2[M2 Entretien de la base et des pièces jointes]
   V1 --> M2
+  C5 --> G1[G1 Reprise d'une sauvegarde GoodNotes]
+  M1 --> G1
 ```
 
 ## 3. Règles de découpage
@@ -162,6 +164,7 @@ flowchart LR
 | M1   | Images des documents                                             | 3     | core, editor, storage | 0020             |
 | R1   | Lignes ouvertes comme des pages                                  | 3     | ui, core, editor      | 0021             |
 | M2   | Entretien de la base et des pièces jointes                       | 3     | core, storage, ui     | 0020             |
+| G1   | Reprise d'une sauvegarde GoodNotes                               | 4     | ink, core             | 0006, 0007, 0020 |
 
 ## 5. Issues proposées (titres et résumés)
 
@@ -728,6 +731,33 @@ l'ADR 0020.
 - `feat(sync): déplacer ou copier le coffre, sans en créer un nouveau` (L, M2.1). Demande de l'auteur du 30 novembre
   2026 : changer le dossier du coffre en gardant le même coffre et le même appareil, sans rien republier ; copie
   contrôlée sur une clé USB, un disque externe ou un partage réseau.
+
+### Reprise d'une sauvegarde GoodNotes
+
+**G1. Reprise d'une sauvegarde GoodNotes** : reprendre le ZIP d'une sauvegarde complète de GoodNotes, sans passer
+par un export PDF qui aplatit l'encre. Ajoutée le 1er décembre 2026, à la demande de l'auteur, après un relevé de sa
+propre sauvegarde : 16 carnets dans 4 dossiers, 3 129 pages dont 3 100 dans cinq planificateurs (jusqu'à 1 871 pages
+et 111 Mo), 2 273 tracés, quelques zones de texte, environ 750 images. Le format n'est pas documenté (un ZIP par
+carnet, des journaux d'éléments en protobuf, compressés en LZ4 au format d'Apple) : l'épique commence par une étude,
+qui dit si la lecture est fiable. Les quatre premiers lots suffisent aux carnets de travail ; les planificateurs
+demandent en plus les trois suivants. Aucun carnet de l'auteur n'entre dans le dépôt.
+
+- `spike(ink): lire une sauvegarde GoodNotes (format des carnets)` (M, C5.2). Tracés décodés en entier, éléments
+  supprimés, ordre des pages ; format écrit dans `docs/formats/goodnotes.md` ; fichiers d'essai fabriqués.
+- `feat(import): importer une sauvegarde GoodNotes, dossiers, carnets et fonds de page` (L, G1.1, C5.6). Lecteur
+  dans le cœur, en flux ; bilan, annulation, aucun doublon au réimport.
+- `feat(import): tracés d'une sauvegarde GoodNotes` (L, G1.2). L'encre arrive en tracés modifiables, alignés sur le
+  fond.
+- `feat(import): zones de texte et images d'une sauvegarde GoodNotes` (M, G1.2, C5.5). Texte simple à ce stade ;
+  JPEG 2000 converti à l'import.
+- `feat(ink): liens d'un PDF cliquables dans un carnet` (M, C5.6). Onglets et calendrier des planificateurs :
+  30 000 à 105 000 liens internes par PDF.
+- `feat(ink): pages de carnet à la taille et à l'orientation de leur PDF` (M, C5.6). Décision d'architecture
+  d'abord : la taille devient une propriété de la page.
+- `perf(ink): carnets de 2 000 pages` (L, C5.2, C5.6). ADR 0007 amendée ; mesures avant et après.
+- `feat(ink): zones de texte enrichies dans les carnets` (M, C5.5). Gras, couleur de fond, bordure ; l'import
+  reprend alors la mise en forme.
+- `feat(ink): plan du carnet et signets de pages` (M, C5.2). Signets nommés, plan d'un PDF, aller à une page.
 
 ### Plus tard
 

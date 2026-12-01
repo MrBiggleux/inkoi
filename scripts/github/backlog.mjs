@@ -758,6 +758,24 @@ export const epiques = [
     ],
     dependances: ['M1', 'V1'],
   },
+  {
+    cle: 'G1',
+    titre: "Reprise d'une sauvegarde GoodNotes",
+    phase: 4,
+    domaines: ['ink', 'core'],
+    priorite: 'medium',
+    adr: ['0006', '0007', '0020'],
+    objectif:
+      'Reprendre dans Inkoi une sauvegarde complète de GoodNotes (le fichier ZIP de ses carnets), sans passer par un export PDF qui aplatit l’encre : dossiers, carnets, pages, fonds PDF, tracés, zones de texte et images. Puis combler ce qui manque aux carnets d’Inkoi pour que les planificateurs repris y restent utilisables : liens internes des PDF, pages à l’orientation du PDF, carnets de 2 000 pages.',
+    criteres: [
+      'L’import n’écrase rien : un dossier « Importé de GoodNotes — date », un bilan de ce qui a été repris et de ce qui ne l’a pas été, aucun doublon au réimport',
+      'Un tracé repris reste un tracé modifiable (lasso, gomme, couleur), jamais une image du fond',
+      'Le lecteur ne plante sur aucun fichier : format inconnu, version plus récente ou fichier tronqué donnent une erreur ou une ligne du bilan',
+      'Aucun carnet de l’auteur dans le dépôt : les essais reposent sur des fichiers fabriqués, la validation sur sa sauvegarde reste locale',
+      'Lecture et import hors du fil de l’interface ; cibles de performance mesurées avant et après (ADR 0007)',
+    ],
+    dependances: ['C5', 'M1'],
+  },
 ];
 
 /**
@@ -4986,6 +5004,194 @@ Demande de l'auteur (20 novembre 2026) : reprendre ses documents Craft. Craft ex
       'Textes dans les trois langues ; le moteur de démonstration fait de même',
     ],
     domaines: ['storage', 'ui'],
+  },
+  {
+    cle: 'G1.1',
+    epique: 'G1',
+    titre: 'spike(ink): lire une sauvegarde GoodNotes (format des carnets)',
+    taille: 'M',
+    dependances: ['C5.2'],
+    contexte:
+      'Demande de l’auteur (1er décembre 2026) : GoodNotes sait faire une sauvegarde complète en ZIP, alors qu’Inkoi ne reprend que des PDF exportés un à un, où l’encre est aplatie dans le fond. Premier relevé sur sa sauvegarde (16 carnets, 3 129 pages, 2 273 tracés) : le ZIP contient un fichier `.goodnotesmeta` (dossiers, icône, couleur) et un fichier `.goodnotes` par carnet, lui-même un ZIP : `attachments/` (PDF de fond, images), `notes/` (une page par fichier, journal d’éléments en protobuf préfixés par leur longueur), `index.*.pb`, `thumbnail.jpg`. Les éléments sont compressés en LZ4 au format d’Apple (`bv41`) et rangés dans un conteneur typé (`tpl`). Les zones de texte se lisent déjà (cadre, couleurs, texte en RTF) ; les tracés sont reconnus mais pas décodés jusqu’au bout. Le format n’est pas documenté et peut changer d’une version à l’autre.',
+    aFaire: [
+      'Décoder un tracé en entier : points, pression, épaisseur, couleur, outil (stylo, surligneur, autres styles)',
+      'Lire le journal d’une page comme GoodNotes : éléments supprimés, déplacés ou modifiés après coup',
+      'Ordre et taille des pages, titre du carnet, papier, dates (`index.events.pb`) ; ce que sont les autres types d’éléments rencontrés (formes, ruban)',
+      'Écrire le format dans `docs/formats/goodnotes.md`, avec ce qui n’est pas compris',
+      'Un fabricant de fichiers d’essai (carnet minimal écrit par le code des tests), puisque aucun carnet réel ne peut entrer dans le dépôt',
+      'Conclure : lecture fiable ou non, sur quelles versions de GoodNotes, et ce que cela change pour {{G1.2}} à {{G1.4}}',
+    ],
+    criteres: [
+      'Trois pages de la sauvegarde de l’auteur, redessinées depuis le décodage, se superposent à leur export PDF par GoodNotes (comparaison faite en local, captures hors du dépôt)',
+      'Un fichier tronqué, d’une version inconnue ou d’un autre format rend une erreur, jamais un plantage ni une lecture partielle prise pour complète',
+      'Aucun fichier de la sauvegarde de l’auteur dans le dépôt ni dans une session distante',
+    ],
+  },
+  {
+    cle: 'G1.2',
+    epique: 'G1',
+    titre: 'feat(import): importer une sauvegarde GoodNotes, dossiers, carnets et fonds de page',
+    taille: 'L',
+    dependances: ['G1.1', 'C5.6'],
+    contexte:
+      'Après {{G1.1}}. Le modèle des carnets suffit pour cette étape : une page porte déjà son fond PDF (`pdf = { ref, page, width, height }`, {{C5.6}}), et un PDF de plusieurs pages peut servir de fond à autant de pages.',
+    aFaire: [
+      'Lecteur dans le cœur (`inkoi-core`, sans Tauri, testable seul) : le ZIP et ses carnets lus en flux, sans tout charger en mémoire (un carnet de la sauvegarde de l’auteur pèse 111 Mo)',
+      'Dossiers repris avec leur arborescence et leur icône ; un carnet par fichier `.goodnotes`, ses pages dans l’ordre, chaque PDF de fond gardé une seule fois en pièce jointe',
+      'Réglages › Imports : choisir le ZIP (dialogue natif et jeton), avancement, annulation, bilan au format des autres imports',
+      'Réimporter la même sauvegarde ne crée pas de doublon ; un carnet modifié dans Inkoi depuis n’est pas écrasé',
+      'Commande Tauri alignée aux quatre endroits ; moteur de démonstration : le bilan d’un import simulé',
+    ],
+    criteres: [
+      'La sauvegarde de l’auteur s’importe en entier (essai local) : 16 carnets, 4 dossiers, 3 129 pages, sans erreur et sans bloquer l’interface',
+      'Rien n’est écrasé : dossier « Importé de GoodNotes — date » ; ce qui n’est pas repris (tracés, textes, images à ce stade) est dit dans le bilan',
+      'Import interrompu ou fichier illisible au milieu : ce qui est arrivé est complet, le reste est listé, aucune page à moitié écrite',
+      'Textes dans les trois langues ; le moteur de démonstration fait de même',
+    ],
+    domaines: ['core', 'ink'],
+  },
+  {
+    cle: 'G1.3',
+    epique: 'G1',
+    titre: 'feat(import): tracés d’une sauvegarde GoodNotes',
+    taille: 'L',
+    dependances: ['G1.2'],
+    contexte:
+      'Le gain de cet import sur l’export PDF : l’encre arrive en tracés modifiables. Un tracé d’Inkoi a un outil (`pen` ou `highlighter`), une couleur, une taille et des points avec leur pression (`InkStroke`).',
+    aFaire: [
+      'Convertir chaque tracé décodé ({{G1.1}}) en tracé d’Inkoi, dans le repère de la page (le fond PDF et l’encre restent alignés)',
+      'Stylo et surligneur ; un style de stylo qu’Inkoi n’a pas devient un stylo, et le bilan le dit',
+      'Éléments supprimés dans GoodNotes : non repris',
+      'Mesurer l’import et l’ouverture d’un carnet de 713 tracés sur 3 pages, puis d’un carnet de 50 000 tracés fabriqué (ADR 0007)',
+    ],
+    criteres: [
+      'Une page reprise se superpose à son export PDF par GoodNotes (essai local sur la sauvegarde de l’auteur)',
+      'Les tracés repris se sélectionnent au lasso, se gomment et se recolorent comme des tracés faits dans Inkoi',
+      'Aucun tracé perdu en silence : ceux qui ne se convertissent pas sont comptés dans le bilan, par carnet',
+    ],
+    domaines: ['core', 'ink'],
+  },
+  {
+    cle: 'G1.4',
+    epique: 'G1',
+    titre: 'feat(import): zones de texte et images d’une sauvegarde GoodNotes',
+    taille: 'M',
+    dependances: ['G1.2', 'C5.5'],
+    contexte:
+      'La sauvegarde de l’auteur compte quelques zones de texte (texte en RTF, cadre, couleurs) et environ 750 images posées sur les pages, dont 480 en JPEG 2000, que les moteurs de rendu autres que celui d’Apple n’affichent pas.',
+    aFaire: [
+      'Zones de texte : position, largeur, taille, couleur et texte, en zone de texte d’Inkoi ({{C5.5}}) ; la mise en forme du RTF est perdue à ce stade, le bilan le dit ({{G1.8}})',
+      'Images : PNG et JPEG en images de page, par la règle des pièces jointes ({{M1.3}}) ; JPEG 2000 converti à l’import, dans le cœur',
+      'Une image qui ne se convertit pas est listée, la page arrive sans elle',
+    ],
+    criteres: [
+      'Les zones de texte et les images reprises sont à leur place sur la page (essai local, comparaison à l’export PDF)',
+      'Aucune image en JPEG 2000 enregistrée telle quelle : une page reprise s’affiche de la même façon sous Windows, macOS et Linux',
+      'Rien de perdu en silence : textes et images non repris comptés dans le bilan',
+    ],
+    domaines: ['core', 'ink'],
+  },
+  {
+    cle: 'G1.5',
+    epique: 'G1',
+    titre: 'feat(ink): liens d’un PDF cliquables dans un carnet',
+    taille: 'M',
+    dependances: ['C5.6'],
+    contexte:
+      'Les planificateurs de l’auteur sont des PDF dont les onglets et le calendrier sont des liens internes : 30 000 à 105 000 par planificateur. Inkoi dessine le PDF en fond de page sans ses liens ; un planificateur repris n’y est pas utilisable.',
+    aFaire: [
+      'Liens internes d’un PDF de fond : un appui mène à la page du carnet qui porte la page visée ; liens externes ouverts par le navigateur du système, après la confirmation habituelle',
+      'Lus à la demande, pour les pages à l’écran seulement, hors du fil de l’interface',
+      'L’outil en cours décide : un tracé au stylet ne suit pas un lien ; un mode ou un geste clair pour naviguer, utilisable au clavier',
+      'Retour à la page d’où l’on vient',
+    ],
+    criteres: [
+      'Dans un planificateur repris, les onglets et le calendrier mènent à la bonne page',
+      'Écrire au stylet sur une zone de lien n’ouvre rien par mégarde',
+      'Aucun ralentissement mesurable du défilement d’un carnet dont le PDF a 100 000 liens',
+      'Textes dans les trois langues ; utilisable au clavier',
+    ],
+    domaines: ['ink', 'ui'],
+  },
+  {
+    cle: 'G1.6',
+    epique: 'G1',
+    titre: 'feat(ink): pages de carnet à la taille et à l’orientation de leur PDF',
+    taille: 'M',
+    dependances: ['C5.6'],
+    contexte:
+      'Une page de carnet est toujours un A4 en portrait (1000 × 1414 unités) ; la page d’un PDF y est contenue, en haut quand elle est en paysage. Les planificateurs de l’auteur sont en paysage : ils arrivent en petit, avec une demi-page vide dessous.',
+    aFaire: [
+      'À décider d’abord, par une décision d’architecture : la taille de page devient une propriété de la page (format du carnet, migration, synchronisation, exports, versions d’avant en lecture seule)',
+      'Une page créée depuis un PDF prend sa taille et son orientation ; les pages vierges gardent celles du carnet',
+      'Défilement, miniatures, zoom, lasso, export PDF et impression avec des pages de tailles différentes',
+    ],
+    criteres: [
+      'Un PDF en paysage remplit sa page ; un carnet déjà annoté ne change pas d’allure ni d’alignement entre l’encre et le fond',
+      'Migration en transaction, précédée d’une sauvegarde, testée sur une base v0.1 réelle ; une version d’avant ouvre ces carnets en lecture seule',
+      'Export PDF : chaque page à sa taille',
+    ],
+    domaines: ['ink', 'core'],
+  },
+  {
+    cle: 'G1.7',
+    epique: 'G1',
+    titre: 'perf(ink): carnets de 2 000 pages',
+    taille: 'L',
+    dependances: ['C5.2', 'C5.6'],
+    contexte:
+      'La cible de l’ADR 0007 est un carnet de 200 pages ouvert en moins de 400 ms. Les planificateurs de l’auteur comptent 522, 652 et 1 871 pages, sur un seul PDF de 6 à 122 Mo.',
+    aFaire: [
+      'Amender l’ADR 0007 : cible pour un carnet de 2 000 pages sur un PDF de 120 Mo, et le jeu de données de référence qui va avec',
+      'Mesurer d’abord : ouverture, défilement, bande des miniatures, mémoire de pdf.js, enregistrement, synchronisation du carnet et de son PDF',
+      'Corriger ce que la mesure montre, sans parcours de toutes les pages pour une opération courante',
+    ],
+    criteres: [
+      'Carnet de 2 000 pages ouvert dans la cible retenue, miniatures à la demande, défilement sans saccade (mesures avant et après dans `docs/PERFORMANCE.md`)',
+      'La cible des 200 pages n’est pas dégradée',
+      'Mémoire bornée : le PDF n’est jamais décodé en entier',
+    ],
+    domaines: ['ink', 'core'],
+  },
+  {
+    cle: 'G1.8',
+    epique: 'G1',
+    titre: 'feat(ink): zones de texte enrichies dans les carnets',
+    taille: 'M',
+    dependances: ['C5.5'],
+    contexte:
+      'Une zone de texte d’un carnet n’a qu’un texte simple, une taille et une couleur. Celles de GoodNotes ont du gras, des polices, une couleur de fond et une bordure, perdus à l’import ({{G1.4}}).',
+    aFaire: [
+      'Gras, italique, souligné et couleur par passage ; couleur de fond, bordure et marge de la zone',
+      'Le format des zones de texte évolue sans casser les carnets existants ni les versions d’avant',
+      'L’import GoodNotes reprend alors la mise en forme du RTF',
+    ],
+    criteres: [
+      'Une zone de texte reprise de GoodNotes garde son gras, sa couleur de fond et sa bordure',
+      'Les zones de texte existantes ne changent pas ; export PDF et SVG fidèles',
+      'Couleurs enregistrées déclarées dans `contentColors.ts` ; utilisable au clavier',
+    ],
+    domaines: ['ink', 'editor'],
+  },
+  {
+    cle: 'G1.9',
+    epique: 'G1',
+    titre: 'feat(ink): plan du carnet et signets de pages',
+    taille: 'M',
+    dependances: ['C5.2'],
+    contexte:
+      'Un long carnet se parcourt par son plan et ses pages marquées. Inkoi n’a que la bande des miniatures ; le plan d’un PDF (ses signets) n’est pas repris.',
+    aFaire: [
+      'Marquer une page d’un signet, avec un nom ; liste des signets dans l’onglet Infos du panneau de droite',
+      'Plan d’un PDF de fond repris en lecture seule, à côté des signets',
+      'Aller à une page par son numéro',
+    ],
+    criteres: [
+      'Un signet survit au réordonnancement et à la suppression d’autres pages',
+      'Le plan d’un PDF de 2 000 pages s’affiche sans bloquer l’interface',
+      'Textes dans les trois langues ; utilisable au clavier ; pas de barre de plus au-dessus de la page',
+    ],
+    domaines: ['ink', 'ui'],
   },
 ];
 
