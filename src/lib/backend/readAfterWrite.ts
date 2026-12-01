@@ -54,6 +54,7 @@ const WRITES = [
   'mergeDocUpdate',
   'setRowContent',
   'moveRowImage',
+  'movePageImage',
   'lightenPage',
   'movePage',
   'movePages',
@@ -79,6 +80,7 @@ const INDEX_WRITES = new Set<string>([
   'mergeDocUpdate',
   'setRowContent',
   'moveRowImage',
+  'movePageImage',
 ]);
 
 /** Commandes suivies, pour un test : une commande renommée sortirait de la règle sans bruit. */

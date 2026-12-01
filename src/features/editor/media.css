@@ -125,7 +125,7 @@
   font-family: var(--font-ui);
   font-size: 0.75rem;
 }
-/* Actions de l'image (« Mettre en couverture ») : le modèle de celles d'une couverture
+/* Menu de l'image : un seul bouton « plus », sur le modèle des actions d'une couverture
    (`.cover-actions`, cover.css), en haut à droite de l'image. */
 .image-actions {
   position: absolute;
@@ -152,7 +152,8 @@
 .image-actions button {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  justify-content: center;
+  gap: 6px;
   padding: 6px 10px;
   border: none;
   background: transparent;
@@ -200,15 +201,33 @@
     transform: none;
   }
 }
-/* Éditeur en lecture seule (gel, version plus récente) : pas d'action sur l'image. */
-.ProseMirror[contenteditable='false'] .image-actions {
-  display: none;
-}
-/* Au doigt : 44 px de haut, comme toute commande (docs/UI.md §2). */
+/* Au doigt : une zone de 44 px, comme toute commande (docs/UI.md §2). */
 @media (pointer: coarse) {
   .image-actions button {
+    min-width: 44px;
     min-height: 44px;
   }
+}
+/* « Ouvrir en grand » : l'image dans une fenêtre du kit, aussi grande que l'écran le permet. */
+.modal.image-zoom {
+  width: fit-content;
+  max-width: 100%;
+  max-height: calc(100vh - 32px);
+}
+.image-zoom-body {
+  display: flex;
+  min-height: 0;
+  padding: 0 16px 16px;
+  overflow: auto;
+}
+.image-zoom-body img {
+  display: block;
+  max-width: 100%;
+  /* La hauteur de la fenêtre, moins son en-tête et ses marges. */
+  max-height: calc(100vh - 32px - calc(var(--space) * 9));
+  margin: auto;
+  border-radius: var(--radius-sm);
+  object-fit: contain;
 }
 
 .attachment {

@@ -13,6 +13,8 @@ export const errors: Messages['errors'] = {
   invalidContent: 'Content rejected: it does not match the page type',
   rowImageChanged: 'The cover or the image changed in the meantime: nothing was moved',
   rowImageLost: 'This move would have lost an image: nothing was changed',
+  imageNotAttachable:
+    'This embedded image cannot be turned into an attachment (unreadable, or a format not every device displays): nothing was moved',
   journalLocked: 'The journal is locked: unlock it to read or edit this entry',
   journalWrongPassphrase: 'Wrong journal passphrase',
   journalWrongRecovery: 'Wrong recovery key: check the 24 words and their order',

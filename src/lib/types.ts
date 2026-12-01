@@ -101,7 +101,10 @@ export type ManuscriptImported = Core.ManuscriptImported;
 
 /** Couverture d'une page, façon Notion. */
 export interface PageCover {
-  /** `gradient` : dégradé intégré (identifiant) ; `color` : couleur CSS ; `image` : adresse `https:` ou `data:`. */
+  /**
+   * `gradient` : dégradé intégré (identifiant) ; `color` : couleur CSS ; `image` : adresse `https:`,
+   * `data:`, ou identifiant d'une pièce jointe (image venue du contenu de la page).
+   */
   type: 'gradient' | 'color' | 'image';
   value: string;
   /** Position verticale de l'image, de 0 (haut) à 100 (bas). */
@@ -110,6 +113,23 @@ export interface PageCover {
   height?: CoverHeight;
   /** Icône et titre posés sur la couverture plutôt que dessous. */
   title?: boolean;
+  /**
+   * Image venue du contenu de la page (« Mettre en couverture ») : ce qu'elle y avait et qu'une
+   * couverture n'a pas, gardé pour son retour dans le contenu. Suit la couverture tant que son
+   * image ne change pas.
+   */
+  image?: CoverImageKeep;
+}
+
+/** Attributs d'un bloc image sans équivalent sur une couverture, gardés avec elle. */
+export interface CoverImageKeep {
+  alt?: string;
+  title?: string;
+  caption?: string;
+  /** Largeur choisie, en % de la colonne. */
+  width?: number;
+  /** Hauteur / largeur de l'image d'origine (exports Word et PDF). */
+  ratio?: number;
 }
 
 export type CoverHeight = 'small' | 'medium' | 'large';

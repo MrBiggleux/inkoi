@@ -23,6 +23,10 @@ sont nommées (ADR 0021 §5). Ne jamais la régénérer avec une version plus r�
 `row_search_cases.json` : lignes proposées par « [[ » (ADR 0021 §5), celles dont le titre porte chaque mot tapé,
 suite partagée entre le cœur (`search_rows`) et le moteur de démonstration (`src/lib/backend/rowSearch.test.ts`).
 
+`page_image_cases.json` : image déplacée entre le contenu d'une page ordinaire et sa couverture, suite
+partagée entre le cœur (`page_image::apply`, qui applique aussi chaque changement de blocs à l'état Yjs) et
+le moteur de démonstration (`src/lib/backend/demoRowImage.test.ts`, `applyPageImageMove`).
+
 `content_schema_cases.json` : schéma d'une page après l'écriture d'un contenu (ADR 0020 §7), suite
 partagée entre le cœur (`content::schema_after`) et le moteur de démonstration
 (`src/lib/backend/demoSchema.ts`).

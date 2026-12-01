@@ -14,6 +14,8 @@ export const errors: Messages['errors'] = {
   invalidContent: 'Sadržaj odbijen: ne odgovara tipu stranice',
   rowImageChanged: 'Naslovna slika ili slika se u međuvremenu promenila: ništa nije premešteno',
   rowImageLost: 'Ovo premeštanje bi izgubilo sliku: ništa nije izmenjeno',
+  imageNotAttachable:
+    'Ova ugrađena slika ne može da postane prilog (nečitljiva je ili je u formatu koji ne prikazuju svi uređaji): ništa nije premešteno',
   journalLocked: 'Dnevnik je zaključan: otključajte ga da biste čitali ili menjali ovaj unos',
   journalWrongPassphrase: 'Pogrešna tajna fraza dnevnika',
   journalWrongRecovery: 'Pogrešan ključ za oporavak: proverite 24 reči i njihov redosled',

@@ -30,6 +30,7 @@ pub mod notion;
 pub mod obsidian;
 pub mod offline;
 pub mod onenote;
+pub mod page_image;
 pub mod pool;
 pub mod row_image;
 #[cfg(test)]

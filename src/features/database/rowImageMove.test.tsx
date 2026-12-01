@@ -8,8 +8,10 @@ import { NodeSelection } from '@tiptap/pm/state';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useMenu, type MenuEntry } from '@/bestiaire/contextMenu';
 import { imageCoverAction } from '@/features/editor/imageCover';
 import { settle } from '@/features/lighten/testEditors';
+import { isAttachmentId } from '@/lib/attachmentId';
 import { backend } from '@/lib/backend';
 import { demoBackend } from '@/lib/backend/demo';
 import type { Page } from '@/lib/types';
@@ -210,9 +212,43 @@ describe('du contenu vers la couverture', () => {
       const { row, content } = await stored();
       expect(row.cover).toBe(PHOTO);
       expect(row.coverLook).toMatchObject({ height: 'small' });
-      expect(refsIn(content)).toEqual([old]);
+      // Une couverture intégrée entre dans le contenu en pièce jointe, jamais en `data:`.
+      const [entered, ...others] = refsIn(content);
+      expect(others).toEqual([]);
+      if (old === DATA) expect(isAttachmentId(entered)).toBe(true);
+      else expect(entered).toBe(old);
       expect(lastToast()?.message).toMatch(/l’ancienne couverture a pris sa place/);
+      // « Annuler » la retrouve là où elle est entrée, sous son nouveau nom.
+      await undo();
+      const back = await stored();
+      expect(back.row.cover).toBe(entered);
+      expect(refsIn(back.content)).toEqual([PHOTO]);
     }
+  });
+
+  it('image intégrée (data:) d’une fiche : elle devient la couverture, en pièce jointe', async () => {
+    // Le cas d'une base importée : toutes ses images sont dans le contenu des fiches, en `data:`.
+    await mount({}, doc(text('Avant'), { type: 'image', attrs: { src: DATA, caption: 'Phare' } }));
+    /** Le fichier de cette pièce jointe, tel que le voit la vue « Pièces jointes ». */
+    const file = async (ref: unknown) =>
+      (await demoBackend.attachmentInventory()).files.find((f) => f.id === ref);
+    await toCover(DATA);
+    const { row, content } = await stored();
+    expect(isAttachmentId(String(row.cover))).toBe(true);
+    expect(row.coverLook).toEqual({ image: { caption: 'Phare' } });
+    expect(JSON.stringify(row)).not.toContain('data:');
+    expect(refsIn(content)).toEqual([]);
+    expect(refsIn(editor()!.getJSON())).toEqual([]);
+    // L'image est maintenant un fichier, cité par la ligne ; le bandeau le montre.
+    expect((await file(row.cover))?.status).toBe('cited');
+    expect(host.querySelector('.page-cover')).toBeTruthy();
+    expect(lastToast()?.message).toBe('Image mise en couverture.');
+    // « Annuler » : l'image revient dans le contenu, en pièce jointe, toujours citée.
+    await undo();
+    const back = await stored();
+    expect(back.row.cover).toBeUndefined();
+    expect(refsIn(back.content)).toEqual([row.cover]);
+    expect((await file(row.cover))?.status).toBe('cited');
   });
 
   it('déjà la couverture : l’image quitte le contenu, rien ne s’échange (sonde S10)', async () => {
@@ -313,10 +349,12 @@ describe('de la couverture vers le contenu', () => {
     });
   });
 
-  it('une couverture data: se déplace aussi, telle quelle ; pas d’entrée pour un dégradé', async () => {
+  it('une couverture data: se déplace aussi, en pièce jointe ; pas d’entrée pour un dégradé', async () => {
     await mount({ cover: DATA });
     await toContent();
-    expect(refsIn((await stored()).content)).toEqual([DATA, PHOTO]);
+    const [entered, kept] = refsIn((await stored()).content);
+    expect(isAttachmentId(entered)).toBe(true);
+    expect(kept).toBe(PHOTO);
     close();
     await mount({ coverLook: { type: 'gradient', value: 'aurore' } });
     expect(host.querySelector('.page-cover')).toBeTruthy();
@@ -701,11 +739,17 @@ describe('clavier et bouton', () => {
     expect(editor()!.state.selection).toBeInstanceOf(NodeSelection);
   });
 
-  it('fiche en lecture seule : les deux boutons ne font rien', async () => {
+  it('fiche en lecture seule : pas d’entrée dans le menu, et le bouton de la couverture ne fait rien', async () => {
     await mount({ cover: OLD }, doc(imageAt(WEB)));
     const move = vi.spyOn(demoBackend, 'moveRowImage');
     act(() => editor()!.setEditable(false, false));
     await act(async () => host.querySelector<HTMLButtonElement>('.image-actions button')!.click());
+    // Seules les entrées qui ne modifient rien restent dans le menu de l'image.
+    const labels = (useMenu.getState().menu?.items ?? []).flatMap((item) =>
+      item && typeof item === 'object' ? [item.label] : [],
+    );
+    expect(labels).toEqual(['Enregistrer sous…', "Copier l'image", 'Ouvrir en grand']);
+    act(() => useMenu.getState().hide());
     await act(async () => toContentButton()!.click());
     await settle(100);
     expect(move).not.toHaveBeenCalled();
@@ -713,11 +757,41 @@ describe('clavier et bouton', () => {
     act(() => editor()!.setEditable(true, false));
   });
 
-  it('bouton pour une adresse https:, pas pour une image intégrée ni http:', async () => {
+  it('« Mettre en couverture » dans le menu de chaque image ; éteinte, avec sa raison, pour http:', async () => {
     await mount({}, doc(imageAt(WEB), imageAt(DATA), imageAt('http://exemple.org/c.jpg')));
-    const offered = [...host.querySelectorAll('.media-block')].map(
-      (block) => !!block.querySelector('.image-actions button'),
-    );
-    expect(offered).toEqual([true, false, false]);
+    const buttons = [...host.querySelectorAll<HTMLButtonElement>('.image-actions button')];
+    expect(buttons).toHaveLength(3);
+    const entries = [];
+    for (const button of buttons) {
+      await act(async () => button.click());
+      const items = useMenu.getState().menu?.items ?? [];
+      const entry = items.find(
+        (item): item is MenuEntry =>
+          !!item && typeof item === 'object' && item.label.startsWith('Mettre en couverture'),
+      );
+      entries.push(entry && [entry.label, !!entry.disabled]);
+      act(() => useMenu.getState().hide());
+    }
+    // Adresse `https:` et image intégrée : l'entrée est là, allumée. Adresse `http:` : éteinte.
+    expect(entries).toEqual([
+      ['Mettre en couverture', false],
+      ['Mettre en couverture', false],
+      ['Mettre en couverture : adresse http: non sécurisée', true],
+    ]);
+  });
+
+  it('l’entrée du menu fait le geste', async () => {
+    await mount({}, doc(text('Avant'), imageAt(WEB)));
+    await act(async () => host.querySelector<HTMLButtonElement>('.image-actions button')!.click());
+    const entry = (useMenu.getState().menu?.items ?? []).find(
+      (item): item is MenuEntry =>
+        !!item && typeof item === 'object' && item.label === 'Mettre en couverture',
+    )!;
+    await act(async () => {
+      useMenu.getState().hide();
+      entry.onClick!();
+    });
+    await settle(80);
+    expect(await whereIs(WEB)).toEqual({ cover: true, inContent: 0 });
   });
 });

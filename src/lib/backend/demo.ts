@@ -49,7 +49,7 @@ import { bookContentError, bookOutline, countWords } from '../book';
 import { localDay, recordWriting, writingStats, type WritingRecord } from '../writing';
 import { pageTasks } from '../tasks';
 import { lightRows, notesToDoc, rowPreview } from '../rowContent';
-import { applyRowImageMove } from './demoRowImage';
+import { applyPageImageMove, applyRowImageMove, imageRef, lightenGesture } from './demoRowImage';
 import {
   foldText,
   MARK_END,
@@ -68,7 +68,9 @@ import { RECIPES_WEB_IMPORT_KEY, type WebRecipe } from '../recipes';
 import type { Recording } from '../recordings';
 import type { TranscribeLanguage, Transcript } from '../transcribe';
 import {
+  attach,
   demoDocJson,
+  editDemoDoc,
   HEAVY_PAGE_BYTES,
   heavyDemoDocument,
   lightenDemoContent,
@@ -1266,6 +1268,13 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
   const docUpdates = new Map<string, string[]>();
   // Images déjà sorties d'une page par « Alléger les pages » : la même image reprend son fichier.
   const lightened = new Map<string, string>();
+  /** Pièce jointe d'une image intégrée (`data:`), pour un geste qui l'écrirait ; `null` : illisible. */
+  const attachEmbedded = (src: string) =>
+    attach(src, lightened, (data, extension) => {
+      const file = newAttachmentId(`image.${extension}`);
+      attachments.set(file, { name: `image.${extension}`, data, at: new Date().toISOString() });
+      return file;
+    });
   // Images que le dernier passage a laissées dans une page, faute de pouvoir les convertir : tant
   // qu'elle en porte autant, elle n'a plus rien à donner et n'est plus proposée (comme le cœur).
   const keptImages = new Map<string, number>();
@@ -1947,7 +1956,16 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       const row = rows.every(isRecord) ? findRow(page, rowId) : undefined;
       if (!row) throw new BackendError('pageNotFound', `${pageId}/${rowId}`);
       const { content, ...data } = row;
-      const moved = applyRowImageMove(data, content ?? null, request, `${pageId}/${rowId}`);
+      const subject = `${pageId}/${rowId}`;
+      // Comme le cœur : une image intégrée que le geste écrirait sort d'abord en pièce jointe.
+      const gesture = lightenGesture(request.cover ?? null, request, attachEmbedded, subject);
+      const moved = applyRowImageMove(
+        data,
+        content ?? null,
+        { ...gesture.move, cover: gesture.cover },
+        subject,
+        gesture.aliases,
+      );
       const written = { ...moved.row, updatedAt: new Date().toISOString() };
       // La ligne est remplacée à sa place, avec son contenu, d'un seul coup.
       for (const key of Object.keys(row)) delete row[key];
@@ -1957,6 +1975,51 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
         row: structuredClone(written),
         content: structuredClone(moved.content),
         preview: moved.content === null ? null : rowPreview(moved.content),
+        put: gesture.move.put ? imageRef(gesture.move.put.node) : null,
+      };
+    },
+
+    async movePageImage(id, request) {
+      // Entrée du journal fermée : `getPage` la refuse (`journalLocked`), comme le cœur.
+      const page = await getPage(id);
+      if (page.kind !== 'document' || isReadOnlyPage(page))
+        throw new BackendError('readOnlyContent', id);
+      const cover = isRecord(request.cover) ? request.cover : null;
+      // Comme le cœur : une image intégrée sort d'abord en pièce jointe, sauf dans une entrée du
+      // journal, dont les images restent dans son contenu (ADR 0020 §2).
+      const gesture =
+        entryDate(id) === null
+          ? lightenGesture(
+              cover?.type === 'image' && typeof cover.value === 'string' ? cover.value : null,
+              request,
+              attachEmbedded,
+              id,
+            )
+          : { cover: null, move: request, aliases: [] };
+      const asked =
+        cover && gesture.cover ? { ...cover, value: gesture.cover } : (request.cover ?? null);
+      // Document tenu en Yjs (déjà ouvert) : le geste part de son état, comme le cœur.
+      const updates = docUpdates.get(id);
+      const ydoc = updates?.length ? openDemoDoc(updates) : null;
+      const moved = applyPageImageMove(
+        page.cover ?? null,
+        ydoc ? demoDocJson(ydoc) : page.content,
+        { ...gesture.move, cover: asked },
+        id,
+        gesture.aliases,
+      );
+      // Version d'avant le geste, puis l'état Yjs, le contenu et la couverture d'un seul coup.
+      await this.createVersion(id, { origin: 'auto' });
+      let content = moved.content;
+      if (ydoc && updates && moved.edits.length) {
+        docUpdates.set(id, [...updates, editDemoDoc(ydoc, moved.edits)]);
+        content = demoDocJson(ydoc);
+      }
+      const written = (moved.cover as PageCover | null) ?? null;
+      pages.set(id, { ...page, cover: written, content, updatedAt: new Date().toISOString() });
+      return {
+        cover: structuredClone(written),
+        put: gesture.move.put ? imageRef(gesture.move.put.node) : null,
       };
     },
 

@@ -502,3 +502,14 @@ AttachmentsDialog.tsx`, M2.2). Des milliers de boutons tabulables rendraient la 
   puis posent le focus à l'image suivante (`requestAnimationFrame`), quand la ligne existe. Au retour d'un détail
   qui remplaçait la liste, la ligne ouverte reprend le focus de la même façon. Côté Angular, c'est le
   `FocusKeyManager` du CDK avec un `cdk-virtual-scroll-viewport`.
+- **Un portail déplace le DOM, pas les évènements React** (`features/editor/media.tsx`, aperçu « Ouvrir en grand »).
+  `createPortal` rend la fenêtre dans `<body>`, mais ses évènements remontent toujours dans l'arbre **React**, donc
+  vers le composant qui l'a rendue : un clic droit dans l'aperçu aurait déclenché le `onContextMenu` de l'image et
+  ouvert son menu par-dessus. Le portail est donc posé à côté de la `<figure>` qui écoute, pas dedans. Côté Angular,
+  un `cdk-overlay` ne remonte rien à son déclencheur : c'est l'inverse, et le piège vient de là.
+- **Ce qui dépend d'un état que React ne voit pas se lit au moment du geste** (`features/editor/imageMenu.tsx`).
+  Le bloc image est rendu par TipTap (`ReactNodeViewRenderer`), qui ne le redessine pas quand l'éditeur passe en
+  lecture seule. Des entrées de menu calculées au rendu seraient restées celles d'un éditeur modifiable ; elles
+  sont calculées dans le gestionnaire du clic (`menuItems()`), qui lit `editor.isEditable` à cet instant. De même,
+  `event.detail === 0` dit qu'un clic vient du clavier (Entrée, Espace, `button.click()`), sans état de plus.
+  Côté Angular, c'est lire le service dans le gestionnaire plutôt que de lier le gabarit à une valeur copiée.

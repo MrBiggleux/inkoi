@@ -9,8 +9,17 @@ export const cover = {
   cancel: 'Annuler',
   remove: 'Retirer la couverture',
   removeShort: 'Retirer',
-  /** Couverture d'une ligne de base : l'image passe en tête de son contenu. */
+  /** Couverture d'une page ou d'une ligne de base : l'image passe en tête de son contenu. */
   toContent: 'Déplacer dans le contenu',
+  /** Image déplacée entre le contenu d'une page et sa couverture (`usePageImageMove.ts`). */
+  imageMove: {
+    toCover: 'Image mise en couverture.',
+    swapped: 'Image mise en couverture ; l’ancienne couverture a pris sa place dans le contenu.',
+    toContent: 'Couverture déplacée en tête du contenu.',
+    failed: 'L’image n’a pas été déplacée : {error}',
+    undo: 'Annuler',
+    undoGone: 'Rien à annuler : l’image ou la couverture a changé depuis.',
+  },
   tabs: { gallery: 'Galerie', upload: 'Importer', link: 'Lien' },
   gradients: 'Dégradés',
   /** Noms affichés des dégradés, par identifiant (`COVER_GRADIENTS` de contentColors.ts). */

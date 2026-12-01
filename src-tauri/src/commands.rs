@@ -172,14 +172,33 @@ pub async fn rows_content_set(
 /// Déplace une image entre le contenu d'une ligne et sa couverture, en une transaction du cœur
 /// (`inkoi_core::row_image`) : rend la ligne, son contenu et l'aperçu de sa carte tels qu'écrits.
 /// Refusé sans rien écrire si la couverture a changé entre-temps ou si une image disparaissait.
+/// Une image intégrée (`data:`) sort d'abord en pièce jointe, dans la même opération.
 #[tauri::command]
 pub async fn rows_image_move(
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
     page_id: String,
     row_id: String,
     request: inkoi_core::row_image::RowImageMove,
 ) -> CmdResult<inkoi_core::row_image::RowImageMoved> {
-    write(&state, move |s| s.move_row_image(&page_id, &row_id, &request)).await
+    let files = attachments_dir(&app)?;
+    write(&state, move |s| s.move_row_image(&page_id, &row_id, &request, &files)).await
+}
+
+/// Déplace une image entre le contenu d'une page ordinaire (un document) et sa couverture, en une
+/// transaction du cœur (`inkoi_core::page_image`) : l'état Yjs du document, le contenu de la page
+/// et sa couverture sont écrits ensemble, ou pas du tout. Rend la couverture écrite. Refusé sans
+/// rien écrire si la couverture a changé entre-temps ou si une image disparaissait. Une image
+/// intégrée (`data:`) sort d'abord en pièce jointe, sauf dans une entrée du journal.
+#[tauri::command]
+pub async fn pages_image_move(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+    request: inkoi_core::page_image::PageImageMove,
+) -> CmdResult<inkoi_core::page_image::PageImageMoved> {
+    let files = attachments_dir(&app)?;
+    write(&state, move |s| s.move_page_image(&id, &request, &files)).await
 }
 
 /// Ligne d'une base, désignée par sa base et son identifiant (ADR 0021 §1).

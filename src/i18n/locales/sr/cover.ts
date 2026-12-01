@@ -11,6 +11,15 @@ export const cover: Messages['cover'] = {
   remove: 'Ukloni naslovnu sliku',
   removeShort: 'Ukloni',
   toContent: 'Premesti u sadržaj',
+  imageMove: {
+    toCover: 'Slika je postavljena kao naslovna.',
+    swapped:
+      'Slika je postavljena kao naslovna; prethodna naslovna slika je zauzela njeno mesto u sadržaju.',
+    toContent: 'Naslovna slika je premeštena na početak sadržaja.',
+    failed: 'Slika nije premeštena: {error}',
+    undo: 'Poništi',
+    undoGone: 'Nema šta da se poništi: slika ili naslovna slika se u međuvremenu promenila.',
+  },
   tabs: { gallery: 'Galerija', upload: 'Uvezi', link: 'Veza' },
   gradients: 'Prelivi',
   gradientNames: {

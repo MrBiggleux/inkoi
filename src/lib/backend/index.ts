@@ -54,6 +54,7 @@ import type {
   OutboxChoice,
   OutboxItem,
   Page,
+  PageCover,
   PageMeta,
   PageMetaPatch,
   PagePatch,
@@ -323,6 +324,16 @@ export interface Backend {
    * attendue ou si l'image à retirer n'est plus là, et (`rowImageLost`) si une image disparaissait.
    */
   moveRowImage(pageId: string, rowId: string, request: RowImageMove): Promise<RowImageMoved>;
+  /**
+   * Déplace une image entre le contenu d'une page ordinaire (un document) et sa couverture
+   * (`crates/inkoi-core/src/page_image.rs`) : l'état Yjs du document, le contenu de la page et sa
+   * couverture sont écrits dans une transaction du cœur. Rend la couverture écrite. Mêmes refus
+   * que pour une ligne (`rowImageChanged`, `rowImageLost`) ; `readOnlyContent` si la page n'est
+   * pas un document modifiable ici. Une image intégrée (`data:`) sort d'abord en pièce jointe,
+   * dans la même opération (`imageNotAttachable` si elle ne le peut pas), sauf dans une entrée du
+   * journal. L'éditeur ouvert ne suit pas de lui-même : la page est à recharger.
+   */
+  movePageImage(id: string, request: PageImageMove): Promise<PageImageMoved>;
   /**
    * Tracés des pages d'un carnet (#2), lus à leur affichage : la page ouverte (`getPage`) n'a que
    * ceux de sa première page. Identifiant de page → tracés ; les inconnus sont omis.
@@ -775,9 +786,35 @@ export interface RowImageMove {
   over?: { content: unknown } | null;
 }
 
+/** Déplacement d'une image entre le contenu d'une page et sa couverture, décrit par son résultat. */
+export interface PageImageMove {
+  /** Couvertures acceptées avant le geste, telles qu'enregistrées (`null` : aucune). */
+  expect: (PageCover | null)[];
+  /** Bloc image qui quitte le contenu. */
+  take?: PlacedImage | null;
+  /** Bloc image (JSON) qui entre dans le contenu, s'il n'y est pas déjà, et sa place. */
+  put?: { node: unknown; path: number[] } | null;
+  /** Couverture après le geste ; absente ou `null` : la page n'en a plus. */
+  cover?: PageCover | null;
+}
+
+/**
+ * Ce que le geste a écrit : la couverture de la page, et la référence du bloc image entré dans son
+ * contenu (`null` : aucun). Une image intégrée y porte l'identifiant de sa pièce jointe.
+ */
+export interface PageImageMoved {
+  cover: PageCover | null;
+  put: string | null;
+}
+
 /** Ce que le geste a écrit : la ligne (sans son contenu), son contenu et l'aperçu de sa carte. */
 export interface RowImageMoved {
   row: Record<string, unknown>;
   content: unknown;
   preview: RowPreview | null;
+  /**
+   * Référence du bloc image entré dans le contenu, telle qu'écrite (`null` : aucun) : une image
+   * intégrée y porte l'identifiant de sa pièce jointe.
+   */
+  put: string | null;
 }

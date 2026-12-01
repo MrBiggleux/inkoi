@@ -474,21 +474,45 @@ impl SqliteStore {
     /// écrire, si la couverture n'est plus celle attendue, si l'image à retirer n'est plus là, ou
     /// si une image disparaissait ; une ligne gardée dans le JSON de sa base (lignes
     /// inhabituelles) n'est pas prise en charge.
+    ///
+    /// Une image intégrée (`data:`) que le geste écrirait sort d'abord en pièce jointe, dans
+    /// `attachments_dir` ([`row_image::lighten_gesture`]) : le fichier est écrit avant la
+    /// transaction, et retiré si elle échoue.
     pub fn move_row_image(
         &self,
         page_id: &str,
         row_id: &str,
         mv: &row_image::RowImageMove,
+        attachments_dir: &Path,
     ) -> Result<row_image::RowImageMoved> {
         let (kind, schema) = self.kind_and_schema(page_id)?;
         if kind != PageKind::Database || !content::is_writable(&kind, schema) {
             return Err(CoreError::ReadOnlyContent(page_id.to_owned()));
         }
         let subject = format!("{page_id}/{row_id}");
+        let mut mv = mv.clone();
+        let lightened = row_image::lighten_gesture(&mut mv.cover, &mut mv.put, attachments_dir, &subject)?;
+        let written = self.write_row_image(page_id, row_id, &mv, &lightened.aliases, (&kind, schema), &subject);
+        if written.is_err() {
+            crate::lighten::remove_created(&lightened.created);
+        }
+        written
+    }
+
+    /// L'écriture de [`move_row_image`](Self::move_row_image), images intégrées déjà sorties.
+    fn write_row_image(
+        &self,
+        page_id: &str,
+        row_id: &str,
+        mv: &row_image::RowImageMove,
+        aliases: &[(String, String)],
+        (kind, schema): (&PageKind, u16),
+        subject: &str,
+    ) -> Result<row_image::RowImageMoved> {
         // Le geste est vérifié avant la version automatique : un refus ne laisse rien derrière lui.
         let check = |s: &SqliteStore| -> Result<(i64, Value, Option<Value>, bool)> {
             let (found, unusual) = s.stored_row(page_id, row_id)?;
-            let (position, data) = found.ok_or_else(|| CoreError::PageNotFound(subject.clone()))?;
+            let (position, data) = found.ok_or_else(|| CoreError::PageNotFound(subject.to_owned()))?;
             let stored: Option<String> = s.conn.query_row(
                 "SELECT content FROM db_rows WHERE page_id = ?1 AND position = ?2",
                 params![page_id, position],
@@ -498,7 +522,7 @@ impl SqliteStore {
             // Le contenu donné par l'interface (`over`), s'il y en a un, remplace celui-ci dans `apply`.
             let mut content: Option<Value> = stored.map(|c| serde_json::from_str(&c)).transpose()?;
             // `apply` vérifie aussi la forme du contenu écrit.
-            row_image::apply(&mut row, &mut content, mv, &subject)?;
+            row_image::apply_with(&mut row, &mut content, mv, aliases, subject)?;
             Ok((position, row, content, unusual))
         };
         check(self)?;
@@ -515,11 +539,12 @@ impl SqliteStore {
                 "UPDATE db_rows SET data = ?3, content = ?4 WHERE page_id = ?1 AND position = ?2",
                 params![page_id, position, data, content.as_ref().map(Value::to_string)],
             )?;
-            s.row_written(page_id, row_id, (&kind, schema), &data, content.as_ref(), unusual)?;
+            s.row_written(page_id, row_id, (kind, schema), &data, content.as_ref(), unusual)?;
             Ok(row_image::RowImageMoved {
                 preview: content.as_ref().and_then(preview),
                 row,
                 content,
+                put: mv.put.as_ref().and_then(|put| row_image::image_ref(&put.node)),
             })
         })
     }
@@ -1401,6 +1426,8 @@ mod tests {
         use crate::row_image::{CoverState, PlacedImage, PutImage, RowImageMove};
         const PHOTO: &str = "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg";
         let store = SqliteStore::open_in_memory().unwrap();
+        // Dossier des pièces jointes : rien n'y est écrit, aucune image n'est intégrée ici.
+        let files = tempfile::tempdir().unwrap();
         let id = base(&store);
         let image = json!({ "type": "image", "attrs": { "attachment": PHOTO, "caption": "Quais" } });
         let with_image = json!({ "type": "doc", "content": [doc("Avant")["content"][0], image] });
@@ -1436,7 +1463,7 @@ mod tests {
             ..CoverState::default()
         }];
         assert!(matches!(
-            store.move_row_image(&id, "r1", &stale),
+            store.move_row_image(&id, "r1", &stale, files.path()),
             Err(CoreError::RowImageChanged(_))
         ));
         assert!(data(&store).get("cover").is_none());
@@ -1451,13 +1478,13 @@ mod tests {
                  BEGIN SELECT RAISE(ABORT, 'disque plein'); END;",
             )
             .unwrap();
-        assert!(store.move_row_image(&id, "r1", &to_cover).is_err());
+        assert!(store.move_row_image(&id, "r1", &to_cover, files.path()).is_err());
         assert!(data(&store).get("cover").is_none());
         assert_eq!(store.row_content(&id, "r1").unwrap(), Some(with_image.clone()));
         store.conn.execute_batch("DROP TRIGGER refuse_row;").unwrap();
 
         // Le geste : la ligne et son contenu ensemble, rendus tels qu'écrits.
-        let moved = store.move_row_image(&id, "r1", &to_cover).unwrap();
+        let moved = store.move_row_image(&id, "r1", &to_cover, files.path()).unwrap();
         assert_eq!(data(&store)["cover"], json!(PHOTO));
         assert_eq!(data(&store)["coverLook"], json!({ "image": { "caption": "Quais" } }));
         assert_eq!(store.row_content(&id, "r1").unwrap(), Some(doc("Avant")));
@@ -1486,10 +1513,10 @@ mod tests {
             cover_look: None,
             over: None,
         };
-        store.move_row_image(&id, "r1", &back).unwrap();
+        store.move_row_image(&id, "r1", &back, files.path()).unwrap();
         assert!(data(&store).get("cover").is_none());
         store.set_row_content(&id, "r1", Some(doc("Avant"))).unwrap();
-        store.move_row_image(&id, "r1", &back).unwrap();
+        store.move_row_image(&id, "r1", &back, files.path()).unwrap();
         assert_eq!(store.row_content(&id, "r1").unwrap(), Some(with_image.clone()));
 
         // Le contenu qu'une fiche enregistrait pendant le geste (sans l'image, avec une frappe) :
@@ -1499,10 +1526,119 @@ mod tests {
             over: Some(crate::row_image::Over { content: typed }),
             ..back.clone()
         };
-        store.move_row_image(&id, "r1", &over).unwrap();
+        store.move_row_image(&id, "r1", &over, files.path()).unwrap();
         assert_eq!(
             store.row_content(&id, "r1").unwrap(),
             Some(json!({ "type": "doc", "content": [doc("Avant")["content"][0], node, doc("frappe")["content"][0]] }))
+        );
+    }
+
+    /// Image intégrée (`data:`, import ancien) dans le contenu d'une fiche : « Mettre en
+    /// couverture » aboutit. Le cœur la sort d'abord en pièce jointe, dans la même opération, et
+    /// c'est elle que cite la couverture ; si l'écriture échoue, rien ne reste, pas même le fichier.
+    #[test]
+    fn an_embedded_image_of_a_row_becomes_an_attachment_cover() {
+        use crate::row_image::{CoverState, PlacedImage, PutImage, RowImageMove};
+        use base64::Engine;
+        let store = SqliteStore::open_in_memory().unwrap();
+        let files = tempfile::tempdir().unwrap();
+        let id = base(&store);
+        let png = {
+            let picture = image::RgbImage::from_fn(16, 12, |x, y| image::Rgb([x as u8 * 9, y as u8 * 7, 40]));
+            let mut out = std::io::Cursor::new(Vec::new());
+            picture.write_to(&mut out, image::ImageFormat::Png).unwrap();
+            out.into_inner()
+        };
+        let source = format!(
+            "data:image/png;base64,{}",
+            base64::engine::general_purpose::STANDARD.encode(&png)
+        );
+        let embedded = json!({ "type": "image", "attrs": { "src": source, "caption": "Quais" } });
+        let with_image = json!({ "type": "doc", "content": [doc("Avant")["content"][0], embedded] });
+        let mut first = row("r1", "Importée de Notion");
+        first["content"] = with_image.clone();
+        write(&store, &id, content(vec![first]));
+        let data =
+            |store: &SqliteStore| -> Value { serde_json::from_str(&store.stored_rows(&id).unwrap()[0]).unwrap() };
+        let listed = |dir: &Path| -> Vec<String> {
+            std::fs::read_dir(dir)
+                .unwrap()
+                .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+                .collect()
+        };
+        // L'interface désigne l'image par ce que le document porte : sa `data:`.
+        let to_cover = RowImageMove {
+            expect: vec![CoverState::default()],
+            take: Some(PlacedImage {
+                value: source.clone(),
+                path: vec![1],
+                optional: false,
+            }),
+            put: None,
+            cover: Some(source.clone()),
+            cover_look: Some(json!({ "image": { "caption": "Quais" } })),
+            over: None,
+        };
+
+        // L'écriture échoue au milieu : la ligne et son contenu sont intacts, le fichier est retiré.
+        store
+            .conn
+            .execute_batch(
+                "CREATE TEMP TRIGGER refuse_row BEFORE UPDATE OF updated_at ON pages
+                 BEGIN SELECT RAISE(ABORT, 'disque plein'); END;",
+            )
+            .unwrap();
+        assert!(store.move_row_image(&id, "r1", &to_cover, files.path()).is_err());
+        assert!(data(&store).get("cover").is_none());
+        assert_eq!(store.row_content(&id, "r1").unwrap(), Some(with_image.clone()));
+        assert!(listed(files.path()).is_empty());
+        store.conn.execute_batch("DROP TRIGGER refuse_row;").unwrap();
+
+        let moved = store.move_row_image(&id, "r1", &to_cover, files.path()).unwrap();
+        let cover = moved.row["cover"].as_str().unwrap().to_owned();
+        // La couverture est une pièce jointe, jamais une `data:` (ADR 0021 §2) ; le fichier porte l'image.
+        assert!(crate::is_attachment_id(&cover) && cover.ends_with(".png"), "{cover}");
+        assert_eq!(listed(files.path()), vec![cover.clone()]);
+        assert_eq!(std::fs::read(files.path().join(&cover)).unwrap(), png);
+        assert_eq!(data(&store)["cover"], json!(cover));
+        assert_eq!(data(&store)["coverLook"], json!({ "image": { "caption": "Quais" } }));
+        assert_eq!(store.row_content(&id, "r1").unwrap(), Some(doc("Avant")));
+        assert!(!store.stored_rows(&id).unwrap()[0].contains("data:"));
+
+        // Rejoué (une fiche ouverte a remis l'ancien contenu pendant le geste) : même pièce jointe,
+        // aucun fichier de plus, et l'image n'est pas à deux endroits.
+        let replay = RowImageMove {
+            expect: vec![CoverState::default(), CoverState::of(&moved.row)],
+            take: Some(PlacedImage {
+                value: source.clone(),
+                path: vec![1],
+                optional: true,
+            }),
+            over: Some(crate::row_image::Over { content: with_image }),
+            ..to_cover.clone()
+        };
+        let again = store.move_row_image(&id, "r1", &replay, files.path()).unwrap();
+        assert_eq!(again.row["cover"], json!(cover));
+        assert_eq!(again.content, Some(doc("Avant")));
+        assert_eq!(listed(files.path()).len(), 1);
+
+        // Retour dans le contenu : c'est la pièce jointe qui y entre.
+        let node = json!({ "type": "image", "attrs": { "attachment": cover, "caption": "Quais" } });
+        let back = RowImageMove {
+            expect: vec![CoverState::of(&again.row)],
+            take: None,
+            put: Some(PutImage {
+                node: node.clone(),
+                path: vec![1],
+            }),
+            cover: None,
+            cover_look: None,
+            over: None,
+        };
+        store.move_row_image(&id, "r1", &back, files.path()).unwrap();
+        assert_eq!(
+            store.row_content(&id, "r1").unwrap(),
+            Some(json!({ "type": "doc", "content": [doc("Avant")["content"][0], node] }))
         );
     }
 

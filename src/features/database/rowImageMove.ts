@@ -1,7 +1,12 @@
-import type { Node as PMNode } from '@tiptap/pm/model';
-import { imageAttachment } from '@/features/editor/imageSource';
-import type { RowImageMove } from '@/lib/backend';
-import type { CoverImageKeep, Row, RowCoverLook } from './model';
+import {
+  coverValueOfImage,
+  imageAttrsOfCover,
+  imageNode,
+  isRecord,
+  keptImageAttrs,
+} from '@/features/editor/imageMove';
+import type { RowImageMove, RowImageMoved } from '@/lib/backend';
+import type { Row, RowCoverLook } from './model';
 import { rowCover, rowCoverImage } from './rowLook';
 
 /*
@@ -11,60 +16,22 @@ import { rowCover, rowCoverImage } from './rowLook';
  * (`RowImageMove`) : quelle image quitte le contenu, laquelle y entre, quelle couverture reste.
  * Fonctions pures (`rowImageMove.test.ts`) ; l'enchaînement est dans `useRowImageMove.ts`.
  *
+ * Les aides communes avec le geste d'une page ordinaire sont dans `editor/imageMove.ts`.
+ *
  * Ce qui passe d'un côté à l'autre :
- * - **vers la couverture** : une pièce jointe ou une adresse `https:` (une ligne n'écrit pas de
- *   `data:` en couverture, ADR 0021 §2 ; une adresse `http:` ne s'y afficherait pas). Légende,
+ * - **vers la couverture** : une pièce jointe, une adresse `https:`, ou une image intégrée
+ *   (`data:`), que le cœur sort d'abord en pièce jointe dans la même opération (une ligne n'écrit
+ *   pas de `data:` en couverture, ADR 0021 §2). Une adresse `http:` ne s'y afficherait pas. Légende,
  *   texte de remplacement, titre, largeur et proportions sont gardés avec la couverture
  *   (`coverLook.image`), sans s'afficher. La hauteur d'une couverture déjà en place reste ;
  *   l'image est centrée ;
- * - **vers le contenu** : toute image de couverture, `data:` et `http:` comprises (le bloc image
- *   sait les porter, et rien n'est converti : aucun fichier n'est créé). Un bloc image en tête, qui
+ * - **vers le contenu** : toute image de couverture, `http:` comprise (le bloc image sait la
+ *   porter) ; une `data:` sort d'abord en pièce jointe, comme vers la couverture. Un bloc image en tête, qui
  *   reprend ce qui avait été gardé. Position et hauteur du bandeau n'existent pas sur une image ;
  * - **une couverture image déjà en place** prend la place de l'image déplacée dans le contenu (les
  *   deux s'échangent) ; un dégradé ou une couleur, qui ne sont pas des images, sont remplacés, et
  *   « Annuler » les rend.
  */
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  !!value && typeof value === 'object' && !Array.isArray(value);
-
-const isHttps = (value: string) => /^https:\/\/\S+$/i.test(value);
-
-/** Ce qu'une couverture peut garder d'une image : sa pièce jointe, sinon son adresse `https:`. */
-export function coverValueOfImage(
-  attrs: Record<string, unknown> | null | undefined,
-): string | null {
-  const attachment = imageAttachment(attrs);
-  if (attachment) return attachment;
-  const src = attrs?.src;
-  return typeof src === 'string' && isHttps(src) ? src : null;
-}
-
-/**
- * Référence d'un bloc image telle que le cœur la lit (`image_ref`) : sa pièce jointe, sinon son
- * adresse, quelle qu'elle soit.
- */
-export function imageRefOf(attrs: Record<string, unknown> | null | undefined): string | null {
-  const attachment = imageAttachment(attrs);
-  if (attachment) return attachment;
-  const src = attrs?.src;
-  return typeof src === 'string' && src ? src : null;
-}
-
-/** Attributs d'image sans place sur une couverture, valeurs douteuses écartées. */
-export function keptImageAttrs(attrs: unknown): CoverImageKeep {
-  if (!isRecord(attrs)) return {};
-  const keep: CoverImageKeep = {};
-  for (const key of ['alt', 'title', 'caption'] as const) {
-    const value = attrs[key];
-    if (typeof value === 'string' && value) keep[key] = value;
-  }
-  const { width, ratio } = attrs;
-  if (typeof width === 'number' && Number.isFinite(width) && width > 0 && width <= 100)
-    keep.width = width;
-  if (typeof ratio === 'number' && Number.isFinite(ratio) && ratio > 0) keep.ratio = ratio;
-  return keep;
-}
 
 /**
  * Bloc image que redevient la couverture d'une ligne, avec ce qui avait été gardé ; `null` sans
@@ -76,10 +43,7 @@ export function imageOfCover(
 ): Record<string, unknown> | null {
   const value = rowCoverImage(row);
   if (!value) return null;
-  const keep = keptImageAttrs(isRecord(row.coverLook) ? row.coverLook.image : null);
-  return imageAttachment({ attachment: value })
-    ? { attachment: value, ...keep }
-    : { src: value, ...keep };
+  return imageAttrsOfCover(value, isRecord(row.coverLook) ? row.coverLook.image : null);
 }
 
 /**
@@ -98,32 +62,6 @@ export function lookForImage(row: Row, attrs: Record<string, unknown>): RowCover
   return Object.keys(look).length ? look : null;
 }
 
-/** Chemin d'indices du bloc en `pos`, depuis la racine du document (la place que lit le cœur). */
-export function pathAt(doc: PMNode, pos: number): number[] {
-  const $pos = doc.resolve(Math.max(0, Math.min(pos, doc.content.size)));
-  return Array.from({ length: $pos.depth + 1 }, (_, depth) => $pos.index(depth));
-}
-
-/** Bloc image de cette référence dans un contenu enregistré, et son chemin ; `null` s'il n'y est plus. */
-export function imageInContent(
-  content: unknown,
-  value: string,
-): { attrs: Record<string, unknown>; path: number[] } | null {
-  let found: { attrs: Record<string, unknown>; path: number[] } | null = null;
-  const walk = (node: unknown, path: number[]) => {
-    if (found || !isRecord(node) || !Array.isArray(node.content)) return;
-    node.content.forEach((child: unknown, i) => {
-      if (found || !isRecord(child)) return;
-      const attrs = isRecord(child.attrs) ? child.attrs : null;
-      if (child.type === 'image' && imageRefOf(attrs) === value)
-        found = { attrs: attrs!, path: [...path, i] };
-      else walk(child, [...path, i]);
-    });
-  };
-  walk(content, []);
-  return found;
-}
-
 /**
  * Couverture enregistrée d'une ligne, image et allure (`null` : absent) : ce que le cœur compare
  * avant le geste. Une autre, posée entre-temps (autre vue, autre appareil), refuse le geste.
@@ -132,9 +70,6 @@ export const coverStateOf = (row: Pick<Row, 'cover' | 'coverLook'>) => ({
   cover: row.cover ?? null,
   coverLook: row.coverLook ?? null,
 });
-
-/** Bloc image (JSON) tel que le contenu le range. */
-const imageNode = (attrs: Record<string, unknown>) => ({ type: 'image', attrs });
 
 /**
  * Vers la couverture : l'image de `attrs` (à `path`) quitte le contenu et devient la couverture ;
@@ -175,12 +110,27 @@ export function moveToContent(row: Row): RowImageMove | null {
 
 /**
  * Le même geste, rejoué après qu'une fiche ouverte a remis l'ancien contenu (`useRowImageMove`) :
- * la couverture d'après est acceptée aussi, et l'image à retirer peut déjà manquer.
+ * la couverture d'après est acceptée aussi, et l'image à retirer peut déjà manquer. `moved` : ce
+ * que le cœur a écrit la première fois ; sa couverture n'est pas toujours celle demandée (une
+ * image intégrée y porte l'identifiant de sa pièce jointe).
  */
-export function replayOf(move: RowImageMove): RowImageMove {
+export function replayOf(move: RowImageMove, moved?: RowImageMoved | null): RowImageMove {
+  const written = moved ? [coverStateOf(moved.row as Pick<Row, 'cover' | 'coverLook'>)] : [];
   return {
     ...move,
-    expect: [...move.expect, { cover: move.cover ?? null, coverLook: move.coverLook ?? null }],
+    expect: [
+      ...move.expect,
+      { cover: move.cover ?? null, coverLook: move.coverLook ?? null },
+      ...written,
+    ],
     take: move.take ? { ...move.take, optional: true } : move.take,
   };
 }
+
+export {
+  coverValueOfImage,
+  imageInContent,
+  imageRefOf,
+  keptImageAttrs,
+  pathAt,
+} from '@/features/editor/imageMove';

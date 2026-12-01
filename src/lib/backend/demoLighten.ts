@@ -55,13 +55,13 @@ export interface DemoLightened {
   kept: string[];
 }
 
-type Save = (data: Blob, extension: string) => string;
+export type Save = (data: Blob, extension: string) => string;
 
 /**
  * Pièce jointe d'une adresse `data:` : `save` range l'image et rend son identifiant ; la même
  * image, déjà rangée, reprend le sien (`known`, par adresse). `null` si elle ne se lit pas.
  */
-function attach(src: string, known: Map<string, string>, save: Save): string | null {
+export function attach(src: string, known: Map<string, string>, save: Save): string | null {
   const found = known.get(src);
   if (found) return found;
   const image = decode(src);
@@ -168,6 +168,42 @@ export function lightenDemoDoc(
     ...done,
     update: done.images ? toBase64(Y.encodeStateAsUpdate(ydoc, before)) : null,
   };
+}
+
+/** Élément Yjs d'un bloc sans texte (image, paragraphe vide), comme l'écrit `y-tiptap`. */
+function blockElement(node: Node): Y.XmlElement {
+  const element = new Y.XmlElement(typeof node.type === 'string' ? node.type : 'paragraph');
+  if (isNode(node.attrs))
+    for (const [key, value] of Object.entries(node.attrs))
+      if (value !== null && value !== undefined) element.setAttribute(key, value as string);
+  if (Array.isArray(node.content))
+    element.insert(0, (node.content as unknown[]).filter(isNode).map(blockElement));
+  return element;
+}
+
+/**
+ * Applique à un document Yjs des changements de blocs, comme le cœur (`ydoc::edit_blocks_update`,
+ * pour une image déplacée vers la couverture de sa page) : dans le conteneur désigné, des blocs
+ * retirés, d'autres posés à leur place. Rend la mise à jour produite.
+ */
+export function editDemoDoc(
+  ydoc: Y.Doc,
+  edits: { parent: number[]; index: number; remove: number; insert: unknown[] }[],
+): string {
+  const before = Y.encodeStateVector(ydoc);
+  Y.transact(ydoc, () => {
+    for (const edit of edits) {
+      let holder: Y.XmlFragment | Y.XmlElement = ydoc.getXmlFragment(FRAGMENT);
+      for (const index of edit.parent) {
+        const child: unknown = holder.get(index);
+        if (!(child instanceof Y.XmlElement)) throw new Error('conteneur introuvable');
+        holder = child;
+      }
+      if (edit.remove) holder.delete(edit.index, edit.remove);
+      holder.insert(edit.index, edit.insert.filter(isNode).map(blockElement));
+    }
+  });
+  return toBase64(Y.encodeStateAsUpdate(ydoc, before));
 }
 
 /** Image BMP de 24 bits, en `data:` : un dégradé, assez lourd pour une page de démonstration. */

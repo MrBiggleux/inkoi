@@ -183,7 +183,7 @@ async function moveImage(
         }
       }
       moved = await outcome(
-        backend.moveRowImage(pageId, rowId, attempt === 1 ? request : replayOf(request)),
+        backend.moveRowImage(pageId, rowId, attempt === 1 ? request : replayOf(request, moved)),
       );
     } catch (error) {
       frozen.thaw();
@@ -199,7 +199,7 @@ async function moveImage(
     // l'ancien contenu, l'image à aucun des deux endroits un instant) : le cœur y applique le
     // geste et l'écrit, en une fois.
     written(moved);
-    const replay = replayOf(request);
+    const replay = replayOf(request, moved);
     const redo = await frozen.rewritten(rowId, async (content) => {
       moved = await outcome(backend.moveRowImage(pageId, rowId, { ...replay, over: { content } }));
       written(moved);
@@ -277,11 +277,13 @@ export function useRowImageMove(rowId: string) {
       const before = rowOf();
       const done = await run((row) => moveToCover(row, attrs, path));
       if (!done) return;
-      const { request } = done;
-      const value = request.cover!;
+      const { request, moved } = done;
+      // La couverture telle qu'écrite : une image intégrée y porte l'identifiant de la pièce
+      // jointe que le cœur en a fait, pas la `data:` demandée.
+      const value = rowCoverImage(moved.row as Pick<Row, 'cover' | 'coverLook'>) ?? request.cover!;
       // Une image de couverture a pris la place de celle-ci dans le contenu.
       const swappedValue = request.put
-        ? imageRefOf((request.put.node as { attrs?: Record<string, unknown> }).attrs)
+        ? (moved.put ?? imageRefOf((request.put.node as { attrs?: Record<string, unknown> }).attrs))
         : null;
       const swapped = !!swappedValue;
       focus((e) => {
@@ -338,9 +340,10 @@ export function useRowImageMove(rowId: string) {
       const before = rowOf();
       const done = await run((row) => moveToContent(row));
       if (!done) return;
-      const value = imageRefOf(
-        (done.request.put?.node as { attrs?: Record<string, unknown> } | undefined)?.attrs,
-      )!;
+      const value = (done.moved.put ??
+        imageRefOf(
+          (done.request.put?.node as { attrs?: Record<string, unknown> } | undefined)?.attrs,
+        ))!;
       // Le focus va à l'image arrivée : le bouton de la couverture disparaît avec elle.
       focus((e) => {
         if (e.state.doc.firstChild?.type.name !== 'image') return;

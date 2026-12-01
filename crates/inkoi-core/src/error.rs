@@ -48,6 +48,10 @@ pub enum CoreError {
     /// Ce déplacement ferait disparaître une image de la ligne (`<base>/<ligne>`) : refusé.
     #[error("une image disparaîtrait de la ligne : {0}")]
     RowImageLost(String),
+    /// L'image intégrée (`data:`) que ce geste mettrait en couverture ne peut pas sortir en pièce
+    /// jointe (illisible, ou d'un type que tous les appareils n'affichent pas) : rien n'est écrit.
+    #[error("image intégrée impossible à sortir en pièce jointe : {0}")]
+    ImageNotAttachable(String),
     /// Entrée du journal lue ou écrite alors qu'il est verrouillé (#111) ; vide : le journal.
     #[error("journal verrouillé : {0}")]
     JournalLocked(String),

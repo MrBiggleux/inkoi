@@ -6,7 +6,12 @@
 //! ensemble, dans une transaction ([`SqliteStore::move_row_image`](crate::store::SqliteStore)), et
 //! tient une règle : **une image ne disparaît jamais**. Toute référence d'image présente avant
 //! (couverture, blocs image du contenu) l'est encore après, sinon rien n'est écrit
-//! ([`CoreError::RowImageLost`]). Seule la référence bouge : aucun fichier n'est créé ni retiré.
+//! ([`CoreError::RowImageLost`]). Seule la référence bouge : aucun fichier n'est retiré, et aucun
+//! n'est créé, sauf pour une image intégrée (`data:`), que le geste sort d'abord en pièce jointe
+//! ([`lighten_gesture`], la règle d'« Alléger les pages »).
+//!
+//! Les mêmes règles valent pour une page ordinaire ([`crate::page_image`]), dont le contenu est un
+//! document tenu en Yjs : [`move_in_content`] et [`ensure_kept`] sont communs aux deux.
 //!
 //! L'interface décrit le résultat voulu ([`RowImageMove`]) ; le cœur l'applique sur ce qui est
 //! enregistré, au moment de l'écrire. Le geste est **idempotent** : le rejouer sur son propre
@@ -105,6 +110,9 @@ pub struct RowImageMoved {
     pub row: Value,
     pub content: Option<Value>,
     pub preview: Option<Value>,
+    /// Référence du bloc image entré dans le contenu, telle qu'écrite : une image intégrée y
+    /// porte l'identifiant de sa pièce jointe ([`lighten_gesture`]).
+    pub put: Option<String>,
 }
 
 /// Référence d'un bloc image : sa pièce jointe si elle en a la forme, sinon son adresse (`https:`,
@@ -136,7 +144,7 @@ pub fn cover_ref(row: &Value) -> Option<String> {
 }
 
 /// Toutes les références d'image d'un contenu, dans l'ordre du document.
-fn content_refs(node: &Value, out: &mut Vec<String>) {
+pub(crate) fn content_refs(node: &Value, out: &mut Vec<String>) {
     if let Some(value) = image_ref(node) {
         out.push(value);
     }
@@ -250,9 +258,132 @@ fn is_empty(doc: &Value) -> bool {
     }
 }
 
+/// Un changement fait au contenu par le geste : dans le bloc au bout de `parent`, `remove` blocs
+/// retirés à `index`, puis `insert` posés à cette place. Le contenu d'un document tenu en Yjs
+/// reçoit les mêmes changements, bloc par bloc ([`crate::ydoc::edit_blocks_update`]) : rien
+/// d'autre n'y est retiré ni réinséré.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ContentEdit {
+    pub parent: Vec<usize>,
+    pub index: usize,
+    pub remove: usize,
+    pub insert: Vec<Value>,
+}
+
+/// Le geste dans le contenu seul : le bloc `take` le quitte, le bloc `put` y entre s'il n'y est pas
+/// déjà (à la place de `take`, sinon à la sienne si elle accepte une image, sinon en tête). Un
+/// conteneur qui n'aurait plus rien garde un paragraphe vide. Rend les changements faits, dans
+/// l'ordre. `changed` : l'erreur d'un geste qui ne correspond plus au contenu.
+pub(crate) fn move_in_content(
+    doc: &mut Value,
+    take: Option<&PlacedImage>,
+    put: Option<&PutImage>,
+    changed: &dyn Fn() -> CoreError,
+) -> Result<Vec<ContentEdit>, CoreError> {
+    let mut edits = Vec::new();
+    if doc.get("content").and_then(Value::as_array).is_none() {
+        doc["content"] = json!([]);
+    }
+    let put = put.filter(|put| {
+        // Déjà dans le contenu (reprise, double appel) : rien à mettre.
+        let value = image_ref(&put.node);
+        let mut present = Vec::new();
+        content_refs(doc, &mut present);
+        value.is_some_and(|v| !present.contains(&v))
+    });
+    let mut placed = false;
+    if let Some(take) = take {
+        match find(doc, &take.value, &take.path) {
+            Some(path) => {
+                let (index, parent) = path.split_last().map(|(i, p)| (*i, p)).ok_or_else(changed)?;
+                let siblings = children_mut(doc, parent).ok_or_else(changed)?;
+                let insert = if let Some(put) = put {
+                    // L'image qui entre prend la place de celle qui sort (échange).
+                    placed = true;
+                    vec![put.node.clone()]
+                } else if siblings.len() == 1 && !parent.is_empty() {
+                    vec![empty_paragraph()]
+                } else {
+                    Vec::new()
+                };
+                siblings.splice(index..=index, insert.iter().cloned());
+                edits.push(ContentEdit {
+                    parent: parent.to_vec(),
+                    index,
+                    remove: 1,
+                    insert,
+                });
+            }
+            None if take.optional => {}
+            None => return Err(changed()),
+        }
+    }
+    if let (Some(put), false) = (put, placed) {
+        // La place demandée si le bloc y accepte une image, sinon la tête du document.
+        let target = put
+            .path
+            .split_last()
+            .filter(|(index, parent)| at(doc, parent).is_some_and(|holder| accepts_image(holder, **index)))
+            .map(|(index, parent)| (parent.to_vec(), *index));
+        let (parent, index) = target.unwrap_or((Vec::new(), 0));
+        let siblings = children_mut(doc, &parent).ok_or_else(changed)?;
+        // Un paragraphe vide à cette place (laissé par un retrait) cède la sienne.
+        let remove = usize::from(siblings.len() == 1 && siblings.get(index).is_some_and(is_empty_paragraph));
+        siblings.splice(index..index + remove, [put.node.clone()]);
+        edits.push(ContentEdit {
+            parent,
+            index,
+            remove,
+            insert: vec![put.node.clone()],
+        });
+    }
+    let root = doc
+        .get_mut("content")
+        .and_then(Value::as_array_mut)
+        .ok_or_else(changed)?;
+    if root.is_empty() {
+        root.push(empty_paragraph());
+        edits.push(ContentEdit {
+            parent: Vec::new(),
+            index: 0,
+            remove: 0,
+            insert: vec![empty_paragraph()],
+        });
+    }
+    Ok(edits)
+}
+
+/// La règle du geste : toute image d'avant est encore là, en couverture ou dans le contenu.
+/// `aliases` : une image intégrée que le geste a sortie en pièce jointe ([`lighten_gesture`])
+/// est la même image sous son nouveau nom.
+pub(crate) fn ensure_kept(
+    before: &[String],
+    after: &[String],
+    aliases: &[(String, String)],
+    subject: &str,
+) -> Result<(), CoreError> {
+    let kept = |r: &String| after.contains(r) || aliases.iter().any(|(old, new)| old == r && after.contains(new));
+    if before.iter().all(kept) {
+        Ok(())
+    } else {
+        Err(CoreError::RowImageLost(subject.to_owned()))
+    }
+}
+
 /// Applique le geste à une ligne et à son contenu, sans rien écrire. Refuse si la couverture
 /// n'est pas celle attendue, si le bloc à retirer n'est plus là, ou si une image disparaissait.
 pub fn apply(row: &mut Value, content: &mut Option<Value>, mv: &RowImageMove, subject: &str) -> Result<(), CoreError> {
+    apply_with(row, content, mv, &[], subject)
+}
+
+/// [`apply`], où `aliases` nomme les images intégrées sorties en pièces jointes pour ce geste.
+pub(crate) fn apply_with(
+    row: &mut Value,
+    content: &mut Option<Value>,
+    mv: &RowImageMove,
+    aliases: &[(String, String)],
+    subject: &str,
+) -> Result<(), CoreError> {
     let changed = || CoreError::RowImageChanged(subject.to_owned());
     if !mv.expect.contains(&CoverState::of(row)) {
         return Err(changed());
@@ -266,60 +397,7 @@ pub fn apply(row: &mut Value, content: &mut Option<Value>, mv: &RowImageMove, su
     let mut doc = content
         .take()
         .unwrap_or_else(|| json!({ "type": "doc", "content": [empty_paragraph()] }));
-    if doc.get("content").and_then(Value::as_array).is_none() {
-        doc["content"] = json!([]);
-    }
-    let put = mv.put.as_ref().filter(|put| {
-        // Déjà dans le contenu (reprise, double appel) : rien à mettre.
-        let value = image_ref(&put.node);
-        let mut present = Vec::new();
-        content_refs(&doc, &mut present);
-        value.is_some_and(|v| !present.contains(&v))
-    });
-    let mut placed = false;
-    if let Some(take) = &mv.take {
-        match find(&doc, &take.value, &take.path) {
-            Some(path) => {
-                let (index, parent) = path.split_last().map(|(i, p)| (*i, p)).ok_or_else(changed)?;
-                let siblings = children_mut(&mut doc, parent).ok_or_else(changed)?;
-                if let Some(put) = put {
-                    // L'image qui entre prend la place de celle qui sort (échange).
-                    siblings[index] = put.node.clone();
-                    placed = true;
-                } else if siblings.len() == 1 && !parent.is_empty() {
-                    siblings[index] = empty_paragraph();
-                } else {
-                    siblings.remove(index);
-                }
-            }
-            None if take.optional => {}
-            None => return Err(changed()),
-        }
-    }
-    if let (Some(put), false) = (put, placed) {
-        // La place demandée si le bloc y accepte une image, sinon la tête du document.
-        let target = put
-            .path
-            .split_last()
-            .filter(|(index, parent)| at(&doc, parent).is_some_and(|holder| accepts_image(holder, **index)))
-            .map(|(index, parent)| (parent.to_vec(), *index));
-        let (parent, index) = target.unwrap_or((Vec::new(), 0));
-        let siblings = children_mut(&mut doc, &parent).ok_or_else(changed)?;
-        // Un paragraphe vide à cette place (laissé par un retrait) cède la sienne.
-        if siblings.len() == 1 && siblings.get(index).is_some_and(is_empty_paragraph) {
-            siblings[index] = put.node.clone();
-        } else {
-            siblings.insert(index, put.node.clone());
-        }
-    }
-    let doc_root = doc.as_object_mut().ok_or_else(changed)?;
-    if doc_root
-        .get("content")
-        .and_then(Value::as_array)
-        .is_some_and(Vec::is_empty)
-    {
-        doc_root.insert("content".into(), json!([empty_paragraph()]));
-    }
+    move_in_content(&mut doc, mv.take.as_ref(), mv.put.as_ref(), &changed)?;
     // Le cœur vérifie la forme de ce qu'il écrit, comme pour une fiche (`set_row_content`).
     crate::content::validate(&crate::model::PageKind::Document, &doc).map_err(|e| CoreError::InvalidContent {
         page: subject.to_owned(),
@@ -337,12 +415,69 @@ pub fn apply(row: &mut Value, content: &mut Option<Value>, mv: &RowImageMove, su
         object.insert("coverLook".into(), look.clone());
     }
 
-    // La règle du geste : toute image d'avant est encore là, en couverture ou dans le contenu.
-    let after = refs(row, content.as_ref());
-    if before.iter().any(|r| !after.contains(r)) {
-        return Err(CoreError::RowImageLost(subject.to_owned()));
+    ensure_kept(&before, &refs(row, content.as_ref()), aliases, subject)
+}
+
+/// Images intégrées (`data:`) que le geste écrirait, sorties d'abord en pièces jointes par la
+/// règle d'« Alléger les pages » ([`crate::lighten::attach_embedded`], ADR 0020 §4) :
+///
+/// - celle qui devient la **couverture** (`cover`) : une ligne n'écrit pas de `data:` en
+///   couverture (ADR 0021 §2). Si elle ne se convertit pas (illisible, type que tous les appareils
+///   n'affichent pas), le geste est refusé ([`CoreError::ImageNotAttachable`]) ;
+/// - celle qui **entre dans le contenu** (`put`, une ancienne couverture) : l'éditeur n'écrit plus
+///   de `data:` (ADR 0020 §2). Si elle ne se convertit pas, elle y entre telle quelle : rien n'est
+///   perdu, et elle s'affiche comme avant.
+///
+/// Rend ce que le geste a renommé (`data:` → pièce jointe) et les fichiers créés, à retirer si
+/// l'écriture échoue. Le même contenu donne le même identifiant : rejoué, le geste ne crée rien.
+pub(crate) fn lighten_gesture(
+    cover: &mut Option<String>,
+    put: &mut Option<PutImage>,
+    dir: &std::path::Path,
+    subject: &str,
+) -> Result<Lightened, CoreError> {
+    let mut done = Lightened::default();
+    if let Some(value) = cover.as_ref().filter(|c| crate::lighten::is_data_url(c)) {
+        let attrs = Map::from_iter([("src".to_owned(), Value::String(value.clone()))]);
+        let attached =
+            crate::lighten::attach_embedded(dir, &attrs, &mut done.created).map_err(CoreError::Attachment)?;
+        let id = attached
+            .and_then(|changes| {
+                changes
+                    .into_iter()
+                    .find_map(|(key, id)| (key == "attachment").then_some(id).flatten())
+            })
+            .and_then(|id| id.as_str().map(str::to_owned))
+            .ok_or_else(|| CoreError::ImageNotAttachable(subject.to_owned()))?;
+        done.aliases.push((value.clone(), id.clone()));
+        *cover = Some(id);
     }
-    Ok(())
+    if let Some(put) = put {
+        let old = image_ref(&put.node);
+        if let Some(attrs) = put.node.get_mut("attrs").and_then(Value::as_object_mut) {
+            let changes =
+                crate::lighten::attach_embedded(dir, attrs, &mut done.created).map_err(CoreError::Attachment)?;
+            for (key, value) in changes.into_iter().flatten() {
+                match value {
+                    Some(value) => attrs.insert(key, value),
+                    None => attrs.remove(&key),
+                };
+            }
+        }
+        if let (Some(old), Some(new)) = (old, image_ref(&put.node)) {
+            if old != new {
+                done.aliases.push((old, new));
+            }
+        }
+    }
+    Ok(done)
+}
+
+/// Ce que [`lighten_gesture`] a fait : images renommées et fichiers créés.
+#[derive(Debug, Default)]
+pub(crate) struct Lightened {
+    pub aliases: Vec<(String, String)>,
+    pub created: Vec<std::path::PathBuf>,
 }
 
 /// Paragraphe sans texte, attributs compris (ce qu'écrit l'éditeur).

@@ -1,7 +1,8 @@
 // Repris de Gitsune `src/components/Menu.tsx` ; écarts : ouverture au clavier (touche Menu,
 // Maj+F10 : `openMenuFrom`, focus sur la première entrée), focus rendu à l'élément d'origine à
 // la fermeture, Échap ne remonte pas à l'éditeur, Tab ferme le menu, classes d’Inkoi
-// (`menu-item`, `label`, `hint`) et libellés accessibles.
+// (`menu-item`, `label`, `hint`) et libellés accessibles ; menu gardé dans la fenêtre d’après sa
+// taille de mise en page (`offsetWidth`), pas d’après son rectangle réduit par l’animation d’entrée.
 import { ChevronRight } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -31,7 +32,9 @@ export function ContextMenu() {
   // Garde le menu dans la fenêtre.
   useLayoutEffect(() => {
     if (!menu || !ref.current) return;
-    const { width, height } = ref.current.getBoundingClientRect();
+    // Taille de mise en page, pas celle du rectangle à l'écran : le menu entre réduit (animation
+    // d'échelle), et mesuré ainsi il dépassait du bord droit ou du bas de quelques pixels.
+    const { offsetWidth: width, offsetHeight: height } = ref.current;
     setPosition({
       x: Math.max(4, Math.min(menu.x, window.innerWidth - width - 6)),
       y: Math.max(4, Math.min(menu.y, window.innerHeight - height - 6)),

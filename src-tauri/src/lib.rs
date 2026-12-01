@@ -267,6 +267,7 @@ pub fn run() {
             commands::rows_content_get,
             commands::rows_content_set,
             commands::rows_image_move,
+            commands::pages_image_move,
             commands::rows_contents,
             commands::rows_labels,
             commands::rows_search,

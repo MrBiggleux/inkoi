@@ -486,8 +486,28 @@ export const editor = {
     resize: 'Redimensionner · double-clic : pleine largeur',
     widthPercent: '{value} %',
     caption: 'Ajouter une légende…',
-    /** Image du contenu d'une ligne de base : elle devient sa couverture et quitte le contenu. */
+    /** Image du contenu d'une page ou d'une ligne de base : elle devient sa couverture et quitte le contenu. */
     toCover: 'Mettre en couverture',
+    /** Menu d'une image du document (`imageMenu.tsx`). */
+    menu: {
+      label: "Actions de l'image",
+      saveAs: 'Enregistrer sous…',
+      copy: "Copier l'image",
+      zoom: 'Ouvrir en grand',
+      replace: 'Remplacer…',
+      remove: 'Supprimer',
+      /** Entrée éteinte : l'image ne peut pas devenir une couverture, et pourquoi. */
+      toCoverBlocked: 'Mettre en couverture : {reason}',
+      coverBlock: {
+        http: 'adresse http: non sécurisée',
+        missing: 'image introuvable',
+      },
+      unreadable: "L'image n'a pas pu être lue.",
+      saveFailed: "L'image n'a pas été enregistrée : {error}",
+      copied: 'Image copiée.',
+      copyUnavailable: 'Cet appareil ne permet pas de copier une image dans le presse-papiers.',
+      copyFailed: "L'image n'a pas été copiée : {error}",
+    },
     saving: 'Enregistrement du fichier…',
     saveFailed: "Impossible d'enregistrer le fichier : {error}",
     fileMissing: 'Fichier introuvable sur cet appareil.',

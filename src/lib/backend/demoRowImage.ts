@@ -1,12 +1,14 @@
 import { isAttachmentId } from '../attachmentId';
 import { BackendError } from './errors';
-import type { RowImageMove } from './index';
+import type { PageImageMove, RowImageMove } from './index';
 
 /*
  * Moteur de démonstration : le déplacement d'une image entre le contenu d'une ligne et sa
  * couverture, comme le fait le cœur (`crates/inkoi-core/src/row_image.rs`, qui fait foi). Mêmes
  * refus : `rowImageChanged` (couverture qui n'est plus celle attendue, image à retirer absente),
- * `rowImageLost` (une image disparaîtrait). Sans dépendance vers l'interface (`check-bundle`).
+ * `rowImageLost` (une image disparaîtrait), `imageNotAttachable` (image intégrée qui ne sort pas en
+ * pièce jointe). Le même geste pour une page ordinaire (`page_image.rs`) : `applyPageImageMove`.
+ * Sans dépendance vers l'interface (`check-bundle`).
  */
 
 type Json = Record<string, unknown>;
@@ -133,12 +135,123 @@ const isEmptyParagraph = (b: Block | undefined) =>
 const isEmptyDoc = (doc: Block) =>
   !doc.content?.length || (doc.content.length === 1 && isEmptyParagraph(doc.content[0]));
 
+/** Un changement fait au contenu par le geste (`ContentEdit` du cœur). */
+export interface ContentEdit {
+  parent: number[];
+  index: number;
+  remove: number;
+  insert: unknown[];
+}
+
+/** Bloc image qui quitte le contenu, et celui qui y entre : les champs communs aux deux gestes. */
+type ContentMove = Pick<RowImageMove, 'take' | 'put'>;
+
+/**
+ * Le geste dans le contenu seul (`move_in_content` du cœur) : `doc` est modifié en place, les
+ * changements faits sont rendus, dans l'ordre.
+ */
+function moveInContent(doc: Block, move: ContentMove, changed: () => Error): ContentEdit[] {
+  const edits: ContentEdit[] = [];
+  doc.content ??= [];
+  const putValue = move.put ? imageRef(move.put.node) : null;
+  const put = move.put && putValue && !contentRefs(doc).includes(putValue) ? move.put : null;
+  let placed = false;
+  if (move.take) {
+    const path = find(doc, move.take.value, move.take.path);
+    if (path) {
+      const parent = path.slice(0, -1);
+      const index = path[path.length - 1];
+      const siblings = at(doc, parent)!.content!;
+      let insert: Block[] = [];
+      if (put) {
+        insert = [structuredClone(put.node) as Block];
+        placed = true;
+      } else if (siblings.length === 1 && parent.length) insert = [{ type: 'paragraph' }];
+      siblings.splice(index, 1, ...insert);
+      edits.push({ parent, index, remove: 1, insert: structuredClone(insert) });
+    } else if (!move.take.optional) throw changed();
+  }
+  if (put && !placed) {
+    const parentPath = put.path.slice(0, -1);
+    const index = put.path[put.path.length - 1];
+    const holder = put.path.length ? at(doc, parentPath) : undefined;
+    // La place demandée si le bloc y accepte une image, sinon la tête du document.
+    const ok = !!holder && acceptsImage(holder, index);
+    const target = ok ? holder : doc;
+    const where = ok ? index : 0;
+    target.content ??= [];
+    const remove = target.content.length === 1 && isEmptyParagraph(target.content[where]) ? 1 : 0;
+    target.content.splice(where, remove, structuredClone(put.node) as Block);
+    edits.push({
+      parent: ok ? parentPath : [],
+      index: where,
+      remove,
+      insert: [structuredClone(put.node)],
+    });
+  }
+  if (!doc.content.length) {
+    doc.content = [{ type: 'paragraph' }];
+    edits.push({ parent: [], index: 0, remove: 0, insert: [{ type: 'paragraph' }] });
+  }
+  return edits;
+}
+
+/** Image intégrée sortie en pièce jointe pour ce geste : son ancienne référence et la nouvelle. */
+export type Alias = [from: string, to: string];
+
+/** Toute image d'avant est encore là, sous son nom ou sous celui de sa pièce jointe (`ensure_kept`). */
+function ensureKept(before: string[], after: string[], aliases: Alias[], subject: string) {
+  const kept = (ref: string) =>
+    after.includes(ref) || aliases.some(([from, to]) => from === ref && after.includes(to));
+  if (!before.every(kept)) throw new BackendError('rowImageLost', subject);
+}
+
+const isData = (value: unknown): value is string =>
+  typeof value === 'string' && /^data:/i.test(value);
+
+/**
+ * Images intégrées (`data:`) que le geste écrirait, sorties d'abord en pièces jointes
+ * (`lighten_gesture` du cœur) : celle qui devient la couverture (refus `imageNotAttachable` si
+ * elle ne se convertit pas), celle qui entre dans le contenu (laissée telle quelle sinon).
+ * `attach` range l'image et rend son identifiant, ou `null`.
+ */
+export function lightenGesture<M extends ContentMove>(
+  cover: string | null,
+  move: M,
+  attach: (src: string) => string | null,
+  subject: string,
+): { cover: string | null; move: M; aliases: Alias[] } {
+  const aliases: Alias[] = [];
+  let image = cover;
+  if (isData(cover)) {
+    const id = attach(cover);
+    if (!id) throw new BackendError('imageNotAttachable', subject);
+    aliases.push([cover, id]);
+    image = id;
+  }
+  let put = move.put;
+  const node = put?.node;
+  if (put && isRecord(node) && node.type === 'image' && isRecord(node.attrs)) {
+    const { src, attachment, ...attrs } = node.attrs;
+    // Un nœud qui cite déjà une pièce jointe la garde ; seule la `data:` part.
+    const cited = typeof attachment === 'string' && isAttachmentId(attachment) ? attachment : null;
+    const id = isData(src) ? (cited ?? attach(src)) : null;
+    if (id) {
+      const old = imageRef(node);
+      put = { ...put, node: { ...node, attrs: { ...attrs, attachment: id } } };
+      if (old && old !== id) aliases.push([old, id]);
+    }
+  }
+  return { cover: image, move: { ...move, put }, aliases };
+}
+
 /** Applique le geste à une ligne et à son contenu (copies rendues), ou refuse. */
 export function applyRowImageMove(
   row: Json,
   content: unknown,
   move: RowImageMove,
   subject: string,
+  aliases: Alias[] = [],
 ): { row: Json; content: unknown } {
   const changed = () => new BackendError('rowImageChanged', subject);
   const current = coverState(row);
@@ -151,37 +264,7 @@ export function applyRowImageMove(
   const doc: Block = isRecord(content)
     ? (structuredClone(content) as Block)
     : { type: 'doc', content: [{ type: 'paragraph' }] };
-  doc.content ??= [];
-  const putValue = move.put ? imageRef(move.put.node) : null;
-  const put = move.put && putValue && !contentRefs(doc).includes(putValue) ? move.put : null;
-  let placed = false;
-  if (move.take) {
-    const path = find(doc, move.take.value, move.take.path);
-    if (path) {
-      const parent = path.slice(0, -1);
-      const index = path[path.length - 1];
-      const siblings = at(doc, parent)!.content!;
-      if (put) {
-        siblings[index] = structuredClone(put.node) as Block;
-        placed = true;
-      } else if (siblings.length === 1 && parent.length) siblings[index] = { type: 'paragraph' };
-      else siblings.splice(index, 1);
-    } else if (!move.take.optional) throw changed();
-  }
-  if (put && !placed) {
-    const parentPath = put.path.slice(0, -1);
-    const index = put.path[put.path.length - 1];
-    const holder = put.path.length ? at(doc, parentPath) : undefined;
-    // La place demandée si le bloc y accepte une image, sinon la tête du document.
-    const ok = !!holder && acceptsImage(holder, index);
-    const target = ok ? holder : doc;
-    const where = ok ? index : 0;
-    target.content ??= [];
-    if (target.content.length === 1 && isEmptyParagraph(target.content[where]))
-      target.content[where] = structuredClone(put.node) as Block;
-    else target.content.splice(where, 0, structuredClone(put.node) as Block);
-  }
-  if (!doc.content.length) doc.content = [{ type: 'paragraph' }];
+  moveInContent(doc, move, changed);
   const shape = docError(doc);
   if (shape) throw new BackendError('invalidContent', subject, shape);
   const nextContent = isEmptyDoc(doc) ? null : doc;
@@ -191,6 +274,35 @@ export function applyRowImageMove(
   if (move.cover) next.cover = move.cover;
   if (isRecord(move.coverLook)) next.coverLook = structuredClone(move.coverLook);
   const after = [...(coverRef(next) ? [coverRef(next)!] : []), ...contentRefs(nextContent)];
-  if (before.some((r) => !after.includes(r))) throw new BackendError('rowImageLost', subject);
+  ensureKept(before, after, aliases, subject);
   return { row: next, content: nextContent };
+}
+
+/**
+ * Applique le geste à une page ordinaire (`page_image.rs` du cœur) : sa couverture et le contenu
+ * de son document (copies rendues), avec les changements de blocs à reporter dans son état Yjs.
+ */
+export function applyPageImageMove(
+  cover: unknown,
+  content: unknown,
+  move: PageImageMove,
+  subject: string,
+  aliases: Alias[] = [],
+): { cover: Json | null; content: unknown; edits: ContentEdit[] } {
+  const changed = () => new BackendError('rowImageChanged', subject);
+  const current = isRecord(cover) ? cover : null;
+  if (!move.expect.some((e) => sameJson(e ?? null, current))) throw changed();
+  const coverImage = (value: Json | null) => (value ? coverRef({ cover: value }) : null);
+  const refs = (value: Json | null, doc: unknown) => [
+    ...(coverImage(value) ? [coverImage(value)!] : []),
+    ...contentRefs(doc),
+  ];
+  const before = refs(current, content);
+  const doc: Block = isRecord(content) ? (structuredClone(content) as Block) : { type: 'doc' };
+  const edits = moveInContent(doc, move, changed);
+  const shape = docError(doc);
+  if (shape) throw new BackendError('invalidContent', subject, shape);
+  const next = isRecord(move.cover) ? (structuredClone(move.cover) as Json) : null;
+  ensureKept(before, refs(next, doc), aliases, subject);
+  return { cover: next, content: doc, edits };
 }

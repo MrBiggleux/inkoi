@@ -47,7 +47,8 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   Word, OneNote et Markdown
 - 🧱 **Blocs** : blocs et titres **dépliants**, **encadrés** (emoji et teinte), **tableaux** (en-tête, ajout/suppression
   de lignes et colonnes, largeurs ajustables), **2 à 4 colonnes** redimensionnables
-- 🖼️ **Médias** : **images** importées, collées ou glissées (taille réglable, légende), **fichiers joints** avec lecteur
+- 🖼️ **Médias** : **images** importées, collées ou glissées (taille réglable, légende, **menu** au clic droit ou par le
+  bouton « … » : enregistrer sous, copier, ouvrir en grand, remplacer, mettre en couverture, supprimer), **fichiers joints** avec lecteur
   intégré pour les PDF, l'audio et la vidéo
 - 📑 **Liens entre pages** : `/Page` crée une sous-page, `[[` mentionne une page (ou la crée), titres toujours à jour,
   **rétroliens** (« Mentionnée dans… ») en bas de page ; `[[` propose aussi les **lignes des bases** : la mention
@@ -81,7 +82,9 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   commande « Interpréter le Markdown » pour un texte déjà saisi
 - 😀 **Icônes de page** : tous les emojis (catégories, recherche, récents, teinte de peau) ou vos propres images
 - 📝 **Description de page** sous le titre, en Markdown léger, affichée ou masquée, synchronisée avec la page
-- 🖼️ **Couvertures** façon Notion : dégradés, couleurs, image importée (réduite, stockée hors ligne) ou lien, repositionnable
+- 🖼️ **Couvertures** façon Notion : dégradés, couleurs, image importée (réduite, stockée hors ligne) ou lien, repositionnable ;
+  une **image du contenu** devient la couverture (menu de l'image), et la couverture repasse dans le contenu, sur une page
+  comme sur la fiche d'une ligne
 - ⚡ **Note rapide** : double-clic sur l'icône de la zone de notification (ou son menu, la palette, un raccourci
   global facultatif) ; petite fenêtre toujours au premier plan, Markdown léger, rangée dans « Notes rapides »
 - 🪟 **Fenêtre** rouverte à la taille et à la place où on l'a laissée (agrandie ou plein écran compris)

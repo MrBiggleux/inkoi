@@ -43,12 +43,14 @@ import { TableMenu } from './blocks';
 import { FRAGMENT, fromBase64, toBase64 } from './collab';
 import { collaborationExtensions, type ContentProblem } from './sharedContent';
 import { documentExtensions } from './extensions';
+import { ImageCover } from './imageCover';
 import { returnPendingImages } from './imagePending';
 import { activateEditor } from './activeEditor';
 import { freezeEnd, holdSave, rewritesOf, trackEditor } from './editorFreeze';
 import { TableGridHost } from './tableGrid';
 import { AiSlashPrompt } from '@/features/ai/AiSlashPrompt';
 import { DocumentDecorations } from '@/features/decor/DocumentDecorations';
+import { usePageImageMove } from '@/features/cover/usePageImageMove';
 import { HeavyPageNotice } from '@/features/lighten/HeavyPageNotice';
 import { Backlinks } from './pageLinks';
 import { EditorLinkHover, LinkButton } from './LinkTools';
@@ -211,9 +213,13 @@ function CollaborativeEditor({ page, doc }: { page: Page; doc: LoadedDoc }) {
     return () => ydoc.off('update', onUpdate);
   }, [ydoc, save]);
 
+  // « Mettre en couverture », dans le menu d'une image : le geste de la page (`usePageImageMove`).
+  const imageMove = usePageImageMove(page.id, page.cover ?? null);
+
   const editor = useEditor({
     extensions: [
       ...documentExtensions(page.id, true),
+      ImageCover.configure(imageMove.options),
       // Orthographe sur l'appareil (#103) ; remplace celle de la WebView, qui soulignerait en double.
       Spellcheck,
       // Menu de la sélection (après le correcteur : un mot souligné garde ses suggestions).

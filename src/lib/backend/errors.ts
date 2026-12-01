@@ -18,6 +18,7 @@ export type ErrorCode =
   | 'invalidContent'
   | 'rowImageChanged'
   | 'rowImageLost'
+  | 'imageNotAttachable'
   | 'pageExists'
   | 'settingNotAllowed'
   /* Compactage de la base (M2.1) */

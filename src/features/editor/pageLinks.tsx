@@ -5,11 +5,11 @@ import Suggestion from '@tiptap/suggestion';
 import { ArrowUpRight, CornerDownRight, FilePlus2 } from 'lucide-react';
 import { useEffect } from 'react';
 import { PageIcon } from '@/components/PageIcon';
-import { coverStyle } from '@/features/cover/covers';
+import { coverStyle, useCoverImage } from '@/features/cover/covers';
 import { RowIcon } from '@/features/database/RowIcon';
 import { describeError, t, useT } from '@/i18n';
 import { backend } from '@/lib/backend';
-import type { PageSummary } from '@/lib/types';
+import type { PageCover, PageSummary } from '@/lib/types';
 import { useRowLabel } from '@/store/rowLabels';
 import { openRow } from '@/store/rowTarget';
 import { toast } from '@/store/toasts';
@@ -159,6 +159,12 @@ function useSyncedTitle(
   }, [title, node.attrs.title, updateAttributes]);
 }
 
+/** Couverture d'une carte de page ; une image en pièce jointe attend l'adresse du moteur. */
+function PageCardCover({ cover }: { cover: PageCover }) {
+  const image = useCoverImage(cover);
+  return <div className="page-card-cover" style={coverStyle(cover, image)} />;
+}
+
 /** Carte d'une page (#317) : couverture, icône, titre et début du texte. */
 function PageCard({ pageId }: { pageId: string }) {
   const t = useT();
@@ -172,7 +178,7 @@ function PageCard({ pageId }: { pageId: string }) {
       title={page ? openTip(titleOf(page)) : t('editor.pages.deletedTitle')}
       {...(page && pageOpener(page.id, { keys: true }))}
     >
-      {preview?.cover && <div className="page-card-cover" style={coverStyle(preview.cover)} />}
+      {preview?.cover && <PageCardCover cover={preview.cover} />}
       <div className="page-card-body">
         <div className="page-card-title">
           {page ? (

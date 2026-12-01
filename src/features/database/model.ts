@@ -1,5 +1,5 @@
 import type { RowPreview } from '@/lib/rowContent';
-import type { CoverHeight } from '@/lib/types';
+import type { CoverHeight, CoverImageKeep } from '@/lib/types';
 /**
  * Modèle d'une base de données (page de type `database`).
  * Tout est stocké dans le contenu JSON de la page : propriétés (colonnes),
@@ -120,16 +120,7 @@ export interface RowCoverLook {
   image?: CoverImageKeep;
 }
 
-/** Attributs d'un bloc image sans équivalent sur une couverture, gardés avec elle. */
-export interface CoverImageKeep {
-  alt?: string;
-  title?: string;
-  caption?: string;
-  /** Largeur choisie, en % de la colonne. */
-  width?: number;
-  /** Hauteur / largeur de l'image d'origine (exports Word et PDF). */
-  ratio?: number;
-}
+export type { CoverImageKeep };
 
 export interface Row {
   id: string;

@@ -1,0 +1,1241 @@
+{
+  "_comment": "Image déplacée entre le contenu d'une page ordinaire et sa couverture : suite partagée entre le cœur (page_image::apply) et le moteur de démonstration (applyPageImageMove). cover : couverture enregistrée ; aliases : images intégrées sorties en pièces jointes pour ce geste ; edits : changements de blocs à reporter dans l'état Yjs du document.",
+  "cases": [
+    {
+      "name": "vers la couverture : l'image quitte le contenu",
+      "cover": null,
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Avant"
+              }
+            ]
+          },
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "caption": "Quais"
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Après"
+              }
+            ]
+          }
+        ]
+      },
+      "move": {
+        "expect": [
+          null
+        ],
+        "take": {
+          "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+          "path": [
+            1
+          ]
+        },
+        "cover": {
+          "type": "image",
+          "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+          "image": {
+            "caption": "Quais"
+          }
+        }
+      },
+      "cover_after": {
+        "type": "image",
+        "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+        "image": {
+          "caption": "Quais"
+        }
+      },
+      "content_after": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Avant"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Après"
+              }
+            ]
+          }
+        ]
+      },
+      "edits": [
+        {
+          "parent": [],
+          "index": 1,
+          "remove": 1,
+          "insert": []
+        }
+      ]
+    },
+    {
+      "name": "une image de couverture déjà là prend la place de l'image",
+      "cover": {
+        "type": "image",
+        "value": "https://exemple.org/ancienne.jpg",
+        "y": 20
+      },
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Avant"
+              }
+            ]
+          },
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+            }
+          }
+        ]
+      },
+      "move": {
+        "expect": [
+          {
+            "type": "image",
+            "value": "https://exemple.org/ancienne.jpg",
+            "y": 20
+          }
+        ],
+        "take": {
+          "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+          "path": [
+            1
+          ]
+        },
+        "put": {
+          "node": {
+            "type": "image",
+            "attrs": {
+              "src": "https://exemple.org/ancienne.jpg"
+            }
+          },
+          "path": [
+            1
+          ]
+        },
+        "cover": {
+          "type": "image",
+          "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+        }
+      },
+      "cover_after": {
+        "type": "image",
+        "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+      },
+      "content_after": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Avant"
+              }
+            ]
+          },
+          {
+            "type": "image",
+            "attrs": {
+              "src": "https://exemple.org/ancienne.jpg"
+            }
+          }
+        ]
+      },
+      "edits": [
+        {
+          "parent": [],
+          "index": 1,
+          "remove": 1,
+          "insert": [
+            {
+              "type": "image",
+              "attrs": {
+                "src": "https://exemple.org/ancienne.jpg"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "un dégradé est remplacé, et le document garde un paragraphe",
+      "cover": {
+        "type": "gradient",
+        "value": "aurore",
+        "height": "small"
+      },
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+            }
+          }
+        ]
+      },
+      "move": {
+        "expect": [
+          {
+            "type": "gradient",
+            "value": "aurore",
+            "height": "small"
+          }
+        ],
+        "take": {
+          "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+          "path": [
+            0
+          ]
+        },
+        "cover": {
+          "type": "image",
+          "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+          "height": "small"
+        }
+      },
+      "cover_after": {
+        "type": "image",
+        "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+        "height": "small"
+      },
+      "content_after": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph"
+          }
+        ]
+      },
+      "edits": [
+        {
+          "parent": [],
+          "index": 0,
+          "remove": 1,
+          "insert": []
+        },
+        {
+          "parent": [],
+          "index": 0,
+          "remove": 0,
+          "insert": [
+            {
+              "type": "paragraph"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "vers le contenu : en tête, la page sans couverture",
+      "cover": {
+        "type": "image",
+        "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+        "y": 30
+      },
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Texte"
+              }
+            ]
+          }
+        ]
+      },
+      "move": {
+        "expect": [
+          {
+            "type": "image",
+            "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+            "y": 30
+          }
+        ],
+        "put": {
+          "node": {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+            }
+          },
+          "path": [
+            0
+          ]
+        },
+        "cover": null
+      },
+      "cover_after": null,
+      "content_after": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Texte"
+              }
+            ]
+          }
+        ]
+      },
+      "edits": [
+        {
+          "parent": [],
+          "index": 0,
+          "remove": 0,
+          "insert": [
+            {
+              "type": "image",
+              "attrs": {
+                "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "vers le contenu : un document vide cède son paragraphe",
+      "cover": {
+        "type": "image",
+        "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+      },
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph"
+          }
+        ]
+      },
+      "move": {
+        "expect": [
+          {
+            "type": "image",
+            "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+          }
+        ],
+        "put": {
+          "node": {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+            }
+          },
+          "path": [
+            0
+          ]
+        }
+      },
+      "cover_after": null,
+      "content_after": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+            }
+          }
+        ]
+      },
+      "edits": [
+        {
+          "parent": [],
+          "index": 0,
+          "remove": 1,
+          "insert": [
+            {
+              "type": "image",
+              "attrs": {
+                "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "image dans une colonne : la colonne vidée garde un paragraphe",
+      "cover": null,
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Avant"
+              }
+            ]
+          },
+          {
+            "type": "columns",
+            "content": [
+              {
+                "type": "column",
+                "content": [
+                  {
+                    "type": "image",
+                    "attrs": {
+                      "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "column",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Droite"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "move": {
+        "expect": [
+          null
+        ],
+        "take": {
+          "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+          "path": [
+            1,
+            0,
+            0
+          ]
+        },
+        "cover": {
+          "type": "image",
+          "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+        }
+      },
+      "cover_after": {
+        "type": "image",
+        "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+      },
+      "content_after": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Avant"
+              }
+            ]
+          },
+          {
+            "type": "columns",
+            "content": [
+              {
+                "type": "column",
+                "content": [
+                  {
+                    "type": "paragraph"
+                  }
+                ]
+              },
+              {
+                "type": "column",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Droite"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "edits": [
+        {
+          "parent": [
+            1,
+            0
+          ],
+          "index": 0,
+          "remove": 1,
+          "insert": [
+            {
+              "type": "paragraph"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "image remise dans sa colonne (annulation)",
+      "cover": {
+        "type": "image",
+        "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+      },
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Avant"
+              }
+            ]
+          },
+          {
+            "type": "columns",
+            "content": [
+              {
+                "type": "column",
+                "content": [
+                  {
+                    "type": "paragraph"
+                  }
+                ]
+              },
+              {
+                "type": "column",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Droite"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "move": {
+        "expect": [
+          {
+            "type": "image",
+            "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+          }
+        ],
+        "put": {
+          "node": {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+            }
+          },
+          "path": [
+            1,
+            0,
+            0
+          ]
+        },
+        "cover": null
+      },
+      "cover_after": null,
+      "content_after": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Avant"
+              }
+            ]
+          },
+          {
+            "type": "columns",
+            "content": [
+              {
+                "type": "column",
+                "content": [
+                  {
+                    "type": "image",
+                    "attrs": {
+                      "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "column",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Droite"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "edits": [
+        {
+          "parent": [
+            1,
+            0
+          ],
+          "index": 0,
+          "remove": 1,
+          "insert": [
+            {
+              "type": "image",
+              "attrs": {
+                "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "place refusée (un bloc de colonnes n'accepte pas d'image) : en tête du document",
+      "cover": {
+        "type": "image",
+        "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+      },
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Avant"
+              }
+            ]
+          },
+          {
+            "type": "columns",
+            "content": [
+              {
+                "type": "column",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Gauche"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "column",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Droite"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "move": {
+        "expect": [
+          {
+            "type": "image",
+            "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+          }
+        ],
+        "put": {
+          "node": {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+            }
+          },
+          "path": [
+            1,
+            0
+          ]
+        },
+        "cover": null
+      },
+      "cover_after": null,
+      "content_after": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Avant"
+              }
+            ]
+          },
+          {
+            "type": "columns",
+            "content": [
+              {
+                "type": "column",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Gauche"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "column",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Droite"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "edits": [
+        {
+          "parent": [],
+          "index": 0,
+          "remove": 0,
+          "insert": [
+            {
+              "type": "image",
+              "attrs": {
+                "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "l'image a bougé depuis : retrouvée par sa référence",
+      "cover": null,
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Nouveau"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Avant"
+              }
+            ]
+          },
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+            }
+          }
+        ]
+      },
+      "move": {
+        "expect": [
+          null
+        ],
+        "take": {
+          "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+          "path": [
+            1
+          ]
+        },
+        "cover": {
+          "type": "image",
+          "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+        }
+      },
+      "cover_after": {
+        "type": "image",
+        "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+      },
+      "content_after": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Nouveau"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Avant"
+              }
+            ]
+          }
+        ]
+      },
+      "edits": [
+        {
+          "parent": [],
+          "index": 2,
+          "remove": 1,
+          "insert": []
+        }
+      ]
+    },
+    {
+      "name": "geste rejoué : déjà fait, rien ne change dans le contenu",
+      "cover": {
+        "type": "image",
+        "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+      },
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Avant"
+              }
+            ]
+          }
+        ]
+      },
+      "move": {
+        "expect": [
+          null,
+          {
+            "type": "image",
+            "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+          }
+        ],
+        "take": {
+          "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+          "path": [
+            1
+          ],
+          "optional": true
+        },
+        "cover": {
+          "type": "image",
+          "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+        }
+      },
+      "cover_after": {
+        "type": "image",
+        "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+      },
+      "content_after": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Avant"
+              }
+            ]
+          }
+        ]
+      },
+      "edits": []
+    },
+    {
+      "name": "image intégrée sortie en pièce jointe pour ce geste : la même image sous son nouveau nom",
+      "cover": null,
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Avant"
+              }
+            ]
+          },
+          {
+            "type": "image",
+            "attrs": {
+              "src": "data:image/png;base64,iVBORw0KGgo="
+            }
+          }
+        ]
+      },
+      "aliases": [
+        [
+          "data:image/png;base64,iVBORw0KGgo=",
+          "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+        ]
+      ],
+      "move": {
+        "expect": [
+          null
+        ],
+        "take": {
+          "value": "data:image/png;base64,iVBORw0KGgo=",
+          "path": [
+            1
+          ]
+        },
+        "cover": {
+          "type": "image",
+          "value": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+        }
+      },
+      "cover_after": {
+        "type": "image",
+        "value": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+      },
+      "content_after": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Avant"
+              }
+            ]
+          }
+        ]
+      },
+      "edits": [
+        {
+          "parent": [],
+          "index": 1,
+          "remove": 1,
+          "insert": []
+        }
+      ]
+    },
+    {
+      "name": "couverture qui a changé entre-temps : refusé",
+      "cover": {
+        "type": "image",
+        "value": "https://exemple.org/ancienne.jpg"
+      },
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+            }
+          }
+        ]
+      },
+      "move": {
+        "expect": [
+          null
+        ],
+        "take": {
+          "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+          "path": [
+            0
+          ]
+        },
+        "cover": {
+          "type": "image",
+          "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+        }
+      },
+      "error": "rowImageChanged"
+    },
+    {
+      "name": "cadrage de la couverture changé entre-temps : refusé",
+      "cover": {
+        "type": "image",
+        "value": "https://exemple.org/ancienne.jpg",
+        "y": 20
+      },
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+            }
+          }
+        ]
+      },
+      "move": {
+        "expect": [
+          {
+            "type": "image",
+            "value": "https://exemple.org/ancienne.jpg",
+            "y": 50
+          }
+        ],
+        "take": {
+          "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+          "path": [
+            0
+          ]
+        },
+        "put": {
+          "node": {
+            "type": "image",
+            "attrs": {
+              "src": "https://exemple.org/ancienne.jpg"
+            }
+          },
+          "path": [
+            0
+          ]
+        },
+        "cover": {
+          "type": "image",
+          "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+        }
+      },
+      "error": "rowImageChanged"
+    },
+    {
+      "name": "image à retirer qui n'est plus là : refusé",
+      "cover": null,
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Avant"
+              }
+            ]
+          }
+        ]
+      },
+      "move": {
+        "expect": [
+          null
+        ],
+        "take": {
+          "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+          "path": [
+            1
+          ]
+        },
+        "cover": {
+          "type": "image",
+          "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+        }
+      },
+      "error": "rowImageChanged"
+    },
+    {
+      "name": "couverture image remplacée sans place pour elle : refusé",
+      "cover": {
+        "type": "image",
+        "value": "https://exemple.org/ancienne.jpg"
+      },
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+            }
+          }
+        ]
+      },
+      "move": {
+        "expect": [
+          {
+            "type": "image",
+            "value": "https://exemple.org/ancienne.jpg"
+          }
+        ],
+        "take": {
+          "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+          "path": [
+            0
+          ]
+        },
+        "cover": {
+          "type": "image",
+          "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+        }
+      },
+      "error": "rowImageLost"
+    },
+    {
+      "name": "image retirée sans devenir la couverture : refusé",
+      "cover": null,
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Texte"
+              }
+            ]
+          }
+        ]
+      },
+      "move": {
+        "expect": [
+          null
+        ],
+        "take": {
+          "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+          "path": [
+            0
+          ]
+        },
+        "cover": null
+      },
+      "error": "rowImageLost"
+    },
+    {
+      "name": "image intégrée renommée sans que le geste le dise : refusé",
+      "cover": null,
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "image",
+            "attrs": {
+              "src": "data:image/png;base64,iVBORw0KGgo="
+            }
+          }
+        ]
+      },
+      "move": {
+        "expect": [
+          null
+        ],
+        "take": {
+          "value": "data:image/png;base64,iVBORw0KGgo=",
+          "path": [
+            0
+          ]
+        },
+        "cover": {
+          "type": "image",
+          "value": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+        }
+      },
+      "error": "rowImageLost"
+    }
+  ]
+}

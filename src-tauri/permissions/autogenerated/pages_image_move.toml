@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-pages-image-move"
+description = "Enables the pages_image_move command without any pre-configured scope."
+commands.allow = ["pages_image_move"]
+
+[[permission]]
+identifier = "deny-pages-image-move"
+description = "Denies the pages_image_move command without any pre-configured scope."
+commands.deny = ["pages_image_move"]

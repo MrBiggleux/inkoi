@@ -36,6 +36,7 @@ const WRITES = [
   'setRowContent',
   // Image déplacée entre le contenu d'une ligne et sa couverture : une transaction du cœur.
   'moveRowImage',
+  'movePageImage',
   'updatePageMeta',
   'renameTag',
   // Corbeille

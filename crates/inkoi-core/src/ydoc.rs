@@ -698,6 +698,69 @@ pub(crate) fn edit_attrs_update(
     Ok(Some((state, doc_json(&fragment, &attrs_map, &txn))))
 }
 
+/// Applique un changement de blocs au conteneur au bout de `path` : chaque niveau doit être un
+/// élément (un bloc), jamais un texte.
+fn edit_blocks_at<F: XmlFragment>(
+    parent: &F,
+    txn: &mut yrs::TransactionMut,
+    path: &[usize],
+    edit: &crate::row_image::ContentEdit,
+) -> Result<()> {
+    match path.split_first() {
+        None => {
+            if edit.index + edit.remove > parent.len(txn) as usize {
+                return Err(invalid("bloc à remplacer introuvable dans l'état Yjs"));
+            }
+            if edit.remove > 0 {
+                parent.remove_range(txn, edit.index as u32, edit.remove as u32);
+            }
+            write_children_at(parent, txn, edit.index as u32, &edit.insert);
+            Ok(())
+        }
+        Some((first, rest)) => match parent.get(txn, *first as u32) {
+            Some(XmlOut::Element(child)) => edit_blocks_at(&child, txn, rest, edit),
+            _ => Err(invalid("conteneur introuvable dans l'état Yjs")),
+        },
+    }
+}
+
+/// Applique des changements de blocs ([`ContentEdit`](crate::row_image::ContentEdit)) au
+/// document `state`, dans l'ordre : dans le conteneur désigné, des blocs retirés, d'autres posés
+/// à leur place. Rien d'autre n'est retiré ni réinséré : une saisie faite ailleurs en même temps,
+/// dans un bloc voisin, est gardée à la fusion ([`replace_update`], lui, remplace les blocs du
+/// premier au dernier changé, au premier niveau).
+///
+/// Renvoie le nouvel état complet et le JSON du document qui en résulte. Les chemins des
+/// changements sont ceux du JSON dérivé de cet état ([`to_json`]) : un conteneur de blocs n'a que
+/// des éléments pour enfants, ses indices sont donc les mêmes des deux côtés. L'appelant compare
+/// le JSON rendu à celui qu'il attend avant d'écrire quoi que ce soit.
+pub(crate) fn edit_blocks_update(
+    state: &[u8],
+    client: u64,
+    edits: &[crate::row_image::ContentEdit],
+) -> Result<(Vec<u8>, Value)> {
+    let doc = Doc::with_options(Options {
+        client_id: yrs::block::ClientID::new(client),
+        offset_kind: yrs::OffsetKind::Utf16,
+        ..Options::default()
+    });
+    let decoded = Update::decode_v1(state).map_err(|_| invalid("mise à jour Yjs illisible"))?;
+    doc.transact_mut()
+        .apply_update(decoded)
+        .map_err(|e| invalid(format!("mise à jour Yjs : {e}")))?;
+    let fragment = doc.get_or_insert_xml_fragment(FRAGMENT);
+    let attrs_map = doc.get_or_insert_map(DOC_ATTRS);
+    {
+        let mut txn = doc.transact_mut();
+        for edit in edits {
+            edit_blocks_at(&fragment, &mut txn, &edit.parent, edit)?;
+        }
+    }
+    let txn = doc.transact();
+    let state = txn.encode_state_as_update_v1(&StateVector::default());
+    Ok((state, doc_json(&fragment, &attrs_map, &txn)))
+}
+
 /// Texte brut d'un document Yjs (tests et vérifications).
 pub fn plain_text(update: &[u8]) -> Result<String> {
     let doc = load(update)?;

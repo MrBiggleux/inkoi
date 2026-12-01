@@ -3,6 +3,8 @@ import { Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from 're
 import { askConfirm } from '@/bestiaire/confirm';
 import { PageIcon } from '@/components/PageIcon';
 import { PageCover } from '@/features/cover/PageCover';
+import { usePageImageMove } from '@/features/cover/usePageImageMove';
+import { useCoverImage } from '@/features/cover/covers';
 import { JournalHeader } from '@/features/journal/JournalHeader';
 import { LogNav } from '@/features/journal/LogNav';
 import { JournalUnlockForm } from '@/features/journal/JournalLock';
@@ -300,10 +302,16 @@ export function PageView() {
         {/* Hors de l'article : la couverture prend toute la largeur, quelle que soit celle du texte. */}
         {/* Une ligne en pleine page a son propre bandeau (`RowPage`), pas celui de sa base. */}
         {page?.cover && !rowPage && (
-          <PageCover key={page.id} cover={page.cover} onChange={changeCover} wide={wide}>
+          <PageBanner
+            key={page.id}
+            page={page}
+            cover={page.cover}
+            onChange={changeCover}
+            wide={wide}
+          >
             {/* Titre sur la couverture : l'en-tête quitte l'article pour se poser sur le bandeau. */}
             {titleOnCover && <PageHeader page={page} onCoverChange={changeCover} onCover />}
-          </PageCover>
+          </PageBanner>
         )}
         <AnimatePresence mode="wait">
           {page ? (
@@ -375,6 +383,40 @@ export function PageView() {
         </AnimatePresence>
       </SheetFrame>
     </div>
+  );
+}
+
+/**
+ * Bandeau de couverture d'une page. Son image peut être une pièce jointe (image venue du contenu
+ * par « Mettre en couverture ») : le moteur en donne l'adresse. Sur un document modifiable, une
+ * image de couverture se déplace dans le contenu (`usePageImageMove`).
+ */
+function PageBanner({
+  page,
+  cover,
+  onChange,
+  wide,
+  children,
+}: {
+  page: Page;
+  cover: Cover;
+  onChange: (cover: Cover | null) => void;
+  wide: boolean;
+  children?: ReactNode;
+}) {
+  const imageUrl = useCoverImage(cover);
+  const { toContent } = usePageImageMove(page.id, cover);
+  const movable = cover.type === 'image' && page.kind === 'document' && !isReadOnlyPage(page);
+  return (
+    <PageCover
+      cover={cover}
+      imageUrl={imageUrl}
+      onChange={onChange}
+      wide={wide}
+      onMoveToContent={movable ? () => void toContent() : undefined}
+    >
+      {children}
+    </PageCover>
   );
 }
 

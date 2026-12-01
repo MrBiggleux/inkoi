@@ -1,4 +1,4 @@
-import { mergeAttributes, Node, type Editor } from '@tiptap/core';
+import { Extension, mergeAttributes, Node, type Editor } from '@tiptap/core';
 import { FileHandler } from '@tiptap/extension-file-handler';
 import Image from '@tiptap/extension-image';
 import {
@@ -19,7 +19,7 @@ import {
   ImageOff,
   ImagePlus,
   Link2,
-  PanelTop,
+  MoreHorizontal,
   Paperclip,
   ScrollText,
   Upload,
@@ -45,9 +45,17 @@ import { VoiceRecorder } from '@/features/voice/VoiceRecorder';
 import { TranscriptBlock } from '@/features/voice/transcript';
 import { TranscribeDialog } from '@/features/voice/TranscribeDialog';
 import { useWorkspace } from '@/store/workspace';
-import { Selection, TextSelection } from '@tiptap/pm/state';
+import { Modal } from '@/bestiaire/Modal';
+import { NodeSelection, Selection, TextSelection } from '@tiptap/pm/state';
 import { imageClipboardPlugin } from './imageClipboard';
 import { imageCoverAction } from './imageCover';
+import {
+  copyImageOf,
+  imageMenuItems,
+  openImageMenu,
+  saveImageAs,
+  type CoverBlock,
+} from './imageMenu';
 import { holdAnchor, imagePendingPlugin, lostMessage, takeAnchor } from './imagePending';
 import { imageAttachment, imageDisplay } from './imageSource';
 import {
@@ -70,14 +78,21 @@ const stopDropZoneEvents = ({ event }: { event: Event }) =>
 
 /**
  * Bloc image : en plus, la souris et le clavier dans un de ses champs (légende, adresse d'une
- * image en ligne) ou sur un de ses boutons (« Mettre en couverture ») sont pour eux. Sans cela,
+ * image en ligne) ou sur un de ses boutons (le menu de l'image) sont pour eux. Sans cela,
  * ProseMirror sélectionne le bloc au clic et reprend le focus : la saisie remplace alors le bloc
  * par le texte tapé, et Entrée sur le bouton irait au document.
+ *
+ * Le clic droit sur l'image est pour son menu (`ImageView`) : les menus de l'éditeur (sélection,
+ * orthographe) ne s'ouvrent pas à sa place.
  */
-const stopImageEvents = ({ event }: { event: Event }) =>
-  stopDropZoneEvents({ event }) ||
-  (!/^(drag|drop)/.test(event.type) &&
-    !!(event.target as HTMLElement | null)?.closest?.('input, textarea, button'));
+const stopImageEvents = ({ event }: { event: Event }) => {
+  const target = event.target as HTMLElement | null;
+  return (
+    stopDropZoneEvents({ event }) ||
+    (!/^(drag|drop)/.test(event.type) && !!target?.closest?.('input, textarea, button')) ||
+    (event.type === 'contextmenu' && !!target?.closest?.('.image-block figure'))
+  );
+};
 
 /** Fichiers venus du système (et non un bloc déplacé dans la page) ? */
 const carriesFiles = (event: Event) =>
@@ -230,11 +245,12 @@ function ImageView({
   const display = imageDisplay(node.attrs, address, !!address.url && unreadable === address.url);
   // Image collée dont la pièce jointe s'enregistre encore (`imagePending.ts`).
   const pending = decorations.some((decoration) => decoration.spec?.imagePending === true);
-  // « Mettre en couverture » : seulement si l'éditeur a un hôte qui sait le faire (contenu d'une
-  // ligne de base, `imageCover.ts`). En lecture seule (gel pendant une réécriture, base d'une
-  // version plus récente), le bouton est masqué par la feuille de style, qui suit l'attribut
-  // `contenteditable` de l'éditeur : ce composant n'est pas redessiné quand il change.
+  // « Mettre en couverture » : seulement si l'éditeur a un hôte qui sait le faire (une page, le
+  // contenu d'une ligne de base : `imageCover.ts`).
   const toCover = imageCoverAction(editor);
+  // Bouton du menu de l'image, et aperçu en grand (`imageMenu.tsx`).
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const [zoomed, setZoomed] = useState(false);
 
   /**
    * La commande qui avait le focus (bouton « Importer », champ d'adresse) disparaît avec la zone
@@ -337,10 +353,87 @@ function ImageView({
 
   const shown = display.state === 'shown' ? display : null;
   const sized = !!(draft ?? node.attrs.width);
-  // Une pièce jointe ou une adresse `https:` peut devenir une couverture ; une image intégrée
-  // (`data:`, d'avant l'ADR 0020) non : une ligne n'en écrit jamais (ADR 0021 §2).
-  const coverable =
-    !!toCover && !pending && !!shown && (shown.from === 'attachment' || /^https:/i.test(shown.src));
+  const attachment = imageAttachment(node.attrs);
+
+  /** Le bloc tel qu'il est maintenant dans le document, s'il est toujours cette image. */
+  const current = () => {
+    const pos = editor.isDestroyed ? undefined : getPos();
+    const block = typeof pos === 'number' ? editor.state.doc.nodeAt(pos) : null;
+    return block?.type.name === 'image' && typeof pos === 'number' ? { pos, block } : null;
+  };
+
+  /**
+   * « Remplacer… » : une autre image prend la place de celle-ci, par le même chemin qu'un ajout
+   * (pièce jointe, ou `data:` dans une entrée du journal). Légende et largeur restent ; l'ancien
+   * fichier n'est pas touché. Si le bloc a changé pendant l'enregistrement (retiré, déjà
+   * remplacé), la nouvelle image n'a nulle part où aller : c'est dit.
+   */
+  const replace = async () => {
+    const before = current()?.block.attrs;
+    const file = await pickImageFile();
+    if (!file) return;
+    if (!file.type.startsWith('image/')) return toast(t('editor.media.notImage'), 'error');
+    setBusy(true);
+    try {
+      const attached = await addImage(file, await keepsImagesInline(currentPageId(editor)));
+      const now = current();
+      const same =
+        !!now &&
+        now.block.attrs.attachment === before?.attachment &&
+        now.block.attrs.src === before?.src;
+      if (same) updateAttributes(attached);
+      else toast(lostMessage(file.name), 'error');
+    } catch (error) {
+      toast(t('editor.media.saveFailed', { error: describeError(error) }), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** « Supprimer » : le bloc quitte le document ; le focus reste dans le texte (docs/UI.md §4). */
+  const remove = () => {
+    const now = current();
+    if (!now) return;
+    editor
+      .chain()
+      .deleteRange({ from: now.pos, to: now.pos + now.block.nodeSize })
+      .focus()
+      .run();
+  };
+
+  /**
+   * Ce qui empêche l'image de devenir une couverture. Une image intégrée (`data:`) le peut : le
+   * cœur la sort d'abord en pièce jointe, dans la même opération. Une adresse `http:` ne
+   * s'afficherait pas en couverture, et une image introuvable ici n'a rien à y montrer.
+   */
+  const coverBlock = (): CoverBlock =>
+    !shown ? 'missing' : shown.from === 'src' && /^http:/i.test(shown.src) ? 'http' : null;
+
+  /** Entrées du menu, calculées à l'ouverture : l'éditeur a pu passer en lecture seule depuis. */
+  const menuItems = () =>
+    imageMenuItems(
+      t,
+      {
+        editable: editor.isEditable && !busy,
+        available: !!shown,
+        cover: toCover ? coverBlock() : undefined,
+      },
+      {
+        saveAs: () => shown && void saveImageAs(shown.src, alt, attachment),
+        copy: () => shown && void copyImageOf(shown.src),
+        zoom: () => setZoomed(true),
+        replace: () => void replace(),
+        toCover: () => {
+          const pos = getPos();
+          if (toCover && typeof pos === 'number' && editor.isEditable) toCover(pos);
+        },
+        remove,
+      },
+    );
+
+  // Le menu : pas sur un bloc en cours d'envoi, ni pendant un redimensionnement (la largeur
+  // s'affiche au même endroit), ni tant que l'adresse de la pièce jointe n'est pas connue.
+  const withMenu = !pending && draft === null && display.state !== 'pending';
   return (
     <NodeViewWrapper className={`media-block image-block${selected ? ' selected' : ''}`}>
       {/* Sans largeur choisie, l'image garde sa taille réelle (sans dépasser la colonne). */}
@@ -349,6 +442,16 @@ function ImageView({
         className={`${sized ? 'sized' : ''}${shown ? '' : ' unavailable'}`.trim()}
         style={sized ? { width: `${draft ?? width}%` } : undefined}
         data-drag-handle
+        // Clic droit : le menu de l'image, à la place de celui du webview. Un champ du bloc
+        // (légende) garde le menu du système, avec ses commandes de texte.
+        onContextMenu={(event) => {
+          if (!withMenu || (event.target as HTMLElement).closest('input, textarea')) return;
+          event.preventDefault();
+          openImageMenu({ x: event.clientX, y: event.clientY }, menuItems(), {
+            byKey: false,
+            button: menuButton.current,
+          });
+        }}
       >
         {shown ? (
           <>
@@ -359,7 +462,7 @@ function ImageView({
               onError={shown.from === 'attachment' ? () => setUnreadable(shown.src) : undefined}
               onLoad={() => {
                 // Affichée : la pièce jointe existe ici, une copie se recolle sans vérifier.
-                const id = shown.from === 'attachment' ? imageAttachment(node.attrs) : null;
+                const id = shown.from === 'attachment' ? attachment : null;
                 if (id) rememberAttachment(id);
               }}
             />
@@ -370,24 +473,6 @@ function ImageView({
               onPointerDown={resize}
               onDoubleClick={() => updateAttributes({ width: null })}
             />
-            {coverable && draft === null && (
-              // Actions de l'image, sur le modèle de celles d'une couverture (`.cover-actions`) ;
-              // masquées pendant un redimensionnement, dont la largeur s'affiche au même endroit.
-              <div className="image-actions" contentEditable={false}>
-                <button
-                  type="button"
-                  // Explicite : sans lui, Tab saute les boutons dans WebKit (WKWebView de macOS),
-                  // et l'action ne s'atteindrait pas au clavier.
-                  tabIndex={0}
-                  onClick={() => {
-                    const pos = getPos();
-                    if (typeof pos === 'number' && editor.isEditable) toCover(pos);
-                  }}
-                >
-                  <PanelTop size={13} aria-hidden /> {t('editor.media.toCover')}
-                </button>
-              </div>
-            )}
           </>
         ) : (
           // Pièce jointe pas encore lue (cadre vide, un instant) ou introuvable : le bloc reste,
@@ -408,6 +493,32 @@ function ImageView({
             )}
           </div>
         )}
+        {withMenu && (
+          // Un seul bouton, sur le modèle des actions d'une couverture (`.cover-actions`) : au
+          // survol, sur l'image sélectionnée, quand il a le focus, et toujours au doigt.
+          <div className="image-actions" contentEditable={false}>
+            <button
+              ref={menuButton}
+              type="button"
+              // Explicite : sans lui, Tab saute les boutons dans WebKit (WKWebView de macOS), et
+              // le menu ne s'atteindrait pas au clavier.
+              tabIndex={0}
+              aria-haspopup="menu"
+              aria-label={t('editor.media.menu.label')}
+              title={t('editor.media.menu.label')}
+              // `detail` vaut 0 pour un clic venu du clavier (Entrée, Espace, touche Menu sur
+              // l'image sélectionnée) : le focus va alors à la première entrée.
+              onClick={(event) =>
+                openImageMenu(event.currentTarget, menuItems(), {
+                  byKey: event.detail === 0,
+                  button: event.currentTarget,
+                })
+              }
+            >
+              <MoreHorizontal size={15} aria-hidden />
+            </button>
+          </div>
+        )}
         {draft !== null && (
           <span className="image-size">{t('editor.media.widthPercent', { value: draft })}</span>
         )}
@@ -424,9 +535,72 @@ function ImageView({
           onKeyDown={keepKeys}
         />
       </figure>
+      {/* Hors de la page : la fenêtre garde la typographie de l'application. Hors de la figure
+          aussi : un clic droit dans l'aperçu n'est pas un clic droit sur le bloc. */}
+      {zoomed &&
+        shown &&
+        createPortal(
+          <Modal
+            open
+            onClose={() => setZoomed(false)}
+            title={(node.attrs.caption as string | null) || alt || t('editor.media.menu.zoom')}
+            className="image-zoom"
+          >
+            <div className="image-zoom-body">
+              <img src={shown.src} alt={alt} draggable={false} />
+            </div>
+          </Modal>,
+          document.body,
+        )}
     </NodeViewWrapper>
   );
 }
+
+/**
+ * Clavier d'une image sélectionnée (flèches jusqu'à elle), dans tout éditeur qui en affiche :
+ * - **Tab** donne le focus à **son** bouton de menu, puis Entrée l'ouvre. Sans cela, Tab irait au
+ *   premier élément du document qui prend le focus (le bouton d'une autre image, une case à
+ *   cocher), ou décalerait l'élément de liste qui porte l'image ;
+ * - **touche Menu** ou **Maj + F10** ouvre son menu, focus sur la première entrée ; à la
+ *   fermeture, le focus revient au document, l'image toujours sélectionnée.
+ */
+const ImageKeys = Extension.create({
+  name: 'imageKeys',
+
+  // Avant les raccourcis des listes (Tab y décale l'élément) et le menu de la sélection.
+  priority: 1000,
+
+  addKeyboardShortcuts() {
+    const buttonOf = (editor: Editor) => {
+      const { selection } = editor.state;
+      if (!(selection instanceof NodeSelection) || selection.node.type.name !== 'image')
+        return null;
+      const dom = editor.view.nodeDOM(selection.from);
+      return dom instanceof HTMLElement
+        ? dom.querySelector<HTMLButtonElement>('.image-actions button')
+        : null;
+    };
+    const openMenu = ({ editor }: { editor: Editor }) => {
+      const button = buttonOf(editor);
+      if (!button) return false;
+      // Un clic sans pointeur : le bouton ouvre son menu « au clavier » (`ImageView`).
+      button.click();
+      return true;
+    };
+    return {
+      Tab: ({ editor }) => {
+        const button = buttonOf(editor);
+        if (!button) return false;
+        // Après l'évènement : dans un tableau, l'éditeur reprend le focus à la fin de son
+        // traitement de la touche, et le bouton le perdrait aussitôt.
+        setTimeout(() => button.isConnected && button.focus());
+        return true;
+      },
+      ContextMenu: openMenu,
+      'Shift-F10': openMenu,
+    };
+  },
+});
 
 /**
  * Image avec légende et largeur réglable. Elle cite une pièce jointe (`attachment`, ADR 0020) ou
@@ -976,6 +1150,7 @@ export const FileDrop = FileHandler.configure({
 
 export const mediaExtensions = [
   ImageBlock,
+  ImageKeys,
   AttachmentBlock,
   FileBoxBlock,
   FileDrop,

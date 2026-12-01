@@ -179,7 +179,7 @@ fn percent_decode(text: &str) -> Vec<u8> {
     out
 }
 
-fn is_data_url(src: &str) -> bool {
+pub(crate) fn is_data_url(src: &str) -> bool {
     src.get(..5).is_some_and(|scheme| scheme.eq_ignore_ascii_case("data:"))
 }
 
@@ -229,10 +229,33 @@ fn weight(content: &Value) -> u64 {
     serde_json::to_string(content).map_or(0, |text| text.len() as u64)
 }
 
-fn remove_created(created: &[PathBuf]) {
+/// Retire les fichiers créés pour une écriture qui n'a pas abouti.
+pub(crate) fn remove_created(created: &[PathBuf]) {
     for path in created {
         let _ = std::fs::remove_file(path);
     }
+}
+
+/// Sort en pièce jointe l'image `data:` de ces attributs de nœud image, par la règle de ce module
+/// (celle des imports), pour un geste qui l'écrirait ailleurs ([`crate::row_image::lighten_gesture`]).
+/// Rend ce qui change dans les attributs : rien (`Some` vide) sans image `data:`, `None` si elle ne
+/// se convertit pas (illisible, type que tous les appareils n'affichent pas). Un fichier créé est
+/// noté dans `created`, pour être retiré si l'écriture qui suit échoue.
+pub(crate) fn attach_embedded(
+    dir: &Path,
+    attrs: &Map<String, Value>,
+    created: &mut Vec<PathBuf>,
+) -> std::io::Result<Option<Vec<AttrChange>>> {
+    let mut work = Work {
+        dir,
+        images: 0,
+        created: Vec::new(),
+        kept: Vec::new(),
+        metadata_kept: Vec::new(),
+    };
+    let changes = work.convert(attrs)?;
+    created.append(&mut work.created);
+    Ok(work.kept.is_empty().then_some(changes))
 }
 
 /// Ce qu'une conversion a produit avant l'écriture de la page.
@@ -319,7 +342,7 @@ impl Work<'_> {
 impl SqliteStore {
     /// La page est-elle une entrée du journal, scellée ou non ? C'est le cœur qui le dit : ses
     /// métadonnées portent la date de l'entrée, en clair même quand le journal est verrouillé.
-    fn is_journal_entry(&self, id: &str) -> Result<bool> {
+    pub(crate) fn is_journal_entry(&self, id: &str) -> Result<bool> {
         if self.journal_is_sealed_id(id)? {
             return Ok(true);
         }

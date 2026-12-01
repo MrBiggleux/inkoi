@@ -123,6 +123,7 @@ export const tauriBackend: Backend = {
   setRowContent: (pageId, rowId, content) => invoke('rows_content_set', { pageId, rowId, content }),
   getRowContents: (pageId) => invoke('rows_contents', { pageId }),
   moveRowImage: (pageId, rowId, request) => invoke('rows_image_move', { pageId, rowId, request }),
+  movePageImage: (id, request) => invoke('pages_image_move', { id, request }),
   getNotebookPages: (pageId, ids) => invoke('notebook_pages_get', { pageId, ids }),
 
   getPageMeta: (id) => invoke('pages_meta_get', { id }),

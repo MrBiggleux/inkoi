@@ -7,8 +7,17 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { documentExtensions } from '@/features/editor/extensions';
 import { isAttachmentId } from '../attachmentId';
-import { applyRowImageMove, IMAGE_PARENTS } from './demoRowImage';
-import type { RowImageMove } from './index';
+import * as Y from 'yjs';
+import { demoDocJson, editDemoDoc } from './demoLighten';
+import {
+  applyPageImageMove,
+  applyRowImageMove,
+  IMAGE_PARENTS,
+  lightenGesture,
+  type Alias,
+  type ContentEdit,
+} from './demoRowImage';
+import type { PageImageMove, RowImageMove } from './index';
 
 const FIXTURE = resolve(process.cwd(), 'crates/inkoi-core/tests/fixtures/row_image_cases.json');
 const {
@@ -39,6 +48,86 @@ describe('déplacement d’une image, moteur de démonstration', () => {
     const { row, content } = run();
     expect(row).toEqual(c.row_after);
     expect(content).toEqual(c.content_after);
+  });
+});
+
+const PAGE_FIXTURE = resolve(
+  process.cwd(),
+  'crates/inkoi-core/tests/fixtures/page_image_cases.json',
+);
+const { cases: pageCases } = JSON.parse(readFileSync(PAGE_FIXTURE, 'utf8')) as {
+  cases: {
+    name: string;
+    cover: Record<string, unknown> | null;
+    content: unknown;
+    move: PageImageMove;
+    aliases?: Alias[];
+    cover_after?: Record<string, unknown> | null;
+    content_after?: unknown;
+    edits?: ContentEdit[];
+    error?: string;
+  }[];
+};
+
+/** Document Yjs d'un contenu sans texte mis en forme, comme l'écrit `y-tiptap` (blocs et textes). */
+function seedDoc(content: unknown): Y.Doc {
+  type Block = { type: string; attrs?: Record<string, unknown>; content?: Block[]; text?: string };
+  const build = (node: Block): Y.XmlElement | Y.XmlText => {
+    if (node.type === 'text') return new Y.XmlText(node.text ?? '');
+    const element = new Y.XmlElement(node.type);
+    for (const [key, value] of Object.entries(node.attrs ?? {}))
+      if (value !== null) element.setAttribute(key, value as string);
+    if (node.content?.length) element.insert(0, node.content.map(build));
+    return element;
+  };
+  const ydoc = new Y.Doc();
+  ydoc.getXmlFragment('default').insert(0, ((content as Block).content ?? []).map(build));
+  return ydoc;
+}
+
+describe('déplacement d’une image d’une page ordinaire, moteur de démonstration', () => {
+  it.each(pageCases.map((c) => [c.name, c] as const))('%s', (_, c) => {
+    const run = () => applyPageImageMove(c.cover, c.content, c.move, 'page', c.aliases ?? []);
+    if (c.error) {
+      expect(run).toThrow(expect.objectContaining({ code: c.error }) as Error);
+      return;
+    }
+    const { cover, content, edits } = run();
+    expect(cover).toEqual(c.cover_after);
+    expect(content).toEqual(c.content_after);
+    expect(edits).toEqual(c.edits);
+    // Les mêmes changements, appliqués à l'état Yjs du document, donnent le même contenu.
+    const ydoc = seedDoc(c.content);
+    editDemoDoc(ydoc, edits);
+    expect(demoDocJson(ydoc)).toEqual(c.content_after);
+  });
+
+  it('une image intégrée sort d’abord en pièce jointe : couverture et bloc qui entre', () => {
+    const DATA = 'data:image/png;base64,iVBORw0KGgo=';
+    const ID = '9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png';
+    const attach = (source: string) => (source === DATA ? ID : null);
+    // Vers la couverture : elle cite la pièce jointe, et le geste dit ce qu'il a renommé.
+    const toCover = lightenGesture(DATA, { take: { value: DATA, path: [0] } }, attach, 'p');
+    expect(toCover).toMatchObject({ cover: ID, aliases: [[DATA, ID]] });
+    // Vers le contenu : le bloc cite la pièce jointe et ne garde pas de `src`.
+    const node = { type: 'image', attrs: { src: DATA, caption: 'Phare' } };
+    const toContent = lightenGesture(null, { put: { node, path: [0] } }, attach, 'p');
+    expect(toContent.move.put?.node).toEqual({
+      type: 'image',
+      attrs: { caption: 'Phare', attachment: ID },
+    });
+    expect(toContent.aliases).toEqual([[DATA, ID]]);
+    // Une image qui ne se convertit pas : jamais en couverture ; dans le contenu, telle quelle.
+    const broken = 'data:image/png;base64,@@@';
+    expect(() => lightenGesture(broken, {}, attach, 'p')).toThrow(
+      expect.objectContaining({ code: 'imageNotAttachable' }) as Error,
+    );
+    const kept = { type: 'image', attrs: { src: broken } };
+    expect(
+      lightenGesture(null, { put: { node: kept, path: [0] } }, attach, 'p').move.put?.node,
+    ).toBe(kept);
+    // Rien à sortir : une pièce jointe, une adresse `https:`.
+    expect(lightenGesture(ID, {}, attach, 'p')).toEqual({ cover: ID, move: {}, aliases: [] });
   });
 });
 

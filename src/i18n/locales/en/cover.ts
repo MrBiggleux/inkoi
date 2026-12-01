@@ -11,6 +11,14 @@ export const cover: Messages['cover'] = {
   remove: 'Remove cover',
   removeShort: 'Remove',
   toContent: 'Move into the content',
+  imageMove: {
+    toCover: 'Image made the cover.',
+    swapped: 'Image made the cover; the previous cover took its place in the content.',
+    toContent: 'Cover moved to the top of the content.',
+    failed: 'The image was not moved: {error}',
+    undo: 'Undo',
+    undoGone: 'Nothing to undo: the image or the cover has changed since.',
+  },
   tabs: { gallery: 'Gallery', upload: 'Upload', link: 'Link' },
   gradients: 'Gradients',
   gradientNames: {

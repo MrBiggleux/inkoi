@@ -47,12 +47,23 @@ describe('ce qui peut devenir une couverture', () => {
     expect(coverValueOfImage({ attachment: PHOTO, src: WEB })).toBe(PHOTO);
   });
 
-  it('ni une image intégrée, ni une adresse http:, ni un bloc en attente', () => {
-    expect(coverValueOfImage({ src: DATA })).toBeNull();
+  it('une image intégrée (data:) aussi : le cœur la sort d’abord en pièce jointe', () => {
+    expect(coverValueOfImage({ src: DATA })).toBe(DATA);
+    // Le geste la désigne par ce que le document porte ; le cœur écrit l'identifiant du fichier.
+    expect(moveToCover(row(), { src: DATA, alt: 'Phare' }, [2])).toEqual({
+      expect: [{ cover: null, coverLook: null }],
+      take: { value: DATA, path: [2] },
+      put: null,
+      cover: DATA,
+      coverLook: { image: { alt: 'Phare' } },
+    });
+  });
+
+  it('ni une adresse http:, ni un bloc en attente, ni un identifiant douteux', () => {
     expect(coverValueOfImage({ src: 'http://exemple.org/a.jpg' })).toBeNull();
     expect(coverValueOfImage({ src: null, attachment: null })).toBeNull();
     expect(coverValueOfImage({ attachment: '../../etc/passwd' })).toBeNull();
-    expect(moveToCover(row(), { src: DATA }, [0])).toBeNull();
+    expect(moveToCover(row(), { src: 'http://exemple.org/a.jpg' }, [0])).toBeNull();
   });
 
   it('les attributs sans place sur une couverture sont triés', () => {

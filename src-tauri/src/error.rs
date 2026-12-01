@@ -63,6 +63,9 @@ pub enum ErrorCode {
     RowImageChanged,
     /// Le déplacement ferait disparaître une image de la ligne : refusé ; `subject` : la ligne.
     RowImageLost,
+    /// L'image intégrée que le geste mettrait en couverture ne peut pas sortir en pièce jointe :
+    /// rien n'est écrit ; `subject` : la ligne ou la page.
+    ImageNotAttachable,
     /// Réglage absent de la liste de `settings_access` ; `subject` : la clé.
     SettingNotAllowed,
     /* Compactage de la base (M2.1) */
@@ -360,6 +363,7 @@ impl From<CoreError> for Error {
             CoreError::InvalidContent { page, reason } => err!(InvalidContent, page).detail(reason),
             CoreError::RowImageChanged(row) => err!(RowImageChanged, row),
             CoreError::RowImageLost(row) => err!(RowImageLost, row),
+            CoreError::ImageNotAttachable(subject) => err!(ImageNotAttachable, subject),
             CoreError::JournalLocked(id) => err!(JournalLocked, id),
             CoreError::JournalWrongPassphrase => err!(JournalWrongPassphrase),
             CoreError::JournalWrongRecovery => err!(JournalWrongRecovery),

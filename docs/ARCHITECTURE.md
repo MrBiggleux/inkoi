@@ -115,9 +115,11 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
 ## Modèle de données
 
 - **Page** : `id`, `parentId` (arborescence), `title`, `icon`, `kind`, `content` (JSON), `position`, `cover`.
-  `cover` (migration SQLite n° 2) : `{ type: "gradient" | "color" | "image", value, y, height?, title? }`
+  `cover` (migration SQLite n° 2) : `{ type: "gradient" | "color" | "image", value, y, height?, title?, image? }`
   (`height` : `small`, `medium` par défaut ou `large` ; `title` : icône et titre posés sur la couverture, #220) ; les images importées sont
-  réduites (1800 px, JPEG) et stockées en `data:` avec la page, les liens doivent être en `https:`.
+  réduites (1800 px, JPEG) et stockées en `data:` avec la page, les liens doivent être en `https:`. Une image
+  venue du contenu de la page (« Mettre en couverture ») y est citée par l'identifiant de sa pièce jointe, avec
+  dans `image` ce qu'elle avait dans le contenu (« Images des documents », plus bas).
   `kind` vaut `document`, `notebook`, `database`, `spreadsheet`, `diagram`, `portfolio`, `book`, `project` ou
   `folder` (dossier sans contenu). `schema` (migration n° 6, #94) : version de la forme du contenu, posée par le cœur
   à chaque écriture ; 1, sauf un carnet (2) et un document ou une base qui cite une image en pièce jointe (2).
@@ -341,6 +343,61 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
     `src` : la copie le dit (« N images de la copie ne pourront pas être collées dans une autre application »).
     Recollée dans Inkoi, la pièce jointe suffit (ci-dessus), et un bloc glissé dans le même éditeur, que
     ProseMirror dépose sans repasser par le HTML, perd ce `src` au dépôt (`withoutClipboardSources`).
+  - **Menu d'une image** (`imageMenu.tsx`, demande du 1er décembre 2026), dans tout éditeur qui en affiche (page,
+    fiche d'une ligne, aperçu d'une version) : un seul bouton « plus » sur l'image, sur le modèle des actions
+    d'une couverture (`.image-actions`, visible au survol, sur l'image sélectionnée, quand il a le focus, et
+    toujours au doigt, où il fait 44 px). Il ouvre le menu du kit (`bestiaire/Menu.tsx`) ; le **clic droit** sur
+    l'image ouvre le même, à la place de celui du webview (`stopImageEvents` le retire aux menus de l'éditeur ;
+    la légende et le texte de la page gardent le menu du système).
+    - Entrées : « Enregistrer sous… » (`backend.saveFile`, le dialogue des fichiers joints ; nom tiré du texte de
+      remplacement, extension du fichier), « Copier l'image » (`lib/imageCopy.ts` : `navigator.clipboard.write`,
+      en PNG, seul format que tous les webviews écrivent ; l'écriture est demandée dans le geste, l'image lui
+      est donnée en promesse, ce qu'exige WebKit), « Ouvrir en grand » (une `Modal` du kit, fermée par Échap),
+      « Remplacer… » (le chemin d'un ajout : pièce jointe, ou `data:` dans une entrée du journal ; légende et
+      largeur gardées), « Mettre en couverture » (là où l'hôte la propose, ci-dessous) et « Supprimer ».
+    - Les entrées se calculent à l'ouverture, pas au rendu du bloc, qui n'est pas redessiné quand l'éditeur passe
+      en lecture seule : page verrouillée, gel, version d'avant ne gardent que les trois premières. Une image
+      introuvable sur l'appareil éteint ce qui a besoin du fichier. Une image qui ne peut pas devenir une
+      couverture (adresse `http:`, image introuvable) garde l'entrée, éteinte, avec sa raison.
+    - Clavier (`ImageKeys`, `media.tsx`) : sur l'image sélectionnée, Tab donne le focus à **son** bouton (pas à
+      celui d'une autre image, et sans décaler l'élément de liste qui la porte), la touche Menu ou Maj + F10
+      ouvre son menu, focus sur la première entrée. À la fermeture le focus revient d'où il vient (le document,
+      l'image toujours sélectionnée ; le bouton de l'image après un clic droit dans un éditeur qui n'avait pas le
+      focus), jamais à `<body>`.
+  - **Image du contenu ↔ couverture** (`imageCover.ts`, `imageMove.ts`) : l'éditeur ne sait pas ce qu'est une
+    couverture, celui qui l'héberge le lui dit par l'extension `ImageCover`. Deux hôtes : la fiche d'une ligne
+    (`useRowImageMove`, plus bas) et la page ordinaire.
+    - **Page ordinaire** (`features/cover/pageImageMove.ts`, `usePageImageMove.ts`,
+      `crates/inkoi-core/src/page_image.rs`, commande `pages_image_move`) : « Mettre en couverture » dans le menu
+      de l'image, « Déplacer dans le contenu » sur le bandeau (`PageBanner`, `PageView.tsx`). Le cœur change
+      l'état Yjs du document, le JSON de la page et sa couverture dans **une transaction**, par les règles du
+      geste des lignes (`row_image::move_in_content`, `ensure_kept` : couverture attendue, image jamais perdue,
+      place admise). Seuls les blocs du geste changent dans l'état Yjs (`ydoc::edit_blocks_update`) : une saisie
+      faite ailleurs en même temps est gardée à la fusion. Le JSON écrit est celui de l'état changé, comparé à
+      celui que le geste devait donner ; un document jamais ouvert part de son amorce. Le moteur de
+      démonstration en a une copie, tenue d'accord par `page_image_cases.json`.
+    - **Couverture en pièce jointe** : `cover.value` d'une page peut être l'identifiant d'une pièce jointe (image
+      venue du contenu), en plus d'une adresse `https:` ou d'une `data:` ; `cover.image` garde ce que l'image
+      avait dans le contenu (légende, texte de remplacement, largeur, proportions). `useCoverImage`
+      (`covers.ts`) en donne l'adresse au bandeau et à la carte d'une page ; l'inventaire des pièces jointes lit
+      déjà `pages.cover` (citée, jamais orpheline). Une version d'Inkoi d'avant affiche un bandeau neutre et
+      garde la valeur.
+    - **Image intégrée** (`data:`, import ancien) : le geste aboutit. Le cœur la sort d'abord en pièce jointe par
+      la règle d'« Alléger les pages » (`row_image::lighten_gesture`, `lighten::attach_embedded`), dans la même
+      opération, pour une ligne comme pour une page, vers la couverture comme vers le contenu ; le fichier créé
+      est retiré si l'écriture échoue. Une `data:` qui ne se convertit pas n'est pas mise en couverture
+      (`imageNotAttachable`). Dans une **entrée du journal**, rien ne sort : la `data:` passe telle quelle entre
+      le contenu et la couverture, scellés ensemble (ADR 0020 §2).
+    - **Page ouverte** : le chemin d'« Alléger les pages ». Ce qui restait à l'écran part d'abord, la page est
+      gelée (`freezePage`), le cœur écrit, les enregistrements retenus repartent par la fusion de leur mise à
+      jour Yjs, puis la révision recharge la page : éditeur neuf, couverture écrite. Le geste n'est donc pas dans
+      l'historique de l'éditeur ; le message a un bouton « Annuler », qui refait l'inverse à partir de ce qui est
+      enregistré. Une version de la page est prise avant chaque geste.
+    - **Limite, entre deux appareils** : la couverture voyage avec la page (la plus récente l'emporte), le
+      contenu avec le journal Yjs (il fusionne). Une modification concurrente de la même page sur un autre
+      appareil peut l'emporter sur la couverture posée ici alors que le retrait du bloc fusionne : l'image n'est
+      alors plus citée, ni d'un côté ni de l'autre. Son fichier n'est pas retiré par le geste, et la version
+      d'avant la porte.
   - Première image d'un contenu (`features/database/cardImage.ts`, `firstImage` : carte d'une base, photo d'une
     recette) : la pièce jointe d'un bloc image, sinon son adresse, avec les règles de `imageSource.ts`.
   - Recherche : seule la légende est indexée, comme avant. Exports, impression, aperçu d'une version, lecteur de
@@ -505,10 +562,12 @@ data)`, une ligne JSON par ligne de la base. `pages.content` garde propriétés 
       (ADR 0020), jamais en `data:` dans la ligne, relue en entier à chaque ouverture de la base. Une `data:` déjà
       là (recettes d'exemple, anciens imports) reste lue.
     - **Image du contenu ↔ couverture** (`rowImageMove.ts`, `useRowImageMove.ts`, `row_image.rs`, demande du
-      30 novembre 2026) : « Mettre en couverture » sur une image du contenu d'une fiche (bouton de l'image, présent
-      seulement quand l'éditeur a l'extension `ImageCover`, que lui donne la fiche ; au clavier, Tab sur l'image
-      sélectionnée), « Déplacer dans le contenu » sur la couverture. Seule la référence bouge, aucun fichier n'est
-      créé ni retiré.
+      30 novembre 2026) : « Mettre en couverture » sur une image du contenu d'une fiche (entrée du menu de
+      l'image, présente seulement quand l'éditeur a l'extension `ImageCover`, que lui donne la fiche ; au clavier,
+      Tab sur l'image sélectionnée, puis son menu), « Déplacer dans le contenu » sur la couverture. Seule la
+      référence bouge, aucun fichier n'est retiré ; il n'en est créé que pour une image intégrée (`data:`), que
+      le cœur sort d'abord en pièce jointe (« Images des documents », plus haut). Le même geste vaut pour une
+      page ordinaire (`page_image.rs`).
       - **Le cœur fait le déplacement** (`rows_image_move`, `SqliteStore::move_row_image`) : il lit la ligne et son
         contenu, les change et les écrit dans une transaction. Il refuse sans rien écrire si la couverture (image et
         allure) n'est plus celle que l'interface a vue (`rowImageChanged`), si une référence d'image présente avant ne
@@ -527,8 +586,8 @@ data)`, une ligne JSON par ligne de la base. `pages.content` garde propriétés 
         même ligne faite pendant le geste reste), et les fiches relisent leur contenu hors historique. L'écriture
         du cœur n'a pas de délai : son issue est toujours attendue (un message le dit passé `rewriteTimeout`), car
         abandonnée en route elle aboutirait sans que fiches et vues la suivent.
-      - Une couverture image déjà en place prend la place de l'image dans le contenu (une `data:` ou une adresse
-        `http:` aussi, telle quelle) ; légende, texte de remplacement, largeur et proportions suivent la couverture
+      - Une couverture image déjà en place prend la place de l'image dans le contenu (une adresse `http:` aussi,
+        telle quelle ; une `data:` en pièce jointe) ; légende, texte de remplacement, largeur et proportions suivent la couverture
         dans `coverLook.image`. « Annuler », dans le message du geste, refait l'inverse à partir de ce qui est
         enregistré au moment d'annuler.
     - **Fiche** (`RowHead.tsx`) : de haut en bas, couverture, icône, titre, propriétés, contenu, avec les composants
