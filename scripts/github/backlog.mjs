@@ -1717,6 +1717,478 @@ Le kit du Bestiaire a désormais sa couche IA, \`bestiaire-ai\` et \`@bestiaire/
     criteres: ['Tout est coupé par « réduire les animations »'],
   },
   {
+    cle: 'D1.3',
+    numero: 285,
+    epique: 'D1',
+    titre: 'fix(editor): coller sur une sélection quand la barre de mise en forme est affichée',
+    taille: 'S',
+    dependances: [],
+    priorite: 'high',
+    domaines: ['editor'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{D1}} · **Phase :** 2 · **Taille :** S · **Priorité :** haute
+
+## Contexte
+
+Retour de l'auteur (20 novembre 2026) : du texte est sélectionné, la barre de mise en forme s'affiche ; ⌘/Ctrl + V ne remplace pas la sélection par le texte copié ailleurs tant que la barre est affichée.
+
+## À faire
+
+- [ ] Un clic sur un bouton de la barre ne prend pas le focus à l'éditeur
+- [ ] Un collage reçu par la barre (hors champ de saisie) est remis à l'éditeur, à la place de la sélection
+
+## Critères d'acceptation
+
+- [ ] Sélection, barre affichée, collage : la sélection est remplacée
+- [ ] Critères communs (\`CLAUDE.md\`)`,
+  },
+  {
+    cle: 'D1.4',
+    numero: 291,
+    epique: 'D1',
+    titre: "feat(editor): titre et légende d'un bloc de code",
+    taille: 'S',
+    dependances: [],
+    priorite: 'low',
+    domaines: ['editor'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{D1}} · **Phase :** 2 · **Taille :** S · **Priorité :** basse
+
+## Contexte
+
+Demande de l'auteur (20 novembre 2026) : un titre (nom de fichier) ou une légende sur un bloc de code.
+
+## À faire
+
+- [ ] Attributs \`title\` et \`caption\` du bloc, champs au-dessus et au-dessous
+- [ ] Exports Markdown, HTML, PDF ; import Notion (légende du bloc \`code\`)
+
+## Critères d'acceptation
+
+- [ ] Critères communs (\`CLAUDE.md\`)`,
+  },
+  {
+    cle: 'D1.5',
+    numero: 292,
+    epique: 'D1',
+    titre: 'feat(ui): plusieurs pages ouvertes en onglets',
+    taille: 'M',
+    dependances: [],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{D1}} · **Phase :** 2 · **Taille :** M · **Priorité :** moyenne
+
+## Contexte
+
+Demande de l'auteur (20 novembre 2026) : garder plusieurs pages ouvertes en onglets.
+
+## À faire
+
+- [ ] Barre d'onglets au-dessus de la page : ouvrir dans un nouvel onglet (clic du milieu, ⌘/Ctrl + clic, menu), fermer, réordonner, épingler
+- [ ] Onglets gardés au redémarrage ; un onglet d'une page supprimée se ferme
+- [ ] Raccourcis nommés (onglet suivant, précédent, fermer, rouvrir)
+- [ ] Seul l'onglet actif est monté (les autres gardent défilement et sélection)
+
+## Critères d'acceptation
+
+- [ ] Utilisable au clavier
+- [ ] Critères communs (\`CLAUDE.md\`)`,
+  },
+  {
+    cle: 'D1.6',
+    numero: 295,
+    epique: 'D1',
+    titre:
+      'feat(editor): encart de fichiers (dépôt, sélection multiple, fichiers rattachés) et encart de lien',
+    taille: 'M',
+    dependances: [],
+    priorite: 'high',
+    domaines: ['editor'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{D1}} · **Phase :** 2 · **Taille :** M · **Priorité :** haute
+
+## Contexte
+
+Demande de l'auteur (20 novembre 2026), capture de Notion à l'appui (« Charger ou intégrer un fichier », « Ajouter un lien avec un aperçu visuel du site Web ») : un encart posé dans la page, visible même vide, qui accueille des fichiers par glisser-déposer ou par le sélecteur du système (sélection multiple), puis affiche les fichiers rattachés. Ces encarts vides disparaissent aujourd'hui à l'import Notion.
+
+## À faire
+
+- [ ] Bloc « Fichiers » : zone de dépôt, bouton « Choisir des fichiers » (plusieurs à la fois), liste des fichiers rattachés (icône du type, nom, taille, ouvrir, enregistrer sous, retirer, réordonner)
+- [ ] Encart vide de lien : saisie d'une adresse → aperçu du site (bloc d'aperçu existant)
+- [ ] Commande \`/\` et titre facultatif de l'encart
+- [ ] Import Notion : encarts \`file\`, \`pdf\`, \`bookmark\`, \`embed\` vides gardés comme encarts vides ; remplis, comme fichiers ou aperçus
+- [ ] Exports : liste des fichiers ; moteur démo
+
+## Critères d'acceptation
+
+- [ ] Utilisable au clavier (Entrée ouvre le sélecteur), zones de 44 px
+- [ ] Critères communs (\`CLAUDE.md\`)`,
+  },
+  {
+    cle: 'D1.7',
+    numero: 296,
+    epique: 'D1',
+    titre: 'feat(editor): icône du connecteur sur les commandes / de la section Connecteurs',
+    taille: 'S',
+    dependances: [],
+    priorite: 'low',
+    domaines: ['editor'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{D1}} · **Phase :** 2 · **Taille :** S · **Priorité :** basse
+
+## Contexte
+
+Demande de l'auteur (20 novembre 2026) : dans le menu des commandes \`/\`, la section Connecteurs montre des icônes génériques ; le logo du connecteur (Jira, Confluence, Google Agenda, Notion…) les distinguerait d'un coup d'œil.
+
+## À faire
+
+- [ ] Logo du connecteur (\`ConnectorMark\`) sur chaque commande de la section Connecteurs
+
+## Critères d'acceptation
+
+- [ ] Critères communs (\`CLAUDE.md\`)`,
+  },
+  {
+    cle: 'D1.8',
+    numero: 298,
+    epique: 'D1',
+    titre: "feat(ui): note rapide depuis l'icône de la zone de notification",
+    taille: 'M',
+    dependances: [],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{D1}} · **Phase :** 2 · **Taille :** M · **Priorité :** moyenne
+
+## Contexte
+
+Demande de l'auteur (20 novembre 2026) : garder Inkoi ouvert dans la zone de notification (icône déjà présente depuis {{B2.3}} pour les rappels) et, d'un double-clic sur l'icône, ouvrir une mini-fenêtre pour saisir une note rapide.
+
+## À faire
+
+- [ ] Réglage « Garder Inkoi dans la zone de notification » : fermer la fenêtre la masque au lieu de quitter ; « Quitter » dans le menu de l'icône
+- [ ] Double-clic sur l'icône (et entrée « Note rapide » du menu) : petite fenêtre Tauri sans décor, toujours au premier plan, près de l'icône ; titre facultatif, texte (Markdown léger), choix du dossier ou de la page de destination
+- [ ] ⌘/Ctrl + Entrée enregistre et ferme, Échap ferme (brouillon gardé) ; raccourci global facultatif (désactivé par défaut)
+- [ ] Notes rangées dans « Notes rapides » (ou ajoutées au journal du jour) ; synchronisées comme les autres pages
+- [ ] Permissions Tauri limitées à ce qu'il faut à la mini-fenêtre ; moteur démo (fenêtre simulée)
+
+## Critères d'acceptation
+
+- [ ] Fenêtre ouverte en moins de 300 ms (elle reste chargée, masquée)
+- [ ] Windows, Linux et macOS
+- [ ] Critères communs (\`CLAUDE.md\`)`,
+  },
+  {
+    cle: 'D1.9',
+    numero: 303,
+    epique: 'D1',
+    titre:
+      "feat(ai): rendre l'IA trouvable quand elle est désactivée (Copilot détecté, Assistant, palette)",
+    taille: 'S',
+    dependances: [],
+    priorite: 'high',
+    domaines: ['ai'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{D1}} · **Phase :** 2 · **Taille :** S · **Priorité :** haute
+
+## Contexte
+
+Retour de l'auteur (20 novembre 2026) : « aucune option IA dans l'application, pas de tchat, pas de bouton », alors que GitHub Copilot CLI est connecté sur le poste. L'IA est désactivée par défaut (règle du projet) : tant qu'aucun fournisseur n'est choisi dans Réglages › IA, rien ne s'affiche, et le panneau Assistant est masqué dans la disposition par défaut. Rien n'indique comment l'activer.
+
+## À faire
+
+- [ ] Au démarrage, si aucun fournisseur n'est choisi et que Copilot CLI est installé et connecté (\`aiCopilotStatus\`), une invitation discrète, une seule fois : « GitHub Copilot est disponible sur ce poste. Activer l'IA dans Inkoi ? » → Réglages › IA, Copilot présélectionné ; « Plus tard » ne la remontre pas
+- [ ] Bouton « Assistant » dans la barre de titre (ouvre ou ferme le panneau), visible même IA désactivée (le panneau explique alors comment l'activer)
+- [ ] Commandes de la palette : « Assistant IA », « Configurer l'IA »
+- [ ] Aide : sujet IA, comment l'activer (fournisseurs, Copilot CLI)
+- [ ] Rien ne part vers un fournisseur sans le choix explicite de l'utilisateur
+
+## Critères d'acceptation
+
+- [ ] IA toujours désactivée par défaut
+- [ ] Critères communs (\`CLAUDE.md\`)`,
+  },
+  {
+    cle: 'D1.10',
+    numero: 315,
+    epique: 'D1',
+    titre:
+      'feat(editor): page mise en forme façon Craft (feuille sur un arrière-plan, style de page)',
+    taille: 'M',
+    dependances: [],
+    domaines: ['editor'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{D1}} · **Phase :** 2 · **Taille :** M · **Priorité :** moyenne
+
+## Contexte
+
+Demande de l'auteur (20 novembre 2026), captures de Craft à l'appui. Ce n'est pas l'apparence de Craft qui compte, mais la mise en page qu'il permet, comme Publisher en son temps : une page délimitée posée sur un arrière-plan, en défilement continu, avec un contenu enrichi et des éléments décoratifs. Ce travail complète l'apparence par objet ({{D4.1}}) et les styles de page ({{D4.4}}).
+
+## À faire
+
+- [ ] Mode « feuille » d'un document : arrière-plan global (couleur, dégradé ou image), page délimitée au centre (bords arrondis, ombre légère), défilement continu
+- [ ] Panneau **Style** de la page :
+  - couleurs : arrière-plan, document, texte ;
+  - image de couverture ;
+  - style de séparateur : ligne, motif, tracé à la main ;
+  - police ;
+  - « Page large » ;
+  - galerie « Tous les styles » de préréglages
+- [ ] Couleurs de contenu dans \`contentColors.ts\` ; contraste élevé respecté (la feuille s'efface)
+- [ ] Exports HTML et PDF : arrière-plan et feuille repris
+
+## Critères d'acceptation
+
+- [ ] Réglable au clavier ; « réduire les animations » respecté
+- [ ] Critères communs (\`CLAUDE.md\`)`,
+  },
+  {
+    cle: 'D1.11',
+    numero: 316,
+    epique: 'D1',
+    titre:
+      'feat(editor): panneau « Insérer » à glisser-déposer, séparateurs décoratifs et saut de page',
+    taille: 'M',
+    dependances: [],
+    domaines: ['editor'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{D1}} · **Phase :** 2 · **Taille :** M · **Priorité :** moyenne
+
+## Contexte
+
+Demande de l'auteur (20 novembre 2026), capture de Craft à l'appui. Un panneau à droite liste les éléments à ajouter, à glisser-déposer dans la page : texte, page, carte, pièce jointe, image, bloc de code, formule, Mermaid, tableau blanc, collections (tableau, galerie, kanban), lignes décoratives, saut de page, tableau dessiné à la souris.
+
+## À faire
+
+- [ ] Panneau ancrable « Insérer » (dock {{D1.1}}) : les blocs de la commande \`/\` par groupes, déplaçables dans la page (dépôt entre deux blocs) ou insérés au curseur d'un clic ou avec Entrée
+- [ ] **Séparateurs décoratifs** : points espacés, pointillés, ligne fine, ligne épaisse, et leur style par défaut (Style de la page)
+- [ ] **Saut de page** : espace visible à l'écran, vrai saut à l'impression et dans le PDF
+- [ ] « Insérer un tableau » : grille où l'on choisit d'un survol le nombre de lignes et de colonnes
+- [ ] Exports (Markdown, HTML, PDF, Word) des nouveaux séparateurs et du saut de page
+
+## Critères d'acceptation
+
+- [ ] Utilisable au clavier (flèches dans le panneau, Entrée insère) ; zones de 44 px
+- [ ] Critères communs (\`CLAUDE.md\`)`,
+  },
+  {
+    cle: 'D1.12',
+    numero: 317,
+    epique: 'D1',
+    titre:
+      'feat(editor): format des blocs façon Craft (styles de texte, cartes de pages, décorations Focus et Bloc)',
+    taille: 'M',
+    dependances: [],
+    domaines: ['editor'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{D1}} · **Phase :** 2 · **Taille :** M · **Priorité :** moyenne
+
+## Contexte
+
+Demande de l'auteur (20 novembre 2026), capture du panneau « Format » de Craft à l'appui.
+
+## À faire
+
+- [ ] Panneau **Format** du bloc courant ou de la sélection :
+  - styles de texte : Titre, Sous-titre, En-tête, Fort, Corps, Légende ;
+  - gras, italique, barré, code ;
+  - case à cocher, dépliant, listes ;
+  - retrait ;
+  - alignement (gauche, centre, droite, justifié)
+- [ ] **Groupes** : une sous-page affichée en lien (Page) ou en **Carte** (aperçu de son contenu, comme les cartes de la capture « Get to Know Craft »), avec une grille de cartes de 1 à 3 colonnes
+- [ ] **Décorations** : **Focus** (barre verticale à gauche, comme une citation) et **Bloc** (fond teinté arrondi), applicables à un ou plusieurs blocs voisins
+- [ ] Couleur et police par bloc (couleurs de contenu dans \`contentColors.ts\`)
+- [ ] Exports : styles, cartes et décorations repris
+
+## Critères d'acceptation
+
+- [ ] Tout au clavier (panneau et raccourcis nommés)
+- [ ] Critères communs (\`CLAUDE.md\`)`,
+  },
+  {
+    cle: 'D1.13',
+    numero: 318,
+    epique: 'D1',
+    titre: 'feat(editor): blocs de commande exécutables (documentation de développeurs)',
+    taille: 'L',
+    dependances: [],
+    domaines: ['editor'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{D1}} · **Phase :** 2 · **Taille :** L · **Priorité :** moyenne
+
+## Contexte
+
+Demande de l'auteur (20 novembre 2026) : une variante du bloc de code, le **bloc de commande**. Par exemple \`npm run build\`, à lancer depuis la page pour documenter un produit.
+
+**Principe (précisé par l'auteur)** : c'est du **texte enrichi avec des boutons**, comme un livre interactif pour enfants. On appuie pour jouer un son ou lancer une action, mais **le livre ne fait jamais rien de lui-même**. Aucune exécution automatique, sous aucune forme : ni à l'ouverture, ni à la synchronisation, ni à l'import, ni par un modèle, ni par un outil d'IA. Seul un appui de l'utilisateur sur le bouton du bloc lance la commande.
+
+## À faire
+
+- [ ] Bloc « Commande » (\`/Commande\`, ou conversion d'un bloc de code shell) :
+  - la commande, lisible et modifiable comme du texte ;
+  - le dossier de travail, choisi par le sélecteur du système et mémorisé **sur l'appareil**, jamais synchronisé ;
+  - un titre facultatif ;
+  - un bouton ▶ **Exécuter** bien visible
+- [ ] **Exécuter = un geste de l'utilisateur, et rien d'autre** :
+  - bouton du bloc, ou Entrée quand le bouton a le focus ;
+  - jamais déclenché par le chargement de la page, un rafraîchissement, la synchronisation, un import, un lien ou une action de l'IA
+- [ ] Première exécution d'une commande sur cet appareil : confirmation (\`askConfirm\`) qui montre la commande exacte et le dossier
+  - « Ne plus demander pour cette commande » mémorisé sur l'appareil (empreinte de la commande et du dossier)
+  - une commande modifiée, ou arrivée par synchronisation ou import, redemande la confirmation
+- [ ] Sortie en direct sous le bloc :
+  - sorties standard et d'erreur, couleurs ANSI (rendu de \`@bestiaire/log-render\` si possible) ;
+  - code de retour et durée ;
+  - bouton **Arrêter** ;
+  - la sortie n'est pas enregistrée dans la page (option « Garder la dernière sortie » à voir)
+- [ ] Moteur Rust : processus lancé hors du fil de l'interface, flux par évènements, arrêt propre ; la commande Tauri exige l'identifiant du bloc et une exécution demandée par un clic
+- [ ] Réglage « Autoriser les blocs de commande », **désactivé par défaut** (le bouton reste visible et explique comment l'activer) ; démo : exécution simulée
+- [ ] Shell : \`sh\` sous Linux et macOS, PowerShell sous Windows (réglable)
+- [ ] Exports : rendus comme un bloc de code shell, sans bouton ni sortie
+
+## Critères d'acceptation
+
+- [ ] Aucune exécution sans appui explicite sur le bouton, dans aucun cas (tests : ouverture, synchronisation, import, collage)
+- [ ] Une commande modifiée redemande la confirmation
+- [ ] Critères communs (\`CLAUDE.md\`)`,
+  },
+  {
+    cle: 'D1.14',
+    numero: 319,
+    epique: 'D1',
+    titre: "feat(editor): « Insérer en dessous » dans les actions d'un bloc",
+    taille: 'S',
+    dependances: [],
+    domaines: ['editor'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{D1}} · **Phase :** 2 · **Taille :** S · **Priorité :** moyenne
+
+## Contexte
+
+Demande de l'auteur (20 novembre 2026) : la poignée d'un bloc propose « Insérer au-dessus », il manque l'option inverse.
+
+## À faire
+
+- [ ] « Insérer en dessous » dans les actions de la poignée, juste après « Insérer au-dessus » : une ligne vide sous le bloc, curseur dedans (utile sous un bloc sans texte : ticket, connecteur, base, image)
+- [ ] Textes FR / EN / SR, aide
+
+## Critères d'acceptation
+
+- [ ] Critères communs (\`CLAUDE.md\`)`,
+  },
+  {
+    cle: 'D1.15',
+    numero: 321,
+    epique: 'D1',
+    titre: "feat(editor): notes vocales (enregistrement dans l'application, import de dictaphone)",
+    taille: 'M',
+    dependances: [],
+    domaines: ['editor'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{D1}} · **Phase :** 2 · **Taille :** M · **Priorité :** moyenne
+
+## Contexte
+
+Demande de l'auteur (20 novembre 2026) : enregistrer des notes vocales directement dans Inkoi, ou importer les enregistrements d'un dictaphone. La transcription par l'IA est traitée à part (issue suivante).
+
+## À faire
+
+- [ ] Bloc **Note vocale** (\`/Note vocale\`, et bouton dans la note rapide #298) :
+  - enregistrer, mettre en pause, arrêter ;
+  - durée et niveau du micro en direct ;
+  - choix du micro
+- [ ] Enregistrement en pièce jointe audio (Opus/WebM, ou M4A selon la plateforme) : lecteur existant du bloc fichier (#295), vitesse de lecture (1×, 1,5×, 2×), position mémorisée
+- [ ] Pas de perte : l'enregistrement est écrit au fil de l'eau, et un enregistrement interrompu (fermeture, plantage) est retrouvé au lancement suivant
+- [ ] **Import de dictaphone** : plusieurs fichiers audio (MP3, M4A, WAV, OGG, FLAC) d'un coup, par glisser-déposer ou par le sélecteur. Une note par fichier, rangée dans un dossier choisi, datée d'après le fichier (métadonnées, sinon date de modification)
+- [ ] Autorisation du micro :
+  - macOS : \`NSMicrophoneUsageDescription\` dans \`Info.plist\` ;
+  - Windows et Linux : vérifiés ;
+  - message clair si l'accès est refusé
+- [ ] Synchronisation : la pièce jointe suit le coffre comme les autres
+- [ ] Démo : enregistrement par le micro du navigateur
+
+## Critères d'acceptation
+
+- [ ] Au clavier ; zones de 44 px ; indicateur d'enregistrement visible et annoncé aux lecteurs d'écran
+- [ ] Aucun son ne quitte l'appareil
+- [ ] Critères communs (\`CLAUDE.md\`)`,
+  },
+  {
+    cle: 'D1.16',
+    numero: 322,
+    epique: 'D1',
+    titre: 'feat(ai): transcrire une note vocale et en faire une page enrichie',
+    taille: 'L',
+    dependances: [],
+    domaines: ['editor'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{D1}} · **Phase :** 2 · **Taille :** L · **Priorité :** moyenne
+**Dépend de :** #321
+
+## Contexte
+
+Demande de l'auteur (20 novembre 2026) : transcrire une note vocale (enregistrée ou importée) puis en faire une page enrichie.
+
+## À faire
+
+- [ ] **Transcrire** (menu du bloc Note vocale) : texte horodaté sous l'enregistrement ; un clic sur une phrase lit l'audio à cet endroit
+- [ ] Moteurs de transcription, au choix :
+  - **sur l'appareil** (Whisper local via whisper.cpp ou un modèle téléchargé à la demande), rien n'est envoyé ;
+  - fournisseur d'IA configuré, s'il accepte l'audio (API de transcription)
+  - La couche \`bestiaire-ai\` du kit n'a pas d'entrée audio : à ajouter dans le dépôt \`bestiaire\`, puis à monter dans le sous-module
+- [ ] **Mettre en forme** (IA, à la demande) :
+  - titre, résumé, sections, tâches extraites (cases à cocher), dates en mentions ;
+  - Remplacer ou Insérer, comme « Mettre en forme » ({{C4a.2}}) ; un seul Annuler
+- [ ] Langue détectée ou choisie (FR, EN, SR)
+- [ ] Longs enregistrements : découpage, progression, annulation
+
+## Règles
+
+- IA désactivée par défaut ; seul l'enregistrement choisi part, au clic, avec le nom du fournisseur affiché avant l'envoi
+- Le moteur local est proposé en premier
+
+## Critères d'acceptation
+
+- [ ] Transcription locale d'un enregistrement de 10 min sans blocage de l'interface
+- [ ] Critères communs (\`CLAUDE.md\`)`,
+  },
+  {
+    cle: 'D1.17',
+    numero: 518,
+    epique: 'D1',
+    titre:
+      "feat(ui): ouvrir une page dans un nouvel onglet depuis un lien, la recherche et l'accueil",
+    taille: 'M',
+    dependances: [],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{D1}} · **Phase :** 2 · **Taille :** M · **Priorité :** moyenne
+**Dépend de :** #292
+
+## Contexte
+
+Demande de l'auteur (30 novembre 2026) : la barre d'onglets est là, mais l'application n'en utilise jamais qu'un, faute de savoir comment en ouvrir un autre.
+
+Aujourd'hui, seuls trois endroits ouvrent un nouvel onglet (\`useTabs.openInNewTab\`) : l'arbre des pages (Ctrl / ⌘ + clic, clic du milieu), le menu d'une page (« Ouvrir dans un nouvel onglet ») et la fiche d'une ligne de base. Partout ailleurs, une page s'ouvre par \`useWorkspace.open\` et remplace l'onglet courant : mention et bloc « page » dans un document, rétroliens, fil d'Ariane, résultats de la recherche et de la palette, accueil (récents, favoris, widgets), vue Tâches, vue d'un dossier, bibliothèque, étiquettes, journal. La barre d'onglets n'a pas non plus de bouton pour en ouvrir un, et rien dans l'interface ne dit que le geste existe.
+
+## À faire
+
+- [ ] Un seul geste partout où une page s'ouvre : Ctrl / ⌘ + clic et clic du milieu ouvrent un nouvel onglet, comme dans l'arbre ; au clavier, Ctrl / ⌘ + Entrée sur l'élément qui a le focus. Passer par une fonction commune plutôt que de répéter le test dans chaque écran
+- [ ] Endroits à couvrir : mentions et blocs « page » d'un document, rétroliens et sommaire du panneau Infos, fil d'Ariane, recherche et palette de commandes, accueil, vue Tâches (la tâche ouvre sa page ou la fiche de sa ligne), vue d'un dossier, bibliothèque, étiquettes, journal
+- [ ] « Ouvrir dans un nouvel onglet » dans le menu contextuel de ces éléments, là où ils en ont un
+- [ ] Bouton « + » au bout de la barre d'onglets : nouvel onglet sur l'accueil, avec son raccourci (dans l'aide et la liste des raccourcis)
+- [ ] Rendre le geste trouvable : info-bulle du premier onglet ou entrée de la palette « Ouvrir dans un nouvel onglet » pour la page courante
+- [ ] À décider : un réglage « ouvrir les liens dans un nouvel onglet » par défaut, ou non
+- [ ] Aide (\`src/help/\`) et raccourcis mis à jour dans les trois langues
+
+## Critères d'acceptation
+
+- [ ] Le même geste ouvre un onglet depuis chacun des endroits listés ; un clic simple garde le comportement d'aujourd'hui (remplace l'onglet courant, sauf épinglé)
+- [ ] Le nouvel onglet reçoit le focus au clavier ; le focus ne retombe jamais sur \`<body>\`
+- [ ] Une page déjà ouverte dans un onglet : cet onglet est montré, pas de doublon
+- [ ] Au doigt (390 px), un appui long propose « Ouvrir dans un nouvel onglet » là où un menu existe
+- [ ] Critères communs (\`CLAUDE.md\`) : aucune couleur ni valeur en dur ; utilisable au clavier ; « réduire les animations » respecté ; textes dans les trois langues ; moteur démo à jour ; aucune régression des fonctions du README ; vérifications locales vertes
+
+## Références
+
+[ROADMAP.md](https://github.com/MrBiggleux/inkoi/blob/main/docs/ROADMAP.md) · [UI.md](https://github.com/MrBiggleux/inkoi/blob/main/docs/UI.md) · [adr/0019](https://github.com/MrBiggleux/inkoi/tree/main/docs/adr)`,
+  },
+  {
     cle: 'D2.1',
     numero: 84,
     epique: 'D2',
@@ -1862,6 +2334,58 @@ Le kit du Bestiaire a désormais sa couche IA, \`bestiaire-ai\` et \`@bestiaire/
       'Plusieurs thèmes personnels : renommer, dupliquer',
     ],
     criteres: ['Un pack exporté puis importé redonne le même rendu'],
+  },
+  {
+    cle: 'D4.5',
+    numero: 287,
+    epique: 'D4',
+    titre: 'feat(page): description de page entre le titre et le contenu',
+    taille: 'M',
+    dependances: [],
+    domaines: ['editor'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{D4}} · **Phase :** 2 · **Taille :** M · **Priorité :** moyenne
+
+## Contexte
+
+Demande de l'auteur (20 novembre 2026) : comme dans Notion, chaque page peut avoir une description sous le titre, en texte enrichi (Markdown), affichée ou masquée au choix.
+
+## À faire
+
+- [ ] Champ \`description\` (Markdown) dans les métadonnées de page, migration et sync
+- [ ] Éditeur léger sous le titre (gras, italique, liens, code), bouton « Ajouter une description », menu « Masquer la description »
+- [ ] Reprise depuis Notion (description des bases), exports, recherche
+- [ ] Moteur démo
+
+## Critères d'acceptation
+
+- [ ] Description gardée après redémarrage et synchronisée
+- [ ] Critères communs (\`CLAUDE.md\`)`,
+  },
+  {
+    cle: 'D4.6',
+    numero: 290,
+    epique: 'D4',
+    titre: "feat(page): catalogue complet d'emojis et icônes personnelles",
+    taille: 'M',
+    dependances: [],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{D4}} · **Phase :** 2 · **Taille :** M · **Priorité :** moyenne
+
+## Contexte
+
+Demande de l'auteur (20 novembre 2026) : le choix d'icône de page ne propose que 36 emojis. Il faut le catalogue complet, avec recherche, et la possibilité d'ajouter ses propres icônes (images).
+
+## À faire
+
+- [ ] Sélecteur : catégories, recherche dans les trois langues (emojibase déjà chargé pour \`:\`), récents, teinte de peau
+- [ ] Icônes personnelles : image importée (PNG, JPEG, SVG assaini), réduite, gardée en pièce jointe, bibliothèque réutilisable
+- [ ] Icône image partout où l'icône d'une page s'affiche (arbre, onglets, liens, recherche)
+
+## Critères d'acceptation
+
+- [ ] Utilisable au clavier
+- [ ] Critères communs (\`CLAUDE.md\`)`,
   },
   {
     cle: 'B1.1',
@@ -2016,6 +2540,57 @@ Le kit du Bestiaire a désormais sa couche IA, \`bestiaire-ai\` et \`@bestiaire/
     ],
     priorite: 'medium',
     domaines: ['storage', 'editor'],
+  },
+  {
+    cle: 'B2.7',
+    numero: 520,
+    epique: 'B2',
+    titre:
+      'feat(core): recherche insensible aux caractères spéciaux (œ, đ, ß, apostrophes, tirets), partout',
+    taille: 'M',
+    dependances: [],
+    priorite: 'medium',
+    domaines: ['core'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{B2}} · **Phase :** 3 · **Taille :** M · **Priorité :** moyenne
+
+## Contexte
+
+Demande de l'auteur (30 novembre 2026) : une recherche insensible à la casse, aux accents et aux caractères spéciaux, partout.
+
+Aujourd'hui la recherche ignore la casse et les accents qui se décomposent (é, ç, č, š, ž) : \`normalize\` dans le cœur (\`crates/inkoi-core/src/database.rs\`), l'index plein texte (\`unicode61 remove_diacritics 2\`), \`foldText\` dans l'interface (\`src/lib/searchText.ts\`). Mais les lettres qui ne se décomposent pas ne se replient pas, ce que la relecture de la PR #517 a relevé sur les langues de l'auteur :
+
+| Saisie | Titre non trouvé |
+| --- | --- |
+| \`coeur\`, \`oeuvre\` | Cœur, Œuvre |
+| \`dorde\` | Đorđe |
+| \`aero\` | Ærø |
+| \`strasse\` | Straße |
+| \`lodz\`, \`kobenhavn\` | Łódź, København |
+| \`fi\` | ﬁnances (ligature) |
+
+S'y ajoute que la règle est recopiée une douzaine de fois dans l'interface (\`.normalize('NFD')\` dans \`MoveDialog.tsx\`, \`tree.ts\`, \`RelationCell.tsx\`, \`database/ops.ts\`, \`ProjectView.tsx\`, \`icons/catalog.ts\`, \`recipes/cooking.ts\`…), avec des variantes : deux écrans ne trouvent pas toujours la même chose.
+
+## À faire
+
+- [ ] Une règle de repli, écrite une fois dans le cœur et une fois dans l'interface, tenue égale par une suite partagée (comme \`row_search_cases.json\`) : casse, accents, et table des lettres qui ne se décomposent pas (œ → oe, æ → ae, ß → ss, đ → d, ł → l, ø → o, ligatures ﬁ ﬂ, digrammes ǆ ǉ ǌ, formes de pleine chasse)
+- [ ] À décider pour le serbe latin : « đ » trouvé par « d » seulement, ou aussi par « dj » (Đorđe / Djordje)
+- [ ] Caractères spéciaux : apostrophes droite et courbe, traits d'union et tirets, espaces insécables, guillemets ; une saisie sans eux trouve le texte qui les porte, et l'inverse (« aujourd hui », « porte-monnaie » / « porte monnaie »)
+- [ ] Index plein texte du cœur (\`search\`, \`row_title_search\`) : le repli se fait avant l'indexation et sur la requête, puisque \`unicode61\` ne connaît pas cette table ; migration et rattrapage en transaction, après la sauvegarde automatique, mesurés sur la base de référence (ADR 0007)
+- [ ] Interface : remplacer les copies de \`.normalize('NFD')\` par la fonction commune (arbre des pages, déplacement, palette, « [[ », « / », relations, filtres et tris des bases, bibliothèque, icônes, recettes)
+- [ ] Le surlignage d'un résultat tombe au bon endroit quand le texte trouvé n'a pas la longueur de la saisie (« coeur » dans « Cœur »)
+- [ ] Les écritures non latines gardent leurs signes (devanagari, arabe vocalisé, grec : comportement de la PR #517)
+
+## Critères d'acceptation
+
+- [ ] Chaque ligne du tableau ci-dessus est trouvée, dans la recherche globale, dans « [[ » et dans le filtre d'une base (suite partagée cœur et interface)
+- [ ] Le tri des bases ne change pas : seul ce qui cherche est concerné, pas l'ordre affiché
+- [ ] Première ouverture après la mise à jour sous la cible du démarrage ; aucune régression mesurée de la recherche sur 5 000 pages et une base de 20 000 lignes
+- [ ] Critères communs (\`CLAUDE.md\`) : aucune couleur ni valeur en dur ; utilisable au clavier ; textes dans les trois langues ; moteur démo à jour ; aucune régression des fonctions du README ; vérifications locales vertes
+
+## Références
+
+[ROADMAP.md](https://github.com/MrBiggleux/inkoi/blob/main/docs/ROADMAP.md) · [ARCHITECTURE.md](https://github.com/MrBiggleux/inkoi/blob/main/docs/ARCHITECTURE.md) · [adr/0006 et 0007](https://github.com/MrBiggleux/inkoi/tree/main/docs/adr)`,
   },
   {
     cle: 'B3.1',
@@ -2685,6 +3260,114 @@ Le kit du Bestiaire a désormais sa couche IA, \`bestiaire-ai\` et \`@bestiaire/
     priorite: 'low',
   },
   {
+    cle: 'C2.5',
+    numero: 284,
+    epique: 'C2',
+    titre: 'fix(database): pied de tableau des calculs empilé dans la première colonne',
+    taille: 'S',
+    dependances: [],
+    domaines: ['ui'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{C2}} · **Phase :** 6 · **Taille :** S · **Priorité :** haute
+
+## Contexte
+
+Retour de l'auteur (20 novembre 2026) : l'affichage des options de calcul en bas des tableaux est cassé. Les cases « Calculer » sans calcul portent la classe \`empty\`, qui reprend le style global des états vides illustrés (\`display: flex\`) : elles sortent de la ligne et s'empilent dans la première colonne.
+
+## À faire
+
+- [ ] Classe propre au pied de tableau (\`aggregate-none\`)
+- [ ] Résultat sur une ligne (ellipse si la colonne est étroite)
+
+## Critères d'acceptation
+
+- [ ] Une case de calcul par colonne, alignée sous la colonne
+- [ ] Critères communs (\`CLAUDE.md\`)`,
+  },
+  {
+    cle: 'C2.6',
+    numero: 288,
+    epique: 'C2',
+    titre: 'feat(database): vues Galerie, Liste et Blog, image des cartes',
+    taille: 'L',
+    dependances: [],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{C2}} · **Phase :** 6 · **Taille :** L · **Priorité :** haute
+
+## Contexte
+
+Demande de l'auteur (20 novembre 2026), captures de Notion à l'appui : une vue en cartes avec image (galerie), une liste simple, et une vue Blog (image d'un côté ; titre, date, description et premières lignes de l'autre). Les images d'une ligne illustrent ses cartes.
+
+## À faire
+
+- [ ] Type de propriété « Fichiers et médias » (images en pièces jointes)
+- [ ] Image de carte par vue : première image d'une propriété, première image du contenu, ou aucune ; recadrage ; taille des cartes
+- [ ] Vue Galerie : cartes en grille, regroupement repliable, « Nouvelle page »
+- [ ] Vue Liste : une ligne par page, icône, titre, propriétés choisies à droite
+- [ ] Vue Blog : image, titre, date, description et premières lignes
+- [ ] Les deux vues virtualisées, au clavier
+
+## Critères d'acceptation
+
+- [ ] 20 000 lignes fluides (ADR 0007)
+- [ ] Critères communs (\`CLAUDE.md\`)`,
+  },
+  {
+    cle: 'C2.7',
+    numero: 289,
+    epique: 'C2',
+    titre: 'feat(database): format Monnaie avec devise et deux décimales',
+    taille: 'S',
+    dependances: [],
+    priorite: 'medium',
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{C2}} · **Phase :** 6 · **Taille :** S · **Priorité :** moyenne
+
+## Contexte
+
+Demande de l'auteur (20 novembre 2026) : une colonne « Monnaie » qui affiche toujours deux décimales et le symbole d'une devise choisie.
+
+## À faire
+
+- [ ] Choix de la devise (EUR, USD, GBP, CHF, RSD, JPY…) sur la propriété Nombre au format Monnaie
+- [ ] Affichage selon la langue (\`Intl.NumberFormat\`), deux décimales, totaux du pied de tableau dans la même devise
+- [ ] Reprise des formats monétaires de Notion
+
+## Critères d'acceptation
+
+- [ ] Tests du format
+- [ ] Critères communs (\`CLAUDE.md\`)`,
+  },
+  {
+    cle: 'C2.8',
+    numero: 301,
+    epique: 'C2',
+    titre: 'feat(database): groupes repliables dans le kanban (colonnes et groupes)',
+    taille: 'M',
+    dependances: [],
+    priorite: 'medium',
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{C2}} · **Phase :** 6 · **Taille :** M · **Priorité :** moyenne
+**Dépend de :** #288
+
+## Contexte
+
+Demande de l'auteur (20 novembre 2026), capture de Notion à l'appui : un kanban dont les **colonnes** suivent une sélection (la note) et dont les cartes sont réparties en **groupes** repliables qui traversent toutes les colonnes (type de produit : Loisirs, Maison, Musique, Voyage). C'est le « sous-groupe » des vues tableau de Notion.
+
+## À faire
+
+- [ ] Vue kanban : réglages « Colonnes » (sélection actuelle) et « Groupes » (seconde sélection, facultative)
+- [ ] Une section par option du groupe (et « Sans … »), repliable, titre et nombre de cartes ; colonnes alignées d'une section à l'autre, en-têtes des colonnes en haut
+- [ ] « Nouvelle page » dans chaque case (colonne × groupe) : la carte reçoit les deux valeurs
+- [ ] Glisser-déposer d'une case à l'autre : change la colonne et le groupe ; au clavier aussi
+- [ ] Import Notion : \`sub_group_by\` d'une vue tableau
+- [ ] Sections virtualisées pour une grande base
+
+## Critères d'acceptation
+
+- [ ] Critères communs (\`CLAUDE.md\`)`,
+  },
+  {
     cle: 'C3.1',
     numero: 130,
     epique: 'C3',
@@ -3188,6 +3871,34 @@ Le suivi de {{C7.3}} récupère déjà les tickets assignés (non terminés) à 
     ],
   },
   {
+    cle: 'C9.4',
+    numero: 336,
+    epique: 'C9',
+    titre: 'fix(google-calendar): le compte connecté est perdu à chaque redémarrage',
+    taille: 'S',
+    dependances: [],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{C9}} · **Phase :** 1 · **Taille :** S · **Priorité :** haute
+
+## Contexte
+
+Au lancement, \`src-tauri/src/lib.rs\` relit les réglages enregistrés de chaque connecteur (\`secrets::connector_config\`, jetons remis depuis le trousseau) puis appelle \`connector.configure(saved)\`. Pour Google Agenda, \`configure\` passe par \`GoogleCalendarConfig::from_input(input, &current)\`, qui traite ce qu'il reçoit comme une saisie de l'interface : le compte connecté (jeton d'actualisation) et la liste des agendas ne sont repris que de la configuration **précédente**, vide au lancement. Le connecteur se retrouve donc déconnecté à chaque redémarrage, et les agendas choisis sont oubliés.
+
+C'est voulu pour les saisies de l'interface (test \`l_interface_ne_peut_ni_inventer_un_compte_ni_un_agenda\`), mais pas pour la relecture au démarrage. Les tests du connecteur ne le voyaient pas : leur aide \`connected()\` écrit la configuration directement, sans passer par \`configure\`.
+
+## À faire
+
+- [ ] Test qui reproduit le défaut : configuration connectée → \`serde_json::to_value\` → nouveau connecteur → relecture → le compte est connecté
+- [ ] Relecture propre au lancement (\`GoogleCalendarConnector::restore\`), appelée seulement par \`lib.rs\`, qui reprend compte et agendas avec les mêmes contrôles (identifiant client, adresses iCal)
+
+## Critères d'acceptation
+
+- [ ] Le compte Google et les agendas choisis survivent au redémarrage
+- [ ] L'interface ne peut toujours pas inventer un compte ni un agenda (\`configure\` inchangé)
+- [ ] Trousseau indisponible : le connecteur démarre déconnecté, sans erreur bloquante
+- [ ] Critères communs (\`CLAUDE.md\`) : aucune régression des fonctions du README ; vérifications locales vertes`,
+  },
+  {
     cle: 'C10.1',
     numero: 200,
     epique: 'C10',
@@ -3256,6 +3967,93 @@ Le suivi de {{C7.3}} récupère déjà les tickets assignés (non terminés) à 
       'Les imports Notion, Markdown et Obsidian gardent leur comportement',
     ],
     domaines: ['core', 'connectors'],
+  },
+  {
+    cle: 'C10.4',
+    numero: 286,
+    epique: 'C10',
+    titre: "fix(notion): arborescence, ordre, icônes, fichiers et vues à l'import",
+    taille: 'L',
+    dependances: ['C10.1', 'C10.2'],
+    priorite: 'high',
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{C10}} · **Phase :** 1 · **Taille :** L · **Priorité :** haute
+**Dépend de :** {{C10.1}}, {{C10.2}}
+
+## Contexte
+
+Retour de l'auteur (20 novembre 2026) après un import réel : toutes les pages arrivent, mais l'ordre et l'arborescence sont en général perdus ; des icônes manquent ; les encarts de fichiers et de documents intégrés ont disparu ; des vues filtrées des bases manquent.
+
+## À faire
+
+- [ ] Arborescence : une page dont le parent Notion est importé dans le même lot est rangée sous lui, quel que soit l'ordre de découverte (recherche, cases cochées)
+- [ ] Ordre : celui des blocs du parent (sous-pages, bases), puis le titre
+- [ ] Icônes : emoji, image hébergée par Notion ou externe (téléchargée en pièce jointe), icône personnalisée de l'espace
+- [ ] Couvertures hébergées par Notion téléchargées
+- [ ] Blocs \`file\`, \`pdf\`, \`video\`, \`audio\`, \`embed\`, \`bookmark\` : encart de fichier ou aperçu de lien, plus jamais un simple paragraphe ou rien
+- [ ] Vues des bases : celles que l'API ou l'export décrivent (filtres, tris, regroupement) ; sinon, le rapport d'import le dit
+
+## Critères d'acceptation
+
+- [ ] Tests sur des réponses d'API enregistrées : arbre et ordre conservés
+- [ ] Critères communs (\`CLAUDE.md\`)`,
+  },
+  {
+    cle: 'C10.5',
+    numero: 299,
+    epique: 'C10',
+    titre: 'feat(import): importer des carnets OneNote (Microsoft Graph)',
+    taille: 'L',
+    dependances: ['C10.2'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{C10}} · **Phase :** 1 · **Taille :** L · **Priorité :** moyenne
+**Dépend de :** {{C10.2}}
+
+## Contexte
+
+Demande de l'auteur (20 novembre 2026) : reprendre ses carnets OneNote. Les fichiers \`.one\` / \`.onepkg\` sont un format binaire fermé ; Microsoft Graph donne les carnets, groupes de sections, sections et pages (HTML), avec images, pièces jointes et encre (InkML).
+
+## À faire
+
+- [ ] Connecteur \`onenote\` désactivé par défaut : connexion OAuth de bureau (PKCE, retour sur \`127.0.0.1\`), portée \`Notes.Read\`, comptes personnels et professionnels ; jetons au trousseau, identifiant d'application documenté
+- [ ] Choix des carnets et sections (arbre avec cases à cocher, comme Notion)
+- [ ] Arborescence : carnet → dossier, groupe de sections et section → page parente, pages et sous-pages (niveau OneNote) dans leur ordre
+- [ ] Contenu HTML → blocs Inkoi (titres, listes, cases « À faire », tableaux, images, pièces jointes, liens) ; mise en page libre (positions absolues) ramenée au flux ; encre (\`includeInkML\`) en bloc dessin
+- [ ] Débit de Graph respecté (\`429\`, \`Retry-After\`), progression, annulation, rapport des éléments non convertis ; rien n'est écrasé
+- [ ] Moteur démo : carnet simulé
+
+## Critères d'acceptation
+
+- [ ] Lecture seule : rien ne part vers OneNote
+- [ ] Tests sur des réponses Graph enregistrées
+- [ ] Critères communs (\`CLAUDE.md\`)`,
+  },
+  {
+    cle: 'C10.6',
+    numero: 300,
+    epique: 'C10',
+    titre: 'feat(import): importer un espace Craft (export Markdown ou ZIP)',
+    taille: 'M',
+    dependances: ['C10.1'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{C10}} · **Phase :** 1 · **Taille :** M · **Priorité :** moyenne
+**Dépend de :** {{C10.1}}
+
+## Contexte
+
+Demande de l'auteur (20 novembre 2026) : reprendre ses documents Craft. Craft exporte un document ou un espace en Markdown (ZIP avec dossiers et images) ; le convertisseur Markdown de l'import Notion ({{C10.1}}) en fait l'essentiel.
+
+## À faire
+
+- [ ] Import d'un export Craft (dossier ou ZIP Markdown) : dossiers, documents, sous-pages (cartes de page), ordre
+- [ ] Particularités de Craft : blocs de page imbriqués, cases à cocher, surlignages et couleurs, blocs de code, légendes d'images, liens entre documents réécrits vers les pages importées
+- [ ] Étude de l'API de Craft : import direct si elle donne l'arborescence et le contenu
+- [ ] Même règle d'import : rien n'est écrasé, rapport des éléments non convertis, bouton dans Réglages › Données
+
+## Critères d'acceptation
+
+- [ ] Export Craft fictif de test (sans donnée réelle) importé sans perte de texte
+- [ ] Critères communs (\`CLAUDE.md\`)`,
   },
   {
     cle: 'L1.1',

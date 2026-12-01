@@ -316,6 +316,7 @@ parallèle, sur le modèle de Jira)
   un seul client OAuth, synchronisés en parallèle ; un accès retiré ne touche que son compte ;
   un agenda vu de plusieurs comptes n'apparaît qu'une fois ; reprise sans perte ni reconnexion
   d'une installation à un seul compte.
+- `fix(google-calendar): le compte connecté est perdu à chaque redémarrage` (S). Au lancement, `src-tauri/src/lib.rs` relit les réglages enregistrés de chaque connecteur (`secrets::connector_config`, jetons remis depuis le trousseau) puis appelle `connector.configure(saved)` (#336).
 
 **C10. Import depuis Notion** (ajoutée le 30 octobre 2026 à la demande de l'auteur)
 
@@ -329,6 +330,8 @@ parallèle, sur le modèle de Jira)
   à jour les pages déjà importées » pour Craft (export et API Craft Connect) : empreinte du contenu
   importé, version « avant un import », page modifiée dans Inkoi gardée et nommée, rien de
   supprimé ; libellés « Connexions » et « API Craft Connect ». Constat du 29 novembre 2026.
+- `feat(import): importer des carnets OneNote (Microsoft Graph)` (L). Demande de l'auteur (20 novembre 2026) : reprendre ses carnets OneNote (#299).
+- `feat(import): importer un espace Craft (export Markdown ou ZIP)` (M). Demande de l'auteur (20 novembre 2026) : reprendre ses documents Craft (#300).
 
 ### Phase 2 — Refonte visuelle
 
@@ -352,6 +355,18 @@ parallèle, sur le modèle de Jira)
   - `fix(editor): coller sur une sélection quand la barre de mise en forme est affichée` (S, #285) ;
   - `feat(editor): titre et légende d'un bloc de code` (S, #291) ;
   - `feat(ui): plusieurs pages ouvertes en onglets` (M, #292).
+- `feat(editor): encart de fichiers (dépôt, sélection multiple, fichiers rattachés) et encart de lien` (M). Demande de l'auteur (20 novembre 2026), capture de Notion à l'appui (« Charger ou intégrer un fichier », « Ajouter un lien avec un aperçu visuel du site Web ») : un encart posé dans la page, visibl… (#295).
+- `feat(editor): icône du connecteur sur les commandes / de la section Connecteurs` (S). Demande de l'auteur (20 novembre 2026) : dans le menu des commandes `/`, la section Connecteurs montre des icônes génériques ; le logo du connecteur (Jira, Confluence, Google Agenda, Notion…) les d… (#296).
+- `feat(ui): note rapide depuis l'icône de la zone de notification` (M). Demande de l'auteur (20 novembre 2026) : garder Inkoi ouvert dans la zone de notification (icône déjà présente depuis #98 pour les rappels) et, d'un double-clic sur l'icône, ouvrir une mini-fenêtre… (#298).
+- `feat(ai): rendre l'IA trouvable quand elle est désactivée (Copilot détecté, Assistant, palette)` (S). Retour de l'auteur (20 novembre 2026) : « aucune option IA dans l'application, pas de tchat, pas de bouton », alors que GitHub Copilot CLI est connecté sur le poste (#303).
+- `feat(editor): page mise en forme façon Craft (feuille sur un arrière-plan, style de page)` (M). Demande de l'auteur (20 novembre 2026), captures de Craft à l'appui (#315).
+- `feat(editor): panneau « Insérer » à glisser-déposer, séparateurs décoratifs et saut de page` (M). Demande de l'auteur (20 novembre 2026), capture de Craft à l'appui (#316).
+- `feat(editor): format des blocs façon Craft (styles de texte, cartes de pages, décorations Focus et Bloc)` (M). Demande de l'auteur (20 novembre 2026), capture du panneau « Format » de Craft à l'appui (#317).
+- `feat(editor): blocs de commande exécutables (documentation de développeurs)` (L). Demande de l'auteur (20 novembre 2026) : une variante du bloc de code, le **bloc de commande** (#318).
+- `feat(editor): « Insérer en dessous » dans les actions d'un bloc` (S). Demande de l'auteur (20 novembre 2026) : la poignée d'un bloc propose « Insérer au-dessus », il manque l'option inverse (#319).
+- `feat(editor): notes vocales (enregistrement dans l'application, import de dictaphone)` (M). Demande de l'auteur (20 novembre 2026) : enregistrer des notes vocales directement dans Inkoi, ou importer les enregistrements d'un dictaphone (#321).
+- `feat(ai): transcrire une note vocale et en faire une page enrichie` (L). Demande de l'auteur (20 novembre 2026) : transcrire une note vocale (enregistrée ou importée) puis en faire une page enrichie (#322).
+- `feat(ui): ouvrir une page dans un nouvel onglet depuis un lien, la recherche et l'accueil` (M). Demande de l'auteur (30 novembre 2026) : la barre d'onglets est là, mais l'application n'en utilise jamais qu'un, faute de savoir comment en ouvrir un autre (#518).
 
 **D2. Bibliothèque et dossiers**
 
@@ -409,6 +424,7 @@ parallèle, sur le modèle de Jira)
 - `feat(database): contenu riche des cartes, éditeur à blocs et commande « / »` (L, après la table
   des lignes). Éditeur des documents dans le détail d'une ligne, blocs des connecteurs (Jira,
   GitHub), aperçu sur la carte, contenu chargé à la demande.
+- `feat(core): recherche insensible aux caractères spéciaux (œ, đ, ß, apostrophes, tirets), partout` (M). Demande de l'auteur (30 novembre 2026) : une recherche insensible à la casse, aux accents et aux caractères spéciaux, partout (#520).
 
 **B3. Synchronisation bloc par bloc**
 
@@ -517,6 +533,7 @@ parallèle, sur le modèle de Jira)
   - `fix(database): pied de tableau des calculs empilé dans la première colonne` (S, #284) ;
   - `feat(database): vues Galerie, Liste et Blog, image des cartes` (L, #288) ;
   - `feat(database): format Monnaie avec devise et deux décimales` (S, #289).
+- `feat(database): groupes repliables dans le kanban (colonnes et groupes)` (M). Demande de l'auteur (20 novembre 2026), capture de Notion à l'appui : un kanban dont les **colonnes** suivent une sélection (la note) et dont les cartes sont réparties en **groupes** repliables qui… (#301).
 
 **C3. Connecteur GitHub**
 
