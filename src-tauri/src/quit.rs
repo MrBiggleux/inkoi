@@ -14,8 +14,9 @@
 //! - « Quitter » du menu de l'application (⌘Q sous macOS, `app_menu.rs`), du menu de l'icône de
 //!   la zone de notification, et l'installation d'une mise à jour : `app.exit`, donc
 //!   `RunEvent::ExitRequested` ;
-//! - la fermeture de la fenêtre principale quand l'icône ne la garde pas (`background.rs`) : elle
-//!   quitte l'application (la note rapide, préchargée et cachée, ne la garderait pas en vie).
+//! - la fermeture de la fenêtre principale quand ni l'icône ni le Dock ne la gardent
+//!   (`background.rs`, donc jamais sous macOS) : elle quitte l'application (la note rapide,
+//!   préchargée et cachée, ne la garderait pas en vie).
 //!
 //! Hors de portée : « Quitter » depuis le Dock et la fermeture de la session sous macOS (le
 //! système termine l'application sans passer par la boucle de Tauri, qui ne répond pas à

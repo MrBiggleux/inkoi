@@ -396,5 +396,11 @@ pub fn run() {
             if let tauri::RunEvent::ExitRequested { code, api, .. } = &event {
                 quit::on_exit_requested(app, *code, api);
             }
+            // Clic sur l'icône du Dock (macOS) : la fenêtre principale, cachée à sa fermeture
+            // (`background::on_close`), revient.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = &event {
+                background::show_main(app);
+            }
         });
 }

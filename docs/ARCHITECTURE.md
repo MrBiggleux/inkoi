@@ -898,7 +898,10 @@ pas encore envoyés, table `reminders_fired` reprise de l'ancienne liste `remind
 `src-tauri/src/background.rs`, toutes les 30 secondes, même fenêtre fermée : la notification du système part du
 cœur, puis l'évènement `inkoi://reminder` donne le toast. Le cœur n'a pas de traductions : l'interface lui envoie ses
 textes (`reminders_configure`), gardés pour le lancement suivant. **Zone de notification** (réglage `system.tray`,
-actif par défaut) : fermer la fenêtre la cache, l'icône la rouvre, son menu quitte Inkoi. **Lancement avec la
+actif par défaut) : fermer la fenêtre la cache, l'icône la rouvre, son menu quitte Inkoi. Sans icône, la fenêtre
+principale n'est cachée que si quelque chose montre encore qu'Inkoi tourne : sous macOS, où il reste dans le Dock
+(`background::dock_shows_app`, un clic sur le Dock la rouvre par `RunEvent::Reopen`, ⌘Q quitte) ; ailleurs, la
+fermeture quitte l'application (décidé le 1er décembre 2026). **Lancement avec la
 session** : `tauri-plugin-autostart`, fenêtre cachée (`--hidden`) ; `tauri-plugin-single-instance` montre la fenêtre
 déjà ouverte au lieu d'en lancer une seconde. Réglages › Général › Arrière-plan. **Taille et position de la
 fenêtre** (comme Gitsune) : `tauri-plugin-window-state` les enregistre à la fermeture (et en quittant) et les rétablit
@@ -906,8 +909,8 @@ fenêtre** (comme Gitsune) : `tauri-plugin-window-state` les enregistre à la fe
 (`tauri.conf.json`) et `background::start` la montre une fois replacée, sauf lancement caché ; la note rapide en est
 exclue. **Quitter sans rien perdre** (`src-tauri/src/quit.rs`) : « Quitter » du menu de l'application (⌘Q sous
 macOS : `app_menu.rs` remplace l'entrée prédéfinie de Tauri, qui terminait sans `ExitRequested`), du menu de l'icône
-et l'installation d'une mise à jour sont retenus ; fermer la fenêtre principale quand l'icône ne la garde pas quitte
-l'application, retenu de même. Le cœur envoie `inkoi://before-quit` ; la page lance ce qui attend
+et l'installation d'une mise à jour sont retenus ; fermer la fenêtre principale quand ni l'icône ni le Dock ne la
+gardent quitte l'application, retenu de même. Le cœur envoie `inkoi://before-quit` ; la page lance ce qui attend
 (`app/beforeQuit.ts` : saisies, enregistrements retardés des pages, documents, livres, diagrammes, thème et onglets,
 taille d'un widget de l'accueil, dernier morceau d'une note vocale), attend leurs écritures, la fin d'un gel
 (« Alléger les pages ») et les écritures locales encore en vol (`lib/backend/writesInFlight.ts`), puis répond par

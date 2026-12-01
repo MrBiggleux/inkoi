@@ -9,6 +9,10 @@
 //!   (`reminders_configure`), gardés en mémoire et dans la base pour le lancement suivant.
 //! - **Zone de notification** (réglage `system.tray`, actif par défaut) : fermer la fenêtre la
 //!   cache ; l'icône la rouvre, son menu quitte Inkoi.
+//! - **Sans icône** : fermer la fenêtre principale la cache quand même si quelque chose montre
+//!   encore qu'Inkoi tourne, c'est-à-dire sous macOS, où il reste dans le Dock (un clic l'y
+//!   rouvre, ⌘Q le quitte), comme les autres applications. Ailleurs, rien ne le montrerait : la
+//!   fermeture quitte l'application.
 //! - **Lancement avec la session** : greffon `autostart`, fenêtre cachée (`--hidden`).
 //! - **Note rapide** (#298, `quick_note.rs`) : double-clic sur l'icône (deux clics rapprochés,
 //!   Windows et macOS), entrée du menu (tous systèmes, Linux n'envoyant pas les clics de l'icône)
@@ -143,32 +147,45 @@ pub fn start(app: &AppHandle) {
 /// Ce que fait la fermeture d'une fenêtre.
 #[derive(Debug, PartialEq, Eq)]
 pub enum OnClose {
-    /// Cachée : la note rapide, ou la fenêtre principale quand l'icône est là pour la rouvrir.
+    /// Cachée : la note rapide, ou la fenêtre principale quand l'icône ou le Dock est là pour la
+    /// rouvrir.
     Hide,
     /// Quitter l'application, après que la page a envoyé ce qui attend (`quit.rs`) : la fenêtre
-    /// principale sans icône. Détruire la seule fenêtre principale laisserait le processus en
-    /// vie, sans fenêtre ni icône, tenu par la note rapide préchargée et cachée.
+    /// principale quand plus rien ne montrerait qu'Inkoi tourne (ni icône, ni Dock). Détruire la
+    /// seule fenêtre principale laisserait le processus en vie, sans fenêtre ni icône, tenu par
+    /// la note rapide préchargée et cachée.
     Quit,
     /// Fermée : toute autre fenêtre.
     Close,
 }
 
-/// La décision, à part pour être testée.
-pub fn on_close(label: &str, tray_kept: bool) -> OnClose {
+/// Le Dock montre-t-il Inkoi, fenêtre cachée comprise ? Sous macOS, oui : Inkoi est une
+/// application ordinaire, qui ne retire jamais son icône du Dock (ni `LSUIElement` dans
+/// `Info.plist`, ni politique d'activation « accessoire » : un test le tient). Les autres
+/// systèmes n'ont rien de tel : une fenêtre cachée y quitte aussi la barre des tâches.
+pub const fn dock_shows_app() -> bool {
+    cfg!(target_os = "macos")
+}
+
+/// La décision, à part pour être testée. La fenêtre principale n'est cachée que si quelque chose
+/// montre encore qu'Inkoi tourne et permet de la rouvrir : l'icône de la zone de notification
+/// (`tray_kept`) ou le Dock (`dock_shown`). Sinon l'application quitte.
+pub fn on_close(label: &str, tray_kept: bool, dock_shown: bool) -> OnClose {
     match label {
         quick_note::LABEL => OnClose::Hide,
-        "main" if tray_kept => OnClose::Hide,
+        "main" if tray_kept || dock_shown => OnClose::Hide,
         "main" => OnClose::Quit,
         _ => OnClose::Close,
     }
 }
 
-/// La fenêtre se ferme : cachée si l'icône est là pour la rouvrir, sinon l'application quitte.
+/// La fenêtre se ferme : cachée si l'icône ou le Dock est là pour la rouvrir, sinon
+/// l'application quitte.
 pub fn on_close_requested(window: &tauri::Window, api: &tauri::CloseRequestApi) {
     let app = window.app_handle();
     let tray_kept =
         app.state::<AppState>().background.tray.load(Ordering::Relaxed) && app.tray_by_id(TRAY_ID).is_some();
-    match on_close(window.label(), tray_kept) {
+    match on_close(window.label(), tray_kept, dock_shows_app()) {
         OnClose::Hide => {
             api.prevent_close();
             let _ = window.hide();
@@ -181,7 +198,7 @@ pub fn on_close_requested(window: &tauri::Window, api: &tauri::CloseRequestApi) 
     }
 }
 
-/// Affiche la fenêtre principale (icône, menu, second lancement).
+/// Affiche la fenêtre principale (icône, menu, second lancement, clic sur le Dock).
 pub fn show_main(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
@@ -423,15 +440,69 @@ mod tests {
     use super::*;
     use inkoi_core::tasks::Task;
 
-    /// Relecture de la PR 538, point 5 : la fenêtre principale fermée sans icône quitte
-    /// l'application (la détruire laissait le processus en vie, tenu par la note rapide cachée).
+    /// Relecture de la PR 538, point 5 : la fenêtre principale fermée quitte l'application quand
+    /// plus rien ne montrerait qu'elle tourne (la détruire laissait le processus en vie, tenu par
+    /// la note rapide cachée). L'icône ou le Dock la gardent : elle est cachée.
     #[test]
-    fn closing_the_main_window_quits_unless_the_tray_keeps_it() {
-        assert_eq!(on_close("main", true), OnClose::Hide);
-        assert_eq!(on_close("main", false), OnClose::Quit);
-        assert_eq!(on_close(quick_note::LABEL, false), OnClose::Hide);
-        assert_eq!(on_close(quick_note::LABEL, true), OnClose::Hide);
-        assert_eq!(on_close("autre", false), OnClose::Close);
+    fn closing_the_main_window_quits_unless_something_still_shows_the_app() {
+        assert_eq!(on_close("main", true, false), OnClose::Hide);
+        assert_eq!(on_close("main", false, true), OnClose::Hide);
+        assert_eq!(on_close("main", true, true), OnClose::Hide);
+        assert_eq!(on_close("main", false, false), OnClose::Quit);
+        for (tray, dock) in [(false, false), (true, false), (false, true), (true, true)] {
+            assert_eq!(on_close(quick_note::LABEL, tray, dock), OnClose::Hide);
+            assert_eq!(on_close("autre", tray, dock), OnClose::Close);
+        }
+    }
+
+    /// Seul macOS a un Dock : ailleurs, sans icône, la fenêtre fermée quitte l'application.
+    #[test]
+    fn only_macos_has_a_dock() {
+        assert_eq!(dock_shows_app(), cfg!(target_os = "macos"));
+        let without_tray = on_close("main", false, dock_shows_app());
+        if cfg!(target_os = "macos") {
+            assert_eq!(without_tray, OnClose::Hide);
+        } else {
+            assert_eq!(without_tray, OnClose::Quit);
+        }
+    }
+
+    /// `dock_shows_app` suppose qu'Inkoi ne retire jamais son icône du Dock. Le jour où il le
+    /// ferait (application « accessoire »), la fenêtre cachée ne laisserait plus rien voir : la
+    /// décision devrait alors lire l'état réel du Dock au lieu de le supposer.
+    #[test]
+    fn the_app_never_leaves_the_dock() {
+        fn sources(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+            for entry in std::fs::read_dir(dir).unwrap().flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    sources(&path, out);
+                } else if path.extension().is_some_and(|e| e == "rs") {
+                    out.push(path);
+                }
+            }
+        }
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        // Noms coupés en deux pour que ce test ne se trouve pas lui-même.
+        let calls = [
+            concat!("set_activation", "_policy"),
+            concat!("set_dock", "_visibility"),
+            concat!("Activation", "Policy"),
+        ];
+        let mut files = Vec::new();
+        sources(&root.join("src"), &mut files);
+        assert!(files.len() > 10, "sources introuvables : {files:?}");
+        for file in files {
+            let text = std::fs::read_to_string(&file).unwrap();
+            for call in calls {
+                assert!(!text.contains(call), "{} retire Inkoi du Dock ({call})", file.display());
+            }
+        }
+        let hidden = concat!("LSUI", "Element");
+        for name in ["Info.plist", "tauri.conf.json"] {
+            let text = std::fs::read_to_string(root.join(name)).unwrap();
+            assert!(!text.contains(hidden), "{name} retire Inkoi du Dock ({hidden})");
+        }
     }
 
     /// Relecture de la PR 511, point 8 : le rappel d'une tâche de fiche dit sa tâche et sa ligne
