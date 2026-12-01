@@ -218,7 +218,7 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
   (`tableStyles.test.ts`), et la vue reprend le texte de l'interface au lieu d'hériter de celui du document
   (`--ui-font-size`, `--ui-line-height` : docs/UI.md §3).
 - Mentions : `dateMention` (`id`, `date`, `time`, `reminder`, `done`), `personMention` (`name`, personnes retenues
-  dans le réglage `mentions.people`), menu `@` (`lib/naturalDate.ts` comprend « demain 9h », « lundi », « 25/12 »…).
+  dans le réglage `mentions.people`, 200 noms au plus, gardé par l'archive « toutes mes données »), menu `@` (`lib/naturalDate.ts` comprend « demain 9h », « lundi », « 25/12 »…).
   `docAgenda.ts` tire des documents les échéances du panneau Tâches : dates avec rappel, et dates écrites dans une
   tâche (cocher depuis le panneau coche la tâche).
 - Glisser-déposer par la poignée (`blockDrag.ts`) : aux **événements de pointeur** (souris, doigt, stylet), pas au

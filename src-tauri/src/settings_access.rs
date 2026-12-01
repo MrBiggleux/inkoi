@@ -40,6 +40,10 @@ const UI_KEYS: &[&str] = &[
     "ui.smartFolders",
     // Actions personnelles de l'IA (#7) : nom et consigne enregistrés par l'utilisateur.
     "ai.actions",
+    // Personnes déjà mentionnées dans les pages (`@`, `features/editor/mentions.tsx`) : noms
+    // seuls, les plus récents d'abord, 200 au plus. Repris d'une archive, comme les pages qui les
+    // citent.
+    "mentions.people",
     // Icônes de page importées par l'utilisateur (#290) : images `data:` réduites.
     "ui.icons",
     "ui.tabs",
@@ -110,6 +114,8 @@ mod tests {
             "ui.followPage",
             "ui.formatBar",
             "ui.lastPage",
+            // Menu `@` de l'éditeur (`features/editor/mentions.tsx`).
+            "mentions.people",
         ] {
             assert!(check_key(key).is_ok(), "{key}");
         }

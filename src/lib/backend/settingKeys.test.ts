@@ -22,13 +22,6 @@ const COMPUTED: Record<string, string> = {
   'store/theme.ts': 'key',
 };
 
-/**
- * Réglages refusés par le moteur depuis leur création, hors du thème, laissés à leur auteur : les
- * autoriser les fait aussi entrer dans l'archive « toutes mes données ». À retirer d'ici dès
- * qu'ils sont dans la liste du moteur (le test l'exige).
- */
-const KNOWN_GAPS = ['mentions.people'];
-
 function sources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const file = path.join(dir, entry.name);
@@ -83,15 +76,8 @@ describe('réglages lus et écrits par l’interface', () => {
 
   it('chaque réglage est accepté par le moteur', () => {
     const refused = [...keys]
-      .filter(([key]) => !allowed.has(key) && !KNOWN_GAPS.includes(key))
+      .filter(([key]) => !allowed.has(key))
       .map(([key, file]) => `${key} (${file})`);
     expect(refused).toEqual([]);
-  });
-
-  it('un réglage connu comme refusé l’est encore : sinon, le retirer de KNOWN_GAPS', () => {
-    for (const key of KNOWN_GAPS) {
-      expect(keys.has(key), key).toBe(true);
-      expect(allowed.has(key), key).toBe(false);
-    }
   });
 });

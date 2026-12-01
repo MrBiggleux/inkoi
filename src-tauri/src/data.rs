@@ -484,6 +484,9 @@ mod tests {
             .unwrap();
         store.set_setting("ui.theme", &json!({ "palette": "brume" })).unwrap();
         store
+            .set_setting("mentions.people", &json!(["Camille Martin"]))
+            .unwrap();
+        store
             .set_setting("connectors.config.jira", &json!({ "sites": [] }))
             .unwrap();
         let settings = exportable_settings(&store).unwrap();
@@ -491,11 +494,14 @@ mod tests {
         assert!(!text.contains("sk-ant-ancienne"));
         assert!(!text.contains("connectors.config"));
         assert!(text.contains("brume"));
+        // Personnes déjà mentionnées : des données de l'utilisateur, gardées avec le reste.
+        assert!(text.contains("Camille Martin"));
     }
 
     #[test]
     fn l_import_ne_reactive_pas_l_ia() {
         assert!(importable("ui.theme"));
+        assert!(importable("mentions.people"));
         assert!(!importable(settings_access::AI_PROVIDER_KEY));
         assert!(!importable("connectors.config.jira"));
         assert!(!importable(crate::shell::SETTINGS_KEY));
