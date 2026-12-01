@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { cardCoverInRow, cardImageInRow, cardImageSource, firstImage } from './cardImage';
+import {
+  cardCoverInRow,
+  cardImageInRow,
+  cardImageSource,
+  cardPicture,
+  firstImage,
+} from './cardImage';
 import { fileNames, fileRefs, isImageFile } from './files';
 import type { DatabaseContent, Row, View } from './model';
 import { urlFiles } from './ops';
@@ -88,6 +94,41 @@ describe('image d’une carte', () => {
     expect(cardCoverInRow(view({ card: { image: 'content' } }), image)).toBeNull();
     expect(cardCoverInRow(view({ type: 'board' }), image)).toBeNull();
     expect(cardCoverInRow(view(), row({}))).toBeNull();
+  });
+
+  it('« Première image du contenu » : sans image dans le contenu, la couverture de la ligne', () => {
+    const content = view({ type: 'board', card: { image: 'content' } });
+    const covered: Row = { ...row({}, 'c.png'), coverLook: { y: 30 } };
+    // L'image vient d'être mise en couverture : elle a quitté le contenu, la carte la garde.
+    expect(cardPicture(content, covered, null)).toEqual({
+      image: 'c.png',
+      cover: { type: 'image', value: 'c.png', y: 30 },
+    });
+    // Une image dans le contenu passe avant la couverture, sans sa position.
+    expect(cardPicture(content, covered, 'photo.png')).toEqual({ image: 'photo.png', cover: null });
+    // Contenu pas encore lu : rien, la couverture ne passe pas un instant devant son image.
+    expect(cardPicture(content, covered, undefined)).toEqual({ image: null, cover: null });
+    // Un dégradé remplit le cadre ; sans couverture, le cadre reste vide.
+    const gradient: Row = { ...row({}), coverLook: { type: 'gradient', value: 'aurore' } };
+    expect(cardPicture(content, gradient, null)).toEqual({
+      image: null,
+      cover: { type: 'gradient', value: 'aurore' },
+    });
+    expect(cardPicture(content, row({}), null)).toEqual({ image: null, cover: null });
+  });
+
+  it('les autres sources ne changent pas : automatique suit la couverture, une propriété non', () => {
+    const covered: Row = { ...row({}, 'c.png'), coverLook: { y: 30 } };
+    expect(cardPicture(view(), covered, 'c.png')).toEqual({
+      image: 'c.png',
+      cover: { type: 'image', value: 'c.png', y: 30 },
+    });
+    const property = view({ card: { image: 'property', imageProperty: 'f' } });
+    expect(cardPicture(property, covered, null)).toEqual({ image: null, cover: null });
+    expect(cardPicture(view({ card: { image: 'none' } }), covered, null)).toEqual({
+      image: null,
+      cover: null,
+    });
   });
 
   it('propriété choisie, aucune, contenu', () => {

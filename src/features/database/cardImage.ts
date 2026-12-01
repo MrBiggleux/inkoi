@@ -94,8 +94,16 @@ function contentImage(pageId: string, row: Row): Promise<string | null> {
   return found;
 }
 
-/** Image de la carte d'une ligne, `null` s'il n'y en a pas (ou pas encore). */
-export function useCardImage(pageId: string, db: DatabaseContent, view: View, row: Row) {
+/**
+ * Image de la ligne pour sa carte : `null` s'il n'y en a pas, `undefined` tant que le contenu, où
+ * il faut la chercher, n'est pas lu.
+ */
+function useRowImage(
+  pageId: string,
+  db: DatabaseContent,
+  view: View,
+  row: Row,
+): string | null | undefined {
   const inRow = cardImageInRow(db, view, row);
   const [loaded, setLoaded] = useState<{ key: string; image: string | null } | null>(null);
   const key = `${pageId}:${row.id}:${row.updatedAt}`;
@@ -110,5 +118,43 @@ export function useCardImage(pageId: string, db: DatabaseContent, view: View, ro
     };
   }, [inRow, key, pageId, row]);
   if (inRow !== undefined) return inRow;
-  return loaded?.key === key ? loaded.image : null;
+  return loaded?.key === key ? loaded.image : undefined;
+}
+
+/** Image de la carte d'une ligne, `null` s'il n'y en a pas (ou pas encore). */
+export function useCardImage(pageId: string, db: DatabaseContent, view: View, row: Row) {
+  return useRowImage(pageId, db, view, row) ?? null;
+}
+
+/** Ce qu'une carte montre dans son cadre : une image, et la couverture de la ligne s'il y a lieu. */
+export interface CardPicture {
+  image: string | null;
+  /** Couverture à suivre : sa position pour une image, son dégradé ou sa couleur sinon. */
+  cover: PageCover | null;
+}
+
+/**
+ * Ce que montre le cadre d'une carte. « Première image du contenu » retombe sur la couverture de
+ * la ligne quand son contenu n'a pas d'image : une image mise en couverture depuis le contenu
+ * (`useRowImageMove`) reste sur la carte, au lieu d'y laisser un cadre vide. Tant que le contenu
+ * n'est pas lu, rien : la couverture ne passe pas un instant devant l'image du contenu.
+ */
+export function cardPicture(view: View, row: Row, image: string | null | undefined): CardPicture {
+  const source = cardImageSource(view);
+  if (source === 'auto') return { image: image ?? null, cover: rowCover(row) };
+  if (source === 'content' && image === null) {
+    const cover = rowCover(row);
+    return { image: cover?.type === 'image' ? cover.value : null, cover };
+  }
+  return { image: image ?? null, cover: null };
+}
+
+/** Le cadre de la carte d'une ligne : son image et, s'il y a lieu, sa couverture. */
+export function useCardPicture(
+  pageId: string,
+  db: DatabaseContent,
+  view: View,
+  row: Row,
+): CardPicture {
+  return cardPicture(view, row, useRowImage(pageId, db, view, row));
 }

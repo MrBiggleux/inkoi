@@ -107,3 +107,27 @@ describe('repositionnement de la couverture', () => {
     expect(document.activeElement).toBe(buttons()[1]);
   });
 });
+
+describe('« Déplacer dans le contenu »', () => {
+  const toContent = () =>
+    host.querySelector<HTMLButtonElement>('.cover-actions button.cover-to-content');
+
+  it('absent tant que l’hôte ne sait pas le faire', () => {
+    expect(toContent()).toBeNull();
+  });
+
+  it('nommé en toutes lettres, pas par une flèche seule', () => {
+    const moved = vi.fn();
+    unmount();
+    const root = createRoot(host);
+    unmount = () => act(() => root.unmount());
+    act(() => root.render(<PageCover cover={cover} onChange={onChange} onMoveToContent={moved} />));
+    const button = toContent()!;
+    expect(button.textContent).toBe('Déplacer dans le contenu');
+    // Le libellé se replie à l'étroit (cover.css) : le nom accessible ne dépend pas de lui.
+    expect(button.getAttribute('aria-label')).toBe('Déplacer dans le contenu');
+    expect(button.querySelector('.cover-action-label')).not.toBeNull();
+    click(button);
+    expect(moved).toHaveBeenCalledTimes(1);
+  });
+});

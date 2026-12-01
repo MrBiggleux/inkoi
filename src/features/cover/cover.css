@@ -10,6 +10,9 @@
   background-color: var(--bg-elev-2);
   background-repeat: no-repeat;
   user-select: none;
+  /* La barre d'actions se règle sur la largeur de la couverture, pas sur celle de la fenêtre : un
+     volet de fiche ou un panneau ouvert la réduisent autant qu'un téléphone. */
+  container: cover / inline-size;
 }
 .page-cover.repositioning {
   cursor: grab;
@@ -76,12 +79,20 @@
 .cover-action-short {
   display: none;
 }
-@media (max-width: 480px) {
+/* Seuils en `rem` : ils suivent la taille du texte de l'interface, comme la barre elle-même.
+   D'abord « Changer » en court, puis « Déplacer dans le contenu » réduit à son icône : la barre
+   garde ses cinq boutons sur une ligne, sans toucher les bords de la couverture. */
+@container cover (max-width: 37.5rem) {
   .cover-action-long {
     display: none;
   }
   .cover-action-short {
     display: inline;
+  }
+}
+@container cover (max-width: 30rem) {
+  .cover-action-label {
+    display: none;
   }
 }
 .cover-hint {

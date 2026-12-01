@@ -397,7 +397,7 @@ export function PageCover({
         </>
       ) : (
         <div className={`cover-actions${picker.anchor || layout.anchor ? ' visible' : ''}`}>
-          {/* À l'étroit, le libellé court : la barre garde ses cinq boutons sur une ligne. */}
+          {/* Couverture étroite : le libellé court, la barre garde ses cinq boutons sur une ligne. */}
           <button onClick={picker.toggle} aria-label={t('cover.change')}>
             <span className="cover-action-long">{t('cover.change')}</span>
             <span className="cover-action-short">{t('cover.changeShort')}</span>
@@ -424,7 +424,10 @@ export function PageCover({
               tabIndex={0}
               onClick={onMoveToContent}
             >
-              <ArrowDownToLine size={13} />
+              {/* Le geste inverse de « Mettre en couverture » : nommé, une flèche seule ne se
+                  devinait pas. Couverture étroite : l'icône seule (cover.css). */}
+              <ArrowDownToLine size={13} aria-hidden />
+              <span className="cover-action-label">{t('cover.toContent')}</span>
             </button>
           )}
           <button

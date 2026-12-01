@@ -399,7 +399,9 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
       alors plus citée, ni d'un côté ni de l'autre. Son fichier n'est pas retiré par le geste, et la version
       d'avant la porte.
   - Première image d'un contenu (`features/database/cardImage.ts`, `firstImage` : carte d'une base, photo d'une
-    recette) : la pièce jointe d'un bloc image, sinon son adresse, avec les règles de `imageSource.ts`.
+    recette) : la pièce jointe d'un bloc image, sinon son adresse, avec les règles de `imageSource.ts`. Une vue
+    réglée sur « Première image du contenu » retombe sur la couverture de la ligne quand son contenu n'a pas
+    d'image (`cardPicture`) : une image mise en couverture depuis le contenu reste sur la carte.
   - Recherche : seule la légende est indexée, comme avant. Exports, impression, aperçu d'une version, lecteur de
     livre et livre (PDF, EPUB) : ils lisent l'image de la pièce jointe (lot M1.2, section « Export »).
   - **« Alléger les pages »** (lot M1.5, ADR 0020 §4 et §5 ; `crates/inkoi-core/src/lighten.rs`,
