@@ -1471,7 +1471,23 @@ tenu à jour à chaque changement de format.
   ni types de pièces jointes. La phrase n'est jamais écrite ; la clé dérivée peut être gardée dans le trousseau du
   système (Gestionnaire d'identifiants Windows, Trousseau Apple, Secret Service sous Linux), sous `coffre-<coffre>`,
   par le trousseau de la session (`AppState::secrets`, `secrets::system_store`) : sous macOS, dans l'élément unique
-  des secrets d'Inkoi (voir les connecteurs).
+  des secrets d'Inkoi (voir les connecteurs). « Déconnecter » l'oublie par un effacement demandé (`delete_requested`),
+  hors de la garde de la session, qui ne protège que des effacements à l'aveugle. Dans cet ordre (`sync.rs`, `unlink`) :
+  la session est retirée sous son verrou (un « Déverrouiller » ne la trouve plus), la clé oubliée hors de tout verrou
+  (ni la session ni la base : macOS peut poser une question, et les écritures des pages ne l'attendent pas), puis la
+  base, sous son verrou. Si le trousseau refuse, ou si la clé reste sous « Notylus », la session est remise, rien ne
+  change et l'erreur s'affiche. « Se souvenir » écrit la clé hors de tout verrou ; les réglages ne s'écrivent ensuite
+  (`key_kept`, comme ceux de « Réglages » : `sync_configure`) que par `update_config`, sous le verrou de la base, en
+  revérifiant sous ce même verrou que la session est toujours là : un « Déconnecter » passé entre-temps ne voit pas ses
+  réglages revenir, et la clé écrite après lui est oubliée de nouveau. Ordre des verrous : la base, puis la session.
+  Exception à l'échec : rien à oublier. `keyring` ne distingue pas « pas de trousseau » (Linux sans Secret Service) de
+  « trousseau qui refuse » (les deux sont des `PlatformFailure` selon le système) ; les réglages retiennent donc si la
+  clé est gardée (`keyKept`) : établi à la connexion (une clé de ce coffre déjà au trousseau, sous « Inkoi » ou
+  « Notylus », compte même sans « se souvenir » ; illisible à ce moment, elle est tenue pour absente, et le lancement
+  suivant corrige), à l'enregistrement et à chaque lancement. Jamais gardée : la déconnexion aboutit quel que soit le
+  trousseau. Inconnu (réglages d'avant ce champ, trousseau illisible depuis) : elle échoue tant que le trousseau ne
+  répond pas, choix prudent pour macOS (décidé le 1er décembre 2026). Limite connue : un poste Linux sans Secret
+  Service, relié avant ce champ, ne se délie pas tant qu'un lancement n'a pas pu lire le trousseau.
 - **Choix du dossier** : la boîte de dialogue est ouverte par le cœur (`sync_choose_folder`). L'interface ne reçoit
   qu'un jeton et la description du dossier, et `sync_connect` n'accepte que ce jeton : aucun chemin ne vient de
   l'interface (même patron que `files_write`, `src-tauri/src/save_targets.rs`).
@@ -2107,21 +2123,48 @@ version qu'il ne reconnaît pas pose une question par élément (cinq demandes a
 l'élément `secrets` du service `Inkoi`, en JSON (`{"format":1,"secrets":{clé: valeur}}`) : une demande au plus. La
 signature stable (docs/SIGNATURE.md, « Signature du code macOS ») supprime aussi celle-là d'une version à l'autre.
 
-- **Lecture** : une fois par session, puis en mémoire (`Zeroizing`). Une lecture en échec (« Refuser », trousseau
-  verrouillé) est retenue pour la session : pas de nouvelle question, et rien ne s'écrit ni ne s'efface (un
-  enregistrement remplacerait sinon l'élément entier). Les connecteurs démarrent sans leurs secrets, et la garde
-  (`GuardedStore`, ci-dessous) refuse les enregistrements jusqu'au lancement suivant.
-- **Écriture** : l'élément entier est réécrit puis **relu** et comparé ; un écart est une écriture en échec. Le tout
-  sous un verrou : deux écritures proches (fenêtre principale, note rapide, tâches de fond, tous dans le même processus,
-  `tauri_plugin_single_instance`) ne s'écrasent pas.
+- **Lecture** : une fois par session, puis en mémoire pour les lectures (`Zeroizing`). Une lecture en échec
+  (« Refuser », trousseau verrouillé) est retenue pour la session : pas de nouvelle question, et rien ne s'écrit ni ne
+  s'efface (un enregistrement remplacerait sinon l'élément entier). Les connecteurs démarrent sans leurs secrets, la
+  garde (`GuardedStore`, ci-dessous) refuse les enregistrements jusqu'au lancement suivant, et l'interface le dit au
+  lancement (`secrets_status`, `src/lib/keychainNotice.ts`).
+- **Écriture** : chaque modification relit l'élément **au trousseau** (jamais la copie en mémoire), le modifie,
+  l'écrit, puis le **relit** et le compare ; un écart est une écriture en échec. La mémoire ne prend le nouvel état
+  qu'après cette relecture, et elle est relue après une écriture en échec (une écriture passée mais non vérifiée ne
+  laisse pas la mémoire et le trousseau en désaccord). Le tout sous un verrou : fenêtre principale, note rapide et
+  tâches de fond sont dans le même processus. `tauri_plugin_single_instance` sépare aussi la version de développement
+  de l'installée (même identifiant, même socket `/tmp/io_github_mrbiggleux_notylus_si.sock`) ; deux processus qui
+  écriraient quand même ne s'effaceraient pas, grâce à la relecture d'avant l'écriture, sauf à l'instant près.
 - **Reprise des éléments d'avant** (un par secret) : un secret absent de l'élément unique est cherché à son ancienne
-  place ; trouvé, il est copié, l'élément relu, puis l'ancienne place effacée. Une étape en échec laisse l'ancien
-  élément, repris au lancement suivant (la valeur sert dans la session). Une ancienne place illisible est une lecture en
-  échec, jamais un secret absent. Une clé absente n'est cherchée qu'une fois par session. Les secrets du service
-  `Notylus` (`RenamedStore`) et ceux encore en clair dans la base (`secrets::migrate`) passent par là aussi.
-- **Effacement** : l'ancienne place d'abord (sinon l'ancienne valeur reviendrait par la reprise), puis l'élément.
-- **Élément illisible** (pas du JSON) : copié dans `secrets.quarantaine.<horodatage>` avant d'être remplacé, jamais
-  remplacé sans cette copie. Un format plus récent (version suivante) n'est ni lu ni réécrit.
+  place ; trouvé, il est copié, l'élément relu, puis l'ancienne place effacée et **relue** : `keyring` 3.6.3 rend `Ok`
+  sous macOS même quand `SecKeychainItemDelete` échoue (`security-framework` ignore son code de retour), et la clé
+  n'est tenue pour absente de son ancienne place qu'après cette relecture. Une étape en échec laisse l'ancien élément,
+  repris ou effacé plus tard (la valeur sert dans la session). Une ancienne place illisible est une lecture en échec,
+  jamais un secret absent. Une clé absente n'est cherchée qu'une fois par session. Les secrets du service `Notylus`
+  (`RenamedStore`) et ceux encore en clair dans la base (`secrets::migrate`) passent par là aussi. `RenamedStore` suit la
+  même règle pour « Notylus » : son ancien service est lu sans cache (`NativeStore`), chaque effacement y est relu, un
+  effacement voulu qui y laisse la valeur échoue sans rien changer, et une opération à la fois (une reprise en cours ne
+  croise pas un effacement qui la rendrait vivante après lui). Un ancien élément (« Notylus » ou « Inkoi ») qui reste
+  après son effacement donne l'erreur `keyringStaleItem`, qui nomme le service et le compte à supprimer à la main
+  (relancer n'y change rien), et la session ne réessaie plus de l'effacer : chaque essai pourrait poser une question
+  de macOS à chaque enregistrement. Le lancement suivant réessaie une fois.
+- **Effacement** : l'ancienne place d'abord, effacement relu (sinon l'ancienne valeur reviendrait par la reprise),
+  puis l'élément. Si l'ancienne place ne s'efface pas, le secret reste aussi dans l'élément unique et l'erreur remonte.
+- **Format** : le champ `format` est lu d'abord, seul, membres en double compris (serde garderait sinon le dernier en
+  silence). L'entier `1` : lu. En double, ou toute autre valeur (`2`, `1.0`, `"1"`, `true`, `null`…), quelle que soit
+  la forme du reste (version suivante) : ni lu, ni copié, ni réécrit, et le message ne cite jamais le contenu. Toute
+  version d'Inkoi écrit ce champ ; un élément sans lui n'en vient pas.
+- **Élément illisible** (pas de l'UTF-8, pas un objet JSON, sans `format`, ou au format 1 mal formé : `secrets`
+  absent, en double, pas un objet de chaînes, ou une clé en double qui perdrait une valeur) : copié octet
+  pour octet dans `secrets.quarantaine.<empreinte>` (SHA-256 du contenu : une seule copie par contenu, même relancé),
+  copie relue, puis tenu pour vide et remplacé à la première écriture ; jamais remplacé sans copie relue. L'interface
+  le dit au lancement, avec le nom de la copie (Trousseaux d'accès, service « Inkoi »), dans les trois langues, et
+  rappelle de la supprimer une fois tout remis : elle peut contenir les jetons et la clé du coffre, que « Déconnecter »
+  n'efface pas d'elle.
+- **Élément effacé à la main en cours de session** : la modification suivante le trouve absent alors que la session
+  l'a vu. Le recréer avec la seule clé écrite perdrait les autres secrets, le réécrire depuis la mémoire déferait un
+  effacement voulu : plus rien ne s'écrit avant le lancement suivant (`KeyringUnavailable`, « disparu du trousseau »),
+  les lectures continuent sur la mémoire. Au lancement suivant, l'élément absent est un départ à neuf.
 - **Retour à une version d'avant** : elle cherche un élément par secret et ne trouve pas ceux qui ont été repris ; ses
   connecteurs démarrent sans jetons (à ressaisir). L'élément unique n'est pas touché : revenue à cette version-ci,
   l'application retrouve tout. Un jeton ressaisi dans l'ancienne version reste à son ancienne place, masqué par

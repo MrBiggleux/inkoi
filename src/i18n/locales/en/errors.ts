@@ -138,7 +138,9 @@ export const errors: Messages['errors'] = {
   noNotesToImport:
     'No notes to import: choose Markdown (.md) or text (.txt) files, or an Obsidian vault folder',
   keyringUnavailable:
-    'System keychain denied, locked or unavailable since Inkoi started: nothing was saved or erased. Restart Inkoi and allow access (on macOS, “Always Allow”); on Linux, install GNOME Keyring or KWallet',
+    'System keychain denied, locked or unavailable since Inkoi started: nothing was saved or erased. Restart Inkoi and allow access when the system asks; on Linux, install GNOME Keyring or KWallet',
+  keyringStaleItem:
+    'An old keychain item will not erase ({subject}): nothing was saved. Delete it by hand (Keychain Access on macOS: look for the service, then the account shown), then try again.',
   notADocx: 'This file is not a Word document (.docx): save it as .docx in Word',
   bookCompose: 'The book could not be typeset (an Inkoi defect, please report it)',
   interrupted: 'Dialog interrupted',

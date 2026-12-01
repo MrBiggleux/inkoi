@@ -3708,6 +3708,9 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
         new Notification(title, { body });
     },
 
+    /* Trousseau : la démonstration n'en a pas, rien à signaler. */
+    secretsStatus: () => Promise.resolve({ unread: false, quarantine: null }),
+
     /* Synchronisation : réservée à l'application (coffre chiffré dans un dossier). */
     syncStatus: () => Promise.resolve({ ...NO_SYNC }),
     syncChooseFolder: unavailable,

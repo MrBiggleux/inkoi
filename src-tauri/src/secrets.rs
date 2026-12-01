@@ -34,14 +34,17 @@
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 mod bundle;
 
-use std::sync::{Arc, OnceLock};
+use std::collections::HashSet;
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
 use bestiaire_ai::{Ai, Provider};
 use bestiaire_secrets::{KeyringStore, SecretError, SecretStore};
 use inkoi_connectors::credentials::{fill_secrets, secret_entries, secret_key, strip_secrets};
 use inkoi_connectors::google_calendar;
 use inkoi_core::SqliteStore;
+use serde::Serialize;
 use serde_json::{Map, Value};
+use zeroize::Zeroizing;
 
 use crate::error::Result;
 use crate::settings_access::AI_PROVIDER_KEY;
@@ -56,45 +59,132 @@ pub const LEGACY_SERVICE: &str = "Notylus";
 /// première lecture. On ne peut pas lister le trousseau : chaque secret passe donc au nouveau
 /// service quand il est lu, sans rien perdre s'il ne l'est jamais. Un ancien service qui ne
 /// répond pas est une lecture en échec, jamais un secret absent.
+///
+/// **Un effacement de l'ancien service est toujours relu** : `keyring` rend `Ok` sous macOS même
+/// quand `SecKeychainItemDelete` échoue. L'ancien magasin doit donc lire le trousseau à chaque
+/// appel (`NativeStore`, pas le `KeyringStore` du kit, dont le cache répondrait « absent »). Un
+/// effacement voulu qui laisse l'ancienne valeur échoue en le disant, sans rien changer : sinon,
+/// le secret reviendrait par la reprise. Une opération à la fois (`lock`) : une reprise en cours ne
+/// croise pas un effacement, qui la rendrait vivante après lui.
 pub struct RenamedStore<C, L> {
     current: C,
     legacy: L,
+    lock: Mutex<()>,
+    /// Clés que l'ancien service n'a pas (cherchées, ou effacées et relues) : pas de nouvelle
+    /// requête.
+    gone: Mutex<HashSet<String>>,
+    /// Clés dont l'ancienne valeur est restée après un effacement : pas de nouvel essai dans la
+    /// session (chacun pourrait poser une question de macOS à chaque enregistrement).
+    stuck: Mutex<HashSet<String>>,
+}
+
+/// Début du détail d'une erreur « ancien élément qui ne s'efface pas » ; la suite est le service
+/// et le compte (`Notylus : connector:…`), rendus à l'interface pour qu'on le supprime à la main
+/// (`ErrorCode::KeyringStaleItem`, `error.rs`).
+pub const STALE_ITEM: &str = "ancien élément qui ne s'efface pas : ";
+
+/// Erreur d'un ancien élément resté au trousseau après son effacement.
+pub fn stale_item(service: &str, key: &str) -> SecretError {
+    SecretError::Unavailable(format!("{STALE_ITEM}{service} : {key}"))
 }
 
 impl<C: SecretStore, L: SecretStore> RenamedStore<C, L> {
     pub fn new(current: C, legacy: L) -> Self {
-        Self { current, legacy }
+        Self {
+            current,
+            legacy,
+            lock: Mutex::new(()),
+            gone: Mutex::new(HashSet::new()),
+            stuck: Mutex::new(HashSet::new()),
+        }
+    }
+
+    fn lock(&self) -> bestiaire_secrets::Result<MutexGuard<'_, ()>> {
+        self.lock
+            .lock()
+            .map_err(|_| SecretError::Unavailable("trousseau d'Inkoi : verrou empoisonné".into()))
+    }
+
+    fn is_gone(&self, key: &str) -> bool {
+        self.gone.lock().is_ok_and(|gone| gone.contains(key))
+    }
+
+    fn mark_gone(&self, key: &str) {
+        if let Ok(mut gone) = self.gone.lock() {
+            gone.insert(key.to_owned());
+        }
+    }
+
+    fn is_stuck(&self, key: &str) -> bool {
+        self.stuck.lock().is_ok_and(|stuck| stuck.contains(key))
+    }
+
+    /// Efface la valeur de l'ancien service et vérifie par une lecture qu'elle a disparu. Une
+    /// relecture refusée est un échec, jamais « parti ». Restée : erreur qui nomme l'élément, et
+    /// plus d'essai dans la session.
+    fn erase_legacy(&self, key: &str) -> bestiaire_secrets::Result<()> {
+        if self.is_gone(key) {
+            return Ok(());
+        }
+        if self.is_stuck(key) {
+            return Err(stale_item(LEGACY_SERVICE, key));
+        }
+        self.legacy.delete(key)?;
+        match self.legacy.get(key)?.map(Zeroizing::new) {
+            None => {
+                self.mark_gone(key);
+                Ok(())
+            }
+            Some(_) => {
+                if let Ok(mut stuck) = self.stuck.lock() {
+                    stuck.insert(key.to_owned());
+                }
+                Err(stale_item(LEGACY_SERVICE, key))
+            }
+        }
     }
 }
 
 impl<C: SecretStore, L: SecretStore> SecretStore for RenamedStore<C, L> {
     fn get(&self, key: &str) -> bestiaire_secrets::Result<Option<String>> {
+        let _one = self.lock()?;
         if let Some(value) = self.current.get(key)? {
             return Ok(Some(value));
+        }
+        if self.is_gone(key) {
+            return Ok(None);
         }
         // Ancien service illisible : il garde peut-être ce secret. L'erreur remonte, car le dire
         // « absent » laisserait l'enregistrement suivant l'effacer (`GuardedStore`).
         let Some(value) = self.legacy.get(key)? else {
+            self.mark_gone(key);
             return Ok(None);
         };
         // Recopié d'abord : l'ancien n'est effacé que si le nouveau l'a bien reçu.
         if self.current.set(key, &value).is_ok() {
-            let _ = self.legacy.delete(key);
+            if let Err(SecretError::Unavailable(cause)) = self.erase_legacy(key) {
+                eprintln!("trousseau : ancien élément « {LEGACY_SERVICE} » « {key} » gardé ({cause})");
+            }
         }
         Ok(Some(value))
     }
 
     fn set(&self, key: &str, value: &str) -> bestiaire_secrets::Result<()> {
+        let _one = self.lock()?;
         self.current.set(key, value)?;
-        // Une ancienne valeur ne doit pas revenir après un effacement.
-        let _ = self.legacy.delete(key);
+        // L'ancienne valeur ne doit pas revenir : effacée et relue. Si elle reste, la nouvelle la
+        // masque, et un effacement voulu échouera en le disant plutôt que de la ramener.
+        if let Err(SecretError::Unavailable(cause)) = self.erase_legacy(key) {
+            eprintln!("trousseau : ancien élément « {LEGACY_SERVICE} » « {key} » gardé ({cause})");
+        }
         Ok(())
     }
 
     fn delete(&self, key: &str) -> bestiaire_secrets::Result<()> {
-        self.current.delete(key)?;
-        let _ = self.legacy.delete(key);
-        Ok(())
+        let _one = self.lock()?;
+        // L'ancien service d'abord, effacement relu : sinon la reprise ramènerait sa valeur.
+        self.erase_legacy(key)?;
+        self.current.delete(key)
     }
 }
 
@@ -151,20 +241,81 @@ impl<S: SecretStore> SecretStore for GuardedStore<S> {
     }
 }
 
+impl<S: SecretStore> GuardedStore<S> {
+    /// Effacement **demandé par l'utilisateur** (« Déconnecter » la synchronisation) : il sait ce
+    /// qu'il efface, la garde (qui protège des effacements à l'aveugle, d'un secret vide parce que
+    /// non lu) ne s'applique pas. L'échec remonte à l'appelant, jamais avalé.
+    pub fn delete_requested(&self, key: &str) -> bestiaire_secrets::Result<()> {
+        self.inner.delete(key)
+    }
+}
+
 /// Trousseau d'une session de l'application : secrets de l'ancien service repris à leur
 /// lecture (`RenamedStore`), aucun effacement à l'aveugle (`GuardedStore`).
 pub fn session_store<C: SecretStore, L: SecretStore>(current: C, legacy: L) -> GuardedStore<RenamedStore<C, L>> {
     GuardedStore::new(RenamedStore::new(current, legacy))
 }
 
-/// Trousseau de la session, au lancement : sous macOS, tous les secrets d'« Inkoi » dans un seul
-/// élément (`bundle`, une demande d'accès au plus) ; ailleurs, un élément par secret.
-pub fn system_store() -> Arc<dyn SecretStore> {
+/// Magasin du service « Inkoi » : sous macOS, tous les secrets dans un seul élément (`bundle`,
+/// une demande d'accès au plus) ; ailleurs, un élément par secret.
+#[cfg(target_os = "macos")]
+type Current = bundle::BundleStore<bundle::NativeStore>;
+#[cfg(not(target_os = "macos"))]
+type Current = KeyringStore;
+
+/// Trousseau de la session (`AppState::secrets`).
+pub type SessionStore = GuardedStore<RenamedStore<Current, bundle::NativeStore>>;
+
+/// Trousseau de la session, au lancement.
+pub fn system_store() -> Arc<SessionStore> {
     #[cfg(target_os = "macos")]
     let current = bundle::BundleStore::new(bundle::NativeStore::new(SERVICE));
     #[cfg(not(target_os = "macos"))]
     let current = KeyringStore::new(SERVICE);
-    Arc::new(session_store(current, KeyringStore::new(LEGACY_SERVICE)))
+    // Ancien service sans cache : ses effacements sont relus (`RenamedStore`).
+    Arc::new(session_store(current, bundle::NativeStore::new(LEGACY_SERVICE)))
+}
+
+/// Copie de quarantaine de l'élément des secrets faite dans la session (macOS seulement).
+pub trait Quarantined {
+    fn quarantined(&self) -> Option<String> {
+        None
+    }
+}
+
+impl Quarantined for KeyringStore {}
+
+impl<S: bundle::RawItems> Quarantined for bundle::BundleStore<S> {
+    fn quarantined(&self) -> Option<String> {
+        self.quarantine_name()
+    }
+}
+
+/// Ce que l'interface doit savoir du trousseau de la session, au lancement : jamais un secret.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SecretsStatus {
+    /// Une lecture a été refusée ou a échoué : des secrets manquent jusqu'au lancement suivant,
+    /// et rien de présent ne sera effacé (`GuardedStore`).
+    pub unread: bool,
+    /// Nom de la copie d'un élément des secrets illisible (Trousseaux d'accès, service « Inkoi »).
+    pub quarantine: Option<String>,
+}
+
+impl<C: SecretStore + Quarantined, L: SecretStore> GuardedStore<RenamedStore<C, L>> {
+    pub fn status(&self) -> SecretsStatus {
+        SecretsStatus {
+            unread: self.unread.get().is_some(),
+            quarantine: self.inner.current.quarantined(),
+        }
+    }
+}
+
+/// État du trousseau de la session, pour prévenir l'utilisateur au lancement.
+#[tauri::command]
+pub async fn secrets_status(app: tauri::AppHandle) -> Result<SecretsStatus> {
+    // Hors du fil asynchrone : le verrou du trousseau peut être tenu pendant une question de macOS.
+    crate::db::blocking(app, |state| Ok(state.secrets.status())).await
 }
 
 const CONNECTOR_CONFIG_PREFIX: &str = "connectors.config.";

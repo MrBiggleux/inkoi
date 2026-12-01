@@ -11,6 +11,12 @@ export const notices: Messages['notices'] = {
     overdue: 'rok je prošao',
     on: 'rok {date}',
   },
+  keychain: {
+    unread:
+      'Pristup sistemskom privesku za ključeve je odbijen ili je privezak zaključan pri pokretanju: konektori, AI ili sinhronizacija pokreću se bez nekih svojih tajni, i nijedna tajna koja nije mogla da se pročita neće biti obrisana. Ponovo pokrenite Inkoi i dozvolite pristup kada sistem to zatraži.',
+    quarantine:
+      'Stavka sa tajnama Inkoi-ja u privesku za ključeve nije mogla da se pročita: kopirana je neizmenjena pod „{name}“ (Keychain Access, servis „Inkoi“), a Inkoi je ponovo pokrenut bez tajni koje je sadržala. Ponovo unesite tokene i ključeve; čuvajte kopiju dok sve ponovo ne proradi, a zatim je obrišite: može da sadrži vaše tokene i ključ trezora za sinhronizaciju.',
+  },
   tray: {
     quickNote: 'Brza beleška',
     open: 'Otvori Inkoi',

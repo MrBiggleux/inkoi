@@ -149,7 +149,9 @@ export const errors = {
   noNotesToImport:
     'Aucune note à importer : choisissez des fichiers Markdown (.md) ou texte (.txt), ou le dossier d’un coffre Obsidian',
   keyringUnavailable:
-    'Trousseau du système refusé, verrouillé ou indisponible depuis le lancement d’Inkoi : rien n’a été enregistré ni effacé. Relancez Inkoi et autorisez l’accès (sous macOS, « Toujours autoriser ») ; sous Linux, installez GNOME Keyring ou KWallet',
+    'Trousseau du système refusé, verrouillé ou indisponible depuis le lancement d’Inkoi : rien n’a été enregistré ni effacé. Relancez Inkoi et autorisez l’accès quand le système le demande ; sous Linux, installez GNOME Keyring ou KWallet',
+  keyringStaleItem:
+    'Un ancien élément du trousseau ne s’efface pas ({subject}) : rien n’a été enregistré. Supprimez-le à la main (Trousseaux d’accès sous macOS : cherchez le service, puis le compte indiqués), puis recommencez.',
   notADocx:
     'Ce fichier n’est pas un document Word (.docx) : dans Word, enregistrez-le au format .docx',
   bookCompose: 'Le livre n’a pas pu être composé (défaut d’Inkoi, à signaler)',

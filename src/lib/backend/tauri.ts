@@ -430,6 +430,7 @@ export const tauriBackend: Backend = {
     if (granted) sendNotification({ title, body });
   },
 
+  secretsStatus: () => invoke('secrets_status'),
   syncStatus: () => invoke('sync_status'),
   syncChooseFolder: () => invoke('sync_choose_folder'),
   syncInspectFolder: (token) => invoke('sync_inspect_folder', { token }),

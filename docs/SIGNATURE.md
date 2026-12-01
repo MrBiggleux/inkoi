@@ -121,7 +121,8 @@ Créer un certificat…** ([aide d'Apple](https://support.apple.com/guide/keycha
 3. cocher **Me laisser ignorer les valeurs par défaut**, puis Continuer ; **Période de validité** : 3650 jours (le
    défaut, 365, obligerait à refaire un certificat chaque année, et un nouveau certificat est une nouvelle signature :
    une demande de plus) ; les autres écrans gardent leurs valeurs (clé RSA 2 048 bits, usage « Signature de code »),
-   emplacement : trousseau **session** ;
+   emplacement : trousseau **session**, ou mieux un trousseau à part (Fichier › Nouveau trousseau, « Inkoi-signature »,
+   verrouillé hors des compilations) : la clé privée n'est alors utilisable que trousseau déverrouillé ;
 4. vérifier dans un terminal :
 
    ```sh
@@ -136,6 +137,10 @@ Créer un certificat…** ([aide d'Apple](https://support.apple.com/guide/keycha
 **Le garder en lieu sûr** : clic droit sur le certificat › Exporter « Inkoi Signature »… au format `.p12`, avec un
 mot de passe, dans le gestionnaire de mots de passe (comme la clé minisign). Perdu, il faudrait en créer un autre :
 nouvelle signature, donc une demande d'accès de plus au lancement de la version suivante.
+
+**Ce que protège ce certificat** : le trousseau laisse toute application signée par lui, au même identifiant, lire
+l'élément des secrets d'Inkoi sans question. Qui peut signer avec sa clé privée peut donc lire tous les secrets. Elle
+ne doit servir qu'à `codesign`, à votre demande (ci-dessous : « Autoriser », jamais « Toujours autoriser »).
 
 ### 2. Compiler une version signée
 
@@ -156,8 +161,12 @@ Pour `npm run publication` (qui lance `tauri build`), exporter l'identité d'abo
 export APPLE_SIGNING_IDENTITY=<empreinte de « Inkoi Signature »>
 ```
 
-À la première compilation signée, macOS demande si `codesign` peut utiliser la clé « Inkoi Signature » : mot de
-passe de session, puis **Toujours autoriser**.
+À chaque compilation signée, macOS demande si `codesign` peut utiliser la clé « Inkoi Signature » : mot de passe de
+session (ou du trousseau à part), puis **Autoriser** à chaque fois, pas « Toujours autoriser ». Tauri appelle
+`codesign` pour chaque fichier qu'il signe (l'exécutable, puis l'application) : deux questions par compilation, ou
+plus. « Toujours autoriser » laisserait n'importe quel programme lancé dans votre session signer avec cette clé sans
+vous le demander, donc fabriquer un programme que le trousseau prendrait pour Inkoi. Ces questions sont le prix de
+cette garantie.
 
 L'application signée a l'**exécution renforcée** (`hardenedRuntime`, défaut de Tauri) et un seul droit,
 `com.apple.security.device.audio-input` (`src-tauri/Entitlements.plist`) : sans lui, le micro des notes vocales serait
@@ -182,17 +191,43 @@ Attendu : `Authority=Inkoi Signature`, `flags=0x10000(runtime)`, et une exigence
 (`certificate root = H"…"` ou `certificate leaf = H"…"`), **jamais** `cdhash`. Le script dit « signature stable » ou
 avertit.
 
-### 4. Constater que l'accès tient d'une version à l'autre
+### 4. Essayer, dans cet ordre
 
-1. Installer la première version signée et la lancer. La première fois, macOS demande l'accès une fois par ancien
-   élément (les secrets passent alors dans l'élément unique, puis les anciens sont effacés), ou une fois pour l'élément
-   unique s'il a été créé par une version non signée : **Toujours autoriser** à chaque fois.
-2. Dans Trousseaux d'accès, l'élément « Inkoi » (compte `secrets`), onglet **Contrôle de l'accès**, cite Inkoi.
-3. Compiler la version suivante avec le même certificat (`npm run app:build:macos`), l'installer, la lancer : **aucune
-   demande**.
+**Avant tout** (rien ne doit se perdre, mais on vérifie avec de quoi tout refaire) :
+
+- noter, depuis Trousseaux d'accès (service « Inkoi », et « Notylus » s'il en reste), chaque jeton de connecteur et
+  chaque clé d'IA, dans le gestionnaire de mots de passe ;
+- vérifier que l'on a la phrase secrète du coffre de synchronisation, et une copie du dossier du coffre ;
+- garder l'application actuelle (copie de `/Applications/Inkoi.app` ailleurs).
+
+**Puis la version sans certificat** (la reprise des secrets, sans la signature) :
+
+1. lancer la nouvelle version et cliquer **Refuser à chaque question** (une par ancien élément : un « Autoriser » par
+   réflexe à la deuxième en lancerait la reprise) : rien ne doit changer (les connecteurs démarrent sans leurs jetons,
+   un message le dit, rien n'est effacé ; Trousseaux d'accès montre les mêmes éléments qu'avant) ;
+2. la quitter, la relancer, cliquer **Autoriser** à chaque question (une par ancien élément) : les secrets passent dans
+   l'élément « Inkoi » (compte `secrets`), les anciens éléments disparaissent, connecteurs et IA marchent ;
+3. relancer la même compilation : aucune question (l'élément unique a été créé par elle). Une autre compilation non
+   signée en pose une, pour l'élément unique.
+
+**Seulement ensuite, le certificat** :
+
+1. créer le certificat (§ 1), compiler (`npm run app:build:macos`), vérifier (`npm run macos:check`), installer ;
+2. au premier lancement, une question pour l'élément unique (créé par la version non signée) : **Toujours autoriser** ;
+3. dans Trousseaux d'accès, l'élément « Inkoi » / `secrets`, onglet **Contrôle de l'accès**, cite Inkoi ;
+4. compiler la version suivante avec le même certificat, l'installer, la lancer : **aucune question**.
+
+**Ne pas revenir à une version d'avant une fois la reprise faite** : elle cherche un élément par secret et ne trouve
+plus ceux qui ont été repris ; ses connecteurs démarrent sans jetons. Rien n'est perdu (l'élément unique reste, et
+cette version-ci le retrouve), mais un jeton ressaisi dans l'ancienne version serait masqué ensuite par celui de
+l'élément unique.
 
 Un clic sur « Refuser » ne perd rien : les connecteurs démarrent sans leurs secrets, rien n'est écrit ni effacé
-jusqu'à la fermeture, et la question revient au lancement suivant.
+jusqu'à la fermeture, un message le dit au lancement, et la question revient au lancement suivant.
+
+Si un enregistrement dit qu'**un ancien élément ne s'efface pas** (service « Notylus » ou « Inkoi », compte nommé dans
+le message) : Trousseaux d'accès, rechercher le service, ouvrir l'élément du compte indiqué, Supprimer, puis
+recommencer dans Inkoi. Relancer Inkoi n'y change rien.
 
 ### 5. Ce que le certificat auto-signé ne change pas
 
@@ -219,6 +254,9 @@ Actions › New repository secret) :
 
 - `APPLE_CERTIFICATE` : le `.p12` exporté, en base64 sur une ligne (`base64 -i Inkoi-Signature.p12`) ;
 - `APPLE_CERTIFICATE_PASSWORD` : son mot de passe.
+
+À ne faire qu'en cas de besoin : quiconque peut modifier un workflow du dépôt (ou faire fusionner une PR qui le
+modifie) peut en extraire le certificat et sa clé, et signer un programme que le trousseau prendrait pour Inkoi.
 
 L'étape « Certificat de signature (macOS) » les passe à Tauri, qui les importe dans un trousseau temporaire et en
 déduit l'identité. Sans ces secrets, elle avertit et la compilation se fait sans signature stable. Non essayé : un

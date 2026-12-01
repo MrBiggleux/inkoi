@@ -23,6 +23,30 @@ booléens : `hasKey`, `hasToken`). Détail : [ARCHITECTURE.md](ARCHITECTURE.md),
   fermeture ; une reprise d'un ancien élément n'efface l'ancien qu'après avoir relu le nouveau.
 - **Rien de secret dans les journaux ni les erreurs** : seulement les noms des clés et la cause rapportée par le
   système.
+- **Mémoire** : les secrets gardés en mémoire par l'élément unique (macOS) et le texte écrit au trousseau sont effacés
+  à leur libération (`Zeroizing`, tampon d'écriture dimensionné d'avance pour ne pas être recopié), comme les
+  relectures de l'élément, de sa copie de quarantaine et d'un ancien élément après son effacement. Ce qui ne l'est
+  pas, sur les trois systèmes : la copie rendue par chaque lecture (`SecretStore::get` du kit rend un `String`, que
+  les connecteurs et l'IA gardent ensuite), les tampons internes de `serde_json` à la lecture de l'élément, ceux de
+  `keyring` et du système, et le cache du `KeyringStore` du kit sous Windows et Linux. La clé du coffre de
+  synchronisation passait directement par `keyring`, enveloppée dans `Zeroizing` ; elle passe maintenant par le
+  trousseau de la session : sa copie lue reste enveloppée (`sync.rs`), mais sous Windows et Linux sa forme
+  hexadécimale reste dans le cache du kit jusqu'à la fermeture (sous macOS, dans la mémoire effacée de l'élément).
+  Un processus qui lit la mémoire d'Inkoi voit de toute façon la clé déverrouillée, gardée pour la session.
+- **Ancien élément qui ne s'efface pas** (macOS : `keyring` ne dit pas l'échec d'un effacement) : l'enregistrement
+  qui l'effacerait échoue, plutôt que de laisser l'ancienne valeur revenir, et le message nomme le service et le
+  compte (`Notylus : connector:…`). Le supprimer à la main : Trousseaux d'accès, rechercher le service, ouvrir
+  l'élément du compte indiqué, puis Supprimer ; recommencer ensuite dans Inkoi.
+- **Copie de quarantaine** : un élément des secrets illisible est copié tel quel (`secrets.quarantaine.<empreinte>`)
+  avant d'être remplacé. Elle peut contenir tous les jetons et la clé du coffre ; « Déconnecter » ne l'efface pas.
+  Le message du lancement demande de la supprimer dans Trousseaux d'accès une fois tout remis.
+- **Signature du code (macOS)** : le trousseau reconnaît Inkoi à l'exigence désignée de sa signature (certificat
+  « Inkoi Signature », docs/SIGNATURE.md). Qui peut signer avec ce certificat peut produire un programme au même
+  identifiant, que le trousseau laisserait lire tout l'élément des secrets sans question. D'où : la clé privée du
+  certificat ne sert qu'à `codesign`, avec « Autoriser » (une fois par compilation) plutôt que « Toujours autoriser »,
+  ou dans un trousseau à part verrouillé ; son `.p12` ne va dans les secrets GitHub que si une version doit être
+  compilée par Actions (quiconque peut modifier un workflow du dépôt peut l'en extraire). Ce n'est pas une
+  régression : sans signature ni exécution renforcée, une injection de code dans Inkoi suffisait déjà.
 
 ## Journal verrouillable (#111, ADR 0012)
 

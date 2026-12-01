@@ -284,6 +284,9 @@ pub enum ErrorCode {
     /* Secrets */
     /// Trousseau du système absent, verrouillé ou refusé ; `detail`. Rien n'est écrit ailleurs.
     KeyringUnavailable,
+    /// Un ancien élément du trousseau reste après son effacement (`keyring` ne dit pas l'échec
+    /// sous macOS) ; `subject` : service et compte, à supprimer à la main. Rien n'a changé.
+    KeyringStaleItem,
     /* Manuscrit Word (L1.11) */
     /// Fichier qui n'est pas un document Word (.docx).
     NotADocx,
@@ -533,7 +536,10 @@ impl From<SyncError> for Error {
 impl From<SecretError> for Error {
     fn from(e: SecretError) -> Self {
         match e {
-            SecretError::Unavailable(detail) => err!(KeyringUnavailable).detail(detail),
+            SecretError::Unavailable(detail) => match detail.strip_prefix(crate::secrets::STALE_ITEM) {
+                Some(item) => err!(KeyringStaleItem).subject(item),
+                None => err!(KeyringUnavailable).detail(detail),
+            },
         }
     }
 }
@@ -654,6 +660,11 @@ mod tests {
         );
         let e: Error = bestiaire_secrets::SecretError::Unavailable("verrouillé".into()).into();
         assert_eq!(e.code, ErrorCode::KeyringUnavailable);
+        let e: Error = crate::secrets::stale_item("Notylus", "ai:anthropic").into();
+        assert_eq!(
+            (e.code, e.subject.as_deref()),
+            (ErrorCode::KeyringStaleItem, Some("Notylus : ai:anthropic"))
+        );
         let e: Error = AiError::from(bestiaire_secrets::SecretError::Unavailable("verrouillé".into())).into();
         assert_eq!(e.code, ErrorCode::KeyringUnavailable);
     }

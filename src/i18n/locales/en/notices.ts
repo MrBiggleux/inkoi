@@ -11,6 +11,12 @@ export const notices: Messages['notices'] = {
     overdue: 'overdue',
     on: 'due {date}',
   },
+  keychain: {
+    unread:
+      'System keychain denied or locked at startup: connectors, AI or sync start without some of their secrets, and no secret that could not be read will be erased. Restart Inkoi and allow access when the system asks.',
+    quarantine:
+      'Inkoi’s secrets item in the keychain was unreadable: it was copied as is under “{name}” (Keychain Access, service “Inkoi”), and Inkoi started again without the secrets it held. Enter your tokens and keys again; keep the copy until everything works again, then delete it: it may hold your tokens and the sync vault key.',
+  },
   tray: {
     quickNote: 'Quick note',
     open: 'Open Inkoi',

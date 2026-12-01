@@ -26,6 +26,7 @@ import { inviteToAi } from '@/features/ai/aiInvite';
 import { startUpdateChecks, useUpdates } from '@/store/updates';
 import { useConfluence } from '@/lib/confluence';
 import { useJira } from '@/lib/jira';
+import { warnAboutKeychain } from '@/lib/keychainNotice';
 import { useT } from '@/i18n';
 import { useLanguageStore } from '@/store/language';
 import { backend } from '@/lib/backend';
@@ -179,6 +180,8 @@ export function App() {
     });
     // Accueil (#88) : affiché au démarrage si le réglage le demande, avant le premier rendu.
     void showHomeAtStartup();
+    // Trousseau refusé ou élément des secrets en quarantaine : dit au lancement.
+    void warnAboutKeychain();
     // Connecteur Jira : l'éditeur reconnaît alors les références collées.
     void useJira.getState().load();
     // Connecteur Confluence : cartes des adresses de pages collées, blocs « / ».

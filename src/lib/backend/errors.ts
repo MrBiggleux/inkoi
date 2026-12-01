@@ -134,6 +134,7 @@ export type ErrorCode =
   | 'commandNoFolder'
   /* Secrets */
   | 'keyringUnavailable'
+  | 'keyringStaleItem'
   /* Manuscrit Word (L1.11) */
   | 'notADocx'
   /* Livres (L1.5) */

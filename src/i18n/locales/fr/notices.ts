@@ -16,6 +16,13 @@ export const notices = {
     overdue: 'échéance dépassée',
     on: 'échéance le {date}',
   },
+  /** Trousseau du système, au lancement (`lib/keychainNotice.ts`). */
+  keychain: {
+    unread:
+      'Trousseau du système refusé ou verrouillé au lancement : des connecteurs, l’IA ou la synchronisation démarrent sans certains de leurs secrets, et aucun secret qui n’a pas pu être lu ne sera effacé. Relancez Inkoi et autorisez l’accès quand le système le demande.',
+    quarantine:
+      'L’élément des secrets d’Inkoi au trousseau était illisible : il a été copié tel quel sous « {name} » (Trousseaux d’accès, service « Inkoi »), et Inkoi est reparti sans les secrets qu’il contenait. Ressaisissez vos jetons et vos clés ; gardez la copie tant que tout ne remarche pas, puis supprimez-la : elle peut contenir vos jetons et la clé du coffre de synchronisation.',
+  },
   /** Icône de la zone de notification (#98). */
   tray: {
     quickNote: 'Note rapide',

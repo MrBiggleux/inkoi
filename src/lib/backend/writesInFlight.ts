@@ -121,6 +121,7 @@ const NOT_AWAITED = [
   'listTasks',
   'backgroundSettings',
   'linkPreview',
+  'secretsStatus',
   'syncStatus',
   'syncInspectFolder',
   'syncCheckFolder',

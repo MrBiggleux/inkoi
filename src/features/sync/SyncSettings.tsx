@@ -34,6 +34,7 @@ import { relativeTime } from '@/lib/time';
 import { useSync, type SyncPhase } from '@/store/sync';
 import './sync.css';
 import { describeError, useT } from '@/i18n';
+import { toast } from '@/store/toasts';
 import { useNow } from '@/lib/useNow';
 
 export function SyncSettings() {
@@ -705,7 +706,15 @@ function DisconnectButton({ onDone }: { onDone: (status: SyncStatus) => void }) 
       type="button"
       className="btn ghost danger"
       title={t('sync.disconnectHint')}
-      onClick={() => (confirming ? void syncApi.disconnect().then(onDone) : setConfirming(true))}
+      onClick={() =>
+        confirming
+          ? // Trousseau qui refuse d'oublier la clé du coffre : rien n'a changé, on le dit.
+            void syncApi.disconnect().then(onDone, (e: unknown) => {
+              setConfirming(false);
+              toast(describeError(e), 'error');
+            })
+          : setConfirming(true)
+      }
     >
       {confirming ? <Check size={15} /> : <Unplug size={15} />}
       {confirming ? t('sync.disconnectConfirm') : t('sync.disconnect')}

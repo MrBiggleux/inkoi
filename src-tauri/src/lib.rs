@@ -35,7 +35,6 @@ mod versions;
 use std::sync::Arc;
 
 use bestiaire_net::{AppIdentity, ClientConfig};
-use bestiaire_secrets::SecretStore;
 use inkoi_connectors::{
     craft::CraftConnector, google_calendar, ConnectorRegistry, GoogleCalendarConnector, Host, NotionConnector,
     OneNoteConnector,
@@ -74,8 +73,8 @@ pub struct AppState {
     /// Le connecteur OneNote (#299), aussi inscrit au registre : ses imports passent par `onenote.rs`.
     pub onenote: Arc<OneNoteConnector>,
     pub sync: sync::SyncHandle,
-    /// Clés d'IA et jetons des connecteurs : trousseau du système (`secrets.rs`).
-    pub secrets: Arc<dyn SecretStore>,
+    /// Clés d'IA, jetons des connecteurs et clé du coffre : trousseau du système (`secrets.rs`).
+    pub secrets: Arc<secrets::SessionStore>,
     /// Service IA du kit (`bestiaire-ai`) : clients HTTP, clés au trousseau `secrets`, demandes
     /// en cours (`ai.rs`).
     pub ai: bestiaire_ai::Ai,
@@ -374,6 +373,7 @@ pub fn run() {
             recipes::recipes_fetch,
             books::books_export_recipes,
             recipes::recipes_save_photo,
+            secrets::secrets_status,
             sync::sync_status,
             sync::sync_choose_folder,
             sync::sync_inspect_folder,

@@ -164,6 +164,8 @@ const COMMANDS: &[&str] = &[
     "recipes_fetch",
     "books_export_recipes",
     "recipes_save_photo",
+    // Trousseau de la session : refus, quarantaine (jamais un secret)
+    "secrets_status",
     "sync_status",
     "sync_choose_folder",
     "sync_inspect_folder",

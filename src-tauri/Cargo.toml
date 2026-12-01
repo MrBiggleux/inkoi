@@ -32,7 +32,8 @@ percent-encoding = "2.3.2"
 reqwest.workspace = true
 inkoi-transcribe.workspace = true
 serde.workspace = true
-serde_json.workspace = true
+# `raw_value` : lire le format de l'élément des secrets sans rien supposer du reste.
+serde_json = { workspace = true, features = ["raw_value"] }
 uuid.workspace = true
 tauri = { version = "2", features = ["protocol-asset", "tray-icon"] }
 # Lancement avec la session et instance unique (#98).
@@ -45,6 +46,8 @@ tauri-plugin-opener = "2"
 tauri-plugin-window-state = "2"
 tokio = { workspace = true, features = ["process", "io-util", "time", "fs"] }
 hex = "0.4"
+# Nom des copies de quarantaine du trousseau (`secrets/bundle.rs`).
+sha2 = "0.10"
 keyring = "3"
 zeroize = "1"
 

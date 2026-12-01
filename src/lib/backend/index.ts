@@ -112,6 +112,14 @@ export interface BookPreview {
   svg: string[];
 }
 
+/** État du trousseau de la session (`secrets_status`, `src-tauri/src/secrets.rs`). */
+export interface SecretsStatus {
+  /** Une lecture a été refusée ou a échoué : des secrets manquent jusqu'au lancement suivant. */
+  unread: boolean;
+  /** Copie de l'élément des secrets illisible (Trousseaux d'accès, service « Inkoi »). */
+  quarantine: string | null;
+}
+
 export interface Backend {
   /* Pages */
   listPages(): Promise<PageSummary[]>;
@@ -683,6 +691,13 @@ export interface Backend {
   openUrl(url: string): Promise<void>;
   /** Notification du système (centre de notifications de l'OS ou du navigateur). */
   notify(title: string, body: string): Promise<void>;
+
+  /**
+   * État du trousseau de la session (application seulement), pour prévenir au lancement : une
+   * lecture refusée ou en échec, ou l'élément des secrets illisible copié en quarantaine (son nom,
+   * jamais un secret).
+   */
+  secretsStatus(): Promise<SecretsStatus>;
 
   /* Synchronisation (application seulement) */
   syncStatus(): Promise<SyncStatus>;
