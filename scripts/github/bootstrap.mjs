@@ -7,6 +7,7 @@
  *   gh auth refresh -s project            # une fois : le tableau demande la portée `project`
  *   node scripts/github/bootstrap.mjs --dry-run
  *   node scripts/github/bootstrap.mjs [--repo MrBiggleux/inkoi] [--sans-projet] [--update]
+ *   node scripts/github/bootstrap.mjs --seulement G1     # ne crée que cette épique et ses issues
  *
  * - `--dry-run` : lit le dépôt mais n'écrit rien ; affiche ce qui serait créé ou modifié.
  * - Une issue est retrouvée par son `numero` (même fermée ou renommée), sinon par son titre :
@@ -17,6 +18,11 @@
  *   et la description d'origine (issues de la v0.1) sont gardées, les étiquettes ajoutées à la
  *   main aussi.
  * - Une issue créée par le script reçoit un numéro : le reporter dans backlog.mjs (`numero`).
+ * - `--seulement <clé d'épique>` : seules cette épique et ses sous-issues sont créées, rattachées,
+ *   liées par leurs dépendances et posées sur le tableau. Les autres éléments sans issue ne sont
+ *   pas créés (des lots réalisés sans issue n'en reçoivent pas après coup), les étiquettes ne sont
+ *   pas touchées ; les différences des issues existantes restent signalées, et `--update` ne
+ *   réécrit que cette épique et ses sous-issues.
  *
  * Demande GitHub CLI (`gh`) connecté avec les portées `repo` et `project`. Les sessions cloud
  * n'ont pas accès à GraphQL : le tableau se crée depuis le poste de l'auteur (docs/GITHUB.md).
@@ -34,6 +40,7 @@ import {
   differences,
   etiquettesEpique,
   etiquettesIssue,
+  concerne,
   resoudre,
   titreEpique,
   verifierBacklog,
@@ -57,10 +64,13 @@ const { values: options } = parseArgs({
     'dry-run': { type: 'boolean', default: false },
     repo: { type: 'string' },
     'sans-projet': { type: 'boolean', default: false },
+    seulement: { type: 'string' },
     update: { type: 'boolean', default: false },
   },
 });
 const SIMULATION = options['dry-run'];
+/** Clé de la seule épique à créer (`--seulement`), sinon tout le backlog. */
+const SEULEMENT = options.seulement;
 
 /** Commande `gh` ; une écriture n'est qu'affichée en simulation. */
 function gh(args, { input, ecriture = false } = {}) {
@@ -140,6 +150,10 @@ function etiquettesDuDepot() {
       '.[] | {name, color, description} | @json',
     ]).map((e) => [e.name, e]),
   );
+  if (SEULEMENT) {
+    console.log(`Étiquettes : non touchées (--seulement ${SEULEMENT}).`);
+    return;
+  }
   let changees = 0;
   for (const { nom, couleur, description } of etiquettes) {
     const actuelle = existantes.get(nom);
@@ -202,7 +216,8 @@ function issuesDuDepot() {
 
 /**
  * Retrouve ou crée l'issue d'un élément du backlog, puis signale ou corrige ses différences.
- * Renvoie l'issue du dépôt (ou une issue simulée).
+ * Renvoie l'issue du dépôt (ou une issue simulée) ; `null` pour un élément sans issue que
+ * `--seulement` ne demande pas de créer.
  */
 function assurerIssue(depot, element, voulue, bilan) {
   const trouvee =
@@ -211,6 +226,10 @@ function assurerIssue(depot, element, voulue, bilan) {
     console.warn(
       `Attention : #${element.numero} (${element.cle}) introuvable, recherche par titre.`,
     );
+  if (!trouvee && !concerne(element.cle, SEULEMENT)) {
+    bilan.ignorees++;
+    return null;
+  }
   if (!trouvee) {
     const creee = ecrire('POST', `repos/${DEPOT}/issues`, voulue) ?? {
       number: `${element.cle} (à créer)`,
@@ -226,7 +245,8 @@ function assurerIssue(depot, element, voulue, bilan) {
   const champs = differences(trouvee, voulue);
   if (champs.length) {
     bilan.differentes++;
-    if (!options.update) {
+    // Avec `--seulement`, `--update` ne réécrit que l'épique demandée et ses sous-issues.
+    if (!options.update || !concerne(element.cle, SEULEMENT)) {
       console.log(`Diffère du backlog (${champs.join(', ')}) : #${trouvee.number} ${voulue.title}`);
     } else {
       const correctif = {};
@@ -290,7 +310,7 @@ function bloquer(issue, bloquantes) {
 
 function backlogDuDepot(numerosDesJalons) {
   const depot = issuesDuDepot();
-  const bilan = { creees: 0, differentes: 0 };
+  const bilan = { creees: 0, differentes: 0, ignorees: 0 };
   const numeros = new Map(
     [...epiques, ...issues].filter((e) => e.numero).map((e) => [e.cle, e.numero]),
   );
@@ -299,6 +319,7 @@ function backlogDuDepot(numerosDesJalons) {
 
   const assurer = (element, voulue) => {
     const issue = assurerIssue(depot, element, voulue, bilan);
+    if (!issue) return null;
     if (typeof issue.number === 'number') numeros.set(element.cle, issue.number);
     parCle.set(element.cle, issue);
     return issue;
@@ -312,12 +333,14 @@ function backlogDuDepot(numerosDesJalons) {
       labels: etiquettesEpique(epique),
       milestone: numerosDesJalons.get(JALON_DE_PHASE[epique.phase]),
     });
-    elements.push({
-      issue: issueEpique,
-      phase: epique.phase,
-      domaines: epique.domaines,
-      priorite: epique.priorite,
-    });
+    if (issueEpique)
+      elements.push({
+        cle: epique.cle,
+        issue: issueEpique,
+        phase: epique.phase,
+        domaines: epique.domaines,
+        priorite: epique.priorite,
+      });
     for (const element of sousIssues) {
       const issue = assurer(element, {
         title: element.titre,
@@ -325,13 +348,15 @@ function backlogDuDepot(numerosDesJalons) {
         labels: etiquettesIssue(epique, element),
         milestone: numerosDesJalons.get(JALON_DE_PHASE[epique.phase]),
       });
-      elements.push({
-        issue,
-        phase: epique.phase,
-        domaines: element.domaines ?? epique.domaines,
-        priorite: element.priorite ?? epique.priorite,
-        taille: element.taille,
-      });
+      if (issue)
+        elements.push({
+          cle: element.cle,
+          issue,
+          phase: epique.phase,
+          domaines: element.domaines ?? epique.domaines,
+          priorite: element.priorite ?? epique.priorite,
+          taille: element.taille,
+        });
     }
   }
 
@@ -354,7 +379,7 @@ function backlogDuDepot(numerosDesJalons) {
     });
     if (!champs.length) continue;
     bilan.differentes++;
-    if (!options.update)
+    if (!options.update || SEULEMENT)
       console.log(`Diffère du backlog (${champs.join(', ')}) : #${numero} ${issue.title}`);
     else
       ecrire('PATCH', `repos/${DEPOT}/issues/${numero}`, {
@@ -363,29 +388,30 @@ function backlogDuDepot(numerosDesJalons) {
       });
   }
 
-  // Hiérarchie : roadmap → épiques → sous-issues, puis dépendances.
+  // Hiérarchie : roadmap → épiques → sous-issues, puis dépendances. Avec `--seulement`, pour
+  // l'épique demandée et ses sous-issues ; un élément sans issue n'a rien à rattacher.
+  const voulus = (liste) => liste.filter((e) => concerne(e.cle, SEULEMENT) && parCle.has(e.cle));
+  const avecIssue = (cles) => cles.map((cle) => parCle.get(cle)).filter(Boolean);
   const racine = depot.parNumero.get(RACINE);
   if (racine)
     rattacher(
       racine,
-      epiques.map((e) => parCle.get(e.cle)),
+      voulus(epiques).map((e) => parCle.get(e.cle)),
     );
-  for (const epique of epiques)
+  for (const epique of voulus(epiques))
     rattacher(
       parCle.get(epique.cle),
-      issues.filter((i) => i.epique === epique.cle).map((i) => parCle.get(i.cle)),
+      avecIssue(issues.filter((i) => i.epique === epique.cle).map((i) => i.cle)),
     );
-  for (const element of [...epiques, ...issues])
-    bloquer(
-      parCle.get(element.cle),
-      element.dependances.map((cle) => parCle.get(cle)),
-    );
+  for (const element of voulus([...epiques, ...issues]))
+    bloquer(parCle.get(element.cle), avecIssue(element.dependances));
 
   console.log(
     `Issues : ${elements.length} (${epiques.length} épiques), ${bilan.creees} créée(s),` +
-      ` ${bilan.differentes} différente(s) du backlog${bilan.differentes && !options.update ? ' (--update pour les corriger)' : ''}.`,
+      ` ${bilan.differentes} différente(s) du backlog${bilan.differentes && !options.update ? ' (--update pour les corriger)' : ''}` +
+      `${bilan.ignorees ? `, ${bilan.ignorees} sans issue laissée(s) telle(s) quelle(s) (--seulement ${SEULEMENT})` : ''}.`,
   );
-  return elements;
+  return SEULEMENT ? elements.filter((e) => e.cle && concerne(e.cle, SEULEMENT)) : elements;
 }
 
 /** Champs du tableau (ADR 0014) ; le Statut est le champ natif du tableau. */
@@ -518,6 +544,10 @@ function main() {
   const erreurs = verifierBacklog({ epiques, issues });
   if (erreurs.length) {
     console.error(`backlog.mjs invalide :\n- ${erreurs.join('\n- ')}`);
+    process.exit(1);
+  }
+  if (SEULEMENT && !epiques.some((e) => e.cle === SEULEMENT)) {
+    console.error(`--seulement : « ${SEULEMENT} » n'est pas la clé d'une épique du backlog.`);
     process.exit(1);
   }
   verrouiller();

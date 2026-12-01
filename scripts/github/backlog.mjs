@@ -760,6 +760,7 @@ export const epiques = [
   },
   {
     cle: 'G1',
+    numero: 557,
     titre: "Reprise d'une sauvegarde GoodNotes",
     phase: 4,
     domaines: ['ink', 'core'],
@@ -5007,6 +5008,7 @@ Demande de l'auteur (20 novembre 2026) : reprendre ses documents Craft. Craft ex
   },
   {
     cle: 'G1.1',
+    numero: 558,
     epique: 'G1',
     titre: 'spike(ink): lire une sauvegarde GoodNotes (format des carnets)',
     taille: 'M',
@@ -5029,6 +5031,7 @@ Demande de l'auteur (20 novembre 2026) : reprendre ses documents Craft. Craft ex
   },
   {
     cle: 'G1.2',
+    numero: 559,
     epique: 'G1',
     titre: 'feat(import): importer une sauvegarde GoodNotes, dossiers, carnets et fonds de page',
     taille: 'L',
@@ -5052,6 +5055,7 @@ Demande de l'auteur (20 novembre 2026) : reprendre ses documents Craft. Craft ex
   },
   {
     cle: 'G1.3',
+    numero: 560,
     epique: 'G1',
     titre: 'feat(import): tracés d’une sauvegarde GoodNotes',
     taille: 'L',
@@ -5073,6 +5077,7 @@ Demande de l'auteur (20 novembre 2026) : reprendre ses documents Craft. Craft ex
   },
   {
     cle: 'G1.4',
+    numero: 561,
     epique: 'G1',
     titre: 'feat(import): zones de texte et images d’une sauvegarde GoodNotes',
     taille: 'M',
@@ -5081,7 +5086,7 @@ Demande de l'auteur (20 novembre 2026) : reprendre ses documents Craft. Craft ex
       'La sauvegarde de l’auteur compte quelques zones de texte (texte en RTF, cadre, couleurs) et environ 750 images posées sur les pages, dont 480 en JPEG 2000, que les moteurs de rendu autres que celui d’Apple n’affichent pas.',
     aFaire: [
       'Zones de texte : position, largeur, taille, couleur et texte, en zone de texte d’Inkoi ({{C5.5}}) ; la mise en forme du RTF est perdue à ce stade, le bilan le dit ({{G1.8}})',
-      'Images : PNG et JPEG en images de page, par la règle des pièces jointes ({{M1.3}}) ; JPEG 2000 converti à l’import, dans le cœur',
+      'Images : PNG et JPEG en images de page, par la règle des images des documents (épique M1) ; JPEG 2000 converti à l’import, dans le cœur',
       'Une image qui ne se convertit pas est listée, la page arrive sans elle',
     ],
     criteres: [
@@ -5093,6 +5098,7 @@ Demande de l'auteur (20 novembre 2026) : reprendre ses documents Craft. Craft ex
   },
   {
     cle: 'G1.5',
+    numero: 562,
     epique: 'G1',
     titre: 'feat(ink): liens d’un PDF cliquables dans un carnet',
     taille: 'M',
@@ -5115,6 +5121,7 @@ Demande de l'auteur (20 novembre 2026) : reprendre ses documents Craft. Craft ex
   },
   {
     cle: 'G1.6',
+    numero: 563,
     epique: 'G1',
     titre: 'feat(ink): pages de carnet à la taille et à l’orientation de leur PDF',
     taille: 'M',
@@ -5135,6 +5142,7 @@ Demande de l'auteur (20 novembre 2026) : reprendre ses documents Craft. Craft ex
   },
   {
     cle: 'G1.7',
+    numero: 564,
     epique: 'G1',
     titre: 'perf(ink): carnets de 2 000 pages',
     taille: 'L',
@@ -5155,6 +5163,7 @@ Demande de l'auteur (20 novembre 2026) : reprendre ses documents Craft. Craft ex
   },
   {
     cle: 'G1.8',
+    numero: 565,
     epique: 'G1',
     titre: 'feat(ink): zones de texte enrichies dans les carnets',
     taille: 'M',
@@ -5175,6 +5184,7 @@ Demande de l'auteur (20 novembre 2026) : reprendre ses documents Craft. Craft ex
   },
   {
     cle: 'G1.9',
+    numero: 566,
     epique: 'G1',
     titre: 'feat(ink): plan du carnet et signets de pages',
     taille: 'M',

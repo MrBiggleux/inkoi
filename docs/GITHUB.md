@@ -52,6 +52,10 @@ node scripts/github/bootstrap.mjs --update     # réécrit les issues qui diffè
 - `--update` garde les cases cochées sur GitHub, la description d'origine des issues de la
   v0.1 et les étiquettes ajoutées à la main.
 - `--sans-projet` : tout sauf le tableau Projects.
+- `--seulement G1` : ne crée que cette épique et ses sous-issues (rattachements, dépendances et tableau
+  compris). Les autres éléments sans issue ne sont pas créés : des lots réalisés sans issue n'en reçoivent pas
+  après coup. Les étiquettes ne sont pas touchées, et `--update` ne réécrit alors que cette épique. À combiner
+  avec `--sans-projet` tant que le tableau n'est pas en place : sans lui, le script crée le tableau.
 - Dépôt : celui du remote `origin`, ou `--repo MrBiggleux/inkoi` (le dépôt a été renommé ; une
   copie locale qui pointe encore vers `notylus` fonctionne grâce à la redirection de GitHub).
 - Les sessions cloud de Claude Code n'ont ni GitHub CLI ni GraphQL : le script se lance depuis

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DOC, epiques, issues } from '../github/backlog.mjs';
 import {
+  concerne,
   corpsEpique,
   corpsIssue,
   corpsMisAJour,
@@ -32,6 +33,16 @@ describe('backlog GitHub', () => {
         'X : référence inconnue Y',
       ]),
     );
+  });
+
+  it('--seulement : une épique et ses sous-issues, pas ses voisines de nom', () => {
+    expect(concerne('G1', 'G1')).toBe(true);
+    expect(concerne('G1.3', 'G1')).toBe(true);
+    expect(concerne('G10', 'G1')).toBe(false);
+    expect(concerne('G10.1', 'G1')).toBe(false);
+    expect(concerne('M2.4', 'G1')).toBe(false);
+    // Sans clé, tout le backlog.
+    expect(concerne('M2.4', undefined)).toBe(true);
   });
 
   it("type d'après le préfixe du titre", () => {

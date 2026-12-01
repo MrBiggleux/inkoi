@@ -38,6 +38,13 @@ export function typeDuTitre(titre) {
 
 export const titreEpique = (epique) => `Épique ${epique.cle} : ${epique.titre}`;
 
+/**
+ * `--seulement <clé d'épique>` : l'élément est-il cette épique ou l'une de ses sous-issues
+ * (`G1`, `G1.3`) ? Sans clé, tout le backlog est concerné.
+ */
+export const concerne = (cle, seulement) =>
+  !seulement || cle === seulement || cle.startsWith(`${seulement}.`);
+
 /** Étiquettes d'une épique. */
 export function etiquettesEpique(epique) {
   return [
