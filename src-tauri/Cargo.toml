@@ -51,6 +51,11 @@ sha2 = "0.10"
 keyring = "3"
 zeroize = "1"
 
+# Arrêt d'un bloc de commande : signal envoyé au groupe de processus par `killpg` (`shell.rs`),
+# jamais par un programme.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
 # Trousseau du système, sans cache : élément unique des secrets sous macOS (`secrets/bundle.rs`).
 [target.'cfg(windows)'.dependencies]
 keyring = { version = "3", features = ["windows-native"] }

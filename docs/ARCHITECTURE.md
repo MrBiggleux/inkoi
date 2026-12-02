@@ -1989,7 +1989,12 @@ qui ne fait rien de lui-même. Les exports le rendent comme un bloc de code `she
   `commands.dirs`, hors de `settings_access` : ni l'interface ni une page ne peuvent désigner un
   dossier. Shell : `$SHELL -l -c` sous Unix (le `PATH` de l'utilisateur), PowerShell sous
   Windows, ou celui choisi. Sorties ligne à ligne par `inkoi://shell` (2 Mo au plus), arrêt
-  du groupe de processus (`kill -TERM -pid` puis `-KILL`, `taskkill /T` sous Windows).
+  du groupe de processus (`SIGTERM` puis `SIGKILL`, `taskkill /T` sous Windows). Sous Unix, le
+  signal part par l'appel système `killpg` (`signal_group`), jamais par le programme du
+  système : celui de procps-ng, sous Linux, lit un numéro négatif comme une option et n'en garde
+  que le premier chiffre, ce qui visait un autre groupe ou tous les processus de l'utilisateur.
+  Les numéros de groupe 0 et 1 sont refusés, et un essai de source interdit de relancer ce
+  programme depuis `src-tauri/src` ou `crates/`.
 - La sortie n'est jamais enregistrée dans la page ; couleurs ANSI lues par `@bestiaire/log-render`,
   jetons `--ansi-*` de `themes.css` tirés de chaque palette.
 - Un bloc copié garde son `commandId` : sur le même appareil, il retrouve le même dossier.

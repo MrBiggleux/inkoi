@@ -39,6 +39,10 @@ const DIRS_KEY: &str = "commands.dirs";
 pub const SHELL_EVENT: &str = "inkoi://shell";
 /// Sortie envoyée au plus par exécution ; au-delà, elle est seulement comptée.
 const MAX_OUTPUT: usize = 2 * 1024 * 1024;
+/// Délai laissé aux processus d'un bloc entre la demande d'arrêt (`SIGTERM`) et l'arrêt forcé
+/// (`SIGKILL`).
+#[cfg(unix)]
+const GRACE: Duration = Duration::from_millis(400);
 
 /// Exécutions en cours : identifiant → signal d'arrêt.
 static RUNS: LazyLock<Mutex<HashMap<String, Arc<Notify>>>> = LazyLock::new(Mutex::default);
@@ -280,10 +284,11 @@ where
 async fn terminate(child: &mut tokio::process::Child) {
     #[cfg(unix)]
     if let Some(pid) = child.id() {
-        // Groupe créé par `process_group(0)` : tout l'arbre reçoit le signal.
-        let _ = Command::new("kill").args(["-TERM", &format!("-{pid}")]).status().await;
-        tokio::time::sleep(Duration::from_millis(400)).await;
-        let _ = Command::new("kill").args(["-KILL", &format!("-{pid}")]).status().await;
+        // Groupe créé par `process_group(0)` : il porte le numéro du processus, et tout l'arbre
+        // reçoit le signal. Un échec n'arrête rien ici : `start_kill` reste le dernier recours.
+        let _ = signal_group(pid, libc::SIGTERM);
+        tokio::time::sleep(GRACE).await;
+        let _ = signal_group(pid, libc::SIGKILL);
     }
     #[cfg(windows)]
     if let Some(pid) = child.id() {
@@ -294,6 +299,50 @@ async fn terminate(child: &mut tokio::process::Child) {
             .await;
     }
     let _ = child.start_kill();
+}
+
+/// Envoie un signal au groupe de processus `group`, par l'appel système et jamais par un
+/// programme : celui de procps-ng (Linux) lit un numéro négatif comme une option et n'en garde
+/// que le premier chiffre. Le signal partait alors vers un autre groupe, ou vers tous les
+/// processus de l'utilisateur.
+#[cfg(unix)]
+fn signal_group(group: u32, signal: libc::c_int) -> std::io::Result<()> {
+    signal_group_with(group, signal, |group, signal| {
+        // SAFETY: `killpg` ne reçoit que deux entiers et ne touche à aucune mémoire de ce
+        // processus ; `signal_group_with` n'appelle cette fermeture qu'avec un numéro de groupe
+        // supérieur à 1, qui tient dans `pid_t`.
+        if unsafe { libc::killpg(group, signal) } == 0 {
+            Ok(())
+        } else {
+            Err(std::io::Error::last_os_error())
+        }
+    })
+}
+
+/// Garde-fous de [`signal_group`], séparés de l'appel système pour être essayés sans qu'aucun
+/// signal ne parte : `send` n'est appelé que pour un groupe que l'on a le droit de viser.
+#[cfg(unix)]
+fn signal_group_with(
+    group: u32,
+    signal: libc::c_int,
+    send: impl FnOnce(libc::pid_t, libc::c_int) -> std::io::Result<()>,
+) -> std::io::Result<()> {
+    // `killpg(0)` vise le groupe d'Inkoi lui-même et `killpg(1)` vaut `kill(-1)`, c'est-à-dire
+    // tous les processus de l'utilisateur ; un numéro trop grand pour `pid_t` deviendrait négatif.
+    let target = libc::pid_t::try_from(group)
+        .ok()
+        .filter(|target| *target > 1)
+        .ok_or_else(|| {
+            std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                format!("groupe de processus refusé : {group}"),
+            )
+        })?;
+    match send(target, signal) {
+        // Plus aucun processus dans le groupe : il n'y a plus rien à arrêter.
+        Err(error) if error.raw_os_error() == Some(libc::ESRCH) => Ok(()),
+        result => result,
+    }
 }
 
 /// Arrête une exécution en cours (bouton « Arrêter » du bloc).
@@ -379,6 +428,248 @@ mod tests {
             .unwrap();
         assert!(result.stopped);
         assert_ne!(result.code, Some(0));
+    }
+
+    /// Vrai tant que le processus tourne. Signal 0 : rien n'est envoyé, le système dit
+    /// seulement si le processus existe.
+    #[cfg(unix)]
+    fn alive(pid: libc::pid_t) -> bool {
+        assert!(pid > 1, "numéro de processus inattendu : {pid}");
+        // SAFETY: `kill` ne reçoit que deux entiers ; avec le signal 0, il n'envoie rien.
+        let found = unsafe { libc::kill(pid, 0) } == 0;
+        let exists = found || std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM);
+        // Sous Linux, un processus terminé que son parent n'a pas encore relevé existe toujours :
+        // son état (`Z`, ou `X`) suit la dernière parenthèse de `/proc/<pid>/stat`.
+        #[cfg(target_os = "linux")]
+        if let Ok(stat) = std::fs::read_to_string(format!("/proc/{pid}/stat")) {
+            let ended = stat
+                .rsplit(')')
+                .next()
+                .is_some_and(|state| state.trim_start().starts_with(['Z', 'X']));
+            return exists && !ended;
+        }
+        exists
+    }
+
+    /// Numéros des processus annoncés par la commande sur sa sortie (lignes `pid <numéro>`).
+    #[cfg(unix)]
+    async fn announced(seen: &Seen, count: usize) -> Vec<libc::pid_t> {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            let pids: Vec<libc::pid_t> = seen
+                .lock()
+                .unwrap()
+                .iter()
+                .filter_map(|(_, line)| line.strip_prefix("pid ")?.trim().parse().ok())
+                .collect();
+            if pids.len() >= count {
+                return pids;
+            }
+            assert!(Instant::now() < deadline, "processus non annoncés : {pids:?}");
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    }
+
+    /// Processus qui tournent encore, après leur avoir laissé le temps de finir.
+    #[cfg(unix)]
+    async fn survivors(pids: &[libc::pid_t]) -> Vec<libc::pid_t> {
+        let deadline = Instant::now() + Duration::from_secs(3);
+        loop {
+            let left: Vec<libc::pid_t> = pids.iter().copied().filter(|pid| alive(*pid)).collect();
+            if left.is_empty() || Instant::now() >= deadline {
+                return left;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    }
+
+    /// Lance `script` comme un bloc de commande, attend que ses `count` processus soient
+    /// annoncés et en marche, appuie sur « Arrêter », puis rend leurs numéros, le résultat et
+    /// les sorties. Les `sleep` des scripts sont courts : si un essai échoue, ce qu'il laisse
+    /// tourner s'arrête de lui-même, sans qu'aucun signal ne parte vers un numéro relu.
+    #[cfg(unix)]
+    async fn run_then_stop(run_id: &'static str, script: &str, count: usize) -> (Vec<libc::pid_t>, RunResult, Seen) {
+        let dir = tempfile::tempdir().unwrap();
+        let (seen, emit) = collector();
+        let args = vec!["-c".to_owned(), script.to_owned()];
+        let run = tokio::spawn(async move { execute("/bin/sh", &args, dir.path(), run_id, emit).await });
+        let pids = announced(&seen, count).await;
+        assert!(pids.iter().all(|pid| alive(*pid)), "{pids:?}");
+        shell_stop(run_id.into()).await.unwrap();
+        let result = tokio::time::timeout(Duration::from_secs(5), run)
+            .await
+            .unwrap()
+            .unwrap()
+            .unwrap();
+        (pids, result, seen)
+    }
+
+    /// Le processus du bloc, son enfant et son petit-enfant : le signal va au groupe entier,
+    /// pas au seul processus lancé.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn arret_de_tout_l_arbre() {
+        let script = r#"sh -c 'sleep 20 & echo "pid $!"; wait' & echo "pid $!"; echo "pid $$"; wait"#;
+        let (pids, result, _) = run_then_stop("essai-arbre", script, 3).await;
+        assert!(result.stopped);
+        let left = survivors(&pids).await;
+        assert!(left.is_empty(), "encore en marche : {left:?} parmi {pids:?}");
+    }
+
+    /// Processus témoin, lancé par l'essai dans son propre groupe ; arrêté quand il sort de
+    /// portée, même si l'essai échoue.
+    #[cfg(unix)]
+    struct Witness(std::process::Child);
+
+    #[cfg(unix)]
+    impl Witness {
+        fn start() -> Self {
+            use std::os::unix::process::CommandExt;
+            let child = std::process::Command::new("sleep")
+                .arg("20")
+                .stdin(Stdio::null())
+                .process_group(0)
+                .spawn()
+                .unwrap();
+            Self(child)
+        }
+
+        /// Lu par le parent lui-même (`try_wait`) : aucun numéro de processus n'est relu.
+        fn running(&mut self) -> bool {
+            matches!(self.0.try_wait(), Ok(None))
+        }
+    }
+
+    #[cfg(unix)]
+    impl Drop for Witness {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
+    }
+
+    /// L'arrêt d'un bloc ne touche à rien d'autre : un processus d'un autre groupe tourne
+    /// toujours. C'est ce que l'ancien arrêt, par le programme du système, ne tenait pas sous
+    /// Linux.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn arret_sans_toucher_aux_autres_groupes() {
+        let mut witness = Witness::start();
+        let script = r#"sleep 20 & echo "pid $!"; echo "pid $$"; wait"#;
+        let (pids, result, _) = run_then_stop("essai-temoin", script, 2).await;
+        assert!(result.stopped);
+        let left = survivors(&pids).await;
+        assert!(left.is_empty(), "encore en marche : {left:?} parmi {pids:?}");
+        assert!(witness.running(), "le témoin d'un autre groupe a été arrêté");
+    }
+
+    /// Un programme qui s'arrête de lui-même à la demande en a le temps : `SIGTERM` part
+    /// d'abord, et le shell sort par son propre code de retour.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn arret_demande_avant_d_etre_force() {
+        let script = r#"trap 'echo "arrêt demandé"; exit 7' TERM; echo "pid $$"; sleep 20 & wait"#;
+        let (_, result, seen) = run_then_stop("essai-demande", script, 1).await;
+        assert!(result.stopped);
+        assert_eq!(result.code, Some(7));
+        let seen = seen.lock().unwrap();
+        assert!(seen.contains(&("out", "arrêt demandé\n".into())), "{seen:?}");
+    }
+
+    /// Des processus qui ignorent `SIGTERM` (le shell et le `sleep` qui en hérite) sont arrêtés
+    /// par le `SIGKILL` qui suit, eux aussi par leur groupe.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn arret_force_de_ce_qui_ignore_sigterm() {
+        let script = r#"trap '' TERM; sleep 20 & echo "pid $!"; echo "pid $$"; wait"#;
+        let (pids, result, _) = run_then_stop("essai-sourd", script, 2).await;
+        assert!(result.stopped);
+        // Arrêté par un signal : pas de code de retour.
+        assert_eq!(result.code, None);
+        assert!(result.duration_ms >= GRACE.as_millis() as u64, "{result:?}");
+        let left = survivors(&pids).await;
+        assert!(left.is_empty(), "encore en marche : {left:?} parmi {pids:?}");
+    }
+
+    /// Garde-fous de l'envoi, sans aucun signal réel : `send` note ce qu'il aurait envoyé.
+    #[cfg(unix)]
+    #[test]
+    fn groupes_refuses_sans_rien_envoyer() {
+        let sent = std::cell::RefCell::new(Vec::new());
+        let send = |group: libc::pid_t, signal: libc::c_int| {
+            sent.borrow_mut().push((group, signal));
+            Ok(())
+        };
+        // 0 : le groupe d'Inkoi ; 1 : tous les processus ; au-delà : hors de `pid_t`.
+        for group in [0, 1, libc::pid_t::MAX as u32 + 1, u32::MAX] {
+            let error = signal_group_with(group, libc::SIGTERM, send).unwrap_err();
+            assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput, "{group}");
+        }
+        assert!(sent.borrow().is_empty(), "un signal serait parti : {sent:?}");
+
+        // Un groupe ordinaire reçoit le signal demandé, et lui seul.
+        signal_group_with(4242, libc::SIGTERM, send).unwrap();
+        signal_group_with(libc::pid_t::MAX as u32, libc::SIGKILL, send).unwrap();
+        assert_eq!(
+            *sent.borrow(),
+            [(4242, libc::SIGTERM), (libc::pid_t::MAX, libc::SIGKILL)]
+        );
+    }
+
+    /// Un groupe déjà terminé n'est pas une erreur ; un refus du système en reste une.
+    #[cfg(unix)]
+    #[test]
+    fn groupe_deja_termine() {
+        let failing = |code: i32| {
+            move |_: libc::pid_t, _: libc::c_int| -> std::io::Result<()> {
+                Err(std::io::Error::from_raw_os_error(code))
+            }
+        };
+        assert!(signal_group_with(4242, libc::SIGKILL, failing(libc::ESRCH)).is_ok());
+        let error = signal_group_with(4242, libc::SIGKILL, failing(libc::EPERM)).unwrap_err();
+        assert_eq!(error.raw_os_error(), Some(libc::EPERM));
+    }
+
+    /// Aucun signal ne part par un programme : ni dans le moteur, ni dans les crates du cœur.
+    /// Le programme du système ne lit pas partout un numéro négatif comme un groupe (voir
+    /// `signal_group`) ; un arrêt passe par l'appel système, ou par `Child::kill`.
+    #[test]
+    fn aucun_signal_par_un_programme() {
+        fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
+            for entry in std::fs::read_dir(dir).unwrap().flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    sources(&path, out);
+                } else if path.extension().is_some_and(|e| e == "rs") {
+                    out.push(path);
+                }
+            }
+        }
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+        // Noms coupés en deux pour que cet essai ne se trouve pas lui-même : le programme nommé
+        // seul ou par son chemin, appelé dans une ligne de shell, et ses deux cousins.
+        let programs = [
+            concat!("\"ki", "ll\""),
+            concat!("bin/ki", "ll"),
+            concat!("ki", "ll -"),
+            concat!("pki", "ll"),
+            concat!("killa", "ll"),
+        ];
+        for folder in ["src", "../crates"] {
+            let mut files = Vec::new();
+            sources(&root.join(folder), &mut files);
+            assert!(files.len() > 10, "sources introuvables dans {folder} : {files:?}");
+            for file in files {
+                let text = std::fs::read_to_string(&file).unwrap();
+                for program in programs {
+                    assert!(
+                        !text.contains(program),
+                        "{} envoie un signal par un programme ({program}) : passer par `signal_group`",
+                        file.display()
+                    );
+                }
+            }
+        }
     }
 
     #[tokio::test]
