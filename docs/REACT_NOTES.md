@@ -193,6 +193,33 @@ instant où l'écran montre un choix faux), le rendu calcule `picked` avec `useM
 qui peut encore être choisi. L'état garde l'intention de l'utilisateur ; ce qui compte est dérivé. Côté Angular, c'est
 la différence entre un `subscribe` qui modifie un champ et un `computed()` des signaux.
 
+### Un essai ne parie pas sur l'horloge : il fait avancer le temps lui-même (#569)
+
+Le correctif #569 touche le cœur Rust, mais sa leçon vaut pour les essais de l'interface. Deux essais du compactage
+(`crates/inkoi-core/src/storage.rs`) interrompaient SQLite depuis un autre fil, qui appelait `interrupt()` en boucle.
+Lancés seuls, ils passaient. Dans la suite complète, sur une machine chargée, le fil n'avait parfois pas la main au
+bon moment : 25 échecs sur 60. Attendre plus longtemps n'aurait fait que réduire la probabilité. Le correctif ne
+cherche plus le bon moment : c'est SQLite qui déclenche l'interruption, par son gestionnaire de progression, au pas
+voulu et à coup sûr.
+
+Côté Vitest, le même pari prend la forme d'une attente fixe : `await sleep(40)`, `wait(30)`, qui supposent que la
+machine aura fini dans ce délai. Avec de faux minuteurs, c'est l'essai qui fait avancer le temps :
+
+- `vi.useFakeTimers()` puis `vi.advanceTimersByTime(SIZE_SAVE_DELAY)` dans `features/home/Home.test.tsx` : dix
+  flèches au clavier, une écriture aussitôt, puis une seule après le délai, à la milliseconde près ;
+- `vi.advanceTimersByTime(FIRST_PAINT_LIMIT - 1)` puis `(1)` dans `app/firstPaint.test.ts`, qui vérifie les deux
+  côtés de la limite ;
+- `await vi.runAllTimersAsync()` dans `store/ai.test.ts`, qui déroule les minuteurs et les promesses qu'ils
+  libèrent (une lecture refaite après un échec).
+
+Un minuteur qui met à jour un état React s'avance dans `act(() => vi.advanceTimersByTime(…))`, sans quoi React
+signale une mise à jour hors de `act`. Et `vi.useRealTimers()` se remet dans `afterEach`, pour que l'essai suivant
+ne parte pas avec une horloge arrêtée.
+
+Côté Angular, c'est `fakeAsync` et `tick(500)` au lieu d'un `setTimeout` dans l'essai. Un essai qui passe seul et
+échoue dans la suite complète trahit presque toujours une course de ce genre. Pour la reproduire, on relance l'essai
+en boucle pendant que d'autres tâches occupent tous les processeurs.
+
 ## Notions qui arriveront avec la refonte (phase 1 et suivantes)
 
 - **`useSyncExternalStore`** : la bonne façon de s'abonner à une source extérieure à React
