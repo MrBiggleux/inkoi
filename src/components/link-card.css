@@ -15,7 +15,7 @@
   transition:
     border-color var(--motion-duration),
     box-shadow var(--motion-duration),
-    transform 0.15s var(--ease);
+    transform var(--motion-duration) var(--ease);
 }
 .link-card:hover {
   border-color: var(--border-strong);
@@ -95,15 +95,50 @@
   height: 100%;
   object-fit: cover;
 }
-.link-card.is-video {
+/* Carte : l'image au-dessus du texte (16:9 pour une vidéo, le format des images de partage sinon). */
+.link-card.look-card {
   flex-direction: column;
 }
-.link-thumb.video {
+.look-card .link-thumb {
   width: 100%;
   max-width: none;
+  aspect-ratio: 1.91 / 1;
+}
+.look-card .link-thumb.video {
   aspect-ratio: 16 / 9;
 }
-.link-thumb .play {
+/* Ligne : l'icône du site, le titre, le site ; une seule ligne, finie par des points de suspension. */
+.link-card.look-row {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 14px;
+}
+.look-row .link-title {
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.look-row .skeleton.title {
+  flex: 0 1 40%;
+}
+.link-row-site {
+  /* Le titre cède la place d'abord ; le site garde son nom, jusqu'au tiers de la ligne. */
+  flex: 0 0 auto;
+  max-width: 35%;
+  margin-left: auto;
+  overflow: hidden;
+  color: var(--text-faint);
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.link-thumb .play,
+.link-player-poster .play {
   position: absolute;
   top: 50%;
   left: 50%;
@@ -113,14 +148,16 @@
   height: 56px;
   border-radius: 50%;
   background: var(--media-scrim);
-  color: white;
+  color: var(--on-media);
   backdrop-filter: blur(6px);
   transform: translate(-50%, -50%);
   transition:
-    transform 0.2s var(--ease),
+    transform var(--motion-duration) var(--ease),
     background var(--motion-duration);
 }
-.link-card:hover .play {
+.link-card:hover .play,
+.link-player-poster:hover .play,
+.link-player-poster:focus-visible .play {
   background: var(--accent);
   transform: translate(-50%, -50%) scale(1.08);
 }

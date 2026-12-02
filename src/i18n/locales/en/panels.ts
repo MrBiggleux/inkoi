@@ -63,6 +63,8 @@ export const panels: Messages['panels'] = {
     pageLink: 'Link',
     pageCard: 'Card',
     columns: 'Columns',
+    linkLayout: 'Layout',
+    linkTexts: 'Link texts',
     columnsCount: { one: '{count} column', other: '{count} columns' },
     pageHint: {
       one: 'Applies to this page block.',

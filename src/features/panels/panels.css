@@ -192,6 +192,32 @@
   border: var(--border-width) solid var(--accent);
   border-radius: var(--radius-sm);
 }
+/* Titre et description d'un aperçu de lien : un champ sur toute la largeur, son nom au-dessus. */
+.format-field {
+  display: flex;
+  flex-direction: column;
+  flex-basis: 100%;
+  gap: 4px;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+.format-field .input {
+  width: 100%;
+  min-height: 44px;
+}
+.format-field textarea.input {
+  resize: vertical;
+}
+/* Le champ et son bouton « Rétablir », côte à côte. */
+.format-field-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+.format-field-row .input {
+  flex: 1;
+  min-width: 0;
+}
 .format-sep {
   width: 1px;
   height: 24px;

@@ -464,6 +464,29 @@ export const editor = {
     embedPlayer: 'Intégrer le lecteur {provider}',
     toInline: 'Remplacer par un lien simple',
     unavailable: "Aperçu indisponible : la page n'a pas pu être lue.",
+    /** Disposition et textes d'un aperçu de lien (panneau Format, `linkLayout.ts`). */
+    format: 'Disposition et textes',
+    toCard: 'Transformer en carte',
+    toCardHint: 'Remplace le paragraphe par un bloc d’aperçu',
+    play: 'Lire « {title} » ({provider})',
+    layouts: {
+      inText: 'Dans le texte',
+      row: 'Ligne',
+      small: 'Petite carte',
+      card: 'Carte',
+      player: 'Lecteur',
+      embedded: 'Intégré',
+    },
+    title: 'Titre',
+    description: 'Description',
+    restoreTitle: 'Rétablir le titre du site',
+    restoreDescription: 'Rétablir la description du site',
+    noSiteTitle: 'Le site ne donne pas de titre : celui du bloc est gardé.',
+    noSiteDescription: 'Le site ne donne pas de description : celle du bloc est gardée.',
+    citedParagraph:
+      'Ce paragraphe est cité par d’autres blocs : il reste un lien dans le texte, pour que les citations le retrouvent.',
+    formatDropped:
+      'La carte ne garde pas la mise en forme du paragraphe (gras, alignement, police…) ; « Annuler » la rend.',
   },
 
   /** Images et pièces jointes. */

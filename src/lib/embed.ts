@@ -5,11 +5,14 @@ export interface Embed {
   src: string;
   /** Hauteur par défaut, en px (la largeur suit la page). */
   height: number;
+  /** Lecteur vidéo (16:9) : le « lecteur » d'un aperçu de lien, plutôt qu'une page intégrée. */
+  video: boolean;
 }
 
 interface Provider {
   name: string;
   height: number;
+  video?: true;
   match: (url: URL) => string | null;
 }
 
@@ -19,6 +22,7 @@ const PROVIDERS: Provider[] = [
   {
     name: 'YouTube',
     height: 405,
+    video: true,
     match: (url) => {
       const h = host(url);
       const id =
@@ -36,6 +40,7 @@ const PROVIDERS: Provider[] = [
   {
     name: 'Vimeo',
     height: 405,
+    video: true,
     match: (url) => {
       const id = host(url) === 'vimeo.com' ? url.pathname.match(/^\/(?:video\/)?(\d+)/)?.[1] : null;
       return id ? `https://player.vimeo.com/video/${id}` : null;
@@ -44,6 +49,7 @@ const PROVIDERS: Provider[] = [
   {
     name: 'Dailymotion',
     height: 405,
+    video: true,
     match: (url) => {
       const h = host(url);
       const id =
@@ -58,6 +64,7 @@ const PROVIDERS: Provider[] = [
   {
     name: 'Loom',
     height: 405,
+    video: true,
     match: (url) => {
       const id =
         host(url) === 'loom.com' ? url.pathname.match(/^\/(?:share|embed)\/(\w+)/)?.[1] : null;
@@ -152,7 +159,17 @@ export function toEmbed(address: string): Embed | null {
   if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
   for (const provider of PROVIDERS) {
     const src = provider.match(url);
-    if (src) return { provider: provider.name, src, height: provider.height };
+    if (src)
+      return { provider: provider.name, src, height: provider.height, video: !!provider.video };
   }
   return null;
+}
+
+/**
+ * Adresse du cadre d'un lecteur vidéo lancé par un clic : il démarre aussitôt, sans second clic
+ * dans le lecteur. Les autres services s'ouvrent tels quels.
+ */
+export function playingSrc(embed: Embed): string {
+  if (!embed.video || embed.provider === 'Loom') return embed.src;
+  return `${embed.src}${embed.src.includes('?') ? '&' : '?'}autoplay=1`;
 }

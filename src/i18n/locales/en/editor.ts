@@ -423,6 +423,29 @@ export const editor: Messages['editor'] = {
     embedPlayer: 'Embed the {provider} player',
     toInline: 'Replace with a plain link',
     unavailable: 'Preview unavailable: the page could not be read.',
+    /** Layout and texts of a link preview (Format panel, `linkLayout.ts`). */
+    format: 'Layout and texts',
+    toCard: 'Turn into a card',
+    toCardHint: 'Replaces the paragraph with a preview block',
+    play: 'Play “{title}” ({provider})',
+    layouts: {
+      inText: 'In the text',
+      row: 'Line',
+      small: 'Small card',
+      card: 'Card',
+      player: 'Player',
+      embedded: 'Embedded',
+    },
+    title: 'Title',
+    description: 'Description',
+    restoreTitle: 'Restore the site’s title',
+    restoreDescription: 'Restore the site’s description',
+    noSiteTitle: 'The site gives no title: the block’s is kept.',
+    noSiteDescription: 'The site gives no description: the block’s is kept.',
+    citedParagraph:
+      'Other blocks cite this paragraph: it stays a link in the text, so the citations can still find it.',
+    formatDropped:
+      'The card does not keep the paragraph’s formatting (bold, alignment, font…); Undo brings it back.',
   },
 
   media: {

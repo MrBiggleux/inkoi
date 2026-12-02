@@ -75,13 +75,48 @@ export const basicPreview = (url: string): LinkPreview => ({
 
 // Aperçus déjà demandés : une même adresse n'est récupérée qu'une fois par session.
 const cache = new Map<string, Promise<LinkPreview>>();
+// Échecs récents (hors ligne, site injoignable) : une adresse n'est pas redemandée avant une
+// pause, quand une carte repasse à l'écran ; « Actualiser » passe outre.
+const failures = new Map<string, number>();
+export const FAILURE_PAUSE_MS = 30_000;
+
+/** Le réseau revient (`online`) : la pause après un échec est levée. */
+export const forgetLinkFailures = () => failures.clear();
+
+// Adresses dont la réponse est en cache (une promesse déjà tenue).
+const answered = new Set<string>();
+
+/**
+ * L'issue d'une demande d'aperçu est-elle déjà connue (réponse en cache, ou échec récent) ? Une
+ * carte qui se monte n'a alors pas de squelette à montrer, même un instant.
+ */
+export const knownPreview = (url: string): boolean =>
+  answered.has(url) || (failures.has(url) && Date.now() - failures.get(url)! < FAILURE_PAUSE_MS);
+
+/** Nombre d'échecs retenus (essais). */
+export const linkFailureCount = () => failures.size;
 
 export function fetchLinkPreview(url: string, refresh = false): Promise<LinkPreview> {
   if (!refresh && cache.has(url)) return cache.get(url)!;
-  const request = backend.linkPreview(url).catch((error) => {
-    cache.delete(url);
-    throw error;
-  });
+  const failedAt = failures.get(url);
+  if (!refresh && failedAt !== undefined && Date.now() - failedAt < FAILURE_PAUSE_MS)
+    return Promise.reject(new Error('linkPreview-recent-failure'));
+  const request = backend.linkPreview(url).then(
+    (preview) => {
+      failures.delete(url);
+      answered.add(url);
+      return preview;
+    },
+    (error: unknown) => {
+      cache.delete(url);
+      answered.delete(url);
+      // Bornée : les échecs plus vieux que la pause ne servent plus à rien.
+      const now = Date.now();
+      for (const [old, at] of failures) if (now - at >= FAILURE_PAUSE_MS) failures.delete(old);
+      failures.set(url, now);
+      throw error;
+    },
+  );
   cache.set(url, request);
   return request;
 }

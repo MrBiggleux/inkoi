@@ -56,7 +56,8 @@ const DOCUMENTS: DemoDocument[] = [
     files: [
       [
         'craft-lectures.md',
-        '# Lectures de l’hiver\n\n1. *Le Phare des brumes*\n2. *Petit traité des jardins*\n\n> Lire lentement, relire souvent.\n',
+        // Un bloc lien et un bloc vidéo de Craft : des paragraphes faits d'un seul lien.
+        '# Lectures de l’hiver\n\n1. *Le Phare des brumes*\n2. *Petit traité des jardins*\n\n> Lire lentement, relire souvent.\n\n[Le Phare des brumes, chez l’éditeur](https://exemple.org/phare-des-brumes)\n\n[Rencontre avec l’autrice](https://www.youtube.com/watch?v=aqz-KE-bpKQ)\n',
       ],
     ],
   },

@@ -5,7 +5,9 @@ import { useEffect, useState } from 'react';
 import { FloatingLinkCard, useHoverCard } from '@/components/LinkCard';
 import { confluenceReferenceIn } from '@/lib/confluence';
 import { jiraReferenceIn } from '@/lib/jira';
+import { PREVIEW_PENDING } from '@/lib/linkLayout';
 import { toUrl } from '@/lib/links';
+import { linkOnlyParagraph, paragraphToLinkPreview } from './linkLayout';
 import { useT } from '@/i18n';
 
 interface LinkTarget {
@@ -14,6 +16,16 @@ interface LinkTarget {
   /** Position dans le document, pour modifier ou retirer ce lien. */
   pos: number;
 }
+
+/** Deux écritures de la même adresse (le navigateur complète `href` : `/` final, casse de l'hôte). */
+const sameUrl = (a: string | undefined, b: string) => {
+  if (!a) return false;
+  try {
+    return new URL(a).href === new URL(b).href;
+  } catch {
+    return a === b;
+  }
+};
 
 /** Sélectionne tout le lien qui contient `pos`. */
 const selectLinkAt = (editor: Editor, pos: number) =>
@@ -130,6 +142,12 @@ export function EditorLinkHover({ editor }: { editor: Editor }) {
     setEditing(false);
     close();
   };
+  // Une carte Jira, GitHub ou Confluence garde son propre bloc, ajouté sous le paragraphe.
+  const linkOnly =
+    !jiraReferenceIn(target.url) &&
+    !githubIssueIn(target.url) &&
+    !confluenceReferenceIn(target.url) &&
+    sameUrl(linkOnlyParagraph(editor.state, target.pos)?.url, target.url);
 
   return (
     <FloatingLinkCard
@@ -163,8 +181,10 @@ export function EditorLinkHover({ editor }: { editor: Editor }) {
             </button>
             <button
               className="btn small ghost"
-              title={t('editor.links.previewHint')}
+              title={t(linkOnly ? 'editor.links.toCardHint' : 'editor.links.previewHint')}
               onClick={() => {
+                // Paragraphe fait de ce seul lien : il devient la carte (pages importées de Craft).
+                if (linkOnly && paragraphToLinkPreview(editor, null, target.pos)) return done();
                 const $pos = editor.state.doc.resolve(target.pos);
                 const after = $pos.depth > 0 ? $pos.after(1) : target.pos;
                 const jira = jiraReferenceIn(target.url);
@@ -179,12 +199,15 @@ export function EditorLinkHover({ editor }: { editor: Editor }) {
                           type: 'confluencePage',
                           attrs: { reference: confluence, status: 'loading' },
                         }
-                      : { type: 'linkPreview', attrs: { url: target.url, status: 'loading' } };
+                      : {
+                          type: 'linkPreview',
+                          attrs: { url: target.url, status: PREVIEW_PENDING },
+                        };
                 editor.chain().focus().insertContentAt(after, block).run();
                 done();
               }}
             >
-              <Rows3 size={13} /> {t('editor.links.showPreview')}
+              <Rows3 size={13} /> {t(linkOnly ? 'editor.links.toCard' : 'editor.links.showPreview')}
             </button>
           </>
         )

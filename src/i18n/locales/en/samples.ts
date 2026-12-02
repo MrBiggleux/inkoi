@@ -659,6 +659,21 @@ export const samples: Messages['samples'] = {
     },
     board: 'Sprint retrospective',
     /** Test page for the image block that cites an attachment (ADR 0020). */
+    links: {
+      title: 'Links and videos',
+      intro:
+        'Test page: the same link in each layout. Select a card, then the Format tab, to change its layout, title or description.',
+      row: 'Line',
+      small: 'Small card',
+      card: 'Card',
+      player: 'Player',
+      inText: 'In the text',
+      siteTitle: 'The garden notebook',
+      siteDescription: 'Planting, pruning, harvesting: a season-by-season guide.',
+      videoTitle: 'A season in the vegetable garden, in five minutes',
+      videoDescription: 'The garden from spring to autumn, filmed every week.',
+      ownTitle: 'Our favourite guide (typed title)',
+    },
     images: {
       title: 'Images as attachments',
       intro:

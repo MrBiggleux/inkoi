@@ -14,10 +14,10 @@
     "fontSize": 2
   },
   "components/link-card.css": {
-    "motion": 3,
     "fontSize": 1,
     "radius": 2,
-    "border": 1
+    "border": 1,
+    "motion": 1
   },
   "features/ai/chat.css": {
     "fontSize": 3

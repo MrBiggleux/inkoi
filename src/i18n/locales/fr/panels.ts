@@ -65,6 +65,8 @@ export const panels = {
     pageLink: 'Lien',
     pageCard: 'Carte',
     columns: 'Colonnes',
+    linkLayout: 'Disposition',
+    linkTexts: 'Textes du lien',
     columnsCount: { one: '{count} colonne', other: '{count} colonnes' },
     pageHint: {
       one: 'S’applique à ce bloc page.',

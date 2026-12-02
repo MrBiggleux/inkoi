@@ -3792,11 +3792,14 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
 
     async linkPreview(url) {
       const host = new URL(url).hostname.replace(/^www\./, '');
+      // Une vidéo d'un service connu : son type, pour la carte 16:9 et le lecteur.
+      const video = /^(youtube\.com|youtu\.be|vimeo\.com|m\.youtube\.com)$/.test(host);
       return {
         url,
         title: `Aperçu de ${host}`,
         description: 'Aperçu simulé par la démo : aucune page n’est chargée.',
         siteName: host,
+        kind: video ? 'video' : 'website',
       };
     },
     async recipesFetch(url) {

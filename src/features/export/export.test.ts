@@ -458,7 +458,7 @@ describe('aperçus de liens', () => {
 
   it("s'exporte en HTML, échappé, avec le site", () => {
     const html = docToHtml('Notes', doc(preview));
-    expect(html).toContain('class="link-preview"');
+    expect(html).toContain('class="link-preview layout-small"');
     expect(html).toContain('href="https://www.exemple.fr/article"');
     expect(html).toContain('Un &lt;titre&gt; &amp; plus');
     expect(html).toContain('Le Journal');

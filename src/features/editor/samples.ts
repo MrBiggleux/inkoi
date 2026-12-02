@@ -62,3 +62,61 @@ export async function attachedImagesSample(): Promise<TemplatePage> {
     ),
   };
 }
+
+/** Adresses de la page d'essai des liens : aucune n'est lue, l'aperçu est déjà dans la page. */
+const SAMPLE_SITE = 'https://exemple.org/carnet-des-jardins';
+const SAMPLE_VIDEO = 'https://www.youtube.com/watch?v=aqz-KE-bpKQ';
+
+/**
+ * Page d'essai de la démo : un lien et une vidéo dans chaque disposition (ligne, petite carte,
+ * carte, lecteur), un titre saisi, et un paragraphe fait d'un seul lien, à transformer en carte.
+ * Les aperçus sont dans la page (`status: 'ready'`, textes du site dans `siteTitle` /
+ * `siteDescription`, comme après un chargement) : rien ne se charge à l'ouverture.
+ */
+export function linkLayoutsSample(): TemplatePage {
+  const site = {
+    url: SAMPLE_SITE,
+    status: 'ready',
+    siteTitle: t('samples.demo.links.siteTitle'),
+    siteDescription: t('samples.demo.links.siteDescription'),
+    siteName: 'exemple.org',
+    image: svgDataUrl(artworkSvg(ink('green'), ink('yellow'), 1200, 630, 'sun')),
+    kind: 'website',
+  };
+  const video = {
+    url: SAMPLE_VIDEO,
+    status: 'ready',
+    siteTitle: t('samples.demo.links.videoTitle'),
+    siteDescription: t('samples.demo.links.videoDescription'),
+    siteName: 'YouTube',
+    image: svgDataUrl(artworkSvg(ink('blue'), ink('purple'), 1280, 720, 'waves')),
+    kind: 'video',
+  };
+  const card = (attrs: Record<string, unknown>) => ({ type: 'linkPreview', attrs });
+  const linked = (label: string, href: string) => ({
+    type: 'paragraph',
+    content: [{ type: 'text', text: label, marks: [{ type: 'link', attrs: { href } }] }],
+  });
+  return {
+    kind: 'document',
+    title: t('samples.demo.links.title'),
+    icon: '🔗',
+    content: doc(
+      p(t('samples.demo.links.intro')),
+      h(3, t('samples.demo.links.row')),
+      card({ ...site, layout: 'row' }),
+      card({ ...video, layout: 'row' }),
+      h(3, t('samples.demo.links.small')),
+      card({ ...site, layout: 'small' }),
+      card({ ...video, layout: 'small', title: t('samples.demo.links.ownTitle') }),
+      h(3, t('samples.demo.links.card')),
+      card({ ...site, layout: 'card' }),
+      card({ ...video, layout: 'card' }),
+      h(3, t('samples.demo.links.player')),
+      card({ ...video, layout: 'player' }),
+      h(3, t('samples.demo.links.inText')),
+      linked(t('samples.demo.links.siteTitle'), SAMPLE_SITE),
+      p(''),
+    ),
+  };
+}

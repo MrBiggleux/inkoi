@@ -38,6 +38,8 @@ const DECORATED = [
   'callout',
   'image',
   'table',
+  // Aperçu de lien : un bloc lien de Craft garde sa décoration à l'import (`markdown.rs`).
+  'linkPreview',
 ];
 
 const oneOf =
@@ -45,7 +47,7 @@ const oneOf =
   (value: unknown): T | null =>
     (values as readonly unknown[]).includes(value) ? (value as T) : null;
 const isAlign = oneOf(ALIGNS);
-const isDecoration = oneOf(DECORATIONS);
+export const isDecoration = oneOf(DECORATIONS);
 const isParagraphStyle = oneOf(PARAGRAPH_STYLES);
 const isFont = (value: unknown): value is FontStack =>
   typeof value === 'string' && value in FONT_STACKS;

@@ -4,16 +4,41 @@ import type { Node as PMNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
-import { Copy, ExternalLink, Frame, Link2, Link2Off, RefreshCw, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import {
+  Copy,
+  ExternalLink,
+  Frame,
+  Link2,
+  Link2Off,
+  RefreshCw,
+  SlidersHorizontal,
+  Trash2,
+} from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { copyLink, LinkCard } from '@/components/LinkCard';
 import { toEmbed } from '@/lib/embed';
 import { confluenceReferenceIn } from '@/lib/confluence';
 import { jiraReferenceIn } from '@/lib/jira';
-import { basicPreview, fetchLinkPreview, openExternal, toUrl, type LinkPreview } from '@/lib/links';
+import { fetchLinkPreview, knownPreview, openExternal, toUrl, type LinkPreview } from '@/lib/links';
+import { useLayout } from '@/store/layout';
+import { isDecoration } from './blockFormat';
+import {
+  linkLayoutOf,
+  lostSiteTexts,
+  PREVIEW_PENDING,
+  shownTexts,
+  wantsPreview,
+  withPreview,
+} from '@/lib/linkLayout';
+import { LinkPlayer } from './LinkPlayer';
+import { linkPreviewToParagraph } from './linkLayout';
+import { useRetrySignal } from './retrySignal';
+import { useEditable } from './useEditable';
+import { useOnScreen } from './useOnScreen';
 import { useT } from '@/i18n';
 
-type Status = 'loading' | 'ready' | 'error';
+/** `pending` : aperçu à charger (`@/lib/linkLayout`) ; `loading` : le même, écrit avant ce lot. */
+type Status = 'loading' | 'pending' | 'ready' | 'error';
 
 const PREVIEW_ATTRS = ['title', 'description', 'image', 'siteName', 'favicon', 'kind'] as const;
 
@@ -61,23 +86,82 @@ function LinkPreviewView({
   const t = useT();
   const url = String(node.attrs.url ?? '');
   const status = node.attrs.status as Status;
+  const ref = useRef<HTMLDivElement>(null);
+  const selectedAtPress = useRef(false);
+  // L'éditeur est-il modifiable, à l'instant ? Une action de l'IA, « Alléger » ou une version
+  // affichée le rendent non modifiable : rien ne s'y charge ni ne s'y écrit, et la carte repart
+  // d'elle-même quand il le redevient (la réponse vient alors du cache).
+  const editable = useEditable(editor);
+  // Aperçu à charger (`pending`, `loading` d'une version d'avant, ou notes du site retirées par
+  // elle) : quand le bloc arrive à l'écran, et seulement dans un éditeur modifiable (rien ne
+  // s'écrit dans une page en lecture seule ou une version affichée).
+  const toLoad = editable && !!url && (wantsPreview(status) || lostSiteTexts(node.attrs));
+  const visible = useOnScreen(ref, toLoad);
+  // Actualisation demandée sur cet appareil : un état local, jamais écrit dans le document (une
+  // version d'avant prendrait un `loading` synchronisé pour un ordre de recharger, et remplacerait
+  // alors le titre saisi par celui du site).
+  const [refreshing, setRefreshing] = useState(false);
+  // Échecs, eux aussi locaux : hors ligne, la carte garde son état et montre ce qu'elle a (titre
+  // importé, domaine) ; elle retente à son prochain passage à l'écran (`fetchLinkPreview` espace les
+  // essais), au retour du réseau ou sur la fenêtre (`useRetrySignal`). Seule une
+  // actualisation demandée dit, ici, que la page n'a pas pu être lue (pour cette adresse).
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const [refreshFailedUrl, setRefreshFailedUrl] = useState<string | null>(null);
+  // Adresse dont une première tentative s'est conclue (ou dont l'issue est déjà connue de
+  // `links.ts` : réponse en cache, échec récent).
+  const [settledUrl, setSettledUrl] = useState(() => (knownPreview(url) ? url : null));
+  const retry = useRetrySignal(toLoad && failedUrl === url && !refreshing);
+  // Décoration Focus ou Bloc (`blockFormat.ts`) : posée sur l'enveloppe du bloc dans le document,
+  // comme sur un paragraphe, pour que des blocs voisins décorés pareil forment un seul ensemble.
+  const decoration = isDecoration(node.attrs.decoration);
+  useLayoutEffect(() => {
+    const outer = ref.current?.parentElement;
+    if (!outer) return;
+    if (decoration) outer.setAttribute('data-decoration', decoration);
+    else outer.removeAttribute('data-decoration');
+  }, [decoration, url]);
+  // Une tentative par passage à l'écran, par signal de nouvel essai ou par actualisation : l'effet
+  // ne repart que quand l'un d'eux change.
+  // Rien, pas même une actualisation demandée, dans un éditeur non modifiable : elle reprend quand
+  // il le redevient.
+  const load = !!url && editable && (refreshing || (toLoad && visible));
+  // Squelette : pendant une actualisation demandée, ou pendant la première tentative d'un aperçu à
+  // charger qui n'a encore rien à montrer ; une carte qui a un titre ou une image les garde.
+  const hasContent = !!(shownTexts(node.attrs).title || node.attrs.image);
+  const skeleton =
+    refreshing || (load && wantsPreview(status) && !hasContent && settledUrl !== url);
 
   useEffect(() => {
-    if (!url || status !== 'loading') return;
+    if (!load) return;
     let cancelled = false;
-    fetchLinkPreview(url)
-      .then((preview) => !cancelled && updateAttributes({ ...pick(preview), status: 'ready' }))
-      .catch(() => !cancelled && updateAttributes({ ...pick(basicPreview(url)), status: 'error' }));
+    fetchLinkPreview(url, refreshing)
+      .then((preview) => {
+        // Éditeur devenu non modifiable entre-temps : l'effet est annulé, rien n'est écrit, et la
+        // carte repart quand il redevient modifiable.
+        if (cancelled) return;
+        setSettledUrl(url);
+        setRefreshing(false);
+        updateAttributes({ ...withPreview(preview), status: 'ready' });
+        setFailedUrl(null);
+        setRefreshFailedUrl(null);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setSettledUrl(url);
+        setFailedUrl(url);
+        if (refreshing) setRefreshFailedUrl(url);
+        setRefreshing(false);
+      });
     return () => {
       cancelled = true;
     };
-  }, [url, status, updateAttributes]);
+  }, [load, url, refreshing, retry, updateAttributes, editor]);
 
   if (!url) {
     return (
       <NodeViewWrapper className="link-block">
         <EmptyLink
-          onSubmit={(value) => updateAttributes({ url: value, status: 'loading' })}
+          onSubmit={(value) => updateAttributes({ url: value, status: PREVIEW_PENDING })}
           onCancel={deleteNode}
         />
       </NodeViewWrapper>
@@ -87,38 +171,48 @@ function LinkPreviewView({
   const preview: LinkPreview = {
     url,
     ...Object.fromEntries(PREVIEW_ATTRS.map((key) => [key, node.attrs[key]])),
+    ...shownTexts(node.attrs),
   };
+  const layout = linkLayoutOf(node.attrs);
+  const embed = toEmbed(url);
 
-  /** Remplace le bloc par un simple lien dans un paragraphe. */
-  const toInlineLink = () => {
+  const select = () => {
     const pos = getPos();
-    if (typeof pos !== 'number') return;
-    editor
-      .chain()
-      .focus()
-      .insertContentAt(
-        { from: pos, to: pos + node.nodeSize },
-        {
-          type: 'paragraph',
-          content: [
-            {
-              type: 'text',
-              text: preview.title || url,
-              marks: [{ type: 'link', attrs: { href: url } }],
-            },
-          ],
-        },
-      )
-      .run();
+    if (typeof pos === 'number') editor.chain().focus().setNodeSelection(pos).run();
+  };
+  /** Sélectionne le bloc et ouvre l'onglet Format, où se règlent disposition et textes. */
+  const showFormat = () => {
+    select();
+    useLayout.getState().show('format');
+  };
+  // Écran tactile : pas de survol pour montrer les actions ; un premier toucher sélectionne la
+  // carte (ses actions paraissent dessous), le suivant l'ouvre. La sélection se lit au toucher :
+  // ProseMirror sélectionne le bloc avant le clic.
+  const open = () => {
+    const touch = editable && window.matchMedia?.('(hover: none)').matches;
+    if (touch && !selectedAtPress.current) select();
+    else void openExternal(url);
   };
 
   return (
-    <NodeViewWrapper className={`link-block${selected ? ' selected' : ''}`} data-drag-handle>
-      <LinkCard
-        preview={preview}
-        loading={status === 'loading'}
-        onOpen={() => void openExternal(url)}
-      />
+    <NodeViewWrapper
+      ref={ref}
+      className={`link-block layout-${layout}${selected ? ' selected' : ''}`}
+      data-drag-handle
+      onPointerDown={() => {
+        selectedAtPress.current = selected;
+      }}
+    >
+      {layout === 'player' && embed ? (
+        <LinkPlayer preview={preview} embed={embed} />
+      ) : (
+        <LinkCard
+          preview={preview}
+          loading={skeleton}
+          look={layout === 'player' ? undefined : layout}
+          onOpen={open}
+        />
+      )}
       <div className="link-block-actions" contentEditable={false}>
         <button
           className="icon-btn small"
@@ -134,56 +228,62 @@ function LinkPreviewView({
         >
           <Copy size={14} />
         </button>
-        <button
-          className="icon-btn small"
-          title={t('editor.links.refreshPreview')}
-          onClick={() => {
-            void fetchLinkPreview(url, true).catch(() => undefined);
-            updateAttributes({ status: 'loading' });
-          }}
-        >
-          <RefreshCw size={14} />
-        </button>
-        {toEmbed(url) && (
-          <button
-            className="icon-btn small"
-            title={t('editor.links.embedPlayer', { provider: toEmbed(url)!.provider })}
-            onClick={() => {
-              const pos = getPos();
-              if (typeof pos === 'number')
-                editor
-                  .chain()
-                  .focus()
-                  .insertContentAt(
-                    { from: pos, to: pos + node.nodeSize },
-                    { type: 'embed', attrs: { url } },
-                  )
-                  .run();
-            }}
-          >
-            <Frame size={14} />
-          </button>
+        {editable && (
+          <>
+            <button
+              className="icon-btn small"
+              title={t('editor.links.refreshPreview')}
+              disabled={refreshing}
+              onClick={() => setRefreshing(true)}
+            >
+              <RefreshCw size={14} />
+            </button>
+            {embed && layout !== 'player' && (
+              <button
+                className="icon-btn small"
+                title={t('editor.links.embedPlayer', { provider: embed.provider })}
+                onClick={() => updateAttributes({ layout: 'player' })}
+              >
+                <Frame size={14} />
+              </button>
+            )}
+            <button
+              className="icon-btn small"
+              title={t('editor.links.format')}
+              aria-label={t('editor.links.format')}
+              onClick={showFormat}
+            >
+              <SlidersHorizontal size={14} />
+            </button>
+            <button
+              className="icon-btn small"
+              title={t('editor.links.toInline')}
+              onClick={() => {
+                const pos = getPos();
+                if (typeof pos !== 'number') return;
+                editor.chain().setNodeSelection(pos).run();
+                linkPreviewToParagraph(editor);
+              }}
+            >
+              <Link2Off size={14} />
+            </button>
+            <button
+              className="icon-btn small"
+              title={t('editor.actions.delete')}
+              onClick={deleteNode}
+            >
+              <Trash2 size={14} />
+            </button>
+          </>
         )}
-        <button
-          className="icon-btn small"
-          title={t('editor.links.toInline')}
-          onClick={toInlineLink}
-        >
-          <Link2Off size={14} />
-        </button>
-        <button className="icon-btn small" title={t('editor.actions.delete')} onClick={deleteNode}>
-          <Trash2 size={14} />
-        </button>
       </div>
-      {status === 'error' && <p className="link-error">{t('editor.links.unavailable')}</p>}
+      {/* `error` : écrit par une version d'avant ce lot ; celle-ci ne l'écrit plus. */}
+      {(status === 'error' || refreshFailedUrl === url) && (
+        <p className="link-error">{t('editor.links.unavailable')}</p>
+      )}
     </NodeViewWrapper>
   );
 }
-
-const pick = (preview: LinkPreview) => ({
-  url: preview.url,
-  ...Object.fromEntries(PREVIEW_ATTRS.map((key) => [key, preview[key] ?? null])),
-});
 
 /** Remplace la ligne vide du curseur par un bloc, suivi d'un paragraphe où continuer à écrire. */
 function insertBlock(view: EditorView, block: PMNode) {
@@ -214,6 +314,11 @@ export const LinkPreviewBlock = Node.create({
       url: { default: '' },
       status: { default: 'loading' },
       ...Object.fromEntries(PREVIEW_ATTRS.map((key) => [key, { default: null }])),
+      // Disposition choisie (`linkLayout.ts`) ; `null` : celle d'avant ce choix.
+      layout: { default: null },
+      // Derniers titre et description reçus du site : un texte qui en diffère a été saisi.
+      siteTitle: { default: null },
+      siteDescription: { default: null },
     };
   },
 
@@ -294,7 +399,7 @@ export const LinkPreviewBlock = Node.create({
               return true;
             }
             if (emptyLine) {
-              insertBlock(view, type.create({ url, status: 'loading' }));
+              insertBlock(view, type.create({ url, status: PREVIEW_PENDING }));
               return true;
             }
             view.dispatch(

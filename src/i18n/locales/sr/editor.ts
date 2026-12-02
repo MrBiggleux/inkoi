@@ -436,6 +436,29 @@ export const editor: Messages['editor'] = {
     embedPlayer: 'Ugradi {provider} plejer',
     toInline: 'Zameni običnom vezom',
     unavailable: 'Pregled nije dostupan: stranica nije mogla da se pročita.',
+    /** Raspored i tekstovi pregleda veze (panel Format, `linkLayout.ts`). */
+    format: 'Raspored i tekstovi',
+    toCard: 'Pretvori u karticu',
+    toCardHint: 'Zamenjuje pasus blokom pregleda',
+    play: 'Pusti „{title}” ({provider})',
+    layouts: {
+      inText: 'U tekstu',
+      row: 'Red',
+      small: 'Mala kartica',
+      card: 'Kartica',
+      player: 'Plejer',
+      embedded: 'Ugrađeno',
+    },
+    title: 'Naslov',
+    description: 'Opis',
+    restoreTitle: 'Vrati naslov sajta',
+    restoreDescription: 'Vrati opis sajta',
+    noSiteTitle: 'Sajt ne daje naslov: zadržan je naslov bloka.',
+    noSiteDescription: 'Sajt ne daje opis: zadržan je opis bloka.',
+    citedParagraph:
+      'Drugi blokovi citiraju ovaj pasus: ostaje veza u tekstu, da bi ga citati i dalje pronašli.',
+    formatDropped:
+      'Kartica ne čuva oblikovanje pasusa (podebljano, poravnanje, font…); „Poništi” ga vraća.',
   },
 
   media: {

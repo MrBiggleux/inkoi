@@ -999,13 +999,80 @@
   position: relative;
   margin: calc(var(--space) * 1.25) 0;
 }
-/* Une vignette vidéo pleine largeur écraserait le texte autour : format « lecteur ». */
-.link-block:has(.is-video) {
+/* Carte : l'image au-dessus du texte, sur une largeur de carte plutôt que sur toute la page. */
+.link-block:has(.look-card) {
   max-width: 520px;
 }
-.link-block.selected .link-card {
+/* Carte décorée (Focus, Bloc) : sa marge passe à l'intérieur de la décoration, pour que la barre ou
+   le fond d'un ensemble décoré ne s'interrompe pas autour d'elle. */
+.prose [data-decoration] > .link-block {
+  margin-block: 0;
+}
+.prose [data-decoration='focus']:has(> .link-block) {
+  padding-block: 6px;
+}
+.link-block.selected .link-card,
+.link-block.selected .link-player {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
+}
+/* Lecteur : l'image de la vidéo et son bouton de lecture ; le cadre du service ne se charge qu'au
+   clic, jamais à l'ouverture de la page. */
+.link-player {
+  position: relative;
+  overflow: hidden;
+  border: var(--border-line);
+  border-radius: var(--radius);
+  background: var(--bg-elev-2);
+}
+.link-player.video {
+  aspect-ratio: 16 / 9;
+}
+.link-player iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: none;
+}
+.link-player-poster {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.link-player-poster img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.link-player-poster:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.link-player-title {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  overflow: hidden;
+  padding: calc(var(--space) * 0.75) var(--space);
+  background: var(--media-scrim);
+  color: var(--on-media);
+  font-family: var(--font-ui);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .link-block-actions {
   position: absolute;
@@ -1026,9 +1093,25 @@
 .link-block-actions:focus-within {
   opacity: 1;
 }
+/* Écran tactile : pas de survol ; un premier toucher sélectionne la carte, et ses actions
+   paraissent dessous (elles ne cachent ni le titre d'une ligne ni celui d'une petite carte), en
+   zones de toucher de 44 px. Les autres cartes n'en montrent pas. */
 @media (hover: none) {
   .link-block-actions {
+    display: none;
+  }
+  .link-block.selected .link-block-actions {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    width: fit-content;
+    max-width: 100%;
+    margin: calc(var(--space) * 0.5) 0 0 auto;
     opacity: 1;
+  }
+  .link-block-actions .icon-btn {
+    min-width: 44px;
+    min-height: 44px;
   }
 }
 .link-error {

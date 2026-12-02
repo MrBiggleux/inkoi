@@ -1,0 +1,62 @@
+[
+  {
+    "url": "https://www.youtube.com/watch?v=abc",
+    "video": true
+  },
+  {
+    "url": "https://youtu.be/abcdef",
+    "video": true
+  },
+  {
+    "url": "https://m.youtube.com/watch?v=abc",
+    "video": true
+  },
+  {
+    "url": "https://vimeo.com",
+    "video": true
+  },
+  {
+    "url": "https://vimeo.com/123",
+    "video": true
+  },
+  {
+    "url": "http://VIMEO.com/123",
+    "video": true
+  },
+  {
+    "url": "https://youtube.com?v=abc",
+    "video": true
+  },
+  {
+    "url": "https://youtube.com#t",
+    "video": true
+  },
+  {
+    "url": "https://youtube.com.exemple.org/x",
+    "video": false
+  },
+  {
+    "url": "https://notyoutube.com/x",
+    "video": false
+  },
+  {
+    "url": "https://exemple.org/youtube.com/x",
+    "video": false
+  },
+  {
+    "url": "ftp://youtube.com/x",
+    "video": false
+  },
+  {
+    "url": "https://www.www.youtube.com/watch?v=abc",
+    "video": false
+  },
+  {
+    "url": "https://www.m.youtube.com/watch?v=abc",
+    "video": false
+  },
+  {
+    "url": "https://m.m.youtube.com/x",
+    "video": false
+  }
+]

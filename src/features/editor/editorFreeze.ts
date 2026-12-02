@@ -178,6 +178,13 @@ export interface FrozenPage {
 }
 
 /**
+ * Annonce le changement aux vues qui suivent `useEditable` (aperçus de lien) : un évènement à lui,
+ * ni `update` (il ferait enregistrer la page) ni transaction (des greffons y modifieraient le
+ * document, en plein gel).
+ */
+const announce = (editor: Editor) => editor.emit('editable', { editor });
+
+/**
  * Gèle la page : ses éditeurs ouverts passent tout de suite en lecture seule, et plus aucun
  * enregistrement ne part d'eux avant la fin du gel. Un éditeur déjà en lecture seule y reste.
  */
@@ -193,9 +200,14 @@ export function freezePage(pageId: string): FrozenPage {
   const tracked = [...(open.get(pageId) ?? [])].filter(({ editor }) => !editor.isDestroyed);
   const frozen = tracked.filter(({ editor }) => editor.isEditable);
   // Sans évènement `update` : geler n'est pas une modification, rien n'a à s'enregistrer.
-  for (const { editor } of frozen) editor.setEditable(false, false);
+  for (const { editor } of frozen) {
+    editor.setEditable(false, false);
+    announce(editor);
+  }
   const release = (editor: Editor) => {
-    if (!editor.isDestroyed) editor.setEditable(true, false);
+    if (editor.isDestroyed) return;
+    editor.setEditable(true, false);
+    announce(editor);
   };
   /** Les enregistrements retenus repartent un par un ; ceux qui arrivent entre-temps suivent. */
   const drain = async (

@@ -626,7 +626,7 @@ export function readNotionExport(
   nodes.forEach((node) => {
     if (node.kind !== 'document' || existing.has(node.id) || !node.keep) return;
     let source = strFromU8(files.get(node.path)!);
-    if (craft) source = craftHighlights(source);
+    if (craft) source = craftVideoLinks(craftHighlights(source));
     if (node.row) {
       const names = headers.get(node.parent!) ?? [];
       const lines = source.split('\n');
@@ -686,11 +686,12 @@ export function readNotionExport(
       }
       return attach(path);
     };
-    const blocks = markdownToBlocks(source, {
+    const converted = markdownToBlocks(source, {
       pageRef,
       fileBlock,
       issue: (code, detail) => issue(node.title, code, detail),
     });
+    const blocks = craft ? craftBlocks(converted) : converted;
     const first = blocks[0] as Json | undefined;
     if (first?.type === 'heading' && (first.attrs as Json).level === 1) {
       const heading = plainText(first).trim();
@@ -896,6 +897,93 @@ export function readNotionExport(
 
 const withoutFlag = ({ database: _database, ...node }: Json): Json => node;
 
+/** Blocs qui portent une décoration (`blockFormat.ts`, `DECORATED` ; `markdown.rs`, de même). */
+const DECORATED = new Set([
+  'paragraph',
+  'heading',
+  'blockquote',
+  'bulletList',
+  'orderedList',
+  'taskList',
+  'details',
+  'codeBlock',
+  'callout',
+  'image',
+  'table',
+  'linkPreview',
+]);
+
+/**
+ * Adresse d'une vidéo YouTube ou Vimeo, comme `is_video` du cœur (`markdown.rs`) : même liste
+ * d'essai (`crates/inkoi-core/tests/fixtures/video_urls.json`).
+ */
+export const isVideoUrl = (url: string): boolean =>
+  /^https?:\/\/(www\.|m\.)?(youtube\.com|youtu\.be|vimeo\.com)([/?#]|$)/i.test(url);
+
+/**
+ * Vignette liée à une vidéo (`[![titre](miniature)](https://youtube…)`, bloc vidéo de Craft) : le
+ * lien seul, que `craftLinkCard` rend en carte, comme le cœur (`markdown.rs`).
+ */
+const craftVideoLinks = (source: string) =>
+  source.replace(/\[!\[([^\]]*)\]\([^)\s]*\)\]\(([^)\s]+)\)/g, (all, alt: string, url: string) =>
+    isVideoUrl(url) ? `[${alt}](${url})` : all,
+  );
+
+/**
+ * Blocs d'un export Craft : liens seuls en cartes, citations de premier niveau en décorations
+ * (`>` : Focus, `> >` : Bloc), comme `markdown::convert_craft` du cœur.
+ */
+function craftBlocks(blocks: Json[], quote: 'focus' | 'block' | null = null): Json[] {
+  return blocks.flatMap((block): Json[] => {
+    if (block.type === 'blockquote') {
+      const inner = craftBlocks((block.content as Json[]) ?? [], quote ? 'block' : 'focus');
+      return inner.map((child) =>
+        DECORATED.has(child.type as string) && !(child.attrs as Json | undefined)?.decoration
+          ? {
+              ...child,
+              attrs: {
+                ...(child.attrs as Json | undefined),
+                decoration: quote ? 'block' : 'focus',
+              },
+            }
+          : child,
+      );
+    }
+    return [craftLinkCard(block)];
+  });
+}
+
+/**
+ * Bloc lien ou vidéo de Craft, exporté en paragraphe qui ne contient qu'un lien web : un aperçu de
+ * lien, le texte du lien pour titre, chargé quand le bloc est à l'écran (comme
+ * `inkoi_core::notion::markdown::link_card`). Les autres blocs passent tels quels.
+ */
+function craftLinkCard(block: Json): Json {
+  const content = block.type === 'paragraph' ? ((block.content ?? []) as Json[]) : [];
+  const hrefs = content.map((child) =>
+    child.type === 'text'
+      ? (
+          (child.marks as Json[] | undefined)?.find((m) => m.type === 'link')?.attrs as
+            Json | undefined
+        )?.href
+      : undefined,
+  );
+  const url = hrefs[0];
+  const label = plainText(block).trim();
+  if (
+    typeof url !== 'string' ||
+    !/^https?:\/\//i.test(url) ||
+    hrefs.some((href) => href !== url) ||
+    !label
+  )
+    return block;
+  // `pending` : une version d'avant ne recharge pas l'aperçu, et garde ce titre (`@/lib/linkLayout`).
+  const attrs: Json = { url, status: 'pending' };
+  if (label !== url) attrs.title = label;
+  if (isVideoUrl(url)) attrs.kind = 'video';
+  return { type: 'linkPreview', attrs };
+}
+
 function plainText(node: Json): string {
   return ((node.text as string) ?? '') + ((node.content as Json[]) ?? []).map(plainText).join('');
 }
@@ -954,9 +1042,19 @@ function inline(source: string, ctx: MarkdownContext): { content: Json[]; blocks
           content.push(text(label));
         }
       }
-    } else if (m[4] !== undefined) content.push(text(m[4], [{ type: 'bold' }]));
-    else if (m[5] !== undefined) content.push(text(m[5], [{ type: 'italic' }]));
-    else if (m[6] !== undefined) content.push(text(m[6], [{ type: 'code' }]));
+    } else if (m[4] !== undefined || m[5] !== undefined) {
+      // Gras ou italique : son contenu peut porter un lien (`**[titre](adresse)**`), comme dans
+      // le cœur.
+      const mark = { type: m[4] !== undefined ? 'bold' : 'italic' };
+      const inner = inline(m[4] ?? m[5], ctx);
+      for (const node of inner.content)
+        content.push(
+          node.type === 'text'
+            ? { ...node, marks: [...((node.marks as Json[]) ?? []), mark] }
+            : node,
+        );
+      blocks.push(...inner.blocks);
+    } else if (m[6] !== undefined) content.push(text(m[6], [{ type: 'code' }]));
     else if (m[7] !== undefined) content.push({ type: 'mathInline', attrs: { latex: m[7] } });
     else if (m[8] !== undefined) content.push(text(m[8], [HIGHLIGHT_MARK]));
     else content.push({ type: 'hardBreak' });

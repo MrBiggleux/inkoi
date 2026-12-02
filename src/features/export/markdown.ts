@@ -189,6 +189,8 @@ export function blockToMarkdown(node: PMNode): string {
     case 'linkPreview': {
       const parts = linkPreviewParts(node);
       if (!parts) return '';
+      // Ligne et lecteur : le lien seul, sur son paragraphe ; les cartes en citation.
+      if (parts.layout === 'row' || parts.layout === 'player') return inlineToMarkdown(parts.title);
       const lines = [
         inlineToMarkdown(parts.title),
         ...(parts.description.length ? [inlineToMarkdown(parts.description)] : []),

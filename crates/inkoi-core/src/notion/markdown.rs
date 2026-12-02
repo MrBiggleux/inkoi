@@ -315,21 +315,63 @@ fn is_external(href: &str) -> bool {
         .any(|s| lower.starts_with(s))
 }
 
+/// Aperçu de lien (`linkPreview` de l'éditeur) d'une adresse web, avec le texte du lien pour
+/// titre (sauf s'il n'est que l'adresse) ; l'éditeur charge le reste quand le bloc est à l'écran.
+/// Disposition par défaut : une carte pour une vidéo, une petite carte sinon (`@/lib/linkLayout`).
+/// État `pending`, pas `loading` : une version d'Inkoi d'avant ne connaît pas `pending`, ne recharge
+/// rien et garde ce titre ; elle remplaçait le titre de tout bloc `loading` par celui du site.
+fn preview_card(url: &str, title: &str) -> Value {
+    let mut attrs = serde_json::json!({ "url": url, "status": "pending" });
+    if !title.is_empty() && title != url {
+        attrs["title"] = title.into();
+    }
+    if is_video(url) {
+        attrs["kind"] = "video".into();
+    }
+    serde_json::json!({ "type": "linkPreview", "attrs": attrs })
+}
+
+/// Paragraphe fait d'un seul lien web (tout son texte sous la même adresse) : son aperçu.
+fn link_card(inlines: &[Value]) -> Option<Value> {
+    let mut url: Option<&str> = None;
+    for node in inlines {
+        if node["type"] != "text" {
+            return None;
+        }
+        let href = node["marks"].as_array()?.iter().find(|m| m["type"] == "link")?["attrs"]["href"].as_str()?;
+        let lower = href.to_ascii_lowercase();
+        if !(lower.starts_with("https://") || lower.starts_with("http://")) || url.is_some_and(|u| u != href) {
+            return None;
+        }
+        url = Some(href);
+    }
+    let url = url?;
+    let text = b::plain_text(&b::paragraph(inlines.to_vec()));
+    let text = text.trim();
+    (!text.is_empty()).then(|| preview_card(url, text))
+}
+
 /// Adresse d'une vidéo que le bloc intégré sait afficher (YouTube, Vimeo).
 fn is_video(url: &str) -> bool {
     let lower = url.to_ascii_lowercase();
+    if !(lower.starts_with("https://") || lower.starts_with("http://")) {
+        return false;
+    }
     let host = lower
         .split("://")
         .nth(1)
         .and_then(|rest| rest.split(['/', '?', '#']).next())
-        .unwrap_or_default()
-        .trim_start_matches("www.")
-        .trim_start_matches("m.");
+        .unwrap_or_default();
+    // Un seul préfixe `www.` ou `m.`, comme la démo (`isVideoUrl`) : `www.www.youtube.com` n'en est pas.
+    let host = host
+        .strip_prefix("www.")
+        .or_else(|| host.strip_prefix("m."))
+        .unwrap_or(host);
     matches!(host, "youtube.com" | "youtu.be" | "vimeo.com")
 }
 
 /// Blocs qui portent une décoration (`blockFormat.ts`, `DECORATED`).
-const DECORATED: [&str; 11] = [
+const DECORATED: [&str; 12] = [
     "paragraph",
     "heading",
     "blockquote",
@@ -341,6 +383,7 @@ const DECORATED: [&str; 11] = [
     "callout",
     "image",
     "table",
+    "linkPreview",
 ];
 
 /// Pose la décoration `kind` sur les blocs qui n'en ont pas encore (une citation imbriquée garde
@@ -494,6 +537,13 @@ impl<'a> Converter<'a> {
                 let inlines = trim_breaks(b::merge_text(frame.inlines));
                 if inlines.is_empty() && split {
                     return vec![];
+                }
+                // Craft : un bloc lien ou vidéo arrive en paragraphe qui ne contient qu'un lien
+                // (`[titre](adresse)`) ; il redevient un aperçu de lien, hors liste et tableau.
+                if self.craft && self.frames.iter().all(|f| matches!(f.kind, Kind::Root | Kind::Quote)) {
+                    if let Some(card) = link_card(&inlines) {
+                        return vec![card];
+                    }
                 }
                 // Lien seul sur sa ligne vers une page importée : sous-page ou base incorporée.
                 if let [only] = inlines.as_slice() {
@@ -807,7 +857,14 @@ impl<'a> Converter<'a> {
                     _ => None,
                 });
                 if let Some(url) = video {
-                    self.lift(serde_json::json!({ "type": "embed", "attrs": { "url": url } }));
+                    // Craft : une carte, chargée quand on la voit ; le lecteur se choisit ensuite.
+                    // Rien ne se charge depuis le réseau à l'ouverture d'une page importée.
+                    let block = if self.craft {
+                        preview_card(&url, alt.trim())
+                    } else {
+                        serde_json::json!({ "type": "embed", "attrs": { "url": url } })
+                    };
+                    self.lift(block);
                     return;
                 }
                 let name = file_name(&href);
@@ -1321,6 +1378,70 @@ mod tests {
         assert_eq!(content[7]["text"], "b");
         assert_eq!(content[7]["marks"], serde_json::json!([{ "type": "superscript" }]));
         assert!(issues.is_empty(), "{issues:?}");
+    }
+
+    #[test]
+    fn adresses_de_video_comme_la_demo() {
+        // Liste partagée avec `src/lib/craftImport.test.ts` (`isVideoUrl` de la démo).
+        let cases: Vec<Value> = serde_json::from_str(include_str!("../../tests/fixtures/video_urls.json")).unwrap();
+        for case in cases {
+            let url = case["url"].as_str().unwrap();
+            assert_eq!(is_video(url), case["video"] == true, "{url}");
+        }
+    }
+
+    #[test]
+    fn craft_lien_seul_en_carte() {
+        let source = "Intro avec un [lien](https://exemple.org) dans le texte.\n\n\
+[r/CraftDocs](https://www.reddit.com/r/CraftDocs/)\n\n\
+**[Introducing Craft](https://www.youtube.com/watch?v=abc)**\n\n\
+[https://exemple.org/x](https://exemple.org/x)\n\n\
+> [Décoré](https://exemple.org/d)\n\n\
+- [Dans une liste](https://exemple.org/l)\n\n\
+[Deux](https://a.org) [liens](https://b.org)\n\n\
+[Courriel](mailto:a@b.org)\n\n\
+[![Vidéo](miniature.png)](https://youtu.be/abcdef)\n";
+        let mut assets = FakeAssets::default();
+        let blocks = convert_craft(source, &mut assets);
+        assert_eq!(
+            types(&blocks),
+            [
+                "paragraph",
+                "linkPreview",
+                "linkPreview",
+                "linkPreview",
+                "linkPreview",
+                "bulletList",
+                "paragraph",
+                "paragraph",
+                "linkPreview"
+            ]
+        );
+        assert_eq!(
+            blocks[1]["attrs"],
+            json!({ "url": "https://www.reddit.com/r/CraftDocs/", "status": "pending", "title": "r/CraftDocs" })
+        );
+        // Une vidéo : carte (pas de lecteur, rien ne se charge à l'ouverture), titre gardé.
+        assert_eq!(
+            blocks[2]["attrs"],
+            json!({ "url": "https://www.youtube.com/watch?v=abc", "status": "pending", "title": "Introducing Craft", "kind": "video" })
+        );
+        // Le texte n'est que l'adresse : pas de titre, celui du site viendra.
+        assert_eq!(
+            blocks[3]["attrs"],
+            json!({ "url": "https://exemple.org/x", "status": "pending" })
+        );
+        // Bloc lien décoré dans Craft (`>`) : la carte garde la décoration Focus.
+        assert_eq!(blocks[4]["attrs"]["title"], "Décoré");
+        assert_eq!(blocks[4]["attrs"]["decoration"], "focus");
+        assert_eq!(
+            blocks[8]["attrs"],
+            json!({ "url": "https://youtu.be/abcdef", "status": "pending", "title": "Vidéo", "kind": "video" })
+        );
+        // Hors Craft, rien ne change : le paragraphe et le lecteur intégré d'avant.
+        let (notion, _) = run(source);
+        assert_eq!(types(&notion)[1], "paragraph");
+        assert_eq!(notion.last().unwrap()["type"], "embed");
     }
 
     #[test]

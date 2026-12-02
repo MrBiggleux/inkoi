@@ -2,11 +2,44 @@ import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from '@tiptap/react';
 import { ExternalLink, Frame, Link2, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { EMBED_PROVIDERS, toEmbed } from '@/lib/embed';
+import { EMBED_PROVIDERS, toEmbed, type Embed } from '@/lib/embed';
+import { PREVIEW_PENDING } from '@/lib/linkLayout';
 import { openExternal, toUrl } from '@/lib/links';
 import { useT } from '@/i18n';
 
 const MIN_HEIGHT = 120;
+
+/**
+ * Cadre d'un service intégré : celui du bloc « Intégration » et du lecteur d'un aperçu de lien.
+ * `src` remplace l'adresse du service ; `autoplay` (lecteur lancé d'un clic, qui démarre aussitôt)
+ * est la seule permission de lecture automatique accordée, jamais au bloc « Intégration ».
+ */
+export function EmbedFrame({
+  embed,
+  src = embed.src,
+  autoplay = false,
+  style,
+  className,
+}: {
+  embed: Embed;
+  src?: string;
+  autoplay?: boolean;
+  style?: React.CSSProperties;
+  className?: string;
+}) {
+  return (
+    <iframe
+      className={className}
+      src={src}
+      title={embed.provider}
+      style={style}
+      loading="lazy"
+      referrerPolicy="strict-origin-when-cross-origin"
+      sandbox="allow-scripts allow-same-origin allow-popups allow-presentation allow-forms"
+      allow={`${autoplay ? 'autoplay; ' : ''}fullscreen; picture-in-picture; encrypted-media; clipboard-write`}
+    />
+  );
+}
 const MAX_HEIGHT = 1200;
 
 function EmbedView({
@@ -115,7 +148,7 @@ function EmbedView({
                     .focus()
                     .insertContentAt(
                       { from: pos, to: pos + node.nodeSize },
-                      { type: 'linkPreview', attrs: { url } },
+                      { type: 'linkPreview', attrs: { url, status: PREVIEW_PENDING } },
                     )
                     .run();
               }}
@@ -133,15 +166,7 @@ function EmbedView({
           </>
         )}
       </div>
-      <iframe
-        src={embed.src}
-        title={embed.provider}
-        style={{ height }}
-        loading="lazy"
-        referrerPolicy="strict-origin-when-cross-origin"
-        sandbox="allow-scripts allow-same-origin allow-popups allow-presentation allow-forms"
-        allow="fullscreen; picture-in-picture; encrypted-media; clipboard-write"
-      />
+      <EmbedFrame embed={embed} style={{ height }} />
       {editor.isEditable && (
         <div
           className="embed-resizer"

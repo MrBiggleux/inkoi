@@ -63,6 +63,8 @@ export const panels: Messages['panels'] = {
     pageLink: 'Veza',
     pageCard: 'Kartica',
     columns: 'Kolone',
+    linkLayout: 'Raspored',
+    linkTexts: 'Tekstovi veze',
     columnsCount: { one: '{count} kolona', few: '{count} kolone', other: '{count} kolona' },
     pageHint: {
       one: 'Primenjuje se na ovaj blok stranice.',

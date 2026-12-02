@@ -656,6 +656,21 @@ export const samples: Messages['samples'] = {
     },
     board: 'Retrospektiva sprinta',
     /** Probna stranica za blok slike koji navodi prilog (ADR 0020). */
+    links: {
+      title: 'Veze i video-snimci',
+      intro:
+        'Probna stranica: ista veza u svakom rasporedu. Izaberite karticu, pa karticu Format, da promenite raspored, naslov ili opis.',
+      row: 'Red',
+      small: 'Mala kartica',
+      card: 'Kartica',
+      player: 'Plejer',
+      inText: 'U tekstu',
+      siteTitle: 'Baštenska beležnica',
+      siteDescription: 'Sadnja, orezivanje, berba: vodič kroz godišnja doba.',
+      videoTitle: 'Jedna sezona u povrtnjaku, za pet minuta',
+      videoDescription: 'Povrtnjak od proleća do jeseni, snimljen svake nedelje.',
+      ownTitle: 'Naš omiljeni vodič (uneti naslov)',
+    },
     images: {
       title: 'Slike kao prilozi',
       intro: 'Probna stranica: blok slike navodi prilog umesto da sliku čuva u sadržaju stranice.',

@@ -185,7 +185,7 @@ export function blockToHtml(node: PMNode): string {
       const description = parts.description.length
         ? `<span class="description">${inlineToHtml(parts.description)}</span>`
         : '';
-      return `<div class="link-preview"><span>${inlineToHtml(parts.title)}</span>${description}<span class="site">${escapeHtml(parts.site)}</span></div>`;
+      return `<div class="link-preview layout-${parts.layout}"><span>${inlineToHtml(parts.title)}</span>${description}<span class="site">${escapeHtml(parts.site)}</span></div>`;
     }
     case 'dataTable':
       return tableToHtml(node.attrs?.table as TableData);

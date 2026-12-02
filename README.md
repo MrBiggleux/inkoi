@@ -97,7 +97,10 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   ouvrir, enregistrer sous, réordonner ou retirer ; les encarts vides de Notion sont gardés à l'import
 - 🔗 **Aperçus de liens** : coller une adresse dans une ligne vide crée une carte enrichie (titre, description, image,
   vignette vidéo — Open Graph, Twitter Cards, oEmbed YouTube / Vimeo / Spotify…), commande `/Aperçu de lien`,
-  carte au survol des liens du texte (ouvrir, copier, modifier, convertir en aperçu), `Ctrl/⌘ + clic` pour ouvrir
+  carte au survol des liens du texte (ouvrir, copier, modifier, convertir en aperçu, ou transformer en carte un
+  paragraphe fait d'un seul lien), **disposition** au choix dans l'onglet Format (ligne, petite carte, carte, ou
+  lecteur pour une vidéo, chargé au clic), **titre et description modifiables** (jamais écrasés par une
+  actualisation, « Rétablir » rend ceux du site), `Ctrl/⌘ + clic` pour ouvrir
 - 🗃️ **Bases de données** : propriétés typées (texte, nombre, **monnaie**, sélection, étiquettes, date, case, lien, e-mail, téléphone, **fichiers et médias**, **formule**, **relation** vers une autre base ou la même, **cumul** : nombre, somme, moyenne, min, max des lignes liées),
   vues **tableau** (agrégats en pied de colonne, lignes regroupées en sections repliables par « Grouper »), **kanban** (colonnes, couleurs, glisser-déposer au doigt ou à la souris, groupes repliables qui traversent les
   colonnes),
@@ -195,7 +198,8 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   tris, regroupements, image des cartes), signets en aperçus de liens
 - ✏️ **Import depuis Craft** (Réglages › Données) : un export Markdown d'un dossier ou d'un document (ZIP ou `.md`),
   sans compte ni réseau : dossiers et sous-pages à leur place (ordre des liens du document parent), images et
-  fichiers, surlignage `==…==`, encadrés, liens entre documents réécrits ; mêmes règles que Notion (rien n'est
+  fichiers, surlignage `==…==`, encadrés, liens entre documents réécrits, blocs lien et vidéo en aperçus de lien ;
+  mêmes règles que Notion (rien n'est
   écrasé, pas de doublon au second import, rapport) ; ou directement depuis l'API Craft Connect avec le
   **connecteur Craft** (Réglages › Connecteurs, sans export, à préférer pour un espace entier : les sous-pages
   restent des pages) : adresse de la connexion API (et jeton éventuel) au trousseau, choix des documents, lecture

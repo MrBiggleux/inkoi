@@ -2,7 +2,8 @@
 // Import Craft du moteur démo (#300) : même export fictif que `crates/inkoi-core/src/craft/tests.rs`.
 import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
-import { craftHighlights, readNotionExport, zipMarkdown } from './notionImport';
+import { readFileSync } from 'node:fs';
+import { craftHighlights, isVideoUrl, readNotionExport, zipMarkdown } from './notionImport';
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -49,6 +50,83 @@ describe('import Craft (moteur démo)', () => {
     expect(craftHighlights('```\n==non==\n```\n==oui==')).toBe(
       '```\n==non==\n```\n<mark>oui</mark>',
     );
+  });
+
+  it('bloc lien ou vidéo (paragraphe fait d’un seul lien) : un aperçu de lien, comme le cœur', () => {
+    // Même source que `notion::markdown::tests::craft_lien_seul_en_carte` (cœur).
+    const source = [
+      '# Liens',
+      '',
+      'Intro avec un [lien](https://exemple.org) dans le texte.',
+      '',
+      '[r/CraftDocs](https://www.reddit.com/r/CraftDocs/)',
+      '',
+      '**[Introducing Craft](https://www.youtube.com/watch?v=abc)**',
+      '',
+      '[https://exemple.org/x](https://exemple.org/x)',
+      '',
+      '> [Décoré](https://exemple.org/d)',
+      '',
+      '- [Dans une liste](https://exemple.org/l)',
+      '',
+      '[Deux](https://a.org) [liens](https://b.org)',
+      '',
+      '[Courriel](mailto:a@b.org)',
+      '',
+      '[![Vidéo](miniature.png)](https://youtu.be/abcdef)',
+    ].join('\n');
+    const zip = zipSync({ 'Liens.md': strToU8(source) });
+    const [page] = readNotionExport(zip, new Set(), 'craft').pages;
+    const blocks = (page.content as Json).content as Json[];
+    expect(blocks.map((b) => b.type)).toEqual([
+      'paragraph',
+      'linkPreview',
+      'linkPreview',
+      'linkPreview',
+      'linkPreview',
+      'bulletList',
+      'paragraph',
+      'paragraph',
+      'linkPreview',
+    ]);
+    // `pending` : une version d'avant ne recharge pas l'aperçu et garde le titre.
+    expect([1, 2, 3, 4, 8].map((i) => blocks[i].attrs)).toEqual([
+      { url: 'https://www.reddit.com/r/CraftDocs/', status: 'pending', title: 'r/CraftDocs' },
+      {
+        url: 'https://www.youtube.com/watch?v=abc',
+        status: 'pending',
+        title: 'Introducing Craft',
+        kind: 'video',
+      },
+      { url: 'https://exemple.org/x', status: 'pending' },
+      { url: 'https://exemple.org/d', status: 'pending', title: 'Décoré', decoration: 'focus' },
+      { url: 'https://youtu.be/abcdef', status: 'pending', title: 'Vidéo', kind: 'video' },
+    ]);
+    // Un export Notion garde ses paragraphes.
+    const notion = readNotionExport(zip, new Set(), 'notion').pages[0];
+    expect(((notion.content as Json).content as Json[]).some((b) => b.type === 'linkPreview')).toBe(
+      false,
+    );
+  });
+
+  it('adresses de vidéo : la démo décide comme le cœur (`is_video`, liste partagée)', () => {
+    const cases = JSON.parse(
+      readFileSync(
+        new URL('../../crates/inkoi-core/tests/fixtures/video_urls.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { url: string; video: boolean }[];
+    for (const { url, video } of cases) expect([url, isVideoUrl(url)]).toEqual([url, video]);
+  });
+
+  it('citations de Craft en décorations, comme le cœur : `>` Focus, `> >` Bloc', () => {
+    const zip = zipSync({ 'Q.md': strToU8('# Q\n\n> Un\n>\n> > Deux\n') });
+    const blocks = (readNotionExport(zip, new Set(), 'craft').pages[0].content as Json)
+      .content as Json[];
+    expect(blocks.map((b) => [b.type, (b.attrs as Json | undefined)?.decoration])).toEqual([
+      ['paragraph', 'focus'],
+      ['paragraph', 'block'],
+    ]);
   });
 
   it('dossiers, sous-pages, fichiers, surlignage, encadré, rapport', () => {

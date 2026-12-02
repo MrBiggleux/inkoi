@@ -4,6 +4,7 @@ import { safeColor } from '@/lib/color';
 import { evaluateExpression, formatValue, isError, normalizeInline } from '@/lib/formula';
 import { formatAbsoluteDate } from '@/lib/naturalDate';
 import { toEmbed } from '@/lib/embed';
+import { linkLayoutOf, shownTexts, type LinkLayout } from '@/lib/linkLayout';
 import { formatTimestamp } from '@/lib/transcribe';
 import { drawingNodeSvg } from '@/features/ink/drawingTools';
 import { diagramNodeSvg, svgDataUrl } from '@/features/diagram/svg';
@@ -837,11 +838,20 @@ export const isChecked = (node: PMNode): boolean => node.attrs?.checked === true
  * Bloc `linkPreview` sous forme de nœuds en ligne (titre gras et lié, puis description),
  * pour réutiliser l'échappement et le filtrage des liens de chaque format.
  */
-export function linkPreviewParts(
-  node: PMNode,
-): { title: PMNode[]; description: PMNode[]; site: string } | null {
-  if (node.type === 'jiraIssue') return jiraParts(node);
-  if (node.type === 'githubIssue') return githubParts(node);
+export function linkPreviewParts(node: PMNode): {
+  title: PMNode[];
+  description: PMNode[];
+  site: string;
+  /** Disposition de l'aperçu (`@/lib/linkLayout`) ; `small` pour une carte Jira ou GitHub. */
+  layout: LinkLayout;
+} | null {
+  const issue =
+    node.type === 'jiraIssue'
+      ? jiraParts(node)
+      : node.type === 'githubIssue'
+        ? githubParts(node)
+        : undefined;
+  if (issue !== undefined) return issue && { ...issue, layout: 'small' };
   const url = typeof node.attrs?.url === 'string' ? node.attrs.url.trim() : '';
   if (!url) return null;
   const text = (key: string) =>
@@ -852,12 +862,17 @@ export function linkPreviewParts(
   } catch {
     // adresse non standard : affichée telle quelle
   }
-  const description = text('description');
+  // Textes saisis, ou ceux du site ; ni description en ligne ni pour le lecteur. L'adresse reste
+  // toujours, sur le titre.
+  const attrs = (node.attrs ?? {}) as Record<string, unknown>;
+  const shown = shownTexts(attrs);
+  const description = shown.description?.trim() ?? '';
   return {
+    layout: linkLayoutOf(attrs),
     title: [
       {
         type: 'text',
-        text: text('title') || url,
+        text: shown.title?.trim() || url,
         marks: [{ type: 'link', attrs: { href: url } }, { type: 'bold' }],
       },
     ],

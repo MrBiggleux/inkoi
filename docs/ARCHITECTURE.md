@@ -1491,7 +1491,10 @@ recopiées) : pièce jointe d'abord, `src` en secours, identifiant invalide jama
   - **Fidélité** (d'après des exports réels, l'export de Craft n'étant pas documenté) : `::texte::` est aussi un
     surlignage (ouvert en début de mot : `std::vector` reste du texte) ; un élément de liste `+` (raccourci des blocs
     dépliants de Craft) devient un bloc dépliant (`markdown::convert_craft`), son premier paragraphe ou titre en
-    résumé ; une vignette liée à une vidéo YouTube ou Vimeo devient un bloc intégré ; les aperçus `X_png_preview.png`
+    résumé ; un bloc lien ou vidéo de Craft, exporté en paragraphe qui ne contient qu'un lien web (ou en vignette liée
+    à une vidéo YouTube ou Vimeo), devient un aperçu de lien (`link_card`, `preview_card`) : le texte du lien pour
+    titre, `status: 'pending'`, disposition par défaut, décoration gardée, rien de chargé avant que la carte soit
+    à l'écran (l'export ne donne pas la disposition choisie dans Craft) ; les aperçus `X_png_preview.png`
     jamais cités ne s'ajoutent pas en fin de page. Les images suivent la règle commune des imports (« Images
     importées », ci-dessus) ; HEIC et TIFF restent des fichiers joints.
     Les décorations de bloc de Craft sortent en citations : `>` (Focus ou Bloc, indiscernables) devient la décoration
@@ -1908,6 +1911,78 @@ le contenu de la page : l'index, les relations, les tâches, la recherche et les
   donnent un aperçu complet ; ailleurs, la carte se limite au domaine et à l'icône.
 - `src/lib/links.ts` met les aperçus en cache pour la session ; le bloc `linkPreview` (TipTap) enregistre titre,
   description et image dans le document, ce qui permet l'affichage hors ligne et l'export (Markdown, HTML, Word, PDF).
+- **Disposition et textes** (`src/lib/linkLayout.ts`, commandes dans `src/features/editor/linkLayout.ts`) : façon
+  Craft, un aperçu s'affiche en ligne, en petite carte, en carte ou, pour une adresse que `toEmbed` reconnaît, en
+  lecteur (`LinkPlayer` : l'image et un bouton ; le cadre du bloc intégré, `EmbedFrame`, ne se charge qu'au clic,
+  seul à recevoir la permission `autoplay`). Attribut `layout` ; `null`, absent ou inconnu : l'allure d'avant ce
+  choix (carte pour une vidéo, petite carte sinon), sans rien réécrire. Le choix et les textes se règlent dans
+  l'onglet Format quand le bloc est sélectionné (bouton « Disposition et textes » de la carte ; sur écran tactile,
+  un premier toucher sélectionne la carte et montre ses actions dessous). La décoration Focus ou Bloc s'applique
+  aussi à une carte.
+  - **Textes** : `title` et `description` ne tiennent que ce que l'utilisateur ou un import y a mis ; le site est
+    noté à part (`siteTitle`, `siteDescription`, `withPreview`), et se montre quand le champ est vide
+    (`shownTexts`, aussi pour les exports). Aucun chargement ni actualisation ne touche donc un texte saisi. Un
+    texte que le site ne donne pas est noté `''` : le site a été lu, la carte n'est pas relue à chaque ouverture.
+    « Rétablir », champ par champ, vide le champ ; jamais quand le site, déjà lu, n'a pas ce texte (ce serait
+    effacer la saisie) ; un bloc d'avant ce lot, sans note, relit le site d'abord.
+  - **Chargement** : un aperçu à charger porte `status: 'pending'` (écrit par cette version : imports Craft,
+    collage, carte transformée…) ou `loading` (écrit avant, ou par les imports Notion, Keep et OneNote, sans
+    titre). Il ne se charge que quand le bloc approche de l'écran (`useOnScreen`, un seul
+    `IntersectionObserver`, qui suit les arrivées et les départs) : un document de 2 000 blocs dont 200 aperçus à
+    charger en demande 2 à l'ouverture. Rien ne se charge ni ne s'écrit dans un éditeur en lecture seule.
+    L'actualisation (« Actualiser l'aperçu ») est un état local de l'appareil, jamais un attribut du document.
+    Une carte `ready` sans titre ni note du site (`lostSiteTexts` : une version d'avant a retiré les notes) relit
+    son aperçu de même quand elle approche de l'écran, sans rien écrire dans `title` ; l'ancien appareil, qui
+    reçoit les notes sans les connaître, n'écrit rien en retour. Un bloc d'avant ce lot sans titre (site sans
+    titre) est ainsi relu une fois, quand on le voit.
+  - **Hors ligne** : un chargement automatique qui échoue n'écrit rien dans le document. La carte garde son état
+    (`pending`, `ready`) et montre ce qu'elle a (titre importé, image, domaine). Le squelette est réservé à une
+    actualisation demandée et à la première tentative d'un aperçu à charger qui n'a encore rien à montrer ;
+    une carte qui se monte alors que l'issue est connue (`knownPreview` : réponse en cache, échec récent) n'en
+    montre pas. Elle retente à son prochain passage à l'écran ; au retour du réseau (`online`, qui lève la
+    pause) ; sur la fenêtre (`focus`, pause respectée : pas de rafale hors ligne) ; un seul écouteur de chaque,
+    partagé, retiré avec la dernière carte en échec (`retrySignal.ts`). Rien ne se charge ni ne s'écrit quand
+    l'éditeur n'est pas modifiable (action de l'IA, « Alléger », déplacement d'image, version affichée) :
+    `useEditable` le relit à chaque `update` et `transaction`, et à l'évènement `editable` que le gel de
+    `editorFreeze.ts` émet (une transaction y laisserait des greffons modifier le document en plein gel) ; la
+    carte repart quand il redevient modifiable, la réponse venant du cache.
+    `fetchLinkPreview` ne redemande pas une adresse moins de 30 s après un échec ; les échecs plus vieux sont
+    oubliés. Seule une actualisation demandée qui échoue le dit, par un message sur cet appareil, pour cette
+    adresse. `status: 'error'`, qu'écrivaient les versions d'avant, s'affiche toujours (« Aperçu
+    indisponible ») ; celle-ci ne l'écrit plus. La fiabilité d'`online` dans le WKWebView de Tauri n'est pas
+    vérifiée.
+  - **Transformer en carte** (onglet Format, ou carte de survol d'un lien seul) : un paragraphe qui ne contient
+    qu'un lien web devient une carte, là où une carte peut prendre sa place (premier niveau, citation, colonne,
+    cellule ; pas le premier paragraphe d'un élément de liste ou de tâche). Le texte du lien devient le titre, la
+    décoration suit. Refusé, avec un message, pour un paragraphe cité par d'autres blocs (`blockId`) : la carte
+    n'est pas citable. L'identifiant reste après la suppression de la dernière citation (le cœur indexe la page
+    citée, pas le bloc) : un tel paragraphe est refusé aussi. Ce qu'elle ne garde pas (autres marques que le lien, alignement, retrait, police,
+    attributs du lien) est signalé ; « Annuler » le rend. Le retour « Dans le texte » rend un lien au titre
+    affiché, avec la décoration, et la description dans un second paragraphe, sauf si elle est égale à la note du
+    site. Dans le doute (carte d'avant ce lot, ou notes retirées), elle suit : un paragraphe en trop s'efface
+    d'une touche, une saisie perdue ne se retrouve pas.
+  - Exports : ligne et lecteur donnent le lien titré seul, les cartes le lien, la description et le site ; jamais
+    l'adresse perdue.
+  - **Appareil resté sur une version d'avant** (décision de l'auteur, 2 décembre 2026 : perte de la disposition
+    acceptée, aucun changement du schéma du contenu ; `linkPreview.test.tsx`, dont une copie du bloc publié dans
+    la 0.2.0-beta.1, monté avec sa vue). Il ouvre la page sans erreur et montre les textes du bloc, avec son allure
+    d'avant ; il ne connaît pas `pending` et ne recharge donc pas un aperçu que cette version a demandé. Quand il
+    retouche la page autour d'une carte (bloc inséré ou supprimé à côté, carte modifiée), y-prosemirror retire de
+    l'état synchronisé les attributs qu'il ne connaît pas (comme pour l'image en pièce jointe, ADR 0020 §7) : la
+    carte revient à sa disposition par défaut partout, sa décoration et les notes du site se perdent. Le JSON de la
+    page qu'il enregistre ne les a jamais. Adresse, titre et description saisis ne se perdent pas ; l'appareil à
+    jour relit ensuite l'aperçu d'une carte restée sans titre ni note (ci-dessus). Limites, sur l'ancien appareil :
+    une carte chargée sur un appareil à jour, au titre et à la description vides (ceux du site se montrent
+    ailleurs), n'y montre que le domaine, sans titre ni description ; un bloc encore `loading` (écrit par lui, ou
+    par un import Notion, Keep, OneNote, sans titre) y est rechargé et reçoit le titre du site, comme avant ce
+    lot ; « Actualiser l'aperçu » cliqué sur cet appareil remplace encore un titre et une description saisis par
+    ceux du site. Une carte aux textes saisis dont un ancien appareil a retiré les notes garde ses textes mais
+    n'est pas relue (son titre est rempli) : la description du site ne s'y montre plus si le champ est vide,
+    « Rétablir » relit le site avant de vider un champ, et « Dans le texte » garde sa description, faute de
+    savoir si elle venait du site.
+  - Réimport Craft : ce qu'une carte lit du site en s'affichant (image, icône, nom, type, état, notes du site) est
+    de l'état d'affichage pour l'empreinte (`is_view_state`) ; une page importée dont les cartes se sont chargées
+    reste « non modifiée », que le lien ait un titre ou non.
 
 ### Recettes depuis une page web (D7.7)
 

@@ -667,6 +667,21 @@ export const samples = {
     },
     board: 'Rétrospective du sprint',
     /** Page d'essai du bloc image qui cite une pièce jointe (ADR 0020). */
+    links: {
+      title: 'Liens et vidéos',
+      intro:
+        'Page d’essai : un même lien dans chaque disposition. Sélectionnez une carte, puis l’onglet Format, pour changer sa disposition, son titre ou sa description.',
+      row: 'Ligne',
+      small: 'Petite carte',
+      card: 'Carte',
+      player: 'Lecteur',
+      inText: 'Dans le texte',
+      siteTitle: 'Le carnet des jardins',
+      siteDescription: 'Planter, tailler, récolter : un guide saison par saison.',
+      videoTitle: 'Une saison au potager, en cinq minutes',
+      videoDescription: 'Le potager de printemps à l’automne, filmé chaque semaine.',
+      ownTitle: 'Notre guide préféré (titre saisi)',
+    },
     images: {
       title: 'Images en pièces jointes',
       intro:

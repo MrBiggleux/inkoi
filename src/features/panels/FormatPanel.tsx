@@ -11,7 +11,12 @@ import {
   ListIndentIncrease,
   ListOrdered,
   PanelLeft,
+  PanelRight,
+  PanelTop,
+  Play,
   Quote,
+  RectangleHorizontal,
+  RotateCcw,
   Square,
   TextAlignCenter,
   TextAlignEnd,
@@ -19,7 +24,7 @@ import {
   TextAlignStart,
   type LucideIcon,
 } from 'lucide-react';
-import { useMemo, type ReactNode } from 'react';
+import { useId, useMemo, type ReactNode } from 'react';
 import { Select } from '@/bestiaire/Select';
 import { EmptyState } from '@/components/Illustration';
 import { FONTS } from '@/features/appearance/model';
@@ -41,6 +46,17 @@ import {
 } from '@/features/editor/blockFormat';
 import { textColorLabel, toneLabel } from '@/features/editor/colorLabels';
 import { LinkButton } from '@/features/editor/LinkTools';
+import {
+  linkOnlyParagraph,
+  linkPreviewToParagraph,
+  paragraphToLinkPreview,
+  restoreSiteText,
+  selectedLinkPreview,
+  setLinkPreviewAttrs,
+} from '@/features/editor/linkLayout';
+import { toEmbed } from '@/lib/embed';
+import { canRestore, layoutsFor, linkLayoutOf, type LinkLayout } from '@/lib/linkLayout';
+import { domainOf } from '@/lib/links';
 import { CLEAR_TOOL, MARK_TOOLS, readMarks } from '@/features/editor/markTools';
 import { hasCharacterFormat } from '@/features/editor/textMarks';
 import { CARD_COLUMNS, pageLinksAround, setPageDisplay } from '@/features/editor/pageDisplay';
@@ -54,6 +70,8 @@ import './panels.css';
  * Panneau « Format » (#317), façon Craft : style du texte, marques, lien, listes, citation, retrait,
  * alignement, décorations Focus et Bloc, fond, couleur et police du bloc au curseur (ou des blocs
  * sélectionnés). Sur un bloc page : affichage en lien ou en carte, en grille de 1 à 3 colonnes.
+ * Sur un aperçu de lien : sa disposition (ligne, petite carte, carte, lecteur), son titre et sa
+ * description ; sur un paragraphe fait d'un seul lien, sa transformation en aperçu.
  * Depuis l'ADR 0019 §2, il tient lieu de barre de mise en forme (masquée par défaut) : tout ce
  * qu'elle offrait pour le texte et les blocs est ici.
  * Tout se règle au clavier (Tab entre les boutons, Entrée ou Espace) ; l'éditeur garde la
@@ -85,11 +103,41 @@ function readState(editor: Editor) {
     background: (editor.state.selection.$from.node(1)?.attrs.background as string | null) ?? null,
     color: (editor.getAttributes('textStyle').color as string | undefined) ?? null,
     pages: links.length,
+    ...readLinkPreview(editor),
     display: (links[0]?.attrs.display as string | undefined) ?? 'link',
     columns: Number(links[0]?.attrs.columns ?? 1),
   };
 }
 type State = ReturnType<typeof readState>;
+
+/**
+ * Aperçu de lien sélectionné, ou paragraphe qui ne contient qu'un lien : disposition et textes
+ * (`linkLayout.ts`). Des valeurs simples, que `sameState` compare une à une.
+ */
+function readLinkPreview(editor: Editor) {
+  const found = selectedLinkPreview(editor.state);
+  const inText = found ? null : linkOnlyParagraph(editor.state);
+  const attrs = found?.node.attrs ?? {};
+  const str = (value: unknown) => (typeof value === 'string' ? value : '');
+  return {
+    linkUrl: found ? str(attrs.url) : (inText?.url ?? ''),
+    linkLayout: found ? linkLayoutOf(attrs) : inText ? ('inText' as const) : null,
+    linkTitle: str(attrs.title),
+    linkDescription: str(attrs.description),
+    linkSiteTitle: str(attrs.siteTitle),
+    linkSiteDescription: str(attrs.siteDescription),
+    linkRestoreTitle: found ? canRestore(attrs, 'title') : false,
+    linkRestoreDescription: found ? canRestore(attrs, 'description') : false,
+  };
+}
+
+const LAYOUT_ICONS: Record<LinkLayout | 'inText', LucideIcon> = {
+  inText: Link2,
+  row: RectangleHorizontal,
+  small: PanelRight,
+  card: PanelTop,
+  player: Play,
+};
 const sameState = (a: State | null, b: State | null) =>
   !!a && !!b && (Object.keys(a) as (keyof State)[]).every((k) => a[k] === b[k]);
 
@@ -107,6 +155,7 @@ const ALIGN_SHORTCUTS: Partial<Record<Align, ShortcutName>> = {
 
 function Format({ editor }: { editor: Editor }) {
   const t = useT();
+  const fieldId = useId();
   // Astuce React : `useEditorState` abonne le panneau à l'éditeur (comme un `select` de NgRx) ;
   // `equalityFn` ne redessine que si un champ affiché a changé.
   const s = useEditorState({
@@ -123,6 +172,12 @@ function Format({ editor }: { editor: Editor }) {
   );
   if (!s) return null;
   const run = (fn: () => unknown) => () => void fn();
+  // Entrée ou Échap dans un champ du lien : retour au document, le bloc toujours sélectionné.
+  const backToEditor = (e: React.KeyboardEvent) => {
+    if (e.key !== 'Enter' && e.key !== 'Escape') return;
+    e.preventDefault();
+    editor.commands.focus();
+  };
   const chain = () => editor.chain().focus();
   // Infobulle avec le raccourci de la même commande : sans la barre, c'est ici qu'on l'apprend.
   const withKeys = (label: string, name: ShortcutName) =>
@@ -130,6 +185,81 @@ function Format({ editor }: { editor: Editor }) {
 
   return (
     <div className="side-panel format-panel">
+      {/* Aperçu de lien sélectionné : sa disposition et ses textes d'abord, comme dans Craft. */}
+      {s.linkLayout && (
+        <Section title={t('panels.format.linkLayout')}>
+          {(['inText', ...layoutsFor(s.linkUrl)] as const).map((layout) => {
+            const label =
+              layout === 'player' && !toEmbed(s.linkUrl)?.video
+                ? t('editor.links.layouts.embedded')
+                : t(`editor.links.layouts.${layout}`);
+            return (
+              <Tool
+                key={layout}
+                icon={LAYOUT_ICONS[layout]}
+                label={label}
+                text={label}
+                on={s.linkLayout === layout}
+                run={run(() =>
+                  layout === 'inText'
+                    ? linkPreviewToParagraph(editor)
+                    : s.linkLayout === 'inText'
+                      ? paragraphToLinkPreview(editor, layout)
+                      : setLinkPreviewAttrs(editor, { layout }),
+                )}
+              />
+            );
+          })}
+        </Section>
+      )}
+
+      {s.linkLayout && s.linkLayout !== 'inText' && (
+        <Section title={t('panels.format.linkTexts')}>
+          {/* Le bouton « Rétablir » est hors de l'étiquette : le nom du champ reste le sien. */}
+          <div className="format-field">
+            <label htmlFor={`${fieldId}-title`}>{t('editor.links.title')}</label>
+            <span className="format-field-row">
+              <input
+                id={`${fieldId}-title`}
+                className="input"
+                value={s.linkTitle}
+                placeholder={s.linkSiteTitle || domainOf(s.linkUrl)}
+                onChange={(e) => setLinkPreviewAttrs(editor, { title: e.target.value || null })}
+                onKeyDown={backToEditor}
+              />
+              <Tool
+                icon={RotateCcw}
+                label={t('editor.links.restoreTitle')}
+                disabled={!s.linkRestoreTitle}
+                run={run(() => restoreSiteText(editor, 'title'))}
+              />
+            </span>
+          </div>
+          <div className="format-field">
+            <label htmlFor={`${fieldId}-description`}>{t('editor.links.description')}</label>
+            <span className="format-field-row">
+              <textarea
+                id={`${fieldId}-description`}
+                className="input"
+                rows={3}
+                value={s.linkDescription}
+                placeholder={s.linkSiteDescription}
+                onChange={(e) =>
+                  setLinkPreviewAttrs(editor, { description: e.target.value || null })
+                }
+                onKeyDown={(e) => e.key === 'Escape' && backToEditor(e)}
+              />
+              <Tool
+                icon={RotateCcw}
+                label={t('editor.links.restoreDescription')}
+                disabled={!s.linkRestoreDescription}
+                run={run(() => restoreSiteText(editor, 'description'))}
+              />
+            </span>
+          </div>
+        </Section>
+      )}
+
       <Section title={t('panels.format.style')}>
         <div className="format-styles" role="group" aria-label={t('panels.format.style')}>
           {TEXT_STYLES.map((style) => (

@@ -86,11 +86,22 @@ fn defaults() -> &'static Defaults {
 }
 
 /// Attributs qui ne sont pas du contenu : le titre d'un lien de page (copie du titre de la page
-/// visée, que l'éditeur rafraîchit seul) et l'état ouvert ou replié d'un bloc dépliant.
+/// visée, que l'éditeur rafraîchit seul), l'état ouvert ou replié d'un bloc dépliant, et ce qu'un
+/// aperçu de lien lit sur le site quand il s'affiche (image, icône, nom, type, état du chargement,
+/// titre et description du site, notés à part). L'éditeur n'écrit jamais le texte du site dans
+/// `title` ni `description` (`withPreview`, `@/lib/linkLayout`) : une page importée de Craft dont
+/// les cartes se sont chargées reste « non modifiée » pour un réimport, que le lien ait un titre
+/// ou non.
 fn is_view_state(kind: &str, attr: &str) -> bool {
     matches!(
         (kind, attr),
-        ("pageLink", "title") | ("pageMention", "title") | ("details", "open")
+        ("pageLink", "title")
+            | ("pageMention", "title")
+            | ("details", "open")
+            | (
+                "linkPreview",
+                "status" | "image" | "siteName" | "favicon" | "kind" | "siteTitle" | "siteDescription"
+            )
     )
 }
 
@@ -577,6 +588,50 @@ mod tests {
         ] });
         assert_eq!(fingerprint("Page", &imported), fingerprint("Page", &saved));
         assert_eq!(canonical(&imported), canonical(&saved));
+    }
+
+    #[test]
+    fn apercu_de_lien_charge_reste_la_page_importee() {
+        let page = |card: Value| json!({ "type": "doc", "content": [card] });
+        let loaded = |mut attrs: Value| {
+            // La carte vue une fois : l'aperçu du site chargé, noté à part (titre et description
+            // du bloc inchangés).
+            for (key, value) in [
+                ("status", json!("ready")),
+                ("siteTitle", json!("Titre du site")),
+                ("siteDescription", json!("Du site")),
+                ("image", json!("https://exemple.fr/i.jpg")),
+                ("siteName", json!("Exemple")),
+                ("favicon", Value::Null),
+                ("kind", json!("website")),
+                ("layout", Value::Null),
+            ] {
+                attrs[key] = value;
+            }
+            page(json!({ "type": "linkPreview", "attrs": attrs }))
+        };
+        // Ce que l'import Craft écrit : l'adresse et le texte du lien ; sans titre quand ce texte
+        // n'est que l'adresse.
+        let titled = json!({ "url": "https://exemple.fr", "status": "pending", "title": "Lien de Craft" });
+        let bare = json!({ "url": "https://exemple.fr/x", "status": "pending" });
+        for imported in [titled.clone(), bare] {
+            let before = page(json!({ "type": "linkPreview", "attrs": imported }));
+            assert_eq!(
+                fingerprint("Page", &before),
+                fingerprint("Page", &loaded(imported.clone())),
+                "{imported}"
+            );
+        }
+        // Ce que l'utilisateur choisit ou saisit, lui, est une modification.
+        for (key, value) in [("layout", "card"), ("title", "Le mien"), ("description", "La mienne")] {
+            let mut changed = loaded(titled.clone());
+            changed["content"][0]["attrs"][key] = value.into();
+            assert_ne!(
+                fingerprint("Page", &page(titled.clone())),
+                fingerprint("Page", &changed),
+                "{key}"
+            );
+        }
     }
 
     #[test]

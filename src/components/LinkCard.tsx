@@ -40,48 +40,86 @@ function Thumbnail({ src, video }: { src: string; video: boolean }) {
   );
 }
 
+/** Allure d'un aperçu dans un document : une ligne, une petite carte ou une carte. */
+export type LinkCardLook = 'row' | 'small' | 'card';
+
 interface LinkCardProps {
   preview: LinkPreview;
   loading?: boolean;
   /** `block` : signet dans un document ; `compact` : carte de survol. */
   layout?: 'block' | 'compact';
+  /**
+   * Allure d'un signet (`block`). Par défaut, celle d'avant le choix de la disposition : une
+   * carte pour une vidéo, une petite carte sinon.
+   */
+  look?: LinkCardLook;
   onOpen?: () => void;
 }
 
 /** Aperçu enrichi d'un lien : titre, description, image et site. */
-export function LinkCard({ preview, loading = false, layout = 'block', onOpen }: LinkCardProps) {
-  const video = !!preview.kind?.startsWith('video') && layout === 'block';
+export function LinkCard({
+  preview,
+  loading = false,
+  layout = 'block',
+  look,
+  onOpen,
+}: LinkCardProps) {
+  const video = !!preview.kind?.startsWith('video');
+  const shape: LinkCardLook | 'compact' =
+    layout === 'compact' ? 'compact' : (look ?? (video ? 'card' : 'small'));
   const title = preview.title || domainOf(preview.url);
+  const open = onOpen ?? (() => void openExternal(preview.url));
+  const site = (
+    <span className="link-site">
+      <Favicon src={preview.favicon} />
+      <span>{preview.siteName || domainOf(preview.url)}</span>
+      <span className="link-url">{preview.url.replace(/^https?:\/\/(www\.)?/, '')}</span>
+    </span>
+  );
   return (
     <div
-      className={`link-card ${layout}${video ? ' is-video' : ''}${loading ? ' loading' : ''}`}
+      className={`link-card ${layout} look-${shape}${video ? ' is-video' : ''}${loading ? ' loading' : ''}`}
       role="link"
       tabIndex={0}
       title={preview.url}
-      onClick={onOpen ?? (() => void openExternal(preview.url))}
-      onKeyDown={(e) => e.key === 'Enter' && (onOpen ?? (() => void openExternal(preview.url)))()}
+      onClick={open}
+      onKeyDown={(e) => e.key === 'Enter' && open()}
     >
-      {video && preview.image && <Thumbnail src={preview.image} video />}
-      <div className="link-text">
-        {loading ? (
-          <>
+      {shape === 'row' ? (
+        <>
+          <Favicon src={preview.favicon} size={16} />
+          {loading ? (
             <span className="skeleton title" />
-            <span className="skeleton" />
-            <span className="skeleton short" />
-          </>
-        ) : (
-          <>
+          ) : (
             <strong className="link-title">{title}</strong>
-            {preview.description && <span className="link-description">{preview.description}</span>}
-          </>
-        )}
-        <span className="link-site">
-          <Favicon src={preview.favicon} />
-          <span>{preview.siteName || domainOf(preview.url)}</span>
-          <span className="link-url">{preview.url.replace(/^https?:\/\/(www\.)?/, '')}</span>
-        </span>
-      </div>
-      {!video && preview.image && !loading && <Thumbnail src={preview.image} video={false} />}
+          )}
+          <span className="link-row-site">{preview.siteName || domainOf(preview.url)}</span>
+        </>
+      ) : (
+        <>
+          {shape === 'card' && preview.image && <Thumbnail src={preview.image} video={video} />}
+          <div className="link-text">
+            {loading ? (
+              <>
+                <span className="skeleton title" />
+                <span className="skeleton" />
+                <span className="skeleton short" />
+              </>
+            ) : (
+              <>
+                <strong className="link-title">{title}</strong>
+                {preview.description && (
+                  <span className="link-description">{preview.description}</span>
+                )}
+              </>
+            )}
+            {site}
+          </div>
+          {shape !== 'card' && preview.image && !loading && (
+            <Thumbnail src={preview.image} video={false} />
+          )}
+        </>
+      )}
     </div>
   );
 }
