@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.0-beta.2](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.1...v0.2.0-beta.2) (2026-12-02)
+
+
+### ✨ Nouveautés
+
+* **editor:** modes d'affichage des liens et des médias, titre et description modifiables ([#579](https://github.com/MrBiggleux/inkoi/issues/579)) ([599803e](https://github.com/MrBiggleux/inkoi/commit/599803e76cfad9a756c43965e27cffe8ebafc2f3))
+
+
+### 🐛 Corrections
+
+* **ui:** cartes sans image, fond des décorations, icônes d'encadré et survol de l'arbre ([#576](https://github.com/MrBiggleux/inkoi/issues/576)) ([262aa48](https://github.com/MrBiggleux/inkoi/commit/262aa48a4e7b34cd56456db95967b0f40d50dc09))
+
 ## [0.2.0-beta.1](https://github.com/MrBiggleux/inkoi/compare/v0.1.0...v0.2.0-beta.1) (2026-12-02)
 
 
