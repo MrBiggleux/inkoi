@@ -53,12 +53,13 @@ describe('thème de départ (ADR 0019 §3)', () => {
     expect(settings.get('ui.theme')).toEqual({ id: 'koi-clair', palette: 'koi-clair' });
   });
 
-  it('profil neuf, système en sombre : Koï de nuit', async () => {
+  it('profil neuf, système en sombre : Koï de nuit affiché, Koï enregistré', async () => {
     systemDark = true;
     await useThemeStore.getState().load();
     expect(useThemeStore.getState().theme.id).toBe('koi-sombre');
     vi.runAllTimers();
-    expect(settings.get('ui.theme')).toMatchObject({ id: 'koi-sombre', palette: 'koi-sombre' });
+    // Le suivi du système ne change que l'affichage : le thème enregistré reste celui de départ.
+    expect(settings.get('ui.theme')).toEqual({ id: 'koi-clair', palette: 'koi-clair' });
   });
 
   it('profil neuf relancé : toujours Koï, alors qu’il est maintenant connu', async () => {

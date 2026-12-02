@@ -2470,14 +2470,39 @@ la copie sont gardés.
 - **réglages autorisés** : le moteur ne lit et n'écrit que les clés de `settings_access.rs`, alors que le moteur de
   démonstration accepte tout. Une clé oubliée ne se voit donc que dans l'application installée ; lue avec le thème,
   elle faisait échouer toute sa lecture (`ui.followPage` et `ui.formatBar` : le thème retombait sur celui par défaut à
-  chaque lancement). `lib/backend/settingKeys.test.ts` compare chaque clé lue ou écrite par l'interface à cette liste ;
-- **lecture** : le thème et les thèmes personnels sont les données du profil, leur lecture ratée fait échouer `load`
-  sans rien écrire. Les autres réglages (suivis du système, de la page, barre de mise en forme) ne l'empêchent jamais :
-  illisibles, ils gardent leur valeur du moment, et le thème ne bascule pas d'après un suivi du système supposé ;
+  chaque lancement). `lib/backend/settingKeys.test.ts` compare chaque clé lue ou écrite par l'interface à cette liste.
+  Avant #548, le thème n'était pas seulement « jamais relu » : le magasin, resté sur le thème par défaut, l'écrivait
+  à la place de celui du profil au premier changement de luminosité du système (apparence automatique de macOS), à
+  ⌘ + / ⌘ −, à un préréglage ou à l'enregistrement d'un thème personnel. Rien ne peut récupérer un thème déjà écrasé :
+  un profil peut devoir le rechoisir une fois après la mise à jour ;
+- **lecture** : le thème est la donnée du profil, sa lecture ratée fait échouer `load` sans rien écrire. Les autres
+  réglages (suivis du système, de la page, barre de mise en forme) ne l'empêchent jamais : illisibles, ils gardent leur
+  valeur du moment, et le thème ne bascule pas d'après un suivi du système supposé. Une liste de thèmes personnels
+  illisible (échec de lecture, autre chose qu'une liste d'objets) n'empêche pas non plus de lire le thème : elle est
+  laissée telle quelle en base et n'est jamais réécrite (`personalUnreadable`), et « Mes thèmes » le dit. Elle est
+  relue (`ensurePersonal`) à l'ouverture de « Mes thèmes », avant une action sur la liste (rejouée si elle se lit), et
+  dès une retouche du thème personnel actif, qui atteint alors sa copie. Importer ou exporter un pack tant qu'elle reste
+  illisible ne fait rien, et le dit ;
 - **écriture** : tant que les réglages ne sont pas lus, le magasin ne connaît que le thème par défaut ou la copie de
-  l'apparence. Une action faite à ce moment-là (`untilLoaded`) attend une lecture réussie, qu'elle relance, et se
-  rejoue sur les réglages du profil ; rien n'est écrit avant. D'où les changements écrits en fonction du thème courant
-  (`setTheme((t) => …)`) ;
+  l'apparence. Une action faite à ce moment-là (`untilLoaded`) s'affiche, attend une lecture réussie, qu'elle relance,
+  et se rejoue sur les réglages du profil ; rien n'est écrit avant. D'où les changements écrits en fonction du thème
+  courant (`setTheme((t) => …)`). Avant de quitter, `prepareToQuit` attend ces actions (`themeActionsSettled`) puis
+  envoie leurs écritures. Ce qui dépend du thème lu (`seedLayout` dans `App.tsx`) attend la première lecture réussie
+  (`whenLoaded`), même relancée plus tard ;
+- **suivi du système** (`syncWithSystem`) : il ne change que le thème affiché, jamais le thème enregistré ni la copie
+  d'un thème personnel, et il calcule comme le lancement (`firstTheme`) : le thème associé (`pairedTheme`), jamais la
+  copie ni ses couleurs. La première image et le thème lu ensuite sont donc les mêmes. Couper « Suivre le système »
+  enregistre le thème affiché, qui devient le thème choisi ;
+- **copie d'un thème personnel** : elle n'est écrite que par les gestes de « Mes thèmes » et par une retouche
+  (`setTheme` avec une fonction), appliquée à la copie elle-même (`retouchCopy`), jamais le thème affiché recopié à sa
+  place. La copie garde sa palette, sa luminosité et ses couleurs personnalisées ; une couleur retouchée sur la palette
+  associée reste au thème affiché (des couleurs pensées pour une famille n'ont pas de sens sur l'autre) et se perd au
+  soleil / lune suivant, qui reprend la copie. Choisir un thème, soleil / lune et couper le suivi enregistrent le thème
+  affiché sans toucher à la copie. Une retouche faite pendant que la liste est illisible est gardée et rejouée sur la
+  copie à la prochaine lecture réussie (une seconde après la dernière retouche, ou avant de quitter) ; l'affichage,
+  s'il est sur la palette de la copie, se réaligne alors sur elle ;
+- **relecture** (fenêtre de la note rapide, à chaque réaffichage) : ce qu'elle relit peut être en retard sur une
+  écriture retardée de la fenêtre principale, elle ne réécrit donc pas la copie de l'apparence ;
 - **choix explicite** (`chooseTheme` : galerie, palette de commandes, thème personnel, import) : choisir un thème de
   l'autre luminosité que le système arrête « Suivre le système », comme le bouton soleil / lune. Sinon le suivi
   ramenait le thème associé au lancement suivant ;

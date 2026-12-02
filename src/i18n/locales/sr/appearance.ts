@@ -28,6 +28,8 @@ export const appearance: Messages['appearance'] = {
     title: 'Moje teme',
     hint: 'Čuvaj više svojih tema: jedan klik primenjuje temu, a njene izmene se u nju čuvaju.',
     empty: 'Nema sačuvanih tema.',
+    unreadable:
+      'Vaše sačuvane teme nisu mogle da se pročitaju. Čuvaju se onakve kakve jesu: zasad se u njih ništa ne upisuje.',
     save: 'Sačuvaj trenutnu temu',
     namePlaceholder: 'Naziv teme',
     nameLabel: 'Naziv nove teme',
@@ -52,6 +54,8 @@ export const appearance: Messages['appearance'] = {
       notPack: 'Ova datoteka nije ni Inkoi tema ni paket.',
       newerVersion: 'Ovaj paket potiče iz novije verzije programa Inkoi: ažuriraj Inkoi.',
       tooLarge: 'Ovaj paket je prevelik.',
+      personalUnreadable:
+        'Vaše sačuvane teme nisu mogle da se pročitaju: ništa se ne radi, da ne bi bile zamenjene.',
     },
   },
   presets: {

@@ -33,6 +33,8 @@ export const appearance = {
     title: 'Mes thèmes',
     hint: 'Gardez plusieurs thèmes à vous : un clic en applique un, ses retouches s’y enregistrent.',
     empty: 'Aucun thème enregistré.',
+    unreadable:
+      'Vos thèmes enregistrés n’ont pas pu être lus. Ils sont gardés tels quels : rien n’y est enregistré pour l’instant.',
     save: 'Enregistrer le thème actuel',
     namePlaceholder: 'Nom du thème',
     nameLabel: 'Nom du nouveau thème',
@@ -59,6 +61,8 @@ export const appearance = {
       notPack: 'Ce fichier n’est ni un thème ni un pack Inkoi.',
       newerVersion: 'Ce pack vient d’une version plus récente d’Inkoi : mettez Inkoi à jour.',
       tooLarge: 'Ce pack est trop volumineux.',
+      personalUnreadable:
+        'Vos thèmes enregistrés n’ont pas pu être lus : rien n’est fait, pour ne pas les remplacer.',
     },
   },
   /** Noms des préréglages, par palette (Papeterie, Lanterne, Brume, Ardoise : noms de la suite). */

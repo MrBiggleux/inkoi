@@ -159,8 +159,11 @@ export function App() {
     void useLanguageStore.getState().load();
     let stopped = false;
     let stopRoom: (() => void) | undefined;
-    // Première disposition des panneaux d'après la barre latérale du thème (avant #82).
-    void loadTheme().then(() => {
+    // Lecture des réglages du thème ; en échec, une action la relance (`untilLoaded`).
+    loadTheme().catch(() => {});
+    // Première disposition des panneaux d'après la barre latérale du thème (avant #82), à la
+    // première lecture réussie, même relancée plus tard.
+    const stopWaiting = useThemeStore.getState().whenLoaded(() => {
       if (stopped) return;
       const { sidebarSide, sidebarWidth } = useThemeStore.getState().theme.layout;
       seedLayout(sidebarSide, sidebarWidth);
@@ -213,6 +216,7 @@ export function App() {
     });
     return () => {
       stopped = true;
+      stopWaiting();
       stopReminders();
       stopSounds();
       stopDrawers();

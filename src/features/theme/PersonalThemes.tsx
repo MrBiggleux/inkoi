@@ -1,5 +1,5 @@
 import { Check, Copy, Pencil, Plus, Trash2 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { askConfirm } from '@/bestiaire/confirm';
 import { useT } from '@/i18n';
 import { useThemeStore } from '@/store/theme';
@@ -12,6 +12,12 @@ import { FONT_STACKS } from './tokens';
 export function PersonalThemes() {
   const t = useT();
   const personal = useThemeStore((s) => s.personal);
+  // Liste illisible : gardée telle quelle en base, rien ne s'y enregistre (`store/theme.ts`).
+  const unreadable = useThemeStore((s) => s.personalUnreadable);
+  // Illisible à la dernière lecture (erreur passagère) : relue à l'ouverture du panneau.
+  useEffect(() => {
+    void useThemeStore.getState().ensurePersonal();
+  }, []);
   const activeId = useThemeStore((s) => s.theme.id);
   const store = useThemeStore.getState();
   const [name, setName] = useState('');
@@ -48,11 +54,15 @@ export function PersonalThemes() {
           maxLength={60}
           onChange={(e) => setName(e.target.value)}
         />
-        <button type="submit" className="btn small">
+        <button type="submit" className="btn small" disabled={unreadable}>
           <Plus size={13} aria-hidden /> {t('appearance.personal.save')}
         </button>
       </form>
-      {personal.length === 0 ? (
+      {unreadable ? (
+        <p className="hint" role="status">
+          {t('appearance.personal.unreadable')}
+        </p>
+      ) : personal.length === 0 ? (
         <p className="hint">{t('appearance.personal.empty')}</p>
       ) : (
         <ul className="personal-list">

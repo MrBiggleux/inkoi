@@ -23,6 +23,13 @@ const fileName = (name: string) =>
  */
 export async function exportPack(): Promise<void> {
   try {
+    // Réglages illisibles : l'erreur du moteur est dite (bloc `catch`). Thèmes personnels
+    // illisibles : pas de pack sans eux, qui ferait croire qu'il n'y en a pas.
+    await useThemeStore.getState().loadOnce();
+    if (!(await useThemeStore.getState().ensurePersonal())) {
+      toast(t('appearance.packs.errors.personalUnreadable'), 'error');
+      return;
+    }
     const { theme, personal } = useThemeStore.getState();
     await Promise.all([useLooks.getState().load(), useDecorLibrary.getState().load()]);
     const images: PackImage[] = [];
@@ -68,8 +75,14 @@ export async function importAppearance(): Promise<void> {
       return;
     }
     const pack = readPack(new Uint8Array(await file.arrayBuffer()));
-    // Les thèmes s'ajoutent à ceux du profil : il faut les avoir lus (sinon, l'erreur est dite).
+    // Les thèmes s'ajoutent à ceux du profil : il faut les avoir lus. Réglages illisibles :
+    // l'erreur du moteur est dite (bloc `catch`). Liste illisible : rien n'est importé (thème,
+    // styles, images), un import à moitié fait se comprend mal.
     await store.loadOnce();
+    if (!(await store.ensurePersonal())) {
+      toast(t('appearance.packs.errors.personalUnreadable'), 'error');
+      return;
+    }
     const added = store.addPersonal(pack.themes);
     // Le thème actif du pack, relié à sa copie dans « Mes thèmes » s'il en fait partie.
     const index = pack.themes.findIndex((theme) => theme.id === pack.theme.id);

@@ -3,6 +3,7 @@ import { drainRecordings } from '@/features/voice/recorder';
 import { writesSettled } from '@/lib/backend/writesInFlight';
 import { heldWritesSettled, startPendingSaves } from '@/lib/hooks';
 import { useHome } from '@/store/home';
+import { themeActionsSettled } from '@/store/theme';
 
 /**
  * Avant de quitter (`src-tauri/src/quit.rs`, `backend.onBeforeQuit`) : tout ce qui attendait part
@@ -14,6 +15,8 @@ import { useHome } from '@/store/home';
  *    avant d'écrire (un livre relit son contenu).
  * 2. La taille d'un widget de l'accueil en fin de rafale.
  * 3. Le dernier morceau d'une note vocale en cours.
+ *    Et un changement de thème fait avant que ses réglages ne soient lus : rejoué une fois la
+ *    lecture faite (`themeActionsSettled`), son écriture retardée part à son tour.
  * 4. Les enregistrements retenus par un gel (« Alléger les pages ») : ils repartent à sa fin ;
  *    et ceux qu'une base retient pendant un geste (image déplacée entre le contenu d'une fiche et
  *    sa couverture, `rowSync.ts`) : ils partent à la fin du geste, avec l'état le plus récent.
@@ -28,6 +31,9 @@ export async function prepareToQuit(): Promise<void> {
     () => startPendingSaves().started,
     () => useHome.getState().flush(),
     () => drainRecordings(),
+    async () => {
+      if (await themeActionsSettled()) await startPendingSaves().started;
+    },
   ];
   const started = steps.map((step) => {
     try {

@@ -63,6 +63,17 @@ interface ThemeState {
   loaded: boolean;
   /** Thèmes personnels enregistrés (#92), dans l'ordre de la liste. */
   personal: Theme[];
+  /**
+   * La liste des thèmes personnels n'a pas pu être lue (moteur en erreur, valeur illisible). Elle
+   * reste telle quelle en base, jamais réécrite : enregistrer, renommer, dupliquer, supprimer ou
+   * importer un thème personnel ne fait rien, et le panneau le dit (`PersonalThemes.tsx`).
+   */
+  personalUnreadable: boolean;
+  /**
+   * Relit la liste des thèmes personnels si elle était illisible (ouverture de « Mes thèmes »,
+   * action qui en a besoin, retouche du thème personnel actif). Rend `true` si elle est lisible.
+   */
+  ensurePersonal: () => Promise<boolean>;
   /** Lit les réglages ; rejoint une lecture en cours au lieu d'en lancer une seconde. */
   load: () => Promise<void>;
   /**
@@ -70,6 +81,11 @@ interface ThemeState {
    * (`app/firstPaint.ts`), sans relire ce qui vient de l'être.
    */
   loadOnce: () => Promise<void>;
+  /**
+   * Appelle `ready` une fois les réglages lus, tout de suite s'ils le sont déjà, sinon à la
+   * première lecture réussie (relancée par une action). Rend de quoi ne plus l'attendre.
+   */
+  whenLoaded: (ready: () => void) => () => void;
   /** Enregistre le thème actif comme thème personnel, et le garde actif (ses retouches suivent). */
   savePersonal: (name: string) => void;
   renamePersonal: (id: string, name: string) => void;
@@ -104,7 +120,10 @@ interface ThemeState {
   setSystemContrast: (follow: boolean) => void;
   setFollowPage: (follow: boolean) => void;
   setFormatBar: (shown: boolean) => void;
-  /** Aligne le thème sur la préférence du système, si le suivi est actif. */
+  /**
+   * Aligne le thème affiché sur la préférence du système, si le suivi est actif. N'écrit rien :
+   * le thème enregistré reste celui choisi (`firstTheme` refait l'alignement au lancement).
+   */
   syncWithSystem: (systemDark: boolean) => void;
 }
 
@@ -136,20 +155,54 @@ const savePersonalList = (list: Theme[]) =>
 const optional = <T>(key: string) => backend.getSetting<T>(key).catch(() => undefined);
 
 /**
+ * Relecture d'une fenêtre qui a déjà lu les réglages (note rapide, à chaque réaffichage) : ce
+ * qu'elle relit peut être en retard sur une écriture retardée de la fenêtre principale. Elle ne
+ * réécrit donc pas la copie de l'apparence pour la première image, que la fenêtre où le thème a
+ * changé tient déjà à jour.
+ */
+let rereading = false;
+
+/**
+ * Liste des thèmes personnels lisible : absente, ou une liste d'objets. Sinon (échec de lecture,
+ * autre chose qu'une liste, élément qui n'est pas un thème), elle n'est jamais remplacée.
+ */
+const personalReadable = (value: unknown) =>
+  value === null ||
+  (Array.isArray(value) && value.every((t) => !!t && typeof t === 'object' && !Array.isArray(t)));
+
+/** Actions remises à plus tard par `untilLoaded`, attendues avant de quitter (`beforeQuit.ts`). */
+const deferred = new Set<Promise<unknown>>();
+
+/**
+ * Attend que les actions faites avant la lecture des réglages soient rejouées (ou abandonnées si
+ * elle échoue). Rend `true` s'il y en avait : leurs écritures retardées sont alors à envoyer.
+ */
+export async function themeActionsSettled(): Promise<boolean> {
+  let waited = false;
+  while (deferred.size) {
+    waited = true;
+    await Promise.allSettled([...deferred]);
+  }
+  return waited;
+}
+
+/**
  * Lit les réglages du thème et les pose dans le magasin (`load`).
  *
- * Le thème et les thèmes personnels sont les données du profil : si l'un des deux ne se lit pas,
- * la lecture échoue en entier, rien n'est écrit et le magasin reste « non lu ». Les autres
- * réglages ne doivent jamais empêcher de les lire (une clé refusée par le moteur a ainsi fait
- * perdre le thème à chaque lancement) : illisibles, ils gardent leur valeur du moment.
+ * Le thème est la donnée du profil : s'il ne se lit pas, la lecture échoue, rien n'est écrit et
+ * le magasin reste « non lu ». Rien d'autre ne doit l'empêcher (une clé refusée par le moteur a
+ * ainsi fait perdre le thème à chaque lancement) : les réglages secondaires illisibles gardent
+ * leur valeur du moment, et une liste de thèmes personnels illisible est laissée telle quelle en
+ * base, sans jamais être réécrite (`personalUnreadable`).
  */
 async function readSettings(
   set: (partial: Partial<ThemeState>) => void,
   get: () => ThemeState,
 ): Promise<void> {
+  const wasLoaded = get().loaded;
   const [saved, personal, follow, contrast, followPage, formatBar, ...signs] = await Promise.all([
     backend.getSetting<unknown>(THEME_KEY),
-    backend.getSetting<unknown>(PERSONAL_KEY),
+    optional<unknown>(PERSONAL_KEY),
     optional<boolean>(FOLLOW_SYSTEM_KEY),
     optional<boolean>(SYSTEM_CONTRAST_KEY),
     optional<boolean>(FOLLOW_PAGE_KEY),
@@ -172,21 +225,30 @@ async function readSettings(
     void backend.setSetting(THEME_KEY, copy ? theme : { id: theme.id, palette: theme.palette });
   }
   const current = get();
-  set({
-    personal: readPersonalThemes(personal),
-    theme,
-    followSystem:
-      follow === undefined ? current.followSystem : (follow ?? copy?.followSystem ?? true),
-    systemContrast:
-      contrast === undefined ? current.systemContrast : (contrast ?? copy?.systemContrast ?? true),
-    // Activé par défaut (décision prise à l'acceptation de l'ADR 0019).
-    followPage: followPage === undefined ? current.followPage : (followPage ?? true),
-    // Masquée par défaut, pour tous (même décision) : seul un choix explicite la rétablit.
-    formatBar: formatBar === undefined ? current.formatBar : formatBar === true,
-    loaded: true,
-  });
-  // « Suivre le système » illisible : on ne bascule pas d'après une valeur supposée.
-  if (follow !== undefined) get().syncWithSystem(systemDark());
+  const personalOk = personal !== undefined && personalReadable(personal);
+  rereading = wasLoaded;
+  try {
+    set({
+      personal: personalOk ? readPersonalThemes(personal) : [],
+      personalUnreadable: !personalOk,
+      theme,
+      followSystem:
+        follow === undefined ? current.followSystem : (follow ?? copy?.followSystem ?? true),
+      systemContrast:
+        contrast === undefined
+          ? current.systemContrast
+          : (contrast ?? copy?.systemContrast ?? true),
+      // Activé par défaut (décision prise à l'acceptation de l'ADR 0019).
+      followPage: followPage === undefined ? current.followPage : (followPage ?? true),
+      // Masquée par défaut, pour tous (même décision) : seul un choix explicite la rétablit.
+      formatBar: formatBar === undefined ? current.formatBar : formatBar === true,
+      loaded: true,
+    });
+    // « Suivre le système » illisible : on ne bascule pas d'après une valeur supposée.
+    if (follow !== undefined) get().syncWithSystem(systemDark());
+  } finally {
+    rereading = false;
+  }
 }
 
 /**
@@ -199,193 +261,369 @@ async function readSettings(
 function untilLoaded(replay: () => void): boolean {
   const { loaded, load } = useThemeStore.getState();
   if (loaded) return false;
-  void load().then(replay, () => {});
+  const pending = load().then(replay, () => {});
+  deferred.add(pending);
+  void pending.finally(() => deferred.delete(pending));
   return true;
 }
 
-export const useThemeStore = create<ThemeState>((set, get) => ({
-  theme: boot ? firstTheme(boot, systemDark()) : DEFAULT_THEME,
-  personal: [],
-  followSystem: boot?.followSystem ?? true,
-  systemContrast: boot?.systemContrast ?? true,
-  followPage: true,
-  formatBar: false,
-  loaded: false,
+/**
+ * Règle de la copie d'un thème personnel (« Mes thèmes ») : elle n'est écrite que par les gestes
+ * de « Mes thèmes » et par une retouche (`setTheme` avec une fonction). La retouche s'applique à
+ * la copie elle-même, jamais le thème affiché recopié par-dessus : la copie garde sa palette et
+ * sa luminosité, et ses couleurs personnalisées, sauf pour une retouche de couleur faite sur sa
+ * propre palette (`shownPalette`). Des couleurs pensées pour l'autre famille n'ont pas de sens
+ * sur la sienne : retouchées sur la palette associée, elles restent au thème affiché.
+ */
+function retouchCopy(stored: Theme, retouch: (theme: Theme) => Theme, shownPalette: string): Theme {
+  const next = retouch(stored);
+  return {
+    ...next,
+    id: stored.id,
+    palette: stored.palette,
+    dark: stored.dark,
+    colors: shownPalette === stored.palette ? next.colors : stored.colors,
+  };
+}
 
-  load() {
-    // `main.tsx` lance la lecture avant le premier rendu, `App` la demande à son tour : une seule.
-    loading ??= readSettings(set, get).finally(() => {
-      loading = null;
-    });
-    return loading;
-  },
+/**
+ * Thème de l'autre luminosité choisi par soleil / lune, geste explicite : un thème personnel qui
+ * revient à la palette de sa copie reprend sa copie, couleurs comprises ; sinon, le thème associé
+ * (`pairedTheme`). La disposition de la barre latérale reste celle de l'écran. Le suivi du
+ * système, lui, ne reprend jamais la copie : il calcule comme le lancement (`firstTheme`).
+ */
+function otherLuminosity(current: Theme, personal: Theme[]): Theme {
+  const paired = pairedTheme(current);
+  const stored = isPersonalId(current.id) && personal.find((p) => p.id === current.id);
+  return keepSidebarLayout(stored && stored.palette === paired.palette ? stored : paired, current);
+}
 
-  loadOnce() {
-    return get().loaded ? Promise.resolve() : get().load();
-  },
+/**
+ * Retouches du thème personnel actif faites pendant que sa liste était illisible : rejouées sur
+ * la copie (`retouchCopy`) à la prochaine lecture réussie (`ensurePersonal`).
+ */
+const blindRetouches: { id: string; retouch: (theme: Theme) => Theme; palette: string }[] = [];
+/**
+ * Relecture de la liste après une retouche à l'aveugle : une, une seconde après la dernière
+ * retouche (un curseur glissé ne relit pas le moteur à chaque évènement), envoyée sans attendre
+ * avant de quitter (`delayedWrite`).
+ */
+const rereadPersonalSoon = delayedWrite(1000);
 
-  setTheme(next) {
+/** Suit une promesse jusqu'à sa fin, pour qu'elle soit attendue avant de quitter. */
+function track(promise: Promise<unknown>) {
+  deferred.add(promise);
+  void promise.finally(() => deferred.delete(promise));
+}
+/** Relecture de la liste en cours : un second appel la rejoint. */
+let personalReading: Promise<boolean> | null = null;
+
+/**
+ * Remet une action de « Mes thèmes » à la relecture de la liste, si elle était illisible : rejouée
+ * si la liste se lit, abandonnée sinon (rien n'est écrit). Rend `true` quand l'action attend.
+ */
+function untilPersonal(replay: () => void): boolean {
+  const { personalUnreadable, ensurePersonal } = useThemeStore.getState();
+  if (!personalUnreadable) return false;
+  track(
+    ensurePersonal().then((ok) => {
+      if (ok) replay();
+    }),
+  );
+  return true;
+}
+
+export const useThemeStore = create<ThemeState>((set, get, api) => {
+  /**
+   * Affiche un thème et l'enregistre comme thème choisi (`ui.theme`), sans toucher à la copie d'un
+   * thème personnel : choix d'un thème, soleil / lune, suivi coupé. Rejoué après la lecture des
+   * réglages s'il arrive avant.
+   */
+  const show = (next: Theme | ((current: Theme) => Theme)) => {
     const theme = typeof next === 'function' ? next(get().theme) : next;
     set({ theme });
-    // Astuce React : comme `setState((prev) => …)`, une fonction s'applique au thème du moment où
-    // elle s'exécute. Rejouée après la lecture des réglages, elle retouche le thème du profil.
-    if (untilLoaded(() => get().setTheme(next))) return;
-    // Thème personnel actif : sa copie enregistrée suit les retouches.
-    if (isPersonalId(theme.id) && get().personal.some((p) => p.id === theme.id)) {
-      const personal = get().personal.map((p) => (p.id === theme.id ? theme : p));
-      set({ personal });
-      savePersonalList(personal);
-    }
+    if (untilLoaded(() => show(next))) return;
     // Les curseurs émettent beaucoup d'événements : on regroupe les écritures.
     saveThemeSoon(() => backend.setSetting(THEME_KEY, theme));
-  },
+  };
 
-  savePersonal(name) {
-    if (untilLoaded(() => get().savePersonal(name))) return;
-    const { theme, personal } = get();
-    if (personal.length >= MAX_PERSONAL_THEMES) return;
-    const saved = asPersonal(
-      theme,
-      cleanName(name, theme.name),
-      personal.map((p) => p.name),
-    );
-    const list = [...personal, saved];
-    set({ personal: list });
-    savePersonalList(list);
-    get().setTheme(saved);
-  },
-
-  renamePersonal(id, name) {
-    if (untilLoaded(() => get().renamePersonal(id, name))) return;
-    const { personal, theme } = get();
-    const others = personal.filter((p) => p.id !== id).map((p) => p.name);
-    const list = personal.map((p) =>
-      p.id === id ? { ...p, name: uniqueName(cleanName(name, p.name), others) } : p,
-    );
-    set({ personal: list });
-    savePersonalList(list);
-    const renamed = list.find((p) => p.id === id);
-    if (renamed && theme.id === id) get().setTheme((t) => ({ ...t, name: renamed.name }));
-  },
-
-  duplicatePersonal(id) {
-    if (untilLoaded(() => get().duplicatePersonal(id))) return;
-    const { personal } = get();
-    const source = personal.find((p) => p.id === id);
-    if (!source || personal.length >= MAX_PERSONAL_THEMES) return;
-    const index = personal.indexOf(source);
-    const copy = asPersonal(
-      source,
-      source.name,
-      personal.map((p) => p.name),
-    );
-    const list = [...personal.slice(0, index + 1), copy, ...personal.slice(index + 1)];
-    set({ personal: list });
-    savePersonalList(list);
-  },
-
-  deletePersonal(id) {
-    if (untilLoaded(() => get().deletePersonal(id))) return;
-    const list = get().personal.filter((p) => p.id !== id);
-    set({ personal: list });
-    savePersonalList(list);
-    // Le thème affiché reste à l'écran, mais n'est plus lié à la liste.
-    if (get().theme.id === id) get().setTheme((t) => ({ ...t, id: 'custom' }));
-  },
-
-  applyPersonal(id) {
-    const theme = get().personal.find((p) => p.id === id);
-    if (theme) get().chooseTheme(theme);
-  },
-
-  addPersonal(themes) {
-    if (!get().loaded) return [];
-    const list = [...get().personal];
-    const added: Theme[] = [];
-    for (const theme of themes) {
-      if (list.length >= MAX_PERSONAL_THEMES) break;
-      const copy = asPersonal(
-        theme,
-        theme.name,
-        list.map((p) => p.name),
-      );
-      list.push(copy);
-      added.push(copy);
-    }
-    set({ personal: list });
-    savePersonalList(list);
-    return added;
-  },
-
-  chooseTheme(theme) {
-    if (untilLoaded(() => get().chooseTheme(theme))) {
-      // Visible tout de suite ; enregistré, avec le suivi du système, une fois les réglages lus.
-      set({ theme: keepSidebarLayout(theme, get().theme) });
+  /** Retouche du thème personnel actif `shown` : appliquée à sa copie (`retouchCopy`). */
+  const retouchPersonal = (shown: Theme, retouch: (theme: Theme) => Theme) => {
+    if (get().personalUnreadable) {
+      blindRetouches.push({ id: shown.id, retouch, palette: shown.palette });
+      rereadPersonalSoon(() => get().ensurePersonal());
       return;
     }
-    // Choisir manuellement la luminosité désactive le suivi du système : il ramènerait le thème
-    // associé dès le prochain lancement (des couleurs personnalisées fixent déjà la famille, mais
-    // les retirer la libère).
-    if (get().followSystem && theme.dark !== systemDark()) get().setFollowSystem(false);
-    get().setTheme((current) => keepSidebarLayout(theme, current));
-  },
+    const stored = get().personal.find((p) => p.id === shown.id);
+    if (!stored) return;
+    const copy = retouchCopy(stored, retouch, shown.palette);
+    const personal = get().personal.map((p) => (p.id === stored.id ? copy : p));
+    set({ personal });
+    savePersonalList(personal);
+  };
 
-  applyPreset(preset) {
-    get().chooseTheme(preset);
-  },
+  /**
+   * Liste relue après avoir été illisible : les retouches faites à l'aveugle y sont rejouées, et
+   * l'affichage, s'il est sur la palette de la copie du thème personnel actif, se réaligne sur
+   * elle (un changement de luminosité fait sans la liste a pu en retirer les couleurs).
+   */
+  const personalReadAgain = (read: Theme[]) => {
+    let list = read;
+    let retouched = false;
+    for (const { id, retouch, palette } of blindRetouches.splice(0)) {
+      const stored = list.find((p) => p.id === id);
+      if (!stored) continue;
+      list = list.map((p) => (p === stored ? retouchCopy(stored, retouch, palette) : p));
+      retouched = true;
+    }
+    set({ personal: list, personalUnreadable: false });
+    if (retouched) savePersonalList(list);
+    const { theme } = get();
+    const stored = isPersonalId(theme.id) && list.find((p) => p.id === theme.id);
+    if (!stored || stored.palette !== theme.palette) return;
+    const aligned = keepSidebarLayout(stored, theme);
+    if (JSON.stringify(aligned) !== JSON.stringify(theme)) show(aligned);
+  };
 
-  setSidebarWidth(width) {
-    get().setTheme((t) => ({
-      ...t,
-      layout: { ...t.layout, sidebarWidth: clampSidebarWidth(width) },
-    }));
-  },
+  return {
+    theme: boot ? firstTheme(boot, systemDark()) : DEFAULT_THEME,
+    personal: [],
+    personalUnreadable: false,
 
-  toggleDark() {
-    // Avant la lecture des réglages, on ne sait pas de quelle luminosité est le thème du profil.
-    if (untilLoaded(() => get().toggleDark())) return;
-    // Choisir manuellement la luminosité désactive le suivi du système.
-    get().setFollowSystem(false);
-    get().setTheme((current) => keepSidebarLayout(pairedTheme(current), current));
-  },
+    ensurePersonal() {
+      if (!get().loaded)
+        return get()
+          .loadOnce()
+          .then(
+            () => get().ensurePersonal(),
+            () => false,
+          );
+      if (!get().personalUnreadable) return Promise.resolve(true);
+      if (!personalReading) {
+        personalReading = backend
+          .getSetting<unknown>(PERSONAL_KEY)
+          .then(
+            (value) => {
+              if (!personalReadable(value)) return false;
+              personalReadAgain(readPersonalThemes(value));
+              return true;
+            },
+            () => false,
+          )
+          .finally(() => {
+            personalReading = null;
+          });
+        // Attendue avant de quitter, d'où qu'elle vienne (« Mes thèmes », retouche, action).
+        track(personalReading);
+      }
+      return personalReading;
+    },
+    followSystem: boot?.followSystem ?? true,
+    systemContrast: boot?.systemContrast ?? true,
+    followPage: true,
+    formatBar: false,
+    loaded: false,
 
-  setFollowSystem(followSystem) {
-    set({ followSystem });
-    void backend.setSetting(FOLLOW_SYSTEM_KEY, followSystem);
-    if (followSystem)
-      get().syncWithSystem(window.matchMedia('(prefers-color-scheme: dark)').matches);
-  },
+    load() {
+      // `main.tsx` lance la lecture avant le premier rendu, `App` la demande à son tour : une seule.
+      loading ??= readSettings(set, get).finally(() => {
+        loading = null;
+      });
+      return loading;
+    },
 
-  setSystemContrast(systemContrast) {
-    set({ systemContrast });
-    void backend.setSetting(SYSTEM_CONTRAST_KEY, systemContrast);
-  },
+    loadOnce() {
+      return get().loaded ? Promise.resolve() : get().load();
+    },
 
-  setFollowPage(followPage) {
-    set({ followPage });
-    void backend.setSetting(FOLLOW_PAGE_KEY, followPage);
-  },
+    whenLoaded(ready) {
+      if (get().loaded) {
+        ready();
+        return () => {};
+      }
+      const stop = api.subscribe((state) => {
+        if (!state.loaded) return;
+        stop();
+        ready();
+      });
+      return stop;
+    },
 
-  setFormatBar(formatBar) {
-    set({ formatBar });
-    void backend.setSetting(FORMAT_BAR_KEY, formatBar);
-  },
+    setTheme(next) {
+      const shown = get().theme;
+      const theme = typeof next === 'function' ? next(shown) : next;
+      set({ theme });
+      // Astuce React : comme `setState((prev) => …)`, une fonction s'applique au thème du moment où
+      // elle s'exécute. Rejouée après la lecture des réglages, elle retouche le thème du profil ;
+      // appliquée à la copie d'un thème personnel, elle la retouche sans la remplacer.
+      if (untilLoaded(() => get().setTheme(next))) return;
+      if (typeof next === 'function' && isPersonalId(shown.id)) retouchPersonal(shown, next);
+      // Les curseurs émettent beaucoup d'événements : on regroupe les écritures.
+      saveThemeSoon(() => backend.setSetting(THEME_KEY, theme));
+    },
 
-  syncWithSystem(systemDark) {
-    const { followSystem, theme, loaded } = get();
-    // Réglages pas encore lus : on ignore si ce thème suit le système (`readSettings` le fera).
-    if (!loaded) return;
-    // Des couleurs personnalisées fixent la famille : jamais effacées sans action explicite.
-    if (followSystem && theme.dark !== systemDark && !theme.colors)
-      get().setTheme(keepSidebarLayout(pairedTheme(theme), theme));
-  },
-}));
+    savePersonal(name) {
+      if (untilLoaded(() => get().savePersonal(name))) return;
+      // Liste illisible : relue d'abord, jamais réécrite tant qu'elle ne se lit pas.
+      if (untilPersonal(() => get().savePersonal(name))) return;
+      const { theme, personal } = get();
+      if (personal.length >= MAX_PERSONAL_THEMES) return;
+      const saved = asPersonal(
+        theme,
+        cleanName(name, theme.name),
+        personal.map((p) => p.name),
+      );
+      const list = [...personal, saved];
+      set({ personal: list });
+      savePersonalList(list);
+      show(saved);
+    },
+
+    renamePersonal(id, name) {
+      if (untilLoaded(() => get().renamePersonal(id, name))) return;
+      // Liste illisible : relue d'abord, jamais réécrite tant qu'elle ne se lit pas.
+      if (untilPersonal(() => get().renamePersonal(id, name))) return;
+      const { personal, theme } = get();
+      const others = personal.filter((p) => p.id !== id).map((p) => p.name);
+      const list = personal.map((p) =>
+        p.id === id ? { ...p, name: uniqueName(cleanName(name, p.name), others) } : p,
+      );
+      set({ personal: list });
+      savePersonalList(list);
+      const renamed = list.find((p) => p.id === id);
+      if (renamed && theme.id === id) get().setTheme((t) => ({ ...t, name: renamed.name }));
+    },
+
+    duplicatePersonal(id) {
+      if (untilLoaded(() => get().duplicatePersonal(id))) return;
+      // Liste illisible : relue d'abord, jamais réécrite tant qu'elle ne se lit pas.
+      if (untilPersonal(() => get().duplicatePersonal(id))) return;
+      const { personal } = get();
+      const source = personal.find((p) => p.id === id);
+      if (!source || personal.length >= MAX_PERSONAL_THEMES) return;
+      const index = personal.indexOf(source);
+      const copy = asPersonal(
+        source,
+        source.name,
+        personal.map((p) => p.name),
+      );
+      const list = [...personal.slice(0, index + 1), copy, ...personal.slice(index + 1)];
+      set({ personal: list });
+      savePersonalList(list);
+    },
+
+    deletePersonal(id) {
+      if (untilLoaded(() => get().deletePersonal(id))) return;
+      // Liste illisible : relue d'abord, jamais réécrite tant qu'elle ne se lit pas.
+      if (untilPersonal(() => get().deletePersonal(id))) return;
+      const list = get().personal.filter((p) => p.id !== id);
+      set({ personal: list });
+      savePersonalList(list);
+      // Le thème affiché reste à l'écran, mais n'est plus lié à la liste.
+      if (get().theme.id === id) get().setTheme((t) => ({ ...t, id: 'custom' }));
+    },
+
+    applyPersonal(id) {
+      const theme = get().personal.find((p) => p.id === id);
+      if (theme) get().chooseTheme(theme);
+    },
+
+    addPersonal(themes) {
+      if (!get().loaded || get().personalUnreadable) return [];
+      const list = [...get().personal];
+      const added: Theme[] = [];
+      for (const theme of themes) {
+        if (list.length >= MAX_PERSONAL_THEMES) break;
+        const copy = asPersonal(
+          theme,
+          theme.name,
+          list.map((p) => p.name),
+        );
+        list.push(copy);
+        added.push(copy);
+      }
+      set({ personal: list });
+      savePersonalList(list);
+      return added;
+    },
+
+    chooseTheme(theme) {
+      if (untilLoaded(() => get().chooseTheme(theme))) {
+        // Visible tout de suite ; enregistré, avec le suivi du système, une fois les réglages lus.
+        set({ theme: keepSidebarLayout(theme, get().theme) });
+        return;
+      }
+      // Choisir manuellement la luminosité désactive le suivi du système : il ramènerait le thème
+      // associé dès le prochain lancement (des couleurs personnalisées fixent déjà la famille, mais
+      // les retirer la libère).
+      if (get().followSystem && theme.dark !== systemDark()) get().setFollowSystem(false);
+      show((current) => keepSidebarLayout(theme, current));
+    },
+
+    applyPreset(preset) {
+      get().chooseTheme(preset);
+    },
+
+    setSidebarWidth(width) {
+      get().setTheme((t) => ({
+        ...t,
+        layout: { ...t.layout, sidebarWidth: clampSidebarWidth(width) },
+      }));
+    },
+
+    toggleDark() {
+      // Avant la lecture des réglages, on ne sait pas de quelle luminosité est le thème du profil.
+      if (untilLoaded(() => get().toggleDark())) return;
+      // Choisir manuellement la luminosité désactive le suivi du système.
+      get().setFollowSystem(false);
+      show((current) => otherLuminosity(current, get().personal));
+    },
+
+    setFollowSystem(followSystem) {
+      set({ followSystem });
+      void backend.setSetting(FOLLOW_SYSTEM_KEY, followSystem);
+      if (followSystem)
+        get().syncWithSystem(window.matchMedia('(prefers-color-scheme: dark)').matches);
+      // Suivi coupé : le thème affiché, peut-être le thème associé posé par le suivi (qui n'écrit
+      // rien), devient le thème choisi. Ce n'est pas une retouche : la copie d'un thème personnel
+      // n'y est pas touchée.
+      else if (get().loaded) show(get().theme);
+    },
+
+    setSystemContrast(systemContrast) {
+      set({ systemContrast });
+      void backend.setSetting(SYSTEM_CONTRAST_KEY, systemContrast);
+    },
+
+    setFollowPage(followPage) {
+      set({ followPage });
+      void backend.setSetting(FOLLOW_PAGE_KEY, followPage);
+    },
+
+    setFormatBar(formatBar) {
+      set({ formatBar });
+      void backend.setSetting(FORMAT_BAR_KEY, formatBar);
+    },
+
+    syncWithSystem(systemDark) {
+      const { followSystem, theme, loaded } = get();
+      // Réglages pas encore lus : on ignore si ce thème suit le système (`readSettings` le fera).
+      if (!loaded) return;
+      // Des couleurs personnalisées fixent la famille : jamais effacées sans action explicite.
+      // Affichage seulement : avant #548, l'écrire remplaçait le thème du profil par le thème par
+      // défaut quand la lecture avait échoué, et réécrivait la copie d'un thème personnel. Même
+      // calcul qu'au lancement (`firstTheme`) : jamais la copie, ni ses couleurs.
+      if (followSystem && theme.dark !== systemDark && !theme.colors)
+        set({ theme: keepSidebarLayout(pairedTheme(theme), theme) });
+    },
+  };
+});
 
 // Copie pour la première image du prochain lancement (`features/theme/boot.ts`) : tenue à jour dès
 // que les réglages sont lus, jamais avant, pour ne pas y noter le thème par défaut d'un profil
 // dont on ne sait encore rien.
 useThemeStore.subscribe((state, previous) => {
-  if (!state.loaded) return;
+  if (!state.loaded || rereading) return;
   if (
     previous.loaded &&
     state.theme === previous.theme &&

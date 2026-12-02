@@ -5,11 +5,14 @@ import appSource from './App.tsx?raw';
 
 const calls: string[] = [];
 const gates: Record<string, () => void> = {};
+/** Attentes de chaque porte : l'ouvrir les libère toutes (une étape appelée deux fois). */
+const waiting: Record<string, (() => void)[]> = {};
 const gate = (name: string) =>
   new Promise<void>((resolve) => {
+    (waiting[name] ??= []).push(resolve);
     gates[name] = () => {
       calls.push(`${name} fini`);
-      resolve();
+      for (const release of waiting[name].splice(0)) release();
     };
   });
 let failing: string | null = null;
@@ -24,6 +27,11 @@ vi.mock('@/lib/hooks', () => ({
 }));
 vi.mock('@/store/home', () => ({
   useHome: { getState: () => ({ flush: step('accueil', () => Promise.resolve()) }) },
+}));
+/** Des changements de thème attendaient la lecture des réglages. */
+let themeWaited = false;
+vi.mock('@/store/theme', () => ({
+  themeActionsSettled: () => Promise.resolve(themeWaited),
 }));
 vi.mock('@/features/voice/recorder', () => ({
   drainRecordings: step('note vocale', () => Promise.resolve()),
@@ -41,6 +49,7 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 beforeEach(() => {
   calls.length = 0;
   failing = null;
+  themeWaited = false;
 });
 
 describe('prepareToQuit', () => {
@@ -88,6 +97,19 @@ describe('attente des gels en échec', () => {
 });
 
 describe('branchement', () => {
+  it('un changement de thème qui attendait la lecture des réglages : son écriture part aussi', async () => {
+    themeWaited = true;
+    const ready = prepareToQuit();
+    await tick();
+    expect(calls.filter((c) => c === 'saisies et enregistrements')).toHaveLength(2);
+    gates.livre();
+    await tick();
+    gates.gel();
+    await tick();
+    gates.retenue();
+    await ready;
+  });
+
   it('l’application écoute la sortie (`App.tsx`)', () => {
     expect(appSource).toContain('backend.onBeforeQuit(prepareToQuit)');
   });

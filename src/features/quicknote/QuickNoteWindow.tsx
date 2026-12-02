@@ -17,7 +17,11 @@ export default function QuickNoteWindow() {
   useEffect(() => {
     void useLanguageStore.getState().load();
     // Thème : déjà posé et en cours de lecture avant le premier rendu (`app/firstPaint.ts`).
-    void useThemeStore.getState().loadOnce();
+    // En échec, la relecture du prochain réaffichage réessaie.
+    useThemeStore
+      .getState()
+      .loadOnce()
+      .catch(() => {});
   }, []);
   useEffect(() => {
     document.documentElement.lang = language;
@@ -28,7 +32,10 @@ export default function QuickNoteWindow() {
   // Thème ou langue changés dans la fenêtre principale : relus à chaque réaffichage.
   useEffect(() => {
     const reload = () => {
-      void useThemeStore.getState().load();
+      useThemeStore
+        .getState()
+        .load()
+        .catch(() => {});
       void useLanguageStore.getState().load();
     };
     window.addEventListener('focus', reload);

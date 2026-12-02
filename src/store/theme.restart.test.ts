@@ -135,7 +135,7 @@ describe('lecture ratée : un thème réel n’est jamais écrasé', () => {
     },
   );
 
-  it.each(['ui.theme', 'ui.themes'])(
+  it.each(['ui.theme'])(
     '%s illisible : rien n’est écrit, ni au lancement ni par une retouche',
     async (key) => {
       unreadable.add(key);
@@ -158,6 +158,41 @@ describe('lecture ratée : un thème réel n’est jamais écrasé', () => {
       expect(saved('ui.themes')).toEqual(personal);
     },
   );
+
+  it('ui.themes illisible : le thème est lu, la liste n’est jamais réécrite', async () => {
+    unreadable.add('ui.themes');
+    const { store } = await launch();
+    expect(store.getState()).toMatchObject({ theme: mine, loaded: true, personalUnreadable: true });
+    const { savePersonal, addPersonal, renamePersonal, duplicatePersonal, deletePersonal } =
+      store.getState();
+    savePersonal('Nouveau');
+    expect(addPersonal([preset('ardoise')])).toEqual([]);
+    renamePersonal('perso-1', 'Autre');
+    duplicatePersonal('perso-1');
+    deletePersonal('perso-1');
+    store.getState().setTheme((t) => ({ ...t, layout: { ...t.layout, uiScale: 1.25 } }));
+    await vi.runAllTimersAsync();
+    expect(saved('ui.themes')).toEqual(personal);
+    // Le thème, lui, s'enregistre.
+    expect(saved('ui.theme')).toEqual({ ...mine, layout: { ...mine.layout, uiScale: 1.25 } });
+
+    // Lisible au lancement suivant : la liste revient, intacte.
+    unreadable.clear();
+    const next = await launch();
+    expect(next.store.getState()).toMatchObject({ personal, personalUnreadable: false });
+  });
+
+  it.each([
+    ['autre chose qu’une liste', { perso: 1 }],
+    ['un élément qui n’est pas un thème', [{ ...preset('brume'), id: 'perso-1' }, 'abîmé']],
+  ])('ui.themes lu mais inattendu (%s) : gardé tel quel', async (_cas, value) => {
+    settings.set('ui.themes', structuredClone(value));
+    const { store } = await launch();
+    expect(store.getState()).toMatchObject({ personal: [], personalUnreadable: true });
+    store.getState().savePersonal('Nouveau');
+    await vi.runAllTimersAsync();
+    expect(saved('ui.themes')).toEqual(value);
+  });
 
   it('la lecture réussit ensuite : la retouche attendue s’applique au vrai thème', async () => {
     unreadable.add('ui.theme');
@@ -336,13 +371,13 @@ describe('un profil retrouve exactement son apparence après un redémarrage', (
 
         // Autre luminosité : le thème associé s'il suit le système, le même sinon.
         const shown = follows ? paired(profile.theme) : profile.theme;
-        const list = profile.personal.map((p) => (p.id === shown.id ? shown : p));
         const flipped = await launch(!profile.theme.dark);
         expect(flipped.first).toEqual(shown);
         expect(flipped.store.getState().theme).toEqual(shown);
-        expectProfile(flipped.store.getState(), shown, list);
-        expect(saved('ui.theme')).toEqual(shown);
-        expect(saved('ui.themes')).toEqual(list);
+        expectProfile(flipped.store.getState(), shown, profile.personal);
+        // Le suivi du système ne change que l'affichage : rien n'est réécrit.
+        expect(saved('ui.theme')).toEqual(profile.theme);
+        expect(saved('ui.themes')).toEqual(profile.personal);
         // Seule la palette a changé : tout ce qui a été réglé est encore là.
         expect(shown).toMatchObject({
           codeColors: profile.theme.codeColors,

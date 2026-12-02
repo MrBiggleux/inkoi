@@ -28,6 +28,8 @@ export const appearance: Messages['appearance'] = {
     title: 'My themes',
     hint: 'Keep several themes of your own: one click applies one, and its tweaks are saved into it.',
     empty: 'No saved theme.',
+    unreadable:
+      'Your saved themes could not be read. They are kept as they are: nothing is saved to them for now.',
     save: 'Save the current theme',
     namePlaceholder: 'Theme name',
     nameLabel: 'Name of the new theme',
@@ -53,6 +55,8 @@ export const appearance: Messages['appearance'] = {
       notPack: 'This file is neither an Inkoi theme nor a pack.',
       newerVersion: 'This pack comes from a newer version of Inkoi: please update Inkoi.',
       tooLarge: 'This pack is too large.',
+      personalUnreadable:
+        'Your saved themes could not be read: nothing is done, so as not to replace them.',
     },
   },
   presets: {
