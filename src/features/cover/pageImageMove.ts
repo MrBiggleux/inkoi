@@ -4,9 +4,11 @@ import {
   imageInContent,
   imageNode,
   keptImageAttrs,
+  twinsOf,
 } from '@/features/editor/imageMove';
 import type { PageImageMove, PageImageMoved } from '@/lib/backend';
 import type { PageCover } from '@/lib/types';
+import { isSafeImage } from './covers';
 
 /*
  * Une image passe du contenu d'une page ordinaire (un document) à sa couverture, et inversement
@@ -56,15 +58,19 @@ function coverFor(value: string, attrs: unknown, previous: PageCover | null): Pa
 /**
  * Vers la couverture : l'image de `attrs` (à `path`) quitte le contenu et devient la couverture ;
  * une image de couverture déjà là prend sa place ; sinon la couverture d'avant est remplacée.
- * `null` si l'image ne peut pas être une couverture (adresse `http:`).
+ * `null` si l'image ne peut pas être une couverture : adresse `http:`, ou, dans une entrée du
+ * journal (`inline` : ses images restent intégrées), `data:` d'un type que le bandeau n'affiche
+ * pas (`isSafeImage` : SVG, BMP…). Ailleurs une telle image sort d'abord en pièce jointe.
  */
 export function pageMoveToCover(
   cover: PageCover | null,
   attrs: Record<string, unknown>,
   path: number[],
+  inline = false,
 ): PageImageMove | null {
   const value = coverValueOfImage(attrs);
   if (!value) return null;
+  if (inline && /^data:/i.test(value) && !isSafeImage(value)) return null;
   // Déjà la couverture : l'image quitte seulement le contenu, rien ne s'échange.
   const swapped = cover?.type === 'image' && cover.value !== value ? imageOfPageCover(cover) : null;
   return {
@@ -75,7 +81,12 @@ export function pageMoveToCover(
   };
 }
 
-/** Vers le contenu : l'image de couverture en tête du contenu, la page sans couverture. */
+/**
+ * Vers le contenu : l'image de couverture en tête du contenu, la page sans couverture. Si le
+ * contenu a déjà un bloc de la même image qui porte tout ce qu'il porterait (légende,
+ * `blockId`…), le cœur n'en ajoute pas un second : la couverture part, et il le dit
+ * (`PageImageMoved.put` vaut `null`).
+ */
 export function pageMoveToContent(cover: PageCover | null): PageImageMove | null {
   const attrs = imageOfPageCover(cover);
   if (!attrs) return null;
@@ -91,27 +102,40 @@ interface Stored {
 /**
  * « Annuler » d'un geste vers la couverture, à partir de ce qui est enregistré au moment
  * d'annuler : l'image retourne à sa place (`path`), et la couverture d'avant (`previous`) revient.
- * Une image de couverture d'avant, passée dans le contenu (`moved.put`), y est reprise telle
- * qu'elle y est alors. `null` si la couverture a changé depuis, ou si cette image n'est plus là.
+ * `null` si la couverture a changé depuis, ou si l'image échangée n'est plus dans le contenu.
+ *
+ * L'annulation ne défait que ce que le cœur dit avoir fait (`moved.put`) :
+ * - un bloc est **entré** dans le contenu (l'ancienne image de couverture, échangée) : c'est lui
+ *   qui en ressort, pris à la place où le geste l'a mis, tel qu'il y est alors ;
+ * - **aucun** n'est entré (pas de couverture d'avant, dégradé, couleur, image qui était déjà la
+ *   couverture, ou dont le contenu avait un bloc qui portait déjà tout) : rien ne sort du contenu,
+ *   et la couverture d'avant revient telle qu'elle était.
+ *
+ * Le bloc remis peut avoir un double dans le contenu (la même photo insérée deux fois) : il porte
+ * donc le nombre de blocs identiques que le contenu avait juste après le geste (`after`, `twins`),
+ * et n'entre que si le contenu n'en a pas davantage. Une annulation le remet à côté de son double ;
+ * une seconde annulation (le bouton reste dans le centre de notifications) le trouve déjà remis et
+ * ne remet rien.
  */
 export function undoToCover(
   now: Stored,
   moved: PageImageMoved,
   previous: PageCover | null,
   path: number[],
+  after: unknown,
 ): PageImageMove | null {
   const written = moved.cover;
   if (written?.type !== 'image' || now.cover?.type !== 'image') return null;
   if (now.cover.value !== written.value) return null;
-  const back = imageOfPageCover(now.cover)!;
+  const back = imageNode(imageOfPageCover(now.cover)!);
+  const twins = twinsOf(after, back);
   if (moved.put) {
-    // L'ancienne couverture, telle qu'elle est maintenant dans le contenu, y revient.
-    const old = imageInContent(now.content, moved.put);
+    const old = imageInContent(now.content, moved.put, path);
     if (!old) return null;
     return {
       expect: [now.cover],
       take: { value: moved.put, path: old.path },
-      put: { node: imageNode(back), path: old.path },
+      put: { node: back, path: old.path, twins },
       cover: {
         ...coverFor(moved.put, old.attrs, null),
         ...(typeof previous?.y === 'number' ? { y: previous.y } : {}),
@@ -122,24 +146,31 @@ export function undoToCover(
   return {
     expect: [now.cover],
     take: null,
-    put: { node: imageNode(back), path },
-    // Un dégradé ou une couleur d'avant reviennent ; une image d'avant aurait été échangée.
-    cover: previous?.type === 'image' ? null : previous,
+    put: { node: back, path, twins },
+    cover: previous,
   };
 }
 
 /**
- * « Annuler » d'un geste vers le contenu : l'image (`moved.put`) quitte le contenu et redevient la
- * couverture, avec son cadrage d'avant (`previous`). `null` si la page a repris une couverture, ou
- * si l'image a quitté le contenu.
+ * « Annuler » d'un geste vers le contenu. `null` si la page a repris une couverture, ou si
+ * l'image entrée a quitté le contenu.
+ *
+ * - Un bloc est **entré** (`moved.put`) : il quitte le contenu et redevient la couverture, avec
+ *   son cadrage d'avant (`previous`).
+ * - **Aucun** n'est entré (le contenu avait déjà un bloc de l'image qui portait tout) : la
+ *   couverture d'avant revient seule, et le bloc qui était déjà dans le contenu n'est pas touché.
  */
 export function undoToContent(
   now: Stored,
   moved: PageImageMoved,
   previous: PageCover | null,
 ): PageImageMove | null {
-  if (now.cover || !moved.put) return null;
-  const image = imageInContent(now.content, moved.put);
+  if (now.cover) return null;
+  if (!moved.put)
+    return previous?.type === 'image'
+      ? { expect: [null], take: null, put: null, cover: previous }
+      : null;
+  const image = imageInContent(now.content, moved.put, [0]);
   if (!image) return null;
   return {
     expect: [null],

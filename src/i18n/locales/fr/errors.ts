@@ -20,6 +20,8 @@ export const errors = {
   rowImageLost: 'Ce déplacement aurait fait disparaître une image : rien n’a été modifié',
   imageNotAttachable:
     'Cette image intégrée ne peut pas sortir en pièce jointe (illisible, ou d’un format que tous les appareils n’affichent pas) : rien n’a été déplacé',
+  coverNotShown:
+    'Ce format d’image ne s’affiche pas en couverture d’une entrée du journal : rien n’a été déplacé',
   journalLocked: 'Le journal est verrouillé : déverrouillez-le pour lire ou modifier cette entrée',
   journalWrongPassphrase: 'Phrase secrète du journal incorrecte',
   journalWrongRecovery: 'Clé de secours incorrecte : vérifiez les 24 mots et leur ordre',

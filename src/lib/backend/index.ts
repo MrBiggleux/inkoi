@@ -806,8 +806,12 @@ export interface RowImageMove {
   expect: { cover?: unknown; coverLook?: unknown }[];
   /** Bloc image qui quitte le contenu. */
   take?: PlacedImage | null;
-  /** Bloc image (JSON) qui entre dans le contenu, s'il n'y est pas déjà, et sa place. */
-  put?: { node: unknown; path: number[] } | null;
+  /**
+   * Bloc image (JSON) qui entre dans le contenu, et sa place. Il n'entre que si le contenu n'a pas
+   * plus de `twins` blocs de la même image qui portent déjà tout ce qu'il porte (`twins` : ceux que
+   * le contenu avait juste après le geste qu'une annulation défait ; zéro par défaut).
+   */
+  put?: { node: unknown; path: number[]; twins?: number } | null;
   /** Couverture après le geste ; absente, la ligne n'en porte pas la clé. */
   cover?: string | null;
   coverLook?: unknown;
@@ -824,15 +828,21 @@ export interface PageImageMove {
   expect: (PageCover | null)[];
   /** Bloc image qui quitte le contenu. */
   take?: PlacedImage | null;
-  /** Bloc image (JSON) qui entre dans le contenu, s'il n'y est pas déjà, et sa place. */
-  put?: { node: unknown; path: number[] } | null;
+  /**
+   * Bloc image (JSON) qui entre dans le contenu, et sa place. Il n'entre que si le contenu n'a pas
+   * plus de `twins` blocs de la même image qui portent déjà tout ce qu'il porte (`twins` : ceux que
+   * le contenu avait juste après le geste qu'une annulation défait ; zéro par défaut).
+   */
+  put?: { node: unknown; path: number[]; twins?: number } | null;
   /** Couverture après le geste ; absente ou `null` : la page n'en a plus. */
   cover?: PageCover | null;
 }
 
 /**
- * Ce que le geste a écrit : la couverture de la page, et la référence du bloc image entré dans son
- * contenu (`null` : aucun). Une image intégrée y porte l'identifiant de sa pièce jointe.
+ * Ce que le geste a écrit : la couverture de la page, et la référence du bloc image **réellement
+ * entré** dans son contenu (`null` : aucun, même si le geste en demandait un, quand le contenu a
+ * déjà un bloc de la même image qui porte tout ce qu'il porterait). Une image intégrée y porte
+ * l'identifiant de sa pièce jointe.
  */
 export interface PageImageMoved {
   cover: PageCover | null;
@@ -845,8 +855,9 @@ export interface RowImageMoved {
   content: unknown;
   preview: RowPreview | null;
   /**
-   * Référence du bloc image entré dans le contenu, telle qu'écrite (`null` : aucun) : une image
-   * intégrée y porte l'identifiant de sa pièce jointe.
+   * Référence du bloc image **réellement entré** dans le contenu, telle qu'écrite (`null` : aucun,
+   * même si le geste en demandait un, quand le contenu a déjà un bloc de la même image qui porte
+   * tout ce qu'il porterait) : une image intégrée y porte l'identifiant de sa pièce jointe.
    */
   put: string | null;
 }

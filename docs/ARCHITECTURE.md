@@ -347,8 +347,10 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
     fiche d'une ligne, aperçu d'une version) : un seul bouton « plus » sur l'image, sur le modèle des actions
     d'une couverture (`.image-actions`, visible au survol, sur l'image sélectionnée, quand il a le focus, et
     toujours au doigt, où il fait 44 px). Il ouvre le menu du kit (`bestiaire/Menu.tsx`) ; le **clic droit** sur
-    l'image ouvre le même, à la place de celui du webview (`stopImageEvents` le retire aux menus de l'éditeur ;
-    la légende et le texte de la page gardent le menu du système).
+    l'image ouvre le même, à la place de celui du webview : React écoute sur le conteneur du portail du bloc,
+    donc avant ProseMirror, qui ignore un évènement déjà annulé. La légende et le texte de la page gardent le
+    menu du système, et une image prise dans une sélection plus large laisse le clic droit à la sélection
+    (`inWiderSelection`).
     - Entrées : « Enregistrer sous… » (`backend.saveFile`, le dialogue des fichiers joints ; nom tiré du texte de
       remplacement, extension du fichier), « Copier l'image » (`lib/imageCopy.ts` : `navigator.clipboard.write`,
       en PNG, seul format que tous les webviews écrivent ; l'écriture est demandée dans le geste, l'image lui
@@ -358,7 +360,8 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
     - Les entrées se calculent à l'ouverture, pas au rendu du bloc, qui n'est pas redessiné quand l'éditeur passe
       en lecture seule : page verrouillée, gel, version d'avant ne gardent que les trois premières. Une image
       introuvable sur l'appareil éteint ce qui a besoin du fichier. Une image qui ne peut pas devenir une
-      couverture (adresse `http:`, image introuvable) garde l'entrée, éteinte, avec sa raison.
+      couverture (adresse `http:`, image introuvable, ou, dans une entrée du journal, `data:` d'un type que le
+      bandeau n'affiche pas : SVG, BMP) garde l'entrée, éteinte, avec sa raison.
     - Clavier (`ImageKeys`, `media.tsx`) : sur l'image sélectionnée, Tab donne le focus à **son** bouton (pas à
       celui d'une autre image, et sans décaler l'élément de liste qui la porte), la touche Menu ou Maj + F10
       ouvre son menu, focus sur la première entrée. À la fermeture le focus revient d'où il vient (le document,
@@ -392,7 +395,39 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
       gelée (`freezePage`), le cœur écrit, les enregistrements retenus repartent par la fusion de leur mise à
       jour Yjs, puis la révision recharge la page : éditeur neuf, couverture écrite. Le geste n'est donc pas dans
       l'historique de l'éditeur ; le message a un bouton « Annuler », qui refait l'inverse à partir de ce qui est
-      enregistré. Une version de la page est prise avant chaque geste.
+      enregistré. Une version de la page est prise avant chaque geste si les versions automatiques sont actives,
+      et toujours quand le geste sort une image intégrée (une conversion, ADR 0020 §4 ; de même pour une ligne).
+    - **La même image en couverture et dans le contenu** (relecture de la PR 551) : une référence n'est pas une
+      identité. Le cœur n'écarte le bloc à mettre que si un bloc de la même image porte déjà tout ce qu'il
+      porte (`covered` : chaque attribut non nul et non vide, légende, texte de remplacement, `blockId`,
+      décoration) ; sinon il entre, même si l'image est citée ailleurs, et rien de ce qu'il portait ne se
+      perd. Il **ne dit que ce qu'il a fait** : `put`, dans sa réponse, est la référence du bloc réellement
+      entré, `null` s'il n'en est entré aucun (comparé entre le cœur et la démo par les deux suites partagées).
+      « Annuler » ne défait que cela (`undoToCover`, `undoToContent`, et leurs pendants de `useRowImageMove`) : un
+      bloc entré ressort, pris à la place où le geste l'a mis (`imageInContent`, avec cette place en indication) ;
+      sinon rien ne sort du contenu et la couverture d'avant revient telle qu'elle était. « Déplacer dans le
+      contenu », quand le contenu a déjà un bloc de l'image qui porte tout ce que la couverture garde, retire
+      donc la couverture sans rien ajouter, et le dit. Le bloc que remet une annulation peut avoir un double
+      (la même photo insérée deux fois) : il porte le nombre de blocs identiques que le contenu avait juste
+      après le geste (`twins`, compté par `twinsOf` comme `covering` du cœur, après la conversion d'une
+      `data:`), et n'entre que si le contenu n'en a pas davantage. Une annulation le remet à côté de son
+      double ; une seconde annulation (le bouton reste dans le centre de notifications, qui le dit déjà
+      sans rien rejouer) ou une reprise qui le trouve déjà remis ne le remet pas ; une reprise sur le
+      contenu d'avant (`over`, `replayOf` garde ce compte) le remet.
+    - **Ce que l'image garde** (`keptImageAttrs`) : légende, texte de remplacement, titre, largeur, proportions,
+      décoration, et son repère `blockId`, sans lequel une citation de ce bloc faite depuis une autre page ne le
+      retrouverait pas à son retour.
+    - **Pendant le geste, le bandeau n'écrit rien** : entre la réponse du cœur et le rechargement, il montre
+      encore l'ancienne couverture, et l'écrire écraserait la nouvelle (`isPageImageMoving`, garde de
+      `changeCover` dans `PageView.tsx`). Retirer ou remplacer une couverture qui cite une pièce jointe (elle
+      vient donc du contenu) ôte la dernière citation de l'image : le message offre « Annuler », qui relit la
+      couverture enregistrée et ne remet celle d'avant que si c'est encore celle que le retrait a laissée,
+      hors de tout geste en cours (`undoRemoval`) ; sinon il ne fait rien et le dit.
+    - **Entrée du journal** : son image passe intégrée en couverture, et le cœur refuse celle que le bandeau
+      n'afficherait pas (`row_image::shows_as_cover` : PNG, JPEG, GIF, WebP, AVIF ; erreur `coverNotShown`).
+      L'interface éteint l'entrée du menu par la même règle (`isSafeImage`).
+    - **Version d'avant une conversion** : prise quand le geste sort une image intégrée de ce qui est
+      enregistré ; un geste rejoué, dont la page ou la ligne a déjà la pièce jointe, n'en prend pas une seconde.
     - **Limite, entre deux appareils** : la couverture voyage avec la page (la plus récente l'emporte), le
       contenu avec le journal Yjs (il fusionne). Une modification concurrente de la même page sur un autre
       appareil peut l'emporter sur la couverture posée ici alors que le retrait du bloc fusionne : l'image n'est

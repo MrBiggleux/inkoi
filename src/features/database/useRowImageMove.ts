@@ -16,13 +16,13 @@ import type { Row, RowCoverLook } from './model';
 import {
   coverStateOf,
   imageInContent,
-  imageRefOf,
   imageOfCover,
   keptImageAttrs,
   moveToContent,
   moveToCover,
   pathAt,
   replayOf,
+  twinsOf,
 } from './rowImageMove';
 import { rowCoverImage } from './rowLook';
 import { rewriteTimeout } from './rowRewrite';
@@ -245,21 +245,26 @@ export function useRowImageMove(rowId: string) {
         fail(error);
         return null;
       });
-    const offerUndo = (message: string, undo: Build) =>
-      useToasts.getState().push(
+    const offerUndo = (message: string, undo: Build) => {
+      // Le bouton reste dans le centre de notifications : une fois le geste défait, il le dit au
+      // lieu de recommencer (le cœur, lui, ne remettrait pas un second bloc : `twins`).
+      let undone = false;
+      return useToasts.getState().push(
         {
           kind: 'success',
           message,
           action: {
             label: latest.current.t('database.row.imageMove.undo'),
             run: () =>
-              void attempt(undo).then((done) => {
-                if (!done) toast(latest.current.t('database.row.imageMove.undoGone'));
+              void (undone ? Promise.resolve(null) : attempt(undo)).then((done) => {
+                if (done) undone = true;
+                else toast(latest.current.t('database.row.imageMove.undoGone'));
               }, fail),
           },
         },
         8000,
       );
+    };
     /** Le focus revient à la fiche (docs/UI.md §4) : à la place de l'image, ou sur elle. */
     const focus = (select: (editor: Editor) => void) => {
       const editor = rowEditor(pageId, rowId);
@@ -281,10 +286,11 @@ export function useRowImageMove(rowId: string) {
       // La couverture telle qu'écrite : une image intégrée y porte l'identifiant de la pièce
       // jointe que le cœur en a fait, pas la `data:` demandée.
       const value = rowCoverImage(moved.row as Pick<Row, 'cover' | 'coverLook'>) ?? request.cover!;
-      // Une image de couverture a pris la place de celle-ci dans le contenu.
-      const swappedValue = request.put
-        ? (moved.put ?? imageRefOf((request.put.node as { attrs?: Record<string, unknown> }).attrs))
-        : null;
+      // Une image de couverture a pris la place de celle-ci dans le contenu : seulement si le
+      // cœur dit qu'un bloc y est entré. Il n'en entre pas quand le contenu a déjà un bloc de
+      // l'ancienne couverture qui porte tout ce qu'il porterait ; « Annuler » n'a alors aucun bloc
+      // à en retirer.
+      const swappedValue = moved.put ?? null;
       const swapped = !!swappedValue;
       focus((e) => {
         const at = Math.min(pos, e.state.doc.content.size);
@@ -310,15 +316,20 @@ export function useRowImageMove(rowId: string) {
           if (rowCoverImage(row) !== value) return null;
           const back = imageOfCover(row);
           if (!back) return null;
+          const node = { type: 'image', attrs: back };
+          // Blocs identiques au bloc remis que le contenu avait juste après le geste : il n'entre
+          // que si le contenu n'en a pas davantage (pas de second bloc à un second « Annuler »).
+          const twins = twinsOf(moved.content, node);
           if (swappedValue) {
-            // L'ancienne couverture, telle qu'elle est maintenant dans le contenu, y revient.
-            const old = imageInContent(content, swappedValue);
+            // L'ancienne couverture, telle qu'elle est maintenant dans le contenu, y revient :
+            // le bloc que le geste a mis à la place de l'image, pas un autre de la même image.
+            const old = imageInContent(content, swappedValue, path);
             if (!old) return null;
             const look = { ...layoutOf(previous.coverLook), image: keptImageAttrs(old.attrs) };
             return {
               expect: [coverStateOf(row)],
               take: { value: swappedValue, path: old.path },
-              put: { node: { type: 'image', attrs: back }, path: old.path },
+              put: { node, path: old.path, twins },
               cover: swappedValue,
               coverLook: Object.keys(look.image).length ? look : layoutOf(previous.coverLook),
             };
@@ -327,7 +338,7 @@ export function useRowImageMove(rowId: string) {
           return {
             expect: [coverStateOf(row)],
             take: null,
-            put: { node: { type: 'image', attrs: back }, path },
+            put: { node, path, twins },
             cover: previous.cover ?? null,
             coverLook: previous.coverLook ?? null,
           };
@@ -340,13 +351,12 @@ export function useRowImageMove(rowId: string) {
       const before = rowOf();
       const done = await run((row) => moveToContent(row));
       if (!done) return;
-      const value = (done.moved.put ??
-        imageRefOf(
-          (done.request.put?.node as { attrs?: Record<string, unknown> } | undefined)?.attrs,
-        ))!;
+      // Le bloc réellement entré dans le contenu ; aucun si le contenu a déjà un bloc de la même
+      // image qui porte déjà tout ce qu'il porterait : seule la couverture est alors partie.
+      const value = done.moved.put ?? null;
       // Le focus va à l'image arrivée : le bouton de la couverture disparaît avec elle.
       focus((e) => {
-        if (e.state.doc.firstChild?.type.name !== 'image') return;
+        if (!value || e.state.doc.firstChild?.type.name !== 'image') return;
         e.view.dispatch(
           e.state.tr
             .setSelection(NodeSelection.create(e.state.doc, 0))
@@ -354,21 +364,41 @@ export function useRowImageMove(rowId: string) {
         );
       });
       const previous = layoutOf(before?.coverLook);
-      offerUndo(latest.current.t('database.row.imageMove.toContent'), (row, content) => {
-        // La ligne a repris une couverture, ou l'image a quitté le contenu : rien à annuler.
-        if (row.cover || row.coverLook) return null;
-        const image = imageInContent(content, value);
-        if (!image) return null;
-        const keep = keptImageAttrs(image.attrs);
-        const look = { ...previous, ...(Object.keys(keep).length ? { image: keep } : {}) };
-        return {
-          expect: [coverStateOf(row)],
-          take: { value, path: image.path },
-          put: null,
-          cover: value,
-          coverLook: Object.keys(look).length ? look : null,
-        };
-      });
+      offerUndo(
+        latest.current.t(
+          value ? 'database.row.imageMove.toContent' : 'database.row.imageMove.alreadyInContent',
+        ),
+        (row, content) => {
+          // La ligne a repris une couverture : rien à annuler.
+          if (row.cover || row.coverLook) return null;
+          if (!value) {
+            // Rien n'est entré dans le contenu : la couverture d'avant revient seule, telle
+            // qu'elle était, et le bloc qui y était déjà n'est pas touché.
+            const image = before ? rowCoverImage(before) : null;
+            return image
+              ? {
+                  expect: [coverStateOf(row)],
+                  take: null,
+                  put: null,
+                  cover: image,
+                  coverLook: before?.coverLook ?? null,
+                }
+              : null;
+          }
+          // L'image a quitté le contenu : rien à annuler.
+          const image = imageInContent(content, value, [0]);
+          if (!image) return null;
+          const keep = keptImageAttrs(image.attrs);
+          const look = { ...previous, ...(Object.keys(keep).length ? { image: keep } : {}) };
+          return {
+            expect: [coverStateOf(row)],
+            take: { value, path: image.path },
+            put: null,
+            cover: value,
+            coverLook: Object.keys(look).length ? look : null,
+          };
+        },
+      );
     };
 
     const options: ImageCoverOptions = {

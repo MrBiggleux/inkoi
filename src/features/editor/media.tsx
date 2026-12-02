@@ -36,6 +36,7 @@ import {
   saveAttachment,
   type AttachmentRef,
 } from '@/lib/attachments';
+import { isSafeImage } from '@/features/cover/covers';
 import { backend } from '@/lib/backend';
 import { pickImageFile } from '@/lib/files';
 import { useAttachmentAddress } from '@/lib/useAttachmentUrl';
@@ -82,17 +83,37 @@ const stopDropZoneEvents = ({ event }: { event: Event }) =>
  * ProseMirror sélectionne le bloc au clic et reprend le focus : la saisie remplace alors le bloc
  * par le texte tapé, et Entrée sur le bouton irait au document.
  *
- * Le clic droit sur l'image est pour son menu (`ImageView`) : les menus de l'éditeur (sélection,
- * orthographe) ne s'ouvrent pas à sa place.
+ * Le clic droit n'a pas de règle ici. React écoute sur le conteneur du portail de chaque bloc,
+ * donc avant ProseMirror : le menu de l'image (`ImageView`, `onContextMenu`) annule l'évènement, et
+ * ProseMirror ignore un évènement déjà annulé. Les menus de l'éditeur (sélection, orthographe) ne
+ * s'ouvrent donc pas à sa place ; quand `ImageView` laisse passer le clic droit (image prise dans
+ * une sélection plus large), ils le reçoivent.
  */
-const stopImageEvents = ({ event }: { event: Event }) => {
-  const target = event.target as HTMLElement | null;
-  return (
-    stopDropZoneEvents({ event }) ||
-    (!/^(drag|drop)/.test(event.type) && !!target?.closest?.('input, textarea, button')) ||
-    (event.type === 'contextmenu' && !!target?.closest?.('.image-block figure'))
-  );
-};
+const stopImageEvents = ({ event }: { event: Event }) =>
+  stopDropZoneEvents({ event }) ||
+  (!/^(drag|drop)/.test(event.type) &&
+    !!(event.target as HTMLElement | null)?.closest?.('input, textarea, button'));
+
+/**
+ * L'image sous `target` est-elle prise dans une sélection qui la dépasse (du texte et des blocs
+ * autour d'elle) ? Le clic droit est alors pour la sélection (« Déplacer vers… », et la copie de
+ * tout ce qui est sélectionné), pas pour l'image seule. Une image sélectionnée seule (flèches,
+ * clic) garde son menu.
+ */
+function inWiderSelection(editor: Editor, target: Element | null): boolean {
+  const { selection, doc } = editor.state;
+  if (!target || selection.empty) return false;
+  let found = -1;
+  doc.nodesBetween(selection.from, selection.to, (node, pos) => {
+    if (found >= 0) return false;
+    if (node.type.name !== 'image') return true;
+    const dom = editor.view.nodeDOM(pos);
+    if (dom instanceof HTMLElement && dom.contains(target)) found = pos;
+    return false;
+  });
+  if (found < 0) return false;
+  return !(selection instanceof NodeSelection && selection.from === found);
+}
 
 /** Fichiers venus du système (et non un bloc déplacé dans la page) ? */
 const carriesFiles = (event: Event) =>
@@ -377,8 +398,12 @@ function ImageView({
     try {
       const attached = await addImage(file, await keepsImagesInline(currentPageId(editor)));
       const now = current();
+      // Page gelée entre-temps (image déplacée vers la couverture, allègement) : cet éditeur
+      // va être remplacé par un neuf, qui ne verrait pas la nouvelle image. Elle n'est pas
+      // posée, et c'est dit, comme pour un bloc qui a changé.
       const same =
         !!now &&
+        editor.isEditable &&
         now.block.attrs.attachment === before?.attachment &&
         now.block.attrs.src === before?.src;
       if (same) updateAttributes(attached);
@@ -406,8 +431,15 @@ function ImageView({
    * cœur la sort d'abord en pièce jointe, dans la même opération. Une adresse `http:` ne
    * s'afficherait pas en couverture, et une image introuvable ici n'a rien à y montrer.
    */
-  const coverBlock = (): CoverBlock =>
-    !shown ? 'missing' : shown.from === 'src' && /^http:/i.test(shown.src) ? 'http' : null;
+  const coverBlock = (): CoverBlock => {
+    if (!shown) return 'missing';
+    if (shown.from !== 'src') return null;
+    if (/^http:/i.test(shown.src)) return 'http';
+    // Entrée du journal : ses images restent intégrées (ADR 0020 §2), et le bandeau n'affiche
+    // pas toute `data:` (`isSafeImage` : ni SVG ni BMP). Ailleurs, elle sort en pièce jointe.
+    const embedded = /^data:/i.test(shown.src) && !isSafeImage(shown.src);
+    return embedded && keepsImagesInlineNow(currentPageId(editor)) ? 'format' : null;
+  };
 
   /** Entrées du menu, calculées à l'ouverture : l'éditeur a pu passer en lecture seule depuis. */
   const menuItems = () =>
@@ -445,7 +477,10 @@ function ImageView({
         // Clic droit : le menu de l'image, à la place de celui du webview. Un champ du bloc
         // (légende) garde le menu du système, avec ses commandes de texte.
         onContextMenu={(event) => {
-          if (!withMenu || (event.target as HTMLElement).closest('input, textarea')) return;
+          const target = event.target as HTMLElement;
+          if (!withMenu || target.closest('input, textarea')) return;
+          // Image prise dans une sélection plus large : le clic droit est pour la sélection.
+          if (inWiderSelection(editor, target)) return;
           event.preventDefault();
           openImageMenu({ x: event.clientX, y: event.clientY }, menuItems(), {
             byKey: false,

@@ -16,6 +16,9 @@ export const cover: Messages['cover'] = {
     swapped:
       'Slika je postavljena kao naslovna; prethodna naslovna slika je zauzela njeno mesto u sadržaju.',
     toContent: 'Naslovna slika je premeštena na početak sadržaja.',
+    alreadyInContent: 'Naslovna slika je uklonjena: ona je već u sadržaju.',
+    busy: 'Premeštanje slike još nije završeno: pokušajte ponovo za trenutak.',
+    removed: 'Naslovna slika je uklonjena: poticala je iz sadržaja stranice.',
     failed: 'Slika nije premeštena: {error}',
     undo: 'Poništi',
     undoGone: 'Nema šta da se poništi: slika ili naslovna slika se u međuvremenu promenila.',

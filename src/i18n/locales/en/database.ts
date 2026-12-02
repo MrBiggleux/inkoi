@@ -318,6 +318,7 @@ export const database: Messages['database'] = {
       toCover: 'Image made the cover.',
       swapped: 'Image made the cover; the previous cover took its place in the content.',
       toContent: 'Cover moved to the top of the content.',
+      alreadyInContent: 'Cover removed: its image is already in the content.',
       failed: 'The image was not moved: {error}',
       conflict: 'the record was saving at the same time on every try. Try again',
       timeout: 'the record or the database is not responding. Nothing was written; try again',

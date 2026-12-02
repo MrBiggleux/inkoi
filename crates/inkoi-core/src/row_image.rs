@@ -47,6 +47,14 @@ pub struct PutImage {
     pub node: Value,
     #[serde(default)]
     pub path: Vec<usize>,
+    /// Blocs de la même image qui portent déjà tout ce que porte celui-ci et que le contenu avait
+    /// **juste après le geste qu'une annulation défait** (la même photo insérée deux fois). Le bloc
+    /// n'entre que si le contenu n'en a pas davantage ([`covering`]) : une annulation le remet même
+    /// à côté de son double, une seconde annulation ou une reprise qui le trouve déjà remis ne le
+    /// remet pas, et une reprise sur le contenu d'avant l'annulation (`over`) le remet. Absent :
+    /// zéro, le bloc n'entre que si aucun bloc ne porte déjà tout (un geste ordinaire, rejouable).
+    #[serde(default)]
+    pub twins: usize,
 }
 
 /// Le déplacement voulu, décrit par son résultat.
@@ -154,7 +162,7 @@ pub(crate) fn content_refs(node: &Value, out: &mut Vec<String>) {
 }
 
 /// Références d'une ligne et de son contenu.
-fn refs(row: &Value, content: Option<&Value>) -> Vec<String> {
+pub(crate) fn refs(row: &Value, content: Option<&Value>) -> Vec<String> {
     let mut all: Vec<String> = cover_ref(row).into_iter().collect();
     if let Some(content) = content {
         content_refs(content, &mut all);
@@ -270,27 +278,38 @@ pub struct ContentEdit {
     pub insert: Vec<Value>,
 }
 
+/// Ce que le geste a fait dans le contenu.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub(crate) struct ContentMoved {
+    /// Les changements faits, dans l'ordre.
+    pub edits: Vec<ContentEdit>,
+    /// Référence du bloc image **réellement entré** dans le contenu ; `None` si aucun ne l'est :
+    /// rien à mettre, ou un bloc de la même image qui porte déjà tout ce que porte celui-ci (geste
+    /// rejoué ; image à la fois en couverture et dans le contenu). Le cœur ne dit que ce qu'il a
+    /// fait : « Annuler » ne retire du contenu que ce que le geste y a mis, jamais un bloc qui y
+    /// était déjà.
+    pub put: Option<String>,
+}
+
 /// Le geste dans le contenu seul : le bloc `take` le quitte, le bloc `put` y entre s'il n'y est pas
 /// déjà (à la place de `take`, sinon à la sienne si elle accepte une image, sinon en tête). Un
 /// conteneur qui n'aurait plus rien garde un paragraphe vide. Rend les changements faits, dans
-/// l'ordre. `changed` : l'erreur d'un geste qui ne correspond plus au contenu.
+/// l'ordre, et le bloc entré. `changed` : l'erreur d'un geste qui ne correspond plus au contenu.
 pub(crate) fn move_in_content(
     doc: &mut Value,
     take: Option<&PlacedImage>,
     put: Option<&PutImage>,
     changed: &dyn Fn() -> CoreError,
-) -> Result<Vec<ContentEdit>, CoreError> {
+) -> Result<ContentMoved, CoreError> {
     let mut edits = Vec::new();
     if doc.get("content").and_then(Value::as_array).is_none() {
         doc["content"] = json!([]);
     }
-    let put = put.filter(|put| {
-        // Déjà dans le contenu (reprise, double appel) : rien à mettre.
-        let value = image_ref(&put.node);
-        let mut present = Vec::new();
-        content_refs(doc, &mut present);
-        value.is_some_and(|v| !present.contains(&v))
-    });
+    // Déjà dans le contenu (reprise, double appel) : rien à mettre. Une référence n'est pas une
+    // identité : seuls comptent les blocs de la même image qui portent déjà tout ce que porte
+    // celui-ci (légende, texte de remplacement, repère…). Le bloc entre s'il n'y en a pas plus que
+    // ceux qu'il doit trouver à côté de lui (`twins`, zéro sauf pour une annulation).
+    let put = put.filter(|put| image_ref(&put.node).is_some() && covering(doc, &put.node) <= put.twins);
     let mut placed = false;
     if let Some(take) = take {
         match find(doc, &take.value, &take.path) {
@@ -350,7 +369,10 @@ pub(crate) fn move_in_content(
             insert: vec![empty_paragraph()],
         });
     }
-    Ok(edits)
+    Ok(ContentMoved {
+        edits,
+        put: put.and_then(|put| image_ref(&put.node)),
+    })
 }
 
 /// La règle du geste : toute image d'avant est encore là, en couverture ou dans le contenu.
@@ -373,17 +395,18 @@ pub(crate) fn ensure_kept(
 /// Applique le geste à une ligne et à son contenu, sans rien écrire. Refuse si la couverture
 /// n'est pas celle attendue, si le bloc à retirer n'est plus là, ou si une image disparaissait.
 pub fn apply(row: &mut Value, content: &mut Option<Value>, mv: &RowImageMove, subject: &str) -> Result<(), CoreError> {
-    apply_with(row, content, mv, &[], subject)
+    apply_with(row, content, mv, &[], subject).map(|_| ())
 }
 
 /// [`apply`], où `aliases` nomme les images intégrées sorties en pièces jointes pour ce geste.
+/// Rend la référence du bloc image réellement entré dans le contenu ([`ContentMoved::put`]).
 pub(crate) fn apply_with(
     row: &mut Value,
     content: &mut Option<Value>,
     mv: &RowImageMove,
     aliases: &[(String, String)],
     subject: &str,
-) -> Result<(), CoreError> {
+) -> Result<Option<String>, CoreError> {
     let changed = || CoreError::RowImageChanged(subject.to_owned());
     if !mv.expect.contains(&CoverState::of(row)) {
         return Err(changed());
@@ -397,7 +420,7 @@ pub(crate) fn apply_with(
     let mut doc = content
         .take()
         .unwrap_or_else(|| json!({ "type": "doc", "content": [empty_paragraph()] }));
-    move_in_content(&mut doc, mv.take.as_ref(), mv.put.as_ref(), &changed)?;
+    let moved = move_in_content(&mut doc, mv.take.as_ref(), mv.put.as_ref(), &changed)?;
     // Le cœur vérifie la forme de ce qu'il écrit, comme pour une fiche (`set_row_content`).
     crate::content::validate(&crate::model::PageKind::Document, &doc).map_err(|e| CoreError::InvalidContent {
         page: subject.to_owned(),
@@ -415,7 +438,8 @@ pub(crate) fn apply_with(
         object.insert("coverLook".into(), look.clone());
     }
 
-    ensure_kept(&before, &refs(row, content.as_ref()), aliases, subject)
+    ensure_kept(&before, &refs(row, content.as_ref()), aliases, subject)?;
+    Ok(moved.put)
 }
 
 /// Images intégrées (`data:`) que le geste écrirait, sorties d'abord en pièces jointes par la
@@ -428,19 +452,20 @@ pub(crate) fn apply_with(
 ///   de `data:` (ADR 0020 §2). Si elle ne se convertit pas, elle y entre telle quelle : rien n'est
 ///   perdu, et elle s'affiche comme avant.
 ///
-/// Rend ce que le geste a renommé (`data:` → pièce jointe) et les fichiers créés, à retirer si
-/// l'écriture échoue. Le même contenu donne le même identifiant : rejoué, le geste ne crée rien.
+/// Rend ce que le geste a renommé (`data:` → pièce jointe). Les fichiers créés sont notés dans
+/// `created` au fur et à mesure, même si la suite échoue : l'appelant les retire si l'écriture
+/// n'aboutit pas. Le même contenu donne le même identifiant : rejoué, le geste ne crée rien.
 pub(crate) fn lighten_gesture(
     cover: &mut Option<String>,
     put: &mut Option<PutImage>,
     dir: &std::path::Path,
     subject: &str,
-) -> Result<Lightened, CoreError> {
-    let mut done = Lightened::default();
+    created: &mut Vec<std::path::PathBuf>,
+) -> Result<Vec<(String, String)>, CoreError> {
+    let mut aliases = Vec::new();
     if let Some(value) = cover.as_ref().filter(|c| crate::lighten::is_data_url(c)) {
         let attrs = Map::from_iter([("src".to_owned(), Value::String(value.clone()))]);
-        let attached =
-            crate::lighten::attach_embedded(dir, &attrs, &mut done.created).map_err(CoreError::Attachment)?;
+        let attached = crate::lighten::attach_embedded(dir, &attrs, created).map_err(CoreError::Attachment)?;
         let id = attached
             .and_then(|changes| {
                 changes
@@ -449,14 +474,13 @@ pub(crate) fn lighten_gesture(
             })
             .and_then(|id| id.as_str().map(str::to_owned))
             .ok_or_else(|| CoreError::ImageNotAttachable(subject.to_owned()))?;
-        done.aliases.push((value.clone(), id.clone()));
+        aliases.push((value.clone(), id.clone()));
         *cover = Some(id);
     }
     if let Some(put) = put {
         let old = image_ref(&put.node);
         if let Some(attrs) = put.node.get_mut("attrs").and_then(Value::as_object_mut) {
-            let changes =
-                crate::lighten::attach_embedded(dir, attrs, &mut done.created).map_err(CoreError::Attachment)?;
+            let changes = crate::lighten::attach_embedded(dir, attrs, created).map_err(CoreError::Attachment)?;
             for (key, value) in changes.into_iter().flatten() {
                 match value {
                     Some(value) => attrs.insert(key, value),
@@ -466,18 +490,51 @@ pub(crate) fn lighten_gesture(
         }
         if let (Some(old), Some(new)) = (old, image_ref(&put.node)) {
             if old != new {
-                done.aliases.push((old, new));
+                aliases.push((old, new));
             }
         }
     }
-    Ok(done)
+    Ok(aliases)
 }
 
-/// Ce que [`lighten_gesture`] a fait : images renommées et fichiers créés.
-#[derive(Debug, Default)]
-pub(crate) struct Lightened {
-    pub aliases: Vec<(String, String)>,
-    pub created: Vec<std::path::PathBuf>,
+/// Nombre de blocs image du contenu qui portent déjà tout ce que porte `node` : la même image, et
+/// chacun de ses attributs non nuls et non vides avec la même valeur.
+fn covering(root: &Value, node: &Value) -> usize {
+    let Some(value) = image_ref(node) else {
+        return 0;
+    };
+    let wanted = node.get("attrs").and_then(Value::as_object);
+    let carries = |block: &Value| {
+        let attrs = block.get("attrs").and_then(Value::as_object);
+        wanted.into_iter().flatten().all(|(key, v)| {
+            // Un attribut nul ou vide n'apporte rien (comme `keptImageAttrs` de l'interface).
+            v.is_null() || v.as_str() == Some("") || attrs.and_then(|a| a.get(key)) == Some(v)
+        })
+    };
+    fn walk(node: &Value, value: &str, carries: &dyn Fn(&Value) -> bool) -> usize {
+        node.get("content")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .map(|child| {
+                usize::from(image_ref(child).as_deref() == Some(value) && carries(child)) + walk(child, value, carries)
+            })
+            .sum()
+    }
+    walk(root, &value, &carries)
+}
+
+/// Une image intégrée qui s'afficherait en couverture : PNG, JPEG, GIF, WebP ou AVIF, les formats
+/// que le bandeau accepte (`isSafeImage` de l'interface). Toute autre valeur (pièce jointe, adresse)
+/// n'est pas une image intégrée : vrai.
+pub(crate) fn shows_as_cover(value: &str) -> bool {
+    if !crate::lighten::is_data_url(value) {
+        return true;
+    }
+    let head = value.get(..20).unwrap_or(value).to_ascii_lowercase();
+    ["png", "jpeg", "jpg", "gif", "webp", "avif"]
+        .iter()
+        .any(|kind| head.starts_with(&format!("data:image/{kind};")))
 }
 
 /// Paragraphe sans texte, attributs compris (ce qu'écrit l'éditeur).

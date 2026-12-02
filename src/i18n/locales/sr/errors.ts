@@ -16,6 +16,8 @@ export const errors: Messages['errors'] = {
   rowImageLost: 'Ovo premeštanje bi izgubilo sliku: ništa nije izmenjeno',
   imageNotAttachable:
     'Ova ugrađena slika ne može da postane prilog (nečitljiva je ili je u formatu koji ne prikazuju svi uređaji): ništa nije premešteno',
+  coverNotShown:
+    'Ovaj format slike se ne prikazuje kao naslovna slika unosa u dnevnik: ništa nije premešteno',
   journalLocked: 'Dnevnik je zaključan: otključajte ga da biste čitali ili menjali ovaj unos',
   journalWrongPassphrase: 'Pogrešna tajna fraza dnevnika',
   journalWrongRecovery: 'Pogrešan ključ za oporavak: proverite 24 reči i njihov redosled',

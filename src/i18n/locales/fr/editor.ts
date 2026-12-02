@@ -501,6 +501,7 @@ export const editor = {
       coverBlock: {
         http: 'adresse http: non sécurisée',
         missing: 'image introuvable',
+        format: 'format non affiché en couverture',
       },
       unreadable: "L'image n'a pas pu être lue.",
       saveFailed: "L'image n'a pas été enregistrée : {error}",

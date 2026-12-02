@@ -9,6 +9,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useMenu, type MenuEntry } from '@/bestiaire/contextMenu';
+import { normalizePm } from '@/features/editor/collab';
 import { imageCoverAction } from '@/features/editor/imageCover';
 import { settle } from '@/features/lighten/testEditors';
 import { isAttachmentId } from '@/lib/attachmentId';
@@ -288,6 +289,165 @@ describe('du contenu vers la couverture', () => {
     expect(refsIn(content)).toEqual([PHOTO]);
     expect(content?.content?.[1].attrs).toMatchObject(photo);
   });
+});
+
+describe('relecture de la PR 551 : la même image en couverture et dans le contenu', () => {
+  it('D1 : « Déplacer dans le contenu » alors que le contenu a déjà un bloc de l’image qui porte tout : rien n’entre, « Annuler » ne retire pas le bloc qui y était', async () => {
+    const look = { y: 30 };
+    await mount({ cover: PHOTO, coverLook: look });
+    const before = await stored();
+    await toContent();
+    const mid = await stored();
+    expect(mid.row.cover).toBeUndefined();
+    expect(refsIn(mid.content)).toEqual([PHOTO]);
+    expect(normalizePm(mid.content)).toEqual(normalizePm(before.content));
+    expect(lastToast()?.message).toBe('Couverture retirée : son image est déjà dans le contenu.');
+    await undo();
+    const after = await stored();
+    expect(after.row).toMatchObject({ cover: PHOTO, coverLook: look });
+    expect(normalizePm(after.content)).toEqual(normalizePm(before.content));
+  });
+
+  it('relecture de la PR 570 : la couverture porte une légende que le contenu n’a pas : un bloc entre, rien ne se perd', async () => {
+    const look = { y: 30, image: { caption: 'Légende de la couverture', blockId: 'b9' } };
+    await mount({ cover: PHOTO, coverLook: look });
+    const before = await stored();
+    await toContent();
+    const mid = await stored();
+    expect(mid.row.cover).toBeUndefined();
+    // Le bloc entré en tête porte la légende et le repère ; celui qui y était reste.
+    expect(refsIn(mid.content)).toEqual([PHOTO, PHOTO]);
+    expect((mid.content as JSONContent).content![0].attrs).toMatchObject({
+      attachment: PHOTO,
+      caption: 'Légende de la couverture',
+      blockId: 'b9',
+    });
+    expect(lastToast()?.message).toBe('Couverture déplacée en tête du contenu.');
+    await undo();
+    const after = await stored();
+    expect(after.row).toMatchObject({ cover: PHOTO, coverLook: look });
+    expect(normalizePm(after.content)).toEqual(normalizePm(before.content));
+  });
+
+  it('relecture de la PR 570 : « Annuler » remet le bloc sorti même si l’image est citée ailleurs', async () => {
+    const mine = { type: 'image', attrs: { attachment: PHOTO, caption: 'À moi', blockId: 'b1' } };
+    await mount(
+      {},
+      doc(mine, text('milieu'), { type: 'image', attrs: { attachment: PHOTO } }, text('fin')),
+    );
+    const before = await stored();
+    await toCover();
+    expect((await stored()).row.coverLook).toMatchObject({
+      image: { caption: 'À moi', blockId: 'b1' },
+    });
+    await undo();
+    const after = await stored();
+    expect(after.row.cover).toBeUndefined();
+    expect(normalizePm(after.content)).toEqual(normalizePm(before.content));
+  });
+
+  it('D2 : échange alors que le contenu cite déjà l’ancienne couverture : « Annuler » rend la disposition', async () => {
+    const old = { type: 'image', attrs: { attachment: OLD, caption: 'A' } };
+    await mount(
+      { cover: OLD },
+      // Un texte en dernier : l'éditeur n'a pas de ligne vide à ajouter après une image finale.
+      doc(old, text('milieu'), { type: 'image', attrs: { attachment: PHOTO } }, text('fin')),
+    );
+    const before = await stored();
+    await toCover();
+    const mid = await stored();
+    expect(mid.row.cover).toBe(PHOTO);
+    // L'ancienne couverture était déjà dans le contenu : aucun second bloc n'y entre.
+    expect(refsIn(mid.content)).toEqual([OLD]);
+    expect(lastToast()?.message).toBe('Image mise en couverture.');
+    await undo();
+    const after = await stored();
+    expect(after.row.cover).toBe(OLD);
+    expect(normalizePm(after.content)).toEqual(normalizePm(before.content));
+  });
+});
+
+describe('relecture de 2322d65 : deux blocs identiques de la même image', () => {
+  it('« Annuler » remet le bloc sorti, même si son double identique est encore dans le contenu', async () => {
+    const twin = { type: 'image', attrs: { attachment: PHOTO, ratio: 1.5 } };
+    await mount({}, doc(twin, text('milieu'), twin, text('fin')));
+    const before = await stored();
+    await toCover();
+    expect(refsIn((await stored()).content)).toEqual([PHOTO]);
+    await undo();
+    const after = await stored();
+    expect(after.row.cover).toBeUndefined();
+    expect(normalizePm(after.content)).toEqual(normalizePm(before.content));
+  });
+});
+
+describe('relecture de 597b8dd : « Annuler » deux fois, et reprise par la fiche', () => {
+  it('un second « Annuler » est sans effet (l’image était déjà la couverture)', async () => {
+    await mount({ cover: PHOTO });
+    const before = await stored();
+    await toCover();
+    expect(refsIn((await stored()).content)).toEqual([]);
+    // Le bouton « Annuler » reste dans le centre de notifications : il peut servir deux fois.
+    const action = lastToast()!.action!;
+    await act(async () => action.run());
+    await settle(80);
+    await act(async () => action.run());
+    await settle(80);
+    // Le second clic le dit ; le cœur, lui, n'aurait pas remis de second bloc (cas partagés).
+    expect(lastToast()?.message).toMatch(/Rien à annuler/);
+    const after = await stored();
+    expect(refsIn(after.content)).toEqual([PHOTO]);
+    expect(normalizePm(after.content)).toEqual(normalizePm(before.content));
+  });
+
+  it('doubles comptés sur le contenu d’après le geste : une copie collée entre-temps tient lieu du bloc', async () => {
+    // Choix assumé : sans historique, rien ne distingue une copie collée du bloc déjà remis par un
+    // premier « Annuler ». Le cœur ne remet pas le bloc ; l'image reste dans le contenu, une fois.
+    await mount();
+    await toCover();
+    await act(async () => {
+      const e = editor()!;
+      e.commands.insertContentAt(e.state.doc.content.size, { type: 'image', attrs: photo });
+    });
+    await settle(700);
+    await undo();
+    const after = await stored();
+    expect(after.row.cover).toBeUndefined();
+    expect(refsIn(after.content)).toEqual([PHOTO]);
+  });
+
+  it('« Annuler » pendant que la fiche enregistre (reprise par `over`) : le bloc remis entre malgré son double', async () => {
+    const twin = { type: 'image', attrs: { attachment: PHOTO, ratio: 1.5 } };
+    await mount({}, doc(twin, text('milieu'), twin, text('fin')));
+    await toCover();
+    expect(refsIn((await stored()).content)).toEqual([PHOTO]);
+    // L'écriture de l'annulation est lente ; la fiche enregistre une frappe pendant ce temps : le
+    // cœur rejoue l'annulation sur ce contenu-là (`over`), qui n'a pas encore le bloc remis.
+    const overs: unknown[] = [];
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let held = true;
+    const real = demoBackend.moveRowImage.bind(demoBackend);
+    vi.spyOn(demoBackend, 'moveRowImage').mockImplementation(async (...args) => {
+      if (held) {
+        held = false;
+        await gate;
+      }
+      if (args[2].over) overs.push(args[2].over.content);
+      return real(...args);
+    });
+    await act(async () => lastToast()!.action!.run());
+    await settle(10);
+    await typeInFiche('frappe');
+    await settle(900);
+    release();
+    await settle(900);
+    expect(overs).toHaveLength(1);
+    const after = await stored();
+    expect(after.row.cover).toBeUndefined();
+    expect(refsIn(after.content)).toEqual([PHOTO, PHOTO]);
+    expect(JSON.stringify(after.content)).toContain('frappe');
+  }, 10_000);
 });
 
 describe('de la couverture vers le contenu', () => {

@@ -16,14 +16,15 @@ import { toast } from '@/store/toasts';
  * - « Remplacer… », « Mettre en couverture » et « Supprimer » modifient le document.
  * - « Mettre en couverture » n'existe que si l'éditeur a un hôte qui sait le faire
  *   (`imageCover.ts` : une page, la fiche d'une ligne). Une image qui ne peut pas devenir une
- *   couverture garde l'entrée, éteinte, avec sa raison : elle ne disparaît pas en silence.
+ *   couverture (adresse `http:`, image introuvable, format que le bandeau n'affiche pas dans une
+ *   entrée du journal) garde l'entrée, éteinte, avec sa raison : elle ne disparaît pas en silence.
  *
  * Les entrées se calculent à l'ouverture du menu, pas au rendu du bloc : le bloc n'est pas
  * redessiné quand l'éditeur passe en lecture seule.
  */
 
 /** Pourquoi une image ne peut pas devenir une couverture ; `null` : elle le peut. */
-export type CoverBlock = 'http' | 'missing' | null;
+export type CoverBlock = 'http' | 'missing' | 'format' | null;
 
 /** Ce que le menu sait de l'image au moment où il s'ouvre. */
 export interface ImageMenuState {

@@ -3,12 +3,13 @@ import { Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from 're
 import { askConfirm } from '@/bestiaire/confirm';
 import { PageIcon } from '@/components/PageIcon';
 import { PageCover } from '@/features/cover/PageCover';
-import { usePageImageMove } from '@/features/cover/usePageImageMove';
+import { isPageImageMoving, usePageImageMove } from '@/features/cover/usePageImageMove';
 import { useCoverImage } from '@/features/cover/covers';
 import { JournalHeader } from '@/features/journal/JournalHeader';
 import { LogNav } from '@/features/journal/LogNav';
 import { JournalUnlockForm } from '@/features/journal/JournalLock';
 import { describeError, useT } from '@/i18n';
+import { isAttachmentId } from '@/lib/attachmentId';
 import { backend } from '@/lib/backend';
 import { isEngineError } from '@/lib/backend/errors';
 import type { Page, PageCover as Cover } from '@/lib/types';
@@ -18,11 +19,13 @@ import { useMoodAttributes } from '@/features/appearance/mood';
 import { isReadOnlyPage } from '@/lib/pageKinds';
 import { useCoverRequest } from '@/store/coverRequest';
 import { useLibrary } from '@/store/library';
+import { toast, useToasts } from '@/store/toasts';
 import { useUiStore } from '@/store/ui';
 import { useVersions } from '@/store/versions';
 import { useWorkspace } from '@/store/workspace';
 import { BookPartNav } from '@/features/book/BookPartNav';
 import { PageTags } from '@/features/tags/PageTags';
+import { holdFocus } from './focus';
 import { PageDescription } from './PageDescription';
 import { PageHeader } from './PageHeader';
 import { ReadOnlyPage } from './ReadOnlyPage';
@@ -192,10 +195,61 @@ export function PageView() {
     };
   }, [currentId, revision]);
 
+  /**
+   * « Annuler » du message « Couverture retirée » : remet la couverture d'avant (`previous`),
+   * seulement si celle qui est enregistrée est encore celle que le retrait a laissée (`left`).
+   * Sinon (une autre image mise en couverture entre-temps, ailleurs ou ici), l'écrire ôterait la
+   * dernière citation de cette autre image : rien n'est fait, et c'est dit. Pendant un geste, ou
+   * avant que la page ne soit relue après lui, la même garde que pour `changeCover`.
+   */
+  const undoRemoval = async (id: string, left: Cover | null, previous: Cover | null) => {
+    // La lecture attend les écritures en cours de la page (`readAfterWrite`) ; la garde est
+    // regardée après elle, juste avant d'écrire.
+    const stored = await backend.getPage(id).catch(() => null);
+    if (isPageImageMoving(id)) return toast(t('cover.imageMove.busy'));
+    if (!stored || !sameCover(stored.cover ?? null, left))
+      return toast(t('cover.imageMove.undoGone'));
+    setPage((shown) => (shown?.id === id ? { ...shown, cover: previous } : shown));
+    void update(id, { cover: previous });
+  };
+
   const changeCover = (cover: Cover | null) => {
     if (!page) return;
+    // Image en cours de déplacement vers la couverture ou le contenu, ou page pas encore relue
+    // après lui : la couverture affichée ici n'est plus celle qui est enregistrée. L'écrire
+    // écraserait celle que le geste vient de poser, et son image ne serait plus citée nulle part.
+    if (isPageImageMoving(page.id) || (page.id === currentId && loadedRevision !== revision)) {
+      toast(t('cover.imageMove.busy'));
+      return;
+    }
+    const previous = page.cover ?? null;
     setPage({ ...page, cover });
     void update(page.id, { cover });
+    // Le bouton « Retirer » disparaît avec le bandeau : le focus revient à la page, pas à
+    // `<body>` (docs/UI.md §4).
+    if (!cover) holdFocus(null);
+    // Une couverture qui cite une pièce jointe vient du contenu de la page (« Mettre en
+    // couverture ») : la retirer ou la remplacer ôte la dernière citation de cette image. Rien
+    // n'est effacé tout de suite (le fichier reste), et le message offre de revenir en arrière.
+    const fromContent = previous?.type === 'image' && isAttachmentId(previous.value);
+    if (fromContent && !(cover?.type === 'image' && cover.value === previous.value)) {
+      const id = page.id;
+      useToasts.getState().push(
+        {
+          kind: 'info',
+          message: t('cover.imageMove.removed'),
+          action: {
+            label: t('cover.imageMove.undo'),
+            run: () => {
+              // Le bouton du message disparaît avec lui : même règle pour le focus.
+              holdFocus(null);
+              void undoRemoval(id, cover, previous);
+            },
+          },
+        },
+        8000,
+      );
+    }
   };
 
   // Couverture choisie depuis le panneau Apparence (#315) : appliquée à la page ouverte.
@@ -384,6 +438,22 @@ export function PageView() {
       </SheetFrame>
     </div>
   );
+}
+
+/** Même couverture, à l'ordre des clés près (lue du moteur ou gardée par l'interface). */
+function sameCover(a: Cover | null, b: Cover | null): boolean {
+  const stable = (value: unknown): unknown =>
+    Array.isArray(value)
+      ? value.map(stable)
+      : value && typeof value === 'object'
+        ? Object.fromEntries(
+            Object.entries(value)
+              .filter(([, v]) => v !== undefined && v !== null)
+              .sort(([x], [y]) => x.localeCompare(y))
+              .map(([k, v]) => [k, stable(v)]),
+          )
+        : value;
+  return JSON.stringify(stable(a)) === JSON.stringify(stable(b));
 }
 
 /**

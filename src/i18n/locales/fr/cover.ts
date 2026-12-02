@@ -16,6 +16,12 @@ export const cover = {
     toCover: 'Image mise en couverture.',
     swapped: 'Image mise en couverture ; l’ancienne couverture a pris sa place dans le contenu.',
     toContent: 'Couverture déplacée en tête du contenu.',
+    /** L'image de la couverture était déjà citée par le contenu : aucun bloc n'y est entré. */
+    alreadyInContent: 'Couverture retirée : son image est déjà dans le contenu.',
+    /** Un autre geste, ou le rechargement de la page après lui, est en cours. */
+    busy: 'Le déplacement de l’image n’est pas fini : réessayez dans un instant.',
+    /** Couverture retirée ou remplacée alors que son image venait du contenu de la page. */
+    removed: 'Couverture retirée : son image venait du contenu de la page.',
     failed: 'L’image n’a pas été déplacée : {error}',
     undo: 'Annuler',
     undoGone: 'Rien à annuler : l’image ou la couverture a changé depuis.',

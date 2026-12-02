@@ -67,8 +67,25 @@ describe('ce qui peut devenir une couverture', () => {
   });
 
   it('les attributs sans place sur une couverture sont triés', () => {
-    expect(keptImageAttrs({ ...full, src: null, blockId: 'abc' })).toEqual(kept);
+    expect(keptImageAttrs({ ...full, src: null })).toEqual(kept);
     expect(keptImageAttrs({ alt: '', caption: 3, width: 400, ratio: -1 })).toEqual({});
+  });
+
+  it('le repère du bloc (`blockId`) et sa décoration sont gardés : une citation retrouve l’image à son retour', () => {
+    // Relecture de la PR 551 (D4) : une image est citable, et ne se retrouve que par ce repère.
+    expect(keptImageAttrs({ ...full, blockId: 'abc', decoration: 'washi' })).toEqual({
+      ...kept,
+      blockId: 'abc',
+      decoration: 'washi',
+    });
+    expect(keptImageAttrs({ blockId: '', decoration: 3 })).toEqual({});
+    // Ils reviennent avec l'image.
+    const cover = moveToCover(row(), { attachment: PHOTO, blockId: 'abc' }, [0])!;
+    expect(cover.coverLook).toEqual({ image: { blockId: 'abc' } });
+    expect(imageOfCover({ cover: PHOTO, coverLook: cover.coverLook as Row['coverLook'] })).toEqual({
+      attachment: PHOTO,
+      blockId: 'abc',
+    });
   });
 });
 
@@ -173,6 +190,50 @@ describe('reprise et repères', () => {
       { cover: OLD, coverLook: null },
       { cover: null, coverLook: null },
     ]);
+  });
+
+  it('rejoué : le bloc remis par une annulation garde son compte de doubles', () => {
+    // Le cœur décide sur le contenu qu'il trouve : déjà remis, rien ; contenu d'avant, remis.
+    const undo = {
+      expect: [{ cover: PHOTO, coverLook: null }],
+      take: null,
+      put: { node: { type: 'image', attrs: { attachment: PHOTO } }, path: [1], twins: 1 },
+      cover: null,
+    };
+    expect(replayOf(undo).put).toEqual(undo.put);
+  });
+
+  it('rejoué après une image intégrée : la couverture écrite est acceptée, pas seulement celle demandée', () => {
+    // Le cœur écrit l'identifiant de la pièce jointe, pas la `data:` demandée : sans lui dans les
+    // couvertures attendues, la reprise serait refusée (`rowImageChanged`).
+    const move = moveToCover(row(), { src: DATA, caption: 'Phare' }, [1])!;
+    const moved = {
+      row: { id: 'r1', cover: PHOTO, coverLook: { image: { caption: 'Phare' } } },
+      content: null,
+      preview: null,
+      put: null,
+    };
+    expect(replayOf(move, moved).expect).toEqual([
+      { cover: null, coverLook: null },
+      { cover: DATA, coverLook: { image: { caption: 'Phare' } } },
+      { cover: PHOTO, coverLook: { image: { caption: 'Phare' } } },
+    ]);
+  });
+
+  it('une image retrouvée à la place où le geste l’a mise, pas la première de la même référence', () => {
+    const block = (caption: string) => ({ type: 'image', attrs: { attachment: PHOTO, caption } });
+    const content = {
+      type: 'doc',
+      content: [block('À moi'), { type: 'paragraph' }, block('Échangée')],
+    };
+    expect(imageInContent(content, PHOTO)?.attrs.caption).toBe('À moi');
+    expect(imageInContent(content, PHOTO, [2])).toMatchObject({
+      attrs: { caption: 'Échangée' },
+      path: [2],
+    });
+    // La place n'est plus la bonne (le texte a bougé) : la référence fait foi.
+    expect(imageInContent(content, PHOTO, [1])?.path).toEqual([0]);
+    expect(imageInContent(content, PHOTO, [7, 3])?.path).toEqual([0]);
   });
 
   it('la place d’un bloc, et une image retrouvée dans un contenu enregistré', () => {

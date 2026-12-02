@@ -130,6 +130,13 @@ export interface CoverImageKeep {
   width?: number;
   /** Hauteur / largeur de l'image d'origine (exports Word et PDF). */
   ratio?: number;
+  /**
+   * Identifiant stable du bloc (`blockId`), s'il était cité depuis une autre page : la citation
+   * retrouve le bloc quand l'image revient dans le contenu.
+   */
+  blockId?: string;
+  /** Décoration du bloc (`blockFormat.ts`). */
+  decoration?: string;
 }
 
 export type CoverHeight = 'small' | 'medium' | 'large';

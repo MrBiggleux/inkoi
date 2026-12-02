@@ -332,6 +332,7 @@ export const database = {
       toCover: 'Image mise en couverture.',
       swapped: 'Image mise en couverture ; l’ancienne couverture a pris sa place dans le contenu.',
       toContent: 'Couverture déplacée en tête du contenu.',
+      alreadyInContent: 'Couverture retirée : son image est déjà dans le contenu.',
       failed: 'L’image n’a pas été déplacée : {error}',
       conflict: 'la fiche enregistrait en même temps à chaque essai. Réessayez',
       timeout: 'la fiche ou la base ne répond pas. Rien n’a été écrit ; réessayez',

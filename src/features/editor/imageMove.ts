@@ -41,11 +41,15 @@ export function imageRefOf(attrs: Record<string, unknown> | null | undefined): s
   return typeof src === 'string' && src ? src : null;
 }
 
-/** Attributs d'image sans place sur une couverture, valeurs douteuses écartées. */
+/**
+ * Attributs d'image sans place sur une couverture, valeurs douteuses écartées : ce que l'image
+ * avait dans le contenu et qu'elle doit y retrouver. `blockId` en fait partie : une image est
+ * citable (`blockRefs.ts`), et la citation faite depuis une autre page ne la retrouve que par lui.
+ */
 export function keptImageAttrs(attrs: unknown): CoverImageKeep {
   if (!isRecord(attrs)) return {};
   const keep: CoverImageKeep = {};
-  for (const key of ['alt', 'title', 'caption'] as const) {
+  for (const key of ['alt', 'title', 'caption', 'blockId', 'decoration'] as const) {
     const value = attrs[key];
     if (typeof value === 'string' && value) keep[key] = value;
   }
@@ -74,11 +78,24 @@ export function pathAt(doc: PMNode, pos: number): number[] {
   return Array.from({ length: $pos.depth + 1 }, (_, depth) => $pos.index(depth));
 }
 
-/** Bloc image de cette référence dans un contenu enregistré, et son chemin ; `null` s'il n'y est plus. */
+/**
+ * Bloc image de cette référence dans un contenu enregistré, et son chemin ; `null` s'il n'y est
+ * plus. `hint` : la place où le geste l'a mis. Le bloc qui s'y trouve est pris d'abord : la même
+ * image peut être citée ailleurs dans le document, et c'est celui du geste qu'il faut retrouver.
+ */
 export function imageInContent(
   content: unknown,
   value: string,
+  hint?: number[],
 ): { attrs: Record<string, unknown>; path: number[] } | null {
+  if (hint?.length) {
+    const at = hint.reduce<unknown>(
+      (node, i) => (isRecord(node) && Array.isArray(node.content) ? node.content[i] : null),
+      content,
+    );
+    const attrs = isRecord(at) && at.type === 'image' && isRecord(at.attrs) ? at.attrs : null;
+    if (attrs && imageRefOf(attrs) === value) return { attrs, path: hint };
+  }
   let found: { attrs: Record<string, unknown>; path: number[] } | null = null;
   const walk = (node: unknown, path: number[]) => {
     if (found || !isRecord(node) || !Array.isArray(node.content)) return;
@@ -92,6 +109,34 @@ export function imageInContent(
   };
   walk(content, []);
   return found;
+}
+
+/**
+ * Nombre de blocs image d'un contenu enregistré qui portent déjà tout ce que porte `node` (même
+ * image, même valeur pour chacun de ses attributs non nuls et non vides) : la règle du cœur pour
+ * écarter un bloc qui n'apporterait rien (`covering`, `crates/inkoi-core/src/row_image.rs`).
+ */
+export function twinsOf(content: unknown, node: { attrs: Record<string, unknown> }): number {
+  const value = imageRefOf(node.attrs);
+  if (!value) return 0;
+  const wanted = Object.entries(node.attrs).filter(
+    ([, v]) => v !== null && v !== undefined && v !== '',
+  );
+  const carries = (attrs: Record<string, unknown>) =>
+    wanted.every(([key, v]) => JSON.stringify(attrs[key]) === JSON.stringify(v));
+  const walk = (holder: unknown): number =>
+    isRecord(holder) && Array.isArray(holder.content)
+      ? holder.content.reduce<number>((sum, child: unknown) => {
+          const attrs = isRecord(child) && isRecord(child.attrs) ? child.attrs : null;
+          const twin =
+            isRecord(child) &&
+            child.type === 'image' &&
+            imageRefOf(attrs) === value &&
+            carries(attrs!);
+          return sum + (twin ? 1 : 0) + walk(child);
+        }, 0)
+      : 0;
+  return walk(content);
 }
 
 /** Bloc image (JSON) tel que le contenu le range. */

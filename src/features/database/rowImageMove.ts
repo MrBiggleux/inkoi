@@ -123,6 +123,8 @@ export function replayOf(move: RowImageMove, moved?: RowImageMoved | null): RowI
       { cover: move.cover ?? null, coverLook: move.coverLook ?? null },
       ...written,
     ],
+    // Le bloc à mettre garde son compte de doubles (`twins`) : une reprise qui le trouve déjà
+    // remis ne le remet pas, une reprise sur le contenu d'avant le remet.
     take: move.take ? { ...move.take, optional: true } : move.take,
   };
 }
@@ -133,4 +135,5 @@ export {
   imageRefOf,
   keptImageAttrs,
   pathAt,
+  twinsOf,
 } from '@/features/editor/imageMove';

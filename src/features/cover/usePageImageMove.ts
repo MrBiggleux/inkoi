@@ -5,6 +5,7 @@ import { pageEditor } from '@/features/editor/activeEditor';
 import { freezeEnd, freezePage, isFrozen } from '@/features/editor/editorFreeze';
 import type { ImageCoverOptions } from '@/features/editor/imageCover';
 import { pathAt } from '@/features/editor/imageMove';
+import { keepsImagesInline } from '@/features/editor/imageUpload';
 import { describeError, t as translate } from '@/i18n';
 import { backend, type PageImageMove, type PageImageMoved } from '@/lib/backend';
 import { flushPendingSaves } from '@/lib/hooks';
@@ -49,6 +50,13 @@ function queued<T>(pageId: string, run: () => Promise<T>): Promise<T> {
   });
   return next;
 }
+
+/**
+ * Un geste est-il en cours sur cette page, rechargement compris ? La couverture affichée n'est
+ * alors plus forcément celle qui est enregistrée : le bandeau ne doit rien écrire d'après elle
+ * (`PageView`), sous peine d'écraser la couverture que le geste vient de poser.
+ */
+export const isPageImageMoving = (pageId: string) => queues.has(pageId);
 
 /** Conteneur défilant de la page ouverte (`PageView`). */
 const pageScroller = () => document.querySelector<HTMLElement>('main .page-scroll');
@@ -149,25 +157,34 @@ export function usePageImageMove(pageId: string, cover: PageCover | null) {
     const offerUndo = (
       message: string,
       undo: (now: { cover: PageCover | null; content: unknown }) => PageImageMove | null,
-    ) =>
-      useToasts.getState().push(
+    ) => {
+      // Le bouton reste dans le centre de notifications : une fois le geste défait, il le dit au
+      // lieu de recommencer (le cœur, lui, ne remettrait pas un second bloc : `twins`).
+      let undone = false;
+      return useToasts.getState().push(
         {
           kind: 'success',
           message,
           action: {
             label: translate('cover.imageMove.undo'),
             run: () =>
-              void run(async () => {
-                const now = await stored();
-                return now && undo(now);
-                // L'image retourne là où elle était : la page ne remonte pas en haut.
-              }, false).then((done) => {
-                if (!done) toast(translate('cover.imageMove.undoGone'));
+              void (
+                undone
+                  ? Promise.resolve(null)
+                  : run(async () => {
+                      const now = await stored();
+                      return now && undo(now);
+                      // L'image retourne là où elle était : la page ne remonte pas en haut.
+                    }, false)
+              ).then((done) => {
+                if (done && done !== 'failed') undone = true;
+                else if (!done) toast(translate('cover.imageMove.undoGone'));
               }),
           },
         },
         8000,
       );
+    };
 
     /** Image du bloc en `pos` vers la couverture ; une image de couverture prend sa place. */
     const toCover = async (editor: Editor, pos: number) => {
@@ -176,11 +193,16 @@ export function usePageImageMove(pageId: string, cover: PageCover | null) {
       const attrs = { ...node.attrs };
       const path = pathAt(editor.state.doc, pos);
       const previous = latest.current;
-      const moved = await run(() => pageMoveToCover(previous, attrs, path));
+      // Entrée du journal : ses images restent intégrées, et le bandeau ne les affiche pas toutes.
+      const moved = await run(async () =>
+        pageMoveToCover(previous, attrs, path, await keepsImagesInline(pageId)),
+      );
       if (!moved || moved === 'failed') return;
+      // Le contenu juste après le geste : le bloc que remet « Annuler » y compte ses doubles.
+      const after = (await stored())?.content ?? null;
       offerUndo(
         translate(moved.put ? 'cover.imageMove.swapped' : 'cover.imageMove.toCover'),
-        (now) => undoToCover(now, moved, previous, path),
+        (now) => undoToCover(now, moved, previous, path, after),
       );
     };
 
@@ -191,8 +213,11 @@ export function usePageImageMove(pageId: string, cover: PageCover | null) {
       const previous = latest.current;
       const moved = await run(() => pageMoveToContent(previous));
       if (!moved || moved === 'failed') return;
-      offerUndo(translate('cover.imageMove.toContent'), (now) =>
-        undoToContent(now, moved, previous),
+      // Le cœur dit ce qu'il a fait : un bloc entré, ou aucun si le contenu a déjà un bloc de la
+      // même image qui porte tout ce qu'il porterait.
+      offerUndo(
+        translate(moved.put ? 'cover.imageMove.toContent' : 'cover.imageMove.alreadyInContent'),
+        (now) => undoToContent(now, moved, previous),
       );
     };
 

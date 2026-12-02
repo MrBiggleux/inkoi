@@ -32,6 +32,8 @@ const {
     row: Record<string, unknown>;
     content: unknown;
     move: RowImageMove;
+    aliases?: Alias[];
+    put?: string | null;
     row_after?: Record<string, unknown>;
     content_after?: unknown;
     error?: string;
@@ -40,14 +42,16 @@ const {
 
 describe('déplacement d’une image, moteur de démonstration', () => {
   it.each(cases.map((c) => [c.name, c] as const))('%s', (_, c) => {
-    const run = () => applyRowImageMove(c.row, c.content, c.move, 'b/r1');
+    const run = () => applyRowImageMove(c.row, c.content, c.move, 'b/r1', c.aliases ?? []);
     if (c.error) {
       expect(run).toThrow(expect.objectContaining({ code: c.error }) as Error);
       return;
     }
-    const { row, content } = run();
+    const { row, content, put } = run();
     expect(row).toEqual(c.row_after);
     expect(content).toEqual(c.content_after);
+    // Le bloc annoncé comme entré est celui qui l'est vraiment.
+    expect(put).toBe(c.put ?? null);
   });
 });
 
@@ -65,6 +69,7 @@ const { cases: pageCases } = JSON.parse(readFileSync(PAGE_FIXTURE, 'utf8')) as {
     cover_after?: Record<string, unknown> | null;
     content_after?: unknown;
     edits?: ContentEdit[];
+    put?: string | null;
     error?: string;
   }[];
 };
@@ -92,10 +97,12 @@ describe('déplacement d’une image d’une page ordinaire, moteur de démonstr
       expect(run).toThrow(expect.objectContaining({ code: c.error }) as Error);
       return;
     }
-    const { cover, content, edits } = run();
+    const { cover, content, edits, put } = run();
     expect(cover).toEqual(c.cover_after);
     expect(content).toEqual(c.content_after);
     expect(edits).toEqual(c.edits);
+    // Le bloc annoncé comme entré est celui qui l'est vraiment.
+    expect(put).toBe(c.put ?? null);
     // Les mêmes changements, appliqués à l'état Yjs du document, donnent le même contenu.
     const ydoc = seedDoc(c.content);
     editDemoDoc(ydoc, edits);

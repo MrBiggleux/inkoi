@@ -66,6 +66,9 @@ pub enum ErrorCode {
     /// L'image intégrée que le geste mettrait en couverture ne peut pas sortir en pièce jointe :
     /// rien n'est écrit ; `subject` : la ligne ou la page.
     ImageNotAttachable,
+    /// L'image que le geste mettrait en couverture d'une entrée du journal ne s'y afficherait
+    /// pas (format) : rien n'est écrit ; `subject` : la page.
+    CoverNotShown,
     /// Réglage absent de la liste de `settings_access` ; `subject` : la clé.
     SettingNotAllowed,
     /* Compactage de la base (M2.1) */
@@ -384,6 +387,7 @@ impl From<CoreError> for Error {
             CoreError::RowImageChanged(row) => err!(RowImageChanged, row),
             CoreError::RowImageLost(row) => err!(RowImageLost, row),
             CoreError::ImageNotAttachable(subject) => err!(ImageNotAttachable, subject),
+            CoreError::CoverNotShown(subject) => err!(CoverNotShown, subject),
             CoreError::JournalLocked(id) => err!(JournalLocked, id),
             CoreError::JournalWrongPassphrase => err!(JournalWrongPassphrase),
             CoreError::JournalWrongRecovery => err!(JournalWrongRecovery),

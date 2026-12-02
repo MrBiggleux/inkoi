@@ -8,6 +8,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { PageView } from '@/app/PageView';
 import { useMenu, type MenuEntry } from '@/bestiaire/contextMenu';
 import { pageEditor } from '@/features/editor/activeEditor';
+import { normalizePm } from '@/features/editor/collab';
+import { freezePage } from '@/features/editor/editorFreeze';
 import { paragraph, settle, typeCaption } from '@/features/lighten/testEditors';
 import { isAttachmentId } from '@/lib/attachmentId';
 import { backend } from '@/lib/backend';
@@ -162,6 +164,36 @@ describe('page ordinaire : du contenu vers la couverture', () => {
     await settle(200);
     expect(lastToast()?.message).toMatch(/Rien à annuler/);
     expect((await stored()).refs).toEqual([PHOTO]);
+  });
+
+  it('relecture de 597b8dd : la même photo deux fois, « Annuler » remet le bloc à côté de son double', async () => {
+    await open(doc(photo(), paragraph('milieu'), photo()));
+    const before = await stored();
+    await toCover(0);
+    expect((await stored()).refs).toEqual([PHOTO]);
+    await undo();
+    const after = await stored();
+    expect(after.cover).toBeNull();
+    expect(after.refs).toEqual([PHOTO, PHOTO]);
+    expect(normalizePm(after.content)).toEqual(normalizePm(before.content));
+  });
+
+  it('relecture de 597b8dd : image déjà en couverture, un second « Annuler » ne remet pas de second bloc', async () => {
+    const cover: PageCover = { type: 'image', value: PHOTO };
+    await open(doc(photo(), paragraph('Après')), cover);
+    const before = await stored();
+    await toCover();
+    expect((await stored()).refs).toEqual([]);
+    // Le bouton « Annuler » reste dans le centre de notifications : il peut servir deux fois.
+    const action = lastToast()!.action!;
+    await act(async () => action.run());
+    await loaded();
+    await act(async () => action.run());
+    await settle(200);
+    expect(lastToast()?.message).toMatch(/Rien à annuler/);
+    const after = await stored();
+    expect(after.refs).toEqual([PHOTO]);
+    expect(after.cover).toEqual(before.cover);
   });
 
   it('image intégrée (data:) d’une page : elle devient la couverture, en pièce jointe', async () => {
@@ -339,6 +371,168 @@ describe('page ordinaire : rien ne se perd', () => {
   });
 });
 
+describe('page ordinaire : relecture de la PR 551', () => {
+  const removeButton = () =>
+    host.querySelector<HTMLButtonElement>(
+      '.page-cover .cover-actions button[aria-label="Retirer la couverture"]',
+    );
+
+  it('D1 : le contenu cite déjà l’image de la couverture : elle part, rien n’entre, « Annuler » la rend', async () => {
+    const cover: PageCover = { type: 'image', value: PHOTO, y: 30 };
+    const mine = image({ attachment: PHOTO, caption: 'Le bloc à moi' });
+    await open(doc(paragraph('Avant'), mine, paragraph('Après')), cover);
+    const before = await stored();
+    await toContent();
+    const mid = await stored();
+    expect(mid.cover).toBeNull();
+    // Aucun second bloc : le contenu est celui d'avant, et le message le dit.
+    expect(mid.refs).toEqual([PHOTO]);
+    expect(lastToast()?.message).toBe('Couverture retirée : son image est déjà dans le contenu.');
+    await undo();
+    const after = await stored();
+    expect(after.cover).toEqual(cover);
+    expect(after.refs).toEqual([PHOTO]);
+    // Le même document, au JSON de l'éditeur près (attributs nuls).
+    expect(normalizePm(after.content)).toEqual(normalizePm(before.content));
+  });
+
+  it('pendant le geste, le bandeau n’écrit pas une couverture périmée par-dessus la nouvelle', async () => {
+    await open(doc(paragraph('Avant'), photo()), { type: 'image', value: WEB });
+    const real = demoBackend.movePageImage.bind(demoBackend);
+    vi.spyOn(demoBackend, 'movePageImage').mockImplementation(async (...args) => {
+      const moved = await real(...args);
+      // Le cœur a répondu, la page n'est pas encore rechargée : le bandeau montre l'ancienne
+      // couverture. La retirer maintenant ôterait la dernière citation de l'image déplacée.
+      await act(async () => removeButton()!.click());
+      return moved;
+    });
+    const entry = (await menuOf()).find((item) => item.label === 'Mettre en couverture')!;
+    await act(async () => entry.onClick!());
+    await loaded();
+    const { cover, refs } = await stored();
+    expect(cover).toMatchObject({ type: 'image', value: PHOTO });
+    expect(refs).toEqual([WEB]);
+    expect(useToasts.getState().toasts.map((toast) => toast.message)).toContain(
+      'Le déplacement de l’image n’est pas fini : réessayez dans un instant.',
+    );
+  });
+
+  it('retirer une couverture venue du contenu : le message offre de revenir en arrière', async () => {
+    await open(doc(paragraph('Avant'), photo()));
+    await toCover();
+    const written = (await stored()).cover;
+    // La veille du focus posée par le geste (2 s, `holdFocus`) est finie : c'est le retrait
+    // lui-même qui doit rendre le focus. Au clavier, le bouton l'a quand on l'actionne.
+    await settle(2100);
+    removeButton()!.focus();
+    await act(async () => removeButton()!.click());
+    await settle(100);
+    expect((await stored()).cover).toBeNull();
+    // Le bouton a disparu avec le bandeau : le focus est revenu à la page, pas à `<body>`.
+    expect(document.activeElement).not.toBe(document.body);
+    const message = lastToast()!;
+    expect(message.message).toBe('Couverture retirée : son image venait du contenu de la page.');
+    await act(async () => message.action!.run());
+    await settle(100);
+    expect((await stored()).cover).toEqual(written);
+    expect(banner()).toBeTruthy();
+    // Une couverture choisie à la main (dégradé, image importée) se retire sans message.
+    cleanup();
+    useToasts.setState({ toasts: [] });
+    await open(doc(paragraph('Texte')), { type: 'gradient', value: 'aurore' });
+    await act(async () => removeButton()!.click());
+    await settle(100);
+    expect((await stored()).cover).toBeNull();
+    expect(useToasts.getState().toasts).toEqual([]);
+  }, 15_000);
+
+  it('relecture de la PR 570 : « Annuler » d’un retrait ne s’applique plus si la couverture a changé depuis', async () => {
+    await open(doc(paragraph('Avant'), photo(), image({ src: WEB, caption: 'Autre' })));
+    await toCover(0);
+    await act(async () => removeButton()!.click());
+    await settle(100);
+    const removal = useToasts
+      .getState()
+      .toasts.find((toast) => toast.message.startsWith('Couverture retirée : son image venait'))!;
+    // Pendant les huit secondes du message, une autre image devient la couverture.
+    await toCover(0);
+    const now = await stored();
+    expect(now.cover).toMatchObject({ type: 'image', value: WEB });
+    expect(now.refs).toEqual([]);
+    // L'ancien « Annuler » ne remet pas la première couverture par-dessus : l'image WEB ne
+    // serait plus citée nulle part.
+    await act(async () => removal.action!.run());
+    await settle(200);
+    expect(await stored()).toMatchObject({ cover: { value: WEB }, refs: [] });
+    expect(lastToast()?.message).toBe('Rien à annuler : l’image ou la couverture a changé depuis.');
+  }, 20_000);
+
+  it('relecture de la PR 570 : « Annuler » d’un retrait attend la fin d’un geste en cours', async () => {
+    await open(doc(paragraph('Avant'), photo(), image({ src: WEB, caption: 'Autre' })));
+    await toCover(0);
+    await act(async () => removeButton()!.click());
+    await settle(100);
+    const removal = useToasts
+      .getState()
+      .toasts.find((toast) => toast.message.startsWith('Couverture retirée : son image venait'))!;
+    const real = demoBackend.movePageImage.bind(demoBackend);
+    vi.spyOn(demoBackend, 'movePageImage').mockImplementation(async (...args) => {
+      const moved = await real(...args);
+      // Le cœur a répondu, la page n'est pas encore relue : l'annulation ne doit rien écrire.
+      await act(async () => removal.action!.run());
+      return moved;
+    });
+    const entry = (await menuOf(0)).find((item) => item.label === 'Mettre en couverture')!;
+    await act(async () => entry.onClick!());
+    await loaded();
+    expect(await stored()).toMatchObject({ cover: { value: WEB }, refs: [] });
+    expect(useToasts.getState().toasts.map((toast) => toast.message)).toContain(
+      'Le déplacement de l’image n’est pas fini : réessayez dans un instant.',
+    );
+  }, 20_000);
+
+  it('ce qui était à l’écran est enregistré avant le geste', async () => {
+    await open(doc(paragraph('Avant'), photo()));
+    const order: string[] = [];
+    const save = demoBackend.saveDoc.bind(demoBackend);
+    const move = demoBackend.movePageImage.bind(demoBackend);
+    vi.spyOn(demoBackend, 'saveDoc').mockImplementation((...args) => {
+      order.push('saveDoc');
+      return save(...args);
+    });
+    vi.spyOn(demoBackend, 'movePageImage').mockImplementation((...args) => {
+      order.push('movePageImage');
+      return move(...args);
+    });
+    // Une frappe dont l'enregistrement est encore différé, puis le geste aussitôt.
+    await act(async () => {
+      editor().chain().insertContentAt(1, 'Tapé juste avant ').run();
+    });
+    const entry = (await menuOf()).find((item) => item.label === 'Mettre en couverture')!;
+    await act(async () => entry.onClick!());
+    await loaded();
+    expect(order.slice(0, 2)).toEqual(['saveDoc', 'movePageImage']);
+    expect(JSON.stringify((await stored()).content)).toContain('Tapé juste avant');
+    expect((await stored()).cover).toMatchObject({ value: PHOTO });
+  });
+
+  it('une autre réécriture de la page en cours (allègement) passe d’abord', async () => {
+    await open(doc(paragraph('Avant'), photo()));
+    await toCover();
+    const move = vi.spyOn(demoBackend, 'movePageImage');
+    // La page est gelée par une autre action, pas encore finie, quand on annule le geste.
+    const frozen = freezePage(id);
+    await act(async () => lastToast()!.action!.run());
+    await settle(300);
+    expect(move).not.toHaveBeenCalled();
+    expect(await stored()).toMatchObject({ cover: { value: PHOTO }, refs: [] });
+    await act(async () => frozen.thaw());
+    await loaded();
+    expect(move).toHaveBeenCalledTimes(1);
+    expect(await stored()).toMatchObject({ cover: null, refs: [PHOTO] });
+  });
+});
+
 describe('page ordinaire : le geste voulu', () => {
   const kept = { alt: 'Quais', caption: 'Au lever du jour', width: 60 };
 
@@ -388,13 +582,18 @@ describe('page ordinaire : le geste voulu', () => {
     const content = doc(paragraph('Texte'));
     // La couverture a été changée, ou retirée.
     expect(
-      undoToCover({ cover: { type: 'image', value: WEB }, content }, moved, null, [0]),
+      undoToCover({ cover: { type: 'image', value: WEB }, content }, moved, null, [0], content),
     ).toBeNull();
-    expect(undoToCover({ cover: null, content }, moved, null, [0])).toBeNull();
-    expect(undoToCover({ cover: written, content }, moved, null, [1])).toMatchObject({
+    expect(undoToCover({ cover: null, content }, moved, null, [0], content)).toBeNull();
+    expect(undoToCover({ cover: written, content }, moved, null, [1], content)).toMatchObject({
       take: null,
-      put: { path: [1] },
+      put: { path: [1], twins: 0 },
       cover: null,
+    });
+    // Le contenu d'après le geste avait déjà un double de l'image : le bloc remis le sait.
+    const twin = doc(image({ attachment: PHOTO }), paragraph('Texte'));
+    expect(undoToCover({ cover: written, content }, moved, null, [1], twin)).toMatchObject({
+      put: { path: [1], twins: 1 },
     });
     // Vers le contenu : la page a repris une couverture, ou l'image a quitté le contenu.
     const back = { cover: null, put: PHOTO };

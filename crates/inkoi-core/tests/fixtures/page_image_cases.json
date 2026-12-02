@@ -1,5 +1,5 @@
 {
-  "_comment": "Image déplacée entre le contenu d'une page ordinaire et sa couverture : suite partagée entre le cœur (page_image::apply) et le moteur de démonstration (applyPageImageMove). cover : couverture enregistrée ; aliases : images intégrées sorties en pièces jointes pour ce geste ; edits : changements de blocs à reporter dans l'état Yjs du document.",
+  "_comment": "Image déplacée entre le contenu d'une page ordinaire et sa couverture : suite partagée entre le cœur (page_image::apply) et le moteur de démonstration (applyPageImageMove). cover : couverture enregistrée ; aliases : images intégrées sorties en pièces jointes pour ce geste ; edits : changements de blocs à reporter dans l'état Yjs du document ; put : référence du bloc image réellement entré dans le contenu (null : aucun, même si le geste en demandait un).",
   "cases": [
     {
       "name": "vers la couverture : l'image quitte le contenu",
@@ -89,7 +89,8 @@
           "remove": 1,
           "insert": []
         }
-      ]
+      ],
+      "put": null
     },
     {
       "name": "une image de couverture déjà là prend la place de l'image",
@@ -186,7 +187,8 @@
             }
           ]
         }
-      ]
+      ],
+      "put": "https://exemple.org/ancienne.jpg"
     },
     {
       "name": "un dégradé est remplacé, et le document garde un paragraphe",
@@ -256,7 +258,8 @@
             }
           ]
         }
-      ]
+      ],
+      "put": null
     },
     {
       "name": "vers le contenu : en tête, la page sans couverture",
@@ -335,7 +338,8 @@
             }
           ]
         }
-      ]
+      ],
+      "put": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
     },
     {
       "name": "vers le contenu : un document vide cède son paragraphe",
@@ -396,7 +400,8 @@
             }
           ]
         }
-      ]
+      ],
+      "put": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
     },
     {
       "name": "image dans une colonne : la colonne vidée garde un paragraphe",
@@ -521,7 +526,8 @@
             }
           ]
         }
-      ]
+      ],
+      "put": null
     },
     {
       "name": "image remise dans sa colonne (annulation)",
@@ -654,7 +660,8 @@
             }
           ]
         }
-      ]
+      ],
+      "put": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
     },
     {
       "name": "place refusée (un bloc de colonnes n'accepte pas d'image) : en tête du document",
@@ -798,7 +805,8 @@
             }
           ]
         }
-      ]
+      ],
+      "put": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
     },
     {
       "name": "l'image a bougé depuis : retrouvée par sa référence",
@@ -881,7 +889,8 @@
           "remove": 1,
           "insert": []
         }
-      ]
+      ],
+      "put": null
     },
     {
       "name": "geste rejoué : déjà fait, rien ne change dans le contenu",
@@ -941,7 +950,8 @@
           }
         ]
       },
-      "edits": []
+      "edits": [],
+      "put": null
     },
     {
       "name": "image intégrée sortie en pièce jointe pour ce geste : la même image sous son nouveau nom",
@@ -1012,7 +1022,1043 @@
           "remove": 1,
           "insert": []
         }
-      ]
+      ],
+      "put": null
+    },
+    {
+      "name": "vers le contenu alors que le contenu cite déjà cette image : la couverture part, aucun bloc n'entre",
+      "cover": {
+        "type": "image",
+        "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+        "y": 30
+      },
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Avant"
+              }
+            ]
+          },
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "caption": "Le bloc à moi"
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Après"
+              }
+            ]
+          }
+        ]
+      },
+      "move": {
+        "expect": [
+          {
+            "type": "image",
+            "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+            "y": 30
+          }
+        ],
+        "put": {
+          "node": {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+            }
+          },
+          "path": [
+            0
+          ]
+        },
+        "cover": null
+      },
+      "cover_after": null,
+      "content_after": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Avant"
+              }
+            ]
+          },
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "caption": "Le bloc à moi"
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Après"
+              }
+            ]
+          }
+        ]
+      },
+      "edits": [],
+      "put": null
+    },
+    {
+      "name": "annulation du précédent : la couverture revient, le bloc qui était là n'est pas touché",
+      "cover": null,
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Avant"
+              }
+            ]
+          },
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "caption": "Le bloc à moi"
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Après"
+              }
+            ]
+          }
+        ]
+      },
+      "move": {
+        "expect": [
+          null
+        ],
+        "cover": {
+          "type": "image",
+          "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+          "y": 30
+        }
+      },
+      "cover_after": {
+        "type": "image",
+        "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+        "y": 30
+      },
+      "content_after": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Avant"
+              }
+            ]
+          },
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "caption": "Le bloc à moi"
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Après"
+              }
+            ]
+          }
+        ]
+      },
+      "edits": [],
+      "put": null
+    },
+    {
+      "name": "échange alors que le contenu cite déjà l'ancienne couverture : l'image part, aucun bloc n'entre",
+      "cover": {
+        "type": "image",
+        "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+      },
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "caption": "A"
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "milieu"
+              }
+            ]
+          },
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+            }
+          }
+        ]
+      },
+      "move": {
+        "expect": [
+          {
+            "type": "image",
+            "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+          }
+        ],
+        "take": {
+          "value": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png",
+          "path": [
+            2
+          ]
+        },
+        "put": {
+          "node": {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+            }
+          },
+          "path": [
+            2
+          ]
+        },
+        "cover": {
+          "type": "image",
+          "value": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+        }
+      },
+      "cover_after": {
+        "type": "image",
+        "value": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+      },
+      "content_after": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "caption": "A"
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "milieu"
+              }
+            ]
+          }
+        ]
+      },
+      "edits": [
+        {
+          "parent": [],
+          "index": 2,
+          "remove": 1,
+          "insert": []
+        }
+      ],
+      "put": null
+    },
+    {
+      "name": "annulation du précédent : l'image revient à sa place, l'ancienne couverture aussi",
+      "cover": {
+        "type": "image",
+        "value": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+      },
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "caption": "A"
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "milieu"
+              }
+            ]
+          }
+        ]
+      },
+      "move": {
+        "expect": [
+          {
+            "type": "image",
+            "value": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+          }
+        ],
+        "put": {
+          "node": {
+            "type": "image",
+            "attrs": {
+              "attachment": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+            }
+          },
+          "path": [
+            2
+          ]
+        },
+        "cover": {
+          "type": "image",
+          "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+        }
+      },
+      "cover_after": {
+        "type": "image",
+        "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+      },
+      "content_after": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "caption": "A"
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "milieu"
+              }
+            ]
+          },
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+            }
+          }
+        ]
+      },
+      "edits": [
+        {
+          "parent": [],
+          "index": 2,
+          "remove": 0,
+          "insert": [
+            {
+              "type": "image",
+              "attrs": {
+                "attachment": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+              }
+            }
+          ]
+        }
+      ],
+      "put": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+    },
+    {
+      "name": "image déjà en couverture mise en couverture : elle quitte le contenu, la couverture reste",
+      "cover": {
+        "type": "image",
+        "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+        "y": 20,
+        "height": "large",
+        "title": true
+      },
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Avant"
+              }
+            ]
+          },
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+            }
+          }
+        ]
+      },
+      "move": {
+        "expect": [
+          {
+            "type": "image",
+            "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+            "y": 20,
+            "height": "large",
+            "title": true
+          }
+        ],
+        "take": {
+          "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+          "path": [
+            1
+          ]
+        },
+        "cover": {
+          "type": "image",
+          "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+          "y": 20,
+          "height": "large",
+          "title": true
+        }
+      },
+      "cover_after": {
+        "type": "image",
+        "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+        "y": 20,
+        "height": "large",
+        "title": true
+      },
+      "content_after": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Avant"
+              }
+            ]
+          }
+        ]
+      },
+      "edits": [
+        {
+          "parent": [],
+          "index": 1,
+          "remove": 1,
+          "insert": []
+        }
+      ],
+      "put": null
+    },
+    {
+      "name": "annulation alors que l'image est citée ailleurs : le bloc sorti revient avec ses attributs",
+      "cover": {
+        "type": "image",
+        "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+        "image": {
+          "caption": "À moi",
+          "blockId": "b1"
+        }
+      },
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "milieu"
+              }
+            ]
+          },
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+            }
+          }
+        ]
+      },
+      "move": {
+        "expect": [
+          {
+            "type": "image",
+            "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+            "image": {
+              "caption": "À moi",
+              "blockId": "b1"
+            }
+          }
+        ],
+        "put": {
+          "node": {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "caption": "À moi",
+              "blockId": "b1"
+            }
+          },
+          "path": [
+            0
+          ]
+        },
+        "cover": null
+      },
+      "cover_after": null,
+      "content_after": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "caption": "À moi",
+              "blockId": "b1"
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "milieu"
+              }
+            ]
+          },
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+            }
+          }
+        ]
+      },
+      "edits": [
+        {
+          "parent": [],
+          "index": 0,
+          "remove": 0,
+          "insert": [
+            {
+              "type": "image",
+              "attrs": {
+                "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+                "caption": "À moi",
+                "blockId": "b1"
+              }
+            }
+          ]
+        }
+      ],
+      "put": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+    },
+    {
+      "name": "vers le contenu : la couverture porte une légende que le contenu n'a pas : un bloc entre",
+      "cover": {
+        "type": "image",
+        "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+        "image": {
+          "caption": "Légende de la couverture",
+          "blockId": "b9"
+        }
+      },
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Avant"
+              }
+            ]
+          },
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+            }
+          }
+        ]
+      },
+      "move": {
+        "expect": [
+          {
+            "type": "image",
+            "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+            "image": {
+              "caption": "Légende de la couverture",
+              "blockId": "b9"
+            }
+          }
+        ],
+        "put": {
+          "node": {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "caption": "Légende de la couverture",
+              "blockId": "b9"
+            }
+          },
+          "path": [
+            0
+          ]
+        },
+        "cover": null
+      },
+      "cover_after": null,
+      "content_after": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "caption": "Légende de la couverture",
+              "blockId": "b9"
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Avant"
+              }
+            ]
+          },
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+            }
+          }
+        ]
+      },
+      "edits": [
+        {
+          "parent": [],
+          "index": 0,
+          "remove": 0,
+          "insert": [
+            {
+              "type": "image",
+              "attrs": {
+                "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+                "caption": "Légende de la couverture",
+                "blockId": "b9"
+              }
+            }
+          ]
+        }
+      ],
+      "put": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+    },
+    {
+      "name": "vers le contenu : une légende vide n'apporte rien, le bloc du contenu suffit",
+      "cover": {
+        "type": "image",
+        "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+      },
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Avant"
+              }
+            ]
+          },
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "caption": "Le bloc à moi"
+            }
+          }
+        ]
+      },
+      "move": {
+        "expect": [
+          {
+            "type": "image",
+            "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+          }
+        ],
+        "put": {
+          "node": {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "caption": "",
+              "alt": null
+            }
+          },
+          "path": [
+            0
+          ]
+        },
+        "cover": null
+      },
+      "cover_after": null,
+      "content_after": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Avant"
+              }
+            ]
+          },
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "caption": "Le bloc à moi"
+            }
+          }
+        ]
+      },
+      "edits": [],
+      "put": null
+    },
+    {
+      "name": "annulation : un bloc identique de la même image est encore là, le bloc remis entre quand même (twins)",
+      "cover": {
+        "type": "image",
+        "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+        "image": {
+          "ratio": 1.5
+        }
+      },
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "milieu"
+              }
+            ]
+          },
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "ratio": 1.5
+            }
+          }
+        ]
+      },
+      "move": {
+        "expect": [
+          {
+            "type": "image",
+            "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+            "image": {
+              "ratio": 1.5
+            }
+          }
+        ],
+        "put": {
+          "node": {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "ratio": 1.5
+            }
+          },
+          "path": [
+            0
+          ],
+          "twins": 1
+        },
+        "cover": null
+      },
+      "cover_after": null,
+      "content_after": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "ratio": 1.5
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "milieu"
+              }
+            ]
+          },
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "ratio": 1.5
+            }
+          }
+        ]
+      },
+      "edits": [
+        {
+          "parent": [],
+          "index": 0,
+          "remove": 0,
+          "insert": [
+            {
+              "type": "image",
+              "attrs": {
+                "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+                "ratio": 1.5
+              }
+            }
+          ]
+        }
+      ],
+      "put": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+    },
+    {
+      "name": "sans le marqueur d'annulation, le même bloc identique est écarté (reprise)",
+      "cover": {
+        "type": "image",
+        "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+        "image": {
+          "ratio": 1.5
+        }
+      },
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "milieu"
+              }
+            ]
+          },
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "ratio": 1.5
+            }
+          }
+        ]
+      },
+      "move": {
+        "expect": [
+          {
+            "type": "image",
+            "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+            "image": {
+              "ratio": 1.5
+            }
+          }
+        ],
+        "put": {
+          "node": {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "ratio": 1.5
+            }
+          },
+          "path": [
+            0
+          ]
+        },
+        "cover": null
+      },
+      "cover_after": null,
+      "content_after": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "milieu"
+              }
+            ]
+          },
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "ratio": 1.5
+            }
+          }
+        ]
+      },
+      "edits": [],
+      "put": null
+    },
+    {
+      "name": "annulation d'un échange : l'image rendue revient à sa place malgré son double (twins)",
+      "cover": {
+        "type": "image",
+        "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+        "image": {
+          "ratio": 1.5
+        }
+      },
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "ratio": 1.5
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "milieu"
+              }
+            ]
+          },
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+            }
+          }
+        ]
+      },
+      "move": {
+        "expect": [
+          {
+            "type": "image",
+            "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+            "image": {
+              "ratio": 1.5
+            }
+          }
+        ],
+        "take": {
+          "value": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png",
+          "path": [
+            2
+          ]
+        },
+        "put": {
+          "node": {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "ratio": 1.5
+            }
+          },
+          "path": [
+            2
+          ],
+          "twins": 1
+        },
+        "cover": {
+          "type": "image",
+          "value": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+        }
+      },
+      "cover_after": {
+        "type": "image",
+        "value": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+      },
+      "content_after": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "ratio": 1.5
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "milieu"
+              }
+            ]
+          },
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "ratio": 1.5
+            }
+          }
+        ]
+      },
+      "edits": [
+        {
+          "parent": [],
+          "index": 2,
+          "remove": 1,
+          "insert": [
+            {
+              "type": "image",
+              "attrs": {
+                "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+                "ratio": 1.5
+              }
+            }
+          ]
+        }
+      ],
+      "put": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
     },
     {
       "name": "couverture qui a changé entre-temps : refusé",
@@ -1236,6 +2282,397 @@
         }
       },
       "error": "rowImageLost"
+    },
+    {
+      "name": "second « Annuler » : le bloc est déjà remis, rien n'entre une seconde fois (twins)",
+      "cover": {
+        "type": "image",
+        "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+        "image": {
+          "ratio": 1.5
+        }
+      },
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "ratio": 1.5
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Après"
+              }
+            ]
+          }
+        ]
+      },
+      "move": {
+        "expect": [
+          {
+            "type": "image",
+            "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+            "image": {
+              "ratio": 1.5
+            }
+          }
+        ],
+        "put": {
+          "node": {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "ratio": 1.5
+            }
+          },
+          "path": [
+            0
+          ],
+          "twins": 0
+        },
+        "cover": {
+          "type": "image",
+          "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+          "image": {
+            "ratio": 1.5
+          }
+        }
+      },
+      "cover_after": {
+        "type": "image",
+        "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+        "image": {
+          "ratio": 1.5
+        }
+      },
+      "content_after": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "ratio": 1.5
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Après"
+              }
+            ]
+          }
+        ]
+      },
+      "edits": [],
+      "put": null
+    },
+    {
+      "name": "second « Annuler » : le bloc remis à côté de son double y est déjà, rien n'entre (twins)",
+      "cover": null,
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "ratio": 1.5
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "milieu"
+              }
+            ]
+          },
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "ratio": 1.5
+            }
+          }
+        ]
+      },
+      "move": {
+        "expect": [
+          null
+        ],
+        "put": {
+          "node": {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "ratio": 1.5
+            }
+          },
+          "path": [
+            0
+          ],
+          "twins": 1
+        },
+        "cover": null
+      },
+      "cover_after": null,
+      "content_after": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "ratio": 1.5
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "milieu"
+              }
+            ]
+          },
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "ratio": 1.5
+            }
+          }
+        ]
+      },
+      "edits": [],
+      "put": null
+    },
+    {
+      "name": "annulation d'un échange reprise sur un contenu où l'image à sortir manque : l'image rendue entre près de son double (twins)",
+      "cover": {
+        "type": "image",
+        "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+        "image": {
+          "ratio": 1.5
+        }
+      },
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "ratio": 1.5
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "milieu"
+              }
+            ]
+          }
+        ]
+      },
+      "move": {
+        "expect": [
+          {
+            "type": "image",
+            "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+            "image": {
+              "ratio": 1.5
+            }
+          }
+        ],
+        "take": {
+          "value": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png",
+          "path": [
+            2
+          ],
+          "optional": true
+        },
+        "put": {
+          "node": {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "ratio": 1.5
+            }
+          },
+          "path": [
+            2
+          ],
+          "twins": 1
+        },
+        "cover": {
+          "type": "image",
+          "value": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+        }
+      },
+      "cover_after": {
+        "type": "image",
+        "value": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+      },
+      "content_after": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "ratio": 1.5
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "milieu"
+              }
+            ]
+          },
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "ratio": 1.5
+            }
+          }
+        ]
+      },
+      "edits": [
+        {
+          "parent": [],
+          "index": 2,
+          "remove": 0,
+          "insert": [
+            {
+              "type": "image",
+              "attrs": {
+                "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+                "ratio": 1.5
+              }
+            }
+          ]
+        }
+      ],
+      "put": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+    },
+    {
+      "name": "second « Annuler » : le bloc déjà remis est dans une citation, il compte aussi (twins)",
+      "cover": {
+        "type": "image",
+        "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+        "image": {
+          "ratio": 1.5
+        }
+      },
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "blockquote",
+            "content": [
+              {
+                "type": "image",
+                "attrs": {
+                  "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+                  "ratio": 1.5
+                }
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Après"
+              }
+            ]
+          }
+        ]
+      },
+      "move": {
+        "expect": [
+          {
+            "type": "image",
+            "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+            "image": {
+              "ratio": 1.5
+            }
+          }
+        ],
+        "put": {
+          "node": {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "ratio": 1.5
+            }
+          },
+          "path": [
+            0
+          ],
+          "twins": 0
+        },
+        "cover": {
+          "type": "image",
+          "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+          "image": {
+            "ratio": 1.5
+          }
+        }
+      },
+      "cover_after": {
+        "type": "image",
+        "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+        "image": {
+          "ratio": 1.5
+        }
+      },
+      "content_after": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "blockquote",
+            "content": [
+              {
+                "type": "image",
+                "attrs": {
+                  "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+                  "ratio": 1.5
+                }
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Après"
+              }
+            ]
+          }
+        ]
+      },
+      "edits": [],
+      "put": null
     }
   ]
 }

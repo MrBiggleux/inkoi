@@ -469,6 +469,7 @@ export const editor: Messages['editor'] = {
       coverBlock: {
         http: 'nebezbedna http: adresa',
         missing: 'slika nije pronađena',
+        format: 'format se ne prikazuje kao naslovna slika',
       },
       unreadable: 'Slika nije mogla da se pročita.',
       saveFailed: 'Slika nije sačuvana: {error}',

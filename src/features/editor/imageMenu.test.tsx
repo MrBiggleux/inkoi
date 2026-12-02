@@ -1,6 +1,7 @@
 // Menu d'une image de document (demande du 1er décembre 2026) : chaque entrée, le clic droit, le
 // clavier, la lecture seule et l'image introuvable.
-import { Editor, type JSONContent } from '@tiptap/core';
+import { Editor, Extension, type JSONContent } from '@tiptap/core';
+import { Plugin } from '@tiptap/pm/state';
 import { EditorContent } from '@tiptap/react';
 import { MotionGlobalConfig } from 'motion/react';
 import { act } from 'react';
@@ -16,10 +17,12 @@ import { ImageCover } from './imageCover';
 import { imageFileName, imageMenuItems } from './imageMenu';
 
 // Adresses des pièces jointes, choix d'un fichier et enregistrement d'une image : remplacés.
-const { attachmentUrl, pickImageFile, addImage } = vi.hoisted(() => ({
+const { attachmentUrl, pickImageFile, addImage, journal } = vi.hoisted(() => ({
   attachmentUrl: vi.fn<(id: string) => Promise<string>>(),
   pickImageFile: vi.fn<() => Promise<File | null>>(),
   addImage: vi.fn<(file: File, inline: boolean) => Promise<Record<string, unknown>>>(),
+  // La page est-elle une entrée du journal (ses images restent intégrées) ?
+  journal: { entry: false },
 }));
 vi.mock('@/lib/attachments', async (original) => ({
   ...(await original<typeof import('@/lib/attachments')>()),
@@ -32,8 +35,8 @@ vi.mock('@/lib/files', async (original) => ({
 vi.mock('./imageUpload', async (original) => ({
   ...(await original<typeof import('./imageUpload')>()),
   addImage,
-  keepsImagesInline: async () => false,
-  keepsImagesInlineNow: () => false,
+  keepsImagesInline: async () => journal.entry,
+  keepsImagesInlineNow: () => journal.entry,
 }));
 
 // React exige ce drapeau pour `act` hors d'une bibliothèque de test.
@@ -63,11 +66,30 @@ let editor: Editor;
 let unmount: () => void;
 const toCover = vi.fn<(editor: Editor, pos: number) => void>();
 
+/** Clics droits que l'éditeur reçoit (ses propres menus : sélection, orthographe). */
+const editorMenu = vi.fn<(target: string) => void>();
+const EditorMenu = Extension.create({
+  name: 'editorMenuProbe',
+  addProseMirrorPlugins: () => [
+    new Plugin({
+      props: {
+        handleDOMEvents: {
+          contextmenu: (_view, event) => {
+            editorMenu((event.target as HTMLElement).tagName);
+            return false;
+          },
+        },
+      },
+    }),
+  ],
+});
+
 /** Monte l'éditeur ; `cover` : avec un hôte qui sait mettre une image en couverture. */
 async function mount(content: JSONContent, { cover = false } = {}) {
   editor = new Editor({
     extensions: [
       ...documentExtensions('page'),
+      EditorMenu,
       ...(cover ? [ImageCover.configure({ toCover })] : []),
     ],
     content,
@@ -133,6 +155,8 @@ beforeEach(() => {
   pickImageFile.mockReset();
   addImage.mockReset();
   toCover.mockReset();
+  editorMenu.mockReset();
+  journal.entry = false;
   useToasts.setState({ toasts: [] });
   vi.stubGlobal('fetch', answer('image/jpeg'));
 });
@@ -355,6 +379,87 @@ describe('menu d’une image : clic droit', () => {
     const event = rightClick(host.querySelector('.image-block img')!);
     expect(event.defaultPrevented).toBe(true);
     expect(labels()).toEqual([SAVE, COPY, ZOOM]);
+  });
+});
+
+describe('menu d’une image : ce qui reste à l’éditeur', () => {
+  const rightClick = (target: Element) => {
+    const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    act(() => void target.dispatchEvent(event));
+    return event;
+  };
+
+  it('le clic droit sur l’image n’arrive pas aux menus de l’éditeur ; ailleurs, si', async () => {
+    await mount(doc(text('Un paragraphe'), image({ attachment: freshId() })));
+    rightClick(host.querySelector('.image-block img')!);
+    expect(editorMenu).not.toHaveBeenCalled();
+    expect(labels()).toContain(SAVE);
+    act(() => useMenu.getState().hide());
+    rightClick(host.querySelector('.ProseMirror p')!);
+    expect(editorMenu).toHaveBeenCalledWith('P');
+  });
+
+  it('image prise dans une sélection plus large : le clic droit est pour la sélection', async () => {
+    await mount(doc(text('Avant'), image({ attachment: freshId() }), text('Après')));
+    await act(async () => {
+      editor.chain().selectAll().run();
+    });
+    const event = rightClick(host.querySelector('.image-block img')!);
+    // Le menu de l'image ne prend pas la place de celui de la sélection (et de sa copie).
+    expect(editorMenu).toHaveBeenCalledWith('IMG');
+    expect(event.defaultPrevented).toBe(false);
+    expect(entries()).toEqual([]);
+    // Sélectionnée seule, l'image garde son menu.
+    editorMenu.mockClear();
+    let at = -1;
+    editor.state.doc.descendants((node, pos) => {
+      if (node.type.name === 'image') at = pos;
+    });
+    await act(async () => {
+      editor.chain().setNodeSelection(at).run();
+    });
+    expect(editor.state.selection.toJSON()).toMatchObject({ type: 'node' });
+    const alone = rightClick(host.querySelector('.image-block img')!);
+    expect(editorMenu).not.toHaveBeenCalled();
+    expect(alone.defaultPrevented).toBe(true);
+    expect(labels()).toContain(SAVE);
+  });
+
+  it('entrée du journal : une `data:` que le bandeau n’affiche pas garde l’entrée, éteinte', async () => {
+    const SVG =
+      'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4=';
+    journal.entry = true;
+    await mount(doc(image({ src: SVG }), image({ src: PNG })), { cover: true });
+    await openMenu(0);
+    const blocked = entries().find((e) => e.textContent?.startsWith(COVER))!;
+    expect(blocked.textContent).toBe('Mettre en couverture : format non affiché en couverture');
+    expect(blocked.disabled).toBe(true);
+    act(() => useMenu.getState().hide());
+    // Un PNG intégré s'affiche en couverture : l'entrée est allumée.
+    await openMenu(1);
+    expect(entry(COVER).disabled).toBe(false);
+    act(() => useMenu.getState().hide());
+    // Hors du journal, le même SVG sort en pièce jointe : l'entrée est allumée.
+    journal.entry = false;
+    await openMenu(0);
+    expect(entry(COVER).disabled).toBe(false);
+  });
+
+  it('« Remplacer… » pendant que la page est gelée : la nouvelle image n’est pas posée, c’est dit', async () => {
+    const id = freshId();
+    let release = (_: Record<string, unknown>) => {};
+    pickImageFile.mockResolvedValueOnce(new File(['x'], 'neuve.jpg', { type: 'image/jpeg' }));
+    addImage.mockReturnValueOnce(new Promise((resolve) => (release = resolve)));
+    await mount(doc(image({ attachment: id })));
+    await openMenu();
+    await choose(REPLACE);
+    await settle();
+    // Un geste gèle la page pendant l'enregistrement de la nouvelle image (`freezePage`).
+    act(() => editor.setEditable(false, false));
+    await act(async () => release({ attachment: freshId(), src: null, ratio: 1, alt: 'neuve' }));
+    await settle();
+    expect(editor.getJSON().content![0].attrs).toMatchObject({ attachment: id });
+    expect(toasts()).toHaveLength(1);
   });
 });
 

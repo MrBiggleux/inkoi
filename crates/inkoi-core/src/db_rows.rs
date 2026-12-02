@@ -491,10 +491,11 @@ impl SqliteStore {
         }
         let subject = format!("{page_id}/{row_id}");
         let mut mv = mv.clone();
-        let lightened = row_image::lighten_gesture(&mut mv.cover, &mut mv.put, attachments_dir, &subject)?;
-        let written = self.write_row_image(page_id, row_id, &mv, &lightened.aliases, (&kind, schema), &subject);
+        let mut created = Vec::new();
+        let written = row_image::lighten_gesture(&mut mv.cover, &mut mv.put, attachments_dir, &subject, &mut created)
+            .and_then(|aliases| self.write_row_image(page_id, row_id, &mv, &aliases, (&kind, schema), &subject));
         if written.is_err() {
-            crate::lighten::remove_created(&lightened.created);
+            crate::lighten::remove_created(&created);
         }
         written
     }
@@ -509,8 +510,19 @@ impl SqliteStore {
         (kind, schema): (&PageKind, u16),
         subject: &str,
     ) -> Result<row_image::RowImageMoved> {
-        // Le geste est vérifié avant la version automatique : un refus ne laisse rien derrière lui.
-        let check = |s: &SqliteStore| -> Result<(i64, Value, Option<Value>, bool)> {
+        /// La ligne et son contenu après le geste, prêts à écrire.
+        struct Checked {
+            position: i64,
+            row: Value,
+            content: Option<Value>,
+            unusual: bool,
+            /// Référence du bloc image réellement entré dans le contenu.
+            put: Option<String>,
+            /// Une image intégrée de la ligne enregistrée sort en pièce jointe (une conversion).
+            converts: bool,
+        }
+        // Le geste est vérifié avant la version d'avant : un refus ne laisse rien derrière lui.
+        let check = |s: &SqliteStore| -> Result<Checked> {
             let (found, unusual) = s.stored_row(page_id, row_id)?;
             let (position, data) = found.ok_or_else(|| CoreError::PageNotFound(subject.to_owned()))?;
             let stored: Option<String> = s.conn.query_row(
@@ -521,15 +533,41 @@ impl SqliteStore {
             let mut row: Value = serde_json::from_str(&data)?;
             // Le contenu donné par l'interface (`over`), s'il y en a un, remplace celui-ci dans `apply`.
             let mut content: Option<Value> = stored.map(|c| serde_json::from_str(&c)).transpose()?;
+            // Lu avant `over` : ce qui est enregistré. Un geste rejoué, dont la ligne a déjà la pièce
+            // jointe, ne convertit rien (une fiche ouverte peut encore porter l'ancienne `data:`).
+            let before = row_image::refs(&row, content.as_ref());
+            let converts = aliases.iter().any(|(from, _)| before.contains(from));
             // `apply` vérifie aussi la forme du contenu écrit.
-            row_image::apply_with(&mut row, &mut content, mv, aliases, subject)?;
-            Ok((position, row, content, unusual))
+            let put = row_image::apply_with(&mut row, &mut content, mv, aliases, subject)?;
+            Ok(Checked {
+                position,
+                row,
+                content,
+                unusual,
+                put,
+                converts,
+            })
         };
         check(self)?;
-        // Version automatique d'avant (V1.2) : au plus une toutes les 10 minutes par base.
-        self.auto_version(page_id)?;
         self.transaction(|s| {
-            let (position, mut row, content, unusual) = check(s)?;
+            let Checked {
+                position,
+                mut row,
+                content,
+                unusual,
+                put,
+                converts,
+            } = check(s)?;
+            // La version d'avant est dans la transaction : un échec de l'écriture ne la laisse pas.
+            if converts {
+                // Une image intégrée sort du contenu : c'est une conversion, qui laisse toujours
+                // une version d'avant, versions automatiques actives ou non (ADR 0020 §4), comme
+                // « Alléger les pages ».
+                s.create_version(page_id, crate::versions::VersionOrigin::BeforeConvert, None)?;
+            } else {
+                // Version automatique d'avant (V1.2) : au plus une toutes les 10 minutes par base.
+                s.auto_version(page_id)?;
+            }
             if let Some(object) = row.as_object_mut() {
                 let now = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
                 object.insert("updatedAt".into(), Value::String(now));
@@ -544,7 +582,7 @@ impl SqliteStore {
                 preview: content.as_ref().and_then(preview),
                 row,
                 content,
-                put: mv.put.as_ref().and_then(|put| row_image::image_ref(&put.node)),
+                put,
             })
         })
     }
@@ -1508,6 +1546,7 @@ mod tests {
             put: Some(PutImage {
                 node: node.clone(),
                 path: vec![1],
+                twins: 0,
             }),
             cover: None,
             cover_look: None,
@@ -1594,7 +1633,15 @@ mod tests {
         assert!(listed(files.path()).is_empty());
         store.conn.execute_batch("DROP TRIGGER refuse_row;").unwrap();
 
+        // Aucune version tant que rien n'est écrit (versions automatiques coupées, geste refusé).
+        assert!(store.list_versions(&id).unwrap().is_empty());
         let moved = store.move_row_image(&id, "r1", &to_cover, files.path()).unwrap();
+        // Une conversion laisse toujours une version d'avant, quel que soit le réglage (ADR 0020 §4).
+        let versions = store.list_versions(&id).unwrap();
+        assert_eq!(versions.len(), 1);
+        assert_eq!(versions[0].origin, crate::versions::VersionOrigin::BeforeConvert);
+        // Aucun bloc n'entre dans le contenu : le cœur n'en annonce pas.
+        assert_eq!(moved.put, None);
         let cover = moved.row["cover"].as_str().unwrap().to_owned();
         // La couverture est une pièce jointe, jamais une `data:` (ADR 0021 §2) ; le fichier porte l'image.
         assert!(crate::is_attachment_id(&cover) && cover.ends_with(".png"), "{cover}");
@@ -1621,6 +1668,9 @@ mod tests {
         assert_eq!(again.row["cover"], json!(cover));
         assert_eq!(again.content, Some(doc("Avant")));
         assert_eq!(listed(files.path()).len(), 1);
+        // Relecture de la PR 570 : la ligne enregistrée a déjà la pièce jointe, la reprise ne
+        // convertit rien et ne laisse pas de seconde version « avant une conversion ».
+        assert_eq!(store.list_versions(&id).unwrap().len(), 1);
 
         // Retour dans le contenu : c'est la pièce jointe qui y entre.
         let node = json!({ "type": "image", "attrs": { "attachment": cover, "caption": "Quais" } });
@@ -1630,16 +1680,71 @@ mod tests {
             put: Some(PutImage {
                 node: node.clone(),
                 path: vec![1],
+                twins: 0,
             }),
             cover: None,
             cover_look: None,
             over: None,
         };
-        store.move_row_image(&id, "r1", &back, files.path()).unwrap();
+        let entered = store.move_row_image(&id, "r1", &back, files.path()).unwrap();
+        assert_eq!(entered.put.as_deref(), Some(cover.as_str()));
         assert_eq!(
             store.row_content(&id, "r1").unwrap(),
             Some(json!({ "type": "doc", "content": [doc("Avant")["content"][0], node] }))
         );
+        // Rejoué alors que le contenu cite déjà l'image : rien n'entre, et le cœur le dit.
+        let again = RowImageMove {
+            expect: vec![CoverState::default()],
+            ..back.clone()
+        };
+        assert_eq!(store.move_row_image(&id, "r1", &again, files.path()).unwrap().put, None);
+
+        // Relecture de 597b8dd : un bloc `data:` qui entre est d'abord converti, puis compté contre
+        // ses doubles, déjà en pièce jointe. La conversion pose ses proportions, que le bloc écrit
+        // plus haut n'a pas : il entre une fois. Ensuite son double converti est là : rien n'entre
+        // sans double attendu ; avec un, il entre une fois, sans nouveau fichier, et pas deux.
+        let embedded = json!({ "type": "image", "attrs": { "src": source, "caption": "Quais" } });
+        let put_back = |twins| RowImageMove {
+            expect: vec![CoverState::default()],
+            take: None,
+            put: Some(PutImage {
+                node: embedded.clone(),
+                path: vec![0],
+                twins,
+            }),
+            cover: None,
+            cover_look: None,
+            over: None,
+        };
+        let blocks = |store: &SqliteStore| {
+            let content = store.row_content(&id, "r1").unwrap().unwrap();
+            content["content"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|block| block["type"] == "image")
+                .count()
+        };
+        let put = |twins| {
+            store
+                .move_row_image(&id, "r1", &put_back(twins), files.path())
+                .unwrap()
+                .put
+        };
+        assert_eq!(put(0).as_deref(), Some(cover.as_str()));
+        assert_eq!(blocks(&store), 2);
+        assert_eq!(put(0), None);
+        assert_eq!(put(1).as_deref(), Some(cover.as_str()));
+        assert_eq!(blocks(&store), 3);
+        assert_eq!(put(1), None);
+        assert_eq!(blocks(&store), 3);
+        assert_eq!(listed(files.path()).len(), 1);
+        assert!(!store
+            .row_content(&id, "r1")
+            .unwrap()
+            .unwrap()
+            .to_string()
+            .contains("data:"));
     }
 
     /// Une base écrite par l'interface avec le contenu d'une ligne (copie d'une ligne, #163) : ce

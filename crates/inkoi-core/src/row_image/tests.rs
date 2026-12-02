@@ -37,7 +37,11 @@ fn to_cover(value: &str, path: Vec<usize>, expect: Option<&str>, put: Option<Val
             path,
             optional: false,
         }),
-        put: put.map(|node| PutImage { node, path: Vec::new() }),
+        put: put.map(|node| PutImage {
+            node,
+            path: Vec::new(),
+            twins: 0,
+        }),
         cover: Some(value.into()),
         cover_look: None,
         over: None,
@@ -47,7 +51,11 @@ fn to_content(node: Value, expect: &str) -> RowImageMove {
     RowImageMove {
         expect: vec![state(Some(expect))],
         take: None,
-        put: Some(PutImage { node, path: vec![0] }),
+        put: Some(PutImage {
+            node,
+            path: vec![0],
+            twins: 0,
+        }),
         cover: None,
         cover_look: None,
         over: None,
@@ -229,10 +237,17 @@ fn shared_cases() {
         let mut row = case["row"].clone();
         let mut content = Some(case["content"].clone()).filter(|c| !c.is_null());
         let mv: RowImageMove = serde_json::from_value(case["move"].clone()).unwrap();
-        match (apply(&mut row, &mut content, &mv, "b/r1"), case["error"].as_str()) {
-            (Ok(()), None) => {
+        let aliases: Vec<(String, String)> =
+            serde_json::from_value(case.get("aliases").cloned().unwrap_or_else(|| json!([]))).unwrap();
+        match (
+            apply_with(&mut row, &mut content, &mv, &aliases, "b/r1"),
+            case["error"].as_str(),
+        ) {
+            (Ok(put), None) => {
                 assert_eq!(row, case["row_after"], "{name}");
                 assert_eq!(content.unwrap_or(Value::Null), case["content_after"], "{name}");
+                // Le bloc annoncé comme entré est celui qui l'est vraiment.
+                assert_eq!(put.map_or(Value::Null, Value::String), case["put"], "{name}");
             }
             (Err(CoreError::RowImageLost(_)), Some("rowImageLost")) => {}
             (Err(CoreError::RowImageChanged(_)), Some("rowImageChanged")) => {}

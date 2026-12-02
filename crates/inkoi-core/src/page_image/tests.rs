@@ -97,7 +97,7 @@ fn to_cover(value: &str, path: Vec<usize>, expect: Value, after: Value, put: Opt
             path: path.clone(),
             optional: false,
         }),
-        put: put.map(|node| PutImage { node, path }),
+        put: put.map(|node| PutImage { node, path, twins: 0 }),
         cover: Some(after),
     }
 }
@@ -105,7 +105,7 @@ fn to_content(node: Value, expect: Value, path: Vec<usize>) -> PageImageMove {
     PageImageMove {
         expect: vec![expect],
         take: None,
-        put: Some(PutImage { node, path }),
+        put: Some(PutImage { node, path, twins: 0 }),
         cover: None,
     }
 }
@@ -543,12 +543,15 @@ fn shared_cases() {
         let aliases: Vec<(String, String)> =
             serde_json::from_value(case.get("aliases").cloned().unwrap_or_else(|| json!([]))).unwrap();
         match (apply(cover, &mut doc, &mv, &aliases, "page"), case["error"].as_str()) {
-            (Ok((after, edits)), None) => {
-                assert_eq!(after.unwrap_or(Value::Null), case["cover_after"], "{name}");
+            (Ok(applied), None) => {
+                assert_eq!(applied.cover.unwrap_or(Value::Null), case["cover_after"], "{name}");
                 assert_eq!(doc, case["content_after"], "{name}");
-                assert_eq!(serde_json::to_value(&edits).unwrap(), case["edits"], "{name}");
+                assert_eq!(serde_json::to_value(&applied.edits).unwrap(), case["edits"], "{name}");
+                // Le bloc annoncé comme entré est celui qui l'est vraiment.
+                let put = applied.put.map_or(Value::Null, Value::String);
+                assert_eq!(put, case.get("put").cloned().unwrap_or(Value::Null), "{name}");
                 let state = ydoc::seed_state("page", &case["content"]).unwrap();
-                let (_, written) = ydoc::edit_blocks_update(&state, 7, &edits).unwrap();
+                let (_, written) = ydoc::edit_blocks_update(&state, 7, &applied.edits).unwrap();
                 assert_eq!(ydoc::normalize(&written), ydoc::normalize(&doc), "{name}");
             }
             (Err(CoreError::RowImageLost(_)), Some("rowImageLost")) => {}
@@ -556,4 +559,175 @@ fn shared_cases() {
             (result, expected) => panic!("{name} : {result:?}, attendu {expected:?}"),
         }
     }
+}
+
+/// Relecture de la PR 551 (D1) : « Déplacer dans le contenu » quand le contenu cite déjà l'image
+/// de la couverture. Aucun bloc n'entre, et le cœur le dit : « Annuler » n'a donc rien à retirer du
+/// contenu, et le bloc qui y était n'est jamais touché.
+#[test]
+fn a_block_is_reported_as_entered_only_when_it_is() {
+    let store = SqliteStore::open_in_memory().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let content = doc(vec![p("Avant"), image(PHOTO, "Le bloc à moi"), p("Après")]);
+    let id = page(&store, content.clone(), Some(cover(PHOTO)), true);
+    let moved = store
+        .move_page_image(&id, &to_content(image(PHOTO, ""), cover(PHOTO), vec![0]), dir.path())
+        .unwrap();
+    assert_eq!(contents(&store, &id), ydoc::normalize(&content));
+    assert_eq!(cover_of(&store, &id), None);
+    assert_eq!(moved.put, None, "le cœur annonce un bloc entré alors qu'aucun ne l'est");
+    // L'annulation : la couverture seule revient, le contenu reste celui d'avant.
+    let back = PageImageMove {
+        expect: vec![Value::Null],
+        take: None,
+        put: None,
+        cover: Some(cover(PHOTO)),
+    };
+    store.move_page_image(&id, &back, dir.path()).unwrap();
+    assert_eq!(contents(&store, &id), ydoc::normalize(&content));
+    assert_eq!(cover_of(&store, &id), Some(cover(PHOTO)));
+
+    // Un bloc vraiment entré est annoncé, sous la référence écrite.
+    let id = page(&store, doc(vec![p("Texte")]), Some(cover(PHOTO)), true);
+    let moved = store
+        .move_page_image(&id, &to_content(image(PHOTO, ""), cover(PHOTO), vec![0]), dir.path())
+        .unwrap();
+    assert_eq!(moved.put.as_deref(), Some(PHOTO));
+}
+
+/// Relecture de la PR 551 (D7) : une image intégrée qui sort en pièce jointe est une conversion de
+/// contenu. Elle laisse toujours une version d'avant, versions automatiques coupées ou non
+/// (ADR 0020 §4), comme « Alléger les pages » ; un geste sans conversion suit le réglage.
+#[test]
+fn a_conversion_always_leaves_a_version_from_before() {
+    let store = SqliteStore::open_in_memory().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    store.set_auto_versions(false);
+    let source = data(&png(11));
+    let id = page(&store, doc(vec![p("Avant"), embedded(&source, "Phare")]), None, true);
+    assert!(store.list_versions(&id).unwrap().is_empty());
+    let asked = json!({ "type": "image", "value": source });
+    store
+        .move_page_image(&id, &to_cover(&source, vec![1], Value::Null, asked, None), dir.path())
+        .unwrap();
+    assert_eq!(files(dir.path()).len(), 1);
+    let versions = store.list_versions(&id).unwrap();
+    assert_eq!(versions.len(), 1);
+    assert_eq!(versions[0].origin, VersionOrigin::BeforeConvert);
+    // La version d'avant porte encore l'image dans son contenu.
+    let before = store.get_version(&versions[0].id).unwrap();
+    assert!(before.page.content.to_string().contains("data:image/png"));
+
+    // Sans conversion et sans versions automatiques : aucune version.
+    let id = page(&store, doc(vec![image(PHOTO, "")]), None, true);
+    store
+        .move_page_image(
+            &id,
+            &to_cover(PHOTO, vec![0], Value::Null, cover(PHOTO), None),
+            dir.path(),
+        )
+        .unwrap();
+    assert!(store.list_versions(&id).unwrap().is_empty());
+    // Un geste refusé qui aurait converti ne laisse ni version ni fichier.
+    let other = data(&png(12));
+    let id = page(&store, doc(vec![embedded(&other, "")]), None, true);
+    let stale = to_cover(
+        &other,
+        vec![0],
+        cover(WEB),
+        json!({ "type": "image", "value": other }),
+        None,
+    );
+    assert!(store.move_page_image(&id, &stale, dir.path()).is_err());
+    assert!(store.list_versions(&id).unwrap().is_empty());
+    assert_eq!(files(dir.path()).len(), 1);
+}
+
+/// Le contenu écrit est celui de l'état Yjs changé, comparé à celui que le geste devait donner.
+/// Un état dont les indices ne sont pas ceux de son JSON (un texte vide au premier niveau, qu'un
+/// document valide n'a jamais) ferait retirer un autre bloc que l'image : rien n'est écrit.
+#[test]
+fn a_content_that_does_not_follow_its_yjs_state_writes_nothing() {
+    use yrs::updates::decoder::Decode;
+    use yrs::{ReadTxn, Transact, XmlFragment};
+    let store = SqliteStore::open_in_memory().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let content = doc(vec![p("Avant"), image(PHOTO, "Quais")]);
+    let id = page(&store, content.clone(), None, true);
+    // Un texte vide inséré en tête du fragment : absent du JSON dérivé, présent dans l'état.
+    let state = store.read_doc_state(&id).unwrap().unwrap().state;
+    let odd = {
+        let ydoc = yrs::Doc::with_options(yrs::Options {
+            client_id: yrs::block::ClientID::new(99),
+            offset_kind: yrs::OffsetKind::Utf16,
+            ..yrs::Options::default()
+        });
+        ydoc.transact_mut()
+            .apply_update(yrs::Update::decode_v1(&state).unwrap())
+            .unwrap();
+        let fragment = ydoc.get_or_insert_xml_fragment("default");
+        fragment.insert(&mut ydoc.transact_mut(), 0, yrs::XmlTextPrelim::new(""));
+        let update = ydoc.transact().encode_state_as_update_v1(&yrs::StateVector::default());
+        update
+    };
+    store.write_doc_state(&id, &odd).unwrap();
+    assert_eq!(
+        ydoc::normalize(&ydoc::to_json(&odd).unwrap()),
+        ydoc::normalize(&content)
+    );
+
+    let gesture = to_cover(PHOTO, vec![1], Value::Null, cover(PHOTO), None);
+    assert!(matches!(
+        store.move_page_image(&id, &gesture, dir.path()),
+        Err(CoreError::InvalidContent { .. })
+    ));
+    // Ni la couverture, ni le contenu, ni l'état : le paragraphe « Avant » est toujours là.
+    assert_eq!(cover_of(&store, &id), None);
+    assert_eq!(store.read_doc_state(&id).unwrap().unwrap().state, odd);
+    assert_eq!(
+        ydoc::normalize(&store.get_page(&id).unwrap().content),
+        ydoc::normalize(&content)
+    );
+}
+
+/// Relecture de la PR 570 : dans une entrée du journal, une image intégrée passe telle quelle en
+/// couverture (ADR 0020 §2). Une `data:` que le bandeau n'affiche pas (SVG, BMP) n'y passe pas :
+/// la règle est celle du cœur (ADR 0006), l'interface ne fait qu'éteindre l'entrée.
+#[test]
+fn a_journal_cover_must_be_an_image_the_banner_shows() {
+    let store = SqliteStore::open_in_memory().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let svg = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4=";
+    let bmp = "data:image/bmp;base64,Qk0eAAAAAAAAABoAAAAMAAAAAQABAAEAGAAAAP8A";
+    let content = doc(vec![p("Cher journal"), embedded(svg, "Dessin"), embedded(bmp, "Carte")]);
+    let id = page(&store, content.clone(), None, true);
+    let journal = PageMetaPatch {
+        appearance: Some(Some(json!({ "journal": { "date": "2026-12-02" } }))),
+        ..PageMetaPatch::default()
+    };
+    store.update_page_meta(&id, journal).unwrap();
+    for (value, path) in [(svg, 1), (bmp, 2)] {
+        let asked = json!({ "type": "image", "value": value });
+        assert!(matches!(
+            store.move_page_image(&id, &to_cover(value, vec![path], Value::Null, asked, None), dir.path()),
+            Err(CoreError::CoverNotShown(_))
+        ));
+    }
+    // Rien n'a bougé, et aucun fichier n'est créé.
+    assert_eq!(cover_of(&store, &id), None);
+    assert_eq!(contents(&store, &id), ydoc::normalize(&content));
+    assert!(files(dir.path()).is_empty());
+    assert!(row_image::shows_as_cover(&data(&png(1))));
+    assert!(row_image::shows_as_cover("DATA:IMAGE/JPEG;base64,AAAA"));
+    assert!(row_image::shows_as_cover(PHOTO));
+    assert!(!row_image::shows_as_cover(svg));
+
+    // Hors du journal, la même image sort en pièce jointe et devient la couverture.
+    let id = page(&store, doc(vec![embedded(svg, "Dessin")]), None, true);
+    let asked = json!({ "type": "image", "value": svg });
+    let moved = store
+        .move_page_image(&id, &to_cover(svg, vec![0], Value::Null, asked, None), dir.path())
+        .unwrap();
+    let attached = cover_image(moved.cover.as_ref()).unwrap();
+    assert!(attached.ends_with(".svg"), "{attached}");
 }

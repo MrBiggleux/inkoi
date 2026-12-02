@@ -52,6 +52,10 @@ pub enum CoreError {
     /// jointe (illisible, ou d'un type que tous les appareils n'affichent pas) : rien n'est écrit.
     #[error("image intégrée impossible à sortir en pièce jointe : {0}")]
     ImageNotAttachable(String),
+    /// L'image que ce geste mettrait en couverture d'une entrée du journal y resterait intégrée
+    /// (ADR 0020 §2), dans un format que le bandeau n'affiche pas (SVG, BMP…) : rien n'est écrit.
+    #[error("image dans un format que la couverture n'affiche pas : {0}")]
+    CoverNotShown(String),
     /// Entrée du journal lue ou écrite alors qu'il est verrouillé (#111) ; vide : le journal.
     #[error("journal verrouillé : {0}")]
     JournalLocked(String),

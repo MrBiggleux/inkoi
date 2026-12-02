@@ -15,6 +15,8 @@ export const errors: Messages['errors'] = {
   rowImageLost: 'This move would have lost an image: nothing was changed',
   imageNotAttachable:
     'This embedded image cannot be turned into an attachment (unreadable, or a format not every device displays): nothing was moved',
+  coverNotShown:
+    'This image format is not shown as the cover of a journal entry: nothing was moved',
   journalLocked: 'The journal is locked: unlock it to read or edit this entry',
   journalWrongPassphrase: 'Wrong journal passphrase',
   journalWrongRecovery: 'Wrong recovery key: check the 24 words and their order',

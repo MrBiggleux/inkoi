@@ -24,8 +24,9 @@
 //!   telle quelle du contenu à la couverture, et inversement.
 //! - **Entrée scellée du journal** : elle n'a pas d'état Yjs. Le geste s'applique à son contenu
 //!   ouvert, rescellé avec sa couverture ; journal verrouillé, il est refusé.
-//! - **Version d'avant** : une version de la page est prise avant chaque geste (si les versions
-//!   automatiques sont actives). Sur un appareil, la transaction garantit que l'image est toujours
+//! - **Version d'avant** : une version de la page est prise avant chaque geste si les versions
+//!   automatiques sont actives, et toujours quand le geste sort une image intégrée en pièce jointe
+//!   (une conversion, ADR 0020 §4). Sur un appareil, la transaction garantit que l'image est toujours
 //!   à un endroit au moins. Entre deux appareils, la couverture voyage avec la page et le contenu
 //!   avec le journal Yjs : une modification concurrente de la page ailleurs peut l'emporter sur la
 //!   couverture d'ici, alors que le retrait du bloc, lui, fusionne. La version d'avant et le
@@ -62,8 +63,10 @@ pub struct PageImageMove {
     pub cover: Option<Value>,
 }
 
-/// Ce que le geste a écrit : la couverture de la page, et la référence du bloc image entré dans
-/// son contenu. Une image intégrée y porte l'identifiant de sa pièce jointe.
+/// Ce que le geste a écrit : la couverture de la page, et la référence du bloc image **réellement
+/// entré** dans son contenu (`None` : aucun, même si le geste en demandait un, quand le contenu a
+/// déjà un bloc de la même image qui porte tout ce qu'il porterait). Une image intégrée y porte
+/// l'identifiant de sa pièce jointe.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PageImageMoved {
@@ -83,9 +86,19 @@ fn refs(cover: Option<&Value>, doc: &Value) -> Vec<String> {
     all
 }
 
+/// Ce que le geste donne, avant toute écriture.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Applied {
+    /// Couverture d'après ; `None` : la page n'en a plus.
+    pub cover: Option<Value>,
+    /// Changements faits au contenu, à reporter dans l'état Yjs.
+    pub edits: Vec<ContentEdit>,
+    /// Référence du bloc image réellement entré dans le contenu (`None` : aucun).
+    pub put: Option<String>,
+}
+
 /// Applique le geste à la couverture d'une page et au contenu de son document (`doc`, modifié en
-/// place), sans rien écrire. Rend la couverture d'après et les changements faits au contenu, à
-/// reporter dans l'état Yjs. Refuse si la couverture n'est pas celle attendue, si le bloc à
+/// place), sans rien écrire. Refuse si la couverture n'est pas celle attendue, si le bloc à
 /// retirer n'est plus là, ou si une image disparaissait. `aliases` : les images intégrées sorties
 /// en pièces jointes pour ce geste ([`row_image::lighten_gesture`]).
 ///
@@ -97,14 +110,14 @@ pub fn apply(
     mv: &PageImageMove,
     aliases: &[(String, String)],
     subject: &str,
-) -> std::result::Result<(Option<Value>, Vec<ContentEdit>), CoreError> {
+) -> std::result::Result<Applied, CoreError> {
     let changed = || CoreError::RowImageChanged(subject.to_owned());
     let cover = cover.filter(|c| !c.is_null());
     if !mv.expect.iter().any(|e| Some(e).filter(|e| !e.is_null()) == cover) {
         return Err(changed());
     }
     let before = refs(cover, doc);
-    let edits = row_image::move_in_content(doc, mv.take.as_ref(), mv.put.as_ref(), &changed)?;
+    let moved = row_image::move_in_content(doc, mv.take.as_ref(), mv.put.as_ref(), &changed)?;
     // Le cœur vérifie la forme de ce qu'il écrit, comme pour toute écriture d'un document.
     content::validate(&PageKind::Document, doc).map_err(|e| CoreError::InvalidContent {
         page: subject.to_owned(),
@@ -112,7 +125,11 @@ pub fn apply(
     })?;
     let after = mv.cover.clone().filter(Value::is_object);
     row_image::ensure_kept(&before, &refs(after.as_ref(), doc), aliases, subject)?;
-    Ok((after, edits))
+    Ok(Applied {
+        cover: after,
+        edits: moved.edits,
+        put: moved.put,
+    })
 }
 
 impl SqliteStore {
@@ -122,24 +139,34 @@ impl SqliteStore {
     /// là, ou si une image disparaissait.
     ///
     /// Une image intégrée que le geste écrirait sort d'abord en pièce jointe, dans
-    /// `attachments_dir` : le fichier est écrit avant la transaction, et retiré si elle échoue.
+    /// `attachments_dir` : le fichier est retiré si la transaction n'aboutit pas.
     pub fn move_page_image(&self, id: &str, mv: &PageImageMove, attachments_dir: &Path) -> Result<PageImageMoved> {
-        self.ensure_page_image_target(id)?;
-        let mut mv = mv.clone();
-        let mut lightened = row_image::Lightened::default();
-        // Les images d'une entrée du journal restent dans ce qu'elle scelle (ADR 0020 §2).
-        if !self.is_journal_entry(id)? {
-            let mut image = cover_image(mv.cover.as_ref());
-            lightened = row_image::lighten_gesture(&mut image, &mut mv.put, attachments_dir, id)?;
-            if let (Some(image), Some(cover)) = (image, mv.cover.as_mut().and_then(Value::as_object_mut)) {
-                if cover.get("type").and_then(Value::as_str) == Some("image") {
-                    cover.insert("value".into(), Value::String(image));
+        let mut created = Vec::new();
+        let written = self.transaction(|s| {
+            // La seule vérification de la cible : dans la transaction, avant d'écrire un fichier.
+            s.ensure_page_image_target(id)?;
+            let mut mv = mv.clone();
+            let mut aliases = Vec::new();
+            // Les images d'une entrée du journal restent dans ce qu'elle scelle (ADR 0020 §2) : une
+            // image intégrée y passe telle quelle en couverture, à condition que le bandeau sache
+            // l'afficher. Règle du cœur (ADR 0006) ; l'interface éteint l'entrée de la même façon.
+            if s.is_journal_entry(id)? {
+                if cover_image(mv.cover.as_ref()).is_some_and(|image| !row_image::shows_as_cover(&image)) {
+                    return Err(CoreError::CoverNotShown(id.to_owned()));
+                }
+            } else {
+                let mut image = cover_image(mv.cover.as_ref());
+                aliases = row_image::lighten_gesture(&mut image, &mut mv.put, attachments_dir, id, &mut created)?;
+                if let (Some(image), Some(cover)) = (image, mv.cover.as_mut().and_then(Value::as_object_mut)) {
+                    if cover.get("type").and_then(Value::as_str) == Some("image") {
+                        cover.insert("value".into(), Value::String(image));
+                    }
                 }
             }
-        }
-        let written = self.transaction(|s| s.write_page_image(id, &mv, &lightened.aliases));
+            s.write_page_image(id, &mv, &aliases)
+        });
         if written.is_err() {
-            crate::lighten::remove_created(&lightened.created);
+            crate::lighten::remove_created(&created);
         }
         written
     }
@@ -154,9 +181,9 @@ impl SqliteStore {
         Ok(())
     }
 
-    /// L'écriture de [`move_page_image`](Self::move_page_image), dans sa transaction.
+    /// L'écriture de [`move_page_image`](Self::move_page_image), dans sa transaction, images
+    /// intégrées déjà sorties (`aliases`).
     fn write_page_image(&self, id: &str, mv: &PageImageMove, aliases: &[(String, String)]) -> Result<PageImageMoved> {
-        self.ensure_page_image_target(id)?;
         let changed = || CoreError::RowImageChanged(id.to_owned());
         // Entrée scellée du journal : son contenu et sa couverture ne se lisent qu'ouverts.
         let sealed = self.journal_is_sealed_id(id)?;
@@ -189,18 +216,26 @@ impl SqliteStore {
             (None, Some((state, _))) => ydoc::to_json(state)?,
             (None, None) => unreachable!("un document en clair a un état, gardé ou amorcé"),
         };
-        let (after, edits) = apply(cover.as_ref(), &mut doc, mv, aliases, id)?;
+        // Une image intégrée de la page enregistrée sort en pièce jointe : c'est une conversion. Un
+        // geste rejoué, dont la page a déjà la pièce jointe, n'en est pas une.
+        let stored = refs(cover.as_ref(), &doc);
+        let converts = aliases.iter().any(|(from, _)| stored.contains(from));
+        let applied = apply(cover.as_ref(), &mut doc, mv, aliases, id)?;
 
-        // Version d'avant le geste, à chaque fois (voir le module).
-        if self.auto_versions_on() {
+        // Version d'avant le geste (voir le module). Une conversion en laisse toujours une,
+        // versions automatiques actives ou non (ADR 0020 §4), comme « Alléger les pages ».
+        if converts {
+            self.create_version(id, VersionOrigin::BeforeConvert, None)?;
+        } else if self.auto_versions_on() {
             self.create_version(id, VersionOrigin::Auto, None)?;
         }
         let content = match state {
-            // Rien ne change dans le contenu (geste rejoué) : seule la couverture est écrite.
-            _ if edits.is_empty() => None,
+            // Rien ne change dans le contenu (geste rejoué, bloc qui y est déjà avec tout ce qu'il
+            // porte) : seule la couverture est écrite.
+            _ if applied.edits.is_empty() => None,
             None => Some(doc),
             Some((state, held)) => {
-                let (state, written) = ydoc::edit_blocks_update(&state, ydoc::random_client(), &edits)?;
+                let (state, written) = ydoc::edit_blocks_update(&state, ydoc::random_client(), &applied.edits)?;
                 // Le JSON de l'état changé est celui que le geste devait donner, ou rien n'est écrit.
                 if ydoc::normalize(&written) != ydoc::normalize(&doc) {
                     return Err(CoreError::InvalidContent {
@@ -220,13 +255,13 @@ impl SqliteStore {
             id,
             PagePatch {
                 content,
-                cover: Some(after.clone()),
+                cover: Some(applied.cover.clone()),
                 ..PagePatch::default()
             },
         )?;
         Ok(PageImageMoved {
-            cover: after,
-            put: mv.put.as_ref().and_then(|put| row_image::image_ref(&put.node)),
+            cover: applied.cover,
+            put: applied.put,
         })
     }
 }

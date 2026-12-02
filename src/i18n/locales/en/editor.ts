@@ -455,6 +455,7 @@ export const editor: Messages['editor'] = {
       coverBlock: {
         http: 'insecure http: address',
         missing: 'image not found',
+        format: 'format not shown as a cover',
       },
       unreadable: 'The image could not be read.',
       saveFailed: 'The image was not saved: {error}',

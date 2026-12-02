@@ -33,7 +33,7 @@ export function coverRef(row: Json): string | null {
   return null;
 }
 
-function contentRefs(node: unknown, out: string[] = []): string[] {
+export function contentRefs(node: unknown, out: string[] = []): string[] {
   const value = imageRef(node);
   if (value) out.push(value);
   if (isRecord(node) && Array.isArray(node.content))
@@ -93,6 +93,20 @@ const acceptsImage = (holder: Block, index: number) => {
   return first !== undefined && index >= first && index <= (holder.content?.length ?? 0);
 };
 
+/**
+ * Une image intégrée qui s'afficherait en couverture (PNG, JPEG, GIF, WebP, AVIF), comme
+ * `shows_as_cover` du cœur ; toute autre valeur (pièce jointe, adresse) : vrai.
+ */
+export const showsAsCover = (value: string) =>
+  !/^data:/i.test(value) || /^data:image\/(png|jpe?g|gif|webp|avif);/i.test(value);
+
+/**
+ * Le geste convertit-il une image intégrée de ce qui est enregistré (`stored` : ses références) ?
+ * Un geste rejoué, dont la page ou la ligne a déjà la pièce jointe, ne convertit rien.
+ */
+export const converts = (aliases: Alias[], stored: string[]) =>
+  aliases.some(([from]) => stored.includes(from));
+
 /** Égalité de deux valeurs JSON, ordre des clés compris comme sans importance. */
 function sameJson(a: unknown, b: unknown): boolean {
   if (a === b) return true;
@@ -147,14 +161,47 @@ export interface ContentEdit {
 type ContentMove = Pick<RowImageMove, 'take' | 'put'>;
 
 /**
- * Le geste dans le contenu seul (`move_in_content` du cœur) : `doc` est modifié en place, les
- * changements faits sont rendus, dans l'ordre.
+ * Nombre de blocs image du contenu qui portent déjà tout ce que porte `node` (même image, mêmes
+ * valeurs pour chacun de ses attributs non nuls et non vides), comme `covering` du cœur.
  */
-function moveInContent(doc: Block, move: ContentMove, changed: () => Error): ContentEdit[] {
+function covering(root: Block, node: unknown, value: string): number {
+  const wanted = isRecord(node) && isRecord(node.attrs) ? node.attrs : {};
+  const carries = (block: Block) =>
+    Object.entries(wanted).every(
+      ([key, v]) => v === null || v === undefined || v === '' || sameJson(block.attrs?.[key], v),
+    );
+  const walk = (holder: Block): number =>
+    (holder.content ?? []).reduce(
+      (sum, child) => sum + (imageRef(child) === value && carries(child) ? 1 : 0) + walk(child),
+      0,
+    );
+  return walk(root);
+}
+
+/** Ce que le geste a fait dans le contenu (`ContentMoved` du cœur). */
+interface ContentMoved {
+  edits: ContentEdit[];
+  /**
+   * Référence du bloc image **réellement entré** ; `null` si aucun ne l'est (rien à mettre, ou
+   * bloc de la même image qui porte déjà tout). « Annuler » ne retire que ce que le geste a mis.
+   */
+  put: string | null;
+}
+
+/**
+ * Le geste dans le contenu seul (`move_in_content` du cœur) : `doc` est modifié en place ; les
+ * changements faits, dans l'ordre, et le bloc entré sont rendus.
+ */
+function moveInContent(doc: Block, move: ContentMove, changed: () => Error): ContentMoved {
   const edits: ContentEdit[] = [];
   doc.content ??= [];
   const putValue = move.put ? imageRef(move.put.node) : null;
-  const put = move.put && putValue && !contentRefs(doc).includes(putValue) ? move.put : null;
+  // Déjà dans le contenu : seuls comptent les blocs de la même image qui portent déjà tout ce
+  // qu'il porte (`covering` du cœur). Le bloc entre s'il n'y en a pas plus que `twins`.
+  const put =
+    move.put && putValue && covering(doc, move.put.node, putValue) <= (move.put.twins ?? 0)
+      ? move.put
+      : null;
   let placed = false;
   if (move.take) {
     const path = find(doc, move.take.value, move.take.path);
@@ -193,7 +240,7 @@ function moveInContent(doc: Block, move: ContentMove, changed: () => Error): Con
     doc.content = [{ type: 'paragraph' }];
     edits.push({ parent: [], index: 0, remove: 0, insert: [{ type: 'paragraph' }] });
   }
-  return edits;
+  return { edits, put: put ? putValue : null };
 }
 
 /** Image intégrée sortie en pièce jointe pour ce geste : son ancienne référence et la nouvelle. */
@@ -252,7 +299,7 @@ export function applyRowImageMove(
   move: RowImageMove,
   subject: string,
   aliases: Alias[] = [],
-): { row: Json; content: unknown } {
+): { row: Json; content: unknown; put: string | null } {
   const changed = () => new BackendError('rowImageChanged', subject);
   const current = coverState(row);
   const expected = (e: { cover?: unknown; coverLook?: unknown }) =>
@@ -264,7 +311,7 @@ export function applyRowImageMove(
   const doc: Block = isRecord(content)
     ? (structuredClone(content) as Block)
     : { type: 'doc', content: [{ type: 'paragraph' }] };
-  moveInContent(doc, move, changed);
+  const moved = moveInContent(doc, move, changed);
   const shape = docError(doc);
   if (shape) throw new BackendError('invalidContent', subject, shape);
   const nextContent = isEmptyDoc(doc) ? null : doc;
@@ -275,7 +322,7 @@ export function applyRowImageMove(
   if (isRecord(move.coverLook)) next.coverLook = structuredClone(move.coverLook);
   const after = [...(coverRef(next) ? [coverRef(next)!] : []), ...contentRefs(nextContent)];
   ensureKept(before, after, aliases, subject);
-  return { row: next, content: nextContent };
+  return { row: next, content: nextContent, put: moved.put };
 }
 
 /**
@@ -288,7 +335,7 @@ export function applyPageImageMove(
   move: PageImageMove,
   subject: string,
   aliases: Alias[] = [],
-): { cover: Json | null; content: unknown; edits: ContentEdit[] } {
+): { cover: Json | null; content: unknown; edits: ContentEdit[]; put: string | null } {
   const changed = () => new BackendError('rowImageChanged', subject);
   const current = isRecord(cover) ? cover : null;
   if (!move.expect.some((e) => sameJson(e ?? null, current))) throw changed();
@@ -299,10 +346,10 @@ export function applyPageImageMove(
   ];
   const before = refs(current, content);
   const doc: Block = isRecord(content) ? (structuredClone(content) as Block) : { type: 'doc' };
-  const edits = moveInContent(doc, move, changed);
+  const { edits, put } = moveInContent(doc, move, changed);
   const shape = docError(doc);
   if (shape) throw new BackendError('invalidContent', subject, shape);
   const next = isRecord(move.cover) ? (structuredClone(move.cover) as Json) : null;
   ensureKept(before, refs(next, doc), aliases, subject);
-  return { cover: next, content: doc, edits };
+  return { cover: next, content: doc, edits, put };
 }
