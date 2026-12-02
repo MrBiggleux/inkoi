@@ -196,7 +196,7 @@
 }
 .callout-presets {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px;
 }
 .callout-presets button {
@@ -224,7 +224,7 @@
 }
 .callout-looks {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
 }
 .callout-looks button {
@@ -277,13 +277,51 @@
 .callout-no-icon[aria-pressed='true'] {
   border-color: var(--accent);
 }
+/* « Sans icône » et « Toutes les icônes », côte à côte sous les icônes proposées. */
+.callout-icon-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 4px;
+}
+.callout-icon-actions .callout-no-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  margin-top: 0;
+  padding: 0 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Toutes les icônes : le sélecteur des pages prend la place des réglages, à sa largeur. */
+.callout-picker.all-icons {
+  width: auto;
+  padding: 0;
+}
+.callout-back {
+  margin: 8px 10px 0;
+}
+.callout-icon-image {
+  display: block;
+  width: 20px;
+  height: 20px;
+  margin: auto;
+  object-fit: contain;
+}
 .callout-emojis {
   display: grid;
-  grid-template-columns: repeat(8, 1fr);
+  /* `minmax(0, …)` et pas de marge intérieure : sous WebKit, la marge native d'un bouton (35 px
+     pour une piste de 33) élargissait la grille, et le menu défilait en largeur. */
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 2px;
 }
 .callout-emojis button {
   aspect-ratio: 1;
+  min-width: 0;
+  padding: 0;
   border: none;
   border-radius: var(--radius-sm);
   background: transparent;

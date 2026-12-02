@@ -307,6 +307,8 @@ export const editor = {
       },
       icon: 'Icône',
       noIcon: 'Sans icône',
+      allIcons: 'Toutes les icônes',
+      back: 'Retour',
       color: 'Couleur',
       names: {
         info: 'Info',

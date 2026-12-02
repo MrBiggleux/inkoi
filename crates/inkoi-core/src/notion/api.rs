@@ -263,7 +263,12 @@ fn convert_block(kind: &str, data: &Value, block: &Value, assets: &mut dyn Asset
             vec![b::blockquote(content)]
         }
         "callout" => {
-            let emoji = icon(&data["icon"]).unwrap_or_else(|| "💡".into());
+            // Icône de l'encadré : un emoji, ou une image (`external`, `custom_emoji`) que
+            // l'encadré montre comme l'icône d'une page. Une image hébergée par Notion (`file`)
+            // est une adresse signée qui expire au bout d'une heure : l'icône par défaut plutôt
+            // qu'une image qui disparaîtrait.
+            let hosted = data["icon"]["type"] == "file";
+            let emoji = icon(&data["icon"]).filter(|_| !hosted).unwrap_or_else(|| "💡".into());
             let mut content = vec![b::paragraph(rich(assets))];
             content.extend(children(block, assets));
             vec![b::callout(

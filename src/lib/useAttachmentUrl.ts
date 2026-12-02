@@ -23,23 +23,45 @@ export function resolveAttachmentUrl(id: string): Promise<string> {
   if (url !== undefined) return Promise.resolve(url);
   let wait = pending.get(id);
   if (!wait) {
-    wait = attachmentUrl(id).then(
+    const request: Promise<string> = attachmentUrl(id).then(
       (resolved) => {
-        pending.delete(id);
+        // Une demande partie avant une arrivée de pièces jointes a pu être remplacée (plus bas) :
+        // elle ne retire que la sienne.
+        if (pending.get(id) === request) pending.delete(id);
         known.set(id, resolved);
         listeners.forEach((listener) => listener());
         return resolved;
       },
       (error: unknown) => {
         // Un échec n'est pas gardé : la pièce jointe peut arriver ensuite (synchronisation).
-        pending.delete(id);
+        if (pending.get(id) === request) pending.delete(id);
         throw error;
       },
     );
-    pending.set(id, wait);
+    pending.set(id, request);
+    wait = request;
   }
   return wait;
 }
+
+/**
+ * Pièces jointes reçues (synchronisation) : une adresse qui avait échoué est redemandée, et ceux
+ * qui gardaient un échec (cartes d'une base) l'oublient. Un échec n'est jamais gardé ici.
+ */
+let arrivals = 0;
+const arrivalListeners = new Set<() => void>();
+export function attachmentsArrived() {
+  arrivals += 1;
+  // Une demande en cours a pu partir avant l'arrivée du fichier : les suivantes repartent.
+  pending.clear();
+  arrivalListeners.forEach((listener) => listener());
+}
+/** Être prévenu de l'arrivée de pièces jointes ; rend de quoi se désabonner. */
+export function onAttachmentsArrived(listener: () => void): () => void {
+  arrivalListeners.add(listener);
+  return () => arrivalListeners.delete(listener);
+}
+const readArrivals = () => arrivals;
 
 export interface AttachmentAddress {
   /** Adresse affichable, `null` tant qu'elle n'est pas connue. */
@@ -59,19 +81,21 @@ export interface AttachmentAddress {
 export function useAttachmentAddress(id: string | null | undefined): AttachmentAddress {
   const read = () => (id ? (known.get(id) ?? null) : null);
   const url = useSyncExternalStore(subscribe, read, read);
-  // Identifiant dont la demande a échoué (pas l'adresse : elle, vient du cache).
-  const [failed, setFailed] = useState<string | null>(null);
+  // Identifiant dont la demande a échoué (pas l'adresse : elle, vient du cache), et à quelle
+  // arrivée de pièces jointes : une arrivée suivante le redemande.
+  const arrived = useSyncExternalStore(onAttachmentsArrived, readArrivals, readArrivals);
+  const [failed, setFailed] = useState<{ id: string; arrived: number } | null>(null);
   useEffect(() => {
     if (!id || known.has(id)) return;
     let cancelled = false;
     resolveAttachmentUrl(id).catch(() => {
-      if (!cancelled) setFailed(id);
+      if (!cancelled) setFailed({ id, arrived });
     });
     return () => {
       cancelled = true;
     };
-  }, [id]);
-  return { url, failed: !url && !!id && failed === id };
+  }, [id, arrived]);
+  return { url, failed: !url && !!id && failed?.id === id && failed.arrived === arrived };
 }
 
 /** Adresse affichable d'une pièce jointe (`asset:` dans l'application, `blob:` en démo). */

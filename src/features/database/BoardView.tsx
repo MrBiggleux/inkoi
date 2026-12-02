@@ -35,7 +35,7 @@ import {
 import { Popover, useAnchor } from '@/components/Popover';
 import { Cell } from './Cell';
 import { CardCover } from './CardCover';
-import { cardCoverInRow, cardImageInRow, cardImageSource } from './cardImage';
+import { cardHasPicture, cardImageSource } from './cardImage';
 import { useDatabase } from './context';
 import { rowOpener } from './rowOpener';
 import { boardSections, type BoardColumns, type BoardSection } from './board';
@@ -109,8 +109,8 @@ function CardContent({ row, group, sub }: { row: Row; group: Property; sub?: Pro
   );
   return (
     <>
-      {/* Automatique : sans image (couverture, fichier, contenu), pas de zone vide. */}
-      {source !== 'none' && <CardCover row={row} view={view} hideEmpty={source === 'auto'} />}
+      {/* Quel que soit le mode, une carte sans image (couverture, fichier, contenu) n'a pas de cadre. */}
+      {source !== 'none' && <CardCover row={row} view={view} hideEmpty />}
       <div className="card-title">
         <RowIcon icon={row.icon} />
         {String(row.cells[title.id] ?? '') || (
@@ -222,7 +222,7 @@ function CardList({
   children: (row: Row, id: string) => ReactNode;
   footer: ReactNode;
 }) {
-  const { db, view } = useDatabase();
+  const { pageId, db, view } = useDatabase();
   const { active } = useDndContext();
   const scroller = useRef<HTMLDivElement | null>(null);
   const setRefs = useCallback(
@@ -232,14 +232,10 @@ function CardList({
     },
     [dropRef],
   );
-  const source = cardImageSource(view);
-  // Image estimée : toujours en mode choisi ; en automatique, seulement si la ligne en porte une
-  // (couverture, fichier). Une image trouvée dans le contenu agrandit ensuite la carte mesurée.
-  const cover = (row: Row) =>
-    source === 'none' ||
-    (source === 'auto' && !cardImageInRow(db, view, row) && !cardCoverInRow(view, row))
-      ? 0
-      : CARD_COVER_HEIGHT;
+  // Image estimée comme `CardCover` la dessine : un cadre si la ligne a une image (couverture,
+  // fichier, ou contenu d'après son aperçu), aucun sinon. L'estimation tombe juste : pas de saut
+  // quand la carte est mesurée.
+  const cover = (row: Row) => (cardHasPicture(pageId, db, view, row) ? CARD_COVER_HEIGHT : 0);
   // Propriétés que `CardContent` peut afficher ; une carte n'en montre que les valeurs renseignées.
   const shown = useMemo(() => {
     const title = titleProperty(db);

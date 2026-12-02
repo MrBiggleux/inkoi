@@ -570,8 +570,10 @@ data)`, une ligne JSON par ligne de la base. `pages.content` garde propriétés 
   - **Contenu riche des lignes** (#163, migration n° 12) : un document ProseMirror par ligne, dans la colonne
     `db_rows.content`, hors du JSON de la ligne. `get_page` le remet dans `rows[i].content` (synchronisation, archive,
     corbeille, recherche, rétroliens) ; l'interface reçoit la base sans lui, avec un aperçu par ligne
-    (`db_rows::light_rows` dans `pages_get` / `pages_update` : cases cochées, tickets Jira liés, début du texte) et le
-    lit à l'ouverture de la fiche (`rows_content_get`). Une ligne écrite sans `content` garde le sien, retrouvé par son
+    (`db_rows::light_rows` dans `pages_get` / `pages_update` : cases cochées, tickets Jira liés, début du texte,
+    première image) et le lit à l'ouverture de la fiche (`rows_content_get`). La première image (`preview.image`,
+    pièce jointe ou adresse `https:` courte, `true` pour une autre) dit à la carte, sans lire le contenu, si elle a un
+    cadre ; l'aperçu n'est jamais enregistré, une version d'avant l'ignore. Une ligne écrite sans `content` garde le sien, retrouvé par son
     identifiant ; `rows_content_set` n'écrit que cette ligne (son bloc de recherche, les liens de la base). Les notes en
     texte d'avant (`notes`) deviennent un paragraphe par ligne de texte : à l'ouverture d'une base migrée
     (`core.rowNotes`, en transaction, après la sauvegarde) et à la réception d'une ligne d'une version plus ancienne.

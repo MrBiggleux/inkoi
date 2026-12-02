@@ -474,6 +474,25 @@
 }
 .tree-scroll.dragging .tree-row {
   cursor: grabbing;
+  /* Pendant un glisser, seule la cible de dépôt est marquée (`.drop-*`, plus bas) : aucun fondu
+     ne laisse traîner le fond des lignes quittées. */
+  transition: none;
+}
+/* Ni fond ni actions au survol le temps du glisser : sous WebKit, une ligne quittée pendant que le
+   bouton reste enfoncé peut garder `:hover`, et chaque ligne traversée restait surlignée. La page
+   ouverte, la sélection et la cible gardent leur marque. Au doigt (`hover: none`), rien ne change :
+   la ligne touchée garde ses actions, son contenu ne bouge pas. */
+@media (hover: hover) {
+  .tree-scroll.dragging .tree-row:hover:not(.active, .selected, .drop-inside) {
+    background: transparent;
+    color: var(--text-muted);
+  }
+  .tree-scroll.dragging .tree-row:hover .tree-actions {
+    display: none;
+  }
+  .tree-scroll.dragging .tree-row:hover .tree-count {
+    display: inline;
+  }
 }
 .tree-row.drop-inside {
   box-shadow: inset 0 0 0 1.5px var(--accent);

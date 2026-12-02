@@ -1,5 +1,16 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { firstImage } from '@/features/database/cardImage';
 import { lightRows, notesToDoc, rowPreview } from './rowContent';
+
+/** Suite partagée avec le cœur (`db_rows::preview`) : première image du contenu, pour la carte. */
+const IMAGE_CASES = JSON.parse(
+  readFileSync(
+    resolve(process.cwd(), 'crates/inkoi-core/tests/fixtures/row_preview_image_cases.json'),
+    'utf8',
+  ),
+) as { cases: { name: string; content: unknown; longSrc?: number; image: string | true | null }[] };
 
 describe('contenu riche des lignes (#163)', () => {
   it('donne le même aperçu que le cœur (db_rows.rs)', () => {
@@ -73,5 +84,21 @@ describe('contenu riche des lignes (#163)', () => {
       { id: 'a', cells: {} },
       { id: 'b', cells: {}, preview: { text: 'Note' } },
     ]);
+  });
+
+  it.each(IMAGE_CASES.cases)('image de l’aperçu, comme le cœur : $name', (c) => {
+    const content = c.longSrc
+      ? JSON.parse(JSON.stringify(c.content).replace('LONGUE', 'a'.repeat(c.longSrc)))
+      : c.content;
+    const image = rowPreview(content)?.image ?? null;
+    if (c.image === '$src') {
+      expect(image).toBe(JSON.stringify(content).match(/"src":"([^"]*)"/)![1]);
+      expect((image as string).length).toBe(2048);
+    } else expect(image).toEqual(c.image);
+    // La carte qui lit le contenu (`image: true`) trouve la même image que l'aperçu.
+    const first = firstImage(content);
+    if (typeof image === 'string') expect(first).toBe(image);
+    if (image === null) expect(first).toBeNull();
+    if (image === true) expect(first).toMatch(/^(data:|https:)/i);
   });
 });

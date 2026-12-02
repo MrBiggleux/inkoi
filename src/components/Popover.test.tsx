@@ -261,3 +261,116 @@ describe('popover monté à l’ouverture, effets rejoués (mode strict)', () =>
     expect(document.activeElement).toBe(el('trigger'));
   });
 });
+
+describe('popover dont le contenu grandit après l’ouverture', () => {
+  // Une vue qui change (menu d'un encadré → toutes les icônes) ou une liste chargée ensuite :
+  // le popover doit rester dans la fenêtre, pas sortir par le bas.
+  let observers: (() => void)[] = [];
+  let height = 100;
+  const original = globalThis.ResizeObserver;
+  const rect = (top: number, h: number) =>
+    ({
+      top,
+      bottom: top + h,
+      left: 10,
+      right: 210,
+      width: 200,
+      height: h,
+      x: 10,
+      y: top,
+    }) as DOMRect;
+  beforeEach(() => {
+    observers = [];
+    height = 100;
+    globalThis.ResizeObserver = class {
+      constructor(private callback: () => void) {}
+      observe() {
+        observers.push(this.callback);
+      }
+      unobserve() {}
+      disconnect() {
+        observers = observers.filter((o) => o !== this.callback);
+      }
+    } as unknown as typeof ResizeObserver;
+  });
+  afterEach(() => {
+    globalThis.ResizeObserver = original;
+  });
+
+  it('le côté choisi est oublié à la fermeture : rouvert ailleurs, il reprend sa place', async () => {
+    mount(<Menu />);
+    let anchorTop = 600;
+    el('trigger').getBoundingClientRect = () => rect(anchorTop, 20);
+    const proto = HTMLDivElement.prototype;
+    const measure = proto.getBoundingClientRect;
+    proto.getBoundingClientRect = function (this: HTMLDivElement) {
+      return this.classList.contains('popover') ? rect(0, height) : measure.call(this);
+    };
+    try {
+      height = 400;
+      await openMenu();
+      // Pas de place dessous : au-dessus du bouton.
+      expect(popover()!.getAttribute('style')).toContain('top: 194px');
+      await escape();
+      expect(popover()).toBeNull();
+      // La page a défilé : le bouton est en haut, toute la place est dessous.
+      anchorTop = 100;
+      await openMenu();
+      expect(popover()!.getAttribute('style')).toContain('top: 126px');
+    } finally {
+      proto.getBoundingClientRect = measure;
+    }
+  });
+
+  it('ouvert sous son bouton, il y reste en rapetissant', async () => {
+    mount(<Menu />);
+    el('trigger').getBoundingClientRect = () => rect(100, 20);
+    const proto = HTMLDivElement.prototype;
+    const measure = proto.getBoundingClientRect;
+    proto.getBoundingClientRect = function (this: HTMLDivElement) {
+      return this.classList.contains('popover') ? rect(0, height) : measure.call(this);
+    };
+    try {
+      height = 300;
+      await openMenu();
+      expect(popover()!.getAttribute('style')).toContain('top: 126px');
+      height = 50;
+      act(() => observers.forEach((o) => o()));
+      expect(popover()!.getAttribute('style')).toContain('top: 126px');
+    } finally {
+      proto.getBoundingClientRect = measure;
+    }
+  });
+
+  it('se replace quand sa taille change', async () => {
+    mount(<Menu />);
+    el('trigger').getBoundingClientRect = () => rect(600, 20);
+    const proto = HTMLDivElement.prototype;
+    const measure = proto.getBoundingClientRect;
+    proto.getBoundingClientRect = function (this: HTMLDivElement) {
+      return this.classList.contains('popover') ? rect(0, height) : measure.call(this);
+    };
+    try {
+      await openMenu();
+      // Sous le bouton tant qu'il y a la place.
+      expect(popover()!.getAttribute('style')).toContain('top: 626px');
+      height = 400;
+      act(() => observers.forEach((o) => o()));
+      // Plus de place dessous : au-dessus du bouton, entier dans la fenêtre.
+      expect(popover()!.getAttribute('style')).toContain('top: 194px');
+      // Il rapetisse (recherche) : il reste au-dessus, collé au bouton par le bas, sans sauter
+      // de l'autre côté.
+      height = 100;
+      act(() => observers.forEach((o) => o()));
+      expect(popover()!.getAttribute('style')).toContain('top: 494px');
+      height = 400;
+      act(() => observers.forEach((o) => o()));
+      expect(popover()!.getAttribute('style')).toContain('top: 194px');
+      expect(observers.length).toBe(1);
+      act(() => root.unmount());
+      expect(observers.length).toBe(0);
+    } finally {
+      proto.getBoundingClientRect = measure;
+    }
+  });
+});

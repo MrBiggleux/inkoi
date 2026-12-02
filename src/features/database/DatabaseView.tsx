@@ -28,6 +28,7 @@ import { Toolbar } from './Toolbar';
 import './database.css';
 import { useT } from '@/i18n';
 import { useRelatedDatabases } from './useRelatedDatabases';
+import { forgetBrokenImages, forgetContentImage, openContentImages } from './cardImage';
 
 // Chronologie : chargée à sa première ouverture (vue lourde, ADR 0007).
 const TimelineView = lazy(() =>
@@ -150,12 +151,24 @@ export function DatabaseView({ page, viewId, onViewChange, rowId = null }: Datab
       setDb(next);
     });
   }, [page.id]);
+  // Base ouverte ou relue (contenu reçu, version restaurée : la vue est remontée) : ses images en
+  // échec sont réessayées (pas celles des autres bases), et les images lues dans ses fiches
+  // oubliées à sa fermeture.
+  useEffect(() => {
+    forgetBrokenImages(page.id);
+    return openContentImages(page.id);
+  }, [page.id]);
   // Aperçu d'une carte après l'enregistrement de son contenu : affiché, rien à enregistrer.
-  const showPreview = useCallback((rowId: string, preview: Row['preview']) => {
-    const next = setRowPreview(dbRef.current, rowId, preview);
-    dbRef.current = next;
-    setDb(next);
-  }, []);
+  const showPreview = useCallback(
+    (rowId: string, preview: Row['preview']) => {
+      // Contenu enregistré : une image lue dans le contenu (`image: true`) se relira.
+      forgetContentImage(page.id, rowId);
+      const next = setRowPreview(dbRef.current, rowId, preview);
+      dbRef.current = next;
+      setDb(next);
+    },
+    [page.id],
+  );
 
   const view = (viewId && db.views.find((v) => v.id === viewId)) || activeView(db);
   useEffect(() => {

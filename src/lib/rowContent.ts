@@ -1,3 +1,5 @@
+import { isAttachmentId } from './attachmentId';
+
 /**
  * Contenu riche des lignes d'une base (#163) : règles partagées par l'interface et le moteur de
  * démonstration, mêmes que le cœur (`crates/inkoi-core/src/db_rows.rs`).
@@ -40,9 +42,40 @@ export interface RowPreview {
   tickets?: RowTicket[];
   /** Début du texte (200 caractères au plus). */
   text?: string;
+  /**
+   * Première image du contenu, pour la carte de la ligne : une pièce jointe ou une adresse `https:`
+   * courte, recopiée ; `true` pour une autre image (`data:`, adresse trop longue), que la carte va
+   * chercher dans le contenu. Absente : le contenu n'a pas d'image. La carte sait ainsi, sans lire
+   * le contenu, si elle a un cadre.
+   */
+  image?: string | true;
 }
 
 const PREVIEW_TEXT = 200;
+/** Longueur d'une adresse d'image recopiée dans l'aperçu ; au-delà, `image: true`. */
+const PREVIEW_IMAGE_URL = 2048;
+
+/** Image `data:` qu'une carte sait afficher (même règle que `isSafeImage`, `features/cover`). */
+const SAFE_DATA_IMAGE = /^data:image\/(png|jpe?g|gif|webp|avif);/i;
+
+/**
+ * Image d'un contenu que la carte sait afficher, et comment l'aperçu la porte (même règle que le
+ * cœur, `db_rows::preview_image`) : `'copy'` pour une pièce jointe ou une adresse `https://` courte,
+ * recopiées ; `'read'` pour une image `data:` sûre ou une adresse plus longue, que la carte lit dans
+ * le contenu ; `null` pour une image que la carte ne saurait pas afficher (`http:`, SVG `data:`,
+ * adresse mal formée, identifiant douteux), passée au profit de la suivante.
+ */
+export function cardImageKind(ref: string): 'copy' | 'read' | null {
+  if (isAttachmentId(ref)) return 'copy';
+  if (/^https:\/\//i.test(ref)) return ref.length <= PREVIEW_IMAGE_URL ? 'copy' : 'read';
+  return SAFE_DATA_IMAGE.test(ref) ? 'read' : null;
+}
+
+/** Image de l'aperçu : la référence, `true` (à lire dans le contenu), ou rien. */
+function previewImage(ref: string): string | true | undefined {
+  const kind = cardImageKind(ref);
+  return kind === 'copy' ? ref : kind === 'read' ? true : undefined;
+}
 
 type Node = Record<string, unknown>;
 const isNode = (value: unknown): value is Node =>
@@ -67,6 +100,7 @@ export function rowPreview(content: unknown): RowPreview | null {
   let total = 0;
   const tickets: RowTicket[] = [];
   let text = '';
+  let image: string | true | undefined;
   const walk = (node: unknown): void => {
     if (Array.isArray(node)) return node.forEach(walk);
     if (!isNode(node)) return;
@@ -89,6 +123,21 @@ export function rowPreview(content: unknown): RowPreview | null {
     } else if (node.type === 'githubIssue') {
       const ticket = githubTicket(attrs);
       if (ticket) tickets.push(ticket);
+    } else if (node.type === 'image' && image === undefined) {
+      // Même ordre que l'éditeur (`imageSource.ts`) : la pièce jointe, sinon l'adresse.
+      const attachment = typeof attrs.attachment === 'string' ? attrs.attachment : '';
+      const src = typeof attrs.src === 'string' ? attrs.src : '';
+      const ref = isAttachmentId(attachment) ? attachment : src;
+      if (ref) image = previewImage(ref);
+    } else if (
+      node.type === 'attachment' &&
+      image === undefined &&
+      typeof attrs.id === 'string' &&
+      typeof attrs.mime === 'string' &&
+      attrs.mime.startsWith('image/')
+    ) {
+      // Une pièce jointe n'est qu'un identifiant : rien d'autre ne s'affiche.
+      if (isAttachmentId(attrs.id)) image = attrs.id;
     } else if (node.type === 'text' && [...text].length < PREVIEW_TEXT) {
       if (typeof node.text === 'string') {
         if (text && !text.endsWith(' ')) text += ' ';
@@ -99,11 +148,12 @@ export function rowPreview(content: unknown): RowPreview | null {
   };
   walk(content);
   text = [...text].slice(0, PREVIEW_TEXT).join('');
-  if (!total && !tickets.length && !text) return null;
+  if (!total && !tickets.length && !text && image === undefined) return null;
   return {
     ...(total ? { tasks: [done, total] as [number, number] } : {}),
     ...(tickets.length ? { tickets } : {}),
     ...(text ? { text } : {}),
+    ...(image !== undefined ? { image } : {}),
   };
 }
 

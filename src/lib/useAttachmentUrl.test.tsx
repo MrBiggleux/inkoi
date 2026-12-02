@@ -3,7 +3,12 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { resolveAttachmentUrl, useAttachmentAddress, useAttachmentUrl } from './useAttachmentUrl';
+import {
+  attachmentsArrived,
+  resolveAttachmentUrl,
+  useAttachmentAddress,
+  useAttachmentUrl,
+} from './useAttachmentUrl';
 
 const { attachmentUrl } = vi.hoisted(() => ({
   attachmentUrl: vi.fn<(id: string) => Promise<string>>(),
@@ -79,5 +84,23 @@ describe('adresses des pièces jointes', () => {
     act(() => root.render(<Probe id={undefined} />));
     expect(probe().dataset).toMatchObject({ url: '', failed: 'false' });
     act(() => root.unmount());
+  });
+
+  it('une demande partie avant l’arrivée de pièces jointes n’est pas réutilisée après', async () => {
+    const id = freshId();
+    // Première demande : le fichier n'est pas encore là, la réponse tarde.
+    let fail!: (error: Error) => void;
+    attachmentUrl.mockImplementationOnce(() => new Promise<string>((_, reject) => (fail = reject)));
+    const before = resolveAttachmentUrl(id).catch(() => 'échec');
+    // La synchronisation reçoit la pièce jointe pendant ce temps : une demande neuve part.
+    attachmentsArrived();
+    const after = resolveAttachmentUrl(id);
+    fail(new Error('absente'));
+    expect(await before).toBe('échec');
+    expect(await after).toBe(`asset://${id}`);
+    expect(attachmentUrl).toHaveBeenCalledTimes(2);
+    // L'échec tardif de l'ancienne demande n'efface pas la nouvelle adresse.
+    expect(await resolveAttachmentUrl(id)).toBe(`asset://${id}`);
+    expect(attachmentUrl).toHaveBeenCalledTimes(2);
   });
 });

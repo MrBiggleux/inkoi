@@ -7,6 +7,7 @@ import { toEmbed } from '@/lib/embed';
 import { formatTimestamp } from '@/lib/transcribe';
 import { drawingNodeSvg } from '@/features/ink/drawingTools';
 import { diagramNodeSvg, svgDataUrl } from '@/features/diagram/svg';
+import { calloutIcon, DEFAULT_CALLOUT_EMOJI } from '@/features/editor/callouts';
 import { readFootnote } from '@/features/editor/footnoteModel';
 import { CODE_COMPATIBLE } from '@/features/editor/markRules';
 import { readTracker, trackerTable } from '@/features/journal/trackers';
@@ -348,10 +349,14 @@ function simplify(node: PMNode): PMNode[] {
   switch (node.type) {
     case 'callout': {
       const [first, ...rest] = inner();
-      // Encadré sans icône (`callouts.ts`) : une citation simple.
-      const icon = String(node.attrs?.emoji ?? '💡');
-      if (!icon) return [{ type: 'blockquote', content: inner() }];
-      const emoji = textNode(`${icon} `);
+      // Icône de l'encadré (`calloutIcon`) : un emoji (ou un court texte) passe en tête du texte ;
+      // sans icône, ou avec
+      // une icône image, une citation simple (une adresse ne s'écrit jamais en texte) ; une valeur
+      // inconnue, l'icône par défaut, comme à l'écran.
+      const icon = calloutIcon(node.attrs?.emoji ?? DEFAULT_CALLOUT_EMOJI);
+      if (icon.kind === 'none' || icon.kind === 'image')
+        return [{ type: 'blockquote', content: inner() }];
+      const emoji = textNode(`${icon.kind === 'text' ? icon.text : DEFAULT_CALLOUT_EMOJI} `);
       const lead =
         first?.type === 'paragraph'
           ? { ...first, content: [emoji, ...children(first)] }

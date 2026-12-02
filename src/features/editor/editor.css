@@ -1401,9 +1401,9 @@ body.block-dragging * {
   border-color: var(--border-strong);
 }
 
-/* Fonds de bloc (menu Couleur) et pastilles du menu */
-.prose [data-bg],
-.bg-swatch {
+/* Fonds de bloc (menu Couleur) et pastilles du menu. Le gris par défaut ne pèse rien (`:where`) :
+   écrit `.prose [data-bg]`, il passait devant `[data-bg='green']` et tout fond restait gris. */
+:where(.prose [data-bg], .bg-swatch) {
   --tone: var(--hue-gray);
 }
 .prose [data-bg] {
@@ -1969,6 +1969,22 @@ body.block-dragging * {
   border-radius: var(--radius);
   background: color-mix(in srgb, var(--text) 6%, transparent);
   padding-block: 8px;
+}
+/* Décoration et fond choisi (Format › Fond) : Bloc prend la teinte dans son fond arrondi, Focus
+   dans sa barre et un fond teinté, à angles droits contre la barre. Marges et coins restent ceux de
+   la décoration, pour que des blocs voisins décorés pareil forment toujours un seul ensemble. */
+.prose [data-decoration][data-bg] {
+  background: color-mix(in srgb, var(--tone) 14%, transparent);
+}
+.prose [data-decoration='focus'][data-bg] {
+  border-inline-start-color: var(--tone);
+  border-radius: 0;
+  padding-block: 8px;
+}
+/* Dans un ensemble de Focus, un bloc teinté qui en suit un autre (teinté ou non) garde l'écart
+   de l'ensemble, sans couture. */
+.prose [data-decoration='focus'] + [data-decoration='focus'][data-bg] {
+  padding-top: 6px;
 }
 .prose [data-decoration='focus'] + [data-decoration='focus'],
 .prose [data-decoration='block'] + [data-decoration='block'] {

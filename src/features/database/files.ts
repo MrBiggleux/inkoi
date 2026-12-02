@@ -1,4 +1,4 @@
-import { useAttachmentUrl } from '@/features/portfolio/media';
+import { useAttachmentAddress } from '@/lib/useAttachmentUrl';
 import { isSafeImage } from '@/features/cover/covers';
 import type { CellValue, FileRef } from './model';
 
@@ -40,9 +40,21 @@ export function isImageFile(file: FileRef): boolean {
  * pièce jointe n'est pas résolue ou si l'adresse est refusée.
  */
 export function useImageUrl(ref: string | null | undefined): string | null {
+  return useImageAddress(ref).url;
+}
+
+/**
+ * Adresse affichable d'une image et son échec : `failed` quand la pièce jointe n'a pas pu être
+ * résolue (introuvable, identifiant refusé) ou que l'adresse est refusée (`http:`, SVG `data:`…).
+ * Une carte s'en sert pour ne pas garder un cadre vide.
+ */
+export function useImageAddress(ref: string | null | undefined): {
+  url: string | null;
+  failed: boolean;
+} {
   const attachment = ref && !isUrlRef(ref) ? ref : undefined;
-  const resolved = useAttachmentUrl(attachment);
-  if (!ref) return null;
-  if (attachment) return resolved;
-  return isSafeImage(ref) ? ref : null;
+  const address = useAttachmentAddress(attachment);
+  if (!ref) return { url: null, failed: false };
+  if (attachment) return address;
+  return isSafeImage(ref) ? { url: ref, failed: false } : { url: null, failed: true };
 }

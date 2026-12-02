@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { flushPendingSaves } from '@/lib/hooks';
+import { attachmentsArrived } from '@/lib/useAttachmentUrl';
 import { syncApi, syncAvailable, type SyncReport, type SyncStatus } from '@/lib/sync';
 import { useToasts } from './toasts';
 import { useLibrary } from './library';
@@ -93,6 +94,8 @@ export const useSync = create<SyncState>((set, get) => ({
       if (report.spacesChanged) await useSpaces.getState().load();
       // Versions nommées reçues (V1.6) : le panneau Versions relit sa liste.
       if (report.versionsReceived) useVersions.getState().changed();
+      // Pièces jointes reçues : une image qui manquait est redemandée (cartes, documents).
+      if (report.attachmentsReceived) attachmentsArrived();
       await refreshChanged(report.changed);
       announce(report, manual);
       return report;

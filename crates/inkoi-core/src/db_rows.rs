@@ -25,7 +25,7 @@ use serde_json::{json, Map, Value};
 
 use crate::content;
 use crate::error::{CoreError, Result};
-use crate::model::{Page, PageKind};
+use crate::model::{is_attachment_id, Page, PageKind};
 use crate::row_image;
 use crate::store::SqliteStore;
 
@@ -149,22 +149,33 @@ pub fn notes_to_doc(notes: &str) -> Value {
 }
 
 /// Aperçu d'un contenu de ligne pour sa carte (#163) : cases cochées / total, tickets liés (Jira,
-/// puis GitHub) et début du texte. `None` pour un contenu vide.
+/// puis GitHub), début du texte et première image (`image`). `None` pour un contenu vide.
+///
+/// `image` dit à la carte, sans lire le contenu, si elle a un cadre : la référence d'une pièce
+/// jointe ou d'une adresse `https:` courte, recopiée ; `true` pour une autre image (`data:`, adresse
+/// trop longue), que la carte va chercher dans le contenu. Champ calculé à chaque lecture, jamais
+/// enregistré : une version d'avant l'ignore. Suite partagée avec l'interface :
+/// `tests/fixtures/row_preview_image_cases.json`.
 pub fn preview(content: &Value) -> Option<Value> {
-    let mut done = 0u32;
-    let mut total = 0u32;
-    let mut tickets = Vec::new();
-    let mut text = String::new();
-    fn walk(node: &Value, done: &mut u32, total: &mut u32, tickets: &mut Vec<Value>, text: &mut String) {
+    let mut found = Found::default();
+    fn walk(node: &Value, found: &mut Found) {
+        let Found {
+            done,
+            total,
+            tickets,
+            text,
+            image,
+        } = found;
         let Some(object) = node.as_object() else {
             if let Some(items) = node.as_array() {
                 for item in items {
-                    walk(item, done, total, tickets, text);
+                    walk(item, found);
                 }
             }
             return;
         };
         let attrs = object.get("attrs");
+        let attr = |key: &str| attrs.and_then(|a| a.get(key)).and_then(Value::as_str).unwrap_or("");
         match object.get("type").and_then(Value::as_str) {
             Some("taskItem") => {
                 *total += 1;
@@ -209,6 +220,22 @@ pub fn preview(content: &Value) -> Option<Value> {
                     tickets.push(json!({ "kind": "github", "key": key, "status": status, "category": category }));
                 }
             }
+            // Même ordre que l'éditeur (`imageSource.ts`) : la pièce jointe, sinon l'adresse.
+            Some("image") if image.is_none() => {
+                let attachment = attr("attachment");
+                let reference = if is_attachment_id(attachment) {
+                    attachment
+                } else {
+                    attr("src")
+                };
+                *image = preview_image(reference);
+            }
+            // Une pièce jointe n'est qu'un identifiant : rien d'autre ne s'affiche.
+            Some("attachment")
+                if image.is_none() && attr("mime").starts_with("image/") && is_attachment_id(attr("id")) =>
+            {
+                *image = Some(Value::String(attr("id").to_owned()));
+            }
             Some("text") if text.chars().count() < PREVIEW_TEXT => {
                 if let Some(t) = object.get("text").and_then(Value::as_str) {
                     if !text.is_empty() && !text.ends_with(' ') {
@@ -220,12 +247,19 @@ pub fn preview(content: &Value) -> Option<Value> {
             _ => {}
         }
         if let Some(children) = object.get("content") {
-            walk(children, done, total, tickets, text);
+            walk(children, found);
         }
     }
-    walk(content, &mut done, &mut total, &mut tickets, &mut text);
+    walk(content, &mut found);
+    let Found {
+        done,
+        total,
+        tickets,
+        text,
+        image,
+    } = found;
     let text: String = text.chars().take(PREVIEW_TEXT).collect();
-    if total == 0 && tickets.is_empty() && text.is_empty() {
+    if total == 0 && tickets.is_empty() && text.is_empty() && image.is_none() {
         return None;
     }
     let mut out = Map::new();
@@ -238,11 +272,59 @@ pub fn preview(content: &Value) -> Option<Value> {
     if !text.is_empty() {
         out.insert("text".into(), Value::String(text));
     }
+    if let Some(image) = image {
+        out.insert("image".into(), image);
+    }
     Some(Value::Object(out))
+}
+
+/// Ce que l'aperçu relève en parcourant le contenu.
+#[derive(Default)]
+struct Found {
+    done: u32,
+    total: u32,
+    tickets: Vec<Value>,
+    text: String,
+    image: Option<Value>,
 }
 
 /// Longueur du texte d'un aperçu, en caractères.
 const PREVIEW_TEXT: usize = 200;
+
+/// Longueur d'une adresse d'image recopiée dans l'aperçu ; au-delà, `image: true`.
+const PREVIEW_IMAGE_URL: usize = 2048;
+
+/// Image d'un contenu que la carte sait afficher, telle que l'aperçu la porte (même règle que
+/// `cardImageKind` dans l'interface, et `isSafeImage` pour les adresses) : la référence d'une pièce
+/// jointe ou d'une adresse `https://` courte ; `true` pour une image `data:` sûre ou une adresse plus
+/// longue, que la carte lit dans le contenu ; `None` pour une image que la carte ne saurait pas
+/// afficher (`http:`, SVG `data:`, adresse mal formée), passée au profit de la suivante.
+fn preview_image(reference: &str) -> Option<Value> {
+    if is_attachment_id(reference) {
+        return Some(Value::String(reference.to_owned()));
+    }
+    let head: String = reference.chars().take(20).collect::<String>().to_ascii_lowercase();
+    if head.starts_with("https://") {
+        // Longueur comptée comme dans l'interface (unités UTF-16 de JavaScript).
+        return Some(if reference.encode_utf16().count() <= PREVIEW_IMAGE_URL {
+            Value::String(reference.to_owned())
+        } else {
+            Value::Bool(true)
+        });
+    }
+    const SAFE_DATA: [&str; 6] = [
+        "data:image/png;",
+        "data:image/jpeg;",
+        "data:image/jpg;",
+        "data:image/gif;",
+        "data:image/webp;",
+        "data:image/avif;",
+    ];
+    SAFE_DATA
+        .iter()
+        .any(|prefix| head.starts_with(prefix))
+        .then_some(Value::Bool(true))
+}
 
 /// Contenu d'une base pour l'interface (#163) : le contenu riche de chaque ligne est retiré et
 /// remplacé par son aperçu (`preview`) ; la fiche le charge à son ouverture.
@@ -268,6 +350,26 @@ fn splittable<'a>(kind: &PageKind, schema: u16, content: &'a Value) -> Option<&'
     }
     let rows = content.get("rows")?.as_array()?;
     rows.iter().all(Value::is_object).then_some(rows)
+}
+
+/// Une ligne de la base porte un aperçu.
+fn has_preview(content: &Value) -> bool {
+    content
+        .get("rows")
+        .and_then(Value::as_array)
+        .is_some_and(|rows| rows.iter().any(|row| row.get("preview").is_some()))
+}
+
+/// Retire l'aperçu (`preview`) des lignes d'une base, qui ne s'enregistre jamais.
+fn strip_previews(content: &mut Value) {
+    let Some(rows) = content.get_mut("rows").and_then(Value::as_array_mut) else {
+        return;
+    };
+    for row in rows {
+        if let Some(object) = row.as_object_mut() {
+            object.remove("preview");
+        }
+    }
 }
 
 fn splittable_mut<'a>(kind: &PageKind, schema: u16, content: &'a mut Value) -> Option<&'a mut Vec<Value>> {
@@ -760,7 +862,13 @@ impl SqliteStore {
         content: &mut Value,
     ) -> Result<Option<RowsDiff>> {
         let Some(rows) = splittable_mut(kind, schema, content) else {
-            // Rien à ranger (autre type, lignes inhabituelles) : le contenu garde tout.
+            // Rien à ranger (autre type, lignes inhabituelles) : le contenu garde tout, sauf
+            // l'aperçu que l'interface renvoie avec chaque ligne, calculé à la lecture et jamais
+            // enregistré (il partirait sinon au coffre et dans les exports).
+            // Même règle que `content_to_store` : une base d'un schéma inconnu reste telle quelle.
+            if *kind == PageKind::Database && content::is_writable(kind, schema) {
+                strip_previews(content);
+            }
             self.conn.execute("DELETE FROM db_rows WHERE page_id = ?1", [page_id])?;
             return Ok(None);
         };
@@ -1040,6 +1148,13 @@ pub(crate) fn content_to_store(kind: &PageKind, schema: u16, content: &Value) ->
         return notebook;
     }
     if splittable(kind, schema, content).is_none() {
+        // Lignes laissées dans le contenu (inhabituelles) : sans l'aperçu que l'interface renvoie
+        // avec chaque ligne, calculé à la lecture. Une base d'un schéma inconnu reste telle quelle.
+        if *kind == PageKind::Database && content::is_writable(kind, schema) && has_preview(content) {
+            let mut content = content.clone();
+            strip_previews(&mut content);
+            return content.to_string();
+        }
         return content.to_string();
     }
     // Sans recopier les lignes : seules les autres clés (propriétés, vues) sont clonées.
@@ -1306,6 +1421,28 @@ mod tests {
         );
         assert!(store.get_page(&id).unwrap().content["rows"][0].get("notes").is_none());
         assert_eq!(notes_to_doc("a\r\nb")["content"][1]["content"][0]["text"], json!("b"));
+    }
+
+    #[test]
+    fn the_preview_names_the_first_image_of_the_content() {
+        let cases: Value =
+            serde_json::from_str(include_str!("../tests/fixtures/row_preview_image_cases.json")).unwrap();
+        for case in cases["cases"].as_array().unwrap() {
+            let mut content = case["content"].clone();
+            if let Some(long) = case["longSrc"].as_u64() {
+                let text = content.to_string().replace("LONGUE", &"a".repeat(long as usize));
+                content = serde_json::from_str(&text).unwrap();
+            }
+            let image = preview(&content)
+                .and_then(|p| p.get("image").cloned())
+                .unwrap_or(Value::Null);
+            let expected = if case["image"] == "$src" {
+                content["content"][0]["attrs"]["src"].clone()
+            } else {
+                case["image"].clone()
+            };
+            assert_eq!(image, expected, "{}", case["name"]);
+        }
     }
 
     #[test]
@@ -1817,6 +1954,33 @@ mod tests {
         let empty = content(vec![]);
         write(&store, &id, empty.clone());
         assert_eq!(store.get_page(&id).unwrap().content, empty);
+    }
+
+    /// L'aperçu (`preview`) est calculé à la lecture et n'est jamais enregistré, même pour une base
+    /// dont les lignes restent dans le contenu (lignes inhabituelles) ou dont deux lignes ont le
+    /// même identifiant : l'interface le renvoie avec chaque ligne.
+    #[test]
+    fn the_preview_is_never_stored() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let id = base(&store);
+        let with_preview = |id: &str| {
+            let mut r = row(id, "Un");
+            r["preview"] = json!({ "text": "Note", "image": "https://exemple.fr/i.png" });
+            r
+        };
+        for rows in [
+            vec![with_preview("a"), json!("pas une ligne")],
+            vec![with_preview("a"), with_preview("a")],
+        ] {
+            write(&store, &id, content(rows));
+            assert!(
+                !raw(&store, &id).to_string().contains("preview"),
+                "{}",
+                raw(&store, &id)
+            );
+            let read = store.get_page(&id).unwrap().content;
+            assert!(!read.to_string().contains("preview"), "{read}");
+        }
     }
 
     /// Base d'avant #97 (schéma 7) : la migration n° 8 déplace ses lignes sans rien perdre.

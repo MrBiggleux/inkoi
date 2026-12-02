@@ -1,0 +1,406 @@
+{
+  "description": "Image de l'aperçu d'une ligne (`preview.image`) : la première image de son contenu que la carte sait afficher (même règle que l'interface : forme d'un identifiant de pièce jointe, `isSafeImage`). Une pièce jointe ou une adresse https:// courte (2 048 unités UTF-16 au plus) y est recopiée ; une image data: sûre ou une adresse https:// plus longue est signalée par `true`, la carte lit alors le contenu ; une image que la carte ne saurait pas afficher (http:, SVG data:, adresse mal formée) est passée. `longSrc` remplace LONGUE par autant de « a » ; `image: \"$src\"` attend l'adresse elle-même. Suite partagée par le cœur (db_rows::preview) et l'interface (rowPreview, firstImage).",
+  "cases": [
+    {
+      "name": "sans image",
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Note"
+              }
+            ]
+          }
+        ]
+      },
+      "image": null
+    },
+    {
+      "name": "image seule : l'aperçu n'est plus vide",
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "0b6c2f0e-1a2b-4c3d-8e9f-001122334455.png"
+            }
+          }
+        ]
+      },
+      "image": "0b6c2f0e-1a2b-4c3d-8e9f-001122334455.png"
+    },
+    {
+      "name": "la pièce jointe passe avant l'adresse",
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "a1.png",
+              "src": "https://exemple.fr/b.png"
+            }
+          }
+        ]
+      },
+      "image": "a1.png"
+    },
+    {
+      "name": "identifiant douteux : l'adresse sert",
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "../x.png",
+              "src": "https://exemple.fr/b.png"
+            }
+          }
+        ]
+      },
+      "image": "https://exemple.fr/b.png"
+    },
+    {
+      "name": "première image dans l'ordre du document, même imbriquée",
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "bulletList",
+            "content": [
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "image",
+                    "attrs": {
+                      "src": "https://exemple.fr/premiere.png"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "seconde.png"
+            }
+          }
+        ]
+      },
+      "image": "https://exemple.fr/premiere.png"
+    },
+    {
+      "name": "bloc image vide ignoré",
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "image",
+            "attrs": {
+              "src": ""
+            }
+          },
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "b2.webp"
+            }
+          }
+        ]
+      },
+      "image": "b2.webp"
+    },
+    {
+      "name": "pièce jointe de type image",
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "attachment",
+            "attrs": {
+              "id": "c3.jpg",
+              "mime": "image/jpeg",
+              "name": "photo.jpg"
+            }
+          }
+        ]
+      },
+      "image": "c3.jpg"
+    },
+    {
+      "name": "pièce jointe d'un autre type ignorée",
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "attachment",
+            "attrs": {
+              "id": "d4.pdf",
+              "mime": "application/pdf"
+            }
+          }
+        ]
+      },
+      "image": null
+    },
+    {
+      "name": "image data: : signalée, pas recopiée",
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "image",
+            "attrs": {
+              "src": "data:image/png;base64,iVBORw0KGgo="
+            }
+          }
+        ]
+      },
+      "image": true
+    },
+    {
+      "name": "adresse trop longue : signalée, pas recopiée",
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "image",
+            "attrs": {
+              "src": "https://exemple.fr/LONGUE"
+            }
+          }
+        ]
+      },
+      "longSrc": 2100,
+      "image": true
+    },
+    {
+      "name": "adresse http: passée",
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "image",
+            "attrs": {
+              "src": "http://exemple.fr/a.png"
+            }
+          }
+        ]
+      },
+      "image": null
+    },
+    {
+      "name": "adresse http: passée, l'image suivante sert",
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "image",
+            "attrs": {
+              "src": "http://exemple.fr/a.png"
+            }
+          },
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "e5.png"
+            }
+          }
+        ]
+      },
+      "image": "e5.png"
+    },
+    {
+      "name": "HTTPS en capitales",
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "image",
+            "attrs": {
+              "src": "HTTPS://EXEMPLE.FR/A.PNG"
+            }
+          }
+        ]
+      },
+      "image": "HTTPS://EXEMPLE.FR/A.PNG"
+    },
+    {
+      "name": "adresse https: mal formée passée",
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "image",
+            "attrs": {
+              "src": "https:sans-slash.png"
+            }
+          }
+        ]
+      },
+      "image": null
+    },
+    {
+      "name": "SVG data: passé",
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "image",
+            "attrs": {
+              "src": "data:image/svg+xml;base64,PHN2Zy8+"
+            }
+          }
+        ]
+      },
+      "image": null
+    },
+    {
+      "name": "JPEG data: en capitales signalé",
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "image",
+            "attrs": {
+              "src": "DATA:IMAGE/JPEG;base64,/9j/"
+            }
+          }
+        ]
+      },
+      "image": true
+    },
+    {
+      "name": "2 048 unités, caractère hors plan de base à la coupure : recopiée",
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "image",
+            "attrs": {
+              "src": "https://exemple.fr/LONGUE😀"
+            }
+          }
+        ]
+      },
+      "longSrc": 2027,
+      "image": "$src"
+    },
+    {
+      "name": "2 049 unités, caractère hors plan de base à la coupure : signalée",
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "image",
+            "attrs": {
+              "src": "https://exemple.fr/LONGUE😀"
+            }
+          }
+        ]
+      },
+      "longSrc": 2028,
+      "image": true
+    },
+    {
+      "name": "image dans une citation",
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "blockquote",
+            "content": [
+              {
+                "type": "image",
+                "attrs": {
+                  "attachment": "f6.png"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "image": "f6.png"
+    },
+    {
+      "name": "image dans un bloc replié",
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "details",
+            "content": [
+              {
+                "type": "detailsSummary",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Plus"
+                  }
+                ]
+              },
+              {
+                "type": "detailsContent",
+                "content": [
+                  {
+                    "type": "image",
+                    "attrs": {
+                      "src": "https://exemple.fr/d.png"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "image": "https://exemple.fr/d.png"
+    },
+    {
+      "name": "pièce jointe image à id vide passée",
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "attachment",
+            "attrs": {
+              "id": "",
+              "mime": "image/png"
+            }
+          }
+        ]
+      },
+      "image": null
+    },
+    {
+      "name": "pièce jointe image à id douteux passée",
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "attachment",
+            "attrs": {
+              "id": "../x.png",
+              "mime": "image/png"
+            }
+          },
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "g7.png"
+            }
+          }
+        ]
+      },
+      "image": "g7.png"
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 // Glisser-déposer de l'arbre par événements pointeur (issue 4) : souris, stylet et doigt (appui
-// long), là où le glisser-déposer HTML5 ne marchait qu'à la souris. Échap annule ; près des
-// bords, la liste défile.
+// long), là où le glisser-déposer HTML5 ne marchait qu'à la souris. Échap annule, comme une
+// fenêtre qui perd la main ou se cache ; près des bords, la liste défile.
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
 import type { PageSummary } from '@/lib/types';
 import { dropPlace, dropZone, type DropZone, type TreePlace, type TreeRow } from './tree';
@@ -166,6 +166,14 @@ export function useTreeDrag(
           end(false);
         }
       };
+      // La fenêtre perd la main en plein glisser (autre application passée au premier plan, par
+      // ⌘ Tab par exemple ; fenêtre ou onglet caché) : le relâcher peut ne jamais arriver, le
+      // glisser est annulé plutôt que laissé en cours. Un bouton relâché hors de la fenêtre, lui,
+      // envoie en général son `pointerup` (macOS) et dépose comme d'habitude.
+      const lost = () => end(false);
+      const hidden = () => {
+        if (document.visibilityState === 'hidden') end(false);
+      };
 
       if (touch) state.timer = window.setTimeout(start, LONG_PRESS_MS);
       window.addEventListener('pointermove', move, { passive: false });
@@ -173,6 +181,8 @@ export function useTreeDrag(
       window.addEventListener('pointercancel', cancel);
       window.addEventListener('keydown', key, true);
       window.addEventListener('touchmove', blockScroll, { passive: false });
+      window.addEventListener('blur', lost);
+      document.addEventListener('visibilitychange', hidden);
       cleanup.current = () => {
         window.clearTimeout(state.timer);
         window.removeEventListener('pointermove', move);
@@ -180,6 +190,8 @@ export function useTreeDrag(
         window.removeEventListener('pointercancel', cancel);
         window.removeEventListener('keydown', key, true);
         window.removeEventListener('touchmove', blockScroll);
+        window.removeEventListener('blur', lost);
+        document.removeEventListener('visibilitychange', hidden);
         pending.current = null;
         setDraggedId(null);
         setTarget(null);

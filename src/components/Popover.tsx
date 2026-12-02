@@ -44,28 +44,58 @@ export function Popover({
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
   useFocusReturn(ref, anchor);
 
+  // Côté de l'ancre (dessous, ou dessus faute de place) : un popover passé au-dessus y reste tant
+  // qu'il est ouvert, et ce choix s'oublie à sa fermeture. Il ne saute donc pas d'un côté à l'autre quand son contenu rapetisse puis
+  // grandit (recherche) ; seul un contenu qui ne tient plus dessous le fait passer au-dessus, une
+  // fois, plutôt que de recouvrir son ancre.
+  const side = useRef<{ anchor: HTMLElement; above: boolean } | null>(null);
   useLayoutEffect(() => {
-    if (!anchor || !ref.current) return;
-    const a = anchor.getBoundingClientRect();
-    const p = ref.current.getBoundingClientRect();
-    let left =
-      placement === 'bottom-end'
-        ? a.right - p.width
-        : placement === 'right-start'
-          ? a.right + GAP
-          : a.left;
-    let top =
-      placement === 'right-start'
-        ? a.top
-        : placement === 'top-start'
-          ? a.top - p.height - GAP
-          : a.bottom + GAP;
-    // Retourne au-dessus s'il n'y a pas la place en dessous.
-    if (top + p.height > window.innerHeight - MARGIN && placement.startsWith('bottom'))
-      top = a.top - p.height - GAP;
-    left = Math.min(Math.max(MARGIN, left), window.innerWidth - p.width - MARGIN);
-    top = Math.min(Math.max(MARGIN, top), window.innerHeight - p.height - MARGIN);
-    setPosition({ left, top });
+    const element = ref.current;
+    // Fermé : le côté est oublié. Rouvert sur le même bouton (menu resté monté), il se choisit de
+    // nouveau d'après la place du moment, la page ayant pu défiler.
+    if (!anchor) side.current = null;
+    if (!anchor || !element) return;
+    const place = () => {
+      const a = anchor.getBoundingClientRect();
+      // Mesuré à gauche de la fenêtre : un popover ajusté à son contenu, près du bord droit, y
+      // serait rétréci, et sa largeur dépendrait de sa position (il glisserait vers la gauche).
+      const shown = element.style.left;
+      element.style.left = '0px';
+      const p = element.getBoundingClientRect();
+      element.style.left = shown;
+      let left =
+        placement === 'bottom-end'
+          ? a.right - p.width
+          : placement === 'right-start'
+            ? a.right + GAP
+            : a.left;
+      let top =
+        placement === 'right-start'
+          ? a.top
+          : placement === 'top-start'
+            ? a.top - p.height - GAP
+            : a.bottom + GAP;
+      if (placement.startsWith('bottom')) {
+        // Retourne au-dessus s'il n'y a pas la place en dessous ; jamais l'inverse.
+        const room = top + p.height <= window.innerHeight - MARGIN;
+        if (side.current?.anchor !== anchor) side.current = { anchor, above: !room };
+        else if (!room) side.current.above = true;
+        // Au-dessus, collé à son ancre par le bas.
+        if (side.current.above) top = a.top - p.height - GAP;
+      }
+      left = Math.min(Math.max(MARGIN, left), window.innerWidth - p.width - MARGIN);
+      top = Math.min(Math.max(MARGIN, top), window.innerHeight - p.height - MARGIN);
+      setPosition((current) =>
+        current?.left === left && current.top === top ? current : { left, top },
+      );
+    };
+    place();
+    // Un contenu qui change de taille après coup (vue changée, liste chargée ou filtrée) reborne
+    // le popover dans la fenêtre, du côté choisi : sans cela, il sortait par le bas.
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(place);
+    observer.observe(element);
+    return () => observer.disconnect();
   }, [anchor, placement, children]);
 
   useLayoutEffect(() => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   cardCoverInRow,
+  cardHasPicture,
   cardImageInRow,
   cardImageSource,
   cardPicture,
@@ -158,5 +159,41 @@ describe('image d’une carte', () => {
     expect(firstImage(doc)).toBe('i.png');
     expect(firstImage({ type: 'doc', content: [] })).toBeNull();
     expect(firstImage(null)).toBeNull();
+  });
+});
+
+describe('cadre d’une carte, décidé sans lire le contenu', () => {
+  const board = (card: View['card']) => view({ type: 'board', card });
+  const photo = { ref: 'p.jpg', name: 'p.jpg' };
+  it('l’aperçu dit si le contenu a une image', () => {
+    const content = board({ image: 'content' });
+    expect(cardHasPicture('p', db, content, { ...row({}), preview: { image: 'a.png' } })).toBe(
+      true,
+    );
+    expect(cardHasPicture('p', db, content, { ...row({}), preview: { image: true } })).toBe(true);
+    expect(cardHasPicture('p', db, content, { ...row({}), preview: { text: 'Note' } })).toBe(false);
+    expect(cardHasPicture('p', db, content, row({}))).toBe(false);
+    // Contenu sans image : la couverture de la ligne prend le cadre (`cardPicture`).
+    expect(cardHasPicture('p', db, content, row({}, 'https://c.fr/c.png'))).toBe(true);
+  });
+
+  it('automatique, propriété, aucune', () => {
+    expect(cardHasPicture('p', db, board({ image: 'auto' }), row({ f: [photo] }))).toBe(true);
+    expect(cardHasPicture('p', db, board({ image: 'auto' }), row({}))).toBe(false);
+    expect(
+      cardHasPicture('p', db, board({ image: 'auto' }), {
+        ...row({}),
+        coverLook: { type: 'gradient', value: 'aurore' },
+      }),
+    ).toBe(true);
+    const property = board({ image: 'property', imageProperty: 'f' });
+    expect(cardHasPicture('p', db, property, row({ f: [photo] }))).toBe(true);
+    // La propriété choisie est vide : ni la couverture ni le contenu ne la remplacent.
+    expect(
+      cardHasPicture('p', db, property, { ...row({}, 'c.png'), preview: { image: 'a.png' } }),
+    ).toBe(false);
+    expect(cardHasPicture('p', db, board({ image: 'none' }), row({ f: [photo] }, 'c.png'))).toBe(
+      false,
+    );
   });
 });

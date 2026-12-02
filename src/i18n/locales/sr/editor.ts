@@ -279,6 +279,8 @@ export const editor: Messages['editor'] = {
       },
       icon: 'Ikona',
       noIcon: 'Bez ikone',
+      allIcons: 'Sve ikone',
+      back: 'Nazad',
       color: 'Boja',
       names: {
         info: 'Info',

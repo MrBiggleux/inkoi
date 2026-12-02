@@ -143,6 +143,36 @@ fn blocs_courants() {
 }
 
 #[test]
+fn icone_d_un_encadre() {
+    let callout = |icon: Value| {
+        let out = convert_blocks(
+            &[block(
+                "callout",
+                json!({ "rich_text": rt("Note"), "icon": icon, "color": "default" }),
+            )],
+            &mut assets(),
+        );
+        out[0]["attrs"]["emoji"].as_str().unwrap().to_owned()
+    };
+    assert_eq!(callout(json!({ "type": "emoji", "emoji": "👇" })), "👇");
+    // Image gardée : l'encadré la montre comme l'icône d'une page.
+    let external = "https://exemple.org/icone.png";
+    assert_eq!(
+        callout(json!({ "type": "external", "external": { "url": external } })),
+        external
+    );
+    let custom = "https://s3.us-west-2.amazonaws.com/public.notion-static.com/e.png";
+    assert_eq!(
+        callout(json!({ "type": "custom_emoji", "custom_emoji": { "url": custom } })),
+        custom
+    );
+    // Hébergée par Notion, l'adresse expire : l'icône par défaut.
+    let hosted = json!({ "type": "file", "file": { "url": "https://prod-files-secure.s3.us-west-2.amazonaws.com/i.png?X-Amz=1" } });
+    assert_eq!(callout(hosted), "💡");
+    assert_eq!(callout(Value::Null), "💡");
+}
+
+#[test]
 fn texte_enrichi_et_mentions() {
     let mut a = assets();
     let rich = json!([

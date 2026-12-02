@@ -9,20 +9,31 @@ import {
   type NodeViewProps,
 } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowDownToLine,
   ArrowLeftToLine,
   ArrowRightToLine,
   ArrowUpToLine,
+  ChevronLeft,
   Columns3,
   Heading,
   Palette,
   Rows3,
+  SmilePlus,
   Trash2,
 } from 'lucide-react';
 import { Popover, useAnchor } from '@/components/Popover';
+import { IconPicker } from '@/features/icons/IconPicker';
 import { t, useT } from '@/i18n';
-import { CALLOUT_LOOKS, CALLOUT_PRESETS, calloutLook, presetOf } from './callouts';
+import {
+  CALLOUT_LOOKS,
+  CALLOUT_PRESETS,
+  DEFAULT_CALLOUT_EMOJI,
+  calloutIcon,
+  calloutLook,
+  presetOf,
+} from './callouts';
 import { toneLabel } from './colorLabels';
 import { columnCountPlugin } from './columnCount';
 import './blocks.css';
@@ -116,88 +127,176 @@ const CALLOUT_EMOJIS = [
   '🗓️',
 ];
 
+/**
+ * Icône montrée dans le bouton d'un encadré : un emoji, une image (icône personnelle, icône importée
+ * de Notion) ou, pour une valeur que l'éditeur ne sait pas montrer (`unknown`, image introuvable),
+ * l'icône par défaut. La valeur enregistrée n'est jamais touchée.
+ */
+function CalloutIconView({ value }: { value: unknown }) {
+  const icon = calloutIcon(value);
+  const [broken, setBroken] = useState<string | null>(null);
+  if (icon.kind === 'none') return <Palette size={14} aria-hidden />;
+  if (icon.kind === 'text') return <>{icon.text}</>;
+  if (icon.kind === 'image' && broken !== icon.src)
+    return (
+      <img
+        className="callout-icon-image"
+        src={icon.src}
+        alt=""
+        draggable={false}
+        onError={() => setBroken(icon.src)}
+      />
+    );
+  return <>{DEFAULT_CALLOUT_EMOJI}</>;
+}
+
 function CalloutView({ node, updateAttributes }: NodeViewProps) {
   const t = useT();
   const picker = useAnchor();
+  // Le menu a deux vues : ses réglages, et toutes les icônes (le sélecteur des pages).
+  const [allIcons, setAllIcons] = useState(false);
+  const more = useRef<HTMLButtonElement>(null);
+  const allIconsRef = useRef<HTMLDivElement>(null);
+  // Le bouton « Toutes les icônes » disparaît avec la vue : le focus va au sélecteur (son champ
+  // de recherche le prend de lui-même ; ouvert sur les icônes personnelles, son onglet affiché),
+  // jamais à <body>.
+  useEffect(() => {
+    if (!allIcons) return;
+    const frame = requestAnimationFrame(() => {
+      const box = allIconsRef.current;
+      if (!box || box.contains(document.activeElement)) return;
+      // L'onglet affiché d'abord (un seul sélecteur en donnerait le premier du document).
+      const tab = box.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+      (tab ?? box.querySelector<HTMLElement>('button'))?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [allIcons]);
   const tone = node.attrs.color as CalloutTone;
-  const emoji = String(node.attrs.emoji ?? '');
+  const emoji = typeof node.attrs.emoji === 'string' ? node.attrs.emoji : '';
+  const hasIcon = calloutIcon(node.attrs.emoji).kind !== 'none';
   const look = calloutLook(node.attrs.look);
   const preset = presetOf(node.attrs);
+  const close = () => {
+    picker.close();
+    setAllIcons(false);
+  };
+  const back = () => {
+    setAllIcons(false);
+    // Astuce React : le bouton revient au rendu suivant ; on attend qu'il soit dans le document.
+    requestAnimationFrame(() => more.current?.focus());
+  };
   return (
     <NodeViewWrapper className="callout" data-color={tone} data-look={look}>
       <button
-        className={emoji ? 'callout-emoji' : 'callout-emoji empty'}
+        className={hasIcon ? 'callout-emoji' : 'callout-emoji empty'}
         contentEditable={false}
-        onClick={picker.toggle}
+        onClick={(event) => {
+          setAllIcons(false);
+          picker.toggle(event);
+        }}
         title={t('editor.blocks.calloutPicker')}
         aria-label={t('editor.blocks.calloutPicker')}
       >
-        {emoji || <Palette size={14} aria-hidden />}
+        <CalloutIconView value={node.attrs.emoji} />
       </button>
-      <Popover anchor={picker.anchor} onClose={picker.close} className="callout-picker">
-        <p className="callout-picker-title">{t('editor.blocks.callout.presets')}</p>
-        <div className="callout-presets">
-          {CALLOUT_PRESETS.map((p) => (
-            <button
-              key={p.id}
-              data-color={p.color}
-              aria-pressed={preset === p.id}
-              onClick={() => updateAttributes({ emoji: p.emoji, color: p.color })}
-            >
-              <span aria-hidden>{p.emoji}</span> {t(`editor.blocks.callout.names.${p.id}`)}
+      <Popover
+        anchor={picker.anchor}
+        onClose={close}
+        className={allIcons ? 'callout-picker all-icons' : 'callout-picker'}
+      >
+        {allIcons ? (
+          <>
+            <button className="btn small ghost callout-back" onClick={back}>
+              <ChevronLeft size={14} aria-hidden /> {t('editor.blocks.callout.back')}
             </button>
-          ))}
-        </div>
-        <p className="callout-picker-title">{t('editor.blocks.callout.look')}</p>
-        <div className="callout-looks">
-          {CALLOUT_LOOKS.map((l) => (
-            <button
-              key={l}
-              data-look={l}
-              data-color={tone}
-              aria-pressed={look === l}
-              title={t(`editor.blocks.callout.looks.${l}`)}
-              aria-label={t(`editor.blocks.callout.looks.${l}`)}
-              onClick={() => updateAttributes({ look: l === 'filled' ? null : l })}
-            >
-              <span className="callout-look-sample" aria-hidden />
-            </button>
-          ))}
-        </div>
-        <p className="callout-picker-title">{t('editor.blocks.callout.icon')}</p>
-        <div className="callout-emojis">
-          {CALLOUT_EMOJIS.map((e) => (
-            <button
-              key={e}
-              onClick={() => updateAttributes({ emoji: e })}
-              aria-pressed={e === emoji}
-              className={e === emoji ? 'active' : ''}
-            >
-              {e}
-            </button>
-          ))}
-        </div>
-        <button
-          className="callout-no-icon"
-          aria-pressed={!emoji}
-          onClick={() => updateAttributes({ emoji: '' })}
-        >
-          {t('editor.blocks.callout.noIcon')}
-        </button>
-        <p className="callout-picker-title">{t('editor.blocks.callout.color')}</p>
-        <div className="callout-tones">
-          {CALLOUT_TONES.map((c) => (
-            <button
-              key={c}
-              data-color={c}
-              title={toneLabel(c)}
-              aria-label={t('editor.colors.toneNamed', { color: toneLabel(c) })}
-              aria-pressed={c === tone}
-              className={c === tone ? 'active' : ''}
-              onClick={() => updateAttributes({ color: c })}
-            />
-          ))}
-        </div>
+            <div ref={allIconsRef} className="callout-all-icons">
+              <IconPicker
+                current={emoji || null}
+                label={t('editor.blocks.callout.icon')}
+                removeLabel={t('editor.blocks.callout.noIcon')}
+                onPick={(icon) => {
+                  updateAttributes({ emoji: icon ?? '' });
+                  close();
+                }}
+              />
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="callout-picker-title">{t('editor.blocks.callout.presets')}</p>
+            <div className="callout-presets">
+              {CALLOUT_PRESETS.map((p) => (
+                <button
+                  key={p.id}
+                  data-color={p.color}
+                  aria-pressed={preset === p.id}
+                  onClick={() => updateAttributes({ emoji: p.emoji, color: p.color })}
+                >
+                  <span aria-hidden>{p.emoji}</span> {t(`editor.blocks.callout.names.${p.id}`)}
+                </button>
+              ))}
+            </div>
+            <p className="callout-picker-title">{t('editor.blocks.callout.look')}</p>
+            <div className="callout-looks">
+              {CALLOUT_LOOKS.map((l) => (
+                <button
+                  key={l}
+                  data-look={l}
+                  data-color={tone}
+                  aria-pressed={look === l}
+                  title={t(`editor.blocks.callout.looks.${l}`)}
+                  aria-label={t(`editor.blocks.callout.looks.${l}`)}
+                  onClick={() => updateAttributes({ look: l === 'filled' ? null : l })}
+                >
+                  <span className="callout-look-sample" aria-hidden />
+                </button>
+              ))}
+            </div>
+            <p className="callout-picker-title">{t('editor.blocks.callout.icon')}</p>
+            <div className="callout-emojis">
+              {CALLOUT_EMOJIS.map((e) => (
+                <button
+                  key={e}
+                  onClick={() => updateAttributes({ emoji: e })}
+                  aria-pressed={e === emoji}
+                  className={e === emoji ? 'active' : ''}
+                >
+                  {e}
+                </button>
+              ))}
+            </div>
+            <div className="callout-icon-actions">
+              <button
+                className="callout-no-icon"
+                aria-pressed={!hasIcon}
+                onClick={() => updateAttributes({ emoji: '' })}
+              >
+                {t('editor.blocks.callout.noIcon')}
+              </button>
+              <button
+                ref={more}
+                className="callout-no-icon callout-more"
+                onClick={() => setAllIcons(true)}
+              >
+                <SmilePlus size={14} aria-hidden /> {t('editor.blocks.callout.allIcons')}
+              </button>
+            </div>
+            <p className="callout-picker-title">{t('editor.blocks.callout.color')}</p>
+            <div className="callout-tones">
+              {CALLOUT_TONES.map((c) => (
+                <button
+                  key={c}
+                  data-color={c}
+                  title={toneLabel(c)}
+                  aria-label={t('editor.colors.toneNamed', { color: toneLabel(c) })}
+                  aria-pressed={c === tone}
+                  className={c === tone ? 'active' : ''}
+                  onClick={() => updateAttributes({ color: c })}
+                />
+              ))}
+            </div>
+          </>
+        )}
       </Popover>
       <NodeViewContent className="callout-content" />
     </NodeViewWrapper>
@@ -213,7 +312,11 @@ export const Callout = Node.create({
 
   addAttributes() {
     return {
-      emoji: { default: '💡', parseHTML: (el) => el.getAttribute('data-emoji') ?? '💡' },
+      // Un emoji, une icône image ou rien (`calloutIcon`, `callouts.ts`).
+      emoji: {
+        default: DEFAULT_CALLOUT_EMOJI,
+        parseHTML: (el) => el.getAttribute('data-emoji') ?? DEFAULT_CALLOUT_EMOJI,
+      },
       color: { default: 'blue', parseHTML: (el) => el.getAttribute('data-color') ?? 'blue' },
       // Style (`callouts.ts`) : absent, « fond et cadre ».
       look: {
