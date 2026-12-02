@@ -131,20 +131,22 @@ export const sync: Messages['sync'] = {
     copyTitle: 'Copy the vault',
     changeTitle: 'Change folder',
     moveIntro:
-      'The vault is copied to the chosen folder, the copy is checked, then this device is linked to it: same vault, same passphrase, nothing is sent again. If the folder already contains this vault, the device is linked to it without copying. The old folder stays in place.',
+      'The vault is copied to the chosen folder, the copy is checked, then this device is linked to it: same vault, same passphrase, nothing is sent again. If the folder already contains this vault, it is completed from the current folder, then the device is linked to it. The old folder stays in place.',
     copyIntro:
       'A checked copy of the vault, on a USB stick, an external drive or a network share. The sync folder does not change.',
     copyContains:
       'The copy is encrypted like the vault: it can be read with the passphrase, on any computer, with “Join a vault” then “Take over the vault”. It contains neither the settings specific to this device nor the unnamed versions of pages: for a complete archive, use “Export all my data” (Settings › Data).',
     changeIntro:
-      'The vault has moved: choose the folder where it now is. This device is linked to it as it is, under the same name, without sending anything again.',
+      'The vault has moved: choose the folder where it now is. This device is linked to it under the same name; it only sends again what this folder lacks.',
     noFolder: 'No folder chosen',
     choose: 'Choose the folder…',
     chooseAnother: 'Change',
     state: {
       free: 'Free folder: the vault will be copied here',
       sameVault:
-        'This folder already contains this vault: this device will be linked to it without copying',
+        'This folder already contains this vault: this device will be linked to it, and will send again whatever it lacks',
+      sameVaultComplete:
+        'This folder already contains this vault: it will be completed from the current folder, then this device will be linked to it',
       sameVaultCopy:
         'This folder already contains a copy of this vault: choose another one, or remove it first',
       otherVault: 'This folder contains another vault: choose another one',
@@ -173,19 +175,48 @@ export const sync: Messages['sync'] = {
       one: 'Checked copy: {count} file ({size}).',
       other: 'Checked copy: {count} files ({size}).',
     },
-    doneRelink: 'This device now syncs in this folder. Nothing was sent again.',
+    doneRelink: 'This device now syncs in this folder.',
     carried: {
-      one: '{count} file written by this device since the copy was carried over.',
-      other: '{count} files written by this device since the copy were carried over.',
+      one: '{count} file this folder did not have, or had in an older version, was added from the previous folder and checked ({size}).',
+      other:
+        '{count} files this folder did not have, or had in an older version, were added from the previous folder and checked ({size}).',
     },
-    sourceMissing: 'The old folder is no longer reachable: nothing could be compared with it.',
+    sourceMissing: 'The old folder is no longer reachable: nothing could be taken from it.',
+    unreadable: {
+      one: '{count} file of the old folder could not be read: it was left aside.',
+      other: '{count} files of the old folder could not be read: they were left aside.',
+    },
+    refreshFailed:
+      'Pages changed in the old folder could not be reloaded on screen ({error}): reopen them to see their latest version.',
+    journalDamaged: {
+      one: '{count} log file of the new folder is damaged: Inkoi does not replace it. What this device knows of it will be sent there again at the next sync.',
+      other:
+        '{count} log files of the new folder are damaged: Inkoi does not replace them. What this device knows of them will be sent there again at the next sync.',
+    },
+    journalGaps: {
+      one: '{count} log of the old folder stops at a missing file: what follows could not be read, and the old folder cannot be deleted until that file comes back.',
+      other:
+        '{count} logs of the old folder stop at a missing file: what follows could not be read, and the old folder cannot be deleted until those files come back.',
+    },
+    journalNewer: {
+      one: '{count} log of the old folder contains changes from a newer version of Inkoi: they could not be read. Update Inkoi.',
+      other:
+        '{count} logs of the old folder contain changes from a newer version of Inkoi: they could not be read. Update Inkoi.',
+    },
+    republish: {
+      one: 'This folder does not have everything this device had published: {count} page or document will be sent again at the next sync.',
+      other:
+        'This folder does not have everything this device had published: {count} pages or documents will be sent again at the next sync.',
+    },
+    nothingToSend:
+      'This folder already has everything this device had published: nothing to send again.',
     otherDevices:
-      'On your other devices, open Settings › Sync, then “Change folder…”, and choose the new folder: they are linked to it without sending anything again.',
+      'On your other devices, open Settings › Sync, then “Change folder…”, and choose the new folder: they are linked to it under the same name.',
   },
   /** The vault is no longer in the sync folder (moved from another device). */
   moved: {
     title: 'The vault is no longer in this folder',
-    hint: 'If the drive is disconnected, plug it back in. If the vault was moved from another device, link this one to the new folder: nothing will be sent again.',
+    hint: 'If the drive is disconnected, plug it back in. If the vault was moved from another device, link this one to the new folder, without creating a new vault.',
   },
   /** Old vault folder, left in place after a move. */
   oldFolder: {
@@ -197,6 +228,11 @@ export const sync: Messages['sync'] = {
     confirmMessage:
       'The vault files will be permanently deleted from “{folder}”. The vault stays intact in its new folder.',
     removed: 'Old vault folder deleted.',
+    removedRepaired: {
+      one: 'Old vault folder deleted. {count} damaged attachment of the new folder was repaired first.',
+      other:
+        'Old vault folder deleted. {count} damaged attachments of the new folder were repaired first.',
+    },
   },
   indicator: {
     syncing: 'Syncing…',

@@ -121,7 +121,11 @@ export const errors: Messages['errors'] = {
   vaultCopyMismatch:
     'Ponovo pročitana kopija se razlikuje od izvornog sefa: uklonjena je, ništa drugo nije izmenjeno',
   syncFolderAhead:
-    'Stara fascikla sadrži datoteke kojih nema u novoj ({subject}): neki drugi uređaj i dalje piše u nju. Prvo ga povežite sa novom fasciklom; ništa nije obrisano',
+    'Stara fascikla sadrži datoteke kojih nema u novoj, ili nisu čitljive ({subject}): neki drugi uređaj možda i dalje piše u nju, ili neka datoteka nedostaje. Prvo povežite ostale uređaje sa novom fasciklom i pustite ih da se sinhronizuju; ništa nije obrisano. Ako ste sigurni da ništa nećete izgubiti, izaberite „Zadrži je“ i obrišite fasciklu ručno',
+  vaultSymlink:
+    'Sef sadrži simboličku vezu ({subject}): Inkoi je ne prati, kopija bi bila nepotpuna. Zamenite je fasciklom ili datotekom na koju pokazuje; ništa nije izmenjeno',
+  syncOldFolderMissing:
+    'Stara fascikla nije pronađena (disk nije povezan, ili je fascikla već obrisana): ništa nije obrisano. Povežite disk ponovo, ili izaberite „Zadrži je“ da se više ne nudi',
   updateFailed: 'Ažuriranje nije uspelo',
   updateChecksum: 'Oštećena datoteka ažuriranja ({subject}): otisak se ne poklapa, obrisana je',
   updateSignature:

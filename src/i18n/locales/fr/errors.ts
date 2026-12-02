@@ -131,7 +131,11 @@ export const errors = {
   vaultCopyMismatch:
     'La copie relue diffère du coffre d’origine : elle a été retirée, rien d’autre n’a changé',
   syncFolderAhead:
-    'L’ancien dossier contient des fichiers que le nouveau n’a pas ({subject}) : un autre appareil y écrit encore. Reliez-le d’abord au nouveau dossier ; rien n’a été supprimé',
+    'L’ancien dossier contient des fichiers que le nouveau n’a pas, ou pas lisibles ({subject}) : un autre appareil y écrit peut-être encore, ou un fichier y manque. Reliez d’abord vos autres appareils au nouveau dossier et laissez-les synchroniser ; rien n’a été supprimé. Si vous êtes sûr de ne rien perdre, choisissez « Le garder » et supprimez le dossier à la main',
+  vaultSymlink:
+    'Le coffre contient un lien symbolique ({subject}) : Inkoi ne le suit pas, la copie serait incomplète. Remplacez-le par le dossier ou le fichier qu’il désigne ; rien n’a été modifié',
+  syncOldFolderMissing:
+    'Ancien dossier introuvable (lecteur débranché, ou dossier déjà supprimé) : rien n’a été supprimé. Rebranchez le lecteur, ou choisissez « Le garder » pour ne plus le proposer',
   updateFailed: 'Mise à jour impossible',
   updateChecksum:
     'Fichier de mise à jour abîmé ({subject}) : son empreinte ne correspond pas, il a été supprimé',

@@ -1090,7 +1090,8 @@ fn import_with_doc_state(store: &SqliteStore, page: &Page, yjs: bool) -> inkoi_c
 
 /// Journal des documents (#101), avant les versions : les contenus reçus sont en place quand
 /// les versions sont comparées.
-fn pull_docs(store: &Mutex<SqliteStore>, options: &SyncOptions, report: &mut SyncReport) -> Result<()> {
+/// Renvoie le nombre de journaux arrêtés devant un trou (fichier pas encore arrivé).
+fn pull_docs(store: &Mutex<SqliteStore>, options: &SyncOptions, report: &mut SyncReport) -> Result<usize> {
     let lock = || store.lock().map_err(|_| SyncError::Poisoned);
     let mut cursors: Cursors = lock()?
         .get_setting(ydoc::CURSORS_KEY)?
@@ -1110,7 +1111,47 @@ fn pull_docs(store: &Mutex<SqliteStore>, options: &SyncOptions, report: &mut Syn
         }
         store.set_setting(ydoc::CURSORS_KEY, &serde_json::to_value(&cursors)?)
     })?;
-    Ok(())
+    Ok(read.missing)
+}
+
+/// Lit dans le journal du coffre ce que cet appareil n'en a pas encore reçu, et l'applique à ses
+/// documents, sans rien publier ni rien écrire dans le dossier : le premier geste d'un passage,
+/// seul. Avant de quitter un dossier pour un autre (M2.5), l'appareil emporte ainsi dans son état
+/// ce que les autres y ont écrit et qu'il n'avait pas lu ; il le republiera dans le nouveau
+/// dossier si celui-ci ne l'a pas.
+pub fn absorb_journals(store: &Mutex<SqliteStore>, options: &SyncOptions) -> Result<Absorbed> {
+    let mut report = SyncReport::default();
+    let missing = pull_docs(store, options, &mut report)?;
+    Ok(Absorbed {
+        changed: report.changed,
+        unreadable: report.unreadable,
+        stops: JournalStops {
+            journal_gaps: missing as u64,
+            journal_newer: report.newer as u64,
+        },
+    })
+}
+
+/// Ce qu'a lu [`absorb_journals`].
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Absorbed {
+    /// Pages dont le contenu a changé ici.
+    pub changed: Vec<String>,
+    /// Fichiers du journal qui ne se lisent pas (abîmés) : ce qu'ils portaient n'a pas été lu.
+    pub unreadable: usize,
+    /// Journaux arrêtés avant leur fin.
+    pub stops: JournalStops,
+}
+
+/// Journaux arrêtés avant leur fin par [`absorb_journals`] : ce qui les suit n'a pas été lu, et
+/// le dossier qui l'a encore n'est pas couvert. Rapporté tel quel à l'interface.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JournalStops {
+    /// Arrêtés devant un trou : un fichier manque (perdu, ou pas encore arrivé).
+    pub journal_gaps: u64,
+    /// Arrêtés devant un fichier écrit par une version plus récente d'Inkoi.
+    pub journal_newer: u64,
 }
 
 /// Publie les modifications locales des documents dans le journal de cet appareil.

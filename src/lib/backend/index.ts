@@ -32,6 +32,7 @@ import type {
   ForeignFiles,
   RelocateProgress,
   RelocateRequest,
+  OldFolderResult,
   RelocateResult,
   SyncReport,
   SyncStatus,
@@ -743,14 +744,17 @@ export interface Backend {
   /**
    * Déplace le coffre, relie l'appareil à un dossier qui le contient déjà, ou en fait une copie.
    * Refusé pendant un passage de synchronisation ; annulable (`syncRelocateCancel`).
+   * `onChanged` reçoit les pages modifiées en lisant le journal de l'ancien dossier (changer de
+   * dossier), dès qu'elles sont enregistrées, même si l'opération échoue ensuite.
    */
   syncRelocate(
     request: RelocateRequest,
     onProgress: (progress: RelocateProgress) => void,
+    onChanged: (pages: string[]) => void,
   ): Promise<RelocateResult>;
   syncRelocateCancel(opId: string): Promise<void>;
   /** Ancien dossier du coffre : le retirer s'il est couvert par le nouveau, ou le garder. */
-  syncOldFolder(action: 'remove' | 'forget'): Promise<SyncStatus>;
+  syncOldFolder(action: 'remove' | 'forget'): Promise<OldFolderResult>;
 
   /* Mises à jour (#72) */
   /** Cherche une version plus récente sur le site du Bestiaire ; `null` : à jour. */

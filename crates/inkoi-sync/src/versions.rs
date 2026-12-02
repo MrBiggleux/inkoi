@@ -11,7 +11,8 @@
 //!   change, après l'application des pages (la page de la version existe alors). Une version
 //!   déjà là n'est pas dupliquée ; un nom changé suit. Une version dont la page n'est pas (encore)
 //!   ici est relue au passage suivant. Retirée du coffre par son auteur, elle reste ici : rien
-//!   n'est perdu.
+//!   n'est perdu. Supprimée ici, elle n'y revient pas, même si son fichier est relu (dossier du
+//!   coffre changé, date arrondie par le support) : réglage local `sync.versionsDeleted`.
 //! - **Suivi** : réglage local `sync.versions` (jamais synchronisé) : versions publiées (page et
 //!   nom) et versions reçues.
 
@@ -176,6 +177,13 @@ fn receive(
                     continue;
                 };
                 let store = lock()?;
+                // Supprimée ici : elle n'y revient pas, quel que soit l'état de l'empreinte de
+                // son fichier (dossier changé, date arrondie par le support). Le fichier est
+                // tenu pour lu.
+                if store.version_deleted_here(&record.id)? {
+                    store.put_sync_file_stamp(&path, &stamp)?;
+                    continue;
+                }
                 match store.import_version_record(&record) {
                     Ok(true) => {
                         store.put_sync_file_stamp(&path, &stamp)?;

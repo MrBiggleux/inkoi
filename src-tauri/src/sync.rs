@@ -16,8 +16,9 @@ use std::time::{Duration, Instant};
 use bestiaire_secrets::SecretStore;
 use chrono::{DateTime, Utc};
 use inkoi_core::SqliteStore;
+use inkoi_sync::adopt::{self, Adopted, Adoption};
 use inkoi_sync::relocate::{self, CopyHooks, CopyProgress, Destination};
-use inkoi_sync::{read_header, ForeignFiles, SyncError, SyncOptions, SyncReport, Vault};
+use inkoi_sync::{read_header, ForeignFiles, JournalStops, SyncError, SyncOptions, SyncReport, Vault};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
@@ -67,7 +68,37 @@ pub struct SyncHandle {
     transfers: Mutex<HashMap<String, Arc<AtomicBool>>>,
 }
 
+/// Demandes d'annulation gardées au plus : celles d'opérations déjà finies ne s'accumulent pas.
+const MAX_TRANSFERS: usize = 16;
+
 impl SyncHandle {
+    /// Annulation de l'opération `op_id`, à lire pendant la copie. Une demande arrivée avant le
+    /// début de l'opération (l'interface envoie les deux commandes à la suite, et celle qui
+    /// annule ne passe pas par le fil de travail) est déjà là : la copie s'arrête à son premier
+    /// fichier.
+    fn transfer(&self, op_id: &str) -> CmdResult<Arc<AtomicBool>> {
+        let mut transfers = self.transfers.lock()?;
+        if transfers.len() >= MAX_TRANSFERS && !transfers.contains_key(op_id) {
+            // Seules partent les demandes que personne n'attend : une copie en cours tient son
+            // drapeau, et son annulation doit encore l'atteindre.
+            transfers.retain(|_, cancel| Arc::strong_count(cancel) > 1);
+        }
+        Ok(transfers.entry(op_id.to_owned()).or_default().clone())
+    }
+
+    /// Demande l'annulation de `op_id`, commencée ou non.
+    fn cancel_transfer(&self, op_id: &str) {
+        if let Ok(cancel) = self.transfer(op_id) {
+            cancel.store(true, Ordering::SeqCst);
+        }
+    }
+
+    fn end_transfer(&self, op_id: &str) {
+        if let Ok(mut transfers) = self.transfers.lock() {
+            transfers.remove(op_id);
+        }
+    }
+
     /// Aucun passage en cours : le verrou des passages, tenu par qui ne doit pas tourner en même
     /// temps qu'eux (compactage de la base, `storage.rs`). Un passage demandé entre-temps attend.
     pub fn idle(&self) -> Option<tokio::sync::MutexGuard<'_, ()>> {
@@ -398,7 +429,8 @@ pub enum RelocateMode {
     Copy,
 }
 
-#[derive(Debug, Deserialize)]
+// Pas de `Debug` : la requête porte la phrase secrète, qui ne doit finir dans aucun journal.
+#[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RelocateRequest {
     /// Jeton obtenu par `sync_choose_destination`.
@@ -422,10 +454,33 @@ pub struct Relocated {
     /// Fichiers et octets copiés et contrôlés (déplacer, copier).
     files: u64,
     bytes: u64,
-    /// Fichiers de cet appareil repris de son ancien dossier (changer de dossier).
+    /// Changer de dossier : fichiers du dossier précédent ajoutés au nouveau, qui ne les avait
+    /// pas ou les avait en plus ancien (tous appareils confondus), contrôlés comme une copie.
     carried: u64,
-    /// L'ancien dossier n'était plus lisible : rien n'a pu y être comparé.
+    /// L'ancien dossier n'était plus lisible : rien n'a pu en être repris.
     source_missing: bool,
+    /// Fichiers de l'ancien dossier qui n'ont pas pu être lus, laissés de côté.
+    unreadable: u64,
+    /// Changer de dossier : fichiers du journal du nouveau dossier abîmés, alors que l'ancien les
+    /// a lisibles. Signalés, jamais remplacés ; ce que cet appareil en connaît y repart.
+    journal_damaged: u64,
+    /// Changer de dossier : documents dont le journal de cet appareil ne se lisait pas d'un bout
+    /// à l'autre dans le nouveau dossier, couverts par un instantané de leur état.
+    healed: u64,
+    /// Changer de dossier : journaux de l'ancien dossier arrêtés avant leur fin, devant un trou
+    /// ou un format plus récent (`journalGaps`, `journalNewer`).
+    #[serde(flatten)]
+    journals: JournalStops,
+    /// Changer de dossier : ce que le nouveau dossier n'a pas et que le passage suivant y
+    /// publiera (pages, documents), d'après l'état de cet appareil.
+    republish: Adopted,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct RelocateChanged<'a> {
+    op_id: &'a str,
+    changed: &'a [String],
 }
 
 #[derive(Debug, Serialize)]
@@ -467,8 +522,7 @@ pub async fn sync_relocate(app: AppHandle, request: RelocateRequest) -> CmdResul
     } = request;
     let passphrase = passphrase.map(Zeroizing::new);
     db::blocking(app.clone(), move |state| {
-        let cancel = Arc::new(AtomicBool::new(false));
-        state.sync.transfers.lock()?.insert(op_id.clone(), cancel.clone());
+        let cancel = state.sync.transfer(&op_id)?;
         let last = Mutex::new(Instant::now() - PROGRESS_EVERY);
         let progress = |progress: CopyProgress| {
             let mut last = last.lock().unwrap_or_else(|e| e.into_inner());
@@ -489,6 +543,14 @@ pub async fn sync_relocate(app: AppHandle, request: RelocateRequest) -> CmdResul
             cancelled: &|| cancel.load(Ordering::SeqCst),
             ..CopyHooks::default()
         };
+        // Pages changées en lisant le journal de l'ancien dossier : annoncées tout de suite,
+        // la base les a déjà enregistrées, que la suite réussisse ou non.
+        let absorbed = |changed: &[String]| {
+            let _ = app.emit(
+                "inkoi://sync-relocate-changed",
+                RelocateChanged { op_id: &op_id, changed },
+            );
+        };
         let done = relocate_vault(
             &state.sync,
             state.db.writer(),
@@ -496,8 +558,9 @@ pub async fn sync_relocate(app: AppHandle, request: RelocateRequest) -> CmdResul
             mode,
             passphrase.as_ref().map(|p| p.as_str()),
             &hooks,
+            &absorbed,
         );
-        state.sync.transfers.lock()?.remove(&op_id);
+        state.sync.end_transfer(&op_id);
         let done = done?;
         // Le jeton reste valable après un échec (phrase erronée, place libérée) ; consommé ici.
         state.sync_folders.take(&folder_token);
@@ -523,11 +586,7 @@ pub async fn sync_relocate(app: AppHandle, request: RelocateRequest) -> CmdResul
 /// Interrompt une copie du coffre en cours : la copie partielle est retirée, rien d'autre ne change.
 #[tauri::command]
 pub fn sync_relocate_cancel(state: State<'_, AppState>, op_id: String) {
-    if let Ok(transfers) = state.sync.transfers.lock() {
-        if let Some(cancel) = transfers.get(&op_id) {
-            cancel.store(true, Ordering::SeqCst);
-        }
-    }
+    state.sync.cancel_transfer(&op_id);
 }
 
 /// Le travail de `sync_relocate`, sans Tauri.
@@ -538,6 +597,9 @@ pub fn sync_relocate_cancel(state: State<'_, AppState>, op_id: String) {
 /// de synchronisation : seul le dossier change, par une seule écriture des réglages, faite après
 /// que la copie a été contrôlée et mise en place. Un arrêt avant cette écriture laisse l'appareil
 /// relié à l'ancien dossier, intact ; après, au nouveau, complet.
+///
+/// `absorbed` reçoit, dès qu'elles sont enregistrées, les pages changées en lisant le journal de
+/// l'ancien dossier (changer de dossier), même si une étape suivante échoue.
 fn relocate_vault(
     sync: &SyncHandle,
     writer: &Mutex<SqliteStore>,
@@ -545,6 +607,7 @@ fn relocate_vault(
     mode: RelocateMode,
     passphrase: Option<&str>,
     hooks: &CopyHooks,
+    absorbed: &dyn Fn(&[String]),
 ) -> CmdResult<Relocated> {
     let _no_sync = sync.idle().ok_or(err!(SyncBusy))?;
     // Copie de la session : son verrou n'est pas gardé pendant la copie (l'interface lit l'état).
@@ -575,7 +638,9 @@ fn relocate_vault(
         RelocateMode::Move => {
             let vault = opened.ok_or(err!(SyncLocked))?;
             let report = relocate::copy_vault(&old, dest, &vault, hooks)?;
-            switch_folder(&sync.session, writer, &config.vault, &old, dest, vault)?;
+            // Copie faite ici, sous le verrou des passages : l'état de l'appareil la décrit
+            // aussi bien que le dossier d'origine, il n'y a rien à réaligner.
+            switch_folder(&sync.session, writer, &config, &old, dest, vault, None)?;
             Ok(Relocated {
                 files: report.files,
                 bytes: report.bytes,
@@ -600,47 +665,100 @@ fn relocate_vault(
             };
             // Même identifiant ne suffit pas : le texte de contrôle est relu avec la clé.
             relocate::verify_vault(dest, &vault)?;
-            let carried = relocate::carry_own_files(&old, dest, &vault, &config.device_id)?;
-            switch_folder(&sync.session, writer, &config.vault, &old, dest, vault)?;
+            // Ce dossier n'a pas été copié ici, à l'instant : il peut être plus ancien que le
+            // dossier courant. Il est d'abord complété depuis lui, s'il se lit encore ; puis
+            // l'état de l'appareil est comparé à ce que le dossier contient, pour publier au
+            // passage suivant ce qui lui manque (`inkoi_sync::adopt`).
+            let mut completed = relocate::complete_vault(&old, dest, &vault, hooks)?;
+            // Les journaux ne se recopient pas d'un dossier à l'autre (leurs numéros n'y disent
+            // pas la même chose) : ce que les autres appareils ont écrit dans l'ancien dossier et
+            // que celui-ci n'avait pas encore lu, il le lit maintenant. Son état le porte, et le
+            // republie dans le nouveau dossier s'il ne l'a pas.
+            let mut journals = JournalStops::default();
+            if !completed.source_missing {
+                // Un dossier qui ne se parcourt plus est lu comme vide, un fichier abîmé est
+                // compté : seule une erreur de la base arrête ici, avant toute bascule.
+                let read = inkoi_sync::absorb_journals(
+                    writer,
+                    &SyncOptions {
+                        root: &old,
+                        vault: &vault,
+                        device: &config.device_id,
+                        device_name: &config.device_name,
+                        attachments: None,
+                    },
+                )?;
+                if !read.changed.is_empty() {
+                    absorbed(&read.changed);
+                }
+                completed.unreadable += read.unreadable as u64;
+                journals = read.stops;
+            }
+            // Son propre journal ne se lit pas d'un bout à l'autre dans ce dossier (fichier abîmé,
+            // complétion interrompue) : un instantané de son état, au numéro suivant, le couvre.
+            let healed = adopt::heal_own_journals(writer, dest, &vault, &config.device_id)?;
+            let adoption = adopt::plan(writer, dest, &vault, &config.device_id)?;
+            let republish = switch_folder(&sync.session, writer, &config, &old, dest, vault, Some(&adoption))?;
             Ok(Relocated {
-                carried: carried.files,
-                source_missing: carried.source_missing,
+                carried: completed.files,
+                bytes: completed.bytes,
+                source_missing: completed.source_missing,
+                unreadable: completed.unreadable,
+                journal_damaged: completed.damaged,
+                healed,
+                journals,
+                republish,
                 ..Relocated::default()
             })
         }
     }
 }
 
-/// Relie l'appareil au dossier `dest` : les réglages d'abord, sous le verrou de la base et
-/// seulement si l'appareil est toujours relié à ce coffre, puis la session. L'ancien dossier est
-/// retenu s'il contient encore ce coffre : son retrait sera proposé à part.
+/// Relie l'appareil au dossier `dest` : la base d'abord, puis la session. `linked` est la
+/// configuration lue au début de l'opération : la bascule est refusée si l'appareil n'est plus
+/// relié à ce coffre **sous cet identifiant** (déconnecté, ou relié de nouveau entre-temps, donc
+/// sous un autre identifiant : rien ne tient le verrou des passages pendant une connexion).
+///
+/// Le nouveau dossier et l'état réaligné sur lui (`adoption`, pour un dossier que l'appareil n'a
+/// pas copié lui-même) s'écrivent dans une seule transaction : un arrêt avant elle laisse
+/// l'appareil sur l'ancien dossier avec son état intact, après elle tout est en place. L'ancien
+/// dossier est retenu s'il contient encore ce coffre : son retrait sera proposé à part.
 fn switch_folder(
     slot: &Mutex<Option<Session>>,
     writer: &Mutex<SqliteStore>,
-    vault_id: &str,
+    linked: &SyncConfig,
     old: &Path,
     dest: &Path,
     vault: Arc<Vault>,
-) -> CmdResult<()> {
-    let previous = holds_vault(old, vault_id).then(|| old.to_string_lossy().into_owned());
+    adoption: Option<&Adoption>,
+) -> CmdResult<Adopted> {
+    let same_link = |s: &&mut Session| s.config.vault == linked.vault && s.config.device_id == linked.device_id;
+    let previous = holds_vault(old, &linked.vault).then(|| old.to_string_lossy().into_owned());
     let store = writer.lock().map_err(|_| err!(DatabaseUnavailable))?;
     let mut config = {
-        let session = slot.lock()?;
-        let session = session.as_ref().filter(|s| s.config.vault == vault_id);
+        let mut session = slot.lock()?;
+        let session = session.as_mut().filter(same_link);
         session.ok_or(err!(SyncNotConfigured))?.config.clone()
     };
     config.folder = dest.to_string_lossy().into_owned();
     config.previous_folder = previous;
     // La base d'abord : si l'écriture échoue, la session reste sur l'ancien dossier.
-    save_config(&store, &config)?;
-    if let Some(session) = slot.lock()?.as_mut().filter(|s| s.config.vault == vault_id) {
+    let adopted = store.transaction(|store| {
+        let adopted = match adoption {
+            Some(adoption) => adoption.apply(store)?,
+            None => Adopted::default(),
+        };
+        save_config(store, &config)?;
+        Ok(adopted)
+    })?;
+    if let Some(session) = slot.lock()?.as_mut().filter(same_link) {
         // Réglages changés entre-temps (nom de l'appareil) : seuls les dossiers sont reportés.
         session.config.folder = config.folder;
         session.config.previous_folder = config.previous_folder;
         session.vault = Some(vault);
         session.last_error = None;
     }
-    Ok(())
+    Ok(adopted)
 }
 
 /// Ce que l'on fait de l'ancien dossier du coffre, resté en place après un déplacement.
@@ -656,15 +774,30 @@ pub enum OldFolderAction {
 /// Retire l'ancien dossier du coffre ou cesse de le proposer (M2.5). Rien n'est retiré si le
 /// nouveau dossier ne contient pas tout ce que l'ancien contient.
 #[tauri::command]
-pub async fn sync_old_folder(app: AppHandle, action: OldFolderAction) -> CmdResult<SyncStatus> {
+pub async fn sync_old_folder(app: AppHandle, action: OldFolderAction) -> CmdResult<OldFolderResult> {
     db::blocking(app, move |state| {
-        old_folder(&state.sync, state.db.writer(), action)?;
-        status(state)
+        let repaired = old_folder(&state.sync, state.db.writer(), action)?;
+        Ok(OldFolderResult {
+            repaired,
+            status: status(state)?,
+        })
     })
     .await
 }
 
-fn old_folder(sync: &SyncHandle, writer: &Mutex<SqliteStore>, action: OldFolderAction) -> CmdResult<()> {
+/// Ce qu'a fait `sync_old_folder`.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OldFolderResult {
+    /// Pièces jointes du nouveau dossier abîmées, réparées par l'exemplaire de l'ancien avant son
+    /// retrait.
+    repaired: u64,
+    status: SyncStatus,
+}
+
+/// Renvoie le nombre de pièces jointes du nouveau dossier réparées avant le retrait.
+fn old_folder(sync: &SyncHandle, writer: &Mutex<SqliteStore>, action: OldFolderAction) -> CmdResult<u64> {
+    let mut repaired = 0;
     if action == OldFolderAction::Remove {
         // Pas pendant un passage : le nouveau dossier est comparé à l'ancien.
         let _no_sync = sync.idle().ok_or(err!(SyncBusy))?;
@@ -674,14 +807,19 @@ fn old_folder(sync: &SyncHandle, writer: &Mutex<SqliteStore>, action: OldFolderA
             (session.config.clone(), session.ensure_vault()?)
         };
         if let Some(previous) = config.previous_folder.as_deref().map(Path::new) {
-            // Déjà retiré à la main : il n'y a plus qu'à l'oublier.
-            if inkoi_sync::is_vault(previous) {
-                relocate::remove_vault(previous, Path::new(&config.folder), &vault)?;
+            // Ancien dossier introuvable, ou sans en-tête : lecteur débranché, partage coupé,
+            // dossier déjà retiré à la main. Rien ne dit lequel : il n'est ni retiré ni oublié
+            // en silence, l'erreur le dit et « Le garder » cesse de le proposer. Un retrait
+            // interrompu (l'en-tête est de côté) n'est plus un coffre, mais il reprend.
+            if !inkoi_sync::is_vault(previous) && !relocate::removal_started(previous) {
+                return Err(err!(SyncOldFolderMissing, previous.to_string_lossy()));
             }
+            repaired =
+                relocate::remove_vault(previous, Path::new(&config.folder), &vault, &CopyHooks::default())?.repaired;
         }
     }
     update_config(&sync.session, writer, None, |config| config.previous_folder = None)?;
-    Ok(())
+    Ok(repaired)
 }
 
 /// Créer un coffre ou en rejoindre un : dit explicitement par l'utilisateur (#171).
@@ -1591,7 +1729,17 @@ mod tests {
         }
 
         fn relocate(&self, dest: &Path, mode: RelocateMode) -> CmdResult<Relocated> {
-            relocate_vault(&self.sync, &self.writer, dest, mode, None, &CopyHooks::default())
+            self.relocate_with(dest, mode, &CopyHooks::default(), &|_| {})
+        }
+
+        fn relocate_with(
+            &self,
+            dest: &Path,
+            mode: RelocateMode,
+            hooks: &CopyHooks,
+            absorbed: &dyn Fn(&[String]),
+        ) -> CmdResult<Relocated> {
+            relocate_vault(&self.sync, &self.writer, dest, mode, None, hooks, absorbed)
         }
 
         /// Relance de l'application : la session est relue de la base, la clé du trousseau
@@ -1700,7 +1848,7 @@ mod tests {
                 ..CopyHooks::default()
             };
             let stopped = catch_unwind(AssertUnwindSafe(|| {
-                relocate_vault(&linked.sync, &linked.writer, &dest, RelocateMode::Move, None, &hooks)
+                linked.relocate_with(&dest, RelocateMode::Move, &hooks, &|_| {})
             }));
             assert!(stopped.is_err(), "{stop:?}");
 
@@ -1727,10 +1875,11 @@ mod tests {
         }
     }
 
-    /// Les réglages ne s'enregistrent pas (base indisponible) : l'appareil reste relié à l'ancien
-    /// dossier, en mémoire comme au relancement.
+    /// La bascule est refusée si l'appareil n'est plus relié à ce coffre sous cet identifiant
+    /// (déconnecté, ou relié de nouveau pendant la copie) : il reste relié à l'ancien dossier,
+    /// en mémoire comme au relancement.
     #[test]
-    fn la_bascule_qui_echoue_laisse_l_ancien_dossier() {
+    fn la_bascule_refusee_laisse_l_ancien_dossier() {
         let linked = Linked::new();
         let dest = linked.dir.path().join("NAS").join("Inkoi");
         let vault = linked
@@ -1744,11 +1893,490 @@ mod tests {
             .clone()
             .unwrap();
         inkoi_sync::relocate::copy_vault(&linked.old, &dest, &vault, &CopyHooks::default()).unwrap();
-        // Coffre d'un autre identifiant dans la session : la bascule est refusée, rien n'est écrit.
-        let refused = switch_folder(&linked.sync.session, &linked.writer, "autre", &linked.old, &dest, vault);
-        assert_eq!(code(refused), ErrorCode::SyncNotConfigured);
+        let current = linked.config();
+        let other_vault = SyncConfig {
+            vault: "autre".into(),
+            ..current.clone()
+        };
+        let other_device = SyncConfig {
+            device_id: "f".repeat(32),
+            ..current.clone()
+        };
+        for stale in [other_vault, other_device] {
+            let refused = switch_folder(
+                &linked.sync.session,
+                &linked.writer,
+                &stale,
+                &linked.old,
+                &dest,
+                vault.clone(),
+                None,
+            );
+            assert_eq!(code(refused), ErrorCode::SyncNotConfigured);
+            assert_eq!(linked.folder(), linked.old);
+            assert_eq!(linked.relaunch(), linked.old);
+        }
+        switch_folder(
+            &linked.sync.session,
+            &linked.writer,
+            &current,
+            &linked.old,
+            &dest,
+            vault,
+            None,
+        )
+        .unwrap();
+        assert_eq!(linked.relaunch(), dest);
+    }
+
+    /// Relier à une copie plus ancienne du coffre (relecture de la PR 550). Ancien dossier
+    /// lisible : la copie est complétée depuis lui, rien n'est à republier. Ancien dossier
+    /// disparu : ce que l'appareil avait publié depuis la copie repart au passage suivant, et
+    /// le compte rendu le dit.
+    #[test]
+    fn relier_a_une_copie_ancienne_ne_perd_aucune_publication() {
+        for old_readable in [true, false] {
+            let linked = Linked::new();
+            let usb = linked.dir.path().join("USB").join("Inkoi");
+            linked.relocate(&usb, RelocateMode::Copy).unwrap();
+            let stale = tree(&usb);
+            linked.write("Voyage", "écrite après la copie");
+            assert_eq!(linked.pass().sent, 1);
+            let published = tree(&linked.old);
+            if !old_readable {
+                std::fs::remove_dir_all(&linked.old).unwrap();
+            }
+
+            let done = linked.relocate(&usb, RelocateMode::Relink).unwrap();
+            assert_eq!(linked.folder(), usb);
+            assert_eq!(done.source_missing, !old_readable);
+            if old_readable {
+                assert!(done.carried >= 1 && done.bytes > 0, "{done:?}");
+                assert_eq!(done.republish, Adopted::default());
+                let completed = tree(&usb);
+                assert!(published.iter().all(|(path, data)| completed.get(path) == Some(data)));
+                assert_eq!(
+                    linked.config().previous_folder.map(PathBuf::from),
+                    Some(linked.old.clone())
+                );
+                assert_eq!(linked.pass().sent, 0, "complétée, la copie a tout");
+            } else {
+                assert_eq!((done.carried, done.republish.pages), (0, 1), "{done:?}");
+                assert_eq!(tree(&usb), stale, "rien n'est écrit avant le passage");
+                assert_eq!(linked.config().previous_folder, None);
+                assert_eq!(linked.pass().sent, 1, "la page publiée depuis la copie repart");
+            }
+            assert_eq!(linked.pass().sent, 0);
+            assert_eq!(linked.relaunch(), usb);
+            // Un autre appareil qui rejoint ce dossier reçoit les trois pages.
+            let header = read_header(&usb).unwrap().unwrap();
+            let other = Mutex::new(SqliteStore::open_in_memory().unwrap());
+            let received = inkoi_sync::sync(
+                &other,
+                &SyncOptions {
+                    root: &usb,
+                    vault: &Vault::unlock(&header, PASSPHRASE).unwrap(),
+                    device: &"e".repeat(32),
+                    device_name: "Autre",
+                    attachments: None,
+                },
+            )
+            .unwrap();
+            assert_eq!(received.received, 3, "ancien dossier lisible : {old_readable}");
+        }
+    }
+
+    /// Un fichier illisible dans le dossier courant ne bloque pas « changer de dossier » : le
+    /// compte rendu dit combien ont été laissés de côté, et ce que l'appareil y avait publié
+    /// repart au passage suivant.
+    #[cfg(unix)]
+    #[test]
+    fn changer_de_dossier_dit_les_fichiers_illisibles() {
+        use std::os::unix::fs::PermissionsExt;
+        let linked = Linked::new();
+        let usb = linked.dir.path().join("USB").join("Inkoi");
+        linked.relocate(&usb, RelocateMode::Copy).unwrap();
+        linked.write("Voyage", "écrite après la copie");
+        assert_eq!(linked.pass().sent, 1);
+        // La page publiée depuis la copie : le seul fichier de pages que la clé n'a pas.
+        let pages = Path::new("devices").join(DEVICE).join("pages");
+        let late = tree(&linked.old)
+            .into_keys()
+            .find(|path| path.starts_with(&pages) && !usb.join(path).exists())
+            .unwrap();
+        let file = linked.old.join(&late);
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o000)).unwrap();
+        let readable = std::fs::read(&file).is_ok();
+        let done = linked.relocate(&usb, RelocateMode::Relink);
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).unwrap();
+        let done = done.expect("un fichier illisible a bloqué le changement de dossier");
+        assert_eq!(linked.folder(), usb);
+        if readable {
+            // Lancé avec les droits de root : rien n'est illisible pour lui.
+            eprintln!("essai sans effet : le fichier reste lisible malgré ses droits");
+            return;
+        }
+        assert_eq!((done.unreadable, done.source_missing), (1, false), "{done:?}");
+        assert_eq!(done.republish.pages, 1, "{done:?}");
+        assert_eq!(linked.pass().sent, 1);
+        assert_eq!(linked.pass().sent, 0);
+    }
+
+    /// Changer de dossier emporte ce que les autres appareils ont écrit dans le journal de
+    /// l'ancien dossier et que celui-ci n'avait pas encore lu : les journaux ne se recopient pas
+    /// d'un dossier à l'autre, c'est l'état de l'appareil qui le porte et le republie. Les pages
+    /// dont le contenu change ici sont rendues, pour que l'interface les recharge.
+    #[test]
+    fn changer_de_dossier_emporte_le_journal_pas_encore_lu() {
+        let linked = Linked::new();
+        // Un autre appareil : il écrit un document dans le coffre, que celui-ci reçoit.
+        let other = Mutex::new(SqliteStore::open_in_memory().unwrap());
+        let header = read_header(&linked.old).unwrap().unwrap();
+        let vault = Vault::unlock(&header, PASSPHRASE).unwrap();
+        let other_id = "e".repeat(32);
+        let sync_other = |root: &Path| {
+            let options = SyncOptions {
+                root,
+                vault: &vault,
+                device: &other_id,
+                device_name: "Autre",
+                attachments: None,
+            };
+            inkoi_sync::sync(&other, &options).unwrap()
+        };
+        let text = |lines: &[&str]| -> serde_json::Value {
+            let content: Vec<_> = lines
+                .iter()
+                .map(|line| serde_json::json!({ "type": "paragraph", "content": [{ "type": "text", "text": line }] }))
+                .collect();
+            serde_json::json!({ "type": "doc", "content": content })
+        };
+        let write = |id: &str, lines: &[&str]| {
+            let content = Some(text(lines));
+            other
+                .lock()
+                .unwrap()
+                .update_page(
+                    id,
+                    PagePatch {
+                        content,
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+        };
+        let create = |title: &str| {
+            let store = other.lock().unwrap();
+            let page = store
+                .create_page(NewPage {
+                    parent_id: None,
+                    title: title.into(),
+                    icon: None,
+                    kind: PageKind::Document,
+                })
+                .unwrap();
+            store.doc_state(&page.id).unwrap();
+            page.id
+        };
+        let (notes, plan) = (create("Notes"), create("Plan"));
+        write(&notes, &["premier paragraphe"]);
+        write(&plan, &["étape zéro"]);
+        sync_other(&linked.old);
+        linked.pass();
+        sync_other(&linked.old);
+
+        // La clé est copiée, puis l'autre appareil écrit encore dans l'ancien dossier ; celui-ci
+        // n'a pas synchronisé depuis.
+        let usb = linked.dir.path().join("USB").join("Inkoi");
+        linked.relocate(&usb, RelocateMode::Copy).unwrap();
+        write(&notes, &["premier paragraphe", "écrit après la copie"]);
+        assert_eq!(sync_other(&linked.old).docs_sent, 1);
+
+        // Il écrit une fois de plus, et ce dernier fichier du journal s'abîme : il est compté
+        // parmi ce qui n'a pas pu être lu, sans retenir ce qui se lit avant lui.
+        let before = tree(&linked.old);
+        write(&notes, &["premier paragraphe", "écrit après la copie", "jamais lu"]);
+        assert_eq!(sync_other(&linked.old).docs_sent, 1);
+        let damaged: Vec<PathBuf> = tree(&linked.old)
+            .into_keys()
+            .filter(|path| !before.contains_key(path) && path.components().any(|part| part.as_os_str() == "docs"))
+            .collect();
+        assert_eq!(damaged.len(), 1, "{damaged:?}");
+        let damaged = linked.old.join(&damaged[0]);
+        let mut bytes = std::fs::read(&damaged).unwrap();
+        for byte in bytes.iter_mut().skip(28) {
+            *byte ^= 0x5a;
+        }
+        std::fs::write(&damaged, bytes).unwrap();
+
+        // Le plan reçoit trois modifications, dont la deuxième se perd (outil de synchronisation) :
+        // la lecture s'arrête devant le trou, et cela se dit.
+        // (Le numéro suivant vient du dossier : le fichier se perd après l'écriture suivante.)
+        let mut steps = vec!["étape zéro".to_owned()];
+        let mut lost = Vec::new();
+        for step in ["étape un", "étape perdue", "après le trou"] {
+            let before = tree(&linked.old);
+            steps.push(step.to_owned());
+            write(&plan, &steps.iter().map(String::as_str).collect::<Vec<_>>());
+            assert_eq!(sync_other(&linked.old).docs_sent, 1);
+            if step == "étape perdue" {
+                lost = tree(&linked.old)
+                    .into_keys()
+                    .filter(|path| {
+                        !before.contains_key(path) && path.components().any(|part| part.as_os_str() == "docs")
+                    })
+                    .collect();
+            }
+        }
+        assert_eq!(lost.len(), 1, "{lost:?}");
+        std::fs::remove_file(linked.old.join(&lost[0])).unwrap();
+        // Une première tentative échoue après avoir lu le journal de l'ancien dossier (la clé est
+        // débranchée juste après la complétion) : les pages changées sont annoncées quand même.
+        let off = linked.dir.path().join("USB débranchée");
+        let unplug = |progress: CopyProgress| {
+            if progress.verifying {
+                std::fs::rename(usb.parent().unwrap(), &off).unwrap();
+            }
+        };
+        let hooks = CopyHooks {
+            progress: &unplug,
+            ..CopyHooks::default()
+        };
+        let announced = Mutex::new(Vec::new());
+        let failed = linked.relocate_with(&usb, RelocateMode::Relink, &hooks, &|changed| {
+            announced.lock().unwrap().extend_from_slice(changed)
+        });
+        assert!(failed.is_err(), "{failed:?}");
         assert_eq!(linked.folder(), linked.old);
-        assert_eq!(linked.relaunch(), linked.old);
+        let mut announced = announced.into_inner().unwrap();
+        announced.sort();
+        let mut both = vec![notes.clone(), plan.clone()];
+        both.sort();
+        assert_eq!(announced, both, "pages changées perdues avec l'erreur");
+        std::fs::rename(&off, usb.parent().unwrap()).unwrap();
+
+        // Sur la clé, le premier fichier du journal de l'autre appareil pour Notes s'abîme : il
+        // n'est pas remplacé, il est signalé.
+        let journal = Path::new("devices")
+            .join(&other_id)
+            .join("docs")
+            .join(vault.file_name("doc", &notes));
+        let first = usb.join(&journal).join("0000000000000001.enc");
+        let mut bytes = std::fs::read(&first).unwrap();
+        let last = bytes.len() - 1;
+        bytes[last] ^= 1;
+        std::fs::write(&first, &bytes).unwrap();
+
+        // La relance : le journal est déjà lu (rien de plus n'a changé ici), le trou et le
+        // fichier abîmé sont dits. Les journaux de l'autre appareil que la clé a déjà ne sont pas
+        // recopiés (ni au-delà du trou, ni à côté) : ce que cet appareil en a lu y repart, sous
+        // son propre journal, au numéro suivant, là où tout lecteur le lit.
+        let done = linked.relocate(&usb, RelocateMode::Relink).unwrap();
+        assert_eq!(
+            (done.unreadable, done.journals),
+            (
+                1,
+                JournalStops {
+                    journal_gaps: 1,
+                    journal_newer: 0
+                }
+            ),
+            "{done:?}"
+        );
+        assert_eq!(done.journal_damaged, 1, "{done:?}");
+        assert_eq!(std::fs::read(&first).unwrap(), bytes);
+        // Les noms que lit l'interface (`journalGaps`, `journalNewer`).
+        let json = serde_json::to_value(&done).unwrap();
+        assert_eq!((&json["journalGaps"], &json["journalNewer"]), (&json!(1), &json!(0)));
+        assert_eq!(done.republish.docs, 2, "{done:?}");
+        assert_eq!(linked.pass().docs_sent, 2);
+        // Un appareil neuf qui rejoint la clé a le texte écrit après la copie.
+        let newcomer = Mutex::new(SqliteStore::open_in_memory().unwrap());
+        for _ in 0..2 {
+            let options = SyncOptions {
+                root: &usb,
+                vault: &vault,
+                device: &"d".repeat(32),
+                device_name: "Nouveau",
+                attachments: None,
+            };
+            inkoi_sync::sync(&newcomer, &options).unwrap();
+        }
+        let received = newcomer.lock().unwrap().get_page(&notes).unwrap().content;
+        assert!(received.to_string().contains("écrit après la copie"), "{received}");
+        assert!(!received.to_string().contains("jamais lu"), "{received}");
+        let received = newcomer.lock().unwrap().get_page(&plan).unwrap().content.to_string();
+        assert!(
+            received.contains("étape un") && !received.contains("après le trou"),
+            "{received}"
+        );
+    }
+
+    /// Une annulation demandée avant que la copie n'ait commencé est retenue : l'interface envoie
+    /// les deux commandes à la suite, et celle qui annule n'attend pas le fil de travail.
+    #[test]
+    fn une_annulation_arrivee_avant_le_debut_est_retenue() {
+        let linked = Linked::new();
+        let dest = linked.dir.path().join("NAS").join("Inkoi");
+        linked.sync.cancel_transfer("op-1");
+        let cancel = linked.sync.transfer("op-1").unwrap();
+        assert!(cancel.load(Ordering::SeqCst));
+        let hooks = CopyHooks {
+            cancelled: &|| cancel.load(Ordering::SeqCst),
+            ..CopyHooks::default()
+        };
+        let stopped = linked.relocate_with(&dest, RelocateMode::Move, &hooks, &|_| {});
+        assert_eq!(code(stopped), ErrorCode::Cancelled);
+        assert!(!dest.exists());
+        assert_eq!(linked.folder(), linked.old);
+        // L'opération finie, sa demande d'annulation ne vaut plus pour la suivante.
+        linked.sync.end_transfer("op-1");
+        assert!(!linked.sync.transfer("op-1").unwrap().load(Ordering::SeqCst));
+        // Annulation en cours de route : le drapeau déjà pris par la copie est levé.
+        let running = linked.sync.transfer("op-2").unwrap();
+        linked.sync.cancel_transfer("op-2");
+        assert!(running.load(Ordering::SeqCst));
+        // Des demandes pour des opérations jamais lancées ne s'accumulent pas.
+        for n in 0..100 {
+            linked.sync.cancel_transfer(&format!("perdue-{n}"));
+        }
+        assert!(linked.sync.transfers.lock().unwrap().len() <= MAX_TRANSFERS);
+    }
+
+    /// Faire de la place dans la table des annulations ne retire pas le drapeau d'une copie en
+    /// cours : son annulation l'atteint encore (sonde S5 de la relecture).
+    #[test]
+    fn la_table_des_annulations_garde_la_copie_en_cours() {
+        let linked = Linked::new();
+        for n in 0..(MAX_TRANSFERS - 1) {
+            linked.sync.cancel_transfer(&format!("finie-{n}"));
+        }
+        let running = linked.sync.transfer("en-cours").unwrap();
+        let _ = linked.sync.transfer("autre");
+        linked.sync.cancel_transfer("en-cours");
+        assert!(
+            running.load(Ordering::SeqCst),
+            "l'annulation n'atteint pas la copie en cours"
+        );
+        // Les demandes que personne n'attendait sont parties, pas celle-ci.
+        let transfers = linked.sync.transfers.lock().unwrap();
+        assert!(transfers.contains_key("en-cours") && !transfers.contains_key("finie-0"));
+    }
+
+    /// Le journal de cet appareil ne se lit pas d'un bout à l'autre dans le nouveau dossier (un
+    /// fichier abîmé) : un instantané de l'état du document y est posé au numéro suivant, sans
+    /// rien remplacer, et la commande le dit.
+    #[test]
+    fn changer_de_dossier_couvre_un_journal_abime_de_cet_appareil() {
+        let linked = Linked::new();
+        let id = {
+            let store = linked.writer.lock().unwrap();
+            let page = store
+                .create_page(NewPage {
+                    parent_id: None,
+                    title: "Notes".into(),
+                    icon: None,
+                    kind: PageKind::Document,
+                })
+                .unwrap();
+            store.doc_state(&page.id).unwrap();
+            let content = serde_json::json!({ "type": "doc", "content": [
+                { "type": "paragraph", "content": [{ "type": "text", "text": "écrit ici" }] }
+            ] });
+            store
+                .update_page(
+                    &page.id,
+                    PagePatch {
+                        content: Some(content),
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+            page.id
+        };
+        assert_eq!(linked.pass().docs_sent, 1);
+        let usb = linked.dir.path().join("USB").join("Inkoi");
+        linked.relocate(&usb, RelocateMode::Copy).unwrap();
+        // Un dossier où ce journal se lit en entier : aucun instantané.
+        let nas = linked.dir.path().join("NAS").join("Inkoi");
+        linked.relocate(&nas, RelocateMode::Copy).unwrap();
+        let done = linked.relocate(&nas, RelocateMode::Relink).unwrap();
+        assert_eq!((done.healed, done.journal_damaged), (0, 0), "{done:?}");
+        let vault = Vault::unlock(&read_header(&usb).unwrap().unwrap(), PASSPHRASE).unwrap();
+        let journal = usb
+            .join("devices")
+            .join(DEVICE)
+            .join("docs")
+            .join(vault.file_name("doc", &id));
+        let first = journal.join("0000000000000001.enc");
+        let mut bytes = std::fs::read(&first).unwrap();
+        let last = bytes.len() - 1;
+        bytes[last] ^= 1;
+        std::fs::write(&first, &bytes).unwrap();
+
+        let done = linked.relocate(&usb, RelocateMode::Relink).unwrap();
+        assert_eq!((done.healed, done.journal_damaged), (1, 1), "{done:?}");
+        assert_eq!(std::fs::read(&first).unwrap(), bytes, "remplacé");
+        let snapshot = journal.join("s0000000000000002.enc");
+        assert!(
+            snapshot.is_file(),
+            "{:?}",
+            std::fs::read_dir(&journal).unwrap().collect::<Vec<_>>()
+        );
+    }
+
+    /// Ancien dossier momentanément introuvable (lecteur débranché) : « Supprimer » ne l'oublie
+    /// pas en silence. L'erreur le dit, il reste proposé, et le retrait aboutit à son retour.
+    #[test]
+    fn l_ancien_dossier_introuvable_n_est_pas_oublie_en_silence() {
+        let linked = Linked::new();
+        let dest = linked.dir.path().join("NAS").join("Inkoi");
+        linked.relocate(&dest, RelocateMode::Move).unwrap();
+        let unplugged = linked.dir.path().join("débranché");
+        std::fs::rename(&linked.old, &unplugged).unwrap();
+
+        let refused = old_folder(&linked.sync, &linked.writer, OldFolderAction::Remove).unwrap_err();
+        assert_eq!(refused.code, ErrorCode::SyncOldFolderMissing);
+        assert_eq!(refused.subject.as_deref(), linked.old.to_str());
+        assert_eq!(
+            linked.config().previous_folder.map(PathBuf::from),
+            Some(linked.old.clone())
+        );
+
+        std::fs::rename(&unplugged, &linked.old).unwrap();
+        // Un retrait interrompu (support débranché pendant le retrait) reprend à la relance.
+        let header = read_header(&dest).unwrap().unwrap();
+        let vault = Vault::unlock(&header, PASSPHRASE).unwrap();
+        let stop = |step: CopyStep| match step {
+            CopyStep::File(1) => Err(inkoi_sync::SyncError::Cancelled),
+            _ => Ok(()),
+        };
+        let hooks = CopyHooks {
+            step: &stop,
+            ..CopyHooks::default()
+        };
+        assert!(relocate::remove_vault(&linked.old, &dest, &vault, &hooks).is_err());
+        assert!(!inkoi_sync::is_vault(&linked.old) && linked.old.exists());
+        // Une pièce jointe des deux dossiers, abîmée dans le nouveau à la même taille : le
+        // retrait la répare par l'exemplaire de l'ancien, et le dit à l'interface.
+        let id = format!("{}.png", uuid::Uuid::new_v4());
+        let sealed = inkoi_sync::record::seal_attachment(&vault, &id, b"image").unwrap();
+        let file = Path::new("attachments").join(format!("{}.enc", vault.file_name("attachment", &id)));
+        for root in [&linked.old, &dest] {
+            std::fs::create_dir_all(root.join("attachments")).unwrap();
+            std::fs::write(root.join(&file), &sealed).unwrap();
+        }
+        let mut damaged = sealed.clone();
+        let last = damaged.len() - 1;
+        damaged[last] ^= 1;
+        std::fs::write(dest.join(&file), &damaged).unwrap();
+        assert_eq!(
+            old_folder(&linked.sync, &linked.writer, OldFolderAction::Remove).unwrap(),
+            1
+        );
+        assert_eq!(std::fs::read(dest.join(&file)).unwrap(), sealed);
+        assert!(!linked.old.exists());
+        assert_eq!(linked.config().previous_folder, None);
     }
 
     /// Refusé pendant un passage (même verrou que le compactage) ; et pendant la copie, c'est le
@@ -1777,7 +2405,9 @@ mod tests {
             },
             ..CopyHooks::default()
         };
-        relocate_vault(&linked.sync, &linked.writer, &dest, RelocateMode::Move, None, &hooks).unwrap();
+        linked
+            .relocate_with(&dest, RelocateMode::Move, &hooks, &|_| {})
+            .unwrap();
         let held = held.into_inner().unwrap();
         assert!(held.len() > 4 && held.iter().all(|held| *held), "{held:?}");
         assert!(linked.sync.idle().is_some());
@@ -1842,6 +2472,7 @@ mod tests {
                 RelocateMode::Relink,
                 passphrase,
                 &CopyHooks::default(),
+                &|_| {},
             )
         };
         let lock = |key: Option<Zeroizing<[u8; 32]>>| {
@@ -1867,6 +2498,7 @@ mod tests {
             RelocateMode::Relink,
             Some("une autre phrase"),
             &CopyHooks::default(),
+            &|_| {},
         );
         assert_eq!(code(wrong_vault), ErrorCode::VaultDifferent);
         assert_eq!(linked.folder(), linked.old);

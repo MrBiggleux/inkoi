@@ -139,19 +139,22 @@ export const sync = {
     copyTitle: 'Copier le coffre',
     changeTitle: 'Changer de dossier',
     moveIntro:
-      'Le coffre est copié dans le dossier choisi, la copie est contrôlée, puis cet appareil y est relié : même coffre, même phrase secrète, rien n’est renvoyé. Si le dossier contient déjà ce coffre, l’appareil y est relié sans copier. L’ancien dossier reste en place.',
+      'Le coffre est copié dans le dossier choisi, la copie est contrôlée, puis cet appareil y est relié : même coffre, même phrase secrète, rien n’est renvoyé. Si le dossier contient déjà ce coffre, il est complété depuis le dossier actuel, puis l’appareil y est relié. L’ancien dossier reste en place.',
     copyIntro:
       'Une copie contrôlée du coffre, sur une clé USB, un disque externe ou un partage réseau. Le dossier de synchronisation ne change pas.',
     copyContains:
       'La copie est chiffrée comme le coffre : elle se relit avec la phrase secrète, sur n’importe quel ordinateur, par « Rejoindre un coffre » puis « Reprendre le coffre ». Elle ne contient ni les réglages propres à cet appareil, ni les versions non nommées des pages : pour une archive complète, utilisez « Exporter toutes mes données » (Réglages › Données).',
     changeIntro:
-      'Le coffre a changé de place : choisissez le dossier où il se trouve maintenant. Cet appareil y est relié tel quel, sous le même nom, sans rien renvoyer.',
+      'Le coffre a changé de place : choisissez le dossier où il se trouve maintenant. Cet appareil y est relié sous le même nom ; il n’y renvoie que ce que ce dossier n’aurait pas.',
     noFolder: 'Aucun dossier choisi',
     choose: 'Choisir le dossier…',
     chooseAnother: 'Changer',
     state: {
       free: 'Dossier libre : le coffre y sera copié',
-      sameVault: 'Ce dossier contient déjà ce coffre : cet appareil y sera relié sans copier',
+      sameVault:
+        'Ce dossier contient déjà ce coffre : cet appareil y sera relié, et y renverra ce qui lui manquerait',
+      sameVaultComplete:
+        'Ce dossier contient déjà ce coffre : il sera complété depuis le dossier actuel, puis cet appareil y sera relié',
       sameVaultCopy:
         'Ce dossier contient déjà une copie de ce coffre : choisissez-en un autre, ou retirez-la d’abord',
       otherVault: 'Ce dossier contient un autre coffre : choisissez-en un autre',
@@ -180,19 +183,49 @@ export const sync = {
       one: 'Copie contrôlée : {count} fichier ({size}).',
       other: 'Copie contrôlée : {count} fichiers ({size}).',
     },
-    doneRelink: 'Cet appareil synchronise maintenant dans ce dossier. Rien n’a été renvoyé.',
+    doneRelink: 'Cet appareil synchronise maintenant dans ce dossier.',
     carried: {
-      one: '{count} fichier écrit par cet appareil depuis la copie y a été repris.',
-      other: '{count} fichiers écrits par cet appareil depuis la copie y ont été repris.',
+      one: '{count} fichier que ce dossier n’avait pas, ou avait en plus ancien, y a été ajouté depuis le dossier précédent et contrôlé ({size}).',
+      other:
+        '{count} fichiers que ce dossier n’avait pas, ou avait en plus ancien, y ont été ajoutés depuis le dossier précédent et contrôlés ({size}).',
     },
-    sourceMissing: 'L’ancien dossier n’est plus accessible : rien n’a pu y être comparé.',
+    sourceMissing: 'L’ancien dossier n’est plus accessible : rien n’a pu en être repris.',
+    unreadable: {
+      one: '{count} fichier de l’ancien dossier n’a pas pu être lu : il a été laissé de côté.',
+      other:
+        '{count} fichiers de l’ancien dossier n’ont pas pu être lus : ils ont été laissés de côté.',
+    },
+    refreshFailed:
+      'Des pages modifiées dans l’ancien dossier n’ont pas pu être rechargées à l’écran ({error}) : rouvrez-les pour voir leur dernière version.',
+    journalDamaged: {
+      one: '{count} fichier du journal du nouveau dossier est abîmé : Inkoi ne le remplace pas. Ce que cet appareil en connaît y sera renvoyé au prochain passage.',
+      other:
+        '{count} fichiers du journal du nouveau dossier sont abîmés : Inkoi ne les remplace pas. Ce que cet appareil en connaît y sera renvoyé au prochain passage.',
+    },
+    journalGaps: {
+      one: '{count} journal de l’ancien dossier s’arrête devant un fichier manquant : la suite n’a pas pu être lue, et l’ancien dossier ne pourra pas être supprimé tant que ce fichier ne sera pas revenu.',
+      other:
+        '{count} journaux de l’ancien dossier s’arrêtent devant un fichier manquant : la suite n’a pas pu être lue, et l’ancien dossier ne pourra pas être supprimé tant que ces fichiers ne seront pas revenus.',
+    },
+    journalNewer: {
+      one: '{count} journal de l’ancien dossier contient des modifications d’une version plus récente d’Inkoi : elles n’ont pas pu être lues. Mettez Inkoi à jour.',
+      other:
+        '{count} journaux de l’ancien dossier contiennent des modifications d’une version plus récente d’Inkoi : elles n’ont pas pu être lues. Mettez Inkoi à jour.',
+    },
+    republish: {
+      one: 'Ce dossier n’a pas tout ce que cet appareil avait publié : {count} page ou document y sera renvoyé au prochain passage.',
+      other:
+        'Ce dossier n’a pas tout ce que cet appareil avait publié : {count} pages ou documents y seront renvoyés au prochain passage.',
+    },
+    nothingToSend:
+      'Ce dossier a déjà tout ce que cet appareil avait publié : rien n’est à renvoyer.',
     otherDevices:
-      'Sur vos autres appareils, ouvrez Réglages › Synchronisation, puis « Changer de dossier… », et choisissez le nouveau dossier : ils s’y relient sans rien renvoyer.',
+      'Sur vos autres appareils, ouvrez Réglages › Synchronisation, puis « Changer de dossier… », et choisissez le nouveau dossier : ils s’y relient sous le même nom.',
   },
   /** Le coffre n’est plus dans le dossier de synchronisation (déplacé depuis un autre appareil). */
   moved: {
     title: 'Le coffre n’est plus dans ce dossier',
-    hint: 'Si le lecteur est déconnecté, rebranchez-le. Si le coffre a été déplacé depuis un autre appareil, reliez celui-ci au nouveau dossier : rien ne sera renvoyé.',
+    hint: 'Si le lecteur est déconnecté, rebranchez-le. Si le coffre a été déplacé depuis un autre appareil, reliez celui-ci au nouveau dossier, sans créer de nouveau coffre.',
   },
   /** Ancien dossier du coffre, resté en place après un déplacement. */
   oldFolder: {
@@ -204,6 +237,11 @@ export const sync = {
     confirmMessage:
       'Les fichiers du coffre seront supprimés définitivement de « {folder} ». Le coffre reste intact dans son nouveau dossier.',
     removed: 'Ancien dossier du coffre supprimé.',
+    removedRepaired: {
+      one: 'Ancien dossier du coffre supprimé. {count} pièce jointe abîmée du nouveau dossier a d’abord été réparée.',
+      other:
+        'Ancien dossier du coffre supprimé. {count} pièces jointes abîmées du nouveau dossier ont d’abord été réparées.',
+    },
   },
   /** Indicateur de la barre d'activité (`SyncIndicator`). */
   indicator: {

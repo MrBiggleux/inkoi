@@ -1167,6 +1167,31 @@ impl SqliteStore {
         Ok(())
     }
 
+    /// Oublie les empreintes des **versions de pages** déjà lues chez les autres appareils : elles
+    /// ne valent que pour le dossier où elles ont été lues. L'appareil relié à un autre dossier
+    /// du même coffre (M2.5) y relit ces fichiers une fois ; rien n'est republié pour autant.
+    ///
+    /// Celles des versions nommées sont gardées : relire le fichier d'une version nommée la
+    /// réimporte, donc ferait revenir une version supprimée ici et reprendrait le nom donné par
+    /// son auteur. Un fichier copié garde sa date : il n'est pas relu.
+    pub fn clear_page_file_stamps(&self) -> Result<()> {
+        self.conn
+            .execute("DELETE FROM sync_files WHERE path LIKE 'devices/%/pages/%'", [])?;
+        Ok(())
+    }
+
+    /// La dernière version échangée de cette page n'est pas dans le coffre (dossier changé pour
+    /// une copie plus ancienne, M2.5) : le passage suivant la publie de nouveau, telle qu'elle
+    /// est ici, dans une version qui prolonge celle que l'appareil connaît. Une page supprimée
+    /// repart comme une suppression. `false` si la page n'a jamais été échangée.
+    pub fn mark_page_unpublished(&self, page_id: &str) -> Result<bool> {
+        let changed = self.conn.execute(
+            "UPDATE sync_pages SET hash = '', updated_at = '', deleted = 0 WHERE page_id = ?1",
+            [page_id],
+        )?;
+        Ok(changed > 0)
+    }
+
     /// Oublie tout l'état de synchronisation (appareil déconnecté de son dossier).
     /// Sauvegarde de la base avant une opération risquée (rejoindre un coffre en reprenant son
     /// contenu, #171) : même dossier et même rotation que celles d'avant migration.
@@ -1177,11 +1202,14 @@ impl SqliteStore {
     pub fn clear_sync_state(&self) -> Result<()> {
         self.conn
             .execute_batch("DELETE FROM sync_pages; DELETE FROM sync_files;")?;
-        // Versions nommées (V1.6) : republiées dans le prochain coffre.
-        self.conn.execute(
-            "DELETE FROM settings WHERE key = ?1",
-            [crate::versions::VERSIONS_SYNC_KEY],
-        )?;
+        // Versions nommées (V1.6) : republiées dans le prochain coffre ; celles supprimées ici
+        // sont oubliées avec lui (un appareil qui reprend un coffre le reprend en entier).
+        for key in [
+            crate::versions::VERSIONS_SYNC_KEY,
+            crate::versions::VERSIONS_DELETED_KEY,
+        ] {
+            self.conn.execute("DELETE FROM settings WHERE key = ?1", [key])?;
+        }
         // Documents en Yjs (#101) : tout sera republié dans le prochain coffre.
         self.clear_doc_sync_state()
     }
@@ -1612,6 +1640,45 @@ mod tests {
         );
         assert_eq!(store.get_page(&child.id).unwrap().parent_id, Some(root.id));
         assert!(store.remove_page_keep_children("inconnue").unwrap().is_empty());
+    }
+
+    /// Dossier du coffre changé (M2.5) : seules les empreintes des versions de pages sont
+    /// oubliées ; celles des versions nommées restent (les relire les réimporterait). Une page
+    /// marquée « non publiée » repart, supprimée ou non.
+    #[test]
+    fn changing_folder_forgets_page_stamps_only() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let (device, name) = ("a".repeat(32), "b".repeat(32));
+        let page = format!("devices/{device}/pages/{name}.enc");
+        let version = format!("devices/{device}/versions/{name}/{name}.enc");
+        store.put_sync_file_stamp(&page, "1:2").unwrap();
+        store.put_sync_file_stamp(&version, "3:4").unwrap();
+        store.clear_page_file_stamps().unwrap();
+        let stamps = store.sync_file_stamps().unwrap();
+        assert_eq!(stamps.keys().collect::<Vec<_>>(), [&version]);
+
+        for (id, deleted) in [("vivante", false), ("supprimée", true)] {
+            store
+                .put_sync_row(&SyncRow {
+                    page_id: id.into(),
+                    vv: r#"{"a":3}"#.into(),
+                    hash: "empreinte".into(),
+                    updated_at: "2026-12-01T10:00:00+00:00".into(),
+                    deleted,
+                })
+                .unwrap();
+            assert!(store.mark_page_unpublished(id).unwrap());
+        }
+        assert!(!store.mark_page_unpublished("inconnue").unwrap());
+        for row in store.sync_rows().unwrap() {
+            // Le vecteur reste : la version republiée prolonge celle que tous connaissent.
+            assert_eq!(
+                (row.vv.as_str(), row.hash.as_str(), row.updated_at.as_str(), row.deleted),
+                (r#"{"a":3}"#, "", "", false),
+                "{}",
+                row.page_id
+            );
+        }
     }
 
     #[test]

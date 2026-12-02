@@ -3790,7 +3790,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
     syncInspectDestination: unavailable,
     syncRelocate: unavailable,
     syncRelocateCancel: () => Promise.resolve(),
-    syncOldFolder: () => Promise.resolve({ ...NO_SYNC }),
+    syncOldFolder: () => Promise.resolve({ repaired: 0, status: { ...NO_SYNC } }),
 
     /*
      * Mises à jour (#72) : la démo est à jour, sauf avec `?update` dans l'adresse (captures de

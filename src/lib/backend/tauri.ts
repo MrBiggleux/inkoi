@@ -443,8 +443,9 @@ export const tauriBackend: Backend = {
   syncDisconnect: () => invoke('sync_disconnect'),
   syncChooseDestination: () => invoke('sync_choose_destination'),
   syncInspectDestination: (token) => invoke('sync_inspect_destination', { token }),
-  async syncRelocate(request, onProgress) {
-    // Avancement par l'événement `inkoi://sync-relocate-progress` (src-tauri/src/sync.rs).
+  async syncRelocate(request, onProgress, onChanged) {
+    // Avancement par l'événement `inkoi://sync-relocate-progress`, pages changées par
+    // `inkoi://sync-relocate-changed` (src-tauri/src/sync.rs).
     const { listen } = await import('@tauri-apps/api/event');
     const unlisten = await listen<{ opId: string } & Parameters<typeof onProgress>[0]>(
       'inkoi://sync-relocate-progress',
@@ -452,10 +453,17 @@ export const tauriBackend: Backend = {
         if (opId === request.opId) onProgress(progress);
       },
     );
+    const unlistenChanged = await listen<{ opId: string; changed: string[] }>(
+      'inkoi://sync-relocate-changed',
+      ({ payload: { opId, changed } }) => {
+        if (opId === request.opId) onChanged(changed);
+      },
+    );
     try {
       return await invoke('sync_relocate', { request });
     } finally {
       unlisten();
+      unlistenChanged();
     }
   },
   syncRelocateCancel: (opId) => invoke('sync_relocate_cancel', { opId }),

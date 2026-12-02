@@ -134,19 +134,22 @@ export const sync: Messages['sync'] = {
     copyTitle: 'Kopiranje sefa',
     changeTitle: 'Promena fascikle',
     moveIntro:
-      'Sef se kopira u izabranu fasciklu, kopija se proverava, a zatim se ovaj uređaj povezuje sa njom: isti sef, ista tajna fraza, ništa se ne šalje ponovo. Ako fascikla već sadrži ovaj sef, uređaj se povezuje bez kopiranja. Stara fascikla ostaje na mestu.',
+      'Sef se kopira u izabranu fasciklu, kopija se proverava, a zatim se ovaj uređaj povezuje sa njom: isti sef, ista tajna fraza, ništa se ne šalje ponovo. Ako fascikla već sadrži ovaj sef, dopunjava se iz trenutne fascikle, a zatim se uređaj povezuje sa njom. Stara fascikla ostaje na mestu.',
     copyIntro:
       'Proverena kopija sefa, na USB memoriji, spoljnom disku ili mrežnom deljenju. Fascikla za sinhronizaciju se ne menja.',
     copyContains:
       'Kopija je šifrovana kao i sef: čita se pomoću tajne fraze, na bilo kom računaru, preko „Pridruži se sefu“ pa „Preuzmi sef“. Ne sadrži podešavanja ovog uređaja ni neimenovane verzije stranica: za potpunu arhivu koristite „Izvezi sve moje podatke“ (Podešavanja › Podaci).',
     changeIntro:
-      'Sef je promenio mesto: izaberite fasciklu u kojoj se sada nalazi. Ovaj uređaj se povezuje sa njom takav kakav jeste, pod istim imenom, bez ponovnog slanja.',
+      'Sef je promenio mesto: izaberite fasciklu u kojoj se sada nalazi. Ovaj uređaj se povezuje sa njom pod istim imenom; ponovo šalje samo ono što ovoj fascikli nedostaje.',
     noFolder: 'Nijedna fascikla nije izabrana',
     choose: 'Izaberi fasciklu…',
     chooseAnother: 'Promeni',
     state: {
       free: 'Slobodna fascikla: sef će biti kopiran ovde',
-      sameVault: 'Ova fascikla već sadrži ovaj sef: uređaj će biti povezan sa njom bez kopiranja',
+      sameVault:
+        'Ova fascikla već sadrži ovaj sef: uređaj će biti povezan sa njom i ponovo će poslati ono što joj nedostaje',
+      sameVaultComplete:
+        'Ova fascikla već sadrži ovaj sef: biće dopunjena iz trenutne fascikle, a zatim će uređaj biti povezan sa njom',
       sameVaultCopy:
         'Ova fascikla već sadrži kopiju ovog sefa: izaberite drugu, ili je prvo uklonite',
       otherVault: 'Ova fascikla sadrži drugi sef: izaberite drugu',
@@ -177,20 +180,55 @@ export const sync: Messages['sync'] = {
       few: 'Proverena kopija: {count} datoteke ({size}).',
       other: 'Proverena kopija: {count} datoteka ({size}).',
     },
-    doneRelink: 'Ovaj uređaj sada sinhronizuje u ovoj fascikli. Ništa nije poslato ponovo.',
+    doneRelink: 'Ovaj uređaj sada sinhronizuje u ovoj fascikli.',
     carried: {
-      one: 'Preuzeta je {count} datoteka koju je ovaj uređaj zapisao posle kopiranja.',
-      few: 'Preuzete su {count} datoteke koje je ovaj uređaj zapisao posle kopiranja.',
-      other: 'Preuzeto je {count} datoteka koje je ovaj uređaj zapisao posle kopiranja.',
+      one: '{count} datoteka koju ova fascikla nije imala, ili je imala u starijoj verziji, dodata je iz prethodne fascikle i proverena ({size}).',
+      few: '{count} datoteke koje ova fascikla nije imala, ili ih je imala u starijoj verziji, dodate su iz prethodne fascikle i proverene ({size}).',
+      other:
+        '{count} datoteka koje ova fascikla nije imala, ili ih je imala u starijoj verziji, dodato je iz prethodne fascikle i provereno ({size}).',
     },
-    sourceMissing: 'Stara fascikla više nije dostupna: ništa nije moglo da se uporedi sa njom.',
+    sourceMissing: 'Stara fascikla više nije dostupna: ništa nije moglo da se preuzme iz nje.',
+    unreadable: {
+      one: '{count} datoteka iz stare fascikle nije mogla da se pročita: ostavljena je po strani.',
+      few: '{count} datoteke iz stare fascikle nisu mogle da se pročitaju: ostavljene su po strani.',
+      other:
+        '{count} datoteka iz stare fascikle nije moglo da se pročita: ostavljene su po strani.',
+    },
+    refreshFailed:
+      'Stranice izmenjene u staroj fascikli nisu mogle ponovo da se učitaju na ekranu ({error}): ponovo ih otvorite da biste videli najnoviju verziju.',
+    journalDamaged: {
+      one: '{count} datoteka dnevnika u novoj fascikli je oštećena: Inkoi je ne zamenjuje. Ono što ovaj uređaj zna o njoj biće ponovo poslato pri sledećoj sinhronizaciji.',
+      few: '{count} datoteke dnevnika u novoj fascikli su oštećene: Inkoi ih ne zamenjuje. Ono što ovaj uređaj zna o njima biće ponovo poslato pri sledećoj sinhronizaciji.',
+      other:
+        '{count} datoteka dnevnika u novoj fascikli je oštećeno: Inkoi ih ne zamenjuje. Ono što ovaj uređaj zna o njima biće ponovo poslato pri sledećoj sinhronizaciji.',
+    },
+    journalGaps: {
+      one: '{count} dnevnik iz stare fascikle staje kod datoteke koja nedostaje: ono što sledi nije moglo da se pročita, a stara fascikla ne može da se obriše dok se ta datoteka ne vrati.',
+      few: '{count} dnevnika iz stare fascikle staju kod datoteke koja nedostaje: ono što sledi nije moglo da se pročita, a stara fascikla ne može da se obriše dok se te datoteke ne vrate.',
+      other:
+        '{count} dnevnika iz stare fascikle staje kod datoteke koja nedostaje: ono što sledi nije moglo da se pročita, a stara fascikla ne može da se obriše dok se te datoteke ne vrate.',
+    },
+    journalNewer: {
+      one: '{count} dnevnik iz stare fascikle sadrži izmene novije verzije Inkoija: nisu mogle da se pročitaju. Ažurirajte Inkoi.',
+      few: '{count} dnevnika iz stare fascikle sadrže izmene novije verzije Inkoija: nisu mogle da se pročitaju. Ažurirajte Inkoi.',
+      other:
+        '{count} dnevnika iz stare fascikle sadrži izmene novije verzije Inkoija: nisu mogle da se pročitaju. Ažurirajte Inkoi.',
+    },
+    republish: {
+      one: 'Ova fascikla nema sve što je ovaj uređaj objavio: {count} stranica ili dokument biće ponovo poslat pri sledećoj sinhronizaciji.',
+      few: 'Ova fascikla nema sve što je ovaj uređaj objavio: {count} stranice ili dokumenta biće ponovo poslata pri sledećoj sinhronizaciji.',
+      other:
+        'Ova fascikla nema sve što je ovaj uređaj objavio: {count} stranica ili dokumenata biće ponovo poslato pri sledećoj sinhronizaciji.',
+    },
+    nothingToSend:
+      'Ova fascikla već ima sve što je ovaj uređaj objavio: nema šta da se ponovo šalje.',
     otherDevices:
-      'Na ostalim uređajima otvorite Podešavanja › Sinhronizacija, zatim „Promeni fasciklu…“, i izaberite novu fasciklu: povezuju se sa njom bez ponovnog slanja.',
+      'Na ostalim uređajima otvorite Podešavanja › Sinhronizacija, zatim „Promeni fasciklu…“, i izaberite novu fasciklu: povezuju se sa njom pod istim imenom.',
   },
   /** Sef više nije u fascikli za sinhronizaciju (premešten sa drugog uređaja). */
   moved: {
     title: 'Sef više nije u ovoj fascikli',
-    hint: 'Ako disk nije povezan, povežite ga ponovo. Ako je sef premešten sa drugog uređaja, povežite ovaj sa novom fasciklom: ništa neće biti poslato ponovo.',
+    hint: 'Ako disk nije povezan, povežite ga ponovo. Ako je sef premešten sa drugog uređaja, povežite ovaj sa novom fasciklom, bez pravljenja novog sefa.',
   },
   /** Stara fascikla sefa, ostavljena na mestu posle premeštanja. */
   oldFolder: {
@@ -202,6 +240,12 @@ export const sync: Messages['sync'] = {
     confirmMessage:
       'Datoteke sefa biće trajno obrisane iz „{folder}“. Sef ostaje netaknut u novoj fascikli.',
     removed: 'Stara fascikla sefa je obrisana.',
+    removedRepaired: {
+      one: 'Stara fascikla sefa je obrisana. {count} oštećeni prilog iz nove fascikle je prvo popravljen.',
+      few: 'Stara fascikla sefa je obrisana. {count} oštećena priloga iz nove fascikle su prvo popravljena.',
+      other:
+        'Stara fascikla sefa je obrisana. {count} oštećenih priloga iz nove fascikle je prvo popravljeno.',
+    },
   },
   indicator: {
     syncing: 'Sinhronizacija u toku…',

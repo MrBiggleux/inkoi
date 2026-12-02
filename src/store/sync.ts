@@ -40,6 +40,27 @@ let lastRun = 0;
 // La synchronisation recharge elle-même l'arborescence : ce n'est pas une modification à envoyer.
 let refreshing = false;
 
+/**
+ * Pages que le cœur vient de modifier dans la base (passage, ou changement de dossier qui reprend
+ * le journal de l'ancien, M2.5) : l'arborescence et les pages ouvertes les relisent.
+ */
+export async function refreshChanged(ids: string[]): Promise<void> {
+  if (!ids.length) return;
+  refreshing = true;
+  await useWorkspace
+    .getState()
+    .refresh(ids)
+    .finally(() => (refreshing = false));
+  // Les métadonnées voyagent avec les pages (#86) : épinglés, couvertures, dossiers.
+  if (useLibrary.getState().loaded) await useLibrary.getState().load();
+}
+
+/** Ce qui est encore à l'écran part dans la base avant une opération du cœur sur le coffre. */
+export async function settleScreen(): Promise<void> {
+  flushPendingSaves();
+  await settleWrites();
+}
+
 export const useSync = create<SyncState>((set, get) => ({
   status: null,
   phase: syncAvailable ? 'off' : 'unavailable',
@@ -64,8 +85,7 @@ export const useSync = create<SyncState>((set, get) => ({
     set({ phase: 'syncing' });
     try {
       // Ce qui est encore à l'écran part d'abord dans la base.
-      flushPendingSaves();
-      await settleWrites();
+      await settleScreen();
       const report = await syncApi.now();
       const next = await syncApi.status();
       set({ status: next, phase: phaseOf(next) });
@@ -73,15 +93,7 @@ export const useSync = create<SyncState>((set, get) => ({
       if (report.spacesChanged) await useSpaces.getState().load();
       // Versions nommées reçues (V1.6) : le panneau Versions relit sa liste.
       if (report.versionsReceived) useVersions.getState().changed();
-      if (report.changed.length) {
-        refreshing = true;
-        await useWorkspace
-          .getState()
-          .refresh(report.changed)
-          .finally(() => (refreshing = false));
-        // Les métadonnées voyagent avec les pages (#86) : épinglés, couvertures, dossiers.
-        if (useLibrary.getState().loaded) await useLibrary.getState().load();
-      }
+      await refreshChanged(report.changed);
       announce(report, manual);
       return report;
     } catch (error) {

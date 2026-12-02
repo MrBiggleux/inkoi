@@ -1555,62 +1555,175 @@ tenu à jour à chaque changement de format.
 - **Choix du dossier** : la boîte de dialogue est ouverte par le cœur (`sync_choose_folder`). L'interface ne reçoit
   qu'un jeton et la description du dossier, et `sync_connect` n'accepte que ce jeton : aucun chemin ne vient de
   l'interface (même patron que `files_write`, `src-tauri/src/save_targets.rs`).
-- **Déplacer ou copier le coffre** (M2.5, #514, `crates/inkoi-sync/src/relocate.rs`, commandes `sync_relocate`,
-  `sync_choose_destination`, `sync_old_folder`) : changer de dossier sans créer de coffre. **Aucun fichier du coffre
-  ne change** ([SYNC-FORMAT.md](SYNC-FORMAT.md) reste tel quel) : l'état de synchronisation ne désigne les fichiers
-  que par leur chemin dans le coffre, et le dossier n'est qu'un réglage local (`sync.config`, champ `folder`).
+- **Déplacer ou copier le coffre** (M2.5, #514 et sa relecture, `crates/inkoi-sync/src/relocate.rs` et `adopt.rs`,
+  commandes `sync_relocate`, `sync_choose_destination`, `sync_old_folder`) : changer de dossier sans créer de
+  coffre. **Aucun fichier du coffre ne change** ([SYNC-FORMAT.md](SYNC-FORMAT.md) reste tel quel) : le dossier
+  n'est qu'un réglage local (`sync.config`, champ `folder`).
   - **Copie contrôlée** (`copy_vault`) : le dossier d'origine est relu avec la clé ; la place libre de la destination
     est vérifiée avant d'écrire (taille du coffre, un bloc par fichier, 1 Mio de marge ; une place que le système ne
     sait pas dire ne bloque pas) ; les fichiers sont copiés par morceaux dans un dossier d'attente caché, à côté de la
-    destination (`.inkoi-copie-<32 hex>`), en-têtes en dernier, chacun avec sa date de modification (l'état
-    `sync_files` reconnaît un fichier déjà lu à sa date et à sa taille) et vidé sur le support ; la copie est
-    contrôlée (en-tête et texte de contrôle relus avec la clé, nombre et taille des fichiers comparés à ce qui a été
-    lu) ; le dossier d'attente prend alors la place de la destination, par un renommage. Tout est copié, y compris ce
-    que cette version ne connaît pas (fichiers d'une version plus récente), sauf les fichiers cachés (temporaires,
-    dossiers de service des outils de synchronisation) et ceux du système. Erreur, annulation, support retiré : le
-    dossier d'attente est retiré, et la copie suivante au même endroit retire ce qu'un arrêt brutal aurait laissé. La
-    destination n'est donc jamais un coffre incomplet : absente, ou complète.
-  - **Déplacer** : copie contrôlée, puis l'appareil est relié au nouveau dossier par **une seule écriture** des
-    réglages (`switch_folder` : la base d'abord, la session ensuite). Même coffre, même identifiant d'appareil, même
-    clé au trousseau (rangée sous l'identifiant du coffre, pas sous son dossier), même état de synchronisation : le
-    passage suivant ne republie rien. Un arrêt avant cette écriture laisse l'appareil relié à l'ancien dossier,
-    intact ; après, au nouveau, complet.
-  - **Changer de dossier sans copier** : la destination contient déjà ce coffre (même identifiant, texte de contrôle
-    relu avec la clé : déplacé par l'outil de synchronisation, copié à la main ou par un autre appareil). L'appareil
-    y est relié tel quel. Ce qu'il a écrit dans son dossier d'appareil de l'ancien dossier, et que le nouveau n'a pas
-    ou n'a pas à l'identique, y est d'abord recopié (`carry_own_files`, dans `devices/<appareil>/` seulement : la
-    règle « un appareil n'écrit que dans son dossier » tient) ; sans cela, son état tiendrait pour publiées des
-    écritures que personne n'aurait. Un autre coffre dans la destination : refus (`vaultDifferent`). Coffre verrouillé
-    ici : la clé du trousseau, sinon la phrase secrète, ouvre la destination (`sync_unlock` lit l'ancien dossier, qui
-    n'a plus d'en-tête).
+    destination (`.inkoi-copie-<32 hex>`), en-têtes en dernier, chacun avec sa date de modification et vidé sur le
+    support. Le dossier d'origine est **relu après chaque tour** : un fichier arrivé, réécrit ou retiré pendant la
+    copie (un autre appareil y écrit) est repris, quatre tours au plus, après quoi la copie est refusée. Le contrôle
+    se fait **contre la source** : en-tête et texte de contrôle relus avec la clé, mêmes fichiers et mêmes tailles
+    que la dernière lecture de la source, et chaque fichier de la copie relu en entier, son empreinte (SHA-256)
+    comparée à celle des octets lus dans la source. Le dossier d'attente prend alors la place de la destination,
+    par un renommage (puis le dossier parent est vidé sur le support). Tout est copié, y compris ce que cette
+    version ne connaît pas (fichiers d'une version plus récente), sauf les fichiers cachés (temporaires, dossiers de
+    service des outils de synchronisation) et ceux du système. Un **lien symbolique** fait tout refuser
+    (`vaultSymlink`) : le suivre copierait autre chose que le coffre, le sauter donnerait pour entière une copie qui
+    ne l'est pas. Erreur, annulation, support retiré : le dossier d'attente est retiré, et la copie suivante au même
+    endroit retire ce qu'un arrêt brutal aurait laissé. Dans une destination qui existe déjà (vide, fichiers cachés
+    mis à part), les entrées sont déplacées une à une sans rien écraser ; si l'une ne peut pas l'être, celles qui
+    l'ont été repartent. La destination n'est donc jamais un coffre incomplet : absente, ou complète.
+  - **Déplacer** : copie contrôlée, puis l'appareil est relié au nouveau dossier (`switch_folder`). Même coffre,
+    même identifiant d'appareil, même clé au trousseau (rangée sous l'identifiant du coffre, pas sous son dossier),
+    même état de synchronisation : la copie vient d'être faite ici, sous le verrou des passages, l'état la décrit
+    aussi bien que l'original, et le passage suivant ne republie rien. Un arrêt avant l'écriture des réglages laisse
+    l'appareil relié à l'ancien dossier, intact ; après, au nouveau, complet.
+  - **Changer de dossier** (la destination contient déjà ce coffre : même identifiant, texte de contrôle relu avec
+    la clé). Ce dossier n'a pas été copié ici à l'instant : copie plus ancienne (clé USB, sauvegarde reprise),
+    dossier déplacé par l'outil de synchronisation, copie faite par un autre appareil. Trois gestes, puis la
+    bascule :
+    1. **Compléter** (`complete_vault`), si le dossier courant se lit encore : ce qu'il a de plus y est recopié,
+       les fichiers que la destination n'a pas et ceux qu'elle a en plus ancien, **pour tous les appareils**, avec
+       le contrôle de la copie (place libre, écriture atomique, empreinte relue, destination revérifiée juste
+       avant le renommage). Rien n'est retiré de la destination, et un fichier qu'elle a en plus récent n'est pas
+       touché. C'est le seul cas où un appareil écrit dans le dossier d'un autre : il y pose les fichiers de cet
+       autre, tels quels. Trois natures de fichiers ont leur règle (`Compare::to_complete`) :
+       - **journal** : le numéro d'un fichier vient du dossier où il a été écrit (`dernier + 1`), pas de
+         l'appareil. D'un dossier à l'autre, le même numéro porte autre chose, et un instantané couvre une autre
+         suite. Les journaux ne se recopient donc **pas d'une suite dans une autre**. Un journal (un appareil, un
+         document) n'est recopié que s'il est **absent** de la destination (relevé avant la première écriture ;
+         un dossier qui n'a que des fichiers cachés, comme les fantômes d'iCloud, n'est pas absent), et
+         seulement **jusqu'où un lecteur le lit** dans le dossier courant : arrêt au premier trou, au premier
+         fichier refusé qu'aucun instantané ne couvre, au premier format plus récent (`journal::readable`).
+         Jamais un fichier de la destination n'est remplacé : un exemplaire refusé à la lecture (abîmé, ou
+         simplement tronqué par un téléchargement en cours) est **signalé** (`journalDamaged`), car rien ne
+         prouve que celui du dossier courant est le même, ni qu'aucun appareil n'a lu le sien. Le journal se recopie dans l'ordre où un lecteur le lit (son instantané avant les mises à jour qui le suivent, alors que son nom se range après elles) : une complétion interrompue laisse un début lisible, qu'elle ne reprend pas à la relance (il n'est plus absent). Tout ce qui manque aux journaux
+         voyage par le deuxième et le troisième geste : l'appareil le lit dans le dossier courant, puis le
+         republie sous son propre journal, au numéro suivant, là où tout lecteur le lit ;
+       - **pièce jointe** : absente, elle est reprise. Présente, elle n'est remplacée que si son exemplaire a été lu et refusé (abîmé) et que celui du dossier courant se déchiffre ; un exemplaire qui se déchiffre n'est jamais
+         remplacé. À taille égale, elle est tenue pour bonne sans être relue (ce sont les gros fichiers du
+         coffre) : un exemplaire abîmé de même taille n'est pas réparé ici, mais au retrait de l'ancien
+         dossier, qui la déchiffre de toute façon (voir plus bas) ;
+       - **en-tête** : jamais, la destination garde le sien.
+
+       Ce qui ne se lit pas dans le dossier courant est **laissé de côté et compté**, sans faire sauter le
+       reste : un fichier (droits, fichier « à la demande » hors ligne), un sous-dossier qui ne se parcourt
+       plus, une entrée dont le système ne dit rien ; une entrée disparue pendant le parcours est ignorée. Si
+       le dossier courant **disparaît en cours de route** (support débranché : son en-tête ne se lit plus), la
+       complétion s'arrête et le dit (`sourceMissing`) : elle ne passe pas pour complète.
+
+    2. **Lire les journaux du dossier courant** (`absorb_journals`), s'il se lit encore : ce que les autres
+       appareils y ont écrit et que celui-ci n'avait pas encore lu entre dans sa base, comme lors d'un passage
+       (lecture seule côté dossier). C'est l'état de l'appareil qui le porte ensuite dans la destination, sous
+       son propre journal. Les pages dont le contenu change sont annoncées à l'interface dès qu'elles sont
+       enregistrées (événement `inkoi://sync-relocate-changed`), qui les relit, même si la suite échoue (une
+       relance ne les annoncerait plus : elles sont déjà lues) ; elle a d'abord rangé ce qui était à l'écran.
+       Un fichier du journal illisible compte parmi les fichiers laissés de côté ; un journal arrêté devant un
+       fichier manquant (`journalGaps`) ou d'un format plus récent (`journalNewer`) est dit dans le compte
+       rendu : ce qui le suit n'a été lu par personne, ni recopié, et l'ancien dossier, qui l'a encore, n'est
+       pas couvert (son retrait est refusé, ce que le compte rendu annonce).
+    3. **Réaligner l'état de l'appareil** (`adopt::plan`, `Adoption::apply`), toujours. D'abord, si le journal de cet appareil ne se lit pas d'un bout à l'autre dans la destination (fichier abîmé, trou laissé par une complétion interrompue ou un fichier laissé de côté), un **instantané** de tout l'état du document y est posé au numéro suivant (`heal_own_journals`, `healed`) : rien n'est remplacé, un lecteur arrêté devant le défaut lit l'instantané qui le couvre, et ce que l'appareil écrit ensuite est lu de tous. Puis : l'état décrit le dossier
+       où l'appareil a synchronisé, pas celui-ci. Ce qu'il y a **lu** est oublié (empreintes `sync_files` des
+       versions de pages, curseurs des journaux, sans oublier qu'un échange a eu lieu) et relu une fois au passage
+       suivant, ce qui ne publie rien. Les empreintes des versions nommées sont gardées, mais rien n'en dépend :
+       une version nommée **supprimée ici** est retenue par son identifiant (réglage local `sync.versionsDeleted`,
+       jamais synchronisé, oublié en quittant le coffre) et n'est pas réimportée quand son fichier est relu, que
+       le dossier ait changé ou que le support ait arrondi sa date (exFAT : 10 ms, FAT : 2 s) ; la règle vaut
+       pour « Déplacer » comme pour un passage ordinaire. Ce qu'il y a **publié** est
+       comparé au dossier : une page dont le dossier n'a pas la dernière version connue ici (aucun fichier à sa
+       place, seul ou à plusieurs, ne la couvre ; une version parallèle ne la couvre pas) est marquée à publier,
+       suppression comprise, et chaque document repart de ce que les journaux du dossier contiennent vraiment
+       (`rebase_doc_shared` ; un état en attente de son journal n'est pas touché). Dossier complet : rien n'est à
+       publier. Sinon l'appareil republie ce qui manque, sous son identifiant et la suite de son compteur, donc
+       sans conflit, y compris une page reçue d'un autre appareil que le dossier n'a pas, ou ce que la
+       complétion n'a pas pu lire.
+       La bascule écrit le nouveau dossier **et** cet état dans une seule transaction. Un autre coffre dans la
+       destination : refus (`vaultDifferent`). Coffre verrouillé ici : la clé du trousseau, sinon la phrase secrète,
+       ouvre la destination, et « mémoriser la clé » est proposé comme au déverrouillage.
   - **Copier** : la même copie contrôlée, sans toucher aux réglages. Elle se reprend sur un autre ordinateur par
     « Rejoindre un coffre » puis « Reprendre le coffre », avec la phrase secrète. Copier sur une copie déjà là est
     refusé (rien n'est remplacé) ; seulement à la demande, ni rappel ni planification.
-  - **Ancien dossier** : jamais retiré d'office. Les réglages le retiennent (`previousFolder`) tant qu'il contient
-    ce coffre, et l'interface propose de le garder ou de le supprimer, après confirmation. `remove_vault` refuse si
-    le nouveau dossier n'est pas ce coffre relu avec la clé, ou si l'ancien contient un fichier que le nouveau n'a
-    pas (`uncovered_files` : absent, ou plus ancien ; un fichier de journal couvert par un instantané du nouveau
-    dossier est tenu pour compacté) : un autre appareil y écrit encore. L'en-tête part en premier ; les dossiers de
-    service des outils de synchronisation restent.
+  - **Ancien dossier** : jamais retiré d'office. Les réglages le retiennent (`previousFolder`) s'il contient ce
+    coffre au moment de la bascule, et l'interface propose de le garder ou de le supprimer, après confirmation.
+    `remove_vault` refuse si le nouveau dossier n'est pas ce coffre relu avec la clé, ou si l'ancien contient un
+    fichier que le nouveau n'a pas au moins aussi récent (`uncovered_files`, `covered`). « Plus récent » se lit
+    selon la nature du fichier :
+    - **pièce jointe** : l'exemplaire du nouveau dossier **se déchiffre** et porte bien ce nom. Sa taille ne
+      prouve rien : elle est nommée par son identifiant, pas par son contenu, et un exemplaire abîmé garde sa
+      taille. Chaque pièce jointe du nouveau dossier est donc relue en entier avant le retrait. S'il a été lu
+      et **refusé** (abîmé) et que celui de l'ancien se déchiffre, il est **réparé** (copie déchiffrée à son
+      tour, puis renommage), le retrait se poursuit et l'interface le dit ; un exemplaire qui n'a pas pu être
+      lu (droits, fichier « à la demande ») n'est pas remplacé, le retrait refuse. Sans la réparation, un exemplaire abîmé à la même taille, que la
+      complétion ne relit pas et que son auteur ne republie pas (le nom est déjà là), interdirait pour toujours
+      le retrait de l'ancien dossier ;
+    - **version de page** : le compteur de versions de son auteur, lu dans les deux fichiers. Il ne fait que
+      croître, d'un dossier à l'autre comme d'une écriture à l'autre ; les dates n'y entrent pas (deux supports ne tiennent pas la même heure, un volume FAT garde l'heure locale). Un exemplaire du nouveau dossier qui ne s'ouvre pas ne couvre rien, quelle que soit sa date : seul son double exact le couvre ; de même pour une **version nommée**. (À la complétion, un tel exemplaire n'est pas remplacé s'il porte une date plus récente ; plus ancien, il l'est par celui, lisible, du dossier courant.) ;
+    - **fichier du journal** : son **contenu**, jamais son numéro ni sa date. Il est couvert si ce qu'un
+      lecteur lit dans les journaux du nouveau dossier, tous appareils confondus, l'inclut déjà (le fusionner
+      n'y change rien), qu'un fichier du même nom s'y trouve ou non ; ce qui suit un trou du nouveau dossier
+      n'y est pas « présent ». **Refusé** dans l'ancien dossier (on le quitte parce qu'il est abîmé), il est
+      couvert par l'exemplaire que le nouveau a sous ce nom, si un lecteur l'y lit, dans la même suite (tous
+      les autres fichiers communs aux deux journaux sont identiques). **Pas lu** (droits, fichier « à la
+      demande »), seul un exemplaire identique octet pour octet le couvre. Sinon le retrait refuse, et le
+      message dit les deux causes possibles (un appareil y écrit encore, un fichier manque ou ne se lit pas)
+      et l'issue : relier les autres appareils, ou garder le dossier et le supprimer à la main ;
+    - **le reste** (versions nommées, fichiers de l'appareil, fichiers inconnus, page illisible) :
+      présent dans le nouveau dossier, et à dates nettement différentes, la plus récente ; à dates proches (deux
+      secondes, la précision d'un volume FAT) ou illisibles, seul un contenu identique compte, comparé en flux
+      par morceaux de 64 Kio, sans charger les fichiers.
+
+    Chaque fichier est contrôlé deux fois, au parcours puis juste avant son retrait. L'en-tête est d'abord mis de côté sous un nom caché (`.inkoi-retrait.json`) : le dossier n'est plus un coffre pour personne, et un retrait interrompu se reconnaît (`removal_started`) et reprend à la demande suivante ;
+    les dossiers de service des outils de synchronisation restent. Ancien dossier introuvable (lecteur débranché,
+    déjà supprimé) : `syncOldFolderMissing`, il n'est ni retiré ni oublié en silence. Deux chemins qui désignent
+    le même dossier (casse différente sur un volume qui n'en tient pas compte) sont reconnus par leur identité
+    dans le système de fichiers, sous Unix : un coffre n'est jamais « l'ancien dossier » de lui-même.
+
+  - **Limites connues** : entre le dernier contrôle d'un fichier et son renommage dans la destination, un autre
+    appareil peut y poser un fichier du même nom, que le renommage remplace (fenêtre d'un appel système ; le
+    réalignement republie alors ce que cet appareil sait) ; deux montages du même partage réseau sont vus comme
+    deux dossiers (`resolved` compare des chemins, et des identités de fichiers sous Unix seulement) ; une
+    annulation demandée avant le début de la copie est perdue si la table des annulations est pleine de seize
+    demandes restées sans copie ; une version nommée supprimée ici n'est pas supprimée chez les autres
+    appareils, et sa liste (`sync.versionsDeleted`) ne se vide qu'en quittant le coffre : elle n'est pas bornée,
+    et elle est relue et décodée pour chaque fichier de version lu ; une version reçue dont on a retiré le nom
+    ici avant de la supprimer n'y est pas retenue, et peut revenir. Coût sur un gros coffre, sous le verrou
+    des passages : `attachment_opens` charge chaque pièce jointe entière en mémoire, une à la fois, et la
+    comparaison garde l'état de chaque document lu dans les journaux du nouveau dossier pendant tout le
+    parcours (relu une fois par la complétion, une fois par le retrait). Un fichier abîmé dans le journal d'un appareil **déjà relié** au dossier arrête la lecture de ce journal pour un appareil neuf tant qu'un instantané ne le couvre pas (règle des passages, antérieure à ce lot) ; l'instantané de réparation n'est posé qu'en changeant de dossier. Un fichier refusé de l'ancien dossier, sans autre fichier commun à son
+    journal dans les deux dossiers, est couvert par l'exemplaire lisible du nouveau sans que rien vérifie la
+    suite : si le refus ne venait que d'un téléchargement en cours dans un dossier miroir, et que le nouveau
+    dossier tient ce numéro d'une autre suite, le retrait ferait disparaître l'original (cas étroit).
+
   - **Verrou** : `sync_relocate` et le retrait de l'ancien dossier prennent le verrou des passages
     (`SyncHandle::idle`, comme le compactage de la base) : refusés pendant un passage (`syncBusy`), et un passage
-    demandé entre-temps attend. Aucun passage n'écrit donc dans l'ancien dossier pendant la copie. Hors du fil de
-    l'interface ; avancement par l'événement `inkoi://sync-relocate-progress`, annulation par `sync_relocate_cancel`.
-    Aucun chemin ne vient de l'interface : la destination se choisit dans le dialogue natif et reste derrière un
-    jeton, comme pour `sync_connect`.
-  - **Autres appareils** : rien ne leur est écrit dans le coffre. Tant qu'ils ne sont pas reliés au nouveau dossier,
-    ils continuent dans l'ancien (leurs écritures suivront, par `carry_own_files`). Si l'ancien dossier disparaît,
-    le passage échoue par `syncFolderMissing`, que le coffre ait déjà été ouvert ou non, et les réglages proposent
-    « Changer de dossier… ».
-  - **Limites** : un appareil dont l'ancien dossier a disparu avant qu'il ait changé de dossier ne peut pas y
-    reprendre ses dernières écritures ; celles que la copie n'avait pas ne repartent qu'à la modification suivante
-    de la page (le retrait gardé de l'ancien dossier couvre le cas où elles y sont arrivées). Une version nommée
-    retirée depuis par son auteur peut rester dans un dossier où l'on revient. Le titre du dialogue natif est celui
+    demandé entre-temps attend. Hors du fil de l'interface ; avancement par l'événement
+    `inkoi://sync-relocate-progress`, annulation par `sync_relocate_cancel` (une demande arrivée avant le début
+    de la copie est retenue). Aucun chemin ne vient de l'interface : la destination se choisit dans le dialogue
+    natif et reste derrière un jeton, comme pour `sync_connect`. La connexion et la déconnexion ne prennent pas ce
+    verrou : la bascule vérifie donc que l'appareil est toujours relié à ce coffre sous le même identifiant.
+  - **Autres appareils** : tant qu'ils ne sont pas reliés au nouveau dossier, ils continuent dans l'ancien. Si
+    celui-ci disparaît, le passage échoue par `syncFolderMissing`, que le coffre ait déjà été ouvert ou non, et les
+    réglages proposent « Changer de dossier… », qui suit le chemin ci-dessus.
+  - **Limites connues** : une version nommée reçue d'un autre
+    appareil n'est pas republiée par celui qui l'a reçue (règle d'avant ce lot) ; elle ne rejoint une copie
+    ancienne que par la complétion, ou par son auteur. Un dossier copié sans garder les dates (copie à la main)
+    fait relire les versions nommées : un nom donné ici reprend celui de l'auteur (une version supprimée ici,
+    elle, ne revient pas). Une pièce jointe retirée depuis peut revenir dans le dossier par la
+    complétion (les autres appareils ne la téléchargent pas si rien ne la cite). Entre le dernier contrôle d'un
+    fichier et son retrait ou son remplacement, une écriture par un autre appareil passerait inaperçue :
+    l'intervalle est d'un fichier, il ne se ferme pas tout à fait sur un dossier que d'autres peuvent écrire.
+    Deux copies lancées en même temps vers le même dossier parent, depuis deux appareils : la seconde retire le
+    dossier d'attente de la première, qui échoue sans rien mettre en place. Le titre du dialogue natif est celui
     du système.
   - **Essais** : `crates/inkoi-sync/tests/relocate.rs` (rien n'est republié, ni appareil en double ; arrêt brutal à
-    chaque étape de la copie ; copie reprise avec la phrase secrète ; autre coffre refusé ; place libre ; support
-    retiré et annulation ; contrôle de la copie ; ancien dossier) et `src-tauri/src/sync.rs` (bascule, arrêt brutal
-    vu du relancement, refus pendant un passage, coffre verrouillé, trousseau simulé).
+    chaque étape ; copie reprise avec la phrase secrète ; autre coffre refusé ; place libre ; support retiré et
+    annulation ; contrôle contre la source ; lien symbolique ; mise en place interrompue ; copie ancienne avec et
+    sans l'ancien dossier, pages et journal ; tolérance de deux secondes ; ancien dossier) et
+    `src-tauri/src/sync.rs` (bascule, arrêt brutal vu du relancement, refus pendant un passage, coffre verrouillé,
+    annulation précoce, ancien dossier introuvable, trousseau simulé).
 - **Un dossier par appareil** : un appareil n'écrit que dans le sien, le client de synchronisation ne voit donc jamais
   deux appareils modifier le même fichier (pas de « copie en conflit » OneDrive). Écritures atomiques (fichier
   temporaire puis renommage) ; un fichier incomplet échoue au déchiffrement et sera relu au passage suivant.

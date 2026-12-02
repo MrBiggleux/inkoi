@@ -9,6 +9,7 @@ import { FolderInput, FolderOpen, FolderSync, RefreshCw, Trash2 } from 'lucide-r
 import { useEffect, useRef, useState } from 'react';
 import { askConfirm } from '@/bestiaire/confirm';
 import { Modal } from '@/bestiaire/Modal';
+import { Setting, Switch } from '@/components/ui';
 import { describeError, useT } from '@/i18n';
 import { formatDiskSize } from '@/lib/attachments';
 import {
@@ -19,6 +20,7 @@ import {
   type RelocateResult,
   type SyncStatus,
 } from '@/lib/sync';
+import { refreshChanged, settleScreen } from '@/store/sync';
 import { toast } from '@/store/toasts';
 import { outcomeOf, type RelocateIntent } from './relocate';
 import { SecretInput } from './SyncSettings';
@@ -44,6 +46,8 @@ export function RelocateDialog({
   const [destination, setDestination] = useState<DestinationInfo | null>(null);
   const [phase, setPhase] = useState<Phase>({ kind: 'choose' });
   const [passphrase, setPassphrase] = useState('');
+  // Comme au déverrouillage : la clé dérivée de la phrase peut rester au trousseau du système.
+  const [remember, setRemember] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const footerButton = useRef<HTMLButtonElement>(null);
@@ -108,18 +112,26 @@ export function RelocateDialog({
     setError(null);
     setPhase({ kind: 'running', opId, progress: null, cancelling: false });
     try {
+      // Changer de dossier reprend le journal de l'ancien : ce qui est à l'écran part d'abord
+      // dans la base, et les pages qui en sortent changées sont relues dès que le cœur les
+      // annonce, même si la suite échoue (la base les a déjà enregistrées).
+      await settleScreen();
       const result = await syncApi.relocate(
         {
           folderToken: destination.token,
           opId,
           mode,
-          ...(needsPassphrase && { passphrase }),
+          ...(needsPassphrase && { passphrase, remember }),
         },
         (progress) =>
           setPhase((current) =>
             current.kind === 'running' && current.opId === opId
               ? { ...current, progress }
               : current,
+          ),
+        (changed) =>
+          void refreshChanged(changed).catch((e: unknown) =>
+            toast(t('sync.relocate.refreshFailed', { error: describeError(e) }), 'error'),
           ),
       );
       running.current = null;
@@ -230,13 +242,18 @@ export function RelocateDialog({
               </button>
             )}
             {needsPassphrase && phase.kind === 'choose' && (
-              <label className="field">
-                <span>{t('sync.relocate.passphraseHint')}</span>
-                <SecretInput
-                  value={passphrase}
-                  onChange={(value) => (setPassphrase(value), setError(null))}
-                />
-              </label>
+              <>
+                <label className="field">
+                  <span>{t('sync.relocate.passphraseHint')}</span>
+                  <SecretInput
+                    value={passphrase}
+                    onChange={(value) => (setPassphrase(value), setError(null))}
+                  />
+                </label>
+                <Setting title={t('sync.remember')} desc={t('sync.rememberHintShort')}>
+                  <Switch on={remember} onChange={setRemember} label={t('sync.rememberSwitch')} />
+                </Setting>
+              </>
             )}
             {phase.kind === 'running' && <Progress progress={phase.progress} />}
             {error && (
@@ -280,6 +297,8 @@ function Progress({ progress }: { progress: RelocateProgress | null }) {
 function Summary({ mode, result }: { mode: RelocateMode; result: RelocateResult }) {
   const t = useT();
   const counts = { count: result.files, size: formatDiskSize(result.bytes) };
+  // Changer de dossier : ce que le dossier n'avait pas de ce que l'appareil avait publié.
+  const republish = result.republish.pages + result.republish.docs;
   return (
     <div className="sync-relocate-done" role="status">
       <p>
@@ -289,9 +308,33 @@ function Summary({ mode, result }: { mode: RelocateMode; result: RelocateResult 
             ? t('sync.relocate.doneCopy', counts)
             : t('sync.relocate.doneRelink')}
       </p>
-      {result.carried > 0 && <p>{t('sync.relocate.carried', { count: result.carried })}</p>}
-      {mode === 'relink' && result.sourceMissing && (
-        <p className="hint">{t('sync.relocate.sourceMissing')}</p>
+      {result.carried > 0 && (
+        <p>
+          {t('sync.relocate.carried', {
+            count: result.carried,
+            size: formatDiskSize(result.bytes),
+          })}
+        </p>
+      )}
+      {mode === 'relink' && result.sourceMissing && <p>{t('sync.relocate.sourceMissing')}</p>}
+      {result.unreadable > 0 && (
+        <p>{t('sync.relocate.unreadable', { count: result.unreadable })}</p>
+      )}
+      {result.journalDamaged > 0 && (
+        <p>{t('sync.relocate.journalDamaged', { count: result.journalDamaged })}</p>
+      )}
+      {result.journalGaps > 0 && (
+        <p>{t('sync.relocate.journalGaps', { count: result.journalGaps })}</p>
+      )}
+      {result.journalNewer > 0 && (
+        <p>{t('sync.relocate.journalNewer', { count: result.journalNewer })}</p>
+      )}
+      {mode === 'relink' && (
+        <p>
+          {republish > 0
+            ? t('sync.relocate.republish', { count: republish })
+            : t('sync.relocate.nothingToSend')}
+        </p>
       )}
       {mode === 'move' && <p className="hint">{t('sync.relocate.otherDevices')}</p>}
       {mode === 'copy' && <p className="hint">{t('sync.relocate.copyContains')}</p>}
@@ -384,8 +427,14 @@ export function OldFolderNotice({
     setBusy(true);
     setError(null);
     try {
-      const next = await syncApi.oldFolder(action);
-      if (action === 'remove') toast(t('sync.oldFolder.removed'), 'success');
+      const { repaired, status: next } = await syncApi.oldFolder(action);
+      if (action === 'remove')
+        toast(
+          repaired > 0
+            ? t('sync.oldFolder.removedRepaired', { count: repaired })
+            : t('sync.oldFolder.removed'),
+          'success',
+        );
       onChange(next);
     } catch (e) {
       // Refus (un autre appareil y écrit encore, passage en cours) : rien n'a été supprimé.

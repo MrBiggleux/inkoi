@@ -20,9 +20,15 @@ vi.mock('@/lib/backend', async (original) => {
   };
 });
 
+vi.mock('@/lib/hooks', async (original) => ({
+  ...(await original<typeof import('@/lib/hooks')>()),
+  flushPendingSaves: vi.fn(),
+}));
+
 import { answer, useConfirmations } from '@/bestiaire/confirm';
 import { backend } from '@/lib/backend';
 import { BackendError } from '@/lib/backend/errors';
+import { flushPendingSaves } from '@/lib/hooks';
 import type {
   DestinationInfo,
   DestinationState,
@@ -31,6 +37,7 @@ import type {
   SyncStatus,
 } from '@/lib/sync';
 import { useToasts } from '@/store/toasts';
+import { useWorkspace } from '@/store/workspace';
 import { outcomeOf } from './relocate';
 import { OldFolderNotice, RelocateDialog } from './RelocateVault';
 
@@ -68,6 +75,12 @@ const result = (patch: Partial<RelocateResult> = {}): RelocateResult => ({
   bytes: 3_400_000,
   carried: 0,
   sourceMissing: false,
+  unreadable: 0,
+  journalDamaged: 0,
+  healed: 0,
+  journalGaps: 0,
+  journalNewer: 0,
+  republish: { pages: 0, docs: 0 },
   status: status({ folder: '/media/usb/Inkoi', previousFolder: '/home/moi/OneDrive/Inkoi' }),
   ...patch,
 });
@@ -95,6 +108,7 @@ const click = (label: string) => act(async () => button(label).click());
 
 beforeEach(() => {
   for (const mock of [choose, inspect, relocate, cancelRelocate, oldFolder]) mock.mockReset();
+  vi.mocked(flushPendingSaves).mockReset();
   cancelRelocate.mockResolvedValue();
   onClose.mockReset();
   onDone.mockReset();
@@ -110,7 +124,15 @@ afterEach(() => {
 describe('ce que permet la destination', () => {
   it('déplacer : dossier libre copié, coffre déjà là relié, le reste refusé', () => {
     expect(outcomeOf('move', destination('free'))).toEqual({ mode: 'move', note: 'free' });
-    expect(outcomeOf('move', destination('same-vault')).mode).toBe('relink');
+    // Coffre déjà là : complété depuis le dossier courant s'il se lit encore, sinon relié tel quel.
+    expect(outcomeOf('move', destination('same-vault'))).toEqual({
+      mode: 'relink',
+      note: 'sameVaultComplete',
+    });
+    expect(outcomeOf('move', destination('same-vault', false))).toEqual({
+      mode: 'relink',
+      note: 'sameVault',
+    });
     for (const state of ['other-vault', 'occupied', 'current'] as const)
       expect(outcomeOf('move', destination(state)).mode).toBeNull();
     // Le dossier courant n'a plus le coffre : rien à copier, on attend qu'il arrive.
@@ -201,16 +223,124 @@ describe('la fenêtre', () => {
     expect(cancelRelocate).not.toHaveBeenCalled();
   });
 
-  it('relie sans copier quand le dossier contient déjà ce coffre', async () => {
+  it('complète le dossier qui contient déjà ce coffre, puis y relie l’appareil', async () => {
     choose.mockResolvedValue(destination('same-vault'));
-    relocate.mockResolvedValue(result({ files: 0, bytes: 0, carried: 2 }));
+    relocate.mockResolvedValue(result({ files: 0, bytes: 3_400_000, carried: 2 }));
     await open('move');
     await click('Choisir le dossier…');
-    expect(text()).toContain('cet appareil y sera relié sans copier');
+    expect(text()).toContain('il sera complété depuis le dossier actuel');
     await click('Relier cet appareil');
     expect(relocate.mock.calls[0][0]).toMatchObject({ mode: 'relink', folderToken: 'jeton-1' });
-    expect(text()).toContain('Rien n’a été renvoyé');
-    expect(text()).toContain('2 fichiers écrits par cet appareil depuis la copie');
+    expect(text()).toContain('Cet appareil synchronise maintenant dans ce dossier.');
+    expect(text()).toContain('2 fichiers que ce dossier n’avait pas');
+    expect(text()).toContain('(3,4 Mo)');
+    expect(text()).toContain('rien n’est à renvoyer');
+  });
+
+  it('dit ce qui sera renvoyé quand le dossier n’a pas tout', async () => {
+    choose.mockResolvedValue(destination('same-vault', false));
+    relocate.mockResolvedValue(
+      result({
+        files: 0,
+        bytes: 0,
+        sourceMissing: true,
+        unreadable: 2,
+        republish: { pages: 2, docs: 1 },
+      }),
+    );
+    await open('change');
+    await click('Choisir le dossier…');
+    expect(text()).toContain('y renverra ce qui lui manquerait');
+    await click('Relier cet appareil');
+    expect(text()).toContain('L’ancien dossier n’est plus accessible');
+    expect(text()).toContain('3 pages ou documents y seront renvoyés au prochain passage');
+    expect(text()).toContain('2 fichiers de l’ancien dossier n’ont pas pu être lus');
+    expect(text()).not.toContain('rien n’est à renvoyer');
+  });
+
+  it('relit les pages que le changement de dossier a modifiées', async () => {
+    const refresh = vi.fn(() => Promise.resolve());
+    const previous = useWorkspace.getState().refresh;
+    useWorkspace.setState({ refresh });
+    try {
+      choose.mockResolvedValue(destination('same-vault'));
+      // Le cœur annonce les pages changées dès qu'il les a lues, avant la fin de l'opération.
+      relocate.mockImplementation((_request, _onProgress, onChanged) => {
+        onChanged(['page-1']);
+        return Promise.resolve(result({ files: 0, bytes: 0 }));
+      });
+      await open('change');
+      await click('Choisir le dossier…');
+      await click('Relier cet appareil');
+      expect(refresh).toHaveBeenCalledTimes(1);
+      expect(refresh).toHaveBeenCalledWith(['page-1']);
+      // Ce qui était à l'écran est rangé dans la base avant que le cœur ne lise le journal.
+      const flushed = vi.mocked(flushPendingSaves).mock.invocationCallOrder[0];
+      expect(flushed).toBeLessThan(relocate.mock.invocationCallOrder[0]);
+
+      // L'opération échoue après avoir lu le journal (destination débranchée) : les pages
+      // changées sont relues quand même, et l'erreur est dite.
+      refresh.mockClear();
+      unmount!();
+      document.body.replaceChildren();
+      inspect.mockResolvedValue(destination('same-vault'));
+      relocate.mockImplementation((_request, _onProgress, onChanged) => {
+        onChanged(['page-2']);
+        return Promise.reject(new BackendError('syncBusy'));
+      });
+      await open('change');
+      await click('Choisir le dossier…');
+      await click('Relier cet appareil');
+      expect(refresh).toHaveBeenCalledWith(['page-2']);
+
+      // Le rechargement lui-même échoue : c'est dit, sans masquer le reste.
+      unmount!();
+      document.body.replaceChildren();
+      useToasts.setState({ toasts: [] });
+      refresh.mockRejectedValueOnce(new Error('disque plein'));
+      relocate.mockImplementation((_request, _onProgress, onChanged) => {
+        onChanged(['page-3']);
+        return Promise.resolve(result({ files: 0, bytes: 0 }));
+      });
+      await open('change');
+      await click('Choisir le dossier…');
+      await click('Relier cet appareil');
+      expect(
+        useToasts
+          .getState()
+          .toasts.map((toast) => toast.message)
+          .join(' '),
+      ).toContain('n’ont pas pu être rechargées');
+
+      // Rien n'a changé ici : rien n'est relu.
+      refresh.mockClear();
+      unmount!();
+      document.body.replaceChildren();
+      relocate.mockResolvedValue(result({ files: 0, bytes: 0 }));
+      await open('change');
+      await click('Choisir le dossier…');
+      await click('Relier cet appareil');
+      expect(refresh).not.toHaveBeenCalled();
+    } finally {
+      useWorkspace.setState({ refresh: previous });
+    }
+  });
+
+  it('dit les journaux de l’ancien dossier lus seulement en partie', async () => {
+    choose.mockResolvedValue(destination('same-vault'));
+    relocate.mockResolvedValue(
+      result({ files: 0, bytes: 0, journalDamaged: 1, journalGaps: 2, journalNewer: 1 }),
+    );
+    await open('change');
+    await click('Choisir le dossier…');
+    await click('Relier cet appareil');
+    expect(text()).toContain('1 fichier du journal du nouveau dossier est abîmé');
+    expect(text()).toContain(
+      '2 journaux de l’ancien dossier s’arrêtent devant un fichier manquant',
+    );
+    expect(text()).toContain(
+      '1 journal de l’ancien dossier contient des modifications d’une version plus récente',
+    );
   });
 
   it('refuse un autre coffre, un dossier occupé et le dossier courant', async () => {
@@ -317,14 +447,61 @@ describe('la fenêtre', () => {
       setValue.call(field, 'cheval correct agrafe');
       field.dispatchEvent(new Event('input', { bubbles: true }));
     });
+    // Sonde 5 : « mémoriser la clé » est proposé comme au déverrouillage, et transmis au cœur.
+    const switches = document.querySelectorAll<HTMLElement>('.sync-relocate [role="switch"]');
+    expect(switches).toHaveLength(1);
+    expect(switches[0].getAttribute('aria-checked')).toBe('true');
     await click('Relier cet appareil');
-    expect(relocate.mock.calls[0][0]).toMatchObject({
+    const request = relocate.mock.calls[0][0];
+    expect(request.remember).toBe(true);
+    expect(request).toMatchObject({
       mode: 'relink',
       passphrase: 'cheval correct agrafe',
+      remember: true,
     });
     expect(text()).toContain('L’ancien dossier n’est plus accessible');
     // La phrase n'est gardée nulle part une fois partie.
     expect(document.querySelector('.sync-relocate input')).toBeNull();
+  });
+});
+
+describe('mémoriser la clé', () => {
+  it('se coupe, et n’est ni proposé ni envoyé quand le coffre est déjà ouvert', async () => {
+    choose.mockResolvedValue(destination('same-vault', false));
+    relocate.mockResolvedValue(result({ files: 0, bytes: 0 }));
+    await show(
+      <RelocateDialog
+        intent="change"
+        status={status({ unlocked: false })}
+        onClose={onClose}
+        onDone={onDone}
+      />,
+    );
+    await click('Choisir le dossier…');
+    const field = document.querySelector<HTMLInputElement>('.sync-relocate input')!;
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+    await act(async () => {
+      setValue.call(field, 'cheval correct agrafe');
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    const toggle = document.querySelector<HTMLElement>('.sync-relocate [role="switch"]')!;
+    await act(async () => toggle.click());
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    await click('Relier cet appareil');
+    expect(relocate.mock.calls[0][0]).toMatchObject({ remember: false });
+
+    unmount!();
+    document.body.replaceChildren();
+    relocate.mockClear();
+    await show(
+      <RelocateDialog intent="change" status={status()} onClose={onClose} onDone={onDone} />,
+    );
+    await click('Choisir le dossier…');
+    expect(document.querySelector('.sync-relocate [role="switch"]')).toBeNull();
+    await click('Relier cet appareil');
+    const request = relocate.mock.calls[0][0];
+    expect(request).not.toHaveProperty('passphrase');
+    expect(request).not.toHaveProperty('remember');
   });
 });
 
@@ -336,7 +513,7 @@ describe('l’ancien dossier', () => {
   beforeEach(() => onChange.mockReset());
 
   it('n’est supprimé qu’après confirmation', async () => {
-    oldFolder.mockResolvedValue(status());
+    oldFolder.mockResolvedValue({ repaired: 0, status: status() });
     await notice();
     expect(text()).toContain('/home/moi/OneDrive/Inkoi');
     await click('Supprimer l’ancien dossier');
@@ -353,7 +530,7 @@ describe('l’ancien dossier', () => {
   });
 
   it('se garde sans confirmation, et n’est plus proposé', async () => {
-    oldFolder.mockResolvedValue(status());
+    oldFolder.mockResolvedValue({ repaired: 0, status: status() });
     await notice();
     await click('Le garder');
     expect(oldFolder).toHaveBeenCalledWith('forget');
@@ -361,14 +538,30 @@ describe('l’ancien dossier', () => {
     expect(onChange).toHaveBeenCalled();
   });
 
-  it('dit le refus du cœur quand un autre appareil y écrit encore', async () => {
+  it('dit les pièces jointes réparées avant le retrait', async () => {
+    oldFolder.mockResolvedValue({ repaired: 2, status: status() });
+    await notice();
+    await click('Supprimer l’ancien dossier');
+    await act(async () => answer(true));
+    expect(
+      useToasts
+        .getState()
+        .toasts.map((toast) => toast.message)
+        .join(' '),
+    ).toContain('2 pièces jointes abîmées du nouveau dossier ont d’abord été réparées');
+  });
+
+  it('dit le refus du cœur et donne une issue', async () => {
     oldFolder.mockRejectedValue(new BackendError('syncFolderAhead', '3'));
     await notice();
     await click('Supprimer l’ancien dossier');
     await act(async () => answer(true));
-    expect(document.querySelector('[role="alert"]')!.textContent).toContain(
-      'L’ancien dossier contient des fichiers que le nouveau n’a pas (3)',
+    const alert = document.querySelector('[role="alert"]')!.textContent;
+    expect(alert).toContain(
+      'L’ancien dossier contient des fichiers que le nouveau n’a pas, ou pas lisibles (3)',
     );
+    // Le message donne une issue, sans rien supprimer.
+    expect(alert).toContain('choisissez « Le garder » et supprimez le dossier à la main');
     expect(onChange).not.toHaveBeenCalled();
     expect(button('Supprimer l’ancien dossier').disabled).toBe(false);
   });

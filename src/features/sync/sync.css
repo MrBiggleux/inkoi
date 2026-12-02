@@ -397,6 +397,7 @@
 }
 .sync-relocate-body > .sync-folder,
 .sync-relocate-body > .field,
+.sync-relocate-body > .setting,
 .sync-relocate-body > .sync-error,
 .sync-relocate-progress,
 .sync-relocate-done {

@@ -256,6 +256,12 @@ pub enum ErrorCode {
     /// L'ancien dossier contient des fichiers que le nouveau n'a pas : il n'est pas retiré ;
     /// `subject` : leur nombre, `detail` : les premiers.
     SyncFolderAhead,
+    /// Le coffre contient un lien symbolique : il n'est ni copié ni retiré ; `subject` : son
+    /// chemin dans le coffre.
+    VaultSymlink,
+    /// Ancien dossier du coffre introuvable (lecteur débranché, déjà retiré) : rien n'a été
+    /// supprimé ni oublié ; `subject` : son chemin.
+    SyncOldFolderMissing,
     /* Mises à jour */
     /// Manifeste illisible, version introuvable, installation impossible ; `detail`.
     UpdateFailed,
@@ -549,6 +555,7 @@ impl From<SyncError> for Error {
             SyncError::FolderAhead(missing) => {
                 err!(SyncFolderAhead, missing.total.to_string()).detail(missing.sample.join("\n"))
             }
+            SyncError::SymbolicLink(path) => err!(VaultSymlink, path),
             SyncError::Cancelled => err!(Cancelled),
             SyncError::Crypto => err!(VaultCorrupt),
             SyncError::Corrupt(detail) => err!(VaultCorrupt).detail(detail),

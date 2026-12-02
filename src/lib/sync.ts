@@ -148,14 +148,45 @@ export interface RelocateProgress {
   verifying: boolean;
 }
 
+/** Ce qu'a fait le retrait (ou l'oubli) de l'ancien dossier du coffre. */
+export interface OldFolderResult {
+  /** Pièces jointes du nouveau dossier abîmées, réparées par l'exemplaire de l'ancien. */
+  repaired: number;
+  status: SyncStatus;
+}
+
 export interface RelocateResult {
   /** Fichiers et octets copiés et contrôlés (déplacer, copier). */
   files: number;
   bytes: number;
-  /** Fichiers de cet appareil repris de son ancien dossier (changer de dossier). */
+  /**
+   * Changer de dossier : fichiers du dossier précédent ajoutés au nouveau, qui ne les avait pas ou
+   * les avait en plus ancien (tous appareils confondus), contrôlés comme une copie.
+   */
   carried: number;
-  /** L'ancien dossier n'était plus lisible : rien n'a pu y être comparé. */
+  /** L'ancien dossier n'était plus lisible : rien n'a pu en être repris. */
   sourceMissing: boolean;
+  /** Fichiers de l'ancien dossier qui n'ont pas pu être lus, laissés de côté. */
+  unreadable: number;
+  /**
+   * Changer de dossier : fichiers du journal du nouveau dossier abîmés, alors que l'ancien les a
+   * lisibles. Signalés, jamais remplacés ; ce que cet appareil en connaît y est renvoyé.
+   */
+  journalDamaged: number;
+  /**
+   * Changer de dossier : documents dont le journal de cet appareil ne se lisait pas d'un bout à
+   * l'autre dans le nouveau dossier, couverts par un instantané de leur état (rien à faire).
+   */
+  healed: number;
+  /** Changer de dossier : journaux de l'ancien dossier arrêtés devant un fichier manquant. */
+  journalGaps: number;
+  /** Changer de dossier : journaux de l'ancien dossier arrêtés devant un format plus récent. */
+  journalNewer: number;
+  /**
+   * Changer de dossier : ce que le nouveau dossier n'a pas et que le passage suivant y publiera,
+   * d'après l'état de cet appareil.
+   */
+  republish: { pages: number; docs: number };
   status: SyncStatus;
 }
 
@@ -173,8 +204,11 @@ export const syncApi = {
   /** Choix de la destination du coffre, par la boîte de dialogue native (`null` si annulé). */
   chooseDestination: () => backend.syncChooseDestination(),
   inspectDestination: (token: string) => backend.syncInspectDestination(token),
-  relocate: (request: RelocateRequest, onProgress: (progress: RelocateProgress) => void) =>
-    backend.syncRelocate(request, onProgress),
+  relocate: (
+    request: RelocateRequest,
+    onProgress: (progress: RelocateProgress) => void,
+    onChanged: (pages: string[]) => void,
+  ) => backend.syncRelocate(request, onProgress, onChanged),
   cancelRelocate: (opId: string) => backend.syncRelocateCancel(opId),
   /** Retirer l'ancien dossier du coffre (après confirmation), ou le garder sans plus le proposer. */
   oldFolder: (action: 'remove' | 'forget') => backend.syncOldFolder(action),

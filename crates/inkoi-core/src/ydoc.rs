@@ -1128,6 +1128,24 @@ impl SqliteStore {
         Ok(pushes)
     }
 
+    /// Tout l'état d'un document et le format sous lequel le publier, pour en poser un
+    /// instantané dans le journal (M2.5). `None` : pas d'état, état en attente de son journal,
+    /// ou page absente (on ne saurait plus dire son format, comme pour [`Self::doc_pushes`]).
+    pub fn doc_snapshot_source(&self, id: &str) -> Result<Option<(Vec<u8>, u16)>> {
+        let Some(state) = self.read_doc_state(id)? else {
+            return Ok(None);
+        };
+        if state.awaiting {
+            return Ok(None);
+        }
+        let owner = crate::ynotebook::split_doc_id(id).map_or(id, |(notebook, _)| notebook);
+        match self.kind_and_schema(owner) {
+            Ok((kind, schema)) => Ok(Some((state.state, update_format(&kind, schema)))),
+            Err(CoreError::PageNotFound(_)) => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+
     /// La différence `push` est dans le coffre.
     pub fn doc_published(&self, push: &DocPush) -> Result<()> {
         self.transaction(|s| {
@@ -1257,6 +1275,41 @@ impl SqliteStore {
             Some(state) if !state.awaiting => to_json(&state.state).map(Some),
             _ => Ok(None),
         }
+    }
+
+    /// Oublie jusqu'où les journaux des autres appareils ont été lus, sans oublier qu'un échange
+    /// a eu lieu ([`Self::no_sync_pass_started`] reste faux) : les curseurs ne valent que pour le
+    /// dossier où ils ont avancé. L'appareil relié à un autre dossier du même coffre (M2.5) y
+    /// relit les journaux depuis le début ; appliquer deux fois une mise à jour ne change rien.
+    pub fn reset_doc_cursors(&self) -> Result<()> {
+        self.set_setting(CURSORS_KEY, &serde_json::json!({}))
+    }
+
+    /// Le dossier du coffre a changé (M2.5) : `vault_has` est ce que ses journaux contiennent de
+    /// ce document (`None` : rien). Il devient ce que le coffre « a déjà » ; si l'état d'ici a
+    /// quelque chose de plus, il est marqué à publier et la fonction renvoie vrai. Un état en
+    /// attente de son journal n'est pas touché.
+    pub fn rebase_doc_shared(&self, id: &str, vault_has: Option<&[u8]>) -> Result<bool> {
+        self.transaction(|s| {
+            let Some(state) = s.read_doc_state(id)? else {
+                return Ok(false);
+            };
+            if state.awaiting {
+                return Ok(false);
+            }
+            let shared = match vault_has {
+                Some(update) => apply(&empty_update(), &[update])?,
+                None => empty_update(),
+            };
+            // Tout ce que l'état contient est-il déjà dans le coffre ? Le fusionner n'y change
+            // alors rien. (Une différence n'est jamais « vide » : Yjs y remet les suppressions.)
+            let ahead = apply(&shared, &[&state.state])? != shared;
+            s.conn.execute(
+                "UPDATE doc_states SET shared = ?2, dirty = dirty + ?3 WHERE page_id = ?1",
+                params![id, shared, i64::from(ahead)],
+            )?;
+            Ok(ahead)
+        })
     }
 
     /// Oublie ce que le coffre a reçu des documents (appareil déconnecté de son dossier) : tout
@@ -1704,6 +1757,26 @@ mod tests {
         assert!(result.is_err(), "{result:?}");
     }
 
+    /// L'instantané de réparation (M2.5) part de tout l'état du document, au format de sa page ;
+    /// jamais d'un état en attente de son journal (il dupliquerait le texte à la fusion), ni d'un
+    /// état dont la page n'est plus là (son format ne se dirait plus).
+    #[test]
+    fn la_source_d_un_instantane_est_l_etat_publiable() {
+        let (store, id) = store_with_doc(json!({ "type": "doc", "content": [
+            { "type": "paragraph", "content": [{ "type": "text", "text": "Écrite ici" }] }
+        ]}));
+        let seeded = store.doc_state(&id).unwrap().state;
+        let (state, format) = store.doc_snapshot_source(&id).unwrap().unwrap();
+        assert_eq!(state, seeded);
+        assert_eq!(format, FIRST_UPDATE_FORMAT);
+        assert_eq!(store.doc_snapshot_source("absente").unwrap(), None);
+        // Reçue d'un appareil qui l'édite en Yjs, avant son journal : rien à poser.
+        let (store, received) = store_with_doc(json!({ "type": "doc", "content": [] }));
+        store.await_doc_state(&received).unwrap();
+        assert!(store.doc_state(&received).unwrap().awaiting);
+        assert_eq!(store.doc_snapshot_source(&received).unwrap(), None);
+    }
+
     #[test]
     fn pages_awaiting_their_state_are_read_only_until_it_arrives() {
         let (store, id) = store_with_doc(json!({ "type": "doc", "content": [
@@ -1950,5 +2023,50 @@ mod tests {
         assert_eq!(rows(&store, &gone).0, 0);
         assert_eq!(rows(&store, &diagram).0, 0);
         assert_eq!(rows(&store, &kept).0, 4);
+    }
+
+    /// Le dossier du coffre a changé (M2.5) : `shared` repart de ce que le dossier contient, et
+    /// le document n'est marqué à publier que s'il a quelque chose de plus. Un état en attente
+    /// de son journal n'est pas touché, et les curseurs oubliés laissent la trace d'un échange.
+    #[test]
+    fn rebase_doc_shared_ne_publie_que_ce_que_le_dossier_n_a_pas() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let id = add_doc(&store, None, "bonjour");
+        let read = |id: &str| -> (Vec<u8>, i64) {
+            store
+                .conn
+                .query_row("SELECT shared, dirty FROM doc_states WHERE page_id = ?1", [id], |r| {
+                    Ok((r.get(0)?, r.get(1)?))
+                })
+                .unwrap()
+        };
+        let state = store.read_doc_state(&id).unwrap().unwrap().state;
+        let (_, dirty) = read(&id);
+
+        // Le dossier a tout : rien à publier, le compteur ne bouge pas.
+        assert!(!store.rebase_doc_shared(&id, Some(&state)).unwrap());
+        assert_eq!(read(&id), (apply(&empty_update(), &[&state]).unwrap(), dirty));
+        // Le dossier n'a rien, ou n'a que le début : le document repart.
+        assert!(store.rebase_doc_shared(&id, None).unwrap());
+        assert_eq!(read(&id), (empty_update(), dirty + 1));
+        let seed = store.doc_pushes().unwrap();
+        assert_eq!(seed.len(), 1);
+        assert_eq!(apply(&empty_update(), &[&seed[0].update]).unwrap(), state);
+        // Sans état, rien à faire.
+        assert!(!store.rebase_doc_shared("inconnu", None).unwrap());
+
+        // Un état en attente de son journal : ni réaligné, ni marqué à publier.
+        store.await_doc_state("attendu").unwrap();
+        let before = read("attendu");
+        assert!(!store.rebase_doc_shared("attendu", Some(&state)).unwrap());
+        assert_eq!(read("attendu"), before);
+        assert!(!store.rebase_doc_shared("attendu", None).unwrap());
+        assert_eq!(read("attendu"), before);
+        assert_eq!(store.doc_awaiting("attendu").unwrap(), Some(true));
+
+        // Curseurs oubliés, mais un échange a bien eu lieu : un état orphelin n'est pas retiré.
+        store.reset_doc_cursors().unwrap();
+        assert_eq!(store.get_setting(CURSORS_KEY).unwrap(), Some(json!({})));
+        assert!(!store.no_sync_pass_started().unwrap());
     }
 }

@@ -119,6 +119,8 @@ export type ErrorCode =
   | 'syncSameFolder'
   | 'vaultCopyMismatch'
   | 'syncFolderAhead'
+  | 'vaultSymlink'
+  | 'syncOldFolderMissing'
   /* Mises à jour */
   | 'updateFailed'
   | 'updateChecksum'

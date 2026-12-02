@@ -26,6 +26,9 @@ pub enum SyncError {
     /// L'ancien dossier contient des fichiers que le nouveau n'a pas : il n'est pas retiré.
     #[error("l'ancien dossier contient {} fichiers que le nouveau n'a pas", .0.total)]
     FolderAhead(crate::relocate::Uncovered),
+    /// Le coffre contient un lien symbolique : il ne se copie pas, la copie serait incomplète.
+    #[error("le coffre contient un lien symbolique : {0}")]
+    SymbolicLink(String),
     #[error("opération annulée")]
     Cancelled,
     #[error("déchiffrement impossible (fichier incomplet ou modifié)")]

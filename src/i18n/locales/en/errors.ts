@@ -122,7 +122,11 @@ export const errors: Messages['errors'] = {
   vaultCopyMismatch:
     'The copy read back differs from the original vault: it was removed, nothing else changed',
   syncFolderAhead:
-    'The old folder contains files the new one does not have ({subject}): another device is still writing there. Link it to the new folder first; nothing was deleted',
+    'The old folder contains files the new one does not have, or not readable ({subject}): another device may still be writing there, or a file is missing. Link your other devices to the new folder first and let them sync; nothing was deleted. If you are sure nothing will be lost, choose “Keep it” and delete the folder by hand',
+  vaultSymlink:
+    'The vault contains a symbolic link ({subject}): Inkoi does not follow it, the copy would be incomplete. Replace it with the folder or file it points to; nothing was changed',
+  syncOldFolderMissing:
+    'Old folder not found (drive unplugged, or folder already deleted): nothing was deleted. Plug the drive back in, or choose “Keep it” to stop offering it',
   updateFailed: 'Update failed',
   updateChecksum: 'Damaged update file ({subject}): its checksum does not match, it was deleted',
   updateSignature: 'Update refused: its signature is missing or invalid. Nothing was installed',

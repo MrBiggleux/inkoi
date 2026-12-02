@@ -8,11 +8,15 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 
 use inkoi_core::{NewPage, PageKind, PagePatch, SqliteStore};
+use inkoi_sync::adopt::{self, Adopted};
+use inkoi_sync::record::{open_attachment, seal_attachment};
 use inkoi_sync::relocate::{
-    carry_own_files, copy_vault, inspect_destination, remove_vault, uncovered_files, verify_vault, CopyHooks,
+    complete_vault, copy_vault, inspect_destination, remove_vault, uncovered_files, verify_vault, Completed, CopyHooks,
     CopyProgress, CopyStep, Destination, STAGING_PREFIX,
 };
-use inkoi_sync::{create_vault, is_vault, read_header, sync, SyncError, SyncOptions, SyncReport, Vault};
+use inkoi_sync::{
+    create_vault, is_vault, read_header, sync, CompactPolicy, Journal, SyncError, SyncOptions, SyncReport, Vault,
+};
 use serde_json::json;
 use tempfile::TempDir;
 
@@ -74,11 +78,7 @@ impl Device {
 
     /// Un document à blocs avec son état Yjs : il passe par le journal du coffre.
     fn create_doc(&self, title: &str, text: &str) -> String {
-        let content = json!({
-            "type": "doc",
-            "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": text }] }],
-        });
-        let id = self.create(title, PageKind::Document, content);
+        let id = self.create(title, PageKind::Document, doc(&[text]));
         self.store.lock().unwrap().doc_state(&id).unwrap();
         id
     }
@@ -184,6 +184,74 @@ fn copy(source: &Path, dest: &Path, vault: &Vault) -> inkoi_sync::Result<inkoi_s
     copy_vault(source, dest, vault, &CopyHooks::default())
 }
 
+/// Changer de dossier, dans l'ordre de l'application (`relocate_vault`, `switch_folder`) : la
+/// destination est complétée depuis le dossier courant s'il est lisible, l'appareil y lit une
+/// dernière fois les journaux des autres, puis son état est réaligné sur la destination, dans
+/// une transaction.
+fn relink(device: &Device, current: &Path, new: &Path) -> (Completed, Adopted) {
+    let completed = complete_vault(current, new, &device.vault, &CopyHooks::default()).unwrap();
+    if !completed.source_missing {
+        let options = SyncOptions {
+            root: current,
+            vault: &device.vault,
+            device: &device.id,
+            device_name: "Appareil de test",
+            attachments: None,
+        };
+        inkoi_sync::absorb_journals(&device.store, &options).unwrap();
+    }
+    adopt::heal_own_journals(&device.store, new, &device.vault, &device.id).unwrap();
+    let adoption = adopt::plan(&device.store, new, &device.vault, &device.id).unwrap();
+    let adopted = device
+        .store
+        .lock()
+        .unwrap()
+        .transaction(|store| adoption.apply(store))
+        .unwrap();
+    (completed, adopted)
+}
+
+fn doc_json(paragraphs: &[&str]) -> serde_json::Value {
+    let content: Vec<_> = paragraphs
+        .iter()
+        .map(|text| json!({ "type": "paragraph", "content": [{ "type": "text", "text": text }] }))
+        .collect();
+    json!({ "type": "doc", "content": content })
+}
+
+fn doc(paragraphs: &[&str]) -> serde_json::Value {
+    doc_json(paragraphs)
+}
+
+/// Date de modification d'un fichier, décalée de `millis` par rapport à celle de `reference`.
+fn set_date(path: &Path, reference: &Path, millis: i64) {
+    let date = reference.metadata().unwrap().modified().unwrap();
+    let shift = std::time::Duration::from_millis(millis.unsigned_abs());
+    let date = if millis < 0 { date - shift } else { date + shift };
+    std::fs::File::options()
+        .write(true)
+        .open(path)
+        .unwrap()
+        .set_modified(date)
+        .unwrap();
+}
+
+/// Recule de `millis` la date de tous les fichiers d'un dossier : du temps a passé.
+fn age(root: &Path, millis: i64) {
+    for path in tree(root).keys() {
+        set_date(&root.join(path), &root.join(path), -millis);
+    }
+}
+
+/// Un fichier scellé de même longueur et d'un autre contenu.
+fn scramble(path: &Path) {
+    let mut bytes = std::fs::read(path).unwrap();
+    for byte in bytes.iter_mut().skip(28) {
+        *byte ^= 0x5a;
+    }
+    std::fs::write(path, bytes).unwrap();
+}
+
 /// Critère d'acceptation : après un déplacement, le passage suivant ne republie rien, et l'autre
 /// appareil, une fois relié au nouveau dossier, ne voit ni appareil en double ni page revenue.
 #[test]
@@ -217,8 +285,9 @@ fn apres_un_deplacement_rien_n_est_republie() {
 
     // L'autre appareil s'y relie sans copier : rien à reprendre, rien à renvoyer.
     assert_eq!(inspect_destination(&new, b.vault.id()).unwrap(), Destination::SameVault);
-    let carried = carry_own_files(&old, &new, &b.vault, &b.id).unwrap();
-    assert_eq!((carried.files, carried.source_missing), (0, false));
+    let (completed, adopted) = relink(&b, &old, &new);
+    assert_eq!((completed.files, completed.source_missing), (0, false));
+    assert_eq!(adopted, Adopted::default(), "le dossier a tout : rien à publier");
     let next = b.sync(&new);
     assert_eq!((next.sent, next.docs_sent, next.received, next.deleted), (0, 0, 0, 0));
     assert_eq!(tree(&new), copied);
@@ -255,9 +324,12 @@ fn les_ecritures_d_apres_la_copie_suivent_l_appareil() {
 
     // Le nouveau dossier ne les a pas : l'appareil qui a déplacé le coffre ne reçoit rien.
     assert_eq!(a.sync(&new).received, 0);
-    let carried = carry_own_files(&old, &new, &b.vault, &b.id).unwrap();
-    assert!(carried.files >= 2, "{carried:?}");
-    // Rien n'est écrit hors du dossier de l'appareil.
+    let (completed, adopted) = relink(&b, &old, &new);
+    assert!(completed.files >= 2, "{completed:?}");
+    // Le nouveau dossier a maintenant tout ce que l'appareil a publié : rien à republier.
+    assert_eq!(adopted, Adopted::default());
+    // Seuls les fichiers de cet appareil étaient en retard ; ceux que le nouveau dossier avait
+    // déjà ne sont pas réécrits, et une seconde complétion ne trouve plus rien.
     let own = Path::new("devices").join(&b.id);
     let foreign = |root: &Path| -> BTreeMap<PathBuf, Vec<u8>> {
         tree(root)
@@ -265,9 +337,9 @@ fn les_ecritures_d_apres_la_copie_suivent_l_appareil() {
             .filter(|(path, _)| !path.starts_with(&own))
             .collect()
     };
-    let others = foreign(&new);
-    assert_eq!(carry_own_files(&old, &new, &b.vault, &b.id).unwrap().files, 0);
-    assert_eq!(foreign(&new), others);
+    assert_eq!(foreign(&new), foreign(&old));
+    let again = complete_vault(&old, &new, &b.vault, &CopyHooks::default()).unwrap();
+    assert_eq!(again, Completed::default());
 
     assert_eq!(b.sync(&new).sent, 0, "rien à republier : les fichiers ont suivi");
     let report = a.sync(&new);
@@ -350,8 +422,17 @@ fn un_autre_coffre_dans_la_destination_est_refuse() {
     // Se relier à un autre coffre : refusé, avec la clé pour juge.
     assert!(matches!(verify_vault(&other, &a.vault), Err(SyncError::VaultDifferent)));
     assert!(matches!(
-        carry_own_files(&old, &other, &a.vault, &a.id),
+        complete_vault(&old, &other, &a.vault, &CopyHooks::default()),
         Err(SyncError::VaultDifferent)
+    ));
+    assert!(matches!(
+        adopt::plan(&a.store, &other, &a.vault, &a.id),
+        Err(SyncError::VaultDifferent)
+    ));
+    // Un identifiant d'appareil qui n'en est pas un ne lit rien dans le coffre.
+    assert!(matches!(
+        adopt::plan(&a.store, &old, &a.vault, "../ailleurs"),
+        Err(SyncError::Corrupt(_))
     ));
     // Même identifiant recopié dans l'en-tête d'un autre coffre : la clé ne relit pas le texte
     // de contrôle.
@@ -612,20 +693,20 @@ fn l_ancien_dossier_ne_part_que_s_il_est_couvert() {
     let new = dir.path().join("Nouveau");
     copy(&old, &new, &a.vault).unwrap();
     assert!(is_vault(&old), "la copie ne retire rien");
-    assert_eq!(uncovered_files(&old, &new).unwrap().total, 0);
+    assert_eq!(uncovered_files(&old, &new, &a.vault).unwrap().total, 0);
 
     // Un autre appareil écrit encore dans l'ancien dossier : il n'est pas retiré.
     let id = b.id_of("Budget");
     b.edit(&id, json!({ "v": "encore dans l'ancien dossier" }));
     b.sync(&old);
     let before = tree(&old);
-    let missing = uncovered_files(&old, &new).unwrap();
+    let missing = uncovered_files(&old, &new, &a.vault).unwrap();
     assert!(missing.total >= 1);
     assert!(missing
         .sample
         .iter()
         .all(|path| path.starts_with(&format!("devices/{}/", b.id))));
-    match remove_vault(&old, &new, &a.vault) {
+    match remove_vault(&old, &new, &a.vault, &CopyHooks::default()) {
         Err(SyncError::FolderAhead(found)) => assert_eq!(found, missing),
         other => panic!("{other:?}"),
     }
@@ -634,17 +715,20 @@ fn l_ancien_dossier_ne_part_que_s_il_est_couvert() {
     // Refus qui ne dépendent pas du contenu : même dossier, autre coffre d'un côté ou de l'autre.
     let other = dir.path().join("Autre");
     create_vault(&other, "une autre phrase", true).unwrap();
-    assert!(matches!(remove_vault(&new, &new, &a.vault), Err(SyncError::SameFolder)));
     assert!(matches!(
-        remove_vault(&old, &other, &a.vault),
+        remove_vault(&new, &new, &a.vault, &CopyHooks::default()),
+        Err(SyncError::SameFolder)
+    ));
+    assert!(matches!(
+        remove_vault(&old, &other, &a.vault, &CopyHooks::default()),
         Err(SyncError::VaultDifferent)
     ));
     assert!(matches!(
-        remove_vault(&other, &new, &a.vault),
+        remove_vault(&other, &new, &a.vault, &CopyHooks::default()),
         Err(SyncError::VaultDifferent)
     ));
     assert!(matches!(
-        remove_vault(&dir.path().join("Absent"), &new, &a.vault),
+        remove_vault(&dir.path().join("Absent"), &new, &a.vault, &CopyHooks::default()),
         Err(SyncError::NotAVault)
     ));
     assert_eq!(tree(&old), before);
@@ -652,17 +736,21 @@ fn l_ancien_dossier_ne_part_que_s_il_est_couvert() {
 
     // L'appareil relié au nouveau dossier, la synchronisation y continue : fichiers réécrits et
     // journal compacté dans le nouveau ne retiennent pas l'ancien.
-    carry_own_files(&old, &new, &b.vault, &b.id).unwrap();
+    relink(&b, &old, &new);
     b.sync(&new);
     a.sync(&new);
+    // Du temps passe : ce qui se réécrit ensuite dans le nouveau dossier (la fiche d'un appareil,
+    // une page) y est nettement plus récent, et ne retient pas l'ancien.
+    age(&old, 10_000);
+    age(&new, 10_000);
     tick();
     a.edit(&id, json!({ "v": "depuis le nouveau dossier" }));
     a.sync(&new);
     b.sync(&new);
-    assert_eq!(uncovered_files(&old, &new).unwrap().total, 0);
+    assert_eq!(uncovered_files(&old, &new, &a.vault).unwrap().total, 0);
     std::fs::create_dir_all(old.join(".stfolder")).unwrap();
     std::fs::write(old.join(".DS_Store"), b"x").unwrap();
-    let removed = remove_vault(&old, &new, &a.vault).unwrap();
+    let removed = remove_vault(&old, &new, &a.vault, &CopyHooks::default()).unwrap();
     assert_eq!(removed.files as usize, before.len());
     // Le dossier de service de l'outil de synchronisation reste, donc le dossier aussi.
     assert!(removed.folder_kept);
@@ -673,28 +761,2098 @@ fn l_ancien_dossier_ne_part_que_s_il_est_couvert() {
 }
 
 /// Un dossier dont il ne reste rien est retiré lui aussi ; un fichier de journal compacté depuis
-/// dans le nouveau dossier (couvert par un instantané) ne retient pas l'ancien.
+/// dans le nouveau dossier ne retient pas l'ancien, parce que l'instantané le contient.
 #[test]
 fn l_ancien_dossier_vide_disparait() {
     let (dir, old, a, _) = setup();
+    let notes = a.id_of("Notes");
     let new = dir.path().join("Nouveau");
     copy(&old, &new, &a.vault).unwrap();
     let docs = Path::new("devices").join(&a.id).join("docs");
-    let doc = docs.join(&names(&old.join(&docs))[0]);
+    let doc = docs.join(a.vault.file_name("doc", &notes));
     let update = doc.join("0000000000000001.enc");
     assert!(old.join(&update).is_file(), "{:?}", names(&old.join(&doc)));
+    let slash = update.to_string_lossy().replace('\\', "/");
 
-    // Sans instantané, la mise à jour qui manque au nouveau dossier retient l'ancien.
+    // La mise à jour manque au nouveau dossier, et rien d'autre n'y porte son contenu : elle
+    // retient l'ancien. Un fichier qui porte son numéro sans se lire n'y change rien.
+    let saved = std::fs::read(new.join(&update)).unwrap();
     std::fs::remove_file(new.join(&update)).unwrap();
-    assert_eq!(
-        uncovered_files(&old, &new).unwrap().sample,
-        [update.to_string_lossy().replace('\\', "/")]
-    );
+    let uncovered = || uncovered_files(&old, &new, &a.vault).unwrap().sample;
+    assert_eq!(uncovered(), std::slice::from_ref(&slash));
     std::fs::write(new.join(&doc).join("s0000000000000001.enc"), b"instantane").unwrap();
-    assert_eq!(uncovered_files(&old, &new).unwrap().total, 0);
+    assert_eq!(uncovered(), std::slice::from_ref(&slash));
+    std::fs::remove_file(new.join(&doc).join("s0000000000000001.enc")).unwrap();
+    std::fs::write(new.join(&update), saved).unwrap();
+
+    // a écrit dans le nouveau dossier, où son journal est compacté : la mise à jour n° 1 n'y est
+    // plus, l'instantané la contient.
+    age(&old, 10_000);
+    age(&new, 10_000);
+    a.edit(&notes, doc_json(&["premier paragraphe", "second paragraphe"]));
+    assert_eq!(a.sync(&new).docs_sent, 1);
+    let policy = CompactPolicy {
+        max_updates: 1,
+        ..CompactPolicy::default()
+    };
+    Journal::new(&new, &a.vault, &a.id)
+        .compact(&notes, policy, 1)
+        .unwrap()
+        .unwrap();
+    assert!(!new.join(&update).exists(), "{:?}", names(&new.join(&doc)));
+    assert!(uncovered().is_empty(), "{:?}", uncovered());
 
     std::fs::write(old.join(format!(".device.enc.{}.tmp", "0".repeat(32))), b"x").unwrap();
-    let removed = remove_vault(&old, &new, &a.vault).unwrap();
+    let removed = remove_vault(&old, &new, &a.vault, &CopyHooks::default()).unwrap();
     assert!(!removed.folder_kept);
+    assert!(!old.exists());
+}
+
+/* Relecture de la PR 550 : les sondes qui échouaient, devenues des essais. */
+
+/// Sonde B (1a) : relier à une copie plus ancienne quand l'ancien dossier a disparu. Ce que
+/// l'appareil a publié après la copie n'y est pas : il le publie de nouveau, et rien d'autre.
+#[test]
+fn relier_a_une_copie_ancienne_sans_l_ancien_dossier_republie_ce_qui_manque() {
+    let (dir, old, a, b) = setup();
+    let usb = dir.path().join("USB");
+    copy(&old, &usb, &a.vault).unwrap();
+    let id = b.id_of("Budget");
+    b.edit(&id, json!({ "v": "publié après la copie" }));
+    assert_eq!(b.sync(&old).sent, 1);
+    std::fs::remove_dir_all(&old).unwrap();
+
+    let (completed, adopted) = relink(&b, &old, &usb);
+    assert!(completed.source_missing);
+    assert_eq!(adopted, Adopted { pages: 1, docs: 0 });
+    let (completed, adopted) = relink(&a, &old, &usb);
+    assert!(completed.source_missing);
+    assert_eq!(adopted, Adopted::default(), "a n'a rien publié depuis la copie");
+
+    let sent = b.sync(&usb);
+    assert_eq!((sent.sent, sent.docs_sent), (1, 0), "seule la page qui manquait repart");
+    assert_eq!(a.sync(&usb).received, 1);
+    for _ in 0..2 {
+        assert_eq!(b.sync(&usb).sent, 0);
+        assert_eq!(a.sync(&usb).sent, 0);
+    }
+    assert_eq!(a.pages(), b.pages(), "la modification de b n'atteint jamais a");
+    assert_eq!(a.pages().iter().filter(|(page, ..)| *page == id).count(), 1);
+    // Ni conflit, ni copie « (version en conflit) » : la version republiée prolonge l'ancienne.
+    assert_eq!(a.pages().len(), 3);
+}
+
+/// Même scénario pour un document tenu en Yjs, dont le texte passe par le journal ; et pour un
+/// appareil dont les curseurs dépassent ce que le nouveau dossier contient.
+#[test]
+fn relier_a_une_copie_ancienne_republie_aussi_le_journal_des_documents() {
+    let (dir, old, a, b) = setup();
+    let notes = a.id_of("Notes");
+    let usb = dir.path().join("USB");
+    copy(&old, &usb, &a.vault).unwrap();
+
+    // Après la copie : a écrit dans le document, b le reçoit dans l'ancien dossier.
+    a.edit(&notes, doc(&["premier paragraphe", "écrit après la copie"]));
+    assert_eq!(a.sync(&old).docs_sent, 1);
+    assert_eq!(b.sync(&old).docs_received, 1);
+    // Puis a écrit encore, sans avoir pu synchroniser : l'ancien dossier a disparu.
+    a.edit(
+        &notes,
+        doc(&["premier paragraphe", "écrit après la copie", "jamais publié"]),
+    );
+    std::fs::remove_dir_all(&old).unwrap();
+
+    let (_, adopted) = relink(&a, &old, &usb);
+    assert_eq!(adopted, Adopted { pages: 0, docs: 1 });
+    assert_eq!(a.sync(&usb).docs_sent, 1);
+    // b a déjà lu deux mises à jour de a dans l'ancien dossier ; le nouveau range autrement ce
+    // que a vient d'y publier. Ses curseurs repartent de zéro : il relit tout, sans rien perdre.
+    let (_, adopted) = relink(&b, &old, &usb);
+    assert_eq!(adopted, Adopted::default());
+    let report = b.sync(&usb);
+    assert_eq!((report.sent, report.docs_sent), (0, 0));
+    a.sync(&usb);
+    assert_eq!(a.pages(), b.pages());
+    let text = serde_json::to_string(&b.pages()).unwrap();
+    assert!(text.contains("jamais publié"), "{text}");
+    assert_eq!(
+        text.matches("écrit après la copie").count(),
+        1,
+        "texte en double : {text}"
+    );
+}
+
+/// Sonde F (1b) : « déplacer » vers une clé qui porte déjà une copie plus ancienne. La
+/// destination est complétée depuis le dossier courant, pour tous les appareils : un appareil
+/// qui la rejoint reçoit la page qu'un autre a publiée depuis la sauvegarde.
+#[test]
+fn deplacer_sur_une_copie_ancienne_la_complete_pour_tous_les_appareils() {
+    let (dir, old, a, b) = setup();
+    let usb = dir.path().join("USB");
+    copy(&old, &usb, &a.vault).unwrap();
+    b.create(
+        "Écrite par b après la sauvegarde",
+        PageKind::Spreadsheet,
+        json!({ "v": 1 }),
+    );
+    b.sync(&old);
+    a.sync(&old);
+    assert_eq!(a.pages().len(), 4);
+    assert_eq!(inspect_destination(&usb, a.vault.id()).unwrap(), Destination::SameVault);
+
+    let (completed, adopted) = relink(&a, &old, &usb);
+    assert!(completed.files >= 1 && completed.bytes > 0, "{completed:?}");
+    assert_eq!(adopted, Adopted::default(), "complétée, la destination a tout");
+    // Tout ce que l'ancien dossier contient est maintenant dans le nouveau, à l'identique.
+    let (before, after) = (tree(&old), tree(&usb));
+    assert!(before.iter().all(|(path, data)| after.get(path) == Some(data)));
+    assert_eq!(a.sync(&usb).sent, 0);
+
+    let header = read_header(&usb).unwrap().unwrap();
+    let c = Device::new(3, Vault::unlock(&header, PASSPHRASE).unwrap());
+    c.sync(&usb);
+    c.sync(&usb);
+    assert_eq!(c.pages(), a.pages(), "c ne reçoit pas la page de b que a possède");
+}
+
+/// Sonde F sans l'ancien dossier : l'appareil qui a reçu la page d'un autre, et se relie à une
+/// copie qui ne l'a pas, la publie lui-même. Elle n'est perdue pour personne.
+#[test]
+fn une_page_recue_que_la_copie_n_a_pas_est_republiee_par_qui_la_possede() {
+    let (dir, old, a, b) = setup();
+    let usb = dir.path().join("USB");
+    copy(&old, &usb, &a.vault).unwrap();
+    let late = b.create(
+        "Écrite par b après la sauvegarde",
+        PageKind::Spreadsheet,
+        json!({ "v": 1 }),
+    );
+    b.sync(&old);
+    a.sync(&old);
+    std::fs::remove_dir_all(&old).unwrap();
+
+    let (completed, adopted) = relink(&a, &old, &usb);
+    assert!(completed.source_missing);
+    assert_eq!(adopted.pages, 1);
+    assert_eq!(a.sync(&usb).sent, 1);
+    let header = read_header(&usb).unwrap().unwrap();
+    let c = Device::new(3, Vault::unlock(&header, PASSPHRASE).unwrap());
+    c.sync(&usb);
+    c.sync(&usb);
+    assert_eq!(c.pages(), a.pages());
+    assert!(c.pages().iter().any(|(page, ..)| *page == late));
+    // L'auteur, relié à son tour, ne la renvoie pas une troisième fois et n'en fait pas un conflit.
+    relink(&b, &old, &usb);
+    b.sync(&usb);
+    b.sync(&usb);
+    assert_eq!(b.pages(), a.pages());
+    assert_eq!(b.pages().len(), 4);
+}
+
+/// La complétion ne se fie ni à la taille ni au nom : un fichier de même longueur et d'un autre
+/// contenu est repris, un fichier plus récent dans le nouveau dossier n'est pas écrasé, et
+/// l'avancement, l'annulation et la place libre valent comme pour la copie.
+#[test]
+fn completer_compare_le_contenu_et_ne_remplace_pas_le_plus_recent() {
+    let (dir, old, a, b) = setup();
+    let new = dir.path().join("Nouveau");
+    copy(&old, &new, &a.vault).unwrap();
+    let pages = |device: &Device| Path::new("devices").join(&device.id).join("pages");
+    let of_b = pages(&b).join(&names(&old.join(pages(&b)))[0]);
+    let of_a = pages(&a).join(&names(&old.join(pages(&a)))[0]);
+
+    // Même longueur, même date, autre contenu : l'ancien dossier fait foi.
+    scramble(&old.join(&of_b));
+    set_date(&old.join(&of_b), &new.join(&of_b), 0);
+    // Réécrit depuis dans le nouveau dossier (un appareil déjà relié y a publié) : il reste.
+    scramble(&new.join(&of_a));
+    set_date(&new.join(&of_a), &old.join(&of_a), 60_000);
+    let newer = std::fs::read(new.join(&of_a)).unwrap();
+
+    let seen = Mutex::new(Vec::<CopyProgress>::new());
+    let hooks = CopyHooks {
+        progress: &|progress| seen.lock().unwrap().push(progress),
+        ..CopyHooks::default()
+    };
+    let completed = complete_vault(&old, &new, &b.vault, &hooks).unwrap();
+    assert_eq!(completed.files, 1, "{completed:?}");
+    assert_eq!(
+        std::fs::read(new.join(&of_b)).unwrap(),
+        std::fs::read(old.join(&of_b)).unwrap()
+    );
+    assert_eq!(std::fs::read(new.join(&of_a)).unwrap(), newer);
+    let last = *seen.lock().unwrap().last().unwrap();
+    assert!(last.verifying);
+    assert_eq!(
+        (last.files_done, last.files_total, last.bytes_done),
+        (1, 1, completed.bytes)
+    );
+    // Aucun fichier temporaire ne reste.
+    assert!(tree(&new).keys().all(|path| !path.to_string_lossy().contains(".tmp")));
+
+    // Place libre vérifiée avant d'écrire ; annulation et support retiré : rien de partiel.
+    scramble(&old.join(&of_b));
+    let before = tree(&new);
+    let full = CopyHooks {
+        free_space: &|_| Ok(16),
+        ..CopyHooks::default()
+    };
+    assert!(matches!(
+        complete_vault(&old, &new, &b.vault, &full),
+        Err(SyncError::NoRoom { .. })
+    ));
+    let cancelled = CopyHooks {
+        cancelled: &|| true,
+        ..CopyHooks::default()
+    };
+    assert!(matches!(
+        complete_vault(&old, &new, &b.vault, &cancelled),
+        Err(SyncError::Cancelled)
+    ));
+    let unplugged = CopyHooks {
+        step: &|_| Err(std::io::Error::other("support retiré").into()),
+        ..CopyHooks::default()
+    };
+    assert!(matches!(
+        complete_vault(&old, &new, &b.vault, &unplugged),
+        Err(SyncError::Io(_))
+    ));
+    assert_eq!(tree(&new), before);
+}
+
+/// Sonde A (2) : une publication de même taille, faite dans l'ancien dossier moins de deux
+/// secondes après la copie, n'est pas tenue pour copiée. L'ancien dossier, seul à la contenir,
+/// n'est pas retiré.
+#[test]
+fn une_publication_faite_juste_apres_la_copie_retient_l_ancien_dossier() {
+    let (dir, old, a, b) = setup();
+    let id = b.id_of("Budget");
+    b.edit(&id, json!({ "v": 13 }));
+    assert_eq!(b.sync(&old).sent, 1);
+    let new = dir.path().join("Nouveau");
+    copy(&old, &new, &a.vault).unwrap();
+    b.sync(&old);
+    let pages = Path::new("devices").join(&b.id).join("pages");
+    let page = pages.join(&names(&old.join(&pages))[0]);
+    // Autre contenu chiffré, même longueur, 1,5 s après la copie.
+    scramble(&old.join(&page));
+    set_date(&old.join(&page), &new.join(&page), 1_500);
+    let before = tree(&old);
+    assert_eq!(
+        uncovered_files(&old, &new, &a.vault).unwrap().sample,
+        [page.to_string_lossy().replace('\\', "/")]
+    );
+    let removed = remove_vault(&old, &new, &a.vault, &CopyHooks::default());
+    assert!(
+        matches!(removed, Err(SyncError::FolderAhead(_))),
+        "l'ancien dossier a été retiré malgré la publication de b qu'il était seul à contenir : {removed:?}"
+    );
+    assert_eq!(tree(&old), before);
+}
+
+/// Hors des versions de pages, des journaux et des pièces jointes, deux exemplaires d'un fichier
+/// se départagent par leur date, et par leur contenu quand elles sont proches (deux secondes, la précision d'un
+/// volume FAT).
+#[test]
+fn la_tolerance_de_deux_secondes_compare_le_contenu() {
+    let (dir, old, a, _) = setup();
+    let new = dir.path().join("Nouveau");
+    copy(&old, &new, &a.vault).unwrap();
+    // La fiche de l'appareil : ni page, ni journal, ni pièce jointe.
+    let file = Path::new("devices").join(&a.id).join("device.enc");
+    let slash = file.to_string_lossy().replace('\\', "/");
+    let uncovered = || uncovered_files(&old, &new, &a.vault).unwrap().sample;
+
+    // Support aux dates arrondies : la copie est datée jusqu'à deux secondes avant ou après
+    // l'original, à contenu égal. Elle le couvre.
+    for shift in [-1_500, 1_500] {
+        set_date(&new.join(&file), &old.join(&file), shift);
+        assert!(uncovered().is_empty(), "décalage de {shift} ms");
+    }
+    // Au-delà, la date parle : une copie nettement plus ancienne ne couvre pas l'original, une
+    // copie nettement plus récente le couvre, même d'un autre contenu (réécrite depuis).
+    set_date(&new.join(&file), &old.join(&file), -5_000);
+    assert_eq!(uncovered(), std::slice::from_ref(&slash));
+    scramble(&new.join(&file));
+    set_date(&new.join(&file), &old.join(&file), 5_000);
+    assert!(uncovered().is_empty());
+    // Dates proches, même longueur, autre contenu : le contenu départage, à 1,5 s comme à
+    // l'instant près.
+    for shift in [1_500, -1_500, 0] {
+        set_date(&new.join(&file), &old.join(&file), shift);
+        assert_eq!(uncovered(), std::slice::from_ref(&slash), "décalage de {shift} ms");
+    }
+}
+
+/// Une version de page se départage par le compteur de son auteur, jamais par la date du
+/// fichier : deux supports ne tiennent pas la même heure (un volume FAT garde l'heure locale, un
+/// changement d'heure décale tout d'une heure).
+#[test]
+fn une_page_se_departage_par_son_compteur_pas_par_sa_date() {
+    let (dir, old, a, b) = setup();
+    let new = dir.path().join("Nouveau");
+    copy(&old, &new, &a.vault).unwrap();
+    let budget = b.id_of("Budget");
+    let pages = Path::new("devices").join(&b.id).join("pages");
+    let page = pages.join(format!("{}.enc", b.vault.file_name("page", &budget)));
+    let slash = page.to_string_lossy().replace('\\', "/");
+    let uncovered = || uncovered_files(&old, &new, &a.vault).unwrap().sample;
+
+    // b publie dans l'ancien dossier après la copie ; le fichier du nouveau paraît plus récent
+    // d'une heure. Il ne couvre pas pour autant la version de l'ancien, et la complétion la
+    // reprend.
+    b.edit(&budget, json!({ "v": "après la copie" }));
+    assert_eq!(b.sync(&old).sent, 1);
+    set_date(&new.join(&page), &old.join(&page), 3_600_000);
+    assert!(uncovered().contains(&slash), "{:?}", uncovered());
+    let completed = complete_vault(&old, &new, &b.vault, &CopyHooks::default()).unwrap();
+    // La page, et la fiche de l'appareil réécrite par le même passage.
+    assert_eq!(completed.files, 2);
+    assert_eq!(
+        std::fs::read(new.join(&page)).unwrap(),
+        std::fs::read(old.join(&page)).unwrap()
+    );
+
+    // L'inverse : b, relié au nouveau dossier, y publie une version de plus ; le fichier de
+    // l'ancien dossier paraît plus récent d'une heure. Il est couvert, et n'écrase rien.
+    relink(&b, &old, &new);
+    age(&old, 10_000);
+    age(&new, 10_000);
+    b.edit(&budget, json!({ "v": "depuis le nouveau dossier" }));
+    assert_eq!(b.sync(&new).sent, 1);
+    let latest = std::fs::read(new.join(&page)).unwrap();
+    set_date(&old.join(&page), &new.join(&page), 3_600_000);
+    assert!(uncovered().is_empty(), "{:?}", uncovered());
+    assert_eq!(
+        complete_vault(&old, &new, &b.vault, &CopyHooks::default()).unwrap(),
+        Completed::default()
+    );
+    assert_eq!(std::fs::read(new.join(&page)).unwrap(), latest);
+}
+
+/// Sonde D (3) : un lien symbolique dans le coffre fait refuser la copie, la complétion et le
+/// retrait de l'ancien dossier. Le suivre copierait autre chose que le coffre ; le sauter
+/// donnerait pour entière une copie qui ne l'est pas.
+#[cfg(unix)]
+#[test]
+fn un_lien_symbolique_fait_refuser_la_copie() {
+    let (dir, old, a, _) = setup();
+    let elsewhere = dir.path().join("Ailleurs");
+    std::fs::rename(old.join("attachments"), &elsewhere).unwrap();
+    std::os::unix::fs::symlink(&elsewhere, old.join("attachments")).unwrap();
+    assert!(!names(&old.join("attachments")).is_empty());
+
+    let parent = dir.path().join("Disque");
+    let new = parent.join("Inkoi");
+    match copy(&old, &new, &a.vault) {
+        Err(SyncError::SymbolicLink(path)) => assert_eq!(path, "attachments"),
+        other => panic!("copie déclarée contrôlée alors que les pièces jointes manquent : {other:?}"),
+    }
+    assert!(names(&parent).is_empty(), "rien ne doit rester : {:?}", names(&parent));
+
+    // Un lien vers un fichier, plus profond, est refusé de même, avec son chemin.
+    std::fs::remove_file(old.join("attachments")).unwrap();
+    std::fs::rename(&elsewhere, old.join("attachments")).unwrap();
+    let complete = dir.path().join("Complet");
+    copy(&old, &complete, &a.vault).unwrap();
+    let pages = Path::new("devices").join(&a.id).join("pages");
+    let page = pages.join(&names(&old.join(&pages))[0]);
+    let target = dir.path().join("page.enc");
+    std::fs::rename(old.join(&page), &target).unwrap();
+    std::os::unix::fs::symlink(&target, old.join(&page)).unwrap();
+    let expected = page.to_string_lossy().into_owned();
+    for result in [
+        copy(&old, &new, &a.vault).map(|_| ()),
+        complete_vault(&old, &complete, &a.vault, &CopyHooks::default()).map(|_| ()),
+        uncovered_files(&old, &complete, &a.vault).map(|_| ()),
+        remove_vault(&old, &complete, &a.vault, &CopyHooks::default()).map(|_| ()),
+    ] {
+        assert!(
+            matches!(&result, Err(SyncError::SymbolicLink(path)) if *path == expected),
+            "{result:?}"
+        );
+    }
+    assert!(names(&parent).is_empty());
+    assert!(inkoi_sync::is_vault(&old), "l'ancien dossier ne doit pas être retiré");
+}
+
+/// Sonde E (4) : mise en place interrompue dans une destination qui existe déjà. Les entrées
+/// déjà déplacées repartent, rien de ce qui s'y trouvait n'est écrasé, et la destination reste
+/// comme elle était : la copie suivante y aboutit.
+#[test]
+fn une_mise_en_place_interrompue_ne_laisse_rien_dans_la_destination() {
+    let (dir, old, a, _) = setup();
+    let parent = dir.path().join("Disque");
+    let dest = parent.join("Inkoi");
+    std::fs::create_dir_all(&dest).unwrap();
+    std::fs::write(dest.join(".DS_Store"), b"x").unwrap();
+    // Un dossier « devices » apparaît dans la destination juste avant la mise en place.
+    let intruder = dest.join("devices");
+    let step = |step: CopyStep| {
+        if step == CopyStep::Verified {
+            std::fs::create_dir_all(&intruder).unwrap();
+        }
+        Ok(())
+    };
+    let hooks = CopyHooks {
+        step: &step,
+        ..CopyHooks::default()
+    };
+    let result = copy_vault(&old, &dest, &a.vault, &hooks);
+    assert!(matches!(result, Err(SyncError::DestinationNotEmpty)), "{result:?}");
+    assert_eq!(
+        names(&dest),
+        [".DS_Store", "devices"],
+        "des morceaux de la copie échouée restent dans la destination"
+    );
+    // Le dossier apparu n'a pas été remplacé par celui de la copie, et rien ne traîne à côté.
+    assert!(names(&intruder).is_empty());
+    assert_eq!(names(&parent), ["Inkoi"]);
+
+    std::fs::remove_dir(&intruder).unwrap();
+    copy(&old, &dest, &a.vault).unwrap();
+    let mut copied = tree(&dest);
+    copied.remove(Path::new(".DS_Store"));
+    assert_eq!(copied, tree(&old));
+}
+
+/// La copie est contrôlée contre la source, relue après chaque tour : un fichier arrivé,
+/// réécrit ou retiré pendant la copie (un autre appareil écrit dans le coffre) est repris.
+#[test]
+fn la_copie_suit_une_source_qui_change() {
+    let (dir, old, a, b) = setup();
+    let pages = Path::new("devices").join(&b.id).join("pages");
+    let rewritten = pages.join(&names(&old.join(&pages))[0]);
+    let arrived = pages.join(format!("{}.enc", "c".repeat(32)));
+    let docs = Path::new("devices").join(&a.id).join("docs");
+    let doc_dir = docs.join(&names(&old.join(&docs))[0]);
+    let compacted = doc_dir.join(&names(&old.join(&doc_dir))[0]);
+    let dest = dir.path().join("Nouveau");
+
+    let step = |step: CopyStep| {
+        if step == CopyStep::File(0) {
+            // Retiré avant d'avoir été lu (journal compacté par un autre appareil).
+            std::fs::remove_file(old.join(&compacted)).unwrap();
+        }
+        if step == CopyStep::Copied {
+            // Arrivé et réécrit après avoir été copié.
+            std::fs::write(old.join(&arrived), b"arrive pendant la copie".repeat(3)).unwrap();
+            scramble(&old.join(&rewritten));
+            set_date(&old.join(&rewritten), &old.join(&rewritten), 3_000);
+        }
+        Ok(())
+    };
+    let hooks = CopyHooks {
+        step: &step,
+        ..CopyHooks::default()
+    };
+    let report = copy_vault(&old, &dest, &a.vault, &hooks).unwrap();
+    assert_eq!(
+        tree(&dest),
+        tree(&old),
+        "la copie n'est pas celle de la source telle qu'elle est"
+    );
+    assert!(dest.join(&arrived).is_file() && !dest.join(&compacted).exists());
+    assert_eq!(report.files as usize, tree(&old).len());
+
+    // Un en-tête qui disparaît en route : la copie échoue, rien ne reste.
+    let parent = dir.path().join("Sans en-tête");
+    let gone = |step: CopyStep| {
+        if step == CopyStep::File(1) {
+            std::fs::rename(old.join(inkoi_sync::HEADER_FILE), old.join("mis-de-cote")).unwrap();
+        }
+        Ok(())
+    };
+    let hooks = CopyHooks {
+        step: &gone,
+        ..CopyHooks::default()
+    };
+    let result = copy_vault(&old, &parent.join("Inkoi"), &a.vault, &hooks);
+    assert!(matches!(result, Err(SyncError::NotAVault)), "{result:?}");
+    assert!(names(&parent).is_empty());
+    std::fs::rename(old.join("mis-de-cote"), old.join(inkoi_sync::HEADER_FILE)).unwrap();
+
+    // Une source qui ne cesse de changer n'est pas copiée à moitié : refus, rien ne reste.
+    let parent = dir.path().join("Jamais stable");
+    let count = AtomicU64::new(0);
+    let restless = |step: CopyStep| {
+        if matches!(step, CopyStep::File(_)) {
+            let n = count.fetch_add(1, Ordering::SeqCst);
+            std::fs::write(old.join(&pages).join(format!("{n:032x}.enc")), b"encore").unwrap();
+        }
+        Ok(())
+    };
+    let hooks = CopyHooks {
+        step: &restless,
+        ..CopyHooks::default()
+    };
+    let result = copy_vault(&old, &parent.join("Inkoi"), &a.vault, &hooks);
+    assert!(matches!(result, Err(SyncError::CopyMismatch(_))), "{result:?}");
+    assert!(names(&parent).is_empty());
+}
+
+/// Le contrôle relit chaque fichier de la copie : même longueur et autre contenu, elle est
+/// refusée. Et un dossier d'attente retiré en cours de route (une autre copie lancée au même
+/// endroit le prendrait pour un reste) fait échouer la copie, sans rien mettre en place.
+#[test]
+fn le_controle_relit_le_contenu_de_la_copie() {
+    let (dir, old, a, _) = setup();
+    let parent = dir.path().join("Externe");
+    let dest = parent.join("Inkoi");
+    let staging = || parent.join(&names(&parent)[0]);
+    let pages = Path::new("devices").join(&a.id).join("pages");
+    let page = pages.join(&names(&old.join(&pages))[0]);
+
+    let altered = |step: CopyStep| {
+        if step == CopyStep::Copied {
+            let path = staging().join(&page);
+            scramble(&path);
+            set_date(&path, &old.join(&page), 0);
+        }
+        Ok(())
+    };
+    let hooks = CopyHooks {
+        step: &altered,
+        ..CopyHooks::default()
+    };
+    match copy_vault(&old, &dest, &a.vault, &hooks) {
+        Err(SyncError::CopyMismatch(detail)) => assert!(detail.contains("contenu différent"), "{detail}"),
+        other => panic!("{other:?}"),
+    }
+    assert!(names(&parent).is_empty());
+
+    let removed = |step: CopyStep| {
+        if step == CopyStep::File(2) {
+            std::fs::remove_dir_all(staging()).unwrap();
+        }
+        Ok(())
+    };
+    let hooks = CopyHooks {
+        step: &removed,
+        ..CopyHooks::default()
+    };
+    assert!(copy_vault(&old, &dest, &a.vault, &hooks).is_err());
+    assert!(!dest.exists());
+    assert!(names(&parent).is_empty());
+}
+
+/// Ce que l'appareil a lu dans son ancien dossier ne dit rien du nouveau : un fichier d'un autre
+/// appareil peut y porter la même date et la même taille, et un autre contenu. Relié, l'appareil
+/// oublie ses empreintes et relit tout une fois ; sinon il passerait à côté de cette version.
+#[test]
+fn les_empreintes_des_fichiers_lus_ne_valent_pas_pour_un_autre_dossier() {
+    let (dir, old, a, b) = setup();
+    let courses = a.id_of("Courses");
+    let usb = dir.path().join("USB");
+    copy(&old, &usb, &a.vault).unwrap();
+    let pages = Path::new("devices").join(&a.id).join("pages");
+    let file = pages.join(format!("{}.enc", a.vault.file_name("page", &courses)));
+
+    // Dans l'ancien dossier : a publie « AAAA », que b lit. Le fichier a plus de deux minutes
+    // (en deçà, un fichier est relu d'office, quelle que soit son empreinte).
+    a.edit(&courses, json!({ "v": "AAAA" }));
+    assert_eq!(a.sync(&old).sent, 1);
+    set_date(&old.join(&file), &old.join(&file), -600_000);
+    let read_at = old.join(&file).metadata().unwrap();
+    assert_eq!(b.sync(&old).received, 1);
+    assert_eq!(b.sync(&old).received, 0);
+
+    // L'ancien dossier disparaît ; a écrit « BBBB », se relie à la clé et l'y publie. Le
+    // fichier a la taille et la date de celui que b a lu.
+    std::fs::remove_dir_all(&old).unwrap();
+    a.edit(&courses, json!({ "v": "BBBB" }));
+    relink(&a, &old, &usb);
+    assert_eq!(a.sync(&usb).sent, 1);
+    // La taille d'un fichier scellé tient à sa compression : la longueur du contenu est ajustée
+    // de l'écart, jusqu'à retrouver celle du fichier lu par b.
+    let mut length = 4usize;
+    let mut tries = 0;
+    loop {
+        let size = usb.join(&file).metadata().unwrap().len();
+        if size == read_at.len() {
+            break;
+        }
+        tries += 1;
+        assert!(
+            tries < 100,
+            "taille du fichier lu jamais retrouvée ({size} pour {})",
+            read_at.len()
+        );
+        length = (length as i64 + read_at.len() as i64 - size as i64).clamp(1, 512) as usize;
+        // Lettres tirées au hasard : chacune pèse à peu près un octet une fois compressée. La
+        // première suit le numéro de l'essai : deux essais de suite n'ont jamais le même contenu.
+        let noise: String = uuid::Uuid::new_v4().simple().to_string().repeat(16);
+        let content = format!("{:x}{}", tries % 16, &noise[..length - 1]);
+        a.edit(&courses, json!({ "v": content }));
+        assert_eq!(a.sync(&usb).sent, 1);
+    }
+    std::fs::File::options()
+        .write(true)
+        .open(usb.join(&file))
+        .unwrap()
+        .set_modified(read_at.modified().unwrap())
+        .unwrap();
+
+    relink(&b, &old, &usb);
+    assert_eq!(b.sync(&usb).received, 1, "b n'a pas relu le fichier de a");
+    assert_eq!(a.pages(), b.pages());
+}
+
+/* Seconde relecture (PR 554) : les sondes qui échouaient, et les mutations qui survivaient. */
+
+fn notes_text(device: &Device) -> String {
+    serde_json::to_string(&device.pages()).unwrap()
+}
+
+/// S1 : un fichier du journal déjà présent dans la destination n'est jamais remplacé. Son numéro
+/// vient du dossier, pas de l'appareil : passé par deux dossiers, un appareil a écrit deux
+/// contenus sous le même numéro, et ceux qui sont restés ont déjà lu celui qui s'y trouve.
+#[test]
+fn un_numero_du_journal_deja_la_n_est_jamais_remplace() {
+    let (dir, cloud, a, b) = setup();
+    let notes = a.id_of("Notes");
+    let usb = dir.path().join("USB");
+    copy(&cloud, &usb, &a.vault).unwrap();
+    a.edit(&notes, doc(&["premier paragraphe", "écrit dans le nuage"]));
+    assert_eq!(a.sync(&cloud).docs_sent, 1);
+    assert_eq!(b.sync(&cloud).docs_received, 1);
+    let off = dir.path().join("nuage-hors-ligne");
+    std::fs::rename(&cloud, &off).unwrap();
+    let (completed, _) = relink(&a, &cloud, &usb);
+    assert!(completed.source_missing);
+    a.edit(
+        &notes,
+        doc(&["premier paragraphe", "écrit dans le nuage", "écrit sur la clé"]),
+    );
+    assert_eq!(a.sync(&usb).docs_sent, 1);
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    std::fs::rename(&off, &cloud).unwrap();
+
+    let docs = Path::new("devices").join(&a.id).join("docs");
+    let journal = docs.join(a.vault.file_name("doc", &notes));
+    let second = journal.join("0000000000000002.enc");
+    let in_cloud = std::fs::read(cloud.join(&second)).unwrap();
+    assert_ne!(
+        in_cloud,
+        std::fs::read(usb.join(&second)).unwrap(),
+        "deux contenus sous le numéro 2"
+    );
+
+    let (_, adopted) = relink(&a, &usb, &cloud);
+    assert_eq!(
+        std::fs::read(cloud.join(&second)).unwrap(),
+        in_cloud,
+        "fichier du journal remplacé"
+    );
+    assert_eq!(adopted.docs, 1, "le journal du nuage n'a pas tout : le document repart");
+    assert_eq!(a.sync(&cloud).docs_sent, 1);
+    assert!(b.sync(&cloud).docs_received >= 1);
+    let text = notes_text(&b);
+    assert!(
+        text.contains("écrit sur la clé"),
+        "b ne reçoit jamais ce que a a écrit sur la clé : {text}"
+    );
+    assert_eq!(
+        text.matches("écrit dans le nuage").count(),
+        1,
+        "texte en double : {text}"
+    );
+
+    // La clé garde, sous le numéro 2, un autre fichier que celui du nuage. Un journal se compare
+    // par son contenu, pas par ses numéros : tout ce que la clé contient est maintenant dans le
+    // nuage, elle est couverte et se retire.
+    assert!(uncovered_files(&usb, &cloud, &a.vault).unwrap().sample.is_empty());
+    remove_vault(&usb, &cloud, &a.vault, &CopyHooks::default()).unwrap();
+    assert!(!is_vault(&usb) && is_vault(&cloud));
+}
+
+/// S2 : après « changer de dossier », une version nommée reçue puis supprimée ici ne revient
+/// pas, et une version gardée n'est pas reçue une seconde fois.
+#[test]
+fn une_version_nommee_supprimee_ne_revient_pas_apres_changer_de_dossier() {
+    let (dir, old, a, b) = setup();
+    let notes = a.id_of("Notes");
+    let version = |label: &str| {
+        a.store
+            .lock()
+            .unwrap()
+            .create_version(&notes, inkoi_core::versions::VersionOrigin::Manual, Some(label))
+            .unwrap()
+    };
+    let sent = version("Envoyé");
+    // Une version ne se crée que si la page a changé depuis la précédente.
+    a.edit(&notes, doc(&["premier paragraphe", "second paragraphe"]));
+    let kept = version("Gardé");
+    assert_eq!(a.sync(&old).versions_sent, 2);
+    assert_eq!(b.sync(&old).versions_received, 2);
+    b.store.lock().unwrap().delete_version(&sent.id).unwrap();
+    assert_eq!(b.sync(&old).versions_received, 0);
+    assert!(b.store.lock().unwrap().get_version(&sent.id).is_err());
+
+    let moved = dir.path().join("Déplacé");
+    copy(&old, &moved, &a.vault).unwrap();
+    let (_, adopted) = relink(&b, &old, &moved);
+    assert_eq!(adopted, Adopted::default());
+    let report = b.sync(&moved);
+    assert!(
+        b.store.lock().unwrap().get_version(&sent.id).is_err(),
+        "la version supprimée sur b est revenue (versions reçues : {})",
+        report.versions_received
+    );
+    assert_eq!(report.versions_received, 0);
+    assert!(b.store.lock().unwrap().get_version(&kept.id).is_ok());
+}
+
+/// Ce que relire le dossier ne doit pas rejouer : un retrait de pièce jointe reçu puis annulé
+/// ici (« Remettre ») n'est pas appliqué de nouveau.
+#[test]
+fn un_retrait_de_piece_jointe_annule_ici_n_est_pas_rejoue() {
+    use chrono::{Duration, Utc};
+    use inkoi_core::citations::{ASIDE_DAYS, ORPHAN_AFTER_DAYS};
+    let (dir, old, a, b) = setup();
+    let lost = format!("{}.png", uuid::Uuid::new_v4());
+    std::fs::write(a.attachments.path().join(&lost), b"image").unwrap();
+    a.sync(&old);
+    b.sync(&old);
+    assert!(b.attachments.path().join(&lost).is_file());
+    let settled = Utc::now() + Duration::days(ORPHAN_AFTER_DAYS + 1);
+    {
+        let store = a.store.lock().unwrap();
+        let aside = store
+            .attachments_set_aside_at(a.attachments.path(), std::slice::from_ref(&lost), settled)
+            .unwrap();
+        assert_eq!(aside.ids, std::slice::from_ref(&lost));
+        let purged = store
+            .attachments_purge_due_at(a.attachments.path(), settled + Duration::days(ASIDE_DAYS))
+            .unwrap();
+        assert_eq!(purged.removed, std::slice::from_ref(&lost));
+    }
+    a.sync(&old);
+    assert_eq!(b.sync(&old).attachments_set_aside, 1);
+    assert_eq!(
+        b.store
+            .lock()
+            .unwrap()
+            .attachments_restore(std::slice::from_ref(&lost))
+            .unwrap(),
+        1
+    );
+
+    let moved = dir.path().join("Déplacé");
+    copy(&old, &moved, &a.vault).unwrap();
+    relink(&b, &old, &moved);
+    for _ in 0..2 {
+        let report = b.sync(&moved);
+        assert_eq!(report.attachments_set_aside, 0, "retrait rejoué");
+        assert_eq!((report.sent, report.attachments_sent), (0, 0));
+    }
+    assert!(b.attachments.path().join(&lost).is_file());
+    let inventory = b
+        .store
+        .lock()
+        .unwrap()
+        .attachment_inventory_at(b.attachments.path(), settled)
+        .unwrap();
+    let file = inventory.files.into_iter().find(|f| f.id == lost).unwrap();
+    assert!(file.aside.is_none(), "remise de côté après le changement de dossier");
+}
+
+/// Les espaces relus dans le nouveau dossier ne changent rien : ni ici, ni dans le coffre.
+#[test]
+fn les_espaces_relus_ne_changent_rien() {
+    let (dir, old, a, b) = setup();
+    let work = a
+        .store
+        .lock()
+        .unwrap()
+        .create_space(inkoi_core::NewSpace {
+            name: "Travail".into(),
+            icon: None,
+            color: None,
+        })
+        .unwrap();
+    a.sync(&old);
+    assert!(b.sync(&old).spaces_changed);
+    assert!(!b.sync(&old).spaces_changed);
+    let spaces = |device: &Device| -> Vec<(String, String)> {
+        let store = device.store.lock().unwrap();
+        store
+            .list_spaces()
+            .unwrap()
+            .into_iter()
+            .map(|s| (s.id, s.name))
+            .collect()
+    };
+    let before = spaces(&b);
+    assert!(before.iter().any(|(id, _)| *id == work.id));
+
+    let moved = dir.path().join("Déplacé");
+    copy(&old, &moved, &a.vault).unwrap();
+    let files = tree(&moved);
+    relink(&b, &old, &moved);
+    let report = b.sync(&moved);
+    assert!(!report.spaces_changed);
+    assert_eq!((report.sent, report.received), (0, 0));
+    assert_eq!(spaces(&b), before);
+    assert_eq!(tree(&moved), files, "le passage a écrit dans le coffre");
+}
+
+/// Carnets et diagrammes passent par le journal : relu depuis le début, il redonne les mêmes
+/// états. Rien n'est recalculé au point de dater la page, donc rien n'est republié.
+#[test]
+fn les_carnets_et_les_diagrammes_relus_ne_sont_pas_republies() {
+    let (dir, old, a, b) = setup();
+    let stroke = |id: &str| json!({ "id": id, "tool": "pen", "color": "#23324d", "size": 3, "points": [{ "x": 1, "y": 2, "p": 0.5 }] });
+    let notebook = a.create(
+        "Carnet",
+        PageKind::Notebook,
+        json!({ "paper": "lined", "pages": [{ "id": "p1", "paper": "lined", "strokes": [stroke("s1"), stroke("s2")] }] }),
+    );
+    let diagram = a.create(
+        "Schéma",
+        PageKind::Diagram,
+        json!({
+            "schema": 1, "mode": "board",
+            "nodes": [{ "id": "n1", "shape": "rounded", "x": 0, "y": 0, "width": 160, "height": 60, "text": "Idée" }],
+            "edges": [], "ink": [stroke("e1")], "viewport": { "x": 0, "y": 0, "zoom": 1 }
+        }),
+    );
+    // Amorce des états Yjs de part et d'autre, jusqu'à ce que plus rien ne bouge.
+    for _ in 0..4 {
+        a.sync(&old);
+        b.sync(&old);
+    }
+    assert_eq!(a.pages(), b.pages());
+    let states = b.store.lock().unwrap().doc_state_ids().unwrap();
+    assert!(states.contains(&notebook) && states.contains(&diagram), "{states:?}");
+    let dates = |device: &Device| -> Vec<_> {
+        let store = device.store.lock().unwrap();
+        [&notebook, &diagram]
+            .map(|id| store.get_page(id).unwrap().updated_at)
+            .to_vec()
+    };
+    let (pages, dated) = (b.pages(), dates(&b));
+
+    let moved = dir.path().join("Déplacé");
+    copy(&old, &moved, &a.vault).unwrap();
+    let files = tree(&moved);
+    let (_, adopted) = relink(&b, &old, &moved);
+    assert_eq!(adopted, Adopted::default());
+    for _ in 0..2 {
+        let report = b.sync(&moved);
+        assert_eq!((report.sent, report.docs_sent), (0, 0), "{report:?}");
+        assert!(report.changed.is_empty(), "pages recalculées : {:?}", report.changed);
+    }
+    assert_eq!(b.pages(), pages);
+    assert_eq!(dates(&b), dated, "la relecture du journal a daté les pages");
+    assert_eq!(tree(&moved), files, "le passage a écrit dans le coffre");
+    let report = a.sync(&moved);
+    assert_eq!((report.received, report.docs_received), (0, 0));
+}
+
+/// S4 : un fichier illisible dans le dossier courant ne bloque pas le changement de dossier. Il
+/// est laissé de côté et compté ; ce que l'appareil y avait publié repart par son état.
+#[cfg(unix)]
+#[test]
+fn un_fichier_illisible_du_dossier_courant_ne_bloque_pas() {
+    use std::os::unix::fs::PermissionsExt;
+    let (dir, old, a, b) = setup();
+    let usb = dir.path().join("USB");
+    copy(&old, &usb, &a.vault).unwrap();
+    let budget = b.id_of("Budget");
+    b.edit(&budget, json!({ "v": "publié après la copie" }));
+    assert_eq!(b.sync(&old).sent, 1);
+    let page = Path::new("devices")
+        .join(&b.id)
+        .join("pages")
+        .join(format!("{}.enc", b.vault.file_name("page", &budget)));
+    let stale = std::fs::read(usb.join(&page)).unwrap();
+    std::fs::set_permissions(old.join(&page), std::fs::Permissions::from_mode(0o000)).unwrap();
+    let readable = std::fs::read(old.join(&page)).is_ok();
+
+    let completed = complete_vault(&old, &usb, &b.vault, &CopyHooks::default());
+    let adoption = adopt::plan(&b.store, &usb, &b.vault, &b.id).unwrap();
+    std::fs::set_permissions(old.join(&page), std::fs::Permissions::from_mode(0o644)).unwrap();
+    let completed = completed.expect("un fichier illisible a bloqué le changement de dossier");
+    if readable {
+        // Lancé avec les droits de root : rien n'est illisible pour lui, l'essai ne dit rien.
+        eprintln!("essai sans effet : le fichier reste lisible malgré ses droits");
+        return;
+    }
+    assert_eq!(completed.unreadable, 1, "{completed:?}");
+    // La fiche de l'appareil, réécrite par le même passage, a été reprise ; la page non.
+    assert_eq!(completed.files, 1, "{completed:?}");
+    assert_eq!(std::fs::read(usb.join(&page)).unwrap(), stale);
+    assert!(tree(&usb).keys().all(|path| !path.to_string_lossy().contains(".tmp")));
+    let adopted = b
+        .store
+        .lock()
+        .unwrap()
+        .transaction(|store| adoption.apply(store))
+        .unwrap();
+    assert_eq!(adopted.pages, 1);
+    assert_eq!(b.sync(&usb).sent, 1);
+    relink(&a, &old, &usb);
+    a.sync(&usb);
+    assert_eq!(a.pages(), b.pages());
+}
+
+/// Entre le parcours et la mise en place d'un fichier, un appareil déjà relié à la destination
+/// peut y écrire le sien, en plus récent : la complétion le revoit et ne l'écrase pas.
+#[test]
+fn completer_n_ecrase_pas_ce_qui_arrive_entre_temps() {
+    let (dir, old, a, b) = setup();
+    let new = dir.path().join("Nouveau");
+    copy(&old, &new, &a.vault).unwrap();
+    let budget = b.id_of("Budget");
+    b.edit(&budget, json!({ "v": "publié après la copie" }));
+    assert_eq!(b.sync(&old).sent, 1);
+    // La fiche de l'appareil a été réécrite par ce passage : elle est à reprendre.
+    let own = Path::new("devices").join(&b.id);
+    let card = own.join("device.enc");
+    assert_ne!(
+        std::fs::read(old.join(&card)).unwrap(),
+        std::fs::read(new.join(&card)).unwrap()
+    );
+    let arrived = Mutex::new(Vec::new());
+    let write = |step: CopyStep| {
+        let waiting = names(&new.join(&own))
+            .iter()
+            .any(|name| name.starts_with(".device.enc."));
+        if step == CopyStep::Copied && waiting && arrived.lock().unwrap().is_empty() {
+            scramble(&new.join(&card));
+            set_date(&new.join(&card), &old.join(&card), 60_000);
+            *arrived.lock().unwrap() = std::fs::read(new.join(&card)).unwrap();
+        }
+        Ok(())
+    };
+    let hooks = CopyHooks {
+        step: &write,
+        ..CopyHooks::default()
+    };
+    let completed = complete_vault(&old, &new, &b.vault, &hooks).unwrap();
+    assert!(!arrived.lock().unwrap().is_empty(), "la fiche n'a pas été reprise");
+    assert_eq!(std::fs::read(new.join(&card)).unwrap(), *arrived.lock().unwrap());
+    // La page, elle, a été reprise ; aucun fichier temporaire ne reste.
+    assert_eq!(completed.files, 1, "{completed:?}");
+    assert!(tree(&new).keys().all(|path| !path.to_string_lossy().contains(".tmp")));
+}
+
+/// Une version que le dossier a en parallèle de celle d'ici ne la couvre pas : la page est
+/// annoncée à publier, et les deux saisies sont gardées (l'une dans une copie en conflit).
+#[test]
+fn une_version_parallele_dans_le_dossier_ne_couvre_pas_celle_d_ici() {
+    let (dir, old, a, b) = setup();
+    let usb = dir.path().join("USB");
+    copy(&old, &usb, &a.vault).unwrap();
+    let budget = b.id_of("Budget");
+    b.edit(&budget, json!({ "v": "de b, après la copie" }));
+    assert_eq!(b.sync(&old).sent, 1);
+    std::fs::remove_dir_all(&old).unwrap();
+
+    relink(&a, &old, &usb);
+    a.edit(&budget, json!({ "v": "de a, sur la clé" }));
+    assert_eq!(a.sync(&usb).sent, 1);
+
+    let (_, adopted) = relink(&b, &old, &usb);
+    assert_eq!(adopted.pages, 1, "la version de a ne contient pas celle de b");
+    for _ in 0..3 {
+        b.sync(&usb);
+        a.sync(&usb);
+    }
+    assert_eq!(a.pages(), b.pages());
+    let text = notes_text(&a);
+    assert!(
+        text.contains("de b, après la copie") && text.contains("de a, sur la clé"),
+        "{text}"
+    );
+}
+
+/// Un fichier qui n'est pas à sa place ne prouve rien : la version d'un appareil rangée dans le
+/// dossier d'un autre, ou sous un autre nom, ne compte pas comme publiée.
+#[test]
+fn une_version_mal_rangee_ne_compte_pas_comme_publiee() {
+    let (dir, old, a, b) = setup();
+    let usb = dir.path().join("USB");
+    copy(&old, &usb, &a.vault).unwrap();
+    let budget = b.id_of("Budget");
+    b.edit(&budget, json!({ "v": "publié après la copie" }));
+    assert_eq!(b.sync(&old).sent, 1);
+    let name = format!("{}.enc", b.vault.file_name("page", &budget));
+    let pages = |device: &Device| Path::new("devices").join(&device.id).join("pages");
+    let latest = std::fs::read(old.join(pages(&b)).join(&name)).unwrap();
+    std::fs::remove_dir_all(&old).unwrap();
+    // La bonne version, mais chez un autre appareil, et chez le sien sous un autre nom.
+    std::fs::write(usb.join(pages(&a)).join(&name), &latest).unwrap();
+    std::fs::write(usb.join(pages(&b)).join(format!("{}.enc", "d".repeat(32))), &latest).unwrap();
+
+    let (_, adopted) = relink(&b, &old, &usb);
+    assert_eq!(adopted.pages, 1);
+}
+
+/// Une suppression faite après la copie repart comme une suppression : la page ne revient pas.
+#[test]
+fn une_suppression_faite_apres_la_copie_repart() {
+    let (dir, old, a, b) = setup();
+    let usb = dir.path().join("USB");
+    copy(&old, &usb, &a.vault).unwrap();
+    let budget = b.id_of("Budget");
+    b.store.lock().unwrap().delete_page(&budget).unwrap();
+    assert_eq!(b.sync(&old).sent, 1);
+    std::fs::remove_dir_all(&old).unwrap();
+
+    let (_, adopted) = relink(&b, &old, &usb);
+    assert_eq!(adopted.pages, 1);
+    assert_eq!(b.sync(&usb).sent, 1);
+    relink(&a, &old, &usb);
+    let report = a.sync(&usb);
+    assert_eq!((report.deleted, report.received), (1, 0), "{report:?}");
+    assert_eq!(a.pages().len(), 2);
+    assert_eq!(b.sync(&usb).received, 0, "la page supprimée est revenue");
+    assert_eq!(a.pages(), b.pages());
+}
+
+/// La complétion relit ce qu'elle vient d'écrire avant de le mettre en place, et ne recopie pas
+/// l'en-tête : la destination garde le sien.
+#[test]
+fn completer_relit_son_fichier_et_garde_l_en_tete_de_la_destination() {
+    let (dir, old, a, b) = setup();
+    let new = dir.path().join("Nouveau");
+    copy(&old, &new, &a.vault).unwrap();
+    // Même coffre, en-tête écrit autrement et plus ancien que celui du dossier courant.
+    let header = read_header(&new).unwrap().unwrap();
+    let compact = serde_json::to_vec(&header).unwrap();
+    assert_ne!(compact, std::fs::read(old.join(inkoi_sync::HEADER_FILE)).unwrap());
+    std::fs::write(new.join(inkoi_sync::HEADER_FILE), &compact).unwrap();
+    set_date(
+        &new.join(inkoi_sync::HEADER_FILE),
+        &old.join(inkoi_sync::HEADER_FILE),
+        -60_000,
+    );
+
+    let budget = b.id_of("Budget");
+    b.edit(&budget, json!({ "v": "publié après la copie" }));
+    assert_eq!(b.sync(&old).sent, 1);
+    let pages = Path::new("devices").join(&b.id).join("pages");
+    let page = pages.join(format!("{}.enc", b.vault.file_name("page", &budget)));
+    let stale = std::fs::read(new.join(&page)).unwrap();
+
+    // Le fichier temporaire est abîmé avant d'être relu : rien ne prend sa place.
+    let damage = |step: CopyStep| {
+        if step == CopyStep::Copied {
+            for name in names(&new.join(&pages)) {
+                if name.ends_with(".tmp") {
+                    scramble(&new.join(&pages).join(name));
+                }
+            }
+        }
+        Ok(())
+    };
+    let hooks = CopyHooks {
+        step: &damage,
+        ..CopyHooks::default()
+    };
+    let result = complete_vault(&old, &new, &b.vault, &hooks);
+    assert!(matches!(result, Err(SyncError::CopyMismatch(_))), "{result:?}");
+    assert_eq!(std::fs::read(new.join(&page)).unwrap(), stale);
+    assert!(tree(&new).keys().all(|path| !path.to_string_lossy().contains(".tmp")));
+
+    let completed = complete_vault(&old, &new, &b.vault, &CopyHooks::default()).unwrap();
+    assert!(completed.files >= 1);
+    assert_eq!(
+        std::fs::read(new.join(&page)).unwrap(),
+        std::fs::read(old.join(&page)).unwrap()
+    );
+    assert_eq!(std::fs::read(new.join(inkoi_sync::HEADER_FILE)).unwrap(), compact);
+}
+
+/// Retrait de l'ancien dossier : chaque fichier est relu juste avant d'être retiré. Un autre
+/// appareil qui y écrit pendant le retrait arrête tout, et son fichier reste.
+#[test]
+fn un_fichier_reecrit_pendant_le_retrait_n_est_pas_retire() {
+    let (dir, old, a, _) = setup();
+    let new = dir.path().join("Nouveau");
+    copy(&old, &new, &a.vault).unwrap();
+    // Le dernier fichier du parcours (l'en-tête, mis de côté d'abord, n'en est pas), réécrit
+    // quand le retrait commence.
+    let last = tree(&old)
+        .into_keys()
+        .rfind(|path| path.components().count() > 1)
+        .unwrap();
+    let rewritten = Mutex::new(Vec::new());
+    let write = |step: CopyStep| {
+        if step == CopyStep::File(0) {
+            scramble(&old.join(&last));
+            *rewritten.lock().unwrap() = std::fs::read(old.join(&last)).unwrap();
+        }
+        Ok(())
+    };
+    let hooks = CopyHooks {
+        step: &write,
+        ..CopyHooks::default()
+    };
+    match remove_vault(&old, &new, &a.vault, &hooks) {
+        Err(SyncError::FolderAhead(found)) => {
+            assert_eq!(found.sample, [last.to_string_lossy().replace('\\', "/")]);
+        }
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(std::fs::read(old.join(&last)).unwrap(), *rewritten.lock().unwrap());
+}
+
+/* Troisième relecture (PR 554, commit 9d1036e) : les six défauts, rejoués puis corrigés. */
+
+/// 1 (grave) : un fichier de journal ne se dit jamais « couvert » sur la foi d'un numéro. Le
+/// nuage a les numéros 1 à 3 de a, la clé un instantané n° 5 d'une autre suite : le n° 3 du nuage
+/// (Q) n'est pas dans la clé. b, en changeant de dossier, lit Q dans le nuage avant de partir et
+/// le republie sur la clé ; tant qu'il ne l'a pas fait, le nuage ne se retire pas.
+#[test]
+fn un_fichier_de_journal_n_est_pas_couvert_par_un_instantane_d_une_autre_suite() {
+    let (dir, cloud, a, b) = setup();
+    let notes = a.id_of("Notes");
+    let usb = dir.path().join("USB");
+    copy(&cloud, &usb, &a.vault).unwrap();
+
+    // a passe sur la clé, y écrit quatre fois ; son journal y est compacté en un instantané.
+    relink(&a, &cloud, &usb);
+    let mut lines = vec!["premier paragraphe".to_owned()];
+    for n in 1..=4 {
+        lines.push(format!("écrit sur la clé {n}"));
+        a.edit(&notes, doc(&lines.iter().map(String::as_str).collect::<Vec<_>>()));
+        assert_eq!(a.sync(&usb).docs_sent, 1);
+    }
+    let policy = CompactPolicy {
+        max_updates: 1,
+        ..CompactPolicy::default()
+    };
+    Journal::new(&usb, &a.vault, &a.id)
+        .compact(&notes, policy, 1)
+        .unwrap()
+        .unwrap();
+    let journal = Path::new("devices")
+        .join(&a.id)
+        .join("docs")
+        .join(a.vault.file_name("doc", &notes));
+    assert_eq!(names(&usb.join(&journal)), ["s0000000000000005.enc"]);
+
+    // La clé est débranchée ; a revient au nuage, synchronise, écrit Q, synchronise.
+    let off = dir.path().join("clé débranchée");
+    std::fs::rename(&usb, &off).unwrap();
+    let (completed, _) = relink(&a, &usb, &cloud);
+    assert!(completed.source_missing);
+    a.sync(&cloud);
+    lines.push("Q, écrit dans le nuage".to_owned());
+    a.edit(&notes, doc(&lines.iter().map(String::as_str).collect::<Vec<_>>()));
+    assert_eq!(a.sync(&cloud).docs_sent, 1);
+    assert_eq!(
+        names(&cloud.join(&journal)),
+        ["0000000000000001.enc", "0000000000000002.enc", "0000000000000003.enc"]
+    );
+    std::fs::rename(&off, &usb).unwrap();
+
+    // Q n'est que dans le nuage : il n'est pas couvert par l'instantané n° 5 de la clé.
+    let third = journal
+        .join("0000000000000003.enc")
+        .to_string_lossy()
+        .replace('\\', "/");
+    assert_eq!(uncovered_files(&cloud, &usb, &a.vault).unwrap().sample, [third]);
+    assert!(matches!(
+        remove_vault(&cloud, &usb, &a.vault, &CopyHooks::default()),
+        Err(SyncError::FolderAhead(_))
+    ));
+
+    // b, qui n'a pas synchronisé depuis la copie, passe du nuage à la clé.
+    let on_usb = tree(&usb);
+    let (completed, adopted) = relink(&b, &cloud, &usb);
+    assert!(!completed.source_missing);
+    assert_eq!(adopted.docs, 1, "b emporte Q, que la clé n'a pas");
+    // Aucun fichier du journal de a n'a été posé à côté de son instantané.
+    assert_eq!(names(&usb.join(&journal)), ["s0000000000000005.enc"]);
+    assert!(on_usb
+        .iter()
+        .all(|(path, data)| std::fs::read(usb.join(path)).unwrap() == *data));
+    assert_eq!(b.sync(&usb).docs_sent, 1);
+    let text = notes_text(&b);
+    assert!(text.contains("Q, écrit dans le nuage"), "b n'a pas Q : {text}");
+    assert!(text.contains("écrit sur la clé 4"), "{text}");
+
+    // Q est maintenant sur la clé : le nuage est couvert, et un appareil neuf qui rejoint la clé
+    // reçoit tout.
+    assert!(uncovered_files(&cloud, &usb, &a.vault).unwrap().sample.is_empty());
+    remove_vault(&cloud, &usb, &a.vault, &CopyHooks::default()).unwrap();
+    let header = read_header(&usb).unwrap().unwrap();
+    let c = Device::new(3, Vault::unlock(&header, PASSPHRASE).unwrap());
+    c.sync(&usb);
+    c.sync(&usb);
+    let text = notes_text(&c);
+    assert!(
+        text.contains("Q, écrit dans le nuage") && text.contains("écrit sur la clé 4"),
+        "{text}"
+    );
+    assert_eq!(
+        text.matches("écrit sur la clé 1").count(),
+        1,
+        "texte en double : {text}"
+    );
+}
+
+/// 2 : une pièce jointe ne se juge pas à sa taille. Abîmée dans le nouveau dossier, elle retient
+/// l'ancien, seul à en garder un exemplaire qui se déchiffre ; et la complétion ne remplace
+/// jamais un exemplaire qui se déchiffre, seulement un qui ne se déchiffre pas par un qui le fait.
+#[test]
+fn une_piece_jointe_se_juge_a_son_dechiffrement() {
+    let (dir, old, a, _) = setup();
+    let new = dir.path().join("Nouveau");
+    copy(&old, &new, &a.vault).unwrap();
+    let attachment = Path::new("attachments").join(&names(&old.join("attachments"))[0]);
+    let slash = attachment.to_string_lossy().replace('\\', "/");
+    let good = std::fs::read(old.join(&attachment)).unwrap();
+    let uncovered = || uncovered_files(&old, &new, &a.vault).unwrap().sample;
+    assert!(uncovered().is_empty());
+
+    // a. Abîmée dans le nouveau dossier, même taille, même date : elle n'est pas couverte. Si
+    //    l'exemplaire de l'ancien est abîmé lui aussi, rien ne la répare : l'ancien reste.
+    scramble(&new.join(&attachment));
+    set_date(&new.join(&attachment), &old.join(&attachment), 0);
+    assert_eq!(uncovered(), std::slice::from_ref(&slash));
+    let damaged = std::fs::read(new.join(&attachment)).unwrap();
+    std::fs::write(old.join(&attachment), &damaged).unwrap();
+    set_date(&old.join(&attachment), &new.join(&attachment), 0);
+    let before = tree(&old);
+    assert!(matches!(
+        remove_vault(&old, &new, &a.vault, &CopyHooks::default()),
+        Err(SyncError::FolderAhead(_))
+    ));
+    assert_eq!(tree(&old), before);
+    assert_eq!(std::fs::read(new.join(&attachment)).unwrap(), damaged);
+    std::fs::write(old.join(&attachment), &good).unwrap();
+    set_date(&old.join(&attachment), &new.join(&attachment), 0);
+    // À taille égale, la complétion ne la relit pas (elle ne remplace rien) ; tronquée, donc
+    // d'une autre taille et illisible, elle est réparée par l'exemplaire qui se déchiffre.
+    assert_eq!(
+        complete_vault(&old, &new, &a.vault, &CopyHooks::default()).unwrap(),
+        Completed::default()
+    );
+    std::fs::write(new.join(&attachment), b"tronquee").unwrap();
+    let completed = complete_vault(&old, &new, &a.vault, &CopyHooks::default()).unwrap();
+    assert_eq!(completed.files, 1);
+    assert_eq!(std::fs::read(new.join(&attachment)).unwrap(), good);
+    assert!(uncovered().is_empty());
+
+    // b. Tronquée dans le dossier courant : elle ne remplace pas l'exemplaire sain du nouveau.
+    std::fs::write(old.join(&attachment), b"tronquee").unwrap();
+    set_date(&old.join(&attachment), &new.join(&attachment), 0);
+    let (completed, _) = relink(&a, &old, &new);
+    assert_eq!((completed.files, completed.bytes), (0, 0), "{completed:?}");
+    assert_eq!(std::fs::read(new.join(&attachment)).unwrap(), good);
+    // L'exemplaire du nouveau dossier se déchiffre : l'ancien, même abîmé, est couvert.
+    assert!(uncovered().is_empty());
+    // Deux exemplaires qui se déchiffrent, de tailles différentes (même identifiant, autre
+    // contenu) : celui du nouveau dossier n'est jamais remplacé.
+    let (id, _) = open_attachment(&a.vault, &good).unwrap();
+    let other = seal_attachment(&a.vault, &id, b"un autre contenu sous le meme identifiant").unwrap();
+    assert_ne!(other.len(), good.len());
+    std::fs::write(old.join(&attachment), &other).unwrap();
+    assert_eq!(
+        complete_vault(&old, &new, &a.vault, &CopyHooks::default()).unwrap(),
+        Completed::default()
+    );
+    assert_eq!(std::fs::read(new.join(&attachment)).unwrap(), good);
+    // Deux exemplaires abîmés : rien n'est remplacé par un fichier qui ne se déchiffre pas, et
+    // l'ancien dossier n'est pas couvert.
+    std::fs::write(old.join(&attachment), b"tronquee").unwrap();
+    std::fs::write(new.join(&attachment), b"tronquee autrement").unwrap();
+    assert_eq!(
+        complete_vault(&old, &new, &a.vault, &CopyHooks::default()).unwrap(),
+        Completed::default()
+    );
+    assert_eq!(std::fs::read(new.join(&attachment)).unwrap(), b"tronquee autrement");
+    assert_eq!(uncovered(), std::slice::from_ref(&slash));
+    // Un fichier qui se déchiffre, mais qui est une autre pièce jointe rangée sous ce nom : il
+    // ne couvre pas celle-ci.
+    let stray = seal_attachment(&a.vault, &format!("{id}-autre"), b"une autre piece jointe").unwrap();
+    std::fs::write(new.join(&attachment), &stray).unwrap();
+    assert!(open_attachment(&a.vault, &stray).is_ok());
+    assert_eq!(uncovered(), std::slice::from_ref(&slash));
+    std::fs::write(new.join(&attachment), &good).unwrap();
+
+    // Absente du nouveau dossier, elle y est reprise par la complétion. Le retrait de l'ancien
+    // dossier, lui, ne la recopie pas (elle a pu y être retirée exprès) : il refuse.
+    std::fs::write(old.join(&attachment), &good).unwrap();
+    std::fs::remove_file(new.join(&attachment)).unwrap();
+    assert_eq!(uncovered(), std::slice::from_ref(&slash));
+    assert!(matches!(
+        remove_vault(&old, &new, &a.vault, &CopyHooks::default()),
+        Err(SyncError::FolderAhead(_))
+    ));
+    assert!(!new.join(&attachment).exists());
+    assert_eq!(
+        complete_vault(&old, &new, &a.vault, &CopyHooks::default())
+            .unwrap()
+            .files,
+        1
+    );
+    assert_eq!(std::fs::read(new.join(&attachment)).unwrap(), good);
+
+    // Un exemplaire du nouveau qui n'a pas pu être lu (droits, fichier « à la demande ») n'est
+    // pas abîmé pour autant : le retrait ne le remplace pas, il refuse.
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let path = new.join(&attachment);
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o000)).unwrap();
+        let readable = std::fs::read(&path).is_ok();
+        let removed = remove_vault(&old, &new, &a.vault, &CopyHooks::default());
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+        // La complétion non plus, même d'une autre taille.
+        std::fs::write(&path, b"autre taille").unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o000)).unwrap();
+        let completed = complete_vault(&old, &new, &a.vault, &CopyHooks::default());
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+        let after = std::fs::read(&path).unwrap();
+        std::fs::write(&path, &good).unwrap();
+        if readable {
+            eprintln!("partie sans effet : le fichier reste lisible malgré ses droits");
+        } else {
+            assert!(matches!(removed, Err(SyncError::FolderAhead(_))), "{removed:?}");
+            assert!(old.exists());
+            assert_eq!(completed.unwrap().files, 0);
+            assert_eq!(after, b"autre taille");
+        }
+    }
+
+    // Le retrait de l'ancien dossier répare l'exemplaire du nouveau abîmé à la même taille, que
+    // la complétion ne relit pas et que son auteur ne republie pas (le nom est déjà là) : sans
+    // cela, l'ancien dossier ne se retirerait jamais. Puis le retrait se poursuit.
+    scramble(&new.join(&attachment));
+    assert_eq!(
+        complete_vault(&old, &new, &a.vault, &CopyHooks::default()).unwrap(),
+        Completed::default()
+    );
+    assert_eq!(uncovered(), std::slice::from_ref(&slash));
+    let removed = remove_vault(&old, &new, &a.vault, &CopyHooks::default()).unwrap();
+    assert_eq!(removed.repaired, 1, "{removed:?}");
+    assert_eq!(std::fs::read(new.join(&attachment)).unwrap(), good);
+    assert!(!old.exists());
+    assert!(tree(&new).keys().all(|path| !path.to_string_lossy().ends_with(".tmp")));
+}
+
+/// 1 (quatrième relecture) : un fichier du journal du nouveau dossier qui ne se lit pas un
+/// instant (droits, fichier « à la demande » hors ligne) n'est pas abîmé. D'autres appareils l'ont
+/// peut-être lu et dépassé : il n'est jamais remplacé. Seul un exemplaire lu en entier et refusé
+/// l'est ([`un_fichier_de_journal_abime_est_repare`]).
+#[test]
+fn un_fichier_de_journal_non_lu_n_est_pas_remplace() {
+    use std::os::unix::fs::PermissionsExt;
+    let (dir, cloud, a, b) = setup();
+    let notes = a.id_of("Notes");
+    let usb = dir.path().join("USB");
+    copy(&cloud, &usb, &a.vault).unwrap();
+    // Dans le nuage, a publie deux fois ; b lit.
+    let mut lines = vec!["premier paragraphe".to_owned()];
+    for n in 1..=2 {
+        lines.push(format!("nuage {n}"));
+        a.edit(&notes, doc(&lines.iter().map(String::as_str).collect::<Vec<_>>()));
+        assert_eq!(a.sync(&cloud).docs_sent, 1);
+    }
+    b.sync(&cloud);
+    // Le nuage est injoignable : a passe sur la clé et y écrit.
+    let off = dir.path().join("nuage injoignable");
+    std::fs::rename(&cloud, &off).unwrap();
+    relink(&a, &cloud, &usb);
+    a.sync(&usb);
+    lines.push("écrit sur la clé".to_owned());
+    a.edit(&notes, doc(&lines.iter().map(String::as_str).collect::<Vec<_>>()));
+    assert_eq!(a.sync(&usb).docs_sent, 1);
+    std::fs::rename(&off, &cloud).unwrap();
+
+    // a revient au nuage pendant que ses fichiers du journal qui ont un homonyme sur la clé ne
+    // s'y lisent pas.
+    let journal = Path::new("devices")
+        .join(&a.id)
+        .join("docs")
+        .join(a.vault.file_name("doc", &notes));
+    let homonyms: Vec<PathBuf> = names(&cloud.join(&journal))
+        .into_iter()
+        .filter(|name| usb.join(&journal).join(name).exists())
+        .map(|name| cloud.join(&journal).join(name))
+        .collect();
+    assert!(!homonyms.is_empty());
+    let before: Vec<Vec<u8>> = homonyms.iter().map(|path| std::fs::read(path).unwrap()).collect();
+    for path in &homonyms {
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o000)).unwrap();
+    }
+    let readable = std::fs::read(&homonyms[0]).is_ok();
+    let (completed, adopted) = relink(&a, &usb, &cloud);
+    for path in &homonyms {
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o644)).unwrap();
+    }
+    if readable {
+        eprintln!("essai sans effet : le fichier reste lisible malgré ses droits");
+        return;
+    }
+    for (path, data) in homonyms.iter().zip(&before) {
+        assert_eq!(&std::fs::read(path).unwrap(), data, "remplacé : {completed:?}");
+    }
+    // Ce que la clé a de plus repart par l'état de a, sous un nouveau numéro, et b le reçoit.
+    assert_eq!(adopted.docs, 1, "{adopted:?}");
+    for _ in 0..2 {
+        a.sync(&cloud);
+        b.sync(&cloud);
+    }
+    let text = notes_text(&b);
+    assert!(
+        text.contains("écrit sur la clé"),
+        "b n'a jamais reçu la modification : {text}"
+    );
+    assert_eq!(text.matches("nuage 2").count(), 1, "{text}");
+}
+
+/// 2 (quatrième et cinquième relectures) : un fichier du journal de l'ancien dossier qui ne se
+/// lit pas n'est jamais couvert par son nom ni par sa date. Refusé à la lecture (abîmé), il est
+/// couvert par l'exemplaire que le nouveau dossier a sous ce nom, s'il y est lu, dans la même
+/// suite. Pas lu (droits), seul un exemplaire identique le couvre.
+#[test]
+fn un_fichier_de_journal_illisible_n_est_couvert_que_dans_la_meme_suite() {
+    use std::os::unix::fs::PermissionsExt;
+    let (dir, old, a, _) = setup();
+    let notes = a.id_of("Notes");
+    a.edit(&notes, doc(&["premier paragraphe", "deux"]));
+    assert_eq!(a.sync(&old).docs_sent, 1);
+    a.edit(&notes, doc(&["premier paragraphe", "deux", "trois"]));
+    assert_eq!(a.sync(&old).docs_sent, 1);
+    let new = dir.path().join("Nouveau");
+    copy(&old, &new, &a.vault).unwrap();
+    let journal = Path::new("devices")
+        .join(&a.id)
+        .join("docs")
+        .join(a.vault.file_name("doc", &notes));
+    let files = names(&old.join(&journal));
+    assert_eq!(files.len(), 3, "{files:?}");
+    let (first, second, third) = (
+        journal.join(&files[0]),
+        journal.join(&files[1]),
+        journal.join(&files[2]),
+    );
+    let slash = second.to_string_lossy().replace('\\', "/");
+    let uncovered = || uncovered_files(&old, &new, &a.vault).unwrap().sample;
+    assert!(uncovered().is_empty());
+    let kept = std::fs::read(new.join(&first)).unwrap();
+    // Ce qui suit un trou dans le nouveau dossier n'y est lu par personne : un fichier sain de
+    // l'ancien dossier que seul ce qui suit le trou contient n'est pas couvert.
+    std::fs::remove_file(new.join(&first)).unwrap();
+    assert!(uncovered().contains(&slash), "{:?}", uncovered());
+    std::fs::write(new.join(&first), &kept).unwrap();
+
+    // Abîmé dans l'ancien dossier (on le quitte parce qu'il est abîmé) : le nouveau a ce fichier,
+    // sain, dans la même suite. Couvert, quelle que soit sa date.
+    scramble(&old.join(&second));
+    set_date(&old.join(&second), &new.join(&second), 60_000);
+    assert!(uncovered().is_empty());
+    // Abîmé à l'identique des deux côtés : son double exact le couvre (le n° 3, que le nouveau
+    // dossier ne lit plus au-delà de ce fichier abîmé, ne l'est plus, lui).
+    let good = std::fs::read(new.join(&second)).unwrap();
+    std::fs::copy(old.join(&second), new.join(&second)).unwrap();
+    assert!(!uncovered().contains(&slash), "{:?}", uncovered());
+    std::fs::write(new.join(&second), &good).unwrap();
+    // Une autre suite : un autre fichier commun diffère (ici le n° 3, après celui-ci, qui laisse
+    // le n° 2 lu dans le nouveau dossier). Pas couvert.
+    let kept_third = std::fs::read(new.join(&third)).unwrap();
+    scramble(&new.join(&third));
+    assert!(uncovered().contains(&slash), "{:?}", uncovered());
+    std::fs::write(new.join(&third), &kept_third).unwrap();
+    assert!(uncovered().is_empty());
+    // Derrière un trou dans le nouveau dossier, personne ne l'y lit : pas couvert.
+    std::fs::remove_file(new.join(&first)).unwrap();
+    assert!(uncovered().contains(&slash), "{:?}", uncovered());
+    std::fs::write(new.join(&first), &kept).unwrap();
+    assert!(uncovered().is_empty());
+
+    // Pas lu dans l'ancien dossier : seul un exemplaire identique le couvre.
+    std::fs::write(old.join(&second), &good).unwrap();
+    std::fs::set_permissions(old.join(&second), std::fs::Permissions::from_mode(0o000)).unwrap();
+    let readable = std::fs::read(old.join(&second)).is_ok();
+    let sample = uncovered();
+    std::fs::set_permissions(old.join(&second), std::fs::Permissions::from_mode(0o644)).unwrap();
+    if readable {
+        eprintln!("fin d'essai sans effet : le fichier reste lisible malgré ses droits");
+    } else {
+        assert_eq!(sample, std::slice::from_ref(&slash));
+    }
+
+    // Le retrait de l'ancien dossier, abîmé, aboutit.
+    scramble(&old.join(&second));
+    remove_vault(&old, &new, &a.vault, &CopyHooks::default()).unwrap();
+    assert!(!old.exists());
+}
+
+/// 4b (quatrième relecture), revu au cinquième tour : une complétion interrompue au milieu d'un
+/// journal que le nouveau dossier n'avait pas ne le reprend pas à la relance (il n'est plus
+/// absent : rien ne dit plus que ses numéros sont ceux du dossier courant). Rien ne se perd : ce
+/// qui manque voyage par l'état de l'appareil qui change de dossier.
+#[test]
+fn une_completion_interrompue_ne_perd_rien() {
+    let (dir, old, a, b) = setup();
+    let notes = a.id_of("Notes");
+    let usb = dir.path().join("USB");
+    copy(&old, &usb, &a.vault).unwrap();
+    // Après la copie, b écrit trois fois dans un document dont il n'avait encore rien publié.
+    b.sync(&old);
+    let mut lines = vec!["premier paragraphe".to_owned()];
+    for n in 1..=3 {
+        lines.push(format!("b, ligne {n}"));
+        b.edit(&notes, doc(&lines.iter().map(String::as_str).collect::<Vec<_>>()));
+        assert_eq!(b.sync(&old).docs_sent, 1);
+    }
+    let journal = Path::new("devices")
+        .join(&b.id)
+        .join("docs")
+        .join(b.vault.file_name("doc", &notes));
+    assert!(!usb.join(&journal).exists());
+    assert!(names(&old.join(&journal)).len() >= 2);
+
+    // Interrompue juste après le premier fichier de ce journal.
+    let partial = |step: CopyStep| match step {
+        CopyStep::File(_) if usb.join(&journal).is_dir() && names(&usb.join(&journal)).len() == 1 => {
+            Err(SyncError::Cancelled)
+        }
+        _ => Ok(()),
+    };
+    let hooks = CopyHooks {
+        step: &partial,
+        ..CopyHooks::default()
+    };
+    assert!(matches!(
+        complete_vault(&old, &usb, &a.vault, &hooks),
+        Err(SyncError::Cancelled)
+    ));
+    assert_eq!(names(&usb.join(&journal)).len(), 1);
+
+    // a change de dossier : le journal de b n'est pas repris au-delà, mais a, qui le lit dans le
+    // dossier courant avant de partir, republie ce qui manque.
+    let (_, adopted) = relink(&a, &old, &usb);
+    assert_eq!(names(&usb.join(&journal)).len(), 1);
+    assert_eq!(adopted.docs, 1, "{adopted:?}");
+    a.sync(&usb);
+    let c = Device::new(
+        3,
+        Vault::unlock(&read_header(&usb).unwrap().unwrap(), PASSPHRASE).unwrap(),
+    );
+    c.sync(&usb);
+    c.sync(&usb);
+    assert!(notes_text(&c).contains("b, ligne 3"), "{}", notes_text(&c));
+}
+
+/// 1 (cinquième relecture) : un journal n'est recopié que s'il est absent du nouveau dossier, et
+/// seulement jusqu'où un lecteur le lit. Ce qui suit un trou n'est « présent » nulle part : le
+/// retrait de l'ancien dossier ne contredit jamais le compte rendu, et l'auteur du journal reste lu.
+#[test]
+fn un_journal_n_est_recopie_que_jusqu_ou_il_se_lit() {
+    let (dir, old, a, b) = setup();
+    let notes = a.id_of("Notes");
+    let journal = Path::new("devices")
+        .join(&b.id)
+        .join("docs")
+        .join(b.vault.file_name("doc", &notes));
+    let mut lines = vec!["premier paragraphe".to_owned()];
+    let mut write = |text: &str| {
+        lines.push(text.to_owned());
+        b.edit(&notes, doc(&lines.iter().map(String::as_str).collect::<Vec<_>>()));
+        assert_eq!(b.sync(&old).docs_sent, 1);
+    };
+    // b a un journal pour Notes avant la copie.
+    write("b, avant la copie");
+    let usb = dir.path().join("USB");
+    copy(&old, &usb, &a.vault).unwrap();
+    assert_eq!(names(&usb.join(&journal)).len(), 1);
+    // Puis trois fichiers de plus dans l'ancien dossier, dont le deuxième n'y est pas encore arrivé.
+    write("b, deux");
+    write("b, trois");
+    write("b, quatre");
+    let third = names(&old.join(&journal))[2].clone();
+    std::fs::remove_file(old.join(&journal).join(&third)).unwrap();
+
+    let (completed, _) = relink(&a, &old, &usb);
+    // La clé a déjà un journal de b : rien n'y est recopié, ni avant ni après le trou.
+    assert_eq!(names(&usb.join(&journal)).len(), 1, "{completed:?}");
+    a.sync(&usb);
+    // Le n° 4 de l'ancien dossier, derrière le trou, n'a été lu par personne : l'ancien dossier
+    // n'est pas couvert, comme le compte rendu le dit.
+    assert!(matches!(
+        remove_vault(&old, &usb, &a.vault, &CopyHooks::default()),
+        Err(SyncError::FolderAhead(_))
+    ));
+
+    // b passe à son tour sur la clé (l'ancien dossier est débranché) et y écrit : son journal y
+    // reste lisible, et tout le monde reçoit ce texte.
+    let off = dir.path().join("ancien débranché");
+    std::fs::rename(&old, &off).unwrap();
+    let (completed, _) = relink(&b, &old, &usb);
+    assert!(completed.source_missing);
+    b.sync(&usb);
+    lines.push("b écrit sur la clé".to_owned());
+    b.edit(&notes, doc(&lines.iter().map(String::as_str).collect::<Vec<_>>()));
+    for _ in 0..2 {
+        b.sync(&usb);
+        a.sync(&usb);
+    }
+    let c = Device::new(
+        3,
+        Vault::unlock(&read_header(&usb).unwrap().unwrap(), PASSPHRASE).unwrap(),
+    );
+    c.sync(&usb);
+    c.sync(&usb);
+    for device in [&a, &c] {
+        let text = notes_text(device);
+        assert!(
+            text.contains("b écrit sur la clé") && text.contains("b, deux"),
+            "{text}"
+        );
+    }
+}
+
+/// 1 (cinquième relecture), journal absent du nouveau dossier : seul ce qu'un lecteur en lit
+/// est recopié, rien au-delà d'un trou.
+#[test]
+fn un_journal_absent_est_recopie_jusqu_au_trou() {
+    let (dir, old, a, b) = setup();
+    let notes = a.id_of("Notes");
+    let usb = dir.path().join("USB");
+    copy(&old, &usb, &a.vault).unwrap();
+    let journal = Path::new("devices")
+        .join(&b.id)
+        .join("docs")
+        .join(b.vault.file_name("doc", &notes));
+    b.sync(&old);
+    let mut lines = vec!["premier paragraphe".to_owned()];
+    for n in 1..=3 {
+        lines.push(format!("b, ligne {n}"));
+        b.edit(&notes, doc(&lines.iter().map(String::as_str).collect::<Vec<_>>()));
+        assert_eq!(b.sync(&old).docs_sent, 1);
+    }
+    let files = names(&old.join(&journal));
+    assert_eq!(files.len(), 3, "{files:?}");
+    std::fs::remove_file(old.join(&journal).join(&files[1])).unwrap();
+    complete_vault(&old, &usb, &a.vault, &CopyHooks::default()).unwrap();
+    assert_eq!(names(&usb.join(&journal)), [files[0].clone()]);
+}
+
+/// 4 (cinquième relecture) : un journal dont le nouveau dossier n'a que des fichiers cachés (les
+/// fantômes d'iCloud « Optimiser le stockage », `.0000….enc.icloud`) n'est pas absent : rien n'y
+/// est recopié à côté.
+#[test]
+fn un_journal_fantome_n_est_pas_absent() {
+    let (dir, old, a, b) = setup();
+    let notes = a.id_of("Notes");
+    let usb = dir.path().join("USB");
+    copy(&old, &usb, &a.vault).unwrap();
+    let journal = Path::new("devices")
+        .join(&b.id)
+        .join("docs")
+        .join(b.vault.file_name("doc", &notes));
+    b.sync(&old);
+    b.edit(&notes, doc(&["premier paragraphe", "b, une ligne"]));
+    assert_eq!(b.sync(&old).docs_sent, 1);
+    let file = names(&old.join(&journal))[0].clone();
+    std::fs::create_dir_all(usb.join(&journal)).unwrap();
+    std::fs::write(usb.join(&journal).join(format!(".{file}.icloud")), b"fantome").unwrap();
+    let completed = complete_vault(&old, &usb, &a.vault, &CopyHooks::default()).unwrap();
+    assert!(!usb.join(&journal).join(&file).exists(), "{completed:?}");
+}
+
+/// 3 : un sous-dossier illisible du dossier courant n'emporte pas le reste. Il est seul laissé
+/// de côté, et compté ; tout ce qui se lit est repris.
+#[cfg(unix)]
+#[test]
+fn un_sous_dossier_illisible_ne_fait_pas_sauter_la_completion() {
+    use std::os::unix::fs::PermissionsExt;
+    let (dir, old, a, b) = setup();
+    let usb = dir.path().join("USB");
+    copy(&old, &usb, &a.vault).unwrap();
+    // Après la copie : a et b publient chacun une page, a une pièce jointe.
+    let of_a = a.create("Publiée par a", PageKind::Spreadsheet, json!({ "v": 1 }));
+    b.create("Publiée par b", PageKind::Spreadsheet, json!({ "v": 2 }));
+    let image = format!("{}.png", uuid::Uuid::new_v4());
+    std::fs::write(a.attachments.path().join(&image), b"image").unwrap();
+    a.sync(&old);
+    b.sync(&old);
+    let page_of_a = Path::new("devices")
+        .join(&a.id)
+        .join("pages")
+        .join(format!("{}.enc", a.vault.file_name("page", &of_a)));
+    let attachment = Path::new("attachments").join(format!("{}.enc", a.vault.file_name("attachment", &image)));
+    assert!(!usb.join(&page_of_a).exists() && !usb.join(&attachment).exists());
+
+    let pages_of_b = old.join("devices").join(&b.id).join("pages");
+    std::fs::set_permissions(&pages_of_b, std::fs::Permissions::from_mode(0o000)).unwrap();
+    let readable = std::fs::read_dir(&pages_of_b).is_ok();
+    let completed = complete_vault(&old, &usb, &a.vault, &CopyHooks::default());
+    std::fs::set_permissions(&pages_of_b, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let completed = completed.expect("un sous-dossier illisible a bloqué le changement de dossier");
+    if readable {
+        eprintln!("essai sans effet : le dossier reste lisible malgré ses droits");
+        return;
+    }
+    assert_eq!(completed.unreadable, 1, "{completed:?}");
+    assert!(!completed.source_missing);
+    // La page de a, sa pièce jointe et les fiches des deux appareils ont été reprises.
+    assert!(completed.files >= 3, "{completed:?}");
+    assert!(usb.join(&page_of_a).is_file() && usb.join(&attachment).is_file());
+    // La page de b, elle, manque encore : une seconde complétion, dossier lisible, la reprend.
+    assert_eq!(
+        complete_vault(&old, &usb, &a.vault, &CopyHooks::default())
+            .unwrap()
+            .files,
+        1
+    );
+}
+
+/// 4 : le dossier courant disparaît pendant la complétion (support débranché). Elle s'arrête et
+/// le dit : elle ne passe pas pour complète.
+#[test]
+fn un_dossier_courant_debranche_pendant_la_completion_est_dit() {
+    let (dir, old, a, _) = setup();
+    let usb = dir.path().join("USB");
+    copy(&old, &usb, &a.vault).unwrap();
+    for n in 0..8 {
+        a.create(&format!("Page {n}"), PageKind::Spreadsheet, json!({ "v": n }));
+    }
+    assert_eq!(a.sync(&old).sent, 8);
+    let off = dir.path().join("débranché");
+    let unplug = |step: CopyStep| {
+        if step == CopyStep::File(2) {
+            std::fs::rename(&old, &off).unwrap();
+        }
+        Ok(())
+    };
+    let hooks = CopyHooks {
+        step: &unplug,
+        ..CopyHooks::default()
+    };
+    let completed = complete_vault(&old, &usb, &a.vault, &hooks).unwrap();
+    assert_eq!(completed.files, 2, "{completed:?}");
+    assert!(
+        completed.source_missing,
+        "complétion interrompue donnée pour complète : {completed:?}"
+    );
+    assert!(tree(&usb).keys().all(|path| !path.to_string_lossy().contains(".tmp")));
+
+    // Débranché avant le parcours, après la lecture de l'en-tête : le parcours ne trouve plus
+    // rien, sans erreur, et cela ne passe pas non plus pour une complétion faite.
+    std::fs::rename(&off, &old).unwrap();
+    let early = |step: CopyStep| {
+        if step == CopyStep::Started {
+            std::fs::rename(&old, &off).unwrap();
+        }
+        Ok(())
+    };
+    let hooks = CopyHooks {
+        step: &early,
+        ..CopyHooks::default()
+    };
+    let completed = complete_vault(&old, &usb, &a.vault, &hooks).unwrap();
+    assert_eq!((completed.files, completed.source_missing), (0, true), "{completed:?}");
+
+    // Un fichier seul qui disparaît (journal compacté par un autre appareil) n'arrête rien.
+    std::fs::rename(&off, &old).unwrap();
+    let pages = Path::new("devices").join(&a.id).join("pages");
+    let missing: Vec<String> = names(&old.join(&pages))
+        .into_iter()
+        .filter(|name| !usb.join(&pages).join(name).exists())
+        .collect();
+    assert!(missing.len() >= 5, "{missing:?}");
+    let vanish = |step: CopyStep| {
+        if step == CopyStep::File(0) {
+            std::fs::remove_file(old.join(&pages).join(missing.last().unwrap())).unwrap();
+        }
+        Ok(())
+    };
+    let hooks = CopyHooks {
+        step: &vanish,
+        ..CopyHooks::default()
+    };
+    let completed = complete_vault(&old, &usb, &a.vault, &hooks).unwrap();
+    assert!(!completed.source_missing, "{completed:?}");
+    assert_eq!(completed.files as usize, missing.len() - 1, "{completed:?}");
+}
+
+/// 5 : une version nommée supprimée ici ne revient pas, même si son fichier est relu : la copie
+/// sur une clé exFAT ou FAT n'en garde pas la date à la nanoseconde. Vaut pour « changer de
+/// dossier » comme pour « déplacer » (qui ne réaligne rien).
+#[test]
+fn une_version_nommee_supprimee_ne_revient_pas_meme_relue() {
+    let (dir, old, a, b) = setup();
+    let notes = a.id_of("Notes");
+    let named = a
+        .store
+        .lock()
+        .unwrap()
+        .create_version(&notes, inkoi_core::versions::VersionOrigin::Manual, Some("Envoyé"))
+        .unwrap();
+    assert_eq!(a.sync(&old).versions_sent, 1);
+    assert_eq!(b.sync(&old).versions_received, 1);
+    b.store.lock().unwrap().delete_version(&named.id).unwrap();
+    assert_eq!(b.sync(&old).versions_received, 0);
+
+    // La date des versions nommées est arrondie par le support : décalée de 7 ms dans la copie.
+    let shifted = |name: &str| -> PathBuf {
+        let folder = dir.path().join(name);
+        copy(&old, &folder, &a.vault).unwrap();
+        for path in tree(&folder)
+            .keys()
+            .filter(|path| path.components().any(|part| part.as_os_str() == "versions"))
+        {
+            set_date(&folder.join(path), &folder.join(path), 7);
+        }
+        folder
+    };
+    // Changer de dossier.
+    let moved = shifted("Clé exFAT");
+    relink(&b, &old, &moved);
+    for _ in 0..2 {
+        let report = b.sync(&moved);
+        assert_eq!(report.versions_received, 0, "la version supprimée sur b est revenue");
+    }
+    assert!(b.store.lock().unwrap().get_version(&named.id).is_err());
+    // Déplacer : l'appareil qui a copié synchronise dans la copie, sans rien réaligner.
+    let other = shifted("Autre clé");
+    assert_eq!(b.sync(&other).versions_received, 0);
+    assert!(b.store.lock().unwrap().get_version(&named.id).is_err());
+    // Chez son auteur, elle est toujours là, et toujours publiée.
+    assert!(a.store.lock().unwrap().get_version(&named.id).is_ok());
+    assert_eq!(a.sync(&old).versions_sent, 0);
+}
+
+/// 6 (troisième relecture), revu au cinquième tour : un fichier du journal abîmé dans le nouveau
+/// dossier n'est jamais remplacé par celui du dossier courant (rien ne prouve qu'il s'agit du même,
+/// ni qu'aucun appareil n'a lu le sien). Il est signalé, et ce que l'appareil qui change de
+/// dossier en connaît y repart sous son propre journal, là où tout lecteur le lit.
+#[test]
+fn un_fichier_de_journal_abime_dans_le_nouveau_dossier_est_signale() {
+    let (dir, old, a, b) = setup();
+    let notes = a.id_of("Notes");
+    let new = dir.path().join("Nouveau");
+    copy(&old, &new, &a.vault).unwrap();
+    let file = Path::new("devices")
+        .join(&a.id)
+        .join("docs")
+        .join(a.vault.file_name("doc", &notes))
+        .join("0000000000000001.enc");
+    scramble(&new.join(&file));
+    let damaged = std::fs::read(new.join(&file)).unwrap();
+    assert_eq!(
+        uncovered_files(&old, &new, &a.vault).unwrap().sample,
+        [file.to_string_lossy().replace('\\', "/")]
+    );
+    // b change de dossier : le fichier n'est pas remplacé, il est signalé.
+    let (completed, adopted) = relink(&b, &old, &new);
+    assert_eq!((completed.files, completed.damaged), (0, 1), "{completed:?}");
+    assert_eq!(std::fs::read(new.join(&file)).unwrap(), damaged);
+    // Ce que b en connaît repart sous son journal : un appareil neuf le lit.
+    assert_eq!(adopted.docs, 1, "{adopted:?}");
+    b.sync(&new);
+    let c = Device::new(
+        3,
+        Vault::unlock(&read_header(&new).unwrap().unwrap(), PASSPHRASE).unwrap(),
+    );
+    c.sync(&new);
+    c.sync(&new);
+    assert!(notes_text(&c).contains("premier paragraphe"), "{}", notes_text(&c));
+    // Abîmé des deux côtés : rien n'est signalé (le dossier courant n'a rien de lisible).
+    scramble(&old.join(&file));
+    let completed = complete_vault(&old, &new, &b.vault, &CopyHooks::default()).unwrap();
+    assert_eq!((completed.files, completed.damaged), (0, 0), "{completed:?}");
+    assert_eq!(std::fs::read(new.join(&file)).unwrap(), damaged);
+}
+
+/// Un appareil neuf, relié au coffre de `root` avec la phrase secrète.
+fn newcomer(n: u64, root: &Path) -> Device {
+    Device::new(
+        n,
+        Vault::unlock(&read_header(root).unwrap().unwrap(), PASSPHRASE).unwrap(),
+    )
+}
+
+/// Y1b (sixième relecture) : une complétion interrompue au milieu d'un journal compacté ne laisse
+/// jamais à son auteur un journal qu'on ne lit plus. Le journal est recopié dans l'ordre où un
+/// lecteur le lit (instantané d'abord) : toute interruption laisse un début lisible, et ce que
+/// l'auteur y écrit ensuite est lu.
+#[test]
+fn une_completion_interrompue_dans_un_journal_compacte_ne_bloque_pas_son_auteur() {
+    let (dir, old, a, b) = setup();
+    let notes = a.id_of("Notes");
+    let usb = dir.path().join("USB");
+    copy(&old, &usb, &a.vault).unwrap();
+    let journal = Path::new("devices")
+        .join(&b.id)
+        .join("docs")
+        .join(b.vault.file_name("doc", &notes));
+    // Après la copie, b écrit 70 fois : son journal est compacté en un instantané suivi de
+    // quelques mises à jour.
+    b.sync(&old);
+    let mut lines = vec!["premier paragraphe".to_owned()];
+    for n in 1..=70 {
+        lines.push(format!("b, ligne {n}"));
+        b.edit(&notes, doc(&lines.iter().map(String::as_str).collect::<Vec<_>>()));
+        assert_eq!(b.sync(&old).docs_sent, 1);
+    }
+    let files = names(&old.join(&journal));
+    assert!(files.iter().any(|name| name.starts_with('s')), "{files:?}");
+    assert!(!usb.join(&journal).exists());
+
+    // Interrompue juste après le premier fichier de ce journal.
+    let partial = |step: CopyStep| match step {
+        CopyStep::File(_) if usb.join(&journal).is_dir() && names(&usb.join(&journal)).len() == 1 => {
+            Err(SyncError::Cancelled)
+        }
+        _ => Ok(()),
+    };
+    let hooks = CopyHooks {
+        step: &partial,
+        ..CopyHooks::default()
+    };
+    assert!(matches!(
+        complete_vault(&old, &usb, &a.vault, &hooks),
+        Err(SyncError::Cancelled)
+    ));
+    let copied = names(&usb.join(&journal));
+    assert_eq!(copied.len(), 1);
+    assert!(copied[0].starts_with('s'), "un lecteur ne lit pas {copied:?} seul");
+
+    // a change de dossier ; l'ancien dossier disparaît ; b le suit et écrit sur la clé.
+    relink(&a, &old, &usb);
+    a.sync(&usb);
+    std::fs::rename(&old, dir.path().join("ancien débranché")).unwrap();
+    let (completed, _) = relink(&b, &old, &usb);
+    assert!(completed.source_missing);
+    b.sync(&usb);
+    lines.push("b écrit sur la clé".to_owned());
+    b.edit(&notes, doc(&lines.iter().map(String::as_str).collect::<Vec<_>>()));
+    for _ in 0..4 {
+        b.sync(&usb);
+        a.sync(&usb);
+    }
+    let c = newcomer(3, &usb);
+    c.sync(&usb);
+    c.sync(&usb);
+    for device in [&a, &c] {
+        let text = notes_text(device);
+        assert!(text.contains("b écrit sur la clé"), "{text}");
+        assert!(text.contains("b, ligne 70"), "{text}");
+    }
+}
+
+/// Y2 (sixième relecture) : un appareil qui adopte un dossier où son propre journal ne se lit
+/// pas d'un bout à l'autre (fichier abîmé, trou) y pose un instantané de son état au numéro
+/// suivant. Rien n'est remplacé ; un lecteur arrêté devant le fichier abîmé lit l'instantané, et
+/// ce que l'appareil écrit ensuite est lu de tous, appareils neufs compris.
+#[test]
+fn un_journal_abime_de_son_auteur_est_couvert_par_un_instantane() {
+    let (dir, old, a, b) = setup();
+    let notes = a.id_of("Notes");
+    let new = dir.path().join("Nouveau");
+    copy(&old, &new, &a.vault).unwrap();
+    let journal = Path::new("devices")
+        .join(&a.id)
+        .join("docs")
+        .join(a.vault.file_name("doc", &notes));
+    let first = journal.join("0000000000000001.enc");
+    scramble(&new.join(&first));
+    let damaged = std::fs::read(new.join(&first)).unwrap();
+
+    let (completed, _) = relink(&a, &old, &new);
+    assert_eq!(completed.damaged, 1, "{completed:?}");
+    assert_eq!(std::fs::read(new.join(&first)).unwrap(), damaged, "remplacé");
+    a.edit(&notes, doc(&["premier paragraphe", "a écrit après le changement"]));
+    for _ in 0..3 {
+        a.sync(&new);
+    }
+    relink(&b, &old, &new);
+    for _ in 0..3 {
+        b.sync(&new);
+        a.sync(&new);
+    }
+    let c = newcomer(3, &new);
+    c.sync(&new);
+    c.sync(&new);
+    for device in [&b, &c] {
+        let text = notes_text(device);
+        assert!(text.contains("a écrit après le changement"), "{text}");
+    }
+}
+
+/// Y3 (sixième relecture) : pour retirer l'ancien dossier, une version de page ou une version
+/// nommée du nouveau dossier qui ne s'ouvre pas ne couvre rien, quelle que soit sa date.
+#[test]
+fn une_version_abimee_du_nouveau_dossier_ne_couvre_rien() {
+    use inkoi_core::versions::VersionOrigin;
+    let (dir, old, a, b) = setup();
+    let notes = a.id_of("Notes");
+    let named = a
+        .store
+        .lock()
+        .unwrap()
+        .create_version(&notes, VersionOrigin::Manual, Some("Relu"))
+        .unwrap();
+    a.sync(&old);
+    let new = dir.path().join("Nouveau");
+    copy(&old, &new, &a.vault).unwrap();
+    let budget = b.id_of("Budget");
+    b.edit(&budget, json!({ "v": 13 }));
+    b.sync(&old);
+    let uncovered = || uncovered_files(&old, &new, &a.vault).unwrap().sample;
+
+    // La version de page du nouveau dossier, plus ancienne, s'abîme et prend une date plus
+    // récente : elle ne couvre pas celle, lisible, de l'ancien dossier.
+    let page = Path::new("devices")
+        .join(&b.id)
+        .join("pages")
+        .join(format!("{}.enc", b.vault.file_name("page", &budget)));
+    scramble(&new.join(&page));
+    set_date(&new.join(&page), &old.join(&page), 60_000);
+    let page_slash = page.to_string_lossy().replace('\\', "/");
+    assert!(uncovered().contains(&page_slash), "{:?}", uncovered());
+    assert!(matches!(
+        remove_vault(&old, &new, &a.vault, &CopyHooks::default()),
+        Err(SyncError::FolderAhead(_))
+    ));
+
+    // Même chose pour une version nommée.
+    let version = Path::new("devices")
+        .join(&a.id)
+        .join("versions")
+        .join(a.vault.file_name("page", &notes))
+        .join(format!("{}.enc", a.vault.file_name("version", &named.id)));
+    assert!(new.join(&version).is_file(), "{version:?}");
+    scramble(&new.join(&version));
+    set_date(&new.join(&version), &old.join(&version), 60_000);
+    let version_slash = version.to_string_lossy().replace('\\', "/");
+    assert!(uncovered().contains(&version_slash), "{:?}", uncovered());
+    assert!(old.join(&page).exists() && old.join(&version).exists());
+}
+
+/// Un retrait de l'ancien dossier interrompu (support débranché, erreur) reprend à la relance :
+/// l'en-tête n'est pas supprimé d'abord, il est mis de côté sous un nom caché, et ce dossier
+/// n'est déjà plus un coffre pour personne.
+#[test]
+fn un_retrait_interrompu_reprend() {
+    let (dir, old, a, _) = setup();
+    let new = dir.path().join("Nouveau");
+    copy(&old, &new, &a.vault).unwrap();
+    let stop = |step: CopyStep| match step {
+        CopyStep::File(3) => Err(SyncError::Cancelled),
+        _ => Ok(()),
+    };
+    let hooks = CopyHooks {
+        step: &stop,
+        ..CopyHooks::default()
+    };
+    assert!(matches!(
+        remove_vault(&old, &new, &a.vault, &hooks),
+        Err(SyncError::Cancelled)
+    ));
+    assert!(old.exists() && !is_vault(&old));
+    assert!(inkoi_sync::relocate::removal_started(&old));
+    let removed = remove_vault(&old, &new, &a.vault, &CopyHooks::default()).unwrap();
+    assert!(removed.files > 0, "{removed:?}");
     assert!(!old.exists());
 }

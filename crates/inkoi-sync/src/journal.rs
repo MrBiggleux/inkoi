@@ -255,7 +255,7 @@ fn check_update(update: &[u8]) -> Result<()> {
         .map_err(|_| SyncError::Corrupt("mise à jour Yjs".into()))
 }
 
-fn merge(updates: &[Vec<u8>]) -> Result<Vec<u8>> {
+pub(crate) fn merge(updates: &[Vec<u8>]) -> Result<Vec<u8>> {
     if let [only] = updates {
         return Ok(only.clone());
     }
@@ -281,6 +281,94 @@ pub(crate) fn parse_name(name: &str) -> Option<(Kind, u64)> {
     }
     let seq = u64::from_str_radix(digits, 16).ok()?;
     (seq > 0).then_some((kind, seq))
+}
+
+/// Ce que dit un fichier du journal lu pour comparer deux dossiers (M2.5).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum FileReading {
+    /// Il se lit à sa place : la mise à jour Yjs qu'il porte.
+    Update(Vec<u8>),
+    /// Lu en entier et **refusé** : scellement, compression ou trame invalides, mise à jour Yjs
+    /// qui ne se décode pas, ou fichier qui n'est pas à sa place (appareil, document, nature,
+    /// numéro). Aucun lecteur n'a pu le lire, donc aucun curseur ne l'a dépassé.
+    Refused,
+    /// **Pas lu** : erreur d'entrée-sortie (fichier « à la demande » hors ligne, droits, verrou),
+    /// ou format plus récent que cette version. Il peut être sain, et lu par d'autres appareils.
+    Unknown,
+}
+
+/// Lit le fichier `file` du journal de `device` pour le document rangé sous `name`. Sert à
+/// comparer deux dossiers par leur contenu (M2.5) : un numéro ne dit rien d'un dossier à
+/// l'autre, il vient du dossier où le fichier a été écrit.
+pub(crate) fn read_file(vault: &Vault, device: &str, name: &str, file: &str, path: &Path) -> FileReading {
+    let Some((kind, seq)) = parse_name(file) else {
+        return FileReading::Unknown;
+    };
+    let Ok(data) = std::fs::read(path) else {
+        return FileReading::Unknown;
+    };
+    let Ok(plain) = open(vault, kind, &data) else {
+        return FileReading::Refused;
+    };
+    let Ok(frame) = Frame::decode(plain, JOURNAL_FORMAT) else {
+        return FileReading::Refused;
+    };
+    if frame.format > JOURNAL_FORMAT {
+        return FileReading::Unknown;
+    }
+    let in_place = frame.kind == kind.byte()
+        && frame.seq == seq
+        && frame.device == device
+        && vault.file_name("doc", &frame.doc_id) == name
+        && check_update(&frame.payload).is_ok();
+    match in_place {
+        true => FileReading::Update(frame.payload),
+        false => FileReading::Refused,
+    }
+}
+
+/// Ce qu'un lecteur lit, depuis le début, du journal de `device` pour le document rangé sous
+/// `name` dans `root` (M2.5) : il s'arrête où tout lecteur s'arrête, au premier trou, au premier
+/// fichier refusé qu'aucun instantané ne couvre, au premier fichier d'un format plus récent.
+/// Ce qui se trouve au-delà n'est lu par personne : ni présent, ni à recopier.
+#[derive(Debug, Default)]
+pub(crate) struct Readable {
+    /// Noms des fichiers lus.
+    pub files: HashSet<String>,
+    /// Les mêmes, dans l'ordre où un lecteur les lit (un instantané avant les mises à jour qui
+    /// le suivent) : recopiés dans cet ordre, une interruption laisse toujours un début lisible.
+    pub order: Vec<String>,
+    /// Leurs mises à jour Yjs, dans l'ordre de lecture.
+    pub updates: Vec<Vec<u8>>,
+}
+
+pub(crate) fn readable(root: &Path, vault: &Vault, device: &str, name: &str) -> Readable {
+    let journal = Journal::new(root, vault, device);
+    let log = journal.read_log(device, name, &journal.device_dir(device).join(name), 0);
+    let order: Vec<String> = log.read.iter().map(|&(kind, seq)| file_name(kind, seq)).collect();
+    Readable {
+        files: order.iter().cloned().collect(),
+        order,
+        updates: log.updates,
+    }
+}
+
+/// Ce que les journaux de `root` contiennent du document rangé sous `name`, tous appareils
+/// confondus, **tel qu'un lecteur le lit** ([`readable`]) : ce qui suit un trou n'y est pas.
+/// `None` : rien ne s'en lit.
+pub(crate) fn folder_state(root: &Path, vault: &Vault, name: &str) -> Option<Vec<u8>> {
+    let mut updates = Vec::new();
+    for device in std::fs::read_dir(root.join(DEVICES_DIR)).ok()?.flatten() {
+        let device_name = device.file_name();
+        let Some(device_id) = device_name.to_str().filter(|d| is_device_id(d)) else {
+            continue;
+        };
+        updates.extend(readable(root, vault, device_id, name).updates);
+    }
+    match updates.is_empty() {
+        true => None,
+        false => merge(&updates).ok(),
+    }
 }
 
 /// Contenu du dossier d'un document chez un appareil.
@@ -406,6 +494,41 @@ impl<'a> Journal<'a> {
             return Ok(None);
         }
         merge(&log.updates).map(Some)
+    }
+
+    /// Le journal de cet appareil pour ce document se lit-il d'un bout à l'autre, depuis le
+    /// début : sans trou, sans fichier refusé qu'aucun instantané ne couvre, jusqu'à son dernier
+    /// numéro ? Sinon, un lecteur s'arrête avant, et ce que l'appareil y écrit ensuite n'est lu de
+    /// personne (M2.5). Un journal vide se lit ; un fichier d'un format plus récent n'est pas un
+    /// défaut de ce journal (une version plus récente le lit).
+    pub fn reads_through(&self, doc_id: &str) -> bool {
+        let dir = self.own_dir(doc_id);
+        let last = Listing::read(&dir).last();
+        if last == 0 {
+            return true;
+        }
+        let name = self.vault.file_name("doc", doc_id);
+        let log = self.read_log(self.device, &name, &dir, 0);
+        log.newer || log.seq >= last
+    }
+
+    /// Pose un instantané de `state` (tout le document, encodage v1) au numéro suivant du journal
+    /// de cet appareil. Il couvre tout ce qui le précède : un lecteur arrêté devant un trou ou un
+    /// fichier refusé lit l'instantané le plus récent qui le couvre, puis la suite (M2.5). Rien
+    /// n'est supprimé ni remplacé. Renvoie son numéro.
+    pub fn seal_snapshot(&self, doc_id: &str, state: &[u8], format: u16) -> Result<u64> {
+        if !(FIRST_JOURNAL_FORMAT..=JOURNAL_FORMAT).contains(&format) {
+            return Err(SyncError::Corrupt(format!("format {format} du journal")));
+        }
+        check_update(state)?;
+        let dir = self.own_dir(doc_id);
+        let seq = Listing::read(&dir).last() + 1;
+        let plain = Frame::encode(format, Kind::Snapshot, seq, self.device, doc_id, state)?;
+        write_atomic(
+            &dir.join(file_name(Kind::Snapshot, seq)),
+            &seal(self.vault, Kind::Snapshot, &plain)?,
+        )?;
+        Ok(seq)
     }
 
     /// Compacte le journal d'un document de cet appareil si la politique le demande. Rien n'est
@@ -648,6 +771,96 @@ mod tests {
         );
         assert_eq!(frame.payload, b"abc");
         assert!(Frame::decode(b"IKJ1\x00".to_vec(), JOURNAL_FORMAT).is_err());
+    }
+
+    /// Lire une dernière fois le journal d'un dossier avant de le quitter (M2.5) dit ce qui n'a
+    /// pas pu être lu jusqu'au bout : un journal arrêté devant un fichier d'un format plus récent,
+    /// un autre devant un trou.
+    #[test]
+    fn absorber_dit_les_journaux_arretes() {
+        use inkoi_core::{NewPage, PageKind, SqliteStore};
+        let dir = tempfile::tempdir().unwrap();
+        let (vault, _) = Vault::create_light("phrase").unwrap();
+        let store = SqliteStore::open_in_memory().unwrap();
+        let ids: Vec<String> = ["Un", "Deux"]
+            .into_iter()
+            .map(|title| {
+                let page = store
+                    .create_page(NewPage {
+                        parent_id: None,
+                        title: title.into(),
+                        icon: None,
+                        kind: PageKind::Document,
+                    })
+                    .unwrap();
+                store.doc_state(&page.id).unwrap();
+                page.id
+            })
+            .collect();
+        let a = Journal::new(dir.path(), &vault, DEVICE_A);
+        // Premier document : n° 1, puis un n° 2 écrit par une version plus récente, puis n° 3.
+        a.append(&ids[0], &update("un"), 1).unwrap();
+        let plain = Frame::encode(JOURNAL_FORMAT + 1, Kind::Update, 2, DEVICE_A, &ids[0], b"?").unwrap();
+        let newer = a.own_dir(&ids[0]).join(file_name(Kind::Update, 2));
+        std::fs::write(&newer, seal(&vault, Kind::Update, &plain).unwrap()).unwrap();
+        a.append(&ids[0], &update("trois"), 1).unwrap();
+        // Second document : n° 1, 2 et 3, le n° 2 perdu.
+        for text in ["un", "deux", "trois"] {
+            a.append(&ids[1], &update(text), 1).unwrap();
+        }
+        std::fs::remove_file(a.own_dir(&ids[1]).join(file_name(Kind::Update, 2))).unwrap();
+
+        let store = std::sync::Mutex::new(store);
+        let options = crate::SyncOptions {
+            root: dir.path(),
+            vault: &vault,
+            device: DEVICE_B,
+            device_name: "B",
+            attachments: None,
+        };
+        let absorbed = crate::absorb_journals(&store, &options).unwrap();
+        let stops = crate::JournalStops {
+            journal_gaps: 1,
+            journal_newer: 1,
+        };
+        assert_eq!((absorbed.stops, absorbed.unreadable), (stops, 0), "{absorbed:?}");
+        let mut changed = absorbed.changed;
+        changed.sort();
+        let mut both = ids.clone();
+        both.sort();
+        assert_eq!(changed, both);
+    }
+
+    /// Un fichier refusé (lu en entier, invalide) se distingue d'un fichier qui n'a pas pu être
+    /// lu ou d'un format plus récent : seul le premier peut être remplacé (M2.5).
+    #[test]
+    fn un_fichier_refuse_n_est_pas_un_fichier_non_lu() {
+        let dir = tempfile::tempdir().unwrap();
+        let (vault, _) = Vault::create_light("phrase").unwrap();
+        let a = Journal::new(dir.path(), &vault, DEVICE_A);
+        a.append("doc", &update("un"), 1).unwrap();
+        let name = vault.file_name("doc", "doc");
+        let first = file_name(Kind::Update, 1);
+        let path = a.own_dir("doc").join(&first);
+        let read = |file: &str, path: &Path| read_file(&vault, DEVICE_A, &name, file, path);
+        assert!(matches!(read(&first, &path), FileReading::Update(_)));
+        // Pas à sa place : un autre numéro, un autre appareil.
+        let second = file_name(Kind::Update, 2);
+        assert_eq!(read(&second, &path), FileReading::Refused);
+        assert_eq!(read_file(&vault, DEVICE_B, &name, &first, &path), FileReading::Refused);
+        // Absent ou illisible : pas lu.
+        assert_eq!(read(&first, &dir.path().join("absent")), FileReading::Unknown);
+        // Écrit par une version plus récente : pas lu.
+        let plain = Frame::encode(JOURNAL_FORMAT + 1, Kind::Update, 2, DEVICE_A, "doc", b"?").unwrap();
+        let newer = a.own_dir("doc").join(&second);
+        std::fs::write(&newer, seal(&vault, Kind::Update, &plain).unwrap()).unwrap();
+        assert_eq!(read(&second, &newer), FileReading::Unknown);
+        // Abîmé : refusé.
+        let mut bytes = std::fs::read(&path).unwrap();
+        let last = bytes.len() - 1;
+        bytes[last] ^= 1;
+        std::fs::write(&path, bytes).unwrap();
+        assert_eq!(read(&first, &path), FileReading::Refused);
     }
 
     #[test]

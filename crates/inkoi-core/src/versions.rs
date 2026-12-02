@@ -42,7 +42,7 @@ mod restore;
 mod retention;
 mod transfer;
 pub use retention::{VersionPolicy, VersionsUsage, AUTO_EVERY_MINUTES};
-pub use transfer::{NamedVersion, VersionRecord, VERSIONS_SYNC_KEY, VERSION_RECORD_FORMAT};
+pub use transfer::{NamedVersion, VersionRecord, VERSIONS_DELETED_KEY, VERSIONS_SYNC_KEY, VERSION_RECORD_FORMAT};
 
 use crate::error::{CoreError, Result};
 use crate::model::{Page, PageKind, PageMeta};
@@ -886,6 +886,16 @@ impl SqliteStore {
         self.transaction(|s| {
             let row = s.version_row(version_id)?;
             let manifest = manifest_of(&row)?;
+            // Version nommée : elle a pu partir dans le coffre, ou en venir. Supprimée ici, elle
+            // n'y revient pas quand la synchronisation relit son fichier.
+            if row
+                .summary
+                .label
+                .as_deref()
+                .is_some_and(|label| !label.trim().is_empty())
+            {
+                s.remember_deleted_version(version_id)?;
+            }
             s.conn
                 .execute("DELETE FROM page_versions WHERE id = ?1", [version_id])?;
             let mut kept: HashSet<Hash> = HashSet::new();

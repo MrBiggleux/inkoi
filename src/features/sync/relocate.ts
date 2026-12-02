@@ -12,7 +12,7 @@ export type RelocateIntent = 'move' | 'copy' | 'change';
 
 /** Ce que l'on peut faire du dossier choisi : l'action, ou le texte qui dit pourquoi aucune. */
 export type Outcome =
-  | { mode: RelocateMode; note: 'free' | 'sameVault' }
+  | { mode: RelocateMode; note: 'free' | 'sameVault' | 'sameVaultComplete' }
   | {
       mode: null;
       note: 'sameVaultCopy' | 'otherVault' | 'occupied' | 'current' | 'notYet';
@@ -33,9 +33,13 @@ export function outcomeOf(intent: RelocateIntent, destination: DestinationInfo):
     case 'occupied':
       return { mode: null, note: 'occupied' };
     case 'same-vault':
-      return intent === 'copy'
-        ? { mode: null, note: 'sameVaultCopy' }
-        : { mode: 'relink', note: 'sameVault' };
+      if (intent === 'copy') return { mode: null, note: 'sameVaultCopy' };
+      // Le dossier courant se lit encore : la destination, peut-être plus ancienne, est d'abord
+      // complétée depuis lui. Sinon l'appareil y est relié, et renvoie ce qu'elle n'a pas.
+      return {
+        mode: 'relink',
+        note: destination.sourceAvailable ? 'sameVaultComplete' : 'sameVault',
+      };
     case 'free':
       // Rien à copier depuis un dossier qui n'a plus le coffre : on attend qu'il arrive ici.
       if (intent === 'change' || !destination.sourceAvailable)

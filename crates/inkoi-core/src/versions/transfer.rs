@@ -20,6 +20,12 @@ use crate::store::SqliteStore;
 /// Suivi local des versions nommées publiées et reçues par la synchronisation (jamais synchronisé).
 pub const VERSIONS_SYNC_KEY: &str = "sync.versions";
 
+/// Versions nommées supprimées sur cet appareil (identifiants) : la synchronisation ne les
+/// réimporte pas quand elle relit leur fichier (dossier du coffre changé, date du fichier arrondie
+/// par le support). Réglage local, jamais synchronisé ni exporté, oublié avec l'état de
+/// synchronisation.
+pub const VERSIONS_DELETED_KEY: &str = "sync.versionsDeleted";
+
 /// Format de [`VersionRecord`] ; un appareil plus ancien laisse de côté un format plus récent.
 pub const VERSION_RECORD_FORMAT: u8 = 1;
 
@@ -124,6 +130,27 @@ impl SqliteStore {
             bytes: summary.bytes,
             chunks,
         })
+    }
+
+    /// Retient qu'une version nommée a été supprimée ici (appelé par `delete_version`).
+    pub(crate) fn remember_deleted_version(&self, version_id: &str) -> Result<()> {
+        let mut deleted: std::collections::BTreeSet<String> = self
+            .get_setting(VERSIONS_DELETED_KEY)?
+            .and_then(|value| serde_json::from_value(value).ok())
+            .unwrap_or_default();
+        if deleted.insert(version_id.to_owned()) {
+            self.set_setting(VERSIONS_DELETED_KEY, &serde_json::to_value(&deleted)?)?;
+        }
+        Ok(())
+    }
+
+    /// Cette version nommée a-t-elle été supprimée sur cet appareil ? Elle ne doit alors pas y
+    /// revenir par la synchronisation, même si son fichier est relu.
+    pub fn version_deleted_here(&self, version_id: &str) -> Result<bool> {
+        Ok(self
+            .get_setting(VERSIONS_DELETED_KEY)?
+            .and_then(|value| serde_json::from_value::<std::collections::BTreeSet<String>>(value).ok())
+            .is_some_and(|deleted| deleted.contains(version_id)))
     }
 
     /// Range une version reçue d'un autre appareil. `false` : sa page n'est pas (encore) ici, à
@@ -301,6 +328,49 @@ mod tests {
             b.list_versions(&id).unwrap()[0].label.as_deref(),
             Some("Relu deux fois")
         );
+    }
+
+    /// Une version nommée supprimée ici est retenue (la synchronisation ne la réimporte pas en
+    /// relisant son fichier) ; une version sans nom ne l'est pas, elle ne voyage pas. Quitter le
+    /// coffre oublie la liste : l'appareil qui en reprend un le reprend en entier.
+    #[test]
+    fn une_version_nommee_supprimee_ici_est_retenue() {
+        let (a, b) = (
+            SqliteStore::open_in_memory().unwrap(),
+            SqliteStore::open_in_memory().unwrap(),
+        );
+        let id = twin(&a, &b, doc(&["un"]));
+        let named = a.create_version(&id, VersionOrigin::Manual, Some("Relu")).unwrap();
+        let record = a.version_record(&named.id).unwrap();
+        a.update_page(
+            &id,
+            PagePatch {
+                content: Some(doc(&["un", "deux"])),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let plain = a.create_version(&id, VersionOrigin::Auto, None).unwrap();
+        assert_ne!(plain.id, named.id);
+        assert!(b.import_version_record(&record).unwrap());
+        assert!(!b.version_deleted_here(&named.id).unwrap());
+
+        // Supprimée sur l'appareil qui l'a reçue comme sur celui qui l'a créée.
+        b.delete_version(&named.id).unwrap();
+        assert!(b.version_deleted_here(&named.id).unwrap());
+        a.delete_version(&named.id).unwrap();
+        assert!(a.version_deleted_here(&named.id).unwrap());
+        a.delete_version(&plain.id).unwrap();
+        assert!(!a.version_deleted_here(&plain.id).unwrap());
+        assert_eq!(
+            a.get_setting(VERSIONS_DELETED_KEY).unwrap(),
+            Some(json!([named.id])),
+            "seules les versions nommées sont retenues"
+        );
+
+        b.clear_sync_state().unwrap();
+        assert!(!b.version_deleted_here(&named.id).unwrap());
+        assert_eq!(b.get_setting(VERSIONS_DELETED_KEY).unwrap(), None);
     }
 
     #[test]
