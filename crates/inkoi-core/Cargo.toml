@@ -54,3 +54,6 @@ yrs = "0.28"
 # Types TypeScript générés depuis le modèle (#94) : seulement à la compilation des tests.
 ts-rs = { version = "12.0.1", features = ["serde-json-impl", "chrono-impl", "no-serde-warnings"] }
 tempfile = "3"
+# Gestionnaire de progression de SQLite (`hooks`) : interruptions déterministes dans les essais du
+# compactage (`storage.rs`).
+rusqlite = { workspace = true, features = ["hooks"] }

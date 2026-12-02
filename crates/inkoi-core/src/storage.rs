@@ -580,6 +580,31 @@ mod tests {
         assert!(db.write(|s| checkpoint(&s.conn, BUSY_TIMEOUT)).unwrap());
     }
 
+    /// Interrompt les instructions de cette connexion tant que `when` répond vrai, depuis SQLite
+    /// lui-même : son gestionnaire de progression, appelé à chaque pas de sa machine, rend la
+    /// même erreur (`SQLITE_INTERRUPT`) qu'un appel à `interrupt()`.
+    ///
+    /// Un fil qui appelle `interrupt()` en boucle est une course : SQLite oublie l'interruption
+    /// à chaque instruction qu'il commence, elle ne compte que si elle tombe pendant
+    /// l'instruction visée, et sur une machine chargée le fil peut ne pas avoir la main à ce
+    /// moment-là.
+    fn interrupt_while(conn: &Connection, when: impl FnMut() -> bool + Send + 'static) {
+        conn.progress_handler(1, Some(when)).unwrap();
+    }
+
+    fn stop_interrupting(db: &Database) {
+        db.write(|s| Ok(s.conn.progress_handler(0, None::<fn() -> bool>)?))
+            .unwrap();
+    }
+
+    fn interrupted(error: &CoreError) -> bool {
+        matches!(
+            error,
+            CoreError::Database(rusqlite::Error::SqliteFailure(failure, _))
+                if failure.code == rusqlite::ErrorCode::OperationInterrupted
+        )
+    }
+
     #[test]
     fn usage_counts_the_file_its_journal_the_versions_and_the_attachments() {
         let dir = tempfile::tempdir().unwrap();
@@ -788,30 +813,20 @@ mod tests {
         settle(&db);
         let seen = db.read(|s| Ok(everything(s))).unwrap();
         let size = main_file(dir.path());
-        let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-        let interrupter = std::cell::RefCell::new(None);
+        let copy = compact_copy(&dir.path().join("notylus.db"));
+        // Interrompue dès que la copie existe : `VACUUM` a commencé, il s'arrête en cours de route.
         let before_vacuum = |conn: &Connection| {
-            let handle = conn.get_interrupt_handle();
-            let stop = stop.clone();
-            let (started, running) = mpsc::channel();
-            // Interrompt sans relâche : sans effet tant que rien ne s'exécute, l'appel arrête
-            // `VACUUM` dès qu'il a commencé.
-            *interrupter.borrow_mut() = Some(std::thread::spawn(move || {
-                while !stop.load(std::sync::atomic::Ordering::Relaxed) {
-                    handle.interrupt();
-                    let _ = started.send(());
-                }
-            }));
-            running.recv().unwrap();
+            let copy = copy.clone();
+            interrupt_while(conn, move || copy.exists());
         };
         let options = CompactOptions {
             before_copy: Some(&before_vacuum),
             ..CompactOptions::default()
         };
         let error = db.compact_with(&options).unwrap_err();
-        stop.store(true, std::sync::atomic::Ordering::Relaxed);
-        interrupter.take().unwrap().join().unwrap();
-        assert!(matches!(error, CoreError::Database(_)), "{error}");
+        stop_interrupting(&db);
+        assert!(interrupted(&error), "{error}");
+        assert!(!copy.exists());
         assert_eq!(main_file(dir.path()), size);
         assert_eq!(db.read(|s| Ok(everything(s))).unwrap(), seen);
         db.write(|s| check_integrity(&s.conn)).unwrap();
@@ -1016,25 +1031,15 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let (db, ids) = heavy_base(dir.path());
         db.write(|s| s.delete_page(&ids[0])).unwrap();
-        let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-        let interrupter = std::cell::RefCell::new(None);
-        let interrupt = |conn: &Connection| {
-            let handle = conn.get_interrupt_handle();
-            let stop = stop.clone();
-            *interrupter.borrow_mut() = Some(std::thread::spawn(move || {
-                while !stop.load(std::sync::atomic::Ordering::Relaxed) {
-                    handle.interrupt();
-                }
-            }));
-        };
+        let interrupt = |conn: &Connection| interrupt_while(conn, || true);
         let options = CompactOptions {
             after_replace: Some(&interrupt),
             ..CompactOptions::default()
         };
         let done = db.compact_with(&options);
-        stop.store(true, std::sync::atomic::Ordering::Relaxed);
-        interrupter.take().unwrap().join().unwrap();
+        stop_interrupting(&db);
         let done = done.unwrap();
+        assert!(done.pending, "{done:?}");
         assert!(
             done.unchecked.as_deref().is_some_and(|why| why.contains("interrupt")),
             "{done:?}"
