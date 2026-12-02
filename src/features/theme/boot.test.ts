@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { BOOT_KEY, firstTheme, readBootAppearance, writeBootAppearance } from './boot';
+import { BOOT_KEY, firstTheme, readBootAppearance, shownTheme, writeBootAppearance } from './boot';
 import { PRESETS, type Theme } from './tokens';
 
 const preset = (id: string) => PRESETS.find((p) => p.id === id)!;
@@ -89,5 +89,48 @@ describe('thème de la première image', () => {
     expect(firstTheme(copyOf(light, false), true)).toBe(light);
     const custom = { ...light, id: 'custom', colors: { accent: '#ff0066' } };
     expect(firstTheme(copyOf(custom), true)).toBe(custom);
+  });
+});
+
+describe('thème personnel : la règle de la première image est celle du magasin (`shownTheme`)', () => {
+  const mine: Theme = {
+    ...preset('brume'),
+    id: 'perso-1',
+    name: 'Bureau',
+    colors: { accent: '#ff0066' },
+  };
+  const { colors: _colors, ...plain } = mine;
+  const dark: Theme = { ...plain, palette: 'ardoise', dark: true };
+
+  it('la copie est gardée avec l’apparence, et relue', () => {
+    writeBootAppearance({ ...copyOf(dark), personal: mine });
+    expect(readBootAppearance()).toEqual({ ...copyOf(dark), personal: mine });
+  });
+
+  it('sur la palette de sa copie, il la montre, couleurs comprises', () => {
+    expect(shownTheme(plain, mine, false, false)).toEqual(mine);
+    // Par le suivi du système, depuis la palette associée.
+    expect(firstTheme({ ...copyOf(dark), personal: mine }, false)).toEqual(mine);
+  });
+
+  it('les couleurs de la copie ne figent pas la famille : il suit le système', () => {
+    expect(shownTheme(mine, mine, true, true)).toEqual(dark);
+  });
+
+  it('des couleurs retouchées sur la palette associée la figent, comme pour un préréglage', () => {
+    const tinted = { ...dark, colors: { accent: '#00ccff' } };
+    expect(shownTheme(tinted, mine, true, false)).toBe(tinted);
+  });
+
+  it('copie inconnue (liste illisible) : ses couleurs figent la famille, rien ne se perd', () => {
+    expect(shownTheme(mine, undefined, true, true)).toBe(mine);
+  });
+
+  it('la disposition de la barre latérale reste celle de l’écran', () => {
+    const wide = { ...plain, layout: { ...plain.layout, sidebarWidth: 380, uiScale: 1.25 } };
+    expect(shownTheme(wide, mine, false, false).layout).toMatchObject({
+      sidebarWidth: 380,
+      uiScale: 1.25,
+    });
   });
 });

@@ -35,6 +35,9 @@ export const appearance = {
     empty: 'Aucun thème enregistré.',
     unreadable:
       'Vos thèmes enregistrés n’ont pas pu être lus. Ils sont gardés tels quels : rien n’y est enregistré pour l’instant.',
+    /** Retouche du thème personnel actif faite pendant que la liste est illisible. */
+    notSaved:
+      'Retouche non enregistrée dans « {name} » : vos thèmes enregistrés n’ont pas pu être lus. Elle reste affichée, et s’ajoutera au thème si la lecture réussit avant de quitter Inkoi.',
     save: 'Enregistrer le thème actuel',
     namePlaceholder: 'Nom du thème',
     nameLabel: 'Nom du nouveau thème',

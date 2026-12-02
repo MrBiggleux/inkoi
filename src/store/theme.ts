@@ -1,5 +1,11 @@
 import { create } from 'zustand';
-import { firstTheme, readBootAppearance, writeBootAppearance } from '@/features/theme/boot';
+import {
+  firstTheme,
+  readBootAppearance,
+  shownTheme,
+  withCopy,
+  writeBootAppearance,
+} from '@/features/theme/boot';
 import { HIGH_CONTRAST_PALETTES, paletteInfo } from '@/features/theme/palettes';
 import {
   clampSidebarWidth,
@@ -12,8 +18,10 @@ import {
   themeToCssVars,
   type Theme,
 } from '@/features/theme/tokens';
+import { t } from '@/i18n';
 import { backend } from '@/lib/backend';
 import { delayedWrite } from '@/lib/hooks';
+import { toast } from '@/store/toasts';
 import {
   asPersonal,
   cleanName,
@@ -121,8 +129,9 @@ interface ThemeState {
   setFollowPage: (follow: boolean) => void;
   setFormatBar: (shown: boolean) => void;
   /**
-   * Aligne le thème affiché sur la préférence du système, si le suivi est actif. N'écrit rien :
-   * le thème enregistré reste celui choisi (`firstTheme` refait l'alignement au lancement).
+   * Aligne le thème affiché sur la préférence du système, si le suivi est actif, et sur la copie
+   * du thème personnel affiché (`shownTheme`). N'écrit rien : le thème enregistré reste celui
+   * choisi (`firstTheme` fait le même calcul au lancement).
    */
   syncWithSystem: (systemDark: boolean) => void;
 }
@@ -151,6 +160,43 @@ const savePersonalSoon = delayedWrite(300);
 const savePersonalList = (list: Theme[]) =>
   savePersonalSoon(() => backend.setSetting(PERSONAL_KEY, list));
 
+/**
+ * Dernière copie lue du thème personnel affiché, gardée avec la copie de démarrage : lue au
+ * chargement du module, puis tenue à jour à chaque écriture de celle-ci (pas de relecture du
+ * stockage local pendant un glissé de curseur).
+ */
+let kept: Theme | undefined = boot?.personal;
+
+/** Copie lue du thème personnel `theme` : celle de « Mes thèmes », ou la copie gardée (`kept`). */
+function readCopy(
+  theme: Theme,
+  { personal, personalUnreadable }: Pick<ThemeState, 'personal' | 'personalUnreadable'>,
+): Theme | undefined {
+  if (!personalUnreadable) return personal.find((p) => p.id === theme.id);
+  return kept?.id === theme.id ? kept : undefined;
+}
+
+/**
+ * Copie connue du thème personnel `theme`, pour l'affichage. Liste lisible : celle de « Mes
+ * thèmes ». Liste illisible : la copie gardée, la liste ne s'écrivant pas tant qu'elle est
+ * illisible, avec les retouches faites à l'aveugle rejouées dessus en mémoire (`retouchCopy`, comme
+ * le fera la relecture) : l'affichage et la copie restent égaux, comme avec une liste lisible. La
+ * première image et le magasin font ainsi le même calcul (`shownTheme`), et une lecture ratée ne
+ * change pas ce qui est affiché.
+ */
+function copyOf(
+  theme: Theme,
+  state: Pick<ThemeState, 'personal' | 'personalUnreadable'>,
+): Theme | undefined {
+  const copy = readCopy(theme, state);
+  if (!copy || !state.personalUnreadable) return copy;
+  return blindRetouches.reduce(
+    (current, { id, retouch, palette }) =>
+      id === current.id ? retouchCopy(current, retouch, palette) : current,
+    copy,
+  );
+}
+
 /** Réglage secondaire : `undefined` si sa lecture échoue (`null` : il n'est pas enregistré). */
 const optional = <T>(key: string) => backend.getSetting<T>(key).catch(() => undefined);
 
@@ -178,6 +224,10 @@ const deferred = new Set<Promise<unknown>>();
  * elle échoue). Rend `true` s'il y en avait : leurs écritures retardées sont alors à envoyer.
  */
 export async function themeActionsSettled(): Promise<boolean> {
+  // Retouches à l'aveugle encore en attente (leur relecture a échoué, et l'application l'a dit) :
+  // une dernière relecture, pour qu'elles atteignent la copie si la liste se lit maintenant.
+  const { personalUnreadable, ensurePersonal } = useThemeStore.getState();
+  if (blindRetouches.length && personalUnreadable) void ensurePersonal();
   let waited = false;
   while (deferred.size) {
     waited = true;
@@ -226,14 +276,23 @@ async function readSettings(
   }
   const current = get();
   const personalOk = personal !== undefined && personalReadable(personal);
+  const list = personalOk ? readPersonalThemes(personal) : [];
+  const followSystem =
+    follow === undefined ? current.followSystem : (follow ?? copy?.followSystem ?? true);
   rereading = wasLoaded;
   try {
     set({
-      personal: personalOk ? readPersonalThemes(personal) : [],
+      personal: list,
       personalUnreadable: !personalOk,
-      theme,
-      followSystem:
-        follow === undefined ? current.followSystem : (follow ?? copy?.followSystem ?? true),
+      // Thème choisi, affiché selon la règle de la première image (`shownTheme`) : rien n'est
+      // écrit. « Suivre le système » illisible : on ne bascule pas d'après une valeur supposée.
+      theme: shownTheme(
+        theme,
+        copyOf(theme, { personal: list, personalUnreadable: !personalOk }),
+        follow !== undefined && followSystem,
+        systemDark(),
+      ),
+      followSystem,
       systemContrast:
         contrast === undefined
           ? current.systemContrast
@@ -244,8 +303,6 @@ async function readSettings(
       formatBar: formatBar === undefined ? current.formatBar : formatBar === true,
       loaded: true,
     });
-    // « Suivre le système » illisible : on ne bascule pas d'après une valeur supposée.
-    if (follow !== undefined) get().syncWithSystem(systemDark());
   } finally {
     rereading = false;
   }
@@ -287,15 +344,12 @@ function retouchCopy(stored: Theme, retouch: (theme: Theme) => Theme, shownPalet
 }
 
 /**
- * Thème de l'autre luminosité choisi par soleil / lune, geste explicite : un thème personnel qui
- * revient à la palette de sa copie reprend sa copie, couleurs comprises ; sinon, le thème associé
- * (`pairedTheme`). La disposition de la barre latérale reste celle de l'écran. Le suivi du
- * système, lui, ne reprend jamais la copie : il calcule comme le lancement (`firstTheme`).
+ * Thème de l'autre luminosité choisi par soleil / lune : le thème associé (`pairedTheme`), ou la
+ * copie d'un thème personnel qui revient à sa palette (`withCopy`), comme le suivi du système. La
+ * disposition de la barre latérale reste celle de l'écran.
  */
-function otherLuminosity(current: Theme, personal: Theme[]): Theme {
-  const paired = pairedTheme(current);
-  const stored = isPersonalId(current.id) && personal.find((p) => p.id === current.id);
-  return keepSidebarLayout(stored && stored.palette === paired.palette ? stored : paired, current);
+function otherLuminosity(current: Theme, state: ThemeState): Theme {
+  return withCopy(keepSidebarLayout(pairedTheme(current), current), copyOf(current, state));
 }
 
 /**
@@ -309,6 +363,11 @@ const blindRetouches: { id: string; retouch: (theme: Theme) => Theme; palette: s
  * avant de quitter (`delayedWrite`).
  */
 const rereadPersonalSoon = delayedWrite(1000);
+/**
+ * Une retouche à l'aveugle n'a pas pu atteindre la copie, et l'application l'a dit : une fois,
+ * jusqu'à la prochaine lecture réussie de la liste (un curseur glissé ne répète pas l'annonce).
+ */
+let blindAnnounced = false;
 
 /** Suit une promesse jusqu'à sa fin, pour qu'elle soit attendue avant de quitter. */
 function track(promise: Promise<unknown>) {
@@ -347,11 +406,28 @@ export const useThemeStore = create<ThemeState>((set, get, api) => {
     saveThemeSoon(() => backend.setSetting(THEME_KEY, theme));
   };
 
+  /** Pose le thème affiché que donne la règle (`shownTheme`), sans rien écrire. */
+  const realign = (follow: boolean, dark: boolean) => {
+    const { theme } = get();
+    const shown = shownTheme(theme, copyOf(theme, get()), follow, dark);
+    if (JSON.stringify(shown) !== JSON.stringify(theme)) set({ theme: shown });
+  };
+
   /** Retouche du thème personnel actif `shown` : appliquée à sa copie (`retouchCopy`). */
   const retouchPersonal = (shown: Theme, retouch: (theme: Theme) => Theme) => {
     if (get().personalUnreadable) {
       blindRetouches.push({ id: shown.id, retouch, palette: shown.palette });
-      rereadPersonalSoon(() => get().ensurePersonal());
+      // Liste encore illisible à la relecture : la retouche n'est qu'à l'écran et dans `ui.theme`,
+      // pas dans la copie, qui l'emportera au lancement suivant (`shownTheme`). On le dit.
+      rereadPersonalSoon(() =>
+        get()
+          .ensurePersonal()
+          .then((ok) => {
+            if (ok || blindAnnounced || !blindRetouches.length) return;
+            blindAnnounced = true;
+            toast(t('appearance.personal.notSaved', { name: shown.name }), 'error');
+          }),
+      );
       return;
     }
     const stored = get().personal.find((p) => p.id === shown.id);
@@ -364,8 +440,10 @@ export const useThemeStore = create<ThemeState>((set, get, api) => {
 
   /**
    * Liste relue après avoir été illisible : les retouches faites à l'aveugle y sont rejouées, et
-   * l'affichage, s'il est sur la palette de la copie du thème personnel actif, se réaligne sur
-   * elle (un changement de luminosité fait sans la liste a pu en retirer les couleurs).
+   * l'affichage se réaligne (`shownTheme`) : sur la palette de la copie du thème personnel actif,
+   * il la montre (un changement de luminosité fait sans la liste a pu en retirer les couleurs).
+   * Le thème choisi (`ui.theme`) n'est pas réécrit : la règle donne le même affichage avec ou sans
+   * les couleurs de la copie, au lancement suivant comme maintenant.
    */
   const personalReadAgain = (read: Theme[]) => {
     let list = read;
@@ -376,13 +454,10 @@ export const useThemeStore = create<ThemeState>((set, get, api) => {
       list = list.map((p) => (p === stored ? retouchCopy(stored, retouch, palette) : p));
       retouched = true;
     }
+    blindAnnounced = false;
     set({ personal: list, personalUnreadable: false });
     if (retouched) savePersonalList(list);
-    const { theme } = get();
-    const stored = isPersonalId(theme.id) && list.find((p) => p.id === theme.id);
-    if (!stored || stored.palette !== theme.palette) return;
-    const aligned = keepSidebarLayout(stored, theme);
-    if (JSON.stringify(aligned) !== JSON.stringify(theme)) show(aligned);
+    realign(get().followSystem, systemDark());
   };
 
   return {
@@ -576,7 +651,7 @@ export const useThemeStore = create<ThemeState>((set, get, api) => {
       if (untilLoaded(() => get().toggleDark())) return;
       // Choisir manuellement la luminosité désactive le suivi du système.
       get().setFollowSystem(false);
-      show((current) => otherLuminosity(current, get().personal));
+      show((current) => otherLuminosity(current, get()));
     },
 
     setFollowSystem(followSystem) {
@@ -606,15 +681,12 @@ export const useThemeStore = create<ThemeState>((set, get, api) => {
     },
 
     syncWithSystem(systemDark) {
-      const { followSystem, theme, loaded } = get();
       // Réglages pas encore lus : on ignore si ce thème suit le système (`readSettings` le fera).
-      if (!loaded) return;
-      // Des couleurs personnalisées fixent la famille : jamais effacées sans action explicite.
+      if (!get().loaded) return;
       // Affichage seulement : avant #548, l'écrire remplaçait le thème du profil par le thème par
       // défaut quand la lecture avait échoué, et réécrivait la copie d'un thème personnel. Même
-      // calcul qu'au lancement (`firstTheme`) : jamais la copie, ni ses couleurs.
-      if (followSystem && theme.dark !== systemDark && !theme.colors)
-        set({ theme: keepSidebarLayout(pairedTheme(theme), theme) });
+      // calcul qu'au lancement (`firstTheme`).
+      realign(get().followSystem, systemDark);
     },
   };
 });
@@ -627,12 +699,17 @@ useThemeStore.subscribe((state, previous) => {
   if (
     previous.loaded &&
     state.theme === previous.theme &&
+    state.personal === previous.personal &&
     state.followSystem === previous.followSystem &&
     state.systemContrast === previous.systemContrast
   )
     return;
+  // Liste illisible : la copie gardée est reprise, pas effacée, et sans les retouches à l'aveugle,
+  // qui ne l'ont pas encore atteinte (`readCopy`).
+  kept = readCopy(state.theme, state);
   writeBootAppearance({
     theme: state.theme,
+    personal: kept,
     followSystem: state.followSystem,
     systemContrast: state.systemContrast,
   });

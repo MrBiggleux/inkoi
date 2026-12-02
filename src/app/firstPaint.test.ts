@@ -299,18 +299,99 @@ describe('page vide d’avant le démarrage (public/first-paint.js)', () => {
     expect(run()).toBe('dark');
   });
 
+  it('couleurs de la copie d’un thème personnel, sur sa palette : la famille n’est pas fixée', async () => {
+    const { writeBootAppearance, preset } = await launch();
+    const mine = {
+      ...preset('brume'),
+      id: 'perso-1',
+      name: 'Bureau',
+      colors: { accent: '#ff0066' },
+    };
+    writeBootAppearance({ theme: mine, personal: mine, followSystem: true, systemContrast: true });
+    expect(run()).toBeUndefined();
+    // Sur la palette associée, des couleurs retouchées là fixent la famille.
+    const dark = { ...mine, palette: 'ardoise' as const, dark: true };
+    writeBootAppearance({ theme: dark, personal: mine, followSystem: true, systemContrast: true });
+    expect(run()).toBe('dark');
+  });
+
   it.each([
     ['pas de copie', null],
     ['JSON abîmé', '{"v":1,"theme":'],
     ['autre format', JSON.stringify({ v: 2, theme: { dark: true }, followSystem: false })],
+    // `boot.ts` ignore une copie dont la palette est inconnue : la page vide aussi.
     [
-      'sans luminosité',
-      JSON.stringify({ v: 1, theme: { palette: 'ardoise' }, followSystem: false }),
+      'palette inconnue',
+      JSON.stringify({ v: 1, theme: { palette: 'darcula', dark: true }, followSystem: false }),
     ],
   ])('%s : rien, sans erreur', async (_cas, raw) => {
     const { BOOT_KEY } = await import('@/features/theme/boot');
     if (raw) localStorage.setItem(BOOT_KEY, raw);
     expect(run()).toBeUndefined();
+  });
+
+  /*
+   * Même lecture que `boot.ts` (`readBootAppearance`, `parseTheme`, `shownTheme`) pour une copie
+   * que le magasin n'aurait pas écrite : la luminosité vient de la palette, et des couleurs vides
+   * ne sont pas des couleurs.
+   */
+  describe('même lecture que boot.ts', () => {
+    const write = async (data: object) => {
+      const { BOOT_KEY } = await import('@/features/theme/boot');
+      localStorage.setItem(BOOT_KEY, JSON.stringify({ v: 1, ...data }));
+    };
+    /** Luminosité de la première image selon `boot.ts`, quand elle ne suit pas le système. */
+    const bootKind = async () => {
+      const { readBootAppearance, firstTheme } = await import('@/features/theme/boot');
+      const copy = readBootAppearance()!;
+      const themeA = firstTheme(copy, false);
+      const themeB = firstTheme(copy, true);
+      // Le thème ne dépend pas du système : il a une luminosité fixe.
+      return themeA.dark === themeB.dark ? (themeA.dark ? 'dark' : 'light') : undefined;
+    };
+
+    it('chaque palette donne sa luminosité, sans dépendre d’un champ `dark`', async () => {
+      const { PALETTES } = await import('@/features/theme/palettes');
+      for (const palette of PALETTES) {
+        await write({ theme: { palette: palette.id }, followSystem: false });
+        expect([palette.id, run()]).toEqual([palette.id, palette.kind]);
+        expect(await bootKind()).toBe(palette.kind);
+      }
+    });
+
+    it('la table du script a exactement les palettes de palettes.ts', async () => {
+      const { PALETTES } = await import('@/features/theme/palettes');
+      const table = /var KINDS = \{([^}]*)\}/.exec(script)![1];
+      const kinds = Object.fromEntries(
+        // Clés avec ou sans apostrophes (Prettier les retire quand elles sont inutiles).
+        [...table.matchAll(/'?([a-z-]+)'?: '(light|dark)'/g)].map(([, id, kind]) => [id, kind]),
+      );
+      expect(kinds).toEqual(Object.fromEntries(PALETTES.map((p) => [p.id, p.kind])));
+    });
+
+    it('un champ `dark` contraire à la palette ne compte pas', async () => {
+      await write({ theme: { palette: 'ardoise', dark: false }, followSystem: false });
+      expect(run()).toBe('dark');
+      expect(await bootKind()).toBe('dark');
+    });
+
+    it('des couleurs vides ne figent pas la famille', async () => {
+      await write({ theme: { palette: 'ardoise', dark: true, colors: {} }, followSystem: true });
+      expect(run()).toBeUndefined();
+      expect(await bootKind()).toBeUndefined();
+    });
+
+    it('une copie de thème personnel d’une palette inconnue ne compte pas', async () => {
+      const theme = {
+        id: 'perso-1',
+        palette: 'ardoise',
+        dark: true,
+        colors: { accent: '#ff0066' },
+      };
+      await write({ theme, personal: { ...theme, palette: 'darcula' }, followSystem: true });
+      expect(run()).toBe('dark');
+      expect(await bootKind()).toBe('dark');
+    });
   });
 
   it('la feuille de style donne cette luminosité à la page vide, tant que le thème n’est pas posé', () => {

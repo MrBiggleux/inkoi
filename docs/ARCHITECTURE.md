@@ -2593,15 +2593,17 @@ neuf pris pour un ancien reçoit Papeterie.
 
 **Première image** : le thème est un réglage du moteur, lu de façon asynchrone. Pour que la fenêtre ne s'ouvre pas
 sur le thème par défaut avant de changer de couleurs, `features/theme/boot.ts` garde une **copie de l'apparence** dans
-le stockage local (`inkoi.theme.boot` : le thème, « suivre le système » et « suivre le contraste du système », rien
-d'autre). Elle est écrite par `store/theme.ts` dès que les réglages sont lus puis à chaque changement, jamais avant
+le stockage local (`inkoi.theme.boot` : le thème affiché, la copie dans « Mes thèmes » du thème personnel affiché,
+« suivre le système » et « suivre le contraste du système », rien d'autre). Elle est écrite par `store/theme.ts` dès que les réglages sont lus puis à chaque changement, jamais avant
 (le thème par défaut d'un profil encore inconnu n'y est pas noté) ; illisible ou d'un autre format, elle est ignorée.
+Tant que « Mes thèmes » est illisible, elle garde la copie du thème personnel qu'elle connaissait déjà (même thème
+seulement) : on n'en sait rien, on ne remplace pas ce que l'on savait ; le magasin s'en sert alors comme copie connue.
 `main.tsx` appelle `startAppearance` (`app/firstPaint.ts`) avant le premier rendu de React, dans la fenêtre principale
 comme dans celle de la note rapide, qui partagent ce stockage :
 
 - **copie présente** : le magasin a démarré dessus, et le thème est posé sur `<html>` de façon synchrone, avec le
-  thème associé si le système a changé de luminosité depuis et la palette de contraste si le système la demande
-  (`currentSystemContrast`). Palette, famille, arrondis, densité et taille du texte sont justes dès la première image ;
+  thème associé si le système a changé de luminosité depuis (même calcul que le magasin, `shownTheme`) et la palette
+  de contraste si le système la demande (`currentSystemContrast`). Palette, famille, arrondis, densité et taille du texte sont justes dès la première image ;
 - **pas de copie** (premier lancement, premier lancement après la mise à jour qui l'a introduite, stockage vidé) :
   l'application est montée et charge son contenu, mais reste invisible sur le fond du système
   (`data-boot='pending'`, `themes.css`) jusqu'à la lecture des réglages, 2 s au plus. Un profil resté sur Papeterie ou
@@ -2637,32 +2639,52 @@ la copie sont gardés.
   courant (`setTheme((t) => …)`). Avant de quitter, `prepareToQuit` attend ces actions (`themeActionsSettled`) puis
   envoie leurs écritures. Ce qui dépend du thème lu (`seedLayout` dans `App.tsx`) attend la première lecture réussie
   (`whenLoaded`), même relancée plus tard ;
+- **thème affiché** (`shownTheme`, `features/theme/boot.ts`) : une seule règle, appliquée par la première image
+  (`firstTheme`), la lecture des réglages, le suivi du système, soleil / lune et la relecture de « Mes thèmes ». Le
+  thème choisi, ou son thème associé (`pairedTheme`) si le système est de l'autre luminosité et que le thème le suit ;
+  puis, pour un thème personnel sur la palette de sa copie, la copie elle-même, couleurs comprises (`withCopy`). Des
+  couleurs personnalisées figent la famille, puisque le suivi les effacerait, sauf celles de la copie affichée sur sa
+  palette, que le retour sur cette palette rend : un thème personnel coloré suit donc le système (avant la PR qui a
+  posé cette règle, ses propres couleurs le figeaient ; changement décidé par l'auteur le 2 décembre 2026). Que `ui.theme` porte les couleurs de la copie ou non, le
+  résultat est le même : la première image et le thème lu ensuite coïncident, et une relecture de la liste n'a rien à
+  écrire. Liste illisible : la copie connue est celle que garde la copie de démarrage pour ce même thème (la liste ne
+  s'écrit pas tant qu'elle est illisible, la dernière copie lue reste la sienne), avec les retouches faites à
+  l'aveugle rejouées dessus en mémoire, comme le fera la relecture : une lecture ratée ne change pas l'affichage, et
+  une retouche à l'aveugle reste à l'écran. La copie de démarrage, elle, garde la copie lue, sans ces retouches. Sans aucune copie connue, les couleurs du thème figent la famille, rien ne se perd, et la
+  relecture réaligne l'affichage. Seul écart connu : au premier lancement après la mise à jour qui a posé cette
+  règle, la copie de démarrage n'a pas encore la copie ; un thème personnel coloré sous un système de l'autre
+  luminosité s'affiche alors figé à la première image, puis suit le système une fois les réglages lus ;
 - **suivi du système** (`syncWithSystem`) : il ne change que le thème affiché, jamais le thème enregistré ni la copie
-  d'un thème personnel, et il calcule comme le lancement (`firstTheme`) : le thème associé (`pairedTheme`), jamais la
-  copie ni ses couleurs. La première image et le thème lu ensuite sont donc les mêmes. Couper « Suivre le système »
-  enregistre le thème affiché, qui devient le thème choisi ;
+  d'un thème personnel. Couper « Suivre le système » enregistre le thème affiché, qui devient le thème choisi ;
 - **copie d'un thème personnel** : elle n'est écrite que par les gestes de « Mes thèmes » et par une retouche
   (`setTheme` avec une fonction), appliquée à la copie elle-même (`retouchCopy`), jamais le thème affiché recopié à sa
   place. La copie garde sa palette, sa luminosité et ses couleurs personnalisées ; une couleur retouchée sur la palette
   associée reste au thème affiché (des couleurs pensées pour une famille n'ont pas de sens sur l'autre) et se perd au
   soleil / lune suivant, qui reprend la copie. Choisir un thème, soleil / lune et couper le suivi enregistrent le thème
-  affiché sans toucher à la copie. Une retouche faite pendant que la liste est illisible est gardée et rejouée sur la
-  copie à la prochaine lecture réussie (une seconde après la dernière retouche, ou avant de quitter) ; l'affichage,
-  s'il est sur la palette de la copie, se réaligne alors sur elle ;
+  affiché sans toucher à la copie. Sur la palette de la copie, l'affichage et la copie restent égaux après une
+  retouche. Une retouche faite pendant que la liste est illisible est gardée et rejouée sur la copie à la prochaine
+  lecture réussie (une seconde après la dernière retouche, ou avant de quitter : `themeActionsSettled` relance une
+  relecture tant qu'une retouche à l'aveugle attend) ; l'affichage se réaligne alors, sans
+  écrire `ui.theme`. Si cette relecture échoue encore, l'application le dit une fois (« Retouche non enregistrée dans
+  … ») : la retouche n'existe qu'à l'écran et dans `ui.theme`, et la copie, qui reste la référence du thème, l'emporte
+  au lancement suivant. Elle n'est pas gardée ailleurs pour être rejouée plus tard : une seconde source, rejouée sur une
+  liste qui a pu changer entre-temps, risquerait de la remplacer ;
 - **relecture** (fenêtre de la note rapide, à chaque réaffichage) : ce qu'elle relit peut être en retard sur une
   écriture retardée de la fenêtre principale, elle ne réécrit donc pas la copie de l'apparence ;
 - **choix explicite** (`chooseTheme` : galerie, palette de commandes, thème personnel, import) : choisir un thème de
   l'autre luminosité que le système arrête « Suivre le système », comme le bouton soleil / lune. Sinon le suivi
   ramenait le thème associé au lancement suivant ;
 - **thème associé** (`pairedTheme`) : seule la palette change. Un préréglage garde la disposition et la coloration du
-  code, qui se règlent sans le rendre personnel ; un thème personnel garde tout sauf ses couleurs personnalisées (elles
-  fixent d'ailleurs sa famille : il ne bascule pas). Un aller et retour clair / sombre rend le thème de départ.
+  code, qui se règlent sans le rendre personnel ; un thème personnel garde tout sauf ses couleurs personnalisées, que sa
+  copie rend au retour sur sa palette. Un aller et retour clair / sombre rend le thème de départ.
 
 Avant que l'application ne démarre, le navigateur peint une page vide : elle prend le fond du système
 (`:root:not([data-palette])`), pas celui de la palette par défaut. Un thème gardé sans « suivre le système » peut
 être de l'autre luminosité (sombre sous un système clair) : `public/first-paint.js`, un script bloquant chargé par
 `index.html` avant l'application, lit la même copie et pose `data-boot-kind` sur `<html>`, et la page vide prend la
-luminosité du thème. Il est dans un fichier à part parce que la politique de sécurité du contenu refuse les scripts
+luminosité du thème. Il lit la copie comme `boot.ts` : la luminosité vient de la palette (une table des palettes,
+tenue alignée sur `palettes.ts` par un essai), une palette inconnue rend la copie illisible, des couleurs vides n'en
+sont pas, et celles de la copie d'un thème personnel sur sa palette ne figent pas la famille (`shownTheme`). Il est dans un fichier à part parce que la politique de sécurité du contenu refuse les scripts
 en ligne, et bloquant parce qu'un module ne s'exécute qu'après la première image ; `firstPaint.test.ts` l'exécute
 contre la copie écrite par `boot.ts`, pour que la clé et le format restent les mêmes. Reste hors de portée de la
 page : ce que la fenêtre native montre avant que la page ne peigne.

@@ -11,14 +11,44 @@
  * ligne (src-tauri/tauri.conf.json), et un module n'est exécuté qu'après la première image.
  */
 (function () {
+  // Luminosité de chaque palette (src/features/theme/palettes.ts, un test les tient alignées) :
+  // comme `parseTheme`, la luminosité vient de la palette, et une palette inconnue rend la copie
+  // illisible.
+  var KINDS = {
+    'koi-clair': 'light',
+    'koi-sombre': 'dark',
+    pivoine: 'light',
+    figue: 'dark',
+    nenuphar: 'light',
+    etang: 'dark',
+    'papeterie-clair': 'light',
+    'papeterie-sombre': 'dark',
+    'lanterne-sombre': 'dark',
+    'lanterne-clair': 'light',
+    brume: 'light',
+    ardoise: 'dark',
+    'contraste-clair': 'light',
+    'contraste-sombre': 'dark',
+  };
+  /** Des couleurs personnalisées, au moins une (`pickColors` ignore un objet vide). */
+  var hasColors = function (colors) {
+    if (!colors || typeof colors !== 'object') return false;
+    for (var key in colors) if (typeof colors[key] === 'string') return true;
+    return false;
+  };
   try {
     var copy = JSON.parse(window.localStorage.getItem('inkoi.theme.boot'));
     var theme = copy && copy.v === 1 ? copy.theme : null;
-    if (!theme || typeof theme.dark !== 'boolean') return;
+    var kind = theme && KINDS[theme.palette];
+    if (!kind) return;
     // Le thème suit le système : la page vide aussi, d'elle-même. Des couleurs personnalisées
-    // fixent la famille (comme `firstTheme`), le thème ne change alors pas avec le système.
-    if (copy.followSystem !== false && !theme.colors) return;
-    document.documentElement.setAttribute('data-boot-kind', theme.dark ? 'dark' : 'light');
+    // fixent la famille (comme `shownTheme`), le thème ne change alors pas avec le système ; sauf
+    // celles de la copie d'un thème personnel affiché sur la palette de celle-ci.
+    var mine = copy.personal;
+    var fixed =
+      hasColors(theme.colors) && !(mine && mine.id === theme.id && mine.palette === theme.palette);
+    if (copy.followSystem !== false && !fixed) return;
+    document.documentElement.setAttribute('data-boot-kind', kind);
   } catch (error) {
     // Pas de copie, copie illisible ou stockage refusé : la page vide suit le système.
   }

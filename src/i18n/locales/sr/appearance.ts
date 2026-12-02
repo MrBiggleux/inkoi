@@ -30,6 +30,8 @@ export const appearance: Messages['appearance'] = {
     empty: 'Nema sačuvanih tema.',
     unreadable:
       'Vaše sačuvane teme nisu mogle da se pročitaju. Čuvaju se onakve kakve jesu: zasad se u njih ništa ne upisuje.',
+    notSaved:
+      'Izmena nije sačuvana u „{name}“: vaše sačuvane teme nisu mogle da se pročitaju. Ostaje prikazana i biće dodata temi ako se pročitaju pre nego što zatvorite Inkoi.',
     save: 'Sačuvaj trenutnu temu',
     namePlaceholder: 'Naziv teme',
     nameLabel: 'Naziv nove teme',

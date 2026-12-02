@@ -30,6 +30,8 @@ export const appearance: Messages['appearance'] = {
     empty: 'No saved theme.',
     unreadable:
       'Your saved themes could not be read. They are kept as they are: nothing is saved to them for now.',
+    notSaved:
+      'Change not saved to “{name}”: your saved themes could not be read. It stays on screen, and will be added to the theme if they can be read before you quit Inkoi.',
     save: 'Save the current theme',
     namePlaceholder: 'Theme name',
     nameLabel: 'Name of the new theme',
