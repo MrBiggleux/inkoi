@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.0-beta.3](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.2...v0.2.0-beta.3) (2026-12-03)
+
+
+### 🐛 Corrections
+
+* **build:** une préversion se compile sous Windows, le MSI reçoit une version en nombres ([#583](https://github.com/MrBiggleux/inkoi/issues/583)) ([bedadb1](https://github.com/MrBiggleux/inkoi/commit/bedadb1fa210f4f7f70a76fd33cb86a27f7e4765))
+* **ci:** vérifications de publication qui passent sous Rust 1.100 et sous Windows ([#580](https://github.com/MrBiggleux/inkoi/issues/580)) ([a4347f7](https://github.com/MrBiggleux/inkoi/commit/a4347f78aa02eda97ea063638583a750392d8df7))
+* **sync:** journal réparé à chaque passage, compacté après réparation, et en-tête rendu ([#575](https://github.com/MrBiggleux/inkoi/issues/575)) ([1a80651](https://github.com/MrBiggleux/inkoi/commit/1a80651330b1d59e563af74bfa229680027de17f))
+
 ## [0.2.0-beta.2](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.1...v0.2.0-beta.2) (2026-12-02)
 
 
