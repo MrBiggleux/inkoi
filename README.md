@@ -401,6 +401,11 @@ La transcription locale (whisper.cpp) demande aussi [CMake](https://cmake.org/do
 
 - **Linux** : `cmake` et `libclang-dev` ; **macOS** : `cmake` (libclang vient des outils Xcode).
 
+Sous macOS, l'application demande **macOS 13.3 ou plus récent** (`bundle.macOS.minimumSystemVersion` de
+`src-tauri/tauri.conf.json`). whisper.cpp utilise `std::filesystem` (macOS 10.15) et l'interface LAPACK d'Accelerate
+arrivée avec macOS 13.3 ; avec la cible par défaut de Tauri, 10.13, une compilation neuve s'arrête sur « 'path' is
+unavailable: introduced in macOS 10.15 ».
+
 **Windows, le plus simple** : `npm run app:build:windows` (installateurs) ou `npm run app:windows` (développement),
 depuis n'importe quel PowerShell. Le script `scripts/windows/build.ps1` trouve Visual Studio (`vswhere`) et charge
 son environnement C++ (comme le « Developer PowerShell »), prend le CMake de Visual Studio, trouve LLVM et donne à
@@ -409,11 +414,13 @@ compiler. Options : `-Clean` (efface d'abord les liaisons gardées en cache, à 
 `-Check` (vérifie sans compiler : `npm run windows:check`), `-Persist` (garde les variables par `setx`). Exemple :
 `npm run app:build:windows -- -Clean`.
 
-Pour une préversion (`0.2.0-beta.3`), l'installateur MSI n'accepte que des nombres : `npm run app:build` lui donne
-la version `0.2.0.3` par `src-tauri/tauri.windows.conf.json`, écrit avant la compilation et non suivi par git
-(`scripts/windows/msi-version.mjs`, le script que suit aussi la publication). L'installateur NSIS garde la version
-entière. Un `tauri build` lancé à la main s'arrête, lui, sur « optional pre-release identifier in app version must
-be numeric-only ».
+Pour une préversion (`0.2.0-beta.3`), deux formats d'installateur refusent la version telle quelle : le MSI
+n'accepte que des nombres, et le paquet RPM pas de tiret. `npm run app:build` lance d'abord
+`scripts/tauri-preversion.mjs` (le script que suit aussi la publication), qui écrit un fichier lu par Tauri et non
+suivi par git : sous Windows `src-tauri/tauri.windows.conf.json` (le MSI porte la version `0.2.0.3`, l'installateur
+NSIS garde la version entière), sous Linux `src-tauri/tauri.linux.conf.json` (paquet deb et AppImage, sans RPM). Un
+`tauri build` lancé à la main s'arrête, lui, sur « optional pre-release identifier in app version must be
+numeric-only » ou sur « invalid version … contains invalid character ».
 
 Erreurs que le script corrige :
 

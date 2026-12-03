@@ -32,6 +32,7 @@
     "targets": "all",
     "category": "Productivity",
     "macOS": {
+      "minimumSystemVersion": "13.3",
       "entitlements": "./Entitlements.plist",
       "hardenedRuntime": true
     },

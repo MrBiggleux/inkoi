@@ -162,6 +162,22 @@ export function versionMsi(version) {
 }
 
 /**
+ * Configuration Tauri propre au système pour une préversion, que deux formats d'installateur
+ * refusent telle quelle :
+ * - Windows (`win32`) : le MSI reçoit une version en nombres (`versionMsi`) ;
+ * - Linux : pas de paquet RPM, dont la version n'admet pas de tiret (« invalid version
+ *   "0.2.0-beta.3": contains invalid character ») ; restent le paquet deb et l'AppImage.
+ * `null` : rien à régler (pas une préversion, ou un système qui l'accepte).
+ */
+export function configDePreversion(version, systeme) {
+  if (!version.includes('-')) return null;
+  if (systeme === 'win32')
+    return { bundle: { windows: { wix: { version: versionMsi(version) } } } };
+  if (systeme === 'linux') return { bundle: { targets: ['deb', 'appimage'] } };
+  return null;
+}
+
+/**
  * Compare deux versions (`0.10.0` > `0.9.2`, `1.0.0` > `1.0.0-beta.2`), comme le site du
  * Bestiaire (scripts/lib/fichiers.mjs, `comparerVersions`).
  */

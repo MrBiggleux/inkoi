@@ -15,6 +15,7 @@ import {
   nomSignature,
   notesDepuisCommits,
   porteLaVersion,
+  configDePreversion,
   refuseeParMsi,
   versionMsi,
   sectionDuChangelog,
@@ -125,6 +126,20 @@ describe('publication locale', () => {
     for (const version of ['0.2.0-beta.1', '0.2.0-alpha', '3.0.0-rc.2']) {
       expect(refuseeParMsi(version)).toBe(true);
       expect(versionMsi(version)).toMatch(/^\d+\.\d+\.\d+(\.\d+)?$/);
+    }
+  });
+
+  it('préversion : configuration propre à chaque système', () => {
+    expect(configDePreversion('0.2.0-beta.3', 'win32')).toEqual({
+      bundle: { windows: { wix: { version: '0.2.0.3' } } },
+    });
+    // Linux : pas de paquet RPM, qui refuse le tiret.
+    expect(configDePreversion('0.2.0-beta.3', 'linux')).toEqual({
+      bundle: { targets: ['deb', 'appimage'] },
+    });
+    expect(configDePreversion('0.2.0-beta.3', 'darwin')).toBeNull();
+    for (const systeme of ['win32', 'linux', 'darwin']) {
+      expect(configDePreversion('0.2.0', systeme)).toBeNull();
     }
   });
 

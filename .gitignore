@@ -6,7 +6,8 @@ target/
 .vscode/*
 !.vscode/extensions.json
 *.tsbuildinfo
-# Version du MSI pour une préversion (scripts/windows/msi-version.mjs), réécrite à chaque compilation
+# Réglages d'une préversion (scripts/tauri-preversion.mjs), réécrits à chaque compilation
 src-tauri/tauri.windows.conf.json
+src-tauri/tauri.linux.conf.json
 # Publication locale (npm run publication) : installateurs et notes, jamais suivis
 publication/
