@@ -4,6 +4,7 @@ import {
   chooseIdentity,
   designatedRequirement,
   isStableRequirement,
+  isUnsignedBundle,
   parseIdentities,
   signatureDetails,
 } from './macosSigning.mjs';
@@ -84,6 +85,7 @@ TeamIdentifier=not set
       authorities: [DEFAULT_IDENTITY],
       team: 'not set',
       adhoc: false,
+      linkerSigned: false,
       runtime: true,
     });
     const adhoc = signatureDetails(`Identifier=inkoi-5daddb7be48ebbc1
@@ -91,6 +93,35 @@ CodeDirectory v=20400 size=372440 flags=0x20002(adhoc,linker-signed) hashes=1163
 Signature=adhoc
 TeamIdentifier=not set
 `);
-    expect(adhoc).toMatchObject({ adhoc: true, runtime: false, authorities: [] });
+    expect(adhoc).toMatchObject({
+      adhoc: true,
+      linkerSigned: true,
+      runtime: false,
+      authorities: [],
+    });
+  });
+
+  it('reconnaît une application que Tauri n’a pas signée', () => {
+    // Compilée sans certificat : pas de sceau dans le paquet, signature de l'éditeur de liens seule.
+    const linker = signatureDetails(`Identifier=inkoi
+CodeDirectory v=20400 size=372440 flags=0x20002(adhoc,linker-signed) hashes=11635+0 location=embedded
+Signature=adhoc
+TeamIdentifier=not set
+`);
+    expect(isUnsignedBundle({ sealed: false, details: linker })).toBe(true);
+    // Signée ad hoc par `codesign -s -` : le paquet est scellé, son intégrité se vérifie.
+    const adhoc = signatureDetails(`Identifier=io.github.mrbiggleux.notylus
+CodeDirectory v=20500 size=1234 flags=0x10002(adhoc,runtime) hashes=30+7 location=embedded
+Signature=adhoc
+`);
+    expect(isUnsignedBundle({ sealed: true, details: adhoc })).toBe(false);
+    // Signée par un certificat, puis sceau retiré : une application abîmée, pas « non signée ».
+    const signed = signatureDetails(`Identifier=io.github.mrbiggleux.notylus
+CodeDirectory v=20500 size=1234 flags=0x10000(runtime) hashes=30+7 location=embedded
+Authority=${DEFAULT_IDENTITY}
+`);
+    expect(isUnsignedBundle({ sealed: false, details: signed })).toBe(false);
+    // Rien de lisible (`codesign` absent, chemin qui n'est pas une application) : pas de conclusion.
+    expect(isUnsignedBundle({ sealed: false, details: signatureDetails('') })).toBe(false);
   });
 });

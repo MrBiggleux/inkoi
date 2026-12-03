@@ -31,6 +31,7 @@ import {
   chooseIdentity,
   designatedRequirement,
   isStableRequirement,
+  isUnsignedBundle,
   parseIdentities,
   signatureDetails,
 } from '../lib/macosSigning.mjs';
@@ -94,7 +95,17 @@ function verifier(application) {
   const details = signatureDetails(lire('codesign', ['-dv', '--verbose=4', application]).stderr);
   const exigence = designatedRequirement(lire('codesign', ['-d', '-r-', application]).stdout);
   const stable = isStableRequirement(exigence);
-  console.log(`    Intégrité              ${integrite.status === 0 ? 'valide' : 'NON VALIDE'}`);
+  // Paquet sans sceau : Tauri ne l'a pas signé. `codesign --verify` échoue alors, sans que
+  // l'application soit abîmée.
+  const scelle = existsSync(path.join(application, 'Contents', '_CodeSignature', 'CodeResources'));
+  const nonSignee = integrite.status !== 0 && isUnsignedBundle({ sealed: scelle, details });
+  const etat =
+    integrite.status === 0
+      ? 'valide'
+      : nonSignee
+        ? 'non vérifiable (application non signée)'
+        : 'NON VALIDE';
+  console.log(`    Intégrité              ${etat}`);
   console.log(`    Identifiant            ${details.identifier ?? '?'}`);
   console.log(
     `    Certificat             ${details.authorities.join(' ← ') || (details.adhoc ? 'aucun (ad hoc)' : '?')}`,
@@ -102,6 +113,14 @@ function verifier(application) {
   console.log(`    Équipe (Team ID)       ${details.team ?? '?'}`);
   console.log(`    Exécution renforcée    ${details.runtime ? 'oui' : 'non'}`);
   console.log(`    Exigence désignée      ${exigence ?? '?'}`);
+  if (nonSignee) {
+    avertissement([
+      'application non signée : compilée sans certificat, Tauri ne l’a pas signée.',
+      'Elle se lance sur ce Mac, mais le trousseau ne reconnaîtra pas la version suivante.',
+      `Certificat « ${DEFAULT_IDENTITY} » à créer une fois : ${DOC}.`,
+    ]);
+    return false;
+  }
   if (integrite.status !== 0) {
     console.error((integrite.stderr || integrite.stdout).trim());
     return false;

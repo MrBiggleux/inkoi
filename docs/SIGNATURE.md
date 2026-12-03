@@ -152,7 +152,9 @@ Le script (`scripts/macos/build.mjs`) trouve le certificat `Inkoi Signature` (ou
 est définie), compile pour Apple Silicon (`tauri build --target aarch64-apple-darwin`), puis vérifie la signature.
 Options : `-- --exiger-signature` (refuse de compiler sans certificat), `-- -- --bundles app` (arguments de
 `tauri build`). Sans certificat, l'application se compile quand même, avec un avertissement ; `npm run app:build` et
-`npm run publication` l'affichent aussi.
+`npm run publication` l'affichent aussi. La vérification finale la dit alors « non signée » : son paquet n'a pas de
+sceau (`Contents/_CodeSignature`), et `codesign --verify` répond « code has no resources but signature indicates they
+must be present ». Ce n'est pas une application abîmée : elle se lance sur le Mac qui l'a compilée.
 
 Pour `npm run publication` (qui lance `tauri build`), exporter l'identité d'abord, l'empreinte affichée par
 `security find-identity` :

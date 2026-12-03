@@ -60,7 +60,8 @@ export function designatedRequirement(output) {
 
 /**
  * Champs utiles de `codesign -dv --verbose=4` (écrits sur la sortie d'erreur) : identifiant,
- * autorités (chaîne du certificat), équipe, signature ad hoc, environnement d'exécution renforcé.
+ * autorités (chaîne du certificat), équipe, signature ad hoc, signature de l'éditeur de liens,
+ * environnement d'exécution renforcé.
  */
 export function signatureDetails(output) {
   const field = (key) => new RegExp(`^${key}=(.*)$`, 'm').exec(output)?.[1]?.trim() ?? null;
@@ -70,8 +71,20 @@ export function signatureDetails(output) {
     authorities: [...output.matchAll(/^Authority=(.*)$/gm)].map((m) => m[1].trim()),
     team: field('TeamIdentifier'),
     adhoc: field('Signature') === 'adhoc' || flags.includes('adhoc'),
+    linkerSigned: flags.includes('linker-signed'),
     runtime: flags.includes('runtime'),
   };
+}
+
+/**
+ * Application que personne n'a signée : compilée sans certificat, Tauri n'y pose aucune signature.
+ * Le paquet n'a pas de sceau de ses ressources (`Contents/_CodeSignature/CodeResources`, `sealed`)
+ * et son exécutable ne porte que la signature ad hoc de l'éditeur de liens. `codesign --verify`
+ * répond alors « code has no resources but signature indicates they must be present » : ce n'est
+ * pas une application abîmée, et le script le dit autrement.
+ */
+export function isUnsignedBundle({ sealed, details }) {
+  return !sealed && details.authorities.length === 0 && (details.adhoc || details.linkerSigned);
 }
 
 /**
