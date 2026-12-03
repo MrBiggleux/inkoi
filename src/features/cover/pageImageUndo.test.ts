@@ -71,10 +71,7 @@ describe('« Annuler » rend exactement l’état d’avant', () => {
       pageMoveToCover(before.cover, { attachment: Y }, [2])!,
     );
     expect(moved.put).toBeNull();
-    await backend.movePageImage(
-      id,
-      undoToCover(await stored(), moved, before.cover, [2], (await stored()).content)!,
-    );
+    await backend.movePageImage(id, undoToCover(await stored(), moved, before.cover, [2])!);
     expect(await stored()).toEqual(before);
   });
 
@@ -89,10 +86,7 @@ describe('« Annuler » rend exactement l’état d’avant', () => {
       id,
       pageMoveToCover(before.cover, { attachment: X }, [1])!,
     );
-    await backend.movePageImage(
-      id,
-      undoToCover(await stored(), moved, before.cover, [1], (await stored()).content)!,
-    );
+    await backend.movePageImage(id, undoToCover(await stored(), moved, before.cover, [1])!);
     const after = await stored();
     expect(after.content).toEqual(before.content);
     expect(after.cover).toEqual(before.cover);
@@ -109,10 +103,7 @@ describe('« Annuler » rend exactement l’état d’avant', () => {
     );
     // Gardé avec la couverture, comme la légende.
     expect(moved.cover?.image).toEqual(attrs);
-    await backend.movePageImage(
-      id,
-      undoToCover(await stored(), moved, null, [1], (await stored()).content)!,
-    );
+    await backend.movePageImage(id, undoToCover(await stored(), moved, null, [1])!);
     expect(JSON.stringify((await stored()).content)).toContain('blk-42');
     expect(await stored()).toEqual(before);
   });
@@ -134,7 +125,7 @@ describe('« Annuler » rend exactement l’état d’avant', () => {
     const edited = doc(copy, ...(mid.content as { content: unknown[] }).content);
     await backend.updatePage(id, { content: edited });
     // Le bloc échangé est maintenant en [2] ; l'indication de place n'est plus juste.
-    const undo = undoToCover(await stored(), moved, before.cover, [2], mid.content)!;
+    const undo = undoToCover(await stored(), moved, before.cover, [2])!;
     expect(undo.take).toEqual({ value: Y, path: [2] });
     await backend.movePageImage(id, undo);
     const after = await stored();
@@ -158,10 +149,7 @@ describe('relecture de la PR 570 : la même image citée deux fois', () => {
       pageMoveToCover(null, { attachment: X, ...mine }, [0])!,
     );
     expect(moved.cover?.image).toEqual(mine);
-    const undo = await backend.movePageImage(
-      id,
-      undoToCover(await stored(), moved, null, [0], (await stored()).content)!,
-    );
+    const undo = await backend.movePageImage(id, undoToCover(await stored(), moved, null, [0])!);
     // Le bloc est vraiment rentré, et le moteur le dit.
     expect(undo.put).toBe(X);
     expect(await stored()).toEqual(before);
@@ -180,10 +168,36 @@ describe('relecture de la PR 570 : la même image citée deux fois', () => {
       id,
       pageMoveToCover(null, { attachment: X, ratio: 1.5 }, [0])!,
     );
-    const undo = await backend.movePageImage(
-      id,
-      undoToCover(await stored(), moved, null, [0], (await stored()).content)!,
+    const undo = await backend.movePageImage(id, undoToCover(await stored(), moved, null, [0])!);
+    expect(undo.put).toBe(X);
+    expect(await stored()).toEqual(before);
+  });
+
+  it('relecture de la PR 587 : la couverture a perdu ce qu’elle gardait depuis le geste, « Annuler » remet le bloc que le cœur a compté', async () => {
+    // Le bloc sorti porte une légende ; l'autre bloc de la même image n'en a pas : pas un double.
+    const content = doc(
+      img({ attachment: '@X', caption: 'Quais' }),
+      p('milieu'),
+      img({ attachment: '@X' }),
     );
+    const { backend, id, X, stored } = await setup(content, null);
+    const before = await stored();
+    const moved = await backend.movePageImage(
+      id,
+      pageMoveToCover(null, { attachment: X, caption: 'Quais' }, [0])!,
+    );
+    expect(moved).toMatchObject({ twins: 0, cover: { value: X, image: { caption: 'Quais' } } });
+    // La même image rechoisie comme couverture (sélecteur, synchronisation) : la légende gardée
+    // n'y est plus. Le cœur a compté les doubles du bloc **avec** sa légende : c'est lui qui
+    // revient, pas un bloc refait depuis la couverture de maintenant, que l'autre bloc couvrirait.
+    await backend.updatePage(id, { cover: { type: 'image', value: X, y: 50 } });
+    const request = undoToCover(await stored(), moved, null, [0])!;
+    expect(request.put).toEqual({
+      node: img({ attachment: X, caption: 'Quais' }),
+      path: [0],
+      twins: 0,
+    });
+    const undo = await backend.movePageImage(id, request);
     expect(undo.put).toBe(X);
     expect(await stored()).toEqual(before);
   });
@@ -200,10 +214,9 @@ describe('relecture de la PR 570 : la même image citée deux fois', () => {
       pageMoveToCover(before.cover, { attachment: X }, [0])!,
     );
     expect(moved.put).toBeNull();
-    const after = await stored();
     // Le bouton « Annuler » reste dans le centre de notifications : il peut servir deux fois.
     for (let i = 0; i < 2; i++) {
-      const undo = undoToCover(await stored(), moved, before.cover, [0], after.content);
+      const undo = undoToCover(await stored(), moved, before.cover, [0]);
       if (undo) await backend.movePageImage(id, undo);
     }
     expect(await stored()).toEqual(before);
@@ -225,10 +238,7 @@ describe('relecture de la PR 570 : la même image citée deux fois', () => {
     );
     expect(moved.put).not.toBeNull();
     // « Annuler » : X ressort, et Y revient à sa place, même si son double est encore là.
-    await backend.movePageImage(
-      id,
-      undoToCover(await stored(), moved, before.cover, [2], (await stored()).content)!,
-    );
+    await backend.movePageImage(id, undoToCover(await stored(), moved, before.cover, [2])!);
     expect(await stored()).toEqual(before);
   });
 

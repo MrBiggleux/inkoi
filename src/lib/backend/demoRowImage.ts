@@ -178,6 +178,56 @@ function covering(root: Block, node: unknown, value: string): number {
   return walk(root);
 }
 
+/**
+ * Ce qu'une image garde avec sa couverture, valeurs douteuses écartées (`kept_image_attrs` du
+ * cœur, règle de `keptImageAttrs` de l'interface, qui l'écrit).
+ */
+function keptImageAttrs(keep: unknown): Json {
+  if (!isRecord(keep)) return {};
+  const kept: Json = {};
+  for (const key of ['alt', 'title', 'caption', 'blockId', 'decoration'])
+    if (text(keep[key])) kept[key] = keep[key];
+  const { width, ratio } = keep;
+  if (typeof width === 'number' && Number.isFinite(width) && width > 0 && width <= 100)
+    kept.width = width;
+  if (typeof ratio === 'number' && Number.isFinite(ratio) && ratio > 0) kept.ratio = ratio;
+  return kept;
+}
+
+/**
+ * Bloc image que redevient une image de couverture, avec ce qu'elle garde (`keep`), comme
+ * `image_of_cover` du cœur : la pièce jointe reste une pièce jointe, toute autre adresse va dans
+ * `src`. `null` sans image en couverture.
+ */
+function imageOfCover(cover: string | null, keep: unknown): Block | null {
+  if (!cover) return null;
+  const key = isAttachmentId(cover) ? 'attachment' : 'src';
+  return { type: 'image', attrs: { [key]: cover, ...keptImageAttrs(keep) } };
+}
+
+/**
+ * Bloc qu'« Annuler » remettrait après un geste qui a écrit cette ligne : celui dont le geste
+ * compte les doubles (`twins`). L'interface doit remettre le même (`imageOfCover` de
+ * `features/database/rowImageMove.ts`), ce que tient la suite partagée (`demoRowImage.test.ts`).
+ */
+export const rowUndoBlock = (row: Json): Block | null =>
+  imageOfCover(coverRef(row), isRecord(row.coverLook) ? row.coverLook.image : null);
+
+/** Le même bloc pour la couverture écrite d'une page (`imageOfPageCover` de l'interface). */
+export const pageUndoBlock = (cover: Json | null): Block | null =>
+  imageOfCover(cover ? coverRef({ cover }) : null, cover?.image);
+
+/**
+ * Compte rendu avec le geste pour son « Annuler » (`undo_twins` du cœur) : les blocs du contenu
+ * écrit qui portent déjà tout ce que porterait le bloc que l'annulation remettrait (`back`).
+ * Zéro sans image en couverture.
+ */
+function undoTwins(content: unknown, back: Block | null): number {
+  const value = imageRef(back);
+  if (!value || !isRecord(content)) return 0;
+  return covering(content as Block, back, value);
+}
+
 /** Ce que le geste a fait dans le contenu (`ContentMoved` du cœur). */
 interface ContentMoved {
   edits: ContentEdit[];
@@ -299,7 +349,7 @@ export function applyRowImageMove(
   move: RowImageMove,
   subject: string,
   aliases: Alias[] = [],
-): { row: Json; content: unknown; put: string | null } {
+): { row: Json; content: unknown; put: string | null; twins: number } {
   const changed = () => new BackendError('rowImageChanged', subject);
   const current = coverState(row);
   const expected = (e: { cover?: unknown; coverLook?: unknown }) =>
@@ -322,7 +372,8 @@ export function applyRowImageMove(
   if (isRecord(move.coverLook)) next.coverLook = structuredClone(move.coverLook);
   const after = [...(coverRef(next) ? [coverRef(next)!] : []), ...contentRefs(nextContent)];
   ensureKept(before, after, aliases, subject);
-  return { row: next, content: nextContent, put: moved.put };
+  const twins = undoTwins(nextContent, rowUndoBlock(next));
+  return { row: next, content: nextContent, put: moved.put, twins };
 }
 
 /**
@@ -335,7 +386,13 @@ export function applyPageImageMove(
   move: PageImageMove,
   subject: string,
   aliases: Alias[] = [],
-): { cover: Json | null; content: unknown; edits: ContentEdit[]; put: string | null } {
+): {
+  cover: Json | null;
+  content: unknown;
+  edits: ContentEdit[];
+  put: string | null;
+  twins: number;
+} {
   const changed = () => new BackendError('rowImageChanged', subject);
   const current = isRecord(cover) ? cover : null;
   if (!move.expect.some((e) => sameJson(e ?? null, current))) throw changed();
@@ -351,5 +408,6 @@ export function applyPageImageMove(
   if (shape) throw new BackendError('invalidContent', subject, shape);
   const next = isRecord(move.cover) ? (structuredClone(move.cover) as Json) : null;
   ensureKept(before, refs(next, doc), aliases, subject);
-  return { cover: next, content: doc, edits, put };
+  const twins = undoTwins(doc, pageUndoBlock(next));
+  return { cover: next, content: doc, edits, put, twins };
 }

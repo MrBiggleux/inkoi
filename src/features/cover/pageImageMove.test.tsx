@@ -178,6 +178,23 @@ describe('page ordinaire : du contenu vers la couverture', () => {
     expect(normalizePm(after.content)).toEqual(normalizePm(before.content));
   });
 
+  it('le compte des doubles vient du cœur : une lecture de la page en échec après le geste ne change rien à « Annuler »', async () => {
+    await open(doc(photo(), paragraph('milieu'), photo()));
+    const before = await stored();
+    // Toute lecture de la page échoue entre le geste et « Annuler » : l'interface n'a, pour
+    // compter les doubles du bloc à remettre, que ce que le cœur a rendu avec le geste.
+    const read = vi
+      .spyOn(demoBackend, 'getPage')
+      .mockRejectedValue(new Error('lecture impossible'));
+    await toCover(0);
+    read.mockRestore();
+    await undo();
+    const after = await stored();
+    expect(after.cover).toBeNull();
+    expect(after.refs).toEqual([PHOTO, PHOTO]);
+    expect(normalizePm(after.content)).toEqual(normalizePm(before.content));
+  }, 15_000);
+
   it('relecture de 597b8dd : image déjà en couverture, un second « Annuler » ne remet pas de second bloc', async () => {
     const cover: PageCover = { type: 'image', value: PHOTO };
     await open(doc(photo(), paragraph('Après')), cover);
@@ -578,25 +595,25 @@ describe('page ordinaire : le geste voulu', () => {
 
   it('« Annuler » ne fait rien si la couverture ou l’image a changé depuis', () => {
     const written: PageCover = { type: 'image', value: PHOTO };
-    const moved = { cover: written, put: null };
+    const moved = { cover: written, put: null, twins: 0 };
     const content = doc(paragraph('Texte'));
     // La couverture a été changée, ou retirée.
     expect(
-      undoToCover({ cover: { type: 'image', value: WEB }, content }, moved, null, [0], content),
+      undoToCover({ cover: { type: 'image', value: WEB }, content }, moved, null, [0]),
     ).toBeNull();
-    expect(undoToCover({ cover: null, content }, moved, null, [0], content)).toBeNull();
-    expect(undoToCover({ cover: written, content }, moved, null, [1], content)).toMatchObject({
+    expect(undoToCover({ cover: null, content }, moved, null, [0])).toBeNull();
+    expect(undoToCover({ cover: written, content }, moved, null, [1])).toMatchObject({
       take: null,
       put: { path: [1], twins: 0 },
       cover: null,
     });
-    // Le contenu d'après le geste avait déjà un double de l'image : le bloc remis le sait.
-    const twin = doc(image({ attachment: PHOTO }), paragraph('Texte'));
-    expect(undoToCover({ cover: written, content }, moved, null, [1], twin)).toMatchObject({
-      put: { path: [1], twins: 1 },
-    });
+    // Le cœur a compté un double de l'image dans le contenu écrit : le bloc remis reprend son
+    // compte tel quel, sans recompter sur ce qui est enregistré au moment d'annuler.
+    expect(
+      undoToCover({ cover: written, content }, { ...moved, twins: 1 }, null, [1]),
+    ).toMatchObject({ put: { path: [1], twins: 1 } });
     // Vers le contenu : la page a repris une couverture, ou l'image a quitté le contenu.
-    const back = { cover: null, put: PHOTO };
+    const back = { cover: null, put: PHOTO, twins: 0 };
     const withImage = doc(image({ attachment: PHOTO }));
     expect(undoToContent({ cover: written, content: withImage }, back, written)).toBeNull();
     expect(undoToContent({ cover: null, content }, back, written)).toBeNull();

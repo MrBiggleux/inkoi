@@ -809,7 +809,8 @@ export interface RowImageMove {
   /**
    * Bloc image (JSON) qui entre dans le contenu, et sa place. Il n'entre que si le contenu n'a pas
    * plus de `twins` blocs de la même image qui portent déjà tout ce qu'il porte (`twins` : ceux que
-   * le contenu avait juste après le geste qu'une annulation défait ; zéro par défaut).
+   * le contenu avait juste après le geste qu'une annulation défait, tels que le cœur les a comptés
+   * et rendus avec lui, `PageImageMoved.twins` / `RowImageMoved.twins` ; zéro par défaut).
    */
   put?: { node: unknown; path: number[]; twins?: number } | null;
   /** Couverture après le geste ; absente, la ligne n'en porte pas la clé. */
@@ -831,7 +832,8 @@ export interface PageImageMove {
   /**
    * Bloc image (JSON) qui entre dans le contenu, et sa place. Il n'entre que si le contenu n'a pas
    * plus de `twins` blocs de la même image qui portent déjà tout ce qu'il porte (`twins` : ceux que
-   * le contenu avait juste après le geste qu'une annulation défait ; zéro par défaut).
+   * le contenu avait juste après le geste qu'une annulation défait, tels que le cœur les a comptés
+   * et rendus avec lui, `PageImageMoved.twins` / `RowImageMoved.twins` ; zéro par défaut).
    */
   put?: { node: unknown; path: number[]; twins?: number } | null;
   /** Couverture après le geste ; absente ou `null` : la page n'en a plus. */
@@ -847,6 +849,12 @@ export interface PageImageMove {
 export interface PageImageMoved {
   cover: PageCover | null;
   put: string | null;
+  /**
+   * Blocs du contenu écrit qui portent déjà tout ce que porterait le bloc remis par « Annuler » :
+   * l'image de la couverture écrite, avec ce qu'elle garde (`undo_twins` du cœur, calculé dans la
+   * transaction). L'annulation le renvoie tel quel (`put.twins`) ; zéro sans image en couverture.
+   */
+  twins: number;
 }
 
 /** Ce que le geste a écrit : la ligne (sans son contenu), son contenu et l'aperçu de sa carte. */
@@ -860,4 +868,10 @@ export interface RowImageMoved {
    * tout ce qu'il porterait) : une image intégrée y porte l'identifiant de sa pièce jointe.
    */
   put: string | null;
+  /**
+   * Blocs du contenu écrit qui portent déjà tout ce que porterait le bloc remis par « Annuler » :
+   * l'image de la couverture écrite, avec ce qu'elle garde (`coverLook.image`). L'annulation le
+   * renvoie tel quel (`put.twins`) ; zéro sans image en couverture.
+   */
+  twins: number;
 }

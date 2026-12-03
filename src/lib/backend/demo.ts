@@ -1998,6 +1998,8 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
           preview: moved.content === null ? null : rowPreview(moved.content),
           // Le bloc réellement entré, pas celui que le geste demandait.
           put: moved.put,
+          // Doubles du bloc qu'« Annuler » remettrait, comptés sur le contenu écrit.
+          twins: moved.twins,
         };
       });
     },
@@ -2053,8 +2055,9 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
         }
         const written = (moved.cover as PageCover | null) ?? null;
         pages.set(id, { ...page, cover: written, content, updatedAt: new Date().toISOString() });
-        // Le bloc réellement entré, pas celui que le geste demandait.
-        return { cover: structuredClone(written), put: moved.put };
+        // Le bloc réellement entré, pas celui que le geste demandait ; les doubles du bloc
+        // qu'« Annuler » remettrait, comptés sur le contenu écrit.
+        return { cover: structuredClone(written), put: moved.put, twins: moved.twins };
       });
     },
 

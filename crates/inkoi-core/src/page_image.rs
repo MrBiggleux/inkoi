@@ -72,6 +72,10 @@ pub struct PageImageMove {
 pub struct PageImageMoved {
     pub cover: Option<Value>,
     pub put: Option<String>,
+    /// Blocs du contenu écrit identiques à celui que remettrait « Annuler » : l'image de la
+    /// couverture écrite, avec ce qu'elle garde ([`row_image::undo_twins`]). L'annulation le
+    /// renvoie tel quel dans [`PutImage::twins`] ; zéro sans image en couverture.
+    pub twins: usize,
 }
 
 /// Image d'une couverture de page ; `None` sans image (dégradé, couleur, rien).
@@ -95,6 +99,8 @@ pub struct Applied {
     pub edits: Vec<ContentEdit>,
     /// Référence du bloc image réellement entré dans le contenu (`None` : aucun).
     pub put: Option<String>,
+    /// Blocs du contenu d'après identiques à celui que remettrait « Annuler » ([`PageImageMoved::twins`]).
+    pub twins: usize,
 }
 
 /// Applique le geste à la couverture d'une page et au contenu de son document (`doc`, modifié en
@@ -125,10 +131,13 @@ pub fn apply(
     })?;
     let after = mv.cover.clone().filter(Value::is_object);
     row_image::ensure_kept(&before, &refs(after.as_ref(), doc), aliases, subject)?;
+    let keep = after.as_ref().and_then(|cover| cover.get("image"));
+    let twins = row_image::undo_twins(Some(doc), cover_image(after.as_ref()).as_deref(), keep);
     Ok(Applied {
         cover: after,
         edits: moved.edits,
         put: moved.put,
+        twins,
     })
 }
 
@@ -262,6 +271,7 @@ impl SqliteStore {
         Ok(PageImageMoved {
             cover: applied.cover,
             put: applied.put,
+            twins: applied.twins,
         })
     }
 }

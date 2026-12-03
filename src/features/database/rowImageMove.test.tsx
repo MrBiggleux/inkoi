@@ -13,11 +13,12 @@ import { normalizePm } from '@/features/editor/collab';
 import { imageCoverAction } from '@/features/editor/imageCover';
 import { settle } from '@/features/lighten/testEditors';
 import { isAttachmentId } from '@/lib/attachmentId';
-import { backend } from '@/lib/backend';
+import { backend, type RowImageMove } from '@/lib/backend';
 import { demoBackend } from '@/lib/backend/demo';
 import type { Page } from '@/lib/types';
 import { useToasts } from '@/store/toasts';
 import { rewriteTimeout } from './rowRewrite';
+import { rowWritten } from './rowSync';
 import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
 import { DatabaseView } from './DatabaseView';
@@ -374,6 +375,51 @@ describe('relecture de 2322d65 : deux blocs identiques de la même image', () =>
     const before = await stored();
     await toCover();
     expect(refsIn((await stored()).content)).toEqual([PHOTO]);
+    await undo();
+    const after = await stored();
+    expect(after.row.cover).toBeUndefined();
+    expect(normalizePm(after.content)).toEqual(normalizePm(before.content));
+  });
+
+  it('le compte des doubles du bloc remis est celui que le cœur rend avec le geste', async () => {
+    const twin = { type: 'image', attrs: { attachment: PHOTO, ratio: 1.5 } };
+    await mount({}, doc(twin, text('milieu'), twin, text('fin')));
+    const real = demoBackend.moveRowImage.bind(demoBackend);
+    const requests: RowImageMove[] = [];
+    // Le cœur rend un compte que l'interface ne retrouverait pas en recomptant (le contenu a un
+    // double, pas sept) : s'il part tel quel avec « Annuler », c'est qu'elle ne recompte pas.
+    vi.spyOn(demoBackend, 'moveRowImage').mockImplementation(async (...args) => {
+      requests.push(args[2]);
+      const moved = await real(...args);
+      return requests.length === 1 ? { ...moved, twins: 7 } : moved;
+    });
+    await toCover();
+    await undo();
+    expect(requests[1].put?.twins).toBe(7);
+    expect(refsIn((await stored()).content)).toEqual([PHOTO, PHOTO]);
+  });
+
+  it('relecture de la PR 587 : la couverture a perdu ce qu’elle gardait depuis le geste, « Annuler » remet le bloc que le cœur a compté', async () => {
+    // Le bloc sorti porte une légende ; l'autre bloc de la même image n'en a pas : pas un double.
+    const mine = { type: 'image', attrs: { attachment: PHOTO, caption: 'Quais' } };
+    const other = { type: 'image', attrs: { attachment: PHOTO } };
+    await mount({}, doc(mine, text('milieu'), other, text('fin')));
+    const before = await stored();
+    await toCover();
+    const mid = await stored();
+    expect(mid.row).toMatchObject({ cover: PHOTO, coverLook: { image: { caption: 'Quais' } } });
+    // La ligne réécrite d'ailleurs (autre appareil) : même image, sans ce qu'elle gardait. Les
+    // vues la reçoivent comme toute ligne écrite hors d'elles.
+    const base = (await backend.getPage(id)).content as { rows: Row[] };
+    const elsewhere: Row = { ...mid.row, coverLook: { y: 50 } };
+    await backend.updatePage(id, {
+      content: { ...base, rows: base.rows.map((r) => (r.id === 'r1' ? elsewhere : r)) },
+    });
+    await act(async () => rowWritten(id, elsewhere));
+    await settle(50);
+    expect((await stored()).row.coverLook).toEqual({ y: 50 });
+    // Le cœur a compté les doubles du bloc **avec** sa légende : c'est lui qui revient, pas un
+    // bloc refait depuis la couverture de maintenant, que l'autre bloc couvrirait.
     await undo();
     const after = await stored();
     expect(after.row.cover).toBeUndefined();

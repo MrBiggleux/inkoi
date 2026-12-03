@@ -1,5 +1,5 @@
 {
-  "_comment": "Image déplacée entre le contenu d'une page ordinaire et sa couverture : suite partagée entre le cœur (page_image::apply) et le moteur de démonstration (applyPageImageMove). cover : couverture enregistrée ; aliases : images intégrées sorties en pièces jointes pour ce geste ; edits : changements de blocs à reporter dans l'état Yjs du document ; put : référence du bloc image réellement entré dans le contenu (null : aucun, même si le geste en demandait un).",
+  "_comment": "Image déplacée entre le contenu d'une page ordinaire et sa couverture : suite partagée entre le cœur (page_image::apply) et le moteur de démonstration (applyPageImageMove). cover : couverture enregistrée ; aliases : images intégrées sorties en pièces jointes pour ce geste ; edits : changements de blocs à reporter dans l'état Yjs du document ; put : référence du bloc image réellement entré dans le contenu (null : aucun, même si le geste en demandait un). twins : blocs du contenu écrit qui portent déjà tout ce que porterait le bloc remis par « Annuler » (l'image de la couverture écrite, avec ce qu'elle garde) ; absent : zéro.",
   "cases": [
     {
       "name": "vers la couverture : l'image quitte le contenu",
@@ -1196,7 +1196,8 @@
         ]
       },
       "edits": [],
-      "put": null
+      "put": null,
+      "twins": 1
     },
     {
       "name": "échange alors que le contenu cite déjà l'ancienne couverture : l'image part, aucun bloc n'entre",
@@ -1391,7 +1392,8 @@
           ]
         }
       ],
-      "put": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+      "put": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png",
+      "twins": 1
     },
     {
       "name": "image déjà en couverture mise en couverture : elle quitte le contenu, la couverture reste",
@@ -2373,7 +2375,8 @@
         ]
       },
       "edits": [],
-      "put": null
+      "put": null,
+      "twins": 1
     },
     {
       "name": "second « Annuler » : le bloc remis à côté de son double y est déjà, rien n'entre (twins)",
@@ -2672,7 +2675,484 @@
         ]
       },
       "edits": [],
-      "put": null
+      "put": null,
+      "twins": 1
+    },
+    {
+      "name": "vers la couverture : la même photo deux fois, son double est compté avec le geste (twins)",
+      "cover": null,
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "caption": "Quais"
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "milieu"
+              }
+            ]
+          },
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "caption": "Quais"
+            }
+          }
+        ]
+      },
+      "move": {
+        "expect": [
+          null
+        ],
+        "take": {
+          "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+          "path": [
+            0
+          ]
+        },
+        "cover": {
+          "type": "image",
+          "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+          "image": {
+            "caption": "Quais"
+          }
+        }
+      },
+      "cover_after": {
+        "type": "image",
+        "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+        "image": {
+          "caption": "Quais"
+        }
+      },
+      "content_after": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "milieu"
+              }
+            ]
+          },
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "caption": "Quais"
+            }
+          }
+        ]
+      },
+      "edits": [
+        {
+          "parent": [],
+          "index": 0,
+          "remove": 1,
+          "insert": []
+        }
+      ],
+      "put": null,
+      "twins": 1
+    },
+    {
+      "name": "vers la couverture : un bloc de la même image qui ne porte pas tout n'est pas un double (twins)",
+      "cover": null,
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "caption": "A"
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "milieu"
+              }
+            ]
+          },
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "caption": "B"
+            }
+          }
+        ]
+      },
+      "move": {
+        "expect": [
+          null
+        ],
+        "take": {
+          "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+          "path": [
+            0
+          ]
+        },
+        "cover": {
+          "type": "image",
+          "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+          "image": {
+            "caption": "A"
+          }
+        }
+      },
+      "cover_after": {
+        "type": "image",
+        "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+        "image": {
+          "caption": "A"
+        }
+      },
+      "content_after": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "milieu"
+              }
+            ]
+          },
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "caption": "B"
+            }
+          }
+        ]
+      },
+      "edits": [
+        {
+          "parent": [],
+          "index": 0,
+          "remove": 1,
+          "insert": []
+        }
+      ],
+      "put": null,
+      "twins": 0
+    },
+    {
+      "name": "échange : les doubles comptés sont ceux de la nouvelle couverture, pas du bloc entré (twins)",
+      "cover": {
+        "type": "image",
+        "value": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+      },
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "milieu"
+              }
+            ]
+          },
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "width": 60
+            }
+          }
+        ]
+      },
+      "move": {
+        "expect": [
+          {
+            "type": "image",
+            "value": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+          }
+        ],
+        "take": {
+          "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+          "path": [
+            0
+          ]
+        },
+        "put": {
+          "node": {
+            "type": "image",
+            "attrs": {
+              "attachment": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+            }
+          },
+          "path": [
+            0
+          ]
+        },
+        "cover": {
+          "type": "image",
+          "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+        }
+      },
+      "cover_after": {
+        "type": "image",
+        "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+      },
+      "content_after": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "milieu"
+              }
+            ]
+          },
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "width": 60
+            }
+          }
+        ]
+      },
+      "edits": [
+        {
+          "parent": [],
+          "index": 0,
+          "remove": 1,
+          "insert": [
+            {
+              "type": "image",
+              "attrs": {
+                "attachment": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png"
+              }
+            }
+          ]
+        }
+      ],
+      "put": "9b1c2d3e-4f50-4a61-8b72-c3d4e5f60718.png",
+      "twins": 1
+    },
+    {
+      "name": "ce que garde la couverture : seules les valeurs admises comptent, une adresse va dans src (twins)",
+      "cover": null,
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "image",
+            "attrs": {
+              "src": "https://exemple.org/quais.jpg",
+              "caption": "Quais",
+              "width": 150
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "milieu"
+              }
+            ]
+          },
+          {
+            "type": "image",
+            "attrs": {
+              "src": "https://exemple.org/quais.jpg",
+              "caption": "Quais"
+            }
+          }
+        ]
+      },
+      "move": {
+        "expect": [
+          null
+        ],
+        "take": {
+          "value": "https://exemple.org/quais.jpg",
+          "path": [
+            0
+          ]
+        },
+        "cover": {
+          "type": "image",
+          "value": "https://exemple.org/quais.jpg",
+          "image": {
+            "caption": "Quais",
+            "alt": "",
+            "width": 150,
+            "ratio": 0
+          }
+        }
+      },
+      "cover_after": {
+        "type": "image",
+        "value": "https://exemple.org/quais.jpg",
+        "image": {
+          "caption": "Quais",
+          "alt": "",
+          "width": 150,
+          "ratio": 0
+        }
+      },
+      "content_after": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "milieu"
+              }
+            ]
+          },
+          {
+            "type": "image",
+            "attrs": {
+              "src": "https://exemple.org/quais.jpg",
+              "caption": "Quais"
+            }
+          }
+        ]
+      },
+      "edits": [
+        {
+          "parent": [],
+          "index": 0,
+          "remove": 1,
+          "insert": []
+        }
+      ],
+      "put": null,
+      "twins": 1
+    },
+    {
+      "name": "vers le contenu : plus de couverture, aucun double à compter (twins)",
+      "cover": {
+        "type": "image",
+        "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+      },
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Texte"
+              }
+            ]
+          },
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+            }
+          }
+        ]
+      },
+      "move": {
+        "expect": [
+          {
+            "type": "image",
+            "value": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+          }
+        ],
+        "put": {
+          "node": {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "caption": "Quais"
+            }
+          },
+          "path": [
+            0
+          ]
+        },
+        "cover": null
+      },
+      "cover_after": null,
+      "content_after": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+              "caption": "Quais"
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Texte"
+              }
+            ]
+          },
+          {
+            "type": "image",
+            "attrs": {
+              "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"
+            }
+          }
+        ]
+      },
+      "edits": [
+        {
+          "parent": [],
+          "index": 0,
+          "remove": 0,
+          "insert": [
+            {
+              "type": "image",
+              "attrs": {
+                "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+                "caption": "Quais"
+              }
+            }
+          ]
+        }
+      ],
+      "put": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg",
+      "twins": 0
     }
   ]
 }

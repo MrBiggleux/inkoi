@@ -198,11 +198,11 @@ export function usePageImageMove(pageId: string, cover: PageCover | null) {
         pageMoveToCover(previous, attrs, path, await keepsImagesInline(pageId)),
       );
       if (!moved || moved === 'failed') return;
-      // Le contenu juste après le geste : le bloc que remet « Annuler » y compte ses doubles.
-      const after = (await stored())?.content ?? null;
+      // Les doubles du bloc que remet « Annuler » sont comptés par le cœur, avec le geste
+      // (`moved.twins`) : aucune lecture de plus, qu'un échec ou un autre geste fausserait.
       offerUndo(
         translate(moved.put ? 'cover.imageMove.swapped' : 'cover.imageMove.toCover'),
-        (now) => undoToCover(now, moved, previous, path, after),
+        (now) => undoToCover(now, moved, previous, path),
       );
     };
 

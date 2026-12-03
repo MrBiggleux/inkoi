@@ -550,6 +550,12 @@ fn shared_cases() {
                 // Le bloc annoncé comme entré est celui qui l'est vraiment.
                 let put = applied.put.map_or(Value::Null, Value::String);
                 assert_eq!(put, case.get("put").cloned().unwrap_or(Value::Null), "{name}");
+                // Doubles du bloc qu'« Annuler » remettrait, comptés sur le contenu écrit.
+                assert_eq!(
+                    json!(applied.twins),
+                    case.get("twins").cloned().unwrap_or(json!(0)),
+                    "{name}"
+                );
                 let state = ydoc::seed_state("page", &case["content"]).unwrap();
                 let (_, written) = ydoc::edit_blocks_update(&state, 7, &applied.edits).unwrap();
                 assert_eq!(ydoc::normalize(&written), ydoc::normalize(&doc), "{name}");
@@ -593,6 +599,49 @@ fn a_block_is_reported_as_entered_only_when_it_is() {
         .move_page_image(&id, &to_content(image(PHOTO, ""), cover(PHOTO), vec![0]), dir.path())
         .unwrap();
     assert_eq!(moved.put.as_deref(), Some(PHOTO));
+}
+
+/// Le compte des doubles du bloc qu'« Annuler » remettrait est rendu avec le geste, calculé dans
+/// la transaction sur le contenu écrit : l'interface ne relit pas la page pour le faire, et une
+/// lecture en échec ou un second geste écrit entre-temps ne le fausse plus. Renvoyé tel quel,
+/// il remet le bloc à côté de son double, une fois.
+#[test]
+fn the_twins_of_the_block_to_put_back_come_with_the_gesture() {
+    let store = SqliteStore::open_in_memory().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let before = doc(vec![image(PHOTO, "Quais"), p("milieu"), image(PHOTO, "Quais")]);
+    let id = page(&store, before.clone(), None, true);
+    let written = json!({ "type": "image", "value": PHOTO, "image": { "caption": "Quais" } });
+    let moved = store
+        .move_page_image(
+            &id,
+            &to_cover(PHOTO, vec![0], Value::Null, written.clone(), None),
+            dir.path(),
+        )
+        .unwrap();
+    assert_eq!(moved.twins, 1);
+    // « Annuler », avec le compte rendu : le bloc revient à côté de son double.
+    let undo = |twins| PageImageMove {
+        expect: vec![written.clone()],
+        take: None,
+        put: Some(PutImage {
+            node: image(PHOTO, "Quais"),
+            path: vec![0],
+            twins,
+        }),
+        cover: None,
+    };
+    let back = store.move_page_image(&id, &undo(moved.twins), dir.path()).unwrap();
+    assert_eq!(back.put.as_deref(), Some(PHOTO));
+    assert_eq!(back.twins, 0, "plus de couverture : aucun double à compter");
+    assert_eq!(contents(&store, &id), ydoc::normalize(&before));
+    // Un second « Annuler » (même compte) le trouve déjà remis : rien n'entre.
+    let again = PageImageMove {
+        expect: vec![Value::Null],
+        ..undo(moved.twins)
+    };
+    assert_eq!(store.move_page_image(&id, &again, dir.path()).unwrap().put, None);
+    assert_eq!(contents(&store, &id), ydoc::normalize(&before));
 }
 
 /// Relecture de la PR 551 (D7) : une image intégrée qui sort en pièce jointe est une conversion de

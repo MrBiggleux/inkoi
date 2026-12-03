@@ -5,7 +5,10 @@ import { getSchema } from '@tiptap/core';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { imageOfPageCover } from '@/features/cover/pageImageMove';
+import { imageOfCover } from '@/features/database/rowImageMove';
 import { documentExtensions } from '@/features/editor/extensions';
+import type { PageCover } from '@/lib/types';
 import { isAttachmentId } from '../attachmentId';
 import * as Y from 'yjs';
 import { demoDocJson, editDemoDoc } from './demoLighten';
@@ -14,6 +17,8 @@ import {
   applyRowImageMove,
   IMAGE_PARENTS,
   lightenGesture,
+  pageUndoBlock,
+  rowUndoBlock,
   type Alias,
   type ContentEdit,
 } from './demoRowImage';
@@ -34,11 +39,16 @@ const {
     move: RowImageMove;
     aliases?: Alias[];
     put?: string | null;
+    twins?: number;
     row_after?: Record<string, unknown>;
     content_after?: unknown;
     error?: string;
   }[];
 };
+
+/** Bloc image de ces attributs, comme l'interface le range dans `put.node` ; `null` sans image. */
+const blockOf = (attrs: Record<string, unknown> | null) =>
+  attrs ? { type: 'image', attrs } : null;
 
 describe('déplacement d’une image, moteur de démonstration', () => {
   it.each(cases.map((c) => [c.name, c] as const))('%s', (_, c) => {
@@ -47,11 +57,16 @@ describe('déplacement d’une image, moteur de démonstration', () => {
       expect(run).toThrow(expect.objectContaining({ code: c.error }) as Error);
       return;
     }
-    const { row, content, put } = run();
+    const { row, content, put, twins } = run();
     expect(row).toEqual(c.row_after);
     expect(content).toEqual(c.content_after);
     // Le bloc annoncé comme entré est celui qui l'est vraiment.
     expect(put).toBe(c.put ?? null);
+    // Doubles du bloc qu'« Annuler » remettrait, comptés sur le contenu écrit.
+    expect(twins).toBe(c.twins ?? 0);
+    // Ce bloc, tel que l'interface le construit pour « Annuler » (`imageOfCover`), est celui que
+    // le moteur a compté : la règle de ce qu'une image garde existe des deux côtés.
+    expect(blockOf(imageOfCover(row))).toEqual(rowUndoBlock(row));
   });
 });
 
@@ -70,6 +85,7 @@ const { cases: pageCases } = JSON.parse(readFileSync(PAGE_FIXTURE, 'utf8')) as {
     content_after?: unknown;
     edits?: ContentEdit[];
     put?: string | null;
+    twins?: number;
     error?: string;
   }[];
 };
@@ -97,12 +113,17 @@ describe('déplacement d’une image d’une page ordinaire, moteur de démonstr
       expect(run).toThrow(expect.objectContaining({ code: c.error }) as Error);
       return;
     }
-    const { cover, content, edits, put } = run();
+    const { cover, content, edits, put, twins } = run();
     expect(cover).toEqual(c.cover_after);
     expect(content).toEqual(c.content_after);
     expect(edits).toEqual(c.edits);
     // Le bloc annoncé comme entré est celui qui l'est vraiment.
     expect(put).toBe(c.put ?? null);
+    // Doubles du bloc qu'« Annuler » remettrait, comptés sur le contenu écrit.
+    expect(twins).toBe(c.twins ?? 0);
+    // Ce bloc, tel que l'interface le construit pour « Annuler » (`imageOfPageCover`), est celui
+    // que le moteur a compté.
+    expect(blockOf(imageOfPageCover(cover as PageCover | null))).toEqual(pageUndoBlock(cover));
     // Les mêmes changements, appliqués à l'état Yjs du document, donnent le même contenu.
     const ydoc = seedDoc(c.content);
     editDemoDoc(ydoc, edits);

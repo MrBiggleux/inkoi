@@ -111,33 +111,5 @@ export function imageInContent(
   return found;
 }
 
-/**
- * Nombre de blocs image d'un contenu enregistré qui portent déjà tout ce que porte `node` (même
- * image, même valeur pour chacun de ses attributs non nuls et non vides) : la règle du cœur pour
- * écarter un bloc qui n'apporterait rien (`covering`, `crates/inkoi-core/src/row_image.rs`).
- */
-export function twinsOf(content: unknown, node: { attrs: Record<string, unknown> }): number {
-  const value = imageRefOf(node.attrs);
-  if (!value) return 0;
-  const wanted = Object.entries(node.attrs).filter(
-    ([, v]) => v !== null && v !== undefined && v !== '',
-  );
-  const carries = (attrs: Record<string, unknown>) =>
-    wanted.every(([key, v]) => JSON.stringify(attrs[key]) === JSON.stringify(v));
-  const walk = (holder: unknown): number =>
-    isRecord(holder) && Array.isArray(holder.content)
-      ? holder.content.reduce<number>((sum, child: unknown) => {
-          const attrs = isRecord(child) && isRecord(child.attrs) ? child.attrs : null;
-          const twin =
-            isRecord(child) &&
-            child.type === 'image' &&
-            imageRefOf(attrs) === value &&
-            carries(attrs!);
-          return sum + (twin ? 1 : 0) + walk(child);
-        }, 0)
-      : 0;
-  return walk(content);
-}
-
 /** Bloc image (JSON) tel que le contenu le range. */
 export const imageNode = (attrs: Record<string, unknown>) => ({ type: 'image', attrs });

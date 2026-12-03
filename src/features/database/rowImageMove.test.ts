@@ -212,6 +212,7 @@ describe('reprise et repères', () => {
       content: null,
       preview: null,
       put: null,
+      twins: 0,
     };
     expect(replayOf(move, moved).expect).toEqual([
       { cover: null, coverLook: null },

@@ -243,11 +243,17 @@ fn shared_cases() {
             apply_with(&mut row, &mut content, &mv, &aliases, "b/r1"),
             case["error"].as_str(),
         ) {
-            (Ok(put), None) => {
+            (Ok(applied), None) => {
                 assert_eq!(row, case["row_after"], "{name}");
                 assert_eq!(content.unwrap_or(Value::Null), case["content_after"], "{name}");
                 // Le bloc annoncé comme entré est celui qui l'est vraiment.
-                assert_eq!(put.map_or(Value::Null, Value::String), case["put"], "{name}");
+                assert_eq!(applied.put.map_or(Value::Null, Value::String), case["put"], "{name}");
+                // Doubles du bloc qu'« Annuler » remettrait, comptés sur le contenu écrit.
+                assert_eq!(
+                    json!(applied.twins),
+                    case.get("twins").cloned().unwrap_or(json!(0)),
+                    "{name}"
+                );
             }
             (Err(CoreError::RowImageLost(_)), Some("rowImageLost")) => {}
             (Err(CoreError::RowImageChanged(_)), Some("rowImageChanged")) => {}

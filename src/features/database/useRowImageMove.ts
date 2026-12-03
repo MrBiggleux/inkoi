@@ -22,7 +22,6 @@ import {
   moveToCover,
   pathAt,
   replayOf,
-  twinsOf,
 } from './rowImageMove';
 import { rowCoverImage } from './rowLook';
 import { rewriteTimeout } from './rowRewrite';
@@ -314,12 +313,16 @@ export function useRowImageMove(rowId: string) {
         (row, content) => {
           // La couverture a changé depuis : plus rien à annuler.
           if (rowCoverImage(row) !== value) return null;
-          const back = imageOfCover(row);
+          // Le bloc remis est celui que le cœur a compté : l'image de la couverture écrite par le
+          // geste, avec ce qu'elle gardait alors (`moved.row`), pas celle de maintenant, qui a pu
+          // perdre depuis ce qu'elle gardait (ligne réécrite d'ailleurs) sans changer d'image.
+          const back = imageOfCover(moved.row as Pick<Row, 'cover' | 'coverLook'>);
           if (!back) return null;
           const node = { type: 'image', attrs: back };
-          // Blocs identiques au bloc remis que le contenu avait juste après le geste : il n'entre
-          // que si le contenu n'en a pas davantage (pas de second bloc à un second « Annuler »).
-          const twins = twinsOf(moved.content, node);
+          // Blocs identiques à ce bloc que le contenu avait juste après le geste, comptés par le
+          // cœur avec le geste (`moved.twins`, ADR 0006) : il n'entre que si le contenu n'en a
+          // pas davantage (pas de second bloc à un second « Annuler »).
+          const { twins } = moved;
           if (swappedValue) {
             // L'ancienne couverture, telle qu'elle est maintenant dans le contenu, y revient :
             // le bloc que le geste a mis à la place de l'image, pas un autre de la même image.

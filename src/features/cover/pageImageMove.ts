@@ -4,7 +4,6 @@ import {
   imageInContent,
   imageNode,
   keptImageAttrs,
-  twinsOf,
 } from '@/features/editor/imageMove';
 import type { PageImageMove, PageImageMoved } from '@/lib/backend';
 import type { PageCover } from '@/lib/types';
@@ -112,23 +111,30 @@ interface Stored {
  *   et la couverture d'avant revient telle qu'elle était.
  *
  * Le bloc remis peut avoir un double dans le contenu (la même photo insérée deux fois) : il porte
- * donc le nombre de blocs identiques que le contenu avait juste après le geste (`after`, `twins`),
- * et n'entre que si le contenu n'en a pas davantage. Une annulation le remet à côté de son double ;
- * une seconde annulation (le bouton reste dans le centre de notifications) le trouve déjà remis et
- * ne remet rien.
+ * donc le nombre de blocs identiques que le contenu avait juste après le geste (`twins`), et
+ * n'entre que si le contenu n'en a pas davantage. Ce compte est celui du cœur, rendu avec le geste
+ * (`moved.twins`, calculé dans sa transaction sur le contenu écrit) : l'interface ne relit pas la
+ * page pour le refaire (ADR 0006). Une annulation remet le bloc à côté de son double ; une seconde
+ * annulation (le bouton reste dans le centre de notifications) le trouve déjà remis et ne remet
+ * rien.
+ *
+ * Le bloc remis est celui que le cœur a compté : l'image de la couverture **écrite par le geste**
+ * (`moved.cover`), avec ce qu'elle gardait alors. La couverture de maintenant ne sert qu'à vérifier
+ * que c'est toujours la même image : si elle a perdu depuis ce qu'elle gardait (image rechoisie,
+ * synchronisation), un bloc refait d'après elle ne serait plus celui du compte, et un autre bloc
+ * de la même image le ferait écarter.
  */
 export function undoToCover(
   now: Stored,
   moved: PageImageMoved,
   previous: PageCover | null,
   path: number[],
-  after: unknown,
 ): PageImageMove | null {
   const written = moved.cover;
   if (written?.type !== 'image' || now.cover?.type !== 'image') return null;
   if (now.cover.value !== written.value) return null;
-  const back = imageNode(imageOfPageCover(now.cover)!);
-  const twins = twinsOf(after, back);
+  const back = imageNode(imageOfPageCover(written)!);
+  const { twins } = moved;
   if (moved.put) {
     const old = imageInContent(now.content, moved.put, path);
     if (!old) return null;

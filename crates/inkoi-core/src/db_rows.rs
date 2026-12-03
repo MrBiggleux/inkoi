@@ -618,8 +618,8 @@ impl SqliteStore {
             row: Value,
             content: Option<Value>,
             unusual: bool,
-            /// Référence du bloc image réellement entré dans le contenu.
-            put: Option<String>,
+            /// Bloc image réellement entré dans le contenu, et doubles du bloc qu'« Annuler » remettrait.
+            applied: row_image::Applied,
             /// Une image intégrée de la ligne enregistrée sort en pièce jointe (une conversion).
             converts: bool,
         }
@@ -640,13 +640,13 @@ impl SqliteStore {
             let before = row_image::refs(&row, content.as_ref());
             let converts = aliases.iter().any(|(from, _)| before.contains(from));
             // `apply` vérifie aussi la forme du contenu écrit.
-            let put = row_image::apply_with(&mut row, &mut content, mv, aliases, subject)?;
+            let applied = row_image::apply_with(&mut row, &mut content, mv, aliases, subject)?;
             Ok(Checked {
                 position,
                 row,
                 content,
                 unusual,
-                put,
+                applied,
                 converts,
             })
         };
@@ -657,7 +657,7 @@ impl SqliteStore {
                 mut row,
                 content,
                 unusual,
-                put,
+                applied,
                 converts,
             } = check(s)?;
             // La version d'avant est dans la transaction : un échec de l'écriture ne la laisse pas.
@@ -684,7 +684,8 @@ impl SqliteStore {
                 preview: content.as_ref().and_then(preview),
                 row,
                 content,
-                put,
+                put: applied.put,
+                twins: applied.twins,
             })
         })
     }
@@ -1709,6 +1710,64 @@ mod tests {
         );
     }
 
+    /// Le compte des doubles du bloc qu'« Annuler » remettrait est rendu avec le geste, sur le
+    /// contenu écrit dans la transaction (l'image de la couverture écrite, avec ce qu'elle garde) :
+    /// l'interface le renvoie tel quel, sans recompter.
+    #[test]
+    fn the_twins_of_the_block_to_put_back_come_with_the_row_gesture() {
+        use crate::row_image::{CoverState, PlacedImage, PutImage, RowImageMove};
+        const PHOTO: &str = "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg";
+        let store = SqliteStore::open_in_memory().unwrap();
+        let files = tempfile::tempdir().unwrap();
+        let id = base(&store);
+        let twin = json!({ "type": "image", "attrs": { "attachment": PHOTO, "ratio": 1.5 } });
+        let before = json!({ "type": "doc", "content": [twin, doc("milieu")["content"][0], twin] });
+        let mut first = row("r1", "Club photo");
+        first["content"] = before.clone();
+        write(&store, &id, content(vec![first]));
+        let look = json!({ "image": { "ratio": 1.5 } });
+        let to_cover = RowImageMove {
+            expect: vec![CoverState::default()],
+            take: Some(PlacedImage {
+                value: PHOTO.into(),
+                path: vec![0],
+                optional: false,
+            }),
+            put: None,
+            cover: Some(PHOTO.into()),
+            cover_look: Some(look.clone()),
+            over: None,
+        };
+        let moved = store.move_row_image(&id, "r1", &to_cover, files.path()).unwrap();
+        assert_eq!(moved.twins, 1);
+        // « Annuler », avec le compte rendu : le bloc revient à côté de son double, une fois.
+        let undo = RowImageMove {
+            expect: vec![CoverState {
+                cover: json!(PHOTO),
+                cover_look: look,
+            }],
+            take: None,
+            put: Some(PutImage {
+                node: twin.clone(),
+                path: vec![0],
+                twins: moved.twins,
+            }),
+            cover: None,
+            cover_look: None,
+            over: None,
+        };
+        let back = store.move_row_image(&id, "r1", &undo, files.path()).unwrap();
+        assert_eq!(back.put.as_deref(), Some(PHOTO));
+        assert_eq!(back.twins, 0);
+        assert_eq!(store.row_content(&id, "r1").unwrap(), Some(before.clone()));
+        let again = RowImageMove {
+            expect: vec![CoverState::default()],
+            ..undo
+        };
+        assert_eq!(store.move_row_image(&id, "r1", &again, files.path()).unwrap().put, None);
+        assert_eq!(store.row_content(&id, "r1").unwrap(), Some(before));
+    }
+
     /// Image intégrée (`data:`, import ancien) dans le contenu d'une fiche : « Mettre en
     /// couverture » aboutit. Le cœur la sort d'abord en pièce jointe, dans la même opération, et
     /// c'est elle que cite la couverture ; si l'écriture échoue, rien ne reste, pas même le fichier.
@@ -1825,6 +1884,8 @@ mod tests {
         };
         let entered = store.move_row_image(&id, "r1", &back, files.path()).unwrap();
         assert_eq!(entered.put.as_deref(), Some(cover.as_str()));
+        // Plus de couverture : aucun bloc à remettre, aucun double compté.
+        assert_eq!(entered.twins, 0);
         assert_eq!(
             store.row_content(&id, "r1").unwrap(),
             Some(json!({ "type": "doc", "content": [doc("Avant")["content"][0], node] }))

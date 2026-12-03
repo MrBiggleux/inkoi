@@ -53,6 +53,8 @@ pub struct PutImage {
     /// à côté de son double, une seconde annulation ou une reprise qui le trouve déjà remis ne le
     /// remet pas, et une reprise sur le contenu d'avant l'annulation (`over`) le remet. Absent :
     /// zéro, le bloc n'entre que si aucun bloc ne porte déjà tout (un geste ordinaire, rejouable).
+    /// Le cœur le compte lui-même avec le geste ([`undo_twins`], `RowImageMoved::twins`,
+    /// `PageImageMoved::twins`) : l'interface le renvoie sans le recalculer (ADR 0006).
     #[serde(default)]
     pub twins: usize,
 }
@@ -121,6 +123,9 @@ pub struct RowImageMoved {
     /// Référence du bloc image entré dans le contenu, telle qu'écrite : une image intégrée y
     /// porte l'identifiant de sa pièce jointe ([`lighten_gesture`]).
     pub put: Option<String>,
+    /// Blocs du contenu écrit identiques à celui que remettrait « Annuler » ([`undo_twins`]) :
+    /// l'annulation le renvoie tel quel dans [`PutImage::twins`].
+    pub twins: usize,
 }
 
 /// Référence d'un bloc image : sa pièce jointe si elle en a la forme, sinon son adresse (`https:`,
@@ -398,15 +403,23 @@ pub fn apply(row: &mut Value, content: &mut Option<Value>, mv: &RowImageMove, su
     apply_with(row, content, mv, &[], subject).map(|_| ())
 }
 
+/// Ce que le geste a fait, pour sa réponse ([`RowImageMoved`]).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub(crate) struct Applied {
+    /// Référence du bloc image réellement entré dans le contenu ([`ContentMoved::put`]).
+    pub put: Option<String>,
+    /// Blocs du contenu écrit identiques à celui que remettrait « Annuler » ([`undo_twins`]).
+    pub twins: usize,
+}
+
 /// [`apply`], où `aliases` nomme les images intégrées sorties en pièces jointes pour ce geste.
-/// Rend la référence du bloc image réellement entré dans le contenu ([`ContentMoved::put`]).
 pub(crate) fn apply_with(
     row: &mut Value,
     content: &mut Option<Value>,
     mv: &RowImageMove,
     aliases: &[(String, String)],
     subject: &str,
-) -> Result<Option<String>, CoreError> {
+) -> Result<Applied, CoreError> {
     let changed = || CoreError::RowImageChanged(subject.to_owned());
     if !mv.expect.contains(&CoverState::of(row)) {
         return Err(changed());
@@ -439,7 +452,11 @@ pub(crate) fn apply_with(
     }
 
     ensure_kept(&before, &refs(row, content.as_ref()), aliases, subject)?;
-    Ok(moved.put)
+    let keep = row.get("coverLook").and_then(|look| look.get("image"));
+    Ok(Applied {
+        put: moved.put,
+        twins: undo_twins(content.as_ref(), cover_ref(row).as_deref(), keep),
+    })
 }
 
 /// Images intégrées (`data:`) que le geste écrirait, sorties d'abord en pièces jointes par la
@@ -522,6 +539,52 @@ fn covering(root: &Value, node: &Value) -> usize {
             .sum()
     }
     walk(root, &value, &carries)
+}
+
+/// Ce qu'une image garde avec sa couverture et retrouve dans le contenu (`cover.image` d'une page,
+/// `coverLook.image` d'une ligne), valeurs douteuses écartées : légende, texte de remplacement,
+/// titre, repère de bloc et décoration non vides, largeur de 0 à 100 (exclu, inclus), proportions
+/// positives. La règle de `keptImageAttrs` (`features/editor/imageMove.ts`), qui l'écrit.
+fn kept_image_attrs(keep: Option<&Value>) -> Map<String, Value> {
+    let mut kept = Map::new();
+    let Some(keep) = keep.and_then(Value::as_object) else {
+        return kept;
+    };
+    for key in ["alt", "title", "caption", "blockId", "decoration"] {
+        if let Some(value) = keep.get(key).filter(|v| v.as_str().is_some_and(|v| !v.is_empty())) {
+            kept.insert(key.to_owned(), value.clone());
+        }
+    }
+    let number = |key: &str, ok: &dyn Fn(f64) -> bool| keep.get(key).filter(|v| v.as_f64().is_some_and(ok)).cloned();
+    if let Some(width) = number("width", &|w| w.is_finite() && w > 0.0 && w <= 100.0) {
+        kept.insert("width".to_owned(), width);
+    }
+    if let Some(ratio) = number("ratio", &|r| r.is_finite() && r > 0.0) {
+        kept.insert("ratio".to_owned(), ratio);
+    }
+    kept
+}
+
+/// Bloc image que redevient une image de couverture, avec ce qu'elle garde : la pièce jointe
+/// reste une pièce jointe, toute autre adresse va dans `src` (`imageAttrsOfCover` de l'interface,
+/// qui construit le bloc que remet « Annuler »).
+fn image_of_cover(value: &str, keep: Option<&Value>) -> Value {
+    let key = if is_attachment_id(value) { "attachment" } else { "src" };
+    let mut attrs = Map::from_iter([(key.to_owned(), Value::String(value.to_owned()))]);
+    attrs.extend(kept_image_attrs(keep));
+    json!({ "type": "image", "attrs": attrs })
+}
+
+/// Compte rendu avec le geste pour son « Annuler » ([`PutImage::twins`]) : les blocs du contenu
+/// écrit (`content`) qui portent déjà tout ce que porterait le bloc que l'annulation remettrait,
+/// soit l'image de la couverture écrite (`cover`) avec ce qu'elle garde (`keep`). Zéro sans image
+/// en couverture. Calculé dans la transaction, sur ce qui est écrit : aucune lecture de plus, ni
+/// d'écriture d'un autre geste entre les deux.
+pub(crate) fn undo_twins(content: Option<&Value>, cover: Option<&str>, keep: Option<&Value>) -> usize {
+    match (content, cover) {
+        (Some(content), Some(cover)) => covering(content, &image_of_cover(cover, keep)),
+        _ => 0,
+    }
 }
 
 /// Une image intégrée qui s'afficherait en couverture : PNG, JPEG, GIF, WebP ou AVIF, les formats

@@ -135,5 +135,4 @@ export {
   imageRefOf,
   keptImageAttrs,
   pathAt,
-  twinsOf,
 } from '@/features/editor/imageMove';

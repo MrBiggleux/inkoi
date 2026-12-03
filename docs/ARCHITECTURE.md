@@ -409,8 +409,19 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
       contenu », quand le contenu a déjà un bloc de l'image qui porte tout ce que la couverture garde, retire
       donc la couverture sans rien ajouter, et le dit. Le bloc que remet une annulation peut avoir un double
       (la même photo insérée deux fois) : il porte le nombre de blocs identiques que le contenu avait juste
-      après le geste (`twins`, compté par `twinsOf` comme `covering` du cœur, après la conversion d'une
-      `data:`), et n'entre que si le contenu n'en a pas davantage. Une annulation le remet à côté de son
+      après le geste (`twins`), et n'entre que si le contenu n'en a pas davantage (`covering`, après la
+      conversion d'une `data:`). **Ce compte vient du cœur** : il le rend avec le geste (`twins` de
+      `PageImageMoved` et de `RowImageMoved`, `row_image::undo_twins`), calculé dans la transaction sur le
+      contenu écrit, pour le bloc que l'annulation remettrait (l'image de la couverture écrite, avec ce
+      qu'elle garde, filtré comme `keptImageAttrs`) ; zéro sans image en couverture. L'interface le renvoie
+      tel quel, sans relire la page ni recompter (ADR 0006) : une lecture en échec, ou un second geste écrit
+      avant elle, ne peut plus le fausser. Le moteur de démonstration en a la copie (`undoTwins`), tenue
+      d'accord par les deux suites partagées. Le bloc remis est donc celui que le cœur a compté : l'interface
+      le construit depuis la couverture écrite par le geste (`moved.cover`, `moved.row`), jamais depuis celle
+      du moment d'annuler, qui ne sert qu'à vérifier que l'image est la même (`expect`) ; une couverture qui
+      a perdu entre-temps ce qu'elle gardait ne change pas le bloc. Les suites partagées comparent, pour
+      chaque cas, le bloc que construit l'interface (`imageOfPageCover`, `imageOfCover`) à celui que compte
+      le moteur de démonstration (`pageUndoBlock`, `rowUndoBlock`). Une annulation le remet à côté de son
       double ; une seconde annulation (le bouton reste dans le centre de notifications, qui le dit déjà
       sans rien rejouer) ou une reprise qui le trouve déjà remis ne le remet pas ; une reprise sur le
       contenu d'avant (`over`, `replayOf` garde ce compte) le remet.
