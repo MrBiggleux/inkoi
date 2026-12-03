@@ -58,6 +58,12 @@ const BLOCKS: Record<string, Make> = {
   }),
 };
 
+const table: Make = (attrs) => ({
+  type: 'table',
+  attrs,
+  content: [{ type: 'tableRow', content: [{ type: 'tableCell', content: [paragraph()] }] }],
+});
+
 let editor: Editor;
 let unmount = () => {};
 afterEach(() => {
@@ -138,6 +144,26 @@ it('bloc de code : montre son fond, le change et le retire', async () => {
   expect(background()).toBeNull();
 });
 
+// La vue d'un tableau est recréée quand un de ses attributs change : seul le résultat compte.
+it('tableau : décoration sur son enveloppe, choisie, changée, annulée puis retirée', async () => {
+  const shown = () => {
+    expect(block().className).toContain('tableWrapper');
+    // Une seule décoration : le `<table>` n'en porte pas une seconde, dans le cadre de la première.
+    expect(block().querySelector('[data-decoration]')).toBeNull();
+    return decoration();
+  };
+  await mount(table({ decoration: 'focus' }));
+  expect(shown()).toBe('focus');
+  await change(() => editor.commands.setNodeSelection(0));
+  await change(() => setDecoration(editor, 'block'));
+  expect(shown()).toBe('block');
+  await change(() => editor.commands.undo());
+  expect(shown()).toBe('focus');
+  await change(() => editor.commands.setNodeSelection(0));
+  await change(() => setDecoration(editor, null));
+  expect(shown()).toBeNull();
+});
+
 it('un fond écrit en style laisse les autres variables de l’enveloppe', async () => {
   await mount(BLOCKS.callout({ background: 'blue' }));
   const { style } = block();
@@ -159,6 +185,7 @@ it.each(['focus', 'block'])('%s : des blocs voisins forment un seul ensemble', a
     BLOCKS.codeBlock(attrs),
     BLOCKS.callout(attrs),
     BLOCKS.image(attrs),
+    table(attrs),
     paragraph(attrs),
   );
   for (const index of [1, 2, 3]) {
@@ -167,4 +194,7 @@ it.each(['focus', 'block'])('%s : des blocs voisins forment un seul ensemble', a
     expect(cascade(RULES, block(index), 'margin-bottom')).toBe('0');
     expect(cascade(RULES, block(index).firstElementChild!, 'margin-block')).toBe('0');
   }
+  // Le tableau n'a de marge que sur son enveloppe : l'ensemble la retire aussi.
+  expect(cascade(RULES, block(4), 'margin-top')).toBe('0');
+  expect(cascade(RULES, block(4), 'margin-bottom')).toBe('0');
 });

@@ -1,6 +1,6 @@
 import { mergeAttributes, Node, type Editor } from '@tiptap/core';
 import { Details, DetailsContent, DetailsSummary } from '@tiptap/extension-details';
-import { TableKit } from '@tiptap/extension-table';
+import { Table, TableKit } from '@tiptap/extension-table';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import {
   NodeViewContent,
@@ -582,8 +582,17 @@ export function unwrapColumns(editor: Editor, pos: number) {
 
 // --- Tableaux -----------------------------------------------------------------------------------
 
+/** Tableau dont la décoration est sur son enveloppe (`.tableWrapper`), pas sur le `<table>`. */
+const DecoratedTable = Table.extend({
+  addNodeView() {
+    const parent = this.parent?.();
+    return parent ? withBlockLook(parent) : null;
+  },
+});
+
 export const tableExtensions = [
-  TableKit.configure({ table: { resizable: true, allowTableNodeSelection: true } }),
+  DecoratedTable.configure({ resizable: true, allowTableNodeSelection: true }),
+  TableKit.configure({ table: false }),
 ];
 
 /** Insère un tableau 3 × 3 avec une ligne d'en-tête. */

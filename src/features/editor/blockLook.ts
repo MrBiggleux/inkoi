@@ -32,13 +32,16 @@ function setAttributes(dom: HTMLElement, attributes: Record<string, unknown>, on
  */
 export function withBlockLook(render: NodeViewRenderer): NodeViewRenderer {
   return (props) => {
-    const view = render(props);
+    const all = props.editor.extensionManager.attributes.filter(
+      (attribute) => attribute.type === props.node.type.name,
+    );
+    const attributes = all.filter((attribute) => LOOK.includes(attribute.name));
+    const others = all.filter((attribute) => !LOOK.includes(attribute.name));
+    // La vue ne reçoit pas l'apparence : celle d'un tableau la poserait sur le `<table>`, dans
+    // l'enveloppe, qui serait décoré une seconde fois.
+    const view = render({ ...props, HTMLAttributes: getRenderedAttributes(props.node, others) });
     const { dom } = view;
     if (!(dom instanceof HTMLElement)) return view;
-    const { type } = props.node;
-    const attributes = props.editor.extensionManager.attributes.filter(
-      (attribute) => attribute.type === type.name && LOOK.includes(attribute.name),
-    );
     let shown: typeof props.node | null = null;
     const show = (node: typeof props.node) => {
       const before = shown;

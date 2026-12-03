@@ -2144,7 +2144,7 @@ body.block-dragging * {
 .prose .react-renderer:is([data-decoration], [data-bg]) > [data-node-view-wrapper] {
   margin-block: 0;
 }
-.prose .react-renderer[data-decoration='focus'] {
+.prose :is(.react-renderer, .tableWrapper)[data-decoration='focus'] {
   padding-block: 6px;
 }
 .prose .react-renderer[data-bg]:not([data-decoration]) {
