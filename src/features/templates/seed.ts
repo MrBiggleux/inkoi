@@ -7,7 +7,11 @@ import {
 } from '@/features/diagram/samples';
 import { artworkSvg, ink, inspirationSample } from '@/features/portfolio/samples';
 import { demoDashboard, linkDemoDashboard } from '@/features/dashboard/samples';
-import { attachedImagesSample, linkLayoutsSample } from '@/features/editor/samples';
+import {
+  attachedImagesSample,
+  attachmentsSample,
+  linkLayoutsSample,
+} from '@/features/editor/samples';
 import type { DatabaseContent, Row } from '@/features/database/model';
 import { VIEW_KEYS } from '@/features/database/ops';
 import { COVER_COLORS } from '@/features/theme/contentColors';
@@ -434,13 +438,18 @@ export async function seedWorkspace({ demo = false }: { demo?: boolean } = {}): 
   }
   const roots = [welcome, tasksTemplate.build(), examples];
   if (demo) {
-    // Pages d'essai des images en pièces jointes (ADR 0020) et des dispositions des liens, à la
-    // suite des exemples : les illustrations sont enregistrées dans le moteur avant la page qui
-    // les cite.
+    // Pages d'essai des images en pièces jointes (ADR 0020), des dispositions des liens et des pièces
+    // jointes, à la suite des exemples : les illustrations et les fichiers sont enregistrés dans le
+    // moteur avant la page qui les cite.
     const folder = demoExamples();
     roots.push({
       ...folder,
-      children: [...(folder.children ?? []), await attachedImagesSample(), linkLayoutsSample()],
+      children: [
+        ...(folder.children ?? []),
+        await attachedImagesSample(),
+        linkLayoutsSample(),
+        await attachmentsSample(),
+      ],
     });
   }
   for (const page of roots) await createTree(page, null);

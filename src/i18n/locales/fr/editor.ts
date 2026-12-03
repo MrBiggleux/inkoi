@@ -538,6 +538,12 @@ export const editor = {
     saving: 'Enregistrement du fichier…',
     saveFailed: "Impossible d'enregistrer le fichier : {error}",
     fileMissing: 'Fichier introuvable sur cet appareil.',
+    /** Pièce jointe : fenêtre d'aperçu et menu du bloc. */
+    preview: 'Aperçu',
+    fileMenu: 'Actions du fichier',
+    previewCut:
+      'Aperçu limité aux premiers {shown}, sur {total}. Ouvrez le fichier pour le lire en entier.',
+    previewFailed: 'Ce fichier ne peut pas être affiché ici. Ouvrez-le avec son application.',
     imageMissing: 'Image introuvable sur cet appareil.',
     openRiskTitle: 'Ouvrir ce fichier ?',
     openRisk: {

@@ -492,6 +492,11 @@ export const editor: Messages['editor'] = {
     saving: 'Saving the file…',
     saveFailed: 'Unable to save the file: {error}',
     fileMissing: 'File not found on this device.',
+    /** Pièce jointe : fenêtre d'aperçu et menu du bloc. */
+    preview: 'Preview',
+    fileMenu: 'File actions',
+    previewCut: 'Preview limited to the first {shown} of {total}. Open the file to read all of it.',
+    previewFailed: 'This file cannot be shown here. Open it with its own application.',
     imageMissing: 'Image not found on this device.',
     openRiskTitle: 'Open this file?',
     openRisk: {

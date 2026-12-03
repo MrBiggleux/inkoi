@@ -1093,6 +1093,7 @@
               {
                 "attrs": {
                   "id": "bail.pdf",
+                  "layout": null,
                   "mime": "application/pdf",
                   "name": "bail.pdf",
                   "record": false,

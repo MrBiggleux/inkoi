@@ -159,13 +159,8 @@ export async function importPdf(
   }
 }
 
-/**
- * Image d'une page PDF (JPEG en données), pour l'export SVG d'un carnet (#108) : `width` pixels
- * de large (1240 : environ 150 points par pouce sur une feuille A4).
- */
-export async function pdfPageImage(bg: PdfBackground, width = 1240): Promise<string> {
-  const doc = await pdfDocument(bg.ref);
-  const page = await doc.getPage(bg.page);
+async function pageImage(doc: PDFDocumentProxy, number: number, width: number): Promise<string> {
+  const page = await doc.getPage(number);
   const base = page.getViewport({ scale: 1 });
   const viewport = page.getViewport({ scale: width / base.width });
   const canvas = document.createElement('canvas');
@@ -176,4 +171,24 @@ export async function pdfPageImage(bg: PdfBackground, width = 1240): Promise<str
   const data = canvas.toDataURL('image/jpeg', 0.85);
   canvas.width = 0;
   return data;
+}
+
+/**
+ * Image d'une page PDF (JPEG en données), pour l'export SVG d'un carnet (#108) : `width` pixels
+ * de large (1240 : environ 150 points par pouce sur une feuille A4).
+ */
+export const pdfPageImage = async (bg: PdfBackground, width = 1240): Promise<string> =>
+  pageImage(await pdfDocument(bg.ref), bg.page, width);
+
+/**
+ * Première page d'un PDF joint, pour sa vignette. Ouvert à part et refermé aussitôt : il ne prend la
+ * place d'aucun PDF gardé ouvert par un carnet (`documents`).
+ */
+export async function pdfCoverImage(ref: string, width: number): Promise<string> {
+  const doc = await open(await attachmentBytes(ref));
+  try {
+    return await pageImage(doc, 1, width);
+  } finally {
+    void doc.loadingTask.destroy();
+  }
 }

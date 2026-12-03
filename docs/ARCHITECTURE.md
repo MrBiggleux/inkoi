@@ -298,6 +298,23 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
     `attachments_path` est une commande synchrone : `tauri.ts` ne l'appelle qu'une fois, pour le dossier, puis déduit
     les autres chemins (`attachmentPathResolver`, qui vérifie l'identifiant comme le moteur). Un document de cinquante
     images fait donc une demande, pas cinquante.
+  - **Disposition d'un bloc pièce jointe** (`src/lib/attachmentLayout.ts`, commandes dans
+    `src/features/editor/attachmentLayout.ts`) : ligne, carte, ou lecteur quand le type en a un, avec les mots et les
+    icônes des aperçus de lien. Attribut `layout` ; `null`, absent, inconnu ou impossible pour le type : l'allure
+    d'avant ce choix (le lecteur, sinon la ligne), sans rien réécrire. Menu du bloc, ou onglet Format. Dans un encart
+    de fichiers, toujours une liste : l'attribut est gardé, pas montré.
+    Comme pour un aperçu de lien, seul l'attribut change (`AttrStep`) ; un appareil resté sur une version d'avant, qui
+    ne le connaît pas, le retire quand il retouche la page autour du bloc : le bloc revient à l'allure d'avant, jamais
+    le fichier (`attachmentView.test.tsx`). Exports et impression n'en dépendent pas.
+  - **Aperçu et vignettes** : `AttachmentPreview` (fenêtre) montre ce que la WebView sait afficher ; un texte est lu
+    sur ses 256 premiers Ko (`attachmentText.ts`, en-tête `Range`, que `asset:` sert en 206) et jamais interprété. La
+    vignette d'une carte et le cadre d'un PDF ne lisent le fichier que quand ils arrivent à l'écran (`useOnScreen`).
+    Les vignettes des PDF (pdf.js, une à la fois, PDF refermé aussitôt, sans toucher à ceux des carnets) restent en
+    mémoire pour la séance, jamais dans le document (`pdfThumbnail.ts`). La taille notée dans le document s'affiche
+    mais ne borne aucune lecture : le plafond (50 Mo) se lit sur la taille réelle (`attachmentSize.ts`, `HEAD`).
+  - **Sons** : `soundPlayers.ts` tient les lecteurs montés, par pièce jointe ; une transcription lit une phrase et suit
+    la lecture par là, dans chaque disposition et quel que soit le bloc qui joue. En ligne et en carte, le lecteur est
+    monté sans rien charger, et ne paraît qu'une fois le son joué.
 - **Images des documents** (ADR 0020, `features/editor/media.tsx`, `imageSource.ts`) : le nœud `image` cite une pièce
   jointe par `attachment` (son identifiant), ou porte une adresse dans `src` : `https:`, ou `data:` (PNG/JPEG réduite
   à 1800 px) pour les images enregistrées dans le contenu avant l'ADR. Un nœud porte l'un ou l'autre. L'éditeur

@@ -8,17 +8,9 @@ import { formatTimestamp, segmentAt, type TranscriptSegment } from '@/lib/transc
 import { useAiEnabled } from '@/store/ai';
 import { FormatTranscriptDialog } from './FormatTranscriptDialog';
 import { segmentsOf } from './segments';
+import { followSound, playSound } from './soundPlayers';
 import { TranscriptEdit, type TranscriptEditHandle } from './TranscriptEdit';
 import './voice.css';
-
-/** Lecteur du son transcrit, dans la même page. */
-function playerOf(root: HTMLElement, attachmentId: string | null): HTMLAudioElement | null {
-  if (!attachmentId) return null;
-  const block = [...root.querySelectorAll<HTMLElement>('[data-attachment-id]')].find(
-    (el) => el.dataset.attachmentId === attachmentId,
-  );
-  return block?.querySelector('audio') ?? null;
-}
 
 /**
  * Transcription d'une note vocale (#322) : une phrase horodatée par ligne. Un clic (ou Entrée)
@@ -42,18 +34,12 @@ export function TranscriptView({ node, editor, getPos, updateAttributes }: NodeV
 
   // Suit la lecture du son pour surligner la phrase en cours.
   useEffect(() => {
-    const audio = playerOf(editor.view.dom, attachmentId);
-    if (!audio) return;
-    const update = () => setActive(segmentAt(segments, audio.currentTime * 1000));
-    audio.addEventListener('timeupdate', update);
-    return () => audio.removeEventListener('timeupdate', update);
-  }, [editor, attachmentId, segments]);
+    if (!attachmentId) return;
+    return followSound(attachmentId, (seconds) => setActive(segmentAt(segments, seconds * 1000)));
+  }, [attachmentId, segments]);
 
   const play = (segment: TranscriptSegment) => {
-    const audio = playerOf(editor.view.dom, attachmentId);
-    if (!audio) return;
-    audio.currentTime = segment.start / 1000;
-    void audio.play().catch(() => undefined);
+    if (attachmentId) playSound(editor.view.dom, attachmentId, segment.start / 1000);
   };
 
   const copy = async () => {

@@ -283,6 +283,114 @@
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
 }
+/* Ligne et lecteur : tout sur la ligne de l'en-tête. La carte en fait deux groupes (plus bas). */
+.attachment-label,
+.attachment-actions {
+  display: contents;
+}
+/* Le menu du fichier prend la place de sa taille au survol, au focus et sur le bloc sélectionné :
+   au repos, l'en-tête est celui d'avant les dispositions, au pixel près. */
+.attachment-meta {
+  position: relative;
+  flex: none;
+}
+.attachment-menu {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  opacity: 0;
+  transform: translateY(-50%);
+}
+.attachment:hover .attachment-menu,
+.attachment.selected .attachment-menu,
+.attachment:focus-within .attachment-menu {
+  opacity: 1;
+}
+.attachment:hover .attachment-size,
+.attachment.selected .attachment-size,
+.attachment:focus-within .attachment-size {
+  visibility: hidden;
+}
+/* Ligne et carte d'un fichier qui a un aperçu : tout le bloc l'ouvre. */
+.attachment-summary.opens {
+  cursor: pointer;
+}
+.attachment-summary.opens:hover {
+  background: var(--bg-hover);
+}
+button.attachment-name {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+/* Carte : la vignette au-dessus du nom, sur la largeur et au format d'une carte de lien. */
+.attachment.layout-card {
+  max-width: 520px;
+}
+.attachment-thumb.link-thumb {
+  width: 100%;
+  max-width: none;
+  aspect-ratio: 1.91 / 1;
+  border-bottom: var(--border-line);
+}
+.attachment-thumb.video {
+  aspect-ratio: 16 / 9;
+}
+.attachment-thumb video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* Le clic est pour la carte, qui ouvre l'aperçu. */
+  pointer-events: none;
+}
+/* Première page d'un PDF : son haut, où est le titre. */
+.attachment-thumb.thumb-pdf img {
+  object-position: top;
+}
+/* Son nom, et dessous son type et sa taille ; les commandes passent à la ligne si la place manque. */
+.layout-card .attachment-head {
+  flex-wrap: wrap;
+  padding: 12px 16px;
+}
+.layout-card .attachment-icon {
+  width: 40px;
+  height: 40px;
+}
+.layout-card .attachment-label {
+  display: flex;
+  flex: 1 1 100px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+.layout-card .attachment-name {
+  flex: none;
+  max-width: 100%;
+  font-size: 0.875rem;
+}
+.layout-card .attachment-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+.layout-card .attachment-menu {
+  position: static;
+  opacity: 1;
+  transform: none;
+}
+.attachment.layout-card .attachment-size {
+  visibility: visible;
+}
 .attachment-error {
   margin: 0;
   padding: 0 12px 10px;
@@ -296,6 +404,12 @@
   border: none;
   border-top: var(--border-line);
   background: var(--bg-elev-2);
+}
+.attachment-pdf iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: none;
 }
 .attachment-video {
   display: block;
@@ -423,9 +537,57 @@
 }
 @media (pointer: coarse) {
   .file-box-actions .icon-btn,
-  .file-box-drop .btn {
+  .file-box-drop .btn,
+  .attachment-preview .btn,
+  .attachment-preview .icon-btn,
+  .attachment-menu {
     min-width: 44px;
     min-height: 44px;
+  }
+}
+/* Au doigt, pas de survol : le menu a sa place à côté de la taille. */
+@media (hover: none) {
+  .attachment-meta {
+    display: flex;
+    align-items: center;
+  }
+  .attachment .attachment-menu {
+    position: static;
+    margin-block: -8px;
+    opacity: 1;
+    transform: none;
+  }
+  .attachment .attachment-size {
+    visibility: visible;
+  }
+}
+/* Écran étroit au doigt : l'icône seule, le nom du fichier garde de la place. */
+@media (hover: none) and (max-width: 480px) {
+  .attachment:not(.layout-card) .attachment-actions span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .attachment:not(.layout-card) .attachment-actions .btn {
+    justify-content: center;
+    min-width: 44px;
+    padding: 0;
+  }
+  .attachment:not(.layout-card) .attachment-head {
+    gap: 2px;
+  }
+  .attachment:not(.layout-card) .attachment-icon {
+    margin-right: 8px;
+  }
+}
+/* Zone de 44 px sans que l'en-tête grandisse. */
+@media (pointer: coarse) {
+  .attachment-head .btn {
+    min-height: 44px;
+    margin-block: -8px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -441,4 +603,59 @@
   height: auto;
   margin-top: 8px;
   border-radius: 6px;
+}
+
+/* --- Aperçu d'un fichier en fenêtre -------------------------------------------------------- */
+
+.modal.attachment-preview {
+  width: min(960px, 100%);
+  max-height: calc(100vh - 32px);
+}
+.modal.preview-audio {
+  width: min(520px, 100%);
+}
+.attachment-preview-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+}
+.attachment-preview .attachment-pdf {
+  height: calc(100vh - 32px - calc(var(--space) * 15));
+}
+.attachment-preview .attachment-video {
+  max-height: calc(100vh - 32px - calc(var(--space) * 15));
+  border: none;
+}
+.attachment-preview-body > img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100vh - 32px - calc(var(--space) * 16));
+  margin: 0 auto;
+  object-fit: contain;
+}
+.attachment-preview-text {
+  min-height: calc(var(--space) * 8);
+  margin: 0;
+  padding: 12px 16px;
+  overflow: auto;
+  border-top: var(--border-line);
+  background: var(--bg-elev-2);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  user-select: text;
+}
+.attachment-preview-text:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.attachment-preview-note {
+  margin: 0;
+  padding: 10px 16px;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
 }

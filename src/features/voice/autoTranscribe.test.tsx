@@ -503,6 +503,25 @@ describe('page ouverte', () => {
     expect(main.querySelector('.file-box-item .auto-transcribe')).toBeTruthy();
   });
 
+  it.each(['row', 'card'])(
+    'son affiché en « %s » : même état, et son texte arrive dessous',
+    async (layout) => {
+      const note = { ...sound('a'), attrs: { ...sound('a').attrs, layout } };
+      const id = await page(note, paragraph('Suite'));
+      const main = await open(id);
+      await act(async () => auto.autoTranscribe([{ pageId: id, attachmentId: 'a' }]));
+      await act(() => started(1));
+      expect(main.querySelector(`.layout-${layout} .auto-transcribe`)).toBeTruthy();
+      await act(async () => {
+        runs[0].finish(said('Bonjour'));
+        await until(() => !jobs().length);
+      });
+      const shown = pageEditor()!.getJSON().content!;
+      expect(shown.map((b) => b.type)).toEqual(['attachment', 'transcript', 'paragraph']);
+      expect(shown[0].attrs!.layout).toBe(layout);
+    },
+  );
+
   it('un échec s’annonce dans une région déjà là, que les lecteurs d’écran suivent', async () => {
     const id = await page(sound('a'), paragraph('Suite'));
     const main = await open(id);

@@ -655,7 +655,14 @@ export const samples: Messages['samples'] = {
       },
     },
     board: 'Retrospektiva sprinta',
-    /** Probna stranica za blok slike koji navodi prilog (ADR 0020). */
+    /** Page d'essai des dispositions des pièces jointes. */
+    files: {
+      title: 'Prilozi',
+      intro:
+        'Probna stranica: isti fajlovi u svakom rasporedu. Meni fajla (umesto njegove veličine, pri prelasku mišem) ili kartica Format menja raspored; klik na red ili karticu otvara pregled.',
+      box: 'U okviru za fajlove',
+      unset: 'Bez izabranog rasporeda',
+    },
     links: {
       title: 'Veze i video-snimci',
       intro:
@@ -671,6 +678,7 @@ export const samples: Messages['samples'] = {
       videoDescription: 'Povrtnjak od proleća do jeseni, snimljen svake nedelje.',
       ownTitle: 'Naš omiljeni vodič (uneti naslov)',
     },
+    /** Probna stranica za blok slike koji navodi prilog (ADR 0020). */
     images: {
       title: 'Slike kao prilozi',
       intro: 'Probna stranica: blok slike navodi prilog umesto da sliku čuva u sadržaju stranice.',

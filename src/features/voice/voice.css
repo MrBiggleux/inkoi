@@ -91,6 +91,9 @@
   /* Marge de la carte, tenue aussi quand les vitesses passent à la ligne. */
   padding: 0 12px 12px;
 }
+.audio-player[hidden] {
+  display: none;
+}
 .audio-player .attachment-audio {
   /* Par la base, pas par `min-width` : WebKit impose la sienne (44 px) à un lecteur. */
   flex: 1 1 220px;

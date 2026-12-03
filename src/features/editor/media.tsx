@@ -10,8 +10,10 @@ import {
 import {
   ArrowDown,
   ArrowUp,
+  Check,
   Download,
   ExternalLink,
+  Eye,
   FileAudio,
   Files,
   FileText,
@@ -25,19 +27,35 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { useEffect, useRef, useState, type DragEvent, type PointerEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type DragEvent,
+  type MouseEvent,
+  type PointerEvent,
+  type ReactNode,
+} from 'react';
 import { createPortal } from 'react-dom';
 import {
   attachmentKind,
   isInlineImage,
   attachmentUrl,
+  extensionOf,
   formatSize,
   openAttachment,
   saveAttachment,
   type AttachmentRef,
 } from '@/lib/attachments';
+import {
+  attachmentLayoutOf,
+  attachmentLayoutsFor,
+  fileOf,
+  previewKindOf,
+  thumbKindOf,
+} from '@/lib/attachmentLayout';
 import { isSafeImage } from '@/features/cover/covers';
-import { backend } from '@/lib/backend';
 import { pickImageFile } from '@/lib/files';
 import { useAttachmentAddress } from '@/lib/useAttachmentUrl';
 import { toast } from '@/store/toasts';
@@ -50,7 +68,16 @@ import { TranscribeDialog } from '@/features/voice/TranscribeDialog';
 import { useWorkspace } from '@/store/workspace';
 import { Modal } from '@/bestiaire/Modal';
 import { NodeSelection, Selection, TextSelection } from '@tiptap/pm/state';
+import { saveAttachmentAs } from './attachmentFile';
+import {
+  ATTACHMENT_LAYOUT_ICONS,
+  attachmentLayoutLabel,
+  setAttachmentLayout,
+} from './attachmentLayout';
+import { AttachmentPreview } from './AttachmentPreview';
+import { AttachmentThumb } from './AttachmentThumb';
 import { placeOf } from './editorFreeze';
+import { useOnScreen } from './useOnScreen';
 import { imageClipboardPlugin } from './imageClipboard';
 import { imageCoverAction } from './imageCover';
 import {
@@ -595,27 +622,34 @@ function ImageView({
 }
 
 /**
- * Clavier d'une image sélectionnée (flèches jusqu'à elle), dans tout éditeur qui en affiche :
+ * Clavier d'une image ou d'une pièce jointe sélectionnée (flèches jusqu'à elle), dans tout éditeur
+ * qui en affiche :
  * - **Tab** donne le focus à **son** bouton de menu, puis Entrée l'ouvre. Sans cela, Tab irait au
  *   premier élément du document qui prend le focus (le bouton d'une autre image, une case à
  *   cocher), ou décalerait l'élément de liste qui porte l'image ;
  * - **touche Menu** ou **Maj + F10** ouvre son menu, focus sur la première entrée ; à la
  *   fermeture, le focus revient au document, l'image toujours sélectionnée.
  */
-const ImageKeys = Extension.create({
-  name: 'imageKeys',
+const MediaKeys = Extension.create({
+  name: 'mediaKeys',
 
   // Avant les raccourcis des listes (Tab y décale l'élément) et le menu de la sélection.
   priority: 1000,
 
   addKeyboardShortcuts() {
-    const buttonOf = (editor: Editor) => {
+    // Bouton du menu, ou (`first`) premier bouton du bloc : le nom d'une pièce jointe ouvre son aperçu.
+    const buttonOf = (editor: Editor, first = false) => {
       const { selection } = editor.state;
-      if (!(selection instanceof NodeSelection) || selection.node.type.name !== 'image')
+      if (
+        !(selection instanceof NodeSelection) ||
+        !['image', 'attachment'].includes(selection.node.type.name)
+      )
         return null;
       const dom = editor.view.nodeDOM(selection.from);
       return dom instanceof HTMLElement
-        ? dom.querySelector<HTMLButtonElement>('.image-actions button')
+        ? dom.querySelector<HTMLButtonElement>(
+            `.image-actions button, .attachment-menu${first ? ', button.attachment-name' : ''}`,
+          )
         : null;
     };
     const openMenu = ({ editor }: { editor: Editor }) => {
@@ -627,7 +661,7 @@ const ImageKeys = Extension.create({
     };
     return {
       Tab: ({ editor }) => {
-        const button = buttonOf(editor);
+        const button = buttonOf(editor, true);
         if (!button) return false;
         // Après l'évènement : dans un tableau, l'éditeur reprend le focus à la fin de son
         // traitement de la touche, et le bouton le perdrait aussitôt.
@@ -708,8 +742,18 @@ export const ImageBlock = Image.extend({
 
 const KIND_ICON = { pdf: FileText, audio: FileAudio, video: FileVideo, file: Paperclip };
 
+/**
+ * Clavier dans une pièce jointe (boutons, lecteur) : les touches sont pour eux, pas pour ProseMirror,
+ * qui ajouterait une ligne à Entrée sur un bouton. La souris reste à ProseMirror : un clic
+ * sélectionne le bloc.
+ */
+const stopAttachmentEvents = ({ event }: { event: Event }) =>
+  stopDropZoneEvents({ event }) ||
+  (/^key/.test(event.type) &&
+    !!(event.target as HTMLElement | null)?.closest?.('button, audio, video'));
+
 function AttachmentView(props: NodeViewProps) {
-  const { node, updateAttributes, selected } = props;
+  const { node, updateAttributes, selected, editor } = props;
   const t = useT();
   const box = boxPlace(props);
   const ref = node.attrs as AttachmentRef & { id: string | null };
@@ -722,9 +766,20 @@ function AttachmentView(props: NodeViewProps) {
   const Icon = KIND_ICON[kind];
 
   const image = !!ref.id && isInlineImage(ref);
+  // Disposition choisie (`@/lib/attachmentLayout`), ou celle d'avant ce choix.
+  const layout = attachmentLayoutOf(node.attrs);
+  const preview = useAttachmentPreview(props);
+  // Lecteur PDF : il lit tout le fichier, et n'est donc monté que quand il arrive à l'écran, à la
+  // hauteur qu'il aura (rien ne bouge). Il reste ensuite.
+  const frame = useRef<HTMLDivElement>(null);
+  const [near, setNear] = useState(false);
+  const visible = useOnScreen(frame, !near && !box && layout === 'player' && kind === 'pdf');
+  if (visible && !near) setNear(true);
 
+  const player = layout === 'player';
   useEffect(() => {
-    if (!ref.id || (kind === 'file' && !image) || box) return;
+    // Un son garde son lecteur dans chaque disposition : sa transcription le joue.
+    if (!ref.id || (kind === 'file' && !image) || box || (!player && kind !== 'audio')) return;
     let cancelled = false;
     attachmentUrl(ref.id)
       .then((u) => !cancelled && setUrl(u))
@@ -732,9 +787,9 @@ function AttachmentView(props: NodeViewProps) {
     return () => {
       cancelled = true;
     };
-  }, [ref.id, kind, box, image]);
+  }, [ref.id, kind, box, image, player]);
 
-  if (box && ref.id) return <BoxedFile {...props} place={box} />;
+  if (box && ref.id) return <BoxedFile {...props} place={box} preview={preview} />;
 
   // Note vocale (#321) : le bloc enregistre, puis devient la pièce jointe du son.
   if (!ref.id && node.attrs.record) {
@@ -778,44 +833,109 @@ function AttachmentView(props: NodeViewProps) {
     );
   }
 
+  // Ligne et carte : un clic n'importe où (hors des boutons) ouvre l'aperçu, s'il y en a un.
+  const opens = !player && !!preview.open;
+  const extension = extensionOf(ref.id) || extensionOf(ref.name);
+  const menu = (
+    <button
+      type="button"
+      tabIndex={0}
+      className="icon-btn small attachment-menu"
+      aria-haspopup="menu"
+      aria-label={t('editor.media.fileMenu')}
+      title={t('editor.media.fileMenu')}
+      onClick={preview.openMenu}
+    >
+      <MoreHorizontal size={15} aria-hidden />
+    </button>
+  );
   return (
     <NodeViewWrapper
-      className={`media-block attachment kind-${kind}${selected ? ' selected' : ''}`}
+      className={`media-block attachment kind-${kind} layout-${layout}${selected ? ' selected' : ''}`}
       data-drag-handle
       data-attachment-id={ref.id}
     >
-      <div className="attachment-head" contentEditable={false}>
-        <span className="attachment-icon">
-          <Icon size={16} />
-        </span>
-        <span className="attachment-name" title={ref.name}>
-          {ref.name}
-        </span>
-        <span className="attachment-size">{formatSize(ref.size)}</span>
-        {kind === 'audio' && props.editor.isEditable && (!job || job.state === 'failed') && (
-          <button className="btn small ghost" onClick={() => setTranscribing(true)}>
-            <ScrollText size={13} /> {t('voice.transcribe.action')}
-          </button>
-        )}
-        <button
-          className="btn small ghost"
-          onClick={() => void openAttachment(ref).catch((e) => toast(describeError(e), 'error'))}
-        >
-          <ExternalLink size={13} /> {t('editor.actions.open')}
-        </button>
+      <div
+        className={opens ? 'attachment-summary opens' : 'attachment-summary'}
+        contentEditable={false}
+        onClick={(e) => {
+          if (opens && !(e.target as HTMLElement).closest('button')) preview.open?.(e);
+        }}
+      >
+        {layout === 'card' && <CardThumb key={ref.id} file={fileOf(node.attrs)} />}
+        <div className="attachment-head">
+          <span className="attachment-icon">
+            <Icon size={16} />
+          </span>
+          <span className="attachment-label">
+            {opens ? (
+              <button
+                type="button"
+                // Explicite : sans lui, Tab saute les boutons dans WebKit (WKWebView de macOS).
+                tabIndex={0}
+                className="attachment-name"
+                title={ref.name}
+                aria-haspopup="dialog"
+                onClick={preview.open}
+              >
+                {ref.name}
+              </button>
+            ) : (
+              <span className="attachment-name" title={ref.name}>
+                {ref.name}
+              </span>
+            )}
+            <span className="attachment-meta">
+              <span className="attachment-size">
+                {layout === 'card' && extension && `${extension.toUpperCase()} · `}
+                {formatSize(ref.size)}
+              </span>
+              {layout !== 'card' && menu}
+            </span>
+          </span>
+          <span className="attachment-actions">
+            {kind === 'audio' && editor.isEditable && (!job || job.state === 'failed') && (
+              <button
+                className="btn small ghost"
+                title={t('voice.transcribe.action')}
+                onClick={() => setTranscribing(true)}
+              >
+                <ScrollText size={13} /> <span>{t('voice.transcribe.action')}</span>
+              </button>
+            )}
+            <button
+              className="btn small ghost"
+              title={t('editor.actions.open')}
+              onClick={() =>
+                void openAttachment(ref).catch((e) => toast(describeError(e), 'error'))
+              }
+            >
+              <ExternalLink size={13} /> <span>{t('editor.actions.open')}</span>
+            </button>
+            {layout === 'card' && menu}
+          </span>
+        </div>
       </div>
-      {error && <p className="attachment-error">{t('editor.media.fileMissing')}</p>}
+      {(player || kind === 'audio') && error && (
+        <p className="attachment-error">{t('editor.media.fileMissing')}</p>
+      )}
       {kind === 'audio' && (
         <AutoTranscribeStatus
           attachmentId={ref.id}
           onClose={() => props.editor.commands.focus(null, { scrollIntoView: false })}
         />
       )}
-      {url && image && (
+      {player && url && image && (
         <img className="attachment-image" src={url} alt={ref.name} draggable={false} />
       )}
-      {url && kind === 'pdf' && <iframe className="attachment-pdf" src={url} title={ref.name} />}
-      {url && kind === 'audio' && <AudioPlayer id={ref.id} url={url} name={ref.name} />}
+      {player && kind === 'pdf' && !error && (
+        <div ref={frame} className="attachment-pdf">
+          {url && near && <iframe src={url} title={ref.name} />}
+        </div>
+      )}
+      {url && kind === 'audio' && (
+        <AudioPlayer id={ref.id} url={url} name={ref.name} quiet={!player} />
+      )}
       {/* Hors de la page : la fenêtre garde la typographie de l'application. */}
       {transcribing &&
         createPortal(
@@ -838,14 +958,98 @@ function AttachmentView(props: NodeViewProps) {
           />,
           document.body,
         )}
-      {url && kind === 'video' && (
+      {player && url && kind === 'video' && (
         <video className="attachment-video" src={url} controls preload="metadata" />
       )}
+      {preview.dialog}
     </NodeViewWrapper>
   );
 }
 
-/** Fichier joint : lecteur intégré pour les PDF, sons et vidéos, carte simple pour le reste. */
+/** Vignette de la carte ; rien quand le type n'en a pas, ou que le fichier ne se lit pas. */
+function CardThumb({ file }: { file: AttachmentRef }) {
+  const [failed, setFailed] = useState(false);
+  const fail = useCallback(() => setFailed(true), []);
+  return failed || !thumbKindOf(file) ? null : <AttachmentThumb file={file} onFail={fail} />;
+}
+
+interface FilePreview {
+  open?: (event?: MouseEvent<HTMLElement>) => void;
+  openMenu: (event: MouseEvent<HTMLElement>) => void;
+  dialog: ReactNode;
+}
+
+/**
+ * Aperçu en fenêtre et menu d'une pièce jointe. `open` est absent pour un type que la WebView ne
+ * sait pas montrer. Le menu se calcule à son ouverture : l'éditeur a pu passer en lecture seule.
+ */
+function useAttachmentPreview({ node, editor, getPos }: NodeViewProps): FilePreview {
+  const t = useT();
+  // Fichier montré, tel qu'à l'ouverture : la fenêtre ne le relit pas à chaque rendu du bloc.
+  const [shown, setShown] = useState<AttachmentRef | null>(null);
+  const file = fileOf(node.attrs);
+  const open = previewKindOf(file)
+    ? (event?: MouseEvent<HTMLElement>) => {
+        // Le focus revient au bloc à la fermeture : à l'éditeur, où le clic l'a sélectionné, ou à
+        // son nom quand l'éditeur ne prend pas le focus (lecture seule).
+        const active = document.activeElement;
+        if (!active || active === document.body)
+          event?.currentTarget
+            .closest('[data-node-view-wrapper]')
+            ?.querySelector('button')
+            ?.focus({ preventScroll: true });
+        setShown(file);
+      }
+    : undefined;
+  const fail = (e: unknown) => toast(describeError(e), 'error');
+  const openMenu = (event: MouseEvent<HTMLElement>) => {
+    const current = attachmentLayoutOf(node.attrs);
+    openImageMenu(
+      event.currentTarget,
+      [
+        open && {
+          label: t('editor.media.preview'),
+          icon: <Eye size={15} />,
+          onClick: () => open(),
+        },
+        {
+          label: t('editor.actions.open'),
+          icon: <ExternalLink size={15} />,
+          onClick: () => void openAttachment(file).catch(fail),
+        },
+        {
+          label: t('editor.media.menu.saveAs'),
+          icon: <Download size={15} />,
+          onClick: () => void saveAttachmentAs(file).catch(fail),
+        },
+        ...(editor.isEditable
+          ? [
+              `#${t('panels.format.linkLayout')}` as const,
+              ...attachmentLayoutsFor(file).map((layout) => {
+                const Icon = layout === current ? Check : ATTACHMENT_LAYOUT_ICONS[layout];
+                return {
+                  label: attachmentLayoutLabel(t, layout, file),
+                  icon: <Icon size={15} />,
+                  onClick: () => void setAttachmentLayout(editor, getPos(), layout),
+                };
+              }),
+            ]
+          : []),
+      ],
+      // `detail` vaut 0 pour un clic venu du clavier : le focus va à la première entrée.
+      { byKey: event.detail === 0, button: event.currentTarget },
+    );
+  };
+  const dialog = shown && (
+    <AttachmentPreview file={shown} editor={editor} onClose={() => setShown(null)} />
+  );
+  return { open, openMenu, dialog };
+}
+
+/**
+ * Fichier joint : en ligne, en carte, ou dans la page pour les PDF, sons, vidéos et images. Sans
+ * choix, l'allure d'avant ce choix (`@/lib/attachmentLayout`).
+ */
 export const AttachmentBlock = Node.create({
   name: 'attachment',
   group: 'block',
@@ -860,6 +1064,8 @@ export const AttachmentBlock = Node.create({
       size: { default: 0 },
       // Bloc « Note vocale » encore vide : il montre l'enregistreur (#321).
       record: { default: false, rendered: false },
+      // Disposition choisie (`@/lib/attachmentLayout`) ; `null` : celle d'avant ce choix.
+      layout: { default: null },
     };
   },
 
@@ -879,7 +1085,7 @@ export const AttachmentBlock = Node.create({
   },
 
   addNodeView() {
-    return ReactNodeViewRenderer(AttachmentView, { stopEvent: stopDropZoneEvents });
+    return ReactNodeViewRenderer(AttachmentView, { stopEvent: stopAttachmentEvents });
   },
 });
 
@@ -899,14 +1105,18 @@ function boxPlace({ editor, getPos }: NodeViewProps): BoxPlace | null {
   return { index: $pos.index(), count: $pos.parent.childCount };
 }
 
-/** Enregistre une pièce jointe sous le nom choisi (boîte de dialogue du système). */
-async function saveAttachmentAs(ref: AttachmentRef) {
-  const blob = await (await fetch(await attachmentUrl(ref.id))).blob();
-  await backend.saveFile(ref.name, blob);
-}
-
-/** Ligne d'un fichier dans un encart : ouvrir, enregistrer sous, monter, descendre, retirer. */
-function BoxedFile({ node, editor, getPos, selected, place }: NodeViewProps & { place: BoxPlace }) {
+/**
+ * Ligne d'un fichier dans un encart : aperçu, ouvrir, enregistrer sous, monter, descendre, retirer.
+ * Toujours en ligne, quelle que soit la disposition choisie hors de l'encart : c'est une liste.
+ */
+function BoxedFile({
+  node,
+  editor,
+  getPos,
+  selected,
+  place,
+  preview,
+}: NodeViewProps & { place: BoxPlace; preview: FilePreview }) {
   const t = useT();
   const ref = node.attrs as AttachmentRef;
   const kind = attachmentKind(ref.mime, ref.name, ref.id);
@@ -942,8 +1152,8 @@ function BoxedFile({ node, editor, getPos, selected, place }: NodeViewProps & { 
         </span>
         <button
           className="file-box-name"
-          title={t('editor.actions.open')}
-          onClick={() => void openAttachment(ref).catch(fail)}
+          title={t(preview.open ? 'editor.media.preview' : 'editor.actions.open')}
+          onClick={preview.open ?? (() => void openAttachment(ref).catch(fail))}
         >
           {ref.name}
         </button>
@@ -1001,6 +1211,7 @@ function BoxedFile({ node, editor, getPos, selected, place }: NodeViewProps & { 
           onClose={() => editor.commands.focus(null, { scrollIntoView: false })}
         />
       )}
+      {preview.dialog}
     </NodeViewWrapper>
   );
 }
@@ -1207,7 +1418,7 @@ export const FileDrop = FileHandler.configure({
 
 export const mediaExtensions = [
   ImageBlock,
-  ImageKeys,
+  MediaKeys,
   AttachmentBlock,
   FileBoxBlock,
   FileDrop,

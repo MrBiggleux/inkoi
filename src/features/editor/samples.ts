@@ -120,3 +120,48 @@ export function linkLayoutsSample(): TemplatePage {
     ),
   };
 }
+
+/**
+ * Page d'essai de la démo : les pièces jointes. Chaque type sans choix (l'allure d'avant les
+ * dispositions), puis en ligne et en carte, et dans un encart. Les fichiers sont enregistrés dans le
+ * moteur ; le journal dépasse ce que l'aperçu d'un texte affiche.
+ */
+export async function attachmentsSample(): Promise<TemplatePage> {
+  // À la demande : ces fichiers ne servent qu'à la démo.
+  const { samplePdf, samplePhoto, sampleSound, sampleVideo } = await import('./sampleFiles');
+  const save = async (name: string, data: Blob) => ({
+    id: await backend.saveAttachment(data, name),
+    name,
+    mime: data.type,
+    size: data.size,
+  });
+  const text = (content: string, mime = 'text/plain') => new Blob([content], { type: mime });
+  const file = (attrs: Record<string, unknown>) => ({ type: 'attachment', attrs });
+  const [pdf, sound, video, photo, csv, log, archive] = await Promise.all([
+    save('plan-2026.pdf', samplePdf('Plan 2026')),
+    save('audio.wav', sampleSound()),
+    save('video.webm', sampleVideo()),
+    save('photo.webp', samplePhoto()),
+    save('data.csv', text('2026-01;1200;1150\n2026-02;1200;1310\n', 'text/csv')),
+    save('app.log', text('2026-12-03 09:00:00 INFO backup done\n'.repeat(9000))),
+    save('archive.zip', new Blob([new Uint8Array(2048)], { type: 'application/zip' })),
+  ]);
+  const all = [pdf, sound, video, photo, csv, log, archive];
+  return {
+    kind: 'document',
+    title: t('samples.demo.files.title'),
+    icon: '📎',
+    content: doc(
+      p(t('samples.demo.files.intro')),
+      h(3, t('samples.demo.links.row')),
+      ...all.map((attrs) => file({ ...attrs, layout: 'row' })),
+      h(3, t('samples.demo.links.card')),
+      ...all.map((attrs) => file({ ...attrs, layout: 'card' })),
+      h(3, t('samples.demo.files.box')),
+      { type: 'fileBox', content: [pdf, csv, archive].map(file) },
+      h(3, t('samples.demo.files.unset')),
+      ...all.map(file),
+      p(''),
+    ),
+  };
+}

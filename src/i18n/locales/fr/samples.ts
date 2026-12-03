@@ -666,7 +666,14 @@ export const samples = {
       },
     },
     board: 'Rétrospective du sprint',
-    /** Page d'essai du bloc image qui cite une pièce jointe (ADR 0020). */
+    /** Page d'essai des dispositions des pièces jointes. */
+    files: {
+      title: 'Pièces jointes',
+      intro:
+        'Page d’essai : les mêmes fichiers dans chaque disposition. Le menu d’un fichier (à la place de sa taille, au survol) ou l’onglet Format change sa disposition ; un clic sur une ligne ou une carte ouvre l’aperçu.',
+      box: 'Dans un encart',
+      unset: 'Sans disposition choisie',
+    },
     links: {
       title: 'Liens et vidéos',
       intro:
@@ -682,6 +689,7 @@ export const samples = {
       videoDescription: 'Le potager de printemps à l’automne, filmé chaque semaine.',
       ownTitle: 'Notre guide préféré (titre saisi)',
     },
+    /** Page d'essai du bloc image qui cite une pièce jointe (ADR 0020). */
     images: {
       title: 'Images en pièces jointes',
       intro:

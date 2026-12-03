@@ -97,6 +97,9 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   long au doigt) ; bouton « + » (`Ctrl + T`) pour un onglet neuf sur l'accueil
 - 🗂️ **Encart de fichiers** (`/Fichiers`) : zone de dépôt toujours visible, sélection multiple, fichiers rattachés à
   ouvrir, enregistrer sous, réordonner ou retirer ; les encarts vides de Notion sont gardés à l'import
+- 📎 **Pièces jointes** : **disposition** au choix (ligne, carte avec vignette, ou lecteur dans la page pour les PDF,
+  sons, vidéos et images), par le menu du fichier ou l'onglet Format ; **aperçu en fenêtre** d'un clic sur une ligne
+  ou une carte : PDF, son, vidéo, image, texte, CSV et code (les 256 premiers Ko)
 - 🔗 **Aperçus de liens** : coller une adresse dans une ligne vide crée une carte enrichie (titre, description, image,
   vignette vidéo — Open Graph, Twitter Cards, oEmbed YouTube / Vimeo / Spotify…), commande `/Aperçu de lien`,
   carte au survol des liens du texte (ouvrir, copier, modifier, convertir en aperçu, ou transformer en carte un

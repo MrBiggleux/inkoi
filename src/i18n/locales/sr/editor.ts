@@ -506,6 +506,12 @@ export const editor: Messages['editor'] = {
     saving: 'Čuvanje fajla…',
     saveFailed: 'Fajl nije mogao da se sačuva: {error}',
     fileMissing: 'Fajl nije pronađen na ovom uređaju.',
+    /** Pièce jointe : fenêtre d'aperçu et menu du bloc. */
+    preview: 'Pregled',
+    fileMenu: 'Radnje za fajl',
+    previewCut:
+      'Pregled je ograničen na prvih {shown} od {total}. Otvori fajl da ga pročitaš celog.',
+    previewFailed: 'Ovaj fajl ne može da se prikaže ovde. Otvori ga u njegovoj aplikaciji.',
     imageMissing: 'Slika nije pronađena na ovom uređaju.',
     openRiskTitle: 'Otvoriti ovu datoteku?',
     openRisk: {

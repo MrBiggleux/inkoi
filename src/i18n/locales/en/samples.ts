@@ -658,7 +658,14 @@ export const samples: Messages['samples'] = {
       },
     },
     board: 'Sprint retrospective',
-    /** Test page for the image block that cites an attachment (ADR 0020). */
+    /** Page d'essai des dispositions des pièces jointes. */
+    files: {
+      title: 'Attachments',
+      intro:
+        'Test page: the same files in every layout. A file’s menu (in place of its size, on hover) or the Format tab changes its layout; clicking a row or a card opens the preview.',
+      box: 'In a file box',
+      unset: 'With no layout chosen',
+    },
     links: {
       title: 'Links and videos',
       intro:
@@ -674,6 +681,7 @@ export const samples: Messages['samples'] = {
       videoDescription: 'The garden from spring to autumn, filmed every week.',
       ownTitle: 'Our favourite guide (typed title)',
     },
+    /** Test page for the image block that cites an attachment (ADR 0020). */
     images: {
       title: 'Images as attachments',
       intro:

@@ -29,6 +29,12 @@ import { Select } from '@/bestiaire/Select';
 import { EmptyState } from '@/components/Illustration';
 import { FONTS } from '@/features/appearance/model';
 import { editorKey, useActiveEditor } from '@/features/editor/activeEditor';
+import {
+  ATTACHMENT_LAYOUT_ICONS,
+  attachmentLayoutLabel,
+  selectedAttachment,
+  setAttachmentLayout,
+} from '@/features/editor/attachmentLayout';
 import { CALLOUT_TONES, insertToggle } from '@/features/editor/blocks';
 import {
   changeIndent,
@@ -54,6 +60,8 @@ import {
   selectedLinkPreview,
   setLinkPreviewAttrs,
 } from '@/features/editor/linkLayout';
+import { useEditable } from '@/features/editor/useEditable';
+import { attachmentLayoutOf, attachmentLayoutsFor, fileOf } from '@/lib/attachmentLayout';
 import { toEmbed } from '@/lib/embed';
 import { canRestore, layoutsFor, linkLayoutOf, type LinkLayout } from '@/lib/linkLayout';
 import { domainOf } from '@/lib/links';
@@ -70,6 +78,7 @@ import './panels.css';
  * Panneau « Format » (#317), façon Craft : style du texte, marques, lien, listes, citation, retrait,
  * alignement, décorations Focus et Bloc, fond, couleur et police du bloc au curseur (ou des blocs
  * sélectionnés). Sur un bloc page : affichage en lien ou en carte, en grille de 1 à 3 colonnes.
+ * Sur une pièce jointe : sa disposition (ligne, carte, lecteur).
  * Sur un aperçu de lien : sa disposition (ligne, petite carte, carte, lecteur), son titre et sa
  * description ; sur un paragraphe fait d'un seul lien, sa transformation en aperçu.
  * Depuis l'ADR 0019 §2, il tient lieu de barre de mise en forme (masquée par défaut) : tout ce
@@ -104,6 +113,8 @@ function readState(editor: Editor) {
     color: (editor.getAttributes('textStyle').color as string | undefined) ?? null,
     pages: links.length,
     ...readLinkPreview(editor),
+    // Nœud du document (immuable) : il ne change que si la pièce jointe, elle, a changé.
+    file: selectedAttachment(editor.state)?.node ?? null,
     display: (links[0]?.attrs.display as string | undefined) ?? 'link',
     columns: Number(links[0]?.attrs.columns ?? 1),
   };
@@ -170,6 +181,7 @@ function Format({ editor }: { editor: Editor }) {
     ],
     [t],
   );
+  const editable = useEditable(editor);
   if (!s) return null;
   const run = (fn: () => unknown) => () => void fn();
   // Entrée ou Échap dans un champ du lien : retour au document, le bloc toujours sélectionné.
@@ -206,6 +218,27 @@ function Format({ editor }: { editor: Editor }) {
                     : s.linkLayout === 'inText'
                       ? paragraphToLinkPreview(editor, layout)
                       : setLinkPreviewAttrs(editor, { layout }),
+                )}
+              />
+            );
+          })}
+        </Section>
+      )}
+
+      {/* Pièce jointe sélectionnée : sa disposition, avec les mêmes mots ; rien en lecture seule. */}
+      {s.file && editable && (
+        <Section title={t('panels.format.linkLayout')}>
+          {attachmentLayoutsFor(fileOf(s.file.attrs)).map((layout) => {
+            const label = attachmentLayoutLabel(t, layout, fileOf(s.file!.attrs));
+            return (
+              <Tool
+                key={layout}
+                icon={ATTACHMENT_LAYOUT_ICONS[layout]}
+                label={label}
+                text={label}
+                on={attachmentLayoutOf(s.file!.attrs) === layout}
+                run={run(() =>
+                  setAttachmentLayout(editor, selectedAttachment(editor.state)?.pos, layout),
                 )}
               />
             );

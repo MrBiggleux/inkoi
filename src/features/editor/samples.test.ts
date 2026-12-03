@@ -1,11 +1,18 @@
-// Pages d'essai de la démo : images en pièces jointes (ADR 0020), dispositions des liens.
+// Pages d'essai de la démo : images en pièces jointes (ADR 0020), dispositions des liens et des
+// pièces jointes.
 import { getSchema, type JSONContent } from '@tiptap/core';
 import { describe, expect, it, vi } from 'vitest';
 import { backend } from '@/lib/backend';
 import { documentExtensions } from './extensions';
 import { imageAttachment } from './imageSource';
+import { attachmentLayoutOf, fileOf, previewKindOf } from '@/lib/attachmentLayout';
 import { linkLayoutOf } from '@/lib/linkLayout';
-import { attachedImagesSample, linkLayoutsSample, MISSING_SAMPLE_ATTACHMENT } from './samples';
+import {
+  attachedImagesSample,
+  attachmentsSample,
+  linkLayoutsSample,
+  MISSING_SAMPLE_ATTACHMENT,
+} from './samples';
 
 describe('démo : page d’essai des images en pièces jointes', () => {
   it('contenu accepté par l’éditeur, pièces jointes servies par le moteur', async () => {
@@ -59,5 +66,18 @@ describe('démo : page d’essai des liens et vidéos', () => {
     );
     // Rien à charger à l'ouverture.
     expect(cards.every((attrs) => attrs.status === 'ready')).toBe(true);
+  });
+});
+
+describe('démo : page d’essai des pièces jointes', () => {
+  it('chaque disposition et chaque type d’aperçu, contenu accepté par l’éditeur', async () => {
+    const content = (await attachmentsSample()).content as JSONContent;
+    const schema = getSchema(documentExtensions('page', true));
+    expect(() => schema.nodeFromJSON(content).check()).not.toThrow();
+    const files = content.content!.filter((n) => n.type === 'attachment').map((n) => n.attrs!);
+    expect(new Set(files.map(attachmentLayoutOf))).toEqual(new Set(['row', 'card', 'player']));
+    expect(new Set(files.map((attrs) => previewKindOf(fileOf(attrs))))).toEqual(
+      new Set(['pdf', 'audio', 'video', 'image', 'text', null]),
+    );
   });
 });

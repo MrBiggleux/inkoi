@@ -7,7 +7,7 @@ import { Extension, type Editor } from '@tiptap/core';
  * propose pas l'entrée dans le menu de l'image (`imageMenu.tsx`).
  *
  * Le clavier d'une image sélectionnée (Tab vers son bouton, touche Menu) vaut pour tout éditeur :
- * il est dans `media.tsx` (`ImageKeys`).
+ * il est dans `media.tsx` (`MediaKeys`).
  *
  * Les options sont lues à la création de l'éditeur : elles doivent rester les mêmes ensuite
  * (`useRowImageMove`, `usePageImageMove`, qui lisent le reste par des refs).
