@@ -154,6 +154,26 @@ pub struct JournalRead {
     pub files_read: usize,
 }
 
+/// Ce qu'a fait [`Journal::heal`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Healing {
+    /// Le journal se lit d'un bout à l'autre : rien à faire.
+    ReadsThrough,
+    /// Un instantané a été posé sous ce numéro.
+    Sealed(u64),
+    /// Il ne se lit pas, mais il n'y avait pas d'état à poser (document en attente de son
+    /// journal, page disparue).
+    Left,
+    /// Il ne se lit pas, et un fichier d'un format plus récent se trouve au-delà de l'arrêt : un
+    /// instantané le ferait dépasser sans le lire. Rien n'est posé (une version plus récente
+    /// répare ce journal).
+    Newer,
+    /// Il se lit d'un bout à l'autre, mais un fichier d'un format plus récent est laissé sous
+    /// un instantané : cette version ne le lit pas (une version plus récente, si). Rien n'est
+    /// posé ; à compter avec les autres fichiers d'un format plus récent.
+    ReadsPastNewer,
+}
+
 /// Ce qu'a fait un compactage.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Compaction {
@@ -425,6 +445,11 @@ struct LogRead {
     newer: bool,
     missing: bool,
     files_read: usize,
+    /// Indice, dans `updates`, des fichiers laissés en place sous ce qui a été lu (lus après la
+    /// suite, [`Journal::walk_log`]) ; `updates.len()` : aucun.
+    behind_from: usize,
+    /// Un fichier laissé en place est d'un format plus récent : il n'est pas lu, ni ne bloque.
+    newer_behind: bool,
 }
 
 /// Le journal d'un coffre, vu par un appareil.
@@ -499,24 +524,205 @@ impl<'a> Journal<'a> {
     /// Le journal de cet appareil pour ce document se lit-il d'un bout à l'autre, depuis le
     /// début : sans trou, sans fichier refusé qu'aucun instantané ne couvre, jusqu'à son dernier
     /// numéro ? Sinon, un lecteur s'arrête avant, et ce que l'appareil y écrit ensuite n'est lu de
-    /// personne (M2.5). Un journal vide se lit ; un fichier d'un format plus récent n'est pas un
-    /// défaut de ce journal (une version plus récente le lit).
+    /// personne (M2.5). Un journal vide se lit. Un fichier d'un format plus récent n'est pas un
+    /// défaut de ce journal (une version plus récente le lit) : il est tenu pour lu, et la suite
+    /// est vérifiée comme la lirait cette version plus récente, jusqu'au bout.
     pub fn reads_through(&self, doc_id: &str) -> bool {
+        self.check(doc_id).0
+    }
+
+    /// [`Journal::reads_through`], et vrai en second si un fichier d'un format plus récent est
+    /// laissé sous un instantané (cette version ne le lit pas ; une version plus récente, si).
+    fn check(&self, doc_id: &str) -> (bool, bool) {
         let dir = self.own_dir(doc_id);
         let last = Listing::read(&dir).last();
         if last == 0 {
-            return true;
+            return (true, false);
         }
         let name = self.vault.file_name("doc", doc_id);
-        let log = self.read_log(self.device, &name, &dir, 0);
-        log.newer || log.seq >= last
+        let log = self.walk_log(self.device, &name, &dir, 0, true);
+        if log.seq < last {
+            return (false, log.newer_behind);
+        }
+        // Un fichier laissé sous un instantané qui se lit (de nouveau) : ce qu'il porte doit être
+        // dans ce que la suite contient, sinon l'instantané a été fait d'un état en retard et une
+        // réparation le reprend (`salvage`), pour l'auteur et pour les lecteurs déjà passés.
+        let (main, behind) = log.updates.split_at(log.behind_from);
+        if behind.is_empty() {
+            return (true, log.newer_behind);
+        }
+        // Deux chargements du document en tout, quel que soit le nombre de fichiers laissés :
+        // l'état de la suite, puis le même état avec tous ces fichiers appliqués d'un coup.
+        let behind: Vec<&[u8]> = behind.iter().map(Vec::as_slice).collect();
+        let included = merge(main)
+            .and_then(|state| inkoi_core::ydoc::apply(&inkoi_core::ydoc::empty_update(), &[&state]).map_err(Into::into))
+            .and_then(|known| {
+                inkoi_core::ydoc::apply(&known, &behind)
+                    .map(|merged| merged == known)
+                    .map_err(Into::into)
+            })
+            .unwrap_or(false);
+        (included, log.newer_behind)
+    }
+
+    /// Premier numéro où un lecteur du journal de cet appareil s'arrête, comme le lirait une
+    /// version plus récente ([`Journal::reads_through`]) ; `None` : il se lit jusqu'au bout.
+    fn stop(&self, doc_id: &str) -> Option<u64> {
+        let dir = self.own_dir(doc_id);
+        let last = Listing::read(&dir).last();
+        let name = self.vault.file_name("doc", doc_id);
+        let log = self.walk_log(self.device, &name, &dir, 0, true);
+        (log.seq < last).then_some(log.seq + 1)
+    }
+
+    /// Format le plus récent des fichiers du journal de cet appareil pour ce document, lus ou non
+    /// par un lecteur (au-delà d'un trou aussi) ; un fichier d'un format plus récent que cette
+    /// version compte pour le plus récent qu'elle sait écrire. 0 : aucun fichier ne se déchiffre.
+    /// Rend aussi vrai si un fichier d'un format plus récent porte un numéro d'au moins `from`.
+    fn formats(&self, doc_id: &str, from: u64) -> (u16, bool) {
+        let listing = Listing::read(&self.own_dir(doc_id));
+        let files = listing
+            .updates
+            .iter()
+            .map(|(&seq, entry)| (Kind::Update, seq, entry))
+            .chain(
+                listing
+                    .snapshots
+                    .iter()
+                    .map(|(&seq, entry)| (Kind::Snapshot, seq, entry)),
+            );
+        let mut newest = 0;
+        let mut newer_after = false;
+        for (kind, seq, (path, _)) in files {
+            let Some(format) = std::fs::read(path)
+                .ok()
+                .and_then(|data| open(self.vault, kind, &data).ok())
+                .and_then(|plain| Frame::decode(plain, self.known).ok())
+                .map(|frame| frame.format)
+            else {
+                continue;
+            };
+            newest = newest.max(format.min(JOURNAL_FORMAT));
+            newer_after |= format > self.known && seq >= from;
+        }
+        (newest, newer_after)
+    }
+
+    /// Répare le journal de cet appareil pour ce document s'il ne se lit pas d'un bout à l'autre
+    /// ([`Journal::reads_through`]) : un instantané de tout le document, rendu par `source`
+    /// (état en encodage v1 et format que demande le document, `None` : rien à poser), est posé au
+    /// numéro suivant. Il couvre tout ce qui le précède : un lecteur arrêté devant un trou ou un
+    /// fichier refusé lit l'instantané le plus récent qui le couvre, puis la suite (M2.5). Rien
+    /// n'est supprimé ni remplacé. L'instantané prend le plus récent du format du document et de
+    /// ceux des fichiers du journal (lus ou non : l'état local contient aussi ce qui suit un trou),
+    /// comme un compactage : une version d'avant ne lit pas par lui ce qu'elle ne doit pas lire.
+    ///
+    /// L'état local peut être en retard sur le journal (base restaurée d'une sauvegarde : le même
+    /// identifiant d'appareil revient avec elle) : l'instantané réunit l'état local et tout ce qui
+    /// se lit encore du journal, fichier par fichier, au-delà du fichier refusé ou du trou aussi
+    /// ([`Journal::salvage`]). Sans cela, le compactage qui suit, qui lit le journal par
+    /// l'instantané, ferait quitter le coffre à ce que seuls les fichiers dépassés portaient.
+    /// `source` reçoit ce qui a été lu du journal (pour que la base le rattrape) ; il n'est appelé
+    /// que s'il faut réparer. Renvoie le numéro de l'instantané posé.
+    pub fn heal(
+        &self,
+        doc_id: &str,
+        source: impl FnOnce(Option<&[u8]>) -> Result<Option<(Vec<u8>, u16)>>,
+    ) -> Result<Healing> {
+        match self.check(doc_id) {
+            (true, false) => return Ok(Healing::ReadsThrough),
+            (true, true) => return Ok(Healing::ReadsPastNewer),
+            (false, _) => {}
+        }
+        // Premier numéro qu'un lecteur ne lit pas ; aucun : la suite se lit jusqu'au bout, mais un
+        // fichier laissé sous un instantané porte ce que celui-ci n'a pas.
+        let stop = self.stop(doc_id).unwrap_or(u64::MAX);
+        let (newest, newer_after) = self.formats(doc_id, stop);
+        // Un fichier d'un format plus récent au-delà de l'arrêt : l'instantané le ferait dépasser
+        // sans que personne l'ait lu, et le compactage le supprimerait. Une version plus récente
+        // répare ce journal ; avant l'arrêt, il est lu par qui le peut avant l'instantané.
+        if newer_after {
+            return Ok(Healing::Newer);
+        }
+        let salvaged = self.salvage(doc_id)?;
+        let Some((state, format)) = source(salvaged.as_deref())? else {
+            return Ok(Healing::Left);
+        };
+        let state = match salvaged {
+            Some(salvaged) => merge(&[state, salvaged])?,
+            None => state,
+        };
+        let format = format.max(newest);
+        self.seal_snapshot(doc_id, &state, format).map(Healing::Sealed)
+    }
+
+    /// Tout ce qui se lit du journal de cet appareil pour ce document, fichier par fichier, sans
+    /// s'arrêter devant un trou ni un fichier refusé, réuni en une mise à jour. Seuls comptent les
+    /// fichiers valables à leur emplacement (mêmes contrôles qu'à la lecture) et d'un format que
+    /// cette version lit. `None` : rien ne se lit.
+    fn salvage(&self, doc_id: &str) -> Result<Option<Vec<u8>>> {
+        let name = self.vault.file_name("doc", doc_id);
+        let listing = Listing::read(&self.own_dir(doc_id));
+        let files = listing
+            .updates
+            .iter()
+            .map(|(&seq, entry)| (Kind::Update, seq, entry))
+            .chain(
+                listing
+                    .snapshots
+                    .iter()
+                    .map(|(&seq, entry)| (Kind::Snapshot, seq, entry)),
+            );
+        let mut updates = Vec::new();
+        for (kind, seq, (path, _)) in files {
+            let mut log = LogRead {
+                doc_id: Some(doc_id.to_owned()),
+                ..LogRead::default()
+            };
+            if self.read_file(self.device, &name, &mut log, kind, seq, path).is_ok() {
+                updates.append(&mut log.updates);
+            }
+        }
+        if updates.is_empty() {
+            return Ok(None);
+        }
+        merge(&updates).map(Some)
+    }
+
+    /// Empreinte de la liste des fichiers du journal de cet appareil pour ce document : noms,
+    /// tailles et dates, sans rien lire. Elle change dès qu'un fichier arrive, part ou est réécrit.
+    /// `None` : aucun fichier.
+    pub(crate) fn listing_print(&self, doc_id: &str) -> Option<String> {
+        use sha2::{Digest, Sha256};
+        let mut entries: Vec<(String, u64, u128)> = std::fs::read_dir(self.own_dir(doc_id))
+            .ok()?
+            .flatten()
+            .filter_map(|file| {
+                let name = file.file_name().to_str()?.to_owned();
+                parse_name(&name)?;
+                let meta = file.metadata().ok();
+                let size = meta.as_ref().map_or(0, std::fs::Metadata::len);
+                let date = meta
+                    .and_then(|m| m.modified().ok())
+                    .and_then(|d| d.duration_since(std::time::UNIX_EPOCH).ok())
+                    .map_or(0, |d| d.as_nanos());
+                Some((name, size, date))
+            })
+            .collect();
+        if entries.is_empty() {
+            return None;
+        }
+        entries.sort();
+        let mut hasher = Sha256::new();
+        for (name, size, date) in entries {
+            hasher.update(format!("{name}:{size}:{date}\n").as_bytes());
+        }
+        Some(hex::encode(&hasher.finalize()[..12]))
     }
 
     /// Pose un instantané de `state` (tout le document, encodage v1) au numéro suivant du journal
-    /// de cet appareil. Il couvre tout ce qui le précède : un lecteur arrêté devant un trou ou un
-    /// fichier refusé lit l'instantané le plus récent qui le couvre, puis la suite (M2.5). Rien
-    /// n'est supprimé ni remplacé. Renvoie son numéro.
-    pub fn seal_snapshot(&self, doc_id: &str, state: &[u8], format: u16) -> Result<u64> {
+    /// de cet appareil ([`Journal::heal`]). Renvoie son numéro.
+    fn seal_snapshot(&self, doc_id: &str, state: &[u8], format: u16) -> Result<u64> {
         if !(FIRST_JOURNAL_FORMAT..=JOURNAL_FORMAT).contains(&format) {
             return Err(SyncError::Corrupt(format!("format {format} du journal")));
         }
@@ -557,6 +763,9 @@ impl<'a> Journal<'a> {
         let name = self.vault.file_name("doc", doc_id);
         let log = self.read_log(self.device, &name, dir, 0);
         // Un fichier de cet appareil illisible ou manquant : ne rien fusionner ni supprimer.
+        // Un fichier d'un format plus récent laissé sous un instantané ne l'empêche pas : un
+        // instantané le couvre déjà sans le contenir, celui-ci aussi, et il n'est pas supprimé
+        // (il n'a pas été lu). Une version plus récente le lit sous l'instantané.
         if log.unreadable > 0 || log.newer || log.missing || log.updates.is_empty() {
             return Ok(None);
         }
@@ -567,14 +776,26 @@ impl<'a> Journal<'a> {
         let plain = Frame::encode(format, Kind::Snapshot, log.seq, self.device, doc_id, &state)?;
         let sealed = seal(self.vault, Kind::Snapshot, &plain)?;
         write_atomic(&dir.join(file_name(Kind::Snapshot, log.seq)), &sealed)?;
-        // Supprimés : tout ce que couvre le nouvel instantané (y compris les restes d'un
-        // compactage interrompu), jamais un fichier plus récent.
+        // Supprimés : ce que couvre le nouvel instantané (y compris les restes d'un compactage
+        // interrompu), jamais un fichier plus récent, et seulement ce que cette lecture a lu. Un
+        // fichier refusé ou illisible à l'instant reste à sa place : un instantané le couvre pour
+        // les lecteurs, et s'il se lit plus tard, ce qu'il porte est lu (fichier laissé en place,
+        // [`Journal::walk_log`]). Quelques fichiers abîmés peuvent ainsi rester pour toujours dans
+        // un journal par ailleurs borné.
+        let read: HashSet<(Kind, u64)> = log.read.iter().copied().collect();
         let mut removed = 0;
         let covered = listing
             .updates
             .range(..=log.seq)
-            .chain(listing.snapshots.range(..log.seq));
-        for (_, (path, _)) in covered {
+            .map(|(&seq, entry)| (Kind::Update, seq, entry))
+            .chain(
+                listing
+                    .snapshots
+                    .range(..log.seq)
+                    .map(|(&seq, entry)| (Kind::Snapshot, seq, entry)),
+            )
+            .filter(|(kind, seq, _)| read.contains(&(*kind, *seq)));
+        for (_, _, (path, _)) in covered {
             match std::fs::remove_file(path) {
                 Ok(()) => removed += 1,
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
@@ -617,7 +838,9 @@ impl<'a> Journal<'a> {
                 let cursor = cursors.get(&device, &name);
                 let log = self.read_log(&device, &name, &dir, cursor);
                 result.unreadable += log.unreadable;
-                result.newer += usize::from(log.newer);
+                // Un fichier d'un format plus récent laissé sous un instantané compte aussi, une fois
+                // (le curseur le dépasse avec la suite).
+                result.newer += usize::from(log.newer || log.newer_behind);
                 result.missing += usize::from(log.missing);
                 result.files_read += log.files_read;
                 if log.seq > cursor {
@@ -642,7 +865,18 @@ impl<'a> Journal<'a> {
 
     /// Lit la suite complète après `cursor` dans un dossier : mises à jour consécutives, en
     /// sautant par l'instantané le plus récent quand les suivantes ont été compactées.
+    ///
+    /// Un fichier refusé que l'instantané lu ensuite couvre ne compte pas parmi les fichiers
+    /// illisibles : un lecteur l'a dépassé sans rien perdre (l'instantané contient tout ce qui le
+    /// précède). Le journal se lit donc, se compacte, et son auteur en connaît la part.
     fn read_log(&self, device: &str, name: &str, dir: &Path, cursor: u64) -> LogRead {
+        self.walk_log(device, name, dir, cursor, false)
+    }
+
+    /// [`Journal::read_log`] ; avec `past_newer`, un fichier d'un format plus récent est tenu pour
+    /// lu (sans rien en garder) et la lecture continue, comme la ferait une version plus récente :
+    /// sert à vérifier qu'un journal se lit jusqu'au bout ([`Journal::reads_through`]).
+    fn walk_log(&self, device: &str, name: &str, dir: &Path, cursor: u64, past_newer: bool) -> LogRead {
         let mut log = LogRead {
             seq: cursor,
             ..LogRead::default()
@@ -660,6 +894,11 @@ impl<'a> Journal<'a> {
             if let Some((path, _)) = listing.updates.get(&next) {
                 match self.read_file(device, name, &mut log, Kind::Update, next, path) {
                     Ok(()) => continue,
+                    Err(Refusal::Newer) if past_newer => {
+                        log.newer = true;
+                        log.seq = next;
+                        continue;
+                    }
                     Err(Refusal::Newer) => {
                         log.newer = true;
                         break;
@@ -674,6 +913,11 @@ impl<'a> Journal<'a> {
             for (&seq, (path, _)) in listing.snapshots.range(next..).rev() {
                 match self.read_file(device, name, &mut log, Kind::Snapshot, seq, path) {
                     Ok(()) => continue 'walk,
+                    Err(Refusal::Newer) if past_newer => {
+                        log.newer = true;
+                        log.seq = seq;
+                        continue 'walk;
+                    }
                     Err(Refusal::Newer) => {
                         log.newer = true;
                         break 'walk;
@@ -687,7 +931,53 @@ impl<'a> Journal<'a> {
             log.missing = !step_refused;
             break;
         }
-        log.unreadable = refused.len();
+        // Fichiers laissés en place sous ce qui a été lu, que la suite a dépassés par un
+        // instantané : un fichier refusé que le compactage garde (illisible à l'instant, il peut se
+        // lire plus tard), les restes d'un compactage interrompu. Ils sont lus aussi, sans avancer :
+        // ce qu'ils portent s'ajoute à la suite (un instantané fait d'un état en retard ne le
+        // contient pas forcément). Refusés, ils ne comptent pas (couverts, comme plus bas).
+        log.behind_from = log.updates.len();
+        let read: HashSet<(Kind, u64)> = log.read.iter().copied().collect();
+        // (Rien de lu : aucun fichier sous ce qui a été lu.)
+        let below = (cursor + 1).min(log.seq)..=log.seq;
+        let below_any = log.seq > cursor;
+        let left: Vec<(Kind, u64, PathBuf)> = listing
+            .updates
+            .range(below.clone())
+            .map(|(&seq, (path, _))| (Kind::Update, seq, path.clone()))
+            .chain(
+                listing
+                    .snapshots
+                    .range(below)
+                    .map(|(&seq, (path, _))| (Kind::Snapshot, seq, path.clone())),
+            )
+            .filter(|(kind, seq, _)| below_any && !read.contains(&(*kind, *seq)) && !refused.contains(&(*kind, *seq)))
+            .collect();
+        for (kind, seq, path) in left {
+            let mut behind = LogRead {
+                doc_id: log.doc_id.clone(),
+                ..LogRead::default()
+            };
+            let outcome = self.read_file(device, name, &mut behind, kind, seq, &path);
+            log.files_read += behind.files_read;
+            match outcome {
+                Ok(()) => {
+                    log.doc_id = behind.doc_id;
+                    log.updates.append(&mut behind.updates);
+                    log.read.push((kind, seq));
+                    // Son format compte dans celui de ce qui a été lu : un compactage qui le
+                    // reprend puis le supprime écrit son instantané au moins à ce format.
+                    log.format = log.format.max(behind.format);
+                }
+                Err(Refusal::Newer) => log.newer_behind = true,
+                Err(Refusal::Unreadable) => {
+                    refused.insert((kind, seq));
+                }
+            }
+        }
+        // Seuls comptent les fichiers refusés au-delà de ce qui a été lu : ceux d'avant sont
+        // couverts par un instantané lu (on ne dépasse un fichier refusé que par lui).
+        log.unreadable = refused.iter().filter(|&&(_, seq)| seq > log.seq).count();
         log
     }
 
@@ -931,6 +1221,393 @@ mod tests {
         let read = updated.read_remote(&mut cursors).unwrap();
         assert_eq!((read.newer, read.docs.len()), (0, 1));
         assert_eq!(cursors.get(DEVICE_A, &name), 3);
+    }
+
+    /// Un fichier d'un format plus récent n'est pas un défaut du journal, mais il ne le rend pas
+    /// lisible pour autant : un trou qui le suit en est un (une version plus récente s'y arrête).
+    #[test]
+    fn un_format_plus_recent_avant_un_trou_ne_rend_pas_le_journal_lisible() {
+        let dir = tempfile::tempdir().unwrap();
+        let (vault, _) = Vault::create_light("phrase").unwrap();
+        let a = Journal::new(dir.path(), &vault, DEVICE_A);
+        a.append("doc", &update("un"), 1).unwrap();
+        let plain = Frame::encode(JOURNAL_FORMAT + 1, Kind::Update, 2, DEVICE_A, "doc", b"?").unwrap();
+        let newer = a.own_dir("doc").join(file_name(Kind::Update, 2));
+        std::fs::write(&newer, seal(&vault, Kind::Update, &plain).unwrap()).unwrap();
+        assert!(a.reads_through("doc"), "un format plus récent seul se lit");
+        a.append("doc", &update("trois"), 1).unwrap();
+        a.append("doc", &update("quatre"), 1).unwrap();
+        assert!(a.reads_through("doc"));
+        std::fs::remove_file(a.own_dir("doc").join(file_name(Kind::Update, 3))).unwrap();
+        assert!(!a.reads_through("doc"), "trou après le format plus récent");
+        // Réparé : l'instantané couvre le trou, le fichier plus récent reste.
+        let healed = a.heal("doc", |_| Ok(Some((update("tout"), 1)))).unwrap();
+        assert_eq!(healed, Healing::Sealed(5));
+        assert!(a.reads_through("doc") && newer.exists());
+        // Il se lit ; le fichier plus récent, désormais sous l'instantané, est dit (quatrième
+        // tour, 3) : rien n'est posé.
+        assert_eq!(
+            a.heal("doc", |_| panic!("rien à lire")).unwrap(),
+            Healing::ReadsPastNewer
+        );
+    }
+
+    /// L'instantané de réparation prend le format le plus récent du document et des fichiers
+    /// lus, comme un compactage : une version d'avant ne lit pas par lui ce qu'elle ne doit pas lire.
+    #[test]
+    fn l_instantane_de_reparation_garde_le_format_du_journal() {
+        let dir = tempfile::tempdir().unwrap();
+        let (vault, _) = Vault::create_light("phrase").unwrap();
+        let a = Journal::new(dir.path(), &vault, DEVICE_A);
+        a.append("doc", &update("avant l'image"), 1).unwrap();
+        a.append("doc", &update("image"), 2).unwrap();
+        a.append("doc", &update("suite"), 2).unwrap();
+        // Le premier fichier perdu : un lecteur ne lit rien avant l'instantané de réparation.
+        std::fs::remove_file(a.own_dir("doc").join(file_name(Kind::Update, 1))).unwrap();
+        // Le document se dit au format 1 (format oublié ici) : l'instantané prend le format 2
+        // des fichiers du journal, même de ceux qu'un lecteur ne lit pas.
+        assert_eq!(
+            a.heal("doc", |_| Ok(Some((update("tout"), 1)))).unwrap(),
+            Healing::Sealed(4)
+        );
+        let older = Journal::new(dir.path(), &vault, DEVICE_B).reading_up_to(1);
+        let mut cursors = Cursors::default();
+        let read = older.read_remote(&mut cursors).unwrap();
+        assert_eq!((read.newer, read.docs.len()), (1, 0));
+        // Pas d'état à poser : rien n'est écrit.
+        std::fs::remove_file(a.own_dir("doc").join(file_name(Kind::Snapshot, 4))).unwrap();
+        assert_eq!(a.heal("doc", |_| Ok(None)).unwrap(), Healing::Left);
+        assert!(!a.own_dir("doc").join(file_name(Kind::Snapshot, 4)).exists());
+    }
+
+    /// Mise à jour du texte `t` écrite par le client `client` (des clients distincts : leurs
+    /// écritures se réunissent sans se confondre).
+    fn update_by(client: u64, text: &str) -> Vec<u8> {
+        use yrs::{Doc, Text, Transact};
+        let doc = Doc::with_client_id(client);
+        let t = doc.get_or_insert_text("t");
+        let mut txn = doc.transact_mut();
+        t.insert(&mut txn, 0, text);
+        txn.encode_update_v1()
+    }
+
+    /// Le texte `t` d'une mise à jour.
+    fn text_of(update: &[u8]) -> String {
+        use yrs::updates::decoder::Decode;
+        use yrs::{Doc, GetString, Transact, Update};
+        let doc = Doc::new();
+        let t = doc.get_or_insert_text("t");
+        doc.transact_mut()
+            .apply_update(Update::decode_v1(update).unwrap())
+            .unwrap();
+        let txn = doc.transact();
+        t.get_string(&txn)
+    }
+
+    /// Relecture de la 575 (2) : l'état local est en retard sur le journal (base restaurée).
+    /// L'instantané de réparation réunit l'état local et tout ce qui se lit encore du journal,
+    /// au-delà du fichier refusé aussi ; `source` le reçoit, pour que la base le rattrape.
+    #[test]
+    fn l_instantane_de_reparation_reprend_ce_que_le_journal_porte() {
+        let dir = tempfile::tempdir().unwrap();
+        let (vault, _) = Vault::create_light("phrase").unwrap();
+        let a = Journal::new(dir.path(), &vault, DEVICE_A);
+        a.append("doc", &update_by(1, "un "), 1).unwrap();
+        a.append("doc", &update_by(2, "deux "), 1).unwrap();
+        a.append("doc", &update_by(3, "trois "), 1).unwrap();
+        let second = a.own_dir("doc").join(file_name(Kind::Update, 2));
+        let mut bytes = std::fs::read(&second).unwrap();
+        let last = bytes.len() - 1;
+        bytes[last] ^= 1;
+        std::fs::write(&second, &bytes).unwrap();
+        // La base ne connaît que le premier fichier.
+        let mut received = None;
+        let healed = a
+            .heal("doc", |salvaged| {
+                received = salvaged.map(text_of);
+                Ok(Some((update_by(1, "un "), 1)))
+            })
+            .unwrap();
+        assert_eq!(healed, Healing::Sealed(4));
+        let received = received.unwrap();
+        assert!(received.contains("trois") && !received.contains("deux"), "{received}");
+        // Un lecteur neuf : il bute sur le deuxième fichier, saute à l'instantané et lit tout ce
+        // qui se lit encore, même ce que la base de l'auteur n'avait pas.
+        let b = Journal::new(dir.path(), &vault, DEVICE_B);
+        let read = b.read_remote(&mut Cursors::default()).unwrap();
+        assert_eq!(read.unreadable, 0);
+        let text = text_of(&read.docs[0].update);
+        assert!(text.contains("un") && text.contains("trois"), "{text}");
+        assert_eq!(text.matches("trois").count(), 1, "{text}");
+        // L'instantané seul le porte : une version d'avant, qui ne lit pas les fichiers laissés
+        // sous lui, l'a aussi ; et une réparation suffit (sinon chaque passage en reposerait une).
+        assert!(a.reads_through("doc"), "réparé mais toujours à réparer");
+        let snapshot = std::fs::read(a.own_dir("doc").join(file_name(Kind::Snapshot, 4))).unwrap();
+        let frame = Frame::decode(open(&vault, Kind::Snapshot, &snapshot).unwrap(), JOURNAL_FORMAT).unwrap();
+        let alone = text_of(&frame.payload);
+        assert!(
+            alone.contains("trois"),
+            "instantané sans ce que le journal porte : {alone}"
+        );
+    }
+
+    /// Relecture de la 575, troisième tour (1) : un fichier d'un format plus récent se trouve
+    /// au-delà de l'arrêt (écrit par une version plus récente sur ce même appareil, avant un retour
+    /// à une base restaurée). Cette version ne sait pas ce qu'un instantané couvrirait : elle ne
+    /// répare pas ce journal et ne le compacte pas, et le fichier reste.
+    #[test]
+    fn un_format_plus_recent_apres_l_arret_n_est_ni_couvert_ni_efface() {
+        let dir = tempfile::tempdir().unwrap();
+        let (vault, _) = Vault::create_light("phrase").unwrap();
+        let a = Journal::new(dir.path(), &vault, DEVICE_A);
+        a.append("doc", &update_by(1, "un "), 1).unwrap();
+        a.append("doc", &update_by(2, "deux "), 1).unwrap();
+        let second = a.own_dir("doc").join(file_name(Kind::Update, 2));
+        let mut bytes = std::fs::read(&second).unwrap();
+        let last = bytes.len() - 1;
+        bytes[last] ^= 1;
+        std::fs::write(&second, &bytes).unwrap();
+        let plain = Frame::encode(JOURNAL_FORMAT + 1, Kind::Update, 3, DEVICE_A, "doc", b"?").unwrap();
+        let newer = a.own_dir("doc").join(file_name(Kind::Update, 3));
+        std::fs::write(&newer, seal(&vault, Kind::Update, &plain).unwrap()).unwrap();
+        a.append("doc", &update_by(4, "quatre "), 1).unwrap();
+        assert!(!a.reads_through("doc"));
+        assert_eq!(
+            a.heal("doc", |_| Ok(Some((update_by(1, "un "), 1)))).unwrap(),
+            Healing::Newer
+        );
+        let policy = CompactPolicy {
+            max_updates: 4,
+            max_bytes: u64::MAX,
+        };
+        // Volet compactage : il passe aussi sans le contrôle de `heal` (le fichier refusé au-delà
+        // de l'arrêt bloque déjà le compactage) ; seul le volet `heal` prouve la règle.
+        for n in 0..40 {
+            a.append("doc", &update_by(10 + n, "suite "), 1).unwrap();
+            a.compact("doc", policy, 1).unwrap();
+        }
+        assert!(newer.exists(), "fichier d'un format plus récent effacé");
+        assert!(second.exists(), "fichier refusé effacé");
+    }
+
+    /// Relecture de la 575, quatrième tour (3) : un fichier d'un format plus récent laissé sous
+    /// un instantané (posé par une version d'avant, ou recopié d'un autre dossier). Il ne bloque
+    /// pas le compactage, qui ne le supprime pas (il ne l'a pas lu) : le journal reste borné bien
+    /// au-delà du seuil. Il est dit : `heal` rend `ReadsPastNewer`, un lecteur le compte une fois.
+    #[test]
+    fn un_format_plus_recent_sous_un_instantane_est_compte_et_garde() {
+        let dir = tempfile::tempdir().unwrap();
+        let (vault, _) = Vault::create_light("phrase").unwrap();
+        let a = Journal::new(dir.path(), &vault, DEVICE_A);
+        a.append("doc", &update_by(1, "un "), 1).unwrap();
+        a.append("doc", &update_by(2, "deux "), 1).unwrap();
+        let second = a.own_dir("doc").join(file_name(Kind::Update, 2));
+        let mut bytes = std::fs::read(&second).unwrap();
+        let last = bytes.len() - 1;
+        bytes[last] ^= 1;
+        std::fs::write(&second, &bytes).unwrap();
+        let plain = Frame::encode(JOURNAL_FORMAT + 1, Kind::Update, 3, DEVICE_A, "doc", b"?").unwrap();
+        let newer = a.own_dir("doc").join(file_name(Kind::Update, 3));
+        std::fs::write(&newer, seal(&vault, Kind::Update, &plain).unwrap()).unwrap();
+        let kept = std::fs::read(&newer).unwrap();
+        let plain = Frame::encode(JOURNAL_FORMAT, Kind::Snapshot, 3, DEVICE_A, "doc", &update_by(1, "un ")).unwrap();
+        let snapshot = a.own_dir("doc").join(file_name(Kind::Snapshot, 3));
+        std::fs::write(&snapshot, seal(&vault, Kind::Snapshot, &plain).unwrap()).unwrap();
+        assert!(a.reads_through("doc"));
+        assert_eq!(a.heal("doc", |_| unreachable!()).unwrap(), Healing::ReadsPastNewer);
+
+        let b = Journal::new(dir.path(), &vault, DEVICE_B);
+        let mut cursors = Cursors::default();
+        assert_eq!(b.read_remote(&mut cursors).unwrap().newer, 1);
+        let policy = CompactPolicy {
+            max_updates: 4,
+            max_bytes: u64::MAX,
+        };
+        let mut compacted = 0;
+        for n in 0..100 {
+            a.append("doc", &update_by(10 + n, "suite "), 1).unwrap();
+            compacted += usize::from(a.compact("doc", policy, 1).unwrap().is_some());
+            // Déjà compté : le curseur l'a dépassé.
+            assert_eq!(b.read_remote(&mut cursors).unwrap().newer, 0);
+        }
+        assert!(compacted >= 20, "compactages : {compacted}");
+        let files = std::fs::read_dir(a.own_dir("doc")).unwrap().count();
+        assert!(files <= 8, "journal non borné : {files} fichiers");
+        assert_eq!(
+            std::fs::read(&newer).unwrap(),
+            kept,
+            "fichier d'un format plus récent touché"
+        );
+        assert!(second.exists(), "fichier refusé effacé");
+        assert_eq!(a.heal("doc", |_| unreachable!()).unwrap(), Healing::ReadsPastNewer);
+        let state = text_of(&a.own_state("doc").unwrap().unwrap());
+        assert_eq!(state.matches("suite").count(), 100, "{state}");
+        let fresh = text_of(
+            &Journal::new(dir.path(), &vault, DEVICE_B)
+                .read_remote(&mut Cursors::default())
+                .unwrap()
+                .docs[0]
+                .update,
+        );
+        assert_eq!(fresh, state);
+    }
+
+    /// Relecture de la 575, quatrième tour (1) : base restaurée, document encore au format 1 ;
+    /// le fichier 3, au format 2, est illisible à l'instant de la réparation (absent ici), qui
+    /// pose donc son instantané au format 1. Redevenu lisible, il est lu sous cet instantané : le
+    /// compactage qui le reprend (puis le supprime) écrit son instantané au format 2, sans quoi
+    /// une version d'avant lirait ce qu'il porte.
+    #[test]
+    fn un_fichier_lu_sous_l_instantane_garde_son_format_au_compactage() {
+        let dir = tempfile::tempdir().unwrap();
+        let (vault, _) = Vault::create_light("phrase").unwrap();
+        let a = Journal::new(dir.path(), &vault, DEVICE_A);
+        a.append("doc", &update_by(1, "un "), 1).unwrap();
+        a.append("doc", &update_by(2, "deux "), 1).unwrap();
+        a.append("doc", &update_by(3, "image "), 2).unwrap();
+        a.append("doc", &update_by(4, "quatre "), 1).unwrap();
+        let second = a.own_dir("doc").join(file_name(Kind::Update, 2));
+        let mut bytes = std::fs::read(&second).unwrap();
+        let last = bytes.len() - 1;
+        bytes[last] ^= 1;
+        std::fs::write(&second, &bytes).unwrap();
+        let third = a.own_dir("doc").join(file_name(Kind::Update, 3));
+        let away = dir.path().join("ailleurs.enc");
+        std::fs::rename(&third, &away).unwrap();
+        assert_eq!(
+            a.heal("doc", |_| Ok(Some((update_by(1, "un "), 1)))).unwrap(),
+            Healing::Sealed(5)
+        );
+        let format_of = |seq: u64| {
+            let data = std::fs::read(a.own_dir("doc").join(file_name(Kind::Snapshot, seq))).unwrap();
+            let frame = Frame::decode(open(&vault, Kind::Snapshot, &data).unwrap(), JOURNAL_FORMAT).unwrap();
+            (frame.format, text_of(&frame.payload))
+        };
+        assert_eq!(format_of(5).0, 1);
+        std::fs::rename(&away, &third).unwrap();
+
+        let policy = CompactPolicy {
+            max_updates: 2,
+            max_bytes: u64::MAX,
+        };
+        a.append("doc", &update_by(10, "suite "), 1).unwrap();
+        assert_eq!(a.compact("doc", policy, 1).unwrap(), None);
+        a.append("doc", &update_by(11, "suite "), 1).unwrap();
+        let compaction = a.compact("doc", policy, 1).unwrap().expect("compactage");
+        let (format, text) = format_of(compaction.seq);
+        assert!(text.contains("image"), "{text}");
+        assert_eq!(
+            format, 2,
+            "instantané au format 1 avec ce que porte un fichier au format 2"
+        );
+        assert!(!third.exists(), "lu et repris : supprimé");
+        assert!(second.exists(), "fichier refusé effacé");
+    }
+
+    /// Relecture de la 575, quatrième tour (4) : un fichier laissé sous l'instantané dépend
+    /// d'un fichier refusé (mise à jour Yjs en attente de ce qui la précède). Le test d'inclusion
+    /// ne doit pas y voir du nouveau à chaque passage : une réparation, puis plus aucune.
+    #[test]
+    fn un_fichier_en_attente_d_une_dependance_ne_repare_qu_une_fois() {
+        let dir = tempfile::tempdir().unwrap();
+        let (vault, _) = Vault::create_light("phrase").unwrap();
+        let a = Journal::new(dir.path(), &vault, DEVICE_A);
+        let updates = chained(&["un ", "deux ", "trois ", "quatre "]);
+        for update in &updates {
+            a.append("doc", update, 1).unwrap();
+        }
+        let second = a.own_dir("doc").join(file_name(Kind::Update, 2));
+        let mut bytes = std::fs::read(&second).unwrap();
+        let last = bytes.len() - 1;
+        bytes[last] ^= 1;
+        std::fs::write(&second, &bytes).unwrap();
+        let snapshots = || {
+            std::fs::read_dir(a.own_dir("doc"))
+                .unwrap()
+                .flatten()
+                .filter(|f| f.file_name().to_string_lossy().starts_with('s'))
+                .count()
+        };
+        // La base restaurée ne connaît que le premier fichier.
+        let source = || Ok(Some((updates[0].clone(), 1)));
+        assert_eq!(a.heal("doc", |_| source()).unwrap(), Healing::Sealed(5));
+        // Les fichiers 3 et 4 attendent le 2 : l'instantané les porte sans les montrer.
+        let data = std::fs::read(a.own_dir("doc").join(file_name(Kind::Snapshot, 5))).unwrap();
+        let frame = Frame::decode(open(&vault, Kind::Snapshot, &data).unwrap(), JOURNAL_FORMAT).unwrap();
+        assert_eq!(text_of(&frame.payload), "un ");
+        assert_ne!(
+            frame.payload,
+            merge(&[updates[0].clone()]).unwrap(),
+            "en attente, mais présents"
+        );
+        for _ in 0..3 {
+            assert!(a.reads_through("doc"));
+            assert_eq!(a.heal("doc", |_| source()).unwrap(), Healing::ReadsThrough);
+            a.append("doc", &update_by(20, "x"), 1).unwrap();
+        }
+        assert_eq!(snapshots(), 1);
+    }
+
+    /// Mises à jour successives d'un même client : chacune dépend de la précédente.
+    fn chained(texts: &[&str]) -> Vec<Vec<u8>> {
+        use yrs::{Doc, ReadTxn, Text, Transact};
+        let doc = Doc::with_client_id(7);
+        let t = doc.get_or_insert_text("t");
+        texts
+            .iter()
+            .map(|text| {
+                let before = doc.transact().state_vector();
+                {
+                    let mut txn = doc.transact_mut();
+                    let len = t.len(&txn);
+                    t.insert(&mut txn, len, text);
+                }
+                doc.transact().encode_diff_v1(&before)
+            })
+            .collect()
+    }
+
+    /// Un fichier refusé que l'instantané lu ensuite couvre n'est pas un défaut du journal : il
+    /// se lit, se compacte, et son auteur en connaît la part (`own_state`).
+    #[test]
+    fn un_fichier_refuse_couvert_par_un_instantane_ne_compte_plus() {
+        let dir = tempfile::tempdir().unwrap();
+        let (vault, _) = Vault::create_light("phrase").unwrap();
+        let a = Journal::new(dir.path(), &vault, DEVICE_A);
+        a.append("doc", &update("un"), 1).unwrap();
+        let first = a.own_dir("doc").join(file_name(Kind::Update, 1));
+        let mut bytes = std::fs::read(&first).unwrap();
+        let last = bytes.len() - 1;
+        bytes[last] ^= 1;
+        std::fs::write(&first, &bytes).unwrap();
+        assert!(a.own_state("doc").is_err());
+        a.heal("doc", |_| Ok(Some((update("un"), 1)))).unwrap();
+        assert_eq!(a.own_state("doc").unwrap(), Some(update("un")));
+        let read = Journal::new(dir.path(), &vault, DEVICE_B)
+            .read_remote(&mut Cursors::default())
+            .unwrap();
+        assert_eq!((read.unreadable, read.missing, read.docs.len()), (0, 0, 1));
+        a.append("doc", &update("deux"), 1).unwrap();
+        let policy = CompactPolicy {
+            max_updates: 1,
+            max_bytes: 0,
+        };
+        let compaction = a.compact("doc", policy, 1).unwrap().expect("compacté");
+        assert_eq!(compaction.seq, 3);
+        // Couvert par l'instantané, mais pas lu : le compactage le laisse à sa place.
+        assert!(first.exists(), "fichier refusé effacé au compactage");
+        assert_eq!(
+            a.own_state("doc").unwrap(),
+            Some(merge(&[update("un"), update("deux")]).unwrap())
+        );
+        // Un fichier refusé au-delà de ce qui se lit compte toujours : rien n'est compacté.
+        a.append("doc", &update("quatre"), 1).unwrap();
+        a.append("doc", &update("cinq"), 1).unwrap();
+        let fourth = a.own_dir("doc").join(file_name(Kind::Update, 4));
+        std::fs::write(&fourth, b"abime").unwrap();
+        assert!(a.own_state("doc").is_err());
+        assert_eq!(a.compact("doc", policy, 1).unwrap(), None);
+        assert!(fourth.exists());
     }
 
     /// Un instantané prend le format le plus récent de ce qu'il fusionne : compacter ne rend pas

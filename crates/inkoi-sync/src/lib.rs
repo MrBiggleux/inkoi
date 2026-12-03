@@ -25,6 +25,6 @@ pub use engine::{
 pub use error::{Result, SyncError};
 pub use foreign::{foreign_files, ForeignFiles, FOREIGN_SAMPLE};
 pub use journal::{
-    CompactPolicy, Compaction, Cursors, DocUpdate, Journal, JournalRead, FIRST_JOURNAL_FORMAT, JOURNAL_FORMAT,
+    CompactPolicy, Compaction, Cursors, DocUpdate, Healing, Journal, JournalRead, FIRST_JOURNAL_FORMAT, JOURNAL_FORMAT,
 };
 pub use record::DeviceInfo;

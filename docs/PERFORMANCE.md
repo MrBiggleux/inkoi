@@ -914,6 +914,57 @@ de chaque par passage (le retrait efface les fichiers) :
   listes des appareils, quelques fichiers. Le cas qui dure (copie remise au coffre par une ancienne version, que rien
   ne cite ici) coûte donc un inventaire par passage où l'on écrit, un tiers de seconde sur 5 000 pages.
 
+### Réparation du journal de l'appareil à chaque passage (2 décembre 2026)
+
+Un passage ordinaire répare le journal de l'appareil pour un document quand il ne se lit plus d'un bout à l'autre
+(`engine::heal_journals`, docs/ARCHITECTURE.md « Synchronisation »). Base de référence (`--generate`), puis
+`cargo run --release -p inkoi-sync --example perf -- <dossier>` : 4 700 journaux de l'appareil après la migration en
+Yjs. Conteneur Linux (session cloud, pas la machine des autres mesures), build `--release`, `main` et la branche
+alternés, trois passages (l'exemple est le même des deux côtés) :
+
+| Opération                                                  |   `main` (ms) |  Branche (ms) | Remarque                                                       |
+| ---------------------------------------------------------- | ------------: | ------------: | -------------------------------------------------------------- |
+| Passage sans changement, documents en Yjs                  |       37 à 59 |       40 à 62 | cible 300 ms ✅ ; aucun journal parcouru                       |
+| Passage qui publie une modification d'un document          |       38 à 58 |       43 à 50 | relit le seul journal où il vient d'écrire                     |
+| Passage qui publie le document de 2 000 blocs              |       54 à 92 |      63 à 114 | médianes 56 et 74 ms (neuf mesures) ; relit ce journal         |
+| Passage qui publie les 3 500 documents amorcés (migration) | 2 798 à 4 590 | 3 398 à 4 658 | relit chacun des 3 500 journaux écrits ; une fois              |
+| Revue des journaux, après la migration                     |       36 à 53 |     403 à 497 | relit les journaux écrits depuis la revue d'avant ; une fois   |
+| Revue des journaux, rien de changé                         |       37 à 53 |      82 à 110 | liste et empreinte des 4 700 journaux ; au plus une fois/heure |
+
+- Côté `main`, les deux lignes « revue » sont un passage ordinaire : `main` ne répare rien à un passage. Les revues ont
+  été mesurées six fois (trois passages, puis trois après avoir retiré un calcul d'empreinte en double), sur un conteneur
+  dont la charge varie : les écarts viennent de là.
+- **Ce qui est relu.** À chaque passage, seulement les journaux où l'appareil vient d'écrire et ceux dont la réparation
+  a échoué au passage d'avant. Tous les autres, à la revue : au premier passage dans un dossier (après cette version ou
+  un changement de dossier), puis au plus une fois par heure, et seulement ceux dont la liste des fichiers (noms,
+  tailles, dates) a changé depuis la revue d'avant. Un fichier abîmé ou perdu dans un journal où l'appareil n'écrit pas
+  est donc réparé à la revue suivante, au plus une heure après.
+- **Ce qui est écrit.** Le réglage des empreintes (`sync.journalChecks`, 290 ko de JSON pour 4 700 journaux) n'est
+  écrit qu'à la revue ; la liste des réparations en échec (`sync.journalPending`, quelques identifiants) seulement
+  quand elle change. Un passage qui publie n'écrit plus le réglage.
+- **Écarté.** Relire tous les journaux à chaque passage (`reads_through` de chacun) : 470 à 610 ms. Lister les
+  4 700 journaux à chaque passage (première version de ce changement) : 95 à 116 ms pour le passage sans changement.
+  La date des 4 700 dossiers seulement (13 à 17 ms) ne bouge pas de façon fiable sous FAT.
+- La revue d'après une grosse publication relit tous les journaux écrits depuis la précédente : le passage qui publie
+  ne retient pas leur empreinte (ce serait réécrire le réglage à chaque modification).
+- **Document de 2 000 blocs.** Le passage qui le publie relit son journal (`Journal::reads_through` : l'instantané et
+  les mises à jour qui le suivent, déchiffrés) : une quinzaine de millisecondes de plus en médiane, dans le bruit du
+  conteneur pour les extrêmes. Un fichier abîmé gardé sous un instantané coûte en plus un déchiffrement, et une fusion
+  et une application Yjs pour vérifier qu'il n'apporte rien ; aucun n'est présent dans ces mesures.
+- **Après une réparation** (quatrième relecture). Le journal du document de 2 000 blocs est porté à 40 fichiers, son
+  deuxième fichier abîmé ; un passage le répare, puis les suivants lisent les 39 fichiers laissés sous l'instantané et
+  vérifient qu'ils n'apportent rien, jusqu'au compactage suivant (64 écritures). Trois versions alternées, trois
+  passages (trois mesures pour la réparation, neuf ensuite) :
+
+  | Passage qui publie le document de 2 000 blocs |              `main` | 77d3812 (une application par fichier) | Branche (deux chargements) |
+  | --------------------------------------------- | ------------------: | ------------------------------------: | -------------------------: |
+  | et répare son journal (40 fichiers)           |             51 à 63 |                             121 à 160 |                  119 à 202 |
+  | journal réparé, 39 fichiers sous l'instantané | 49 à 67, médiane 54 |                211 à 301, médiane 218 |       73 à 115, médiane 85 |
+
+  `main` ne vérifie rien (ni réparation ni lecture des fichiers laissés). Les 31 ms de plus de la branche (médianes) : le
+  déchiffrement des 39 fichiers et deux chargements du document. La version précédente le chargeait une fois par
+  fichier (164 ms de plus).
+
 ### Pièces jointes et leurs citations (lot M2.2, 30 novembre 2026)
 
 `--run` ajoute à la base de travail 2 000 fichiers : 1 200 cités par des documents, 400 par des cellules de la base de

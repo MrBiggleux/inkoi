@@ -114,6 +114,11 @@ export const sync = {
       other:
         'pièces jointes retirées dont la copie du coffre n’a pas pu être effacée : nouvel essai au prochain passage',
     },
+    unhealed: {
+      one: 'document dont le journal de cet appareil n’a pas pu être réparé : nouvel essai au prochain passage',
+      other:
+        'documents dont le journal de cet appareil n’a pas pu être réparé : nouvel essai au prochain passage',
+    },
   },
   devices: 'Appareils reliés',
   thisDevice: 'cet appareil',

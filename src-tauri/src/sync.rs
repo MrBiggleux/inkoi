@@ -696,7 +696,9 @@ fn relocate_vault(
             }
             // Son propre journal ne se lit pas d'un bout à l'autre dans ce dossier (fichier abîmé,
             // complétion interrompue) : un instantané de son état, au numéro suivant, le couvre.
-            let healed = adopt::heal_own_journals(writer, dest, &vault, &config.device_id)?;
+            // Une base en retard sur son propre journal (restaurée) le rattrape : ses pages changées
+            // sont annoncées comme celles des autres appareils, même si la suite échoue.
+            let healed = adopt::heal_own_journals(writer, dest, &vault, &config.device_id, absorbed)?;
             let adoption = adopt::plan(writer, dest, &vault, &config.device_id)?;
             let republish = switch_folder(&sync.session, writer, &config, &old, dest, vault, Some(&adoption))?;
             Ok(Relocated {
@@ -767,7 +769,8 @@ fn switch_folder(
 pub enum OldFolderAction {
     /// Le retirer, après confirmation dans l'interface.
     Remove,
-    /// Le garder et ne plus le proposer.
+    /// Le garder et ne plus le proposer. Un retrait commencé (en-tête mis de côté) lui rend son
+    /// en-tête : il redevient un coffre pour les appareils qui y écrivent encore.
     Forget,
 }
 
@@ -816,6 +819,21 @@ fn old_folder(sync: &SyncHandle, writer: &Mutex<SqliteStore>, action: OldFolderA
             }
             repaired =
                 relocate::remove_vault(previous, Path::new(&config.folder), &vault, &CopyHooks::default())?.repaired;
+        }
+    } else {
+        // « Le garder » après un retrait commencé et arrêté net (l'en-tête est resté de côté) :
+        // l'en-tête est rendu sous son nom, sinon le dossier resterait sans en-tête pour toujours,
+        // et un appareil qui y écrit encore le dirait introuvable. Pas pendant un retrait.
+        let previous = sync
+            .session
+            .lock()?
+            .as_ref()
+            .and_then(|session| session.config.previous_folder.clone());
+        if let Some(previous) = previous.as_deref().map(Path::new) {
+            if relocate::removal_started(previous) {
+                let _no_sync = sync.idle().ok_or(err!(SyncBusy))?;
+                relocate::restore_header(previous)?;
+            }
         }
     }
     update_config(&sync.session, writer, None, |config| config.previous_folder = None)?;
@@ -2092,8 +2110,8 @@ mod tests {
         write(&notes, &["premier paragraphe", "écrit après la copie"]);
         assert_eq!(sync_other(&linked.old).docs_sent, 1);
 
-        // Il écrit une fois de plus, et ce dernier fichier du journal s'abîme : il est compté
-        // parmi ce qui n'a pas pu être lu, sans retenir ce qui se lit avant lui.
+        // Il écrit une fois de plus, et ce dernier fichier du journal s'abîmera (plus bas) : il est
+        // compté parmi ce qui n'a pas pu être lu, sans retenir ce qui se lit avant lui.
         let before = tree(&linked.old);
         write(&notes, &["premier paragraphe", "écrit après la copie", "jamais lu"]);
         assert_eq!(sync_other(&linked.old).docs_sent, 1);
@@ -2103,11 +2121,6 @@ mod tests {
             .collect();
         assert_eq!(damaged.len(), 1, "{damaged:?}");
         let damaged = linked.old.join(&damaged[0]);
-        let mut bytes = std::fs::read(&damaged).unwrap();
-        for byte in bytes.iter_mut().skip(28) {
-            *byte ^= 0x5a;
-        }
-        std::fs::write(&damaged, bytes).unwrap();
 
         // Le plan reçoit trois modifications, dont la deuxième se perd (outil de synchronisation) :
         // la lecture s'arrête devant le trou, et cela se dit.
@@ -2130,6 +2143,15 @@ mod tests {
         }
         assert_eq!(lost.len(), 1, "{lost:?}");
         std::fs::remove_file(linked.old.join(&lost[0])).unwrap();
+        // Le dernier fichier du journal de Notes s'abîme une fois que l'autre appareil a fini de
+        // passer : un passage de son auteur l'aurait couvert d'un instantané de réparation, et
+        // « jamais lu » se serait lu (essai `inkoi-sync` :
+        // `un_fichier_abime_en_fin_de_journal_est_compte_puis_lu_une_fois_repare`).
+        let mut bytes = std::fs::read(&damaged).unwrap();
+        for byte in bytes.iter_mut().skip(28) {
+            *byte ^= 0x5a;
+        }
+        std::fs::write(&damaged, bytes).unwrap();
         // Une première tentative échoue après avoir lu le journal de l'ancien dossier (la clé est
         // débranchée juste après la complétion) : les pages changées sont annoncées quand même.
         let off = linked.dir.path().join("USB débranchée");
@@ -2356,7 +2378,9 @@ mod tests {
             ..CopyHooks::default()
         };
         assert!(relocate::remove_vault(&linked.old, &dest, &vault, &hooks).is_err());
-        assert!(!inkoi_sync::is_vault(&linked.old) && linked.old.exists());
+        // Arrêté par une erreur : l'en-tête est rendu, et le retrait reprend.
+        assert!(inkoi_sync::is_vault(&linked.old) && linked.old.exists());
+        assert!(!relocate::removal_started(&linked.old));
         // Une pièce jointe des deux dossiers, abîmée dans le nouveau à la même taille : le
         // retrait la répare par l'exemplaire de l'ancien, et le dit à l'interface.
         let id = format!("{}.png", uuid::Uuid::new_v4());
@@ -2376,6 +2400,47 @@ mod tests {
         );
         assert_eq!(std::fs::read(dest.join(&file)).unwrap(), sealed);
         assert!(!linked.old.exists());
+        assert_eq!(linked.config().previous_folder, None);
+    }
+
+    /// « Le garder » après un retrait commencé puis arrêté net (l'en-tête est resté de côté) rend
+    /// l'en-tête : l'ancien dossier redevient un coffre, et cesse d'être proposé. Le retrait d'un
+    /// dossier qui n'est plus proposé ne se relance pas ; un retrait arrêté par une erreur rend
+    /// l'en-tête de lui-même.
+    #[test]
+    fn le_garder_apres_un_retrait_commence_rend_l_en_tete() {
+        let linked = Linked::new();
+        let dest = linked.dir.path().join("NAS").join("Inkoi");
+        linked.relocate(&dest, RelocateMode::Move).unwrap();
+        let header = read_header(&dest).unwrap().unwrap();
+        let vault = Vault::unlock(&header, PASSPHRASE).unwrap();
+        let crash = |step: CopyStep| match step {
+            CopyStep::File(1) => panic!("arrêt brutal simulé"),
+            _ => Ok(()),
+        };
+        let hooks = CopyHooks {
+            step: &crash,
+            ..CopyHooks::default()
+        };
+        let stopped = catch_unwind(AssertUnwindSafe(|| {
+            relocate::remove_vault(&linked.old, &dest, &vault, &hooks)
+        }));
+        assert!(stopped.is_err());
+        assert!(!inkoi_sync::is_vault(&linked.old) && relocate::removal_started(&linked.old));
+
+        // Pas pendant un passage.
+        let running = linked.sync.idle().expect("aucun passage en cours");
+        assert_eq!(
+            code(old_folder(&linked.sync, &linked.writer, OldFolderAction::Forget)),
+            ErrorCode::SyncBusy
+        );
+        assert!(linked.config().previous_folder.is_some());
+        drop(running);
+
+        old_folder(&linked.sync, &linked.writer, OldFolderAction::Forget).unwrap();
+        assert!(inkoi_sync::is_vault(&linked.old));
+        assert!(!relocate::removal_started(&linked.old));
+        assert_eq!(read_header(&linked.old).unwrap().unwrap().vault, header.vault);
         assert_eq!(linked.config().previous_folder, None);
     }
 

@@ -585,6 +585,12 @@ function Dashboard({
                 {t('sync.stats.unremoved', { count: report.attachmentsUnremoved })}
               </span>
             )}
+            {(report.journalsUnhealed ?? 0) > 0 && (
+              <span className="warn">
+                <strong>{report.journalsUnhealed}</strong>{' '}
+                {t('sync.stats.unhealed', { count: report.journalsUnhealed ?? 0 })}
+              </span>
+            )}
           </div>
         )}
       </div>

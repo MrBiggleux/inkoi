@@ -1640,7 +1640,7 @@ tenu à jour à chaque changement de format.
          fichier refusé qu'aucun instantané ne couvre, au premier format plus récent (`journal::readable`).
          Jamais un fichier de la destination n'est remplacé : un exemplaire refusé à la lecture (abîmé, ou
          simplement tronqué par un téléchargement en cours) est **signalé** (`journalDamaged`), car rien ne
-         prouve que celui du dossier courant est le même, ni qu'aucun appareil n'a lu le sien. Le journal se recopie dans l'ordre où un lecteur le lit (son instantané avant les mises à jour qui le suivent, alors que son nom se range après elles) : une complétion interrompue laisse un début lisible, qu'elle ne reprend pas à la relance (il n'est plus absent). Tout ce qui manque aux journaux
+         prouve que celui du dossier courant est le même, ni qu'aucun appareil n'a lu le sien. Le journal se recopie dans l'ordre où un lecteur le lit (son instantané avant les mises à jour qui le suivent, alors que son nom se range après elles) : une complétion interrompue laisse un début lisible, qu'elle ne reprend pas à la relance (il n'est plus absent). Pour la même raison, la recopie d'un journal **s'arrête au premier fichier laissé de côté** (illisible à cet instant : droits, fichier « à la demande » hors ligne ; retiré entre-temps ; reçu par la destination depuis le parcours) : ce qui le suivrait derrière un trou ne serait lu de personne. Tout ce qui manque aux journaux
          voyage par le deuxième et le troisième geste : l'appareil le lit dans le dossier courant, puis le
          republie sous son propre journal, au numéro suivant, là où tout lecteur le lit ;
        - **pièce jointe** : absente, elle est reprise. Présente, elle n'est remplacée que si son exemplaire a été lu et refusé (abîmé) et que celui du dossier courant se déchiffre ; un exemplaire qui se déchiffre n'est jamais
@@ -1650,7 +1650,7 @@ tenu à jour à chaque changement de format.
        - **en-tête** : jamais, la destination garde le sien.
 
        Ce qui ne se lit pas dans le dossier courant est **laissé de côté et compté**, sans faire sauter le
-       reste : un fichier (droits, fichier « à la demande » hors ligne), un sous-dossier qui ne se parcourt
+       reste (sauf la suite du journal recopié auquel il appartient, voir plus haut) : un fichier (droits, fichier « à la demande » hors ligne), un sous-dossier qui ne se parcourt
        plus, une entrée dont le système ne dit rien ; une entrée disparue pendant le parcours est ignorée. Si
        le dossier courant **disparaît en cours de route** (support débranché : son en-tête ne se lit plus), la
        complétion s'arrête et le dit (`sourceMissing`) : elle ne passe pas pour complète.
@@ -1665,7 +1665,7 @@ tenu à jour à chaque changement de format.
        fichier manquant (`journalGaps`) ou d'un format plus récent (`journalNewer`) est dit dans le compte
        rendu : ce qui le suit n'a été lu par personne, ni recopié, et l'ancien dossier, qui l'a encore, n'est
        pas couvert (son retrait est refusé, ce que le compte rendu annonce).
-    3. **Réaligner l'état de l'appareil** (`adopt::plan`, `Adoption::apply`), toujours. D'abord, si le journal de cet appareil ne se lit pas d'un bout à l'autre dans la destination (fichier abîmé, trou laissé par une complétion interrompue ou un fichier laissé de côté), un **instantané** de tout l'état du document y est posé au numéro suivant (`heal_own_journals`, `healed`) : rien n'est remplacé, un lecteur arrêté devant le défaut lit l'instantané qui le couvre, et ce que l'appareil écrit ensuite est lu de tous. Puis : l'état décrit le dossier
+    3. **Réaligner l'état de l'appareil** (`adopt::plan`, `Adoption::apply`), toujours. D'abord, si le journal de cet appareil ne se lit pas d'un bout à l'autre dans la destination (fichier abîmé, trou laissé par une complétion interrompue ou un fichier laissé de côté), un **instantané** de tout l'état du document y est posé au numéro suivant (`heal_own_journals`, `healed`) : rien n'est remplacé, un lecteur arrêté devant le défaut lit l'instantané qui le couvre, et ce que l'appareil écrit ensuite est lu de tous. Il prend le plus récent du format du document et de ceux des fichiers du journal (au-delà du défaut aussi), comme un compactage. Le fichier refusé qu'il couvre ne compte plus comme un défaut du journal (`read_log`) : le journal se compacte de nouveau, le fichier abîmé ne quitte le dossier que par un compactage qui a tout lu depuis un instantané, et l'adoption compte la part de l'appareil (elle ne republie pas ce que l'instantané contient). Puis : l'état décrit le dossier
        où l'appareil a synchronisé, pas celui-ci. Ce qu'il y a **lu** est oublié (empreintes `sync_files` des
        versions de pages, curseurs des journaux, sans oublier qu'un échange a eu lieu) et relu une fois au passage
        suivant, ce qui ne publie rien. Les empreintes des versions nommées sont gardées, mais rien n'en dépend :
@@ -1700,7 +1700,7 @@ tenu à jour à chaque changement de format.
       complétion ne relit pas et que son auteur ne republie pas (le nom est déjà là), interdirait pour toujours
       le retrait de l'ancien dossier ;
     - **version de page** : le compteur de versions de son auteur, lu dans les deux fichiers. Il ne fait que
-      croître, d'un dossier à l'autre comme d'une écriture à l'autre ; les dates n'y entrent pas (deux supports ne tiennent pas la même heure, un volume FAT garde l'heure locale). Un exemplaire du nouveau dossier qui ne s'ouvre pas ne couvre rien, quelle que soit sa date : seul son double exact le couvre ; de même pour une **version nommée**. (À la complétion, un tel exemplaire n'est pas remplacé s'il porte une date plus récente ; plus ancien, il l'est par celui, lisible, du dossier courant.) ;
+      croître, d'un dossier à l'autre comme d'une écriture à l'autre ; les dates n'y entrent pas (deux supports ne tiennent pas la même heure, un volume FAT garde l'heure locale). Un exemplaire du nouveau dossier qui ne s'ouvre pas ne couvre rien, quelle que soit sa date : seul son double exact le couvre ; de même pour une **version nommée**, qui doit en outre être celle de son chemin (même version, même page : `version_opens`), une autre rangée sous ce nom ne couvrant rien. (À la complétion, un tel exemplaire n'est pas remplacé s'il porte une date plus récente ; plus ancien, il l'est par celui, lisible, du dossier courant.) ;
     - **fichier du journal** : son **contenu**, jamais son numéro ni sa date. Il est couvert si ce qu'un
       lecteur lit dans les journaux du nouveau dossier, tous appareils confondus, l'inclut déjà (le fusionner
       n'y change rien), qu'un fichier du même nom s'y trouve ou non ; ce qui suit un trou du nouveau dossier
@@ -1715,7 +1715,16 @@ tenu à jour à chaque changement de format.
       secondes, la précision d'un volume FAT) ou illisibles, seul un contenu identique compte, comparé en flux
       par morceaux de 64 Kio, sans charger les fichiers.
 
-    Chaque fichier est contrôlé deux fois, au parcours puis juste avant son retrait. L'en-tête est d'abord mis de côté sous un nom caché (`.inkoi-retrait.json`) : le dossier n'est plus un coffre pour personne, et un retrait interrompu se reconnaît (`removal_started`) et reprend à la demande suivante ;
+    Chaque fichier est contrôlé trois fois : au parcours ; une fois l'en-tête mis de côté, tous ensemble, avant le
+    premier retrait (un appareil qui écrivait encore pendant le parcours arrête tout sans que rien soit retiré) ;
+    puis juste avant son retrait. L'en-tête est d'abord mis de côté sous un nom caché (`.inkoi-retrait.json`) : le
+    dossier n'est plus un coffre pour personne pendant le retrait. Un retrait qui **échoue** sans avoir tout retiré
+    (fichier réécrit entre-temps, `FolderAhead` ; support retiré ; annulation ; premier contrôle refusé d'un retrait
+    repris) **rend l'en-tête** sous son nom (`restore_header`) : un appareil qui écrit encore dans ce dossier le
+    retrouve, au lieu de « dossier introuvable ». Seul un arrêt brutal le laisse de côté : le retrait se reconnaît
+    (`removal_started`) et reprend à la demande suivante, et **« Le garder »** (`sync_old_folder`, `forget`) rend
+    l'en-tête, sous le verrou des passages, avant de cesser de proposer le dossier. Un en-tête déjà là n'est jamais
+    remplacé (celui mis de côté est seulement retiré) ;
     les dossiers de service des outils de synchronisation restent. Ancien dossier introuvable (lecteur débranché,
     déjà supprimé) : `syncOldFolderMissing`, il n'est ni retiré ni oublié en silence. Deux chemins qui désignent
     le même dossier (casse différente sur un volume qui n'en tient pas compte) sont reconnus par leur identité
@@ -1732,11 +1741,79 @@ tenu à jour à chaque changement de format.
     ici avant de la supprimer n'y est pas retenue, et peut revenir. Coût sur un gros coffre, sous le verrou
     des passages : `attachment_opens` charge chaque pièce jointe entière en mémoire, une à la fois, et la
     comparaison garde l'état de chaque document lu dans les journaux du nouveau dossier pendant tout le
-    parcours (relu une fois par la complétion, une fois par le retrait). Un fichier abîmé dans le journal d'un appareil **déjà relié** au dossier arrête la lecture de ce journal pour un appareil neuf tant qu'un instantané ne le couvre pas (règle des passages, antérieure à ce lot) ; l'instantané de réparation n'est posé qu'en changeant de dossier. Un fichier refusé de l'ancien dossier, sans autre fichier commun à son
+    parcours (relu une fois par la complétion, deux fois par le retrait). Un fichier du journal abîmé sur place sans
+    que sa taille ni sa date changent (altération du support) n'est vu qu'au premier passage dans un autre dossier,
+    ou quand l'appareil réécrit dans ce journal (voir « Réparation à chaque passage »). La présence d'un en-tête et
+    son renommage par `restore_header` se font en deux temps : un en-tête rapporté entre les deux par l'outil de
+    synchronisation serait remplacé par celui mis de côté, du même coffre (rien ne se perd). Un retrait arrêté **pendant**
+    les retraits (fichier réécrit dans l'intervalle d'un appel système, support retiré) rend l'en-tête d'un dossier
+    dont une partie des fichiers est déjà partie (tous couverts par le nouveau) : un appareil qui y écrit encore et
+    dont un journal a été vidé y reprend sa numérotation à 1, et les autres appareils restés là ne lisent plus ce
+    qu'il y écrit ; rien n'est perdu (sa base le garde, et le changement de dossier le republie), mais il faut relier
+    ces appareils au nouveau dossier. Le contrôle d'ensemble rend ce cas étroit. Un fichier refusé de l'ancien dossier, sans autre fichier commun à son
     journal dans les deux dossiers, est couvert par l'exemplaire lisible du nouveau sans que rien vérifie la
     suite : si le refus ne venait que d'un téléchargement en cours dans un dossier miroir, et que le nouveau
     dossier tient ce numéro d'une autre suite, le retrait ferait disparaître l'original (cas étroit).
 
+  - **Réparation à chaque passage** (`engine::heal_journals`) : un passage ordinaire répare de même le journal de
+    l'appareil pour un document quand il ne se lit plus d'un bout à l'autre (fichier abîmé ou perdu par l'outil de
+    synchronisation, journal abîmé recopié tel quel par « Déplacer »), par le même instantané, sans rien remplacer.
+    - **Contenu de l'instantané** : l'état local **réuni** à tout ce qui se lit encore du journal, fichier par fichier,
+      au-delà du fichier refusé ou du trou aussi (`Journal::salvage`, mêmes contrôles qu'à la lecture). La base de
+      l'appareil peut être en retard sur son propre journal (base restaurée d'une sauvegarde : l'identifiant d'appareil
+      revient avec elle) ; ce qui se lit du journal est d'abord appliqué à la base (`apply_remote_doc`, la page est
+      rendue comme changée), puis l'instantané est pris. Sans cela, le compactage suivant, qui lit le journal par
+      l'instantané, ferait quitter le coffre à ce que seuls les fichiers dépassés portaient. Changer de dossier fait
+      de même (`heal_own_journals`, pages changées annoncées à l'interface).
+    - **Ce qui est relu** (relire chaque journal coûterait environ 500 ms pour 4 700 journaux, docs/PERFORMANCE.md) :
+      à chaque passage, les journaux où l'appareil vient d'écrire et ceux dont la réparation a échoué au passage
+      d'avant ; à la **revue**, au premier passage dans un dossier puis au plus une fois par heure, tous ceux dont la
+      **liste des fichiers** (noms, tailles, dates : `Journal::listing_print`) a changé depuis la revue d'avant. Un
+      passage sans changement ne parcourt aucun journal. Réglages locaux, jamais synchronisés : `sync.journalChecks`
+      (dossier, date de la revue, empreinte par document), écrit seulement à la revue ; `sync.journalPending`
+      (réparations en échec), écrit seulement quand il change. La liste plutôt que la date du dossier : celle-ci ne
+      change pas de façon fiable sur un volume FAT (clé USB).
+    - **Échec de la réparation** (dossier en lecture seule, clé verrouillée, erreur de la base) : il n'arrête pas
+      la réparation des autres journaux ni la réception de ce que les autres appareils ont écrit ; il est compté
+      (`journalsUnhealed`, affiché dans les réglages) et retenté au passage suivant. Une page déjà rattrapée sur le
+      journal avant l'échec (base restaurée) est tout de même annoncée à l'interface. Une erreur `Poisoned` (verrou de
+      la base empoisonné) n'est pas un échec de réparation : elle arrête le passage. Réserve : dans un dossier en
+      lecture seule, un passage où l'appareil a quelque chose à publier s'arrête déjà à l'écriture de la mise à jour
+      (`journal.append`), avant la réparation (comme sur la version d'avant). Un document sans état à poser (en
+      attente de son journal, page absente) est revu à la revue suivante.
+    - **Format plus récent** : un fichier d'un format plus récent au-delà de l'arrêt de la lecture bloque la
+      réparation (`Healing::Newer`, compté dans `newer` comme à la lecture) ; rien n'est posé ni compacté dans ce
+      journal tant que cette version ne sait pas le lire. Un fichier plus récent avant l'arrêt n'empêche pas la
+      réparation : l'instantané prend son format. Un fichier plus récent laissé sous un instantané (journal qui se
+      lit d'un bout à l'autre) est dit (`Healing::ReadsPastNewer`, compté dans `newer` à chaque passage qui réécrit
+      ce document, une fois chez un lecteur) sans bloquer le compactage ni être supprimé ; la revue ne relit pas ce
+      journal tant que sa liste ne change pas.
+    - **Rien n'est effacé sans avoir été lu** : le compactage ne supprime que les fichiers que sa lecture a lus. Un
+      fichier refusé, ou illisible à l'instant (droits retirés, support), reste dans le dossier pour toujours s'il ne
+      redevient pas lisible ; le journal se compacte autour de lui et reste borné. Les fichiers laissés en place sous
+      un instantané de réparation sont lus après lui (`walk_log`) ; un fichier redevenu lisible rend ce qu'il porte.
+      Leur format compte dans celui de l'instantané du compactage qui les reprend. Coût : un déchiffrement de plus
+      par fichier laissé, à chaque lecture de ce journal ; `Journal::reads_through` vérifie en plus que ces fichiers
+      n'apportent rien que la suite n'ait déjà, en deux chargements du document quel que soit leur nombre (l'état de
+      la suite, puis le même avec tous ces fichiers appliqués d'un coup). Après une réparation, les fichiers qui
+      suivaient le défaut restent ainsi sous l'instantané jusqu'au compactage suivant : chaque passage qui réécrit ce
+      document paie ce coût (docs/PERFORMANCE.md). Un fichier en attente d'une dépendance refusée (mise à jour Yjs
+      incomplète) ne fait réparer qu'une fois.
+    - **Limites** : un fichier abîmé ou perdu dans un journal où l'appareil n'écrit pas est réparé à la revue
+      suivante (au plus une heure après), pas au passage même. Un fichier réécrit à la même taille dans la même
+      tranche de deux secondes sur un volume FAT (dates à deux secondes près) garde la même empreinte : il n'est vu
+      que quand l'appareil réécrit dans ce journal ou au premier passage dans un autre dossier. Un fichier redevenu
+      lisible sous un instantané n'atteint tout de suite qu'un appareil neuf et son auteur : un lecteur déjà passé ne
+      le relit pas, il en reçoit le contenu par une réparation de l'auteur, quand celui-ci réécrit ce document ou à
+      la revue si la liste des fichiers a changé (des droits rendus ou un fichier « à la demande » enfin téléchargé
+      ne changent ni la taille ni la date). Un lecteur qui dépasse un fichier d'un format plus récent laissé sous un
+      instantané le compte une fois et n'y revient pas, même mis à jour. La revue d'après une
+      grosse publication relit tous les journaux écrits depuis la précédente (le passage qui publie ne retient pas
+      leur empreinte, pour ne pas réécrire le réglage à chaque modification). Une base restaurée d'une sauvegarde
+      dont le journal se lit d'un bout à l'autre ne rattrape pas ce que son propre journal porte au-delà de la
+      sauvegarde : rien ne le répare, et l'appareil ne relit pas son propre journal (comme sur la version d'avant) ;
+      ce qu'il écrit ensuite se fusionne chez les autres sans rien perdre, mais sa base reste en retard sur ces
+      pages jusqu'à une nouvelle écriture de leur part.
   - **Verrou** : `sync_relocate` et le retrait de l'ancien dossier prennent le verrou des passages
     (`SyncHandle::idle`, comme le compactage de la base) : refusés pendant un passage (`syncBusy`), et un passage
     demandé entre-temps attend. Hors du fil de l'interface ; avancement par l'événement
@@ -1761,9 +1838,13 @@ tenu à jour à chaque changement de format.
   - **Essais** : `crates/inkoi-sync/tests/relocate.rs` (rien n'est republié, ni appareil en double ; arrêt brutal à
     chaque étape ; copie reprise avec la phrase secrète ; autre coffre refusé ; place libre ; support retiré et
     annulation ; contrôle contre la source ; lien symbolique ; mise en place interrompue ; copie ancienne avec et
-    sans l'ancien dossier, pages et journal ; tolérance de deux secondes ; ancien dossier) et
-    `src-tauri/src/sync.rs` (bascule, arrêt brutal vu du relancement, refus pendant un passage, coffre verrouillé,
-    annulation précoce, ancien dossier introuvable, trousseau simulé).
+    sans l'ancien dossier, pages et journal ; tolérance de deux secondes ; ancien dossier ; journal réparé qui se
+    compacte de nouveau ; réparation au passage ordinaire et après « Déplacer » ; recopie arrêtée au premier fichier
+    laissé de côté ; en-tête rendu après un retrait arrêté ; version nommée d'un autre nom), les essais du module
+    `journal` (fichier refusé couvert par un instantané, format plus récent avant un trou, format de l'instantané de
+    réparation) et `src-tauri/src/sync.rs` (bascule, arrêt brutal vu du relancement, refus pendant un passage, coffre
+    verrouillé, annulation précoce, ancien dossier introuvable, « Le garder » qui rend l'en-tête d'un retrait
+    commencé, trousseau simulé).
 - **Un dossier par appareil** : un appareil n'écrit que dans le sien, le client de synchronisation ne voit donc jamais
   deux appareils modifier le même fichier (pas de « copie en conflit » OneDrive). Écritures atomiques (fichier
   temporaire puis renommage) ; un fichier incomplet échoue au déchiffrement et sera relu au passage suivant.

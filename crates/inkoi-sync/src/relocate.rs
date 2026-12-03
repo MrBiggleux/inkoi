@@ -33,7 +33,7 @@ use sha2::{Digest, Sha256};
 
 use crate::crypto::Vault;
 use crate::engine::{
-    is_device_id, read_header, ATTACHMENTS_DIR, DEVICES_DIR, HEADER_FILE, PAGES_DIR, RENAMED_HEADER_FILE,
+    is_device_id, is_vault, read_header, ATTACHMENTS_DIR, DEVICES_DIR, HEADER_FILE, PAGES_DIR, RENAMED_HEADER_FILE,
 };
 use crate::error::{Result, SyncError};
 use crate::foreign::ignored;
@@ -733,7 +733,10 @@ enum Class<'a> {
     /// `devices/<appareil>/pages/<nom>.enc` : dernière version d'une page écrite par l'appareil.
     Page(&'a str),
     /// `devices/<appareil>/versions/<page>/<version>.enc` : une version nommée.
-    Version,
+    Version {
+        page: &'a str,
+        file: &'a str,
+    },
     /// `devices/<appareil>/docs/<nom>/<fichier>` : fichier du journal d'un document.
     Journal {
         device: &'a str,
@@ -758,10 +761,10 @@ fn class(relative: &Path) -> Class<'_> {
         Some([devices, device, pages, _]) if *devices == DEVICES_DIR && *pages == PAGES_DIR && is_device_id(device) => {
             Class::Page(device)
         }
-        Some([devices, device, versions, _, _])
+        Some([devices, device, versions, page, file])
             if *devices == DEVICES_DIR && *versions == crate::versions::VERSIONS_DIR && is_device_id(device) =>
         {
-            Class::Version
+            Class::Version { page, file }
         }
         Some([devices, device, docs, name, file])
             if *devices == DEVICES_DIR && *docs == DOCS_DIR && is_device_id(device) && parse_name(file).is_some() =>
@@ -780,11 +783,22 @@ fn page_counter(path: &Path, vault: &Vault, device: &str) -> Option<u64> {
     (record["device"].as_str()? == device).then(|| record["vv"][device].as_u64())?
 }
 
-/// La version nommée se déchiffre-t-elle ?
-fn version_opens(path: &Path, vault: &Vault) -> bool {
+/// La version nommée rangée sous `page` / `file` se déchiffre-t-elle, et est-elle bien celle de
+/// ce chemin (même version, même page) ? Une autre version rangée sous ce nom (fichier déplacé ou
+/// renommé) ne couvre pas celle qui devrait s'y trouver.
+fn version_opens(path: &Path, vault: &Vault, page: &str, file: &str) -> bool {
+    let Some(stem) = file.strip_suffix(".enc") else {
+        return false;
+    };
+    let named = |record: &serde_json::Value, field: &str, nature: &str, expected: &str| {
+        record[field]
+            .as_str()
+            .is_some_and(|id| vault.file_name(nature, id) == expected)
+    };
     std::fs::read(path)
         .ok()
-        .is_some_and(|data| open_json::<serde_json::Value>(vault, "version", &data).is_ok())
+        .and_then(|data| open_json::<serde_json::Value>(vault, "version", &data).ok())
+        .is_some_and(|record| named(&record, "id", "version", stem) && named(&record, "pageId", "page", page))
 }
 
 /// La pièce jointe rangée sous le nom opaque `name` se déchiffre-t-elle, et est-elle bien celle
@@ -924,8 +938,8 @@ impl<'a> Compare<'a> {
                     return identical(&here, &there);
                 }
             }
-            Class::Version => {
-                if proof == Proof::Opens && !version_opens(&there, self.vault) {
+            Class::Version { page, file } => {
+                if proof == Proof::Opens && !version_opens(&there, self.vault, page, file) {
                     return identical(&here, &there);
                 }
             }
@@ -966,7 +980,7 @@ impl<'a> Compare<'a> {
                 }
                 _ => true,
             },
-            Class::Page(_) | Class::Version | Class::Other => !self.covered(relative, entry, Proof::Present),
+            Class::Page(_) | Class::Version { .. } | Class::Other => !self.covered(relative, entry, Proof::Present),
         }
     }
 }
@@ -991,7 +1005,9 @@ impl<'a> Compare<'a> {
 ///
 /// Ce qui ne se lit pas dans `current` (un fichier, un sous-dossier, une entrée dont le système
 /// ne dit rien) est laissé de côté et compté ([`Completed::unreadable`]), et tout le reste est
-/// repris : c'est quand le dossier courant est abîmé que l'on veut en changer. Interrompue au
+/// repris : c'est quand le dossier courant est abîmé que l'on veut en changer. Seule exception, la
+/// recopie d'un journal s'arrête au premier de ses fichiers laissé de côté : la suite, derrière un
+/// trou, ne serait lue de personne, et elle voyage par l'état de l'appareil. Interrompue au
 /// milieu d'un journal que `new` n'avait pas, elle ne le reprend pas à la relance (il n'est plus
 /// absent) : le reste voyage par l'état de l'appareil, comme tout ce qui manque aux journaux. Si `current`
 /// disparaît en cours de route (support débranché), la complétion s'arrête et le dit
@@ -1076,8 +1092,19 @@ pub fn complete_vault(current: &Path, new: &Path, vault: &Vault, hooks: &CopyHoo
         (Some(index), Some(dir)) => dir.join(format!("{index:020}")),
         _ => (*relative).clone(),
     });
+    // Journaux dont la recopie s'est arrêtée : un fichier laissé de côté (illisible à cet instant,
+    // retiré entre-temps, ou que `new` a reçu depuis le parcours) y laisserait un trou, et ce qui
+    // le suit ne serait lu de personne. Le reste voyage par l'état de l'appareil, comme après une
+    // interruption.
+    let mut stopped: HashSet<PathBuf> = HashSet::new();
     for (index, (relative, entry)) in ordered.into_iter().enumerate() {
         (hooks.step)(CopyStep::File(index as u64))?;
+        let journal = rank.contains_key(relative).then(|| relative.parent()).flatten();
+        if journal.is_some_and(|dir| stopped.contains(dir)) {
+            progress.files_done += 1;
+            (hooks.progress)(progress);
+            continue;
+        }
         let to = new.join(relative);
         // Écriture atomique, comme toute écriture du coffre : fichier temporaire, puis renommage.
         let temp = temp_beside(&to);
@@ -1122,6 +1149,9 @@ pub fn complete_vault(current: &Path, new: &Path, vault: &Vault, hooks: &CopyHoo
             }
             Ok(None) => {
                 let _ = std::fs::remove_file(&temp);
+                if let Some(dir) = journal {
+                    stopped.insert(dir.to_path_buf());
+                }
             }
             Err(e) => {
                 let _ = std::fs::remove_file(&temp);
@@ -1275,13 +1305,22 @@ pub struct Removed {
 ///
 /// Refusé, sans rien retirer, si `new` n'est pas ce coffre relu avec la clé, si `old` n'est pas ce
 /// même coffre, si l'un contient l'autre, ou si `old` contient un fichier que `new` n'a pas
-/// ([`uncovered_files`]). L'en-tête part en premier : un dossier retiré à moitié n'est plus un
-/// coffre pour personne. Ne sont retirés que les fichiers du coffre et les dossiers qu'ils
-/// laissent vides.
+/// ([`uncovered_files`]). L'en-tête part en premier, mis de côté sous un nom caché : le dossier
+/// n'est plus un coffre pour personne pendant le retrait. Ne sont retirés que les fichiers du
+/// coffre et les dossiers qu'ils laissent vides.
 ///
-/// Chaque fichier est contrôlé deux fois : au parcours, avant de rien retirer, puis juste avant
-/// son retrait (`hooks.step` est appelé entre les deux, avec son rang : les essais y glissent
-/// l'écriture d'un autre appareil). Chaque pièce jointe du nouveau dossier est déchiffrée au
+/// Chaque fichier est contrôlé trois fois : au parcours, avant de rien retirer ; une fois
+/// l'en-tête de côté, tous ensemble, avant le premier retrait (`hooks.step` reçoit
+/// [`CopyStep::Started`] juste avant) ; puis juste avant son retrait (`hooks.step` est appelé
+/// entre les deux, avec son rang : les essais y glissent l'écriture d'un autre appareil). Un
+/// appareil qui écrivait encore dans `old` pendant le premier parcours est ainsi vu avant que
+/// rien ne soit retiré.
+///
+/// Un retrait qui échoue en cours de route (fichier réécrit entre-temps, support retiré,
+/// annulation) **rend l'en-tête** sous son nom ([`restore_header`]) : un appareil qui écrit
+/// encore dans `old` le retrouve, et ne reçoit pas « dossier introuvable » pour un dossier qui
+/// est là. Seul un arrêt brutal le laisse de côté ; le retrait suivant reprend alors
+/// ([`removal_started`]), et « Le garder » le rend. Chaque pièce jointe du nouveau dossier est déchiffrée au
 /// premier contrôle : c'est son seul exemplaire qui va rester. Si celui de `new` ne se déchiffre
 /// pas et que celui de `old` se déchiffre, il est d'abord réparé ([`Removed::repaired`]) : un
 /// exemplaire abîmé à la même taille n'est pas vu par la complétion (elle ne relit pas les
@@ -1295,6 +1334,30 @@ pub fn remove_vault(old: &Path, new: &Path, vault: &Vault, hooks: &CopyHooks) ->
         Some(_) => return Err(SyncError::VaultDifferent),
         None => return Err(SyncError::NotAVault),
     }
+    // L'en-tête, s'il est de côté (retrait repris après un arrêt brutal, ou mis de côté par
+    // celui-ci), est rendu sous son nom si quoi que ce soit échoue avant que tout soit retiré.
+    let (mut removed, repaired) = match check_and_remove(old, new, vault, hooks) {
+        Ok(done) => done,
+        Err(e) => {
+            let _ = restore_header(old);
+            return Err(e);
+        }
+    };
+    let marker = old.join(REMOVAL_MARKER);
+    if marker.exists() {
+        std::fs::remove_file(&marker)?;
+        removed += 1;
+    }
+    Ok(Removed {
+        files: removed,
+        repaired,
+        folder_kept: !prune(old),
+    })
+}
+
+/// Premier contrôle (et réparation des pièces jointes du nouveau dossier), puis
+/// [`remove_files`]. Renvoie le nombre de fichiers retirés et de pièces jointes réparées.
+fn check_and_remove(old: &Path, new: &Path, vault: &Vault, hooks: &CopyHooks) -> Result<(u64, u64)> {
     let mut left = Vec::new();
     let mut repaired = 0;
     for relative in uncovered(old, new, vault)? {
@@ -1309,6 +1372,12 @@ pub fn remove_vault(old: &Path, new: &Path, vault: &Vault, hooks: &CopyHooks) ->
     if !left.is_empty() {
         return Err(SyncError::FolderAhead(Uncovered::of(left)));
     }
+    Ok((remove_files(old, new, vault, hooks)?, repaired))
+}
+
+/// Met l'en-tête de côté, puis retire les fichiers du coffre de `old` (sauf l'en-tête mis de
+/// côté). Renvoie le nombre de fichiers retirés.
+fn remove_files(old: &Path, new: &Path, vault: &Vault, hooks: &CopyHooks) -> Result<u64> {
     // L'en-tête part en premier : mis de côté sous un nom caché, le dossier n'est plus un coffre
     // pour personne, et un retrait interrompu se reconnaît et reprend.
     let marker = old.join(REMOVAL_MARKER);
@@ -1321,8 +1390,27 @@ pub fn remove_vault(old: &Path, new: &Path, vault: &Vault, hooks: &CopyHooks) ->
             }
         }
     }
+    (hooks.step)(CopyStep::Started)?;
     let files = walk(old)?;
     let compare = Compare::new(old, new, vault);
+    let uncovered = |relative: &Path| {
+        SyncError::FolderAhead(Uncovered {
+            total: 1,
+            sample: vec![relative.to_string_lossy().replace('\\', "/")],
+        })
+    };
+    // Contrôle d'ensemble, l'en-tête de côté : ce qu'un appareil a écrit depuis le premier
+    // parcours arrête tout avant le premier retrait.
+    let mut ahead = Vec::new();
+    for (relative, entry) in files.iter().filter(|(path, _)| !is_header(path)) {
+        // (Une pièce jointe vient d'être déchiffrée par le premier contrôle : sa présence suffit ici.)
+        if !compare.covered(relative, entry, Proof::Present) {
+            ahead.push(relative.clone());
+        }
+    }
+    if !ahead.is_empty() {
+        return Err(SyncError::FolderAhead(Uncovered::of(ahead)));
+    }
     let mut removed = 0;
     for (index, relative) in files.keys().filter(|path| !is_header(path)).enumerate() {
         (hooks.step)(CopyStep::File(index as u64))?;
@@ -1337,25 +1425,35 @@ pub fn remove_vault(old: &Path, new: &Path, vault: &Vault, hooks: &CopyHooks) ->
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
             Err(e) => return Err(e.into()),
         };
-        // (Une pièce jointe vient d'être déchiffrée par le contrôle d'ensemble : sa présence suffit ici.)
         if !compare.covered(relative, &entry, Proof::Present) {
-            return Err(SyncError::FolderAhead(Uncovered {
-                total: 1,
-                sample: vec![relative.to_string_lossy().replace('\\', "/")],
-            }));
+            return Err(uncovered(relative));
         }
         std::fs::remove_file(old.join(relative))?;
         removed += 1;
     }
-    if marker.exists() {
-        std::fs::remove_file(&marker)?;
-        removed += 1;
+    Ok(removed)
+}
+
+/// Rend sous son nom l'en-tête qu'un retrait de `old` a mis de côté ([`remove_vault`]) : retrait
+/// arrêté, ou « Le garder » choisi après un retrait commencé. Le dossier redevient un coffre pour
+/// les appareils qui y écrivent encore. Rien n'est remplacé : si un en-tête est déjà là, celui mis
+/// de côté (le même coffre) est seulement retiré. `true` si l'en-tête a été rendu.
+///
+/// Limite : la présence d'un en-tête et le renommage se font en deux temps. Un en-tête arrivé
+/// entre les deux (rapporté par l'outil de synchronisation au même instant) serait remplacé par celui mis
+/// de côté : c'est l'en-tête du même coffre, rien ne se perd.
+pub fn restore_header(old: &Path) -> Result<bool> {
+    let marker = old.join(REMOVAL_MARKER);
+    if set_aside_header(old).is_none() {
+        return Ok(false);
     }
-    Ok(Removed {
-        files: removed,
-        repaired,
-        folder_kept: !prune(old),
-    })
+    if is_vault(old) {
+        std::fs::remove_file(&marker)?;
+        return Ok(false);
+    }
+    std::fs::rename(&marker, old.join(HEADER_FILE))?;
+    sync_dir(old);
+    Ok(true)
 }
 
 /// Nom caché sous lequel [`remove_vault`] met l'en-tête de côté le temps du retrait.

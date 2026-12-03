@@ -337,6 +337,34 @@ moment de compacter, comme pour une mise à jour. Il suit trois étapes :
 Un arrêt entre les étapes 2 et 3 ne perd rien : les fichiers restants sont couverts et seront supprimés au compactage
 suivant. Un appareil ne compacte que son propre journal.
 
+Un fichier **refusé** que l'instantané lu ensuite couvre n'empêche pas le compactage (étape 1) : un lecteur l'a dépassé
+par cet instantané sans rien perdre. Mais l'étape 3 ne supprime **que les fichiers que cette lecture a lus** : un
+fichier refusé, illisible à l'instant (droits, support) ou d'un format plus récent reste dans le dossier, et le journal
+se compacte autour de lui. Un journal qui garde ainsi quelques fichiers abîmés reste borné ; chaque lecture les tente de
+nouveau (un déchiffrement chacun). Un fichier refusé ou d'un format plus récent **au-delà** de ce qui se lit empêche
+toujours le compactage.
+
+Les fichiers couverts par l'instantané mais pas encore lus (laissés en place par un défaut, puis dépassés par un
+instantané de réparation) sont lus eux aussi, après l'instantané : un fichier redevenu lisible rend ce qu'il porte, et
+c'est seulement après l'avoir lu qu'un compactage peut le supprimer. Leur format compte dans celui de l'instantané du
+compactage, comme celui des fichiers de la suite. Un fichier d'un format plus récent laissé ainsi sous un instantané
+n'est pas lu par cette version et n'empêche pas le compactage (un instantané le couvre déjà sans le contenir ; il n'est
+pas supprimé) ; il est compté dans `newer`, une fois par un lecteur (son curseur le dépasse avec la suite) et à chaque
+passage où son auteur réécrit ce document (`Healing::ReadsPastNewer`).
+
+### Instantané de réparation
+
+Quand le journal d'un appareil pour un document ne se lit plus d'un bout à l'autre (fichier refusé ou manquant qu'aucun
+instantané ne couvre), l'appareil y pose un instantané au numéro suivant (`Journal::heal`), sans rien supprimer ni
+remplacer : en changeant de dossier (M2.5), à chaque passage pour les journaux où il vient d'écrire, et à la revue (au
+plus une fois par heure) pour ceux dont la liste des fichiers a changé. L'instantané contient tout l'état local du
+document réuni à tout ce qui se lit encore du journal, fichier par fichier, au-delà du fichier refusé ou du trou aussi
+(`Journal::salvage`) : un état local en retard (base restaurée) n'en retire rien. Même format de fichier qu'un instantané de compactage ; il prend le plus
+récent du format du document et de ceux des fichiers du journal. Un fichier d'un format plus récent n'est pas un défaut
+du journal, mais un trou qui le suit en est un (une version plus récente s'y arrêterait). Un fichier d'un format plus
+récent **au-delà de l'arrêt** de la lecture bloque la réparation (`Healing::Newer`, compté avec `newer`) : cette version
+ne sait pas ce qu'il porte, elle ne le couvre pas d'un instantané et ne le laisse pas supprimer par un compactage.
+
 ### Lecture
 
 `Journal::read_remote(curseurs)` lit les journaux des autres appareils. Les curseurs (`Cursors`, sérialisables) sont
@@ -349,7 +377,8 @@ Pour chaque dossier :
   curseur antérieur à un compactage, ou d'une mise à jour incomplète déjà couverte. Appliquer deux fois une même
   mise à jour Yjs ne change rien, et un instantané peut recouvrir ce qui était déjà lu ;
 - la lecture s'arrête au premier **trou** (fichier pas encore arrivé : `missing`), au premier fichier **illisible**
-  (`unreadable`) ou au premier fichier d'un **format plus récent** (`newer`) ;
+  (`unreadable`) ou au premier fichier d'un **format plus récent** (`newer`). Un fichier illisible dépassé par un
+  instantané qui le couvre n'est pas compté dans `unreadable` ;
 - le curseur n'avance que sur la suite lue en entier.
 
 Les mises à jour lues pour un même document, tous appareils confondus, sont rendues fusionnées en une seule

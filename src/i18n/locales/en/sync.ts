@@ -107,6 +107,11 @@ export const sync: Messages['sync'] = {
       other:
         'removed attachments whose vault copy could not be deleted: trying again on the next sync',
     },
+    unhealed: {
+      one: 'document whose journal from this device could not be repaired: trying again on the next sync',
+      other:
+        'documents whose journal from this device could not be repaired: trying again on the next sync',
+    },
   },
   devices: 'Linked devices',
   thisDevice: 'this device',

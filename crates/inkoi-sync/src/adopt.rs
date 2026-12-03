@@ -34,7 +34,7 @@ use serde::Serialize;
 use crate::crypto::Vault;
 use crate::engine::{is_device_id, DEVICES_DIR, PAGES_DIR};
 use crate::error::{Result, SyncError};
-use crate::journal::{merge as merge_updates, Cursors, Journal};
+use crate::journal::{merge as merge_updates, Cursors, Healing, Journal};
 use crate::record::open_json;
 use crate::relocate::verify_vault;
 use crate::vv::{compare, merge, Causality, VersionVector};
@@ -108,10 +108,19 @@ fn published_versions(root: &Path, vault: &Vault) -> HashMap<String, VersionVect
 /// Avant d'adopter `root` : pour chaque document dont le journal de cet appareil ne s'y lit pas
 /// d'un bout à l'autre (fichier abîmé, trou laissé par une complétion interrompue ou un fichier
 /// laissé de côté), pose un instantané de tout l'état du document au numéro suivant
-/// ([`Journal::seal_snapshot`]). Sans lui, un lecteur s'arrêterait avant, et ce que l'appareil y
-/// écrit ensuite ne serait lu de personne. Rien n'est remplacé. Renvoie le nombre d'instantanés
-/// posés. `root` doit être ce coffre, relu avec la clé.
-pub fn heal_own_journals(store: &Mutex<SqliteStore>, root: &Path, vault: &Vault, device: &str) -> Result<u64> {
+/// ([`Journal::heal`]). Sans lui, un lecteur s'arrêterait avant, et ce que l'appareil y
+/// écrit ensuite ne serait lu de personne. Rien n'est remplacé. Rend le nombre d'instantanés
+/// posés. `changed` reçoit, dès qu'elles sont enregistrées, les pages dont le contenu a changé ici
+/// (base en retard sur son propre journal), même si une étape suivante échoue. `root` doit être ce
+/// coffre, relu avec la clé. Un passage ordinaire fait de même pour les journaux qu'il vient
+/// d'écrire et, de loin en loin, pour tous (`engine::heal_journals`).
+pub fn heal_own_journals(
+    store: &Mutex<SqliteStore>,
+    root: &Path,
+    vault: &Vault,
+    device: &str,
+    changed: &dyn Fn(&[String]),
+) -> Result<u64> {
     if !is_device_id(device) {
         return Err(SyncError::Corrupt(format!(
             "identifiant d'appareil invalide : {device}"
@@ -128,19 +137,38 @@ pub fn heal_own_journals(store: &Mutex<SqliteStore>, root: &Path, vault: &Vault,
     ids.sort();
     let mut sealed = 0;
     for id in ids {
-        if journal.reads_through(&id) {
-            continue;
+        let (healing, caught_up) = heal_doc(store, &journal, &id);
+        if caught_up {
+            changed(std::slice::from_ref(&id));
         }
-        let source = store
-            .lock()
-            .map_err(|_| SyncError::Poisoned)?
-            .doc_snapshot_source(&id)?;
-        if let Some((state, format)) = source {
-            journal.seal_snapshot(&id, &state, format)?;
+        if let Healing::Sealed(_) = healing? {
             sealed += 1;
         }
     }
     Ok(sealed)
+}
+
+/// Répare le journal de cet appareil pour le document `id` s'il ne se lit pas d'un bout à
+/// l'autre, par un instantané de l'état local réuni à ce qui se lit encore du journal
+/// ([`Journal::heal`]). Ce qui se lit du journal est d'abord appliqué à la base : un état local en
+/// retard (base restaurée) rattrape ce que l'appareil avait publié. Le verrou de la base n'est pris
+/// que pour cela, s'il le faut. Un état en attente de son journal, ou d'une page absente, n'est pas
+/// posé. Rend aussi, **même en cas d'échec** (instantané qui ne s'écrit pas après que la base a
+/// rattrapé son journal), vrai si le contenu de la page a changé ici : l'interface la recharge, et
+/// le passage suivant ne le verrait plus changer.
+pub(crate) fn heal_doc(store: &Mutex<SqliteStore>, journal: &Journal, id: &str) -> (Result<Healing>, bool) {
+    let mut changed = false;
+    let healing = journal.heal(id, |salvaged| {
+        let store = store.lock().map_err(|_| SyncError::Poisoned)?;
+        if store.doc_snapshot_source(id)?.is_none() {
+            return Ok(None);
+        }
+        if let Some(salvaged) = salvaged {
+            changed = store.apply_remote_doc(id, salvaged)?;
+        }
+        Ok(store.doc_snapshot_source(id)?)
+    });
+    (healing, changed)
 }
 
 /// Relit `root` et compare ce qu'il contient à l'état de l'appareil. Rien n'est écrit, ni dans

@@ -110,6 +110,12 @@ export const sync: Messages['sync'] = {
       other:
         'uklonjenih priloga čija kopija u sefu nije mogla da se obriše: novi pokušaj pri sledećoj sinhronizaciji',
     },
+    unhealed: {
+      one: 'dokument čiji dnevnik sa ovog uređaja nije mogao da se popravi: novi pokušaj pri sledećoj sinhronizaciji',
+      few: 'dokumenta čiji dnevnik sa ovog uređaja nije mogao da se popravi: novi pokušaj pri sledećoj sinhronizaciji',
+      other:
+        'dokumenata čiji dnevnik sa ovog uređaja nije mogao da se popravi: novi pokušaj pri sledećoj sinhronizaciji',
+    },
   },
   devices: 'Povezani uređaji',
   thisDevice: 'ovaj uređaj',

@@ -37,13 +37,16 @@ fn main() {
         let start = Instant::now();
         let report = sync(&store, &options).expect("synchronisation");
         let ms = start.elapsed().as_secs_f64() * 1e3;
-        println!("| {label} | {ms:.1} | {} pages envoyées |", report.sent);
+        println!(
+            "| {label} | {ms:.1} | {} pages, {} documents envoyés |",
+            report.sent, report.docs_sent
+        );
         ms
     };
     println!("| Synchronisation | Durée (ms) | Remarque |");
     println!("| --- | ---: | --- |");
     pass("Premier passage (coffre neuf)");
-    let idle = pass("Passage sans changement");
+    pass("Passage sans changement");
     // Migration d'un coffre au format 1 (#102) : chaque document reçoit son état Yjs, puis un
     // passage publie ces états dans le journal.
     let start = Instant::now();
@@ -58,6 +61,98 @@ fn main() {
     );
     pass("Passage qui publie les documents amorcés");
     pass("Passage sans changement, documents en Yjs");
+    // Une modification d'un document : le passage la publie, et relit le journal où il vient
+    // d'écrire (réparation du journal de l'appareil, `engine::heal_journals`).
+    let edit = |id: &str| {
+        let store = store.lock().expect("base");
+        let mut content = store.get_page(id).expect("page").content;
+        if let Some(blocks) = content.get_mut("content").and_then(serde_json::Value::as_array_mut) {
+            blocks.push(serde_json::json!({
+                "type": "paragraph",
+                "content": [{ "type": "text", "text": "mesure" }]
+            }));
+        }
+        store
+            .update_page(
+                id,
+                inkoi_core::PagePatch {
+                    content: Some(content),
+                    ..Default::default()
+                },
+            )
+            .expect("modification");
+    };
+    let doc_id = {
+        let store = store.lock().expect("base");
+        let mut ids: Vec<String> = store.doc_state_ids().expect("documents").into_iter().collect();
+        ids.sort();
+        ids.into_iter().next().expect("un document")
+    };
+    edit(&doc_id);
+    pass(&format!("Passage qui publie une modification ({})", &doc_id[..8]));
+    // Le document de 2 000 blocs (repères de `--generate`), trois enregistrements de suite.
+    let heavy = std::fs::read(std::path::Path::new(&dir).join("perf-landmarks.json"))
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
+        .and_then(|marks| marks["heavyDocument"].as_str().map(str::to_owned));
+    if let Some(heavy) = &heavy {
+        for _ in 0..3 {
+            edit(heavy);
+            pass("Passage qui publie une modification du document de 2 000 blocs");
+        }
+    }
+    pass("Passage sans changement, documents en Yjs");
+    // Revue complète des journaux de l'appareil (premier passage dans un dossier, puis au plus une
+    // fois par heure) : la date de la dernière est reculée.
+    // La première revue relit les journaux écrits depuis la précédente (ici les 4 700 que la
+    // migration vient de publier) ; la suivante, seulement ceux qui ont changé entre-temps.
+    let review = || {
+        let store = store.lock().expect("base");
+        if let Some(mut checks) = store.get_setting("sync.journalChecks").expect("réglage") {
+            checks["reviewedAt"] = serde_json::json!(0);
+            store.set_setting("sync.journalChecks", &checks).expect("réglage");
+        }
+    };
+    review();
+    pass("Revue des journaux de l'appareil, après la migration");
+    review();
+    pass("Revue des journaux de l'appareil, rien de changé");
+    // Journal du document de 2 000 blocs abîmé puis réparé : porté à 40 fichiers, son deuxième
+    // fichier abîmé, un passage le répare (instantané) ; les suivants lisent les fichiers laissés
+    // sous l'instantané et vérifient qu'ils n'apportent rien (`Journal::reads_through`), jusqu'au
+    // compactage suivant.
+    if let Some(heavy) = &heavy {
+        let journal = vault_dir
+            .join("devices")
+            .join(options.device)
+            .join("docs")
+            .join(vault.file_name("doc", heavy));
+        let count = || {
+            std::fs::read_dir(&journal)
+                .map(|d| {
+                    d.flatten()
+                        .filter(|f| !f.file_name().to_string_lossy().starts_with('s'))
+                        .count()
+                })
+                .unwrap_or(0)
+        };
+        while count() < 40 {
+            edit(heavy);
+            sync(&store, &options).expect("synchronisation");
+        }
+        let second = journal.join(format!("{:016x}.enc", 2));
+        let mut bytes = std::fs::read(&second).expect("deuxième fichier");
+        let last = bytes.len() - 1;
+        bytes[last] ^= 1;
+        std::fs::write(&second, &bytes).expect("abîmé");
+        edit(heavy);
+        pass("Passage qui publie le document de 2 000 blocs et répare son journal (40 fichiers)");
+        for _ in 0..3 {
+            edit(heavy);
+            pass("Passage qui publie le document de 2 000 blocs, journal réparé (39 fichiers sous l'instantané)");
+        }
+    }
+    let idle = pass("Passage sans changement, documents en Yjs");
     println!(
         "\nCible du passage sans changement : 300 ms → {}",
         if idle <= 300.0 { "✅" } else { "❌" }

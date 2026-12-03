@@ -37,7 +37,7 @@ use sha2::{Digest, Sha256};
 
 use crate::crypto::{Vault, VaultHeader, VAULT_FORMAT};
 use crate::error::{Result, SyncError};
-use crate::journal::{CompactPolicy, Cursors, Journal};
+use crate::journal::{CompactPolicy, Cursors, Healing, Journal};
 use crate::record::{
     content_hash, content_hash_at, content_hash_in, open_attachment, open_json, published_space, record_format,
     seal_attachment, seal_json, DeviceInfo, PageRecord, RECORD_FORMAT,
@@ -197,6 +197,9 @@ pub struct SyncReport {
     pub versions_sent: usize,
     /// Versions nommées reçues d'un autre appareil (ou renommées là-bas).
     pub versions_received: usize,
+    /// Documents dont le journal de cet appareil ne se lit pas d'un bout à l'autre et n'a pas pu
+    /// être réparé ici (dossier en lecture seule…) : nouvel essai au passage suivant.
+    pub journals_unhealed: usize,
     pub devices: Vec<DeviceInfo>,
 }
 
@@ -308,6 +311,7 @@ impl SyncReport {
         self.attachments_received += next.attachments_received;
         self.attachments_set_aside += next.attachments_set_aside;
         self.attachments_unremoved = next.attachments_unremoved;
+        self.journals_unhealed = next.journals_unhealed;
         self.unreadable = next.unreadable;
         self.postponed = next.postponed;
         self.newer = next.newer;
@@ -420,7 +424,8 @@ fn pass(store: &Mutex<SqliteStore>, db: Option<&Database>, options: &SyncOptions
         write_atomic(&path, &seal_json(options.vault, "page", record)?)?;
     }
     report.sent = plan.writes.len();
-    push_docs(store, options, &mut report)?;
+    let written = push_docs(store, options, &mut report)?;
+    heal_journals(store, options, &written, &mut report)?;
     // Retraits de pièces jointes (M2.3) : publiés avant l'union, qui laisse les fichiers listés.
     let listed = match options.attachments {
         Some(_) => {
@@ -1155,16 +1160,167 @@ pub struct JournalStops {
 }
 
 /// Publie les modifications locales des documents dans le journal de cet appareil.
-fn push_docs(store: &Mutex<SqliteStore>, options: &SyncOptions, report: &mut SyncReport) -> Result<()> {
+/// Rend les documents dont le journal vient de recevoir un fichier.
+fn push_docs(store: &Mutex<SqliteStore>, options: &SyncOptions, report: &mut SyncReport) -> Result<Vec<String>> {
     let lock = || store.lock().map_err(|_| SyncError::Poisoned);
     let pushes = lock()?.doc_pushes()?;
     let journal = Journal::new(options.root, options.vault, options.device);
+    let mut written = Vec::with_capacity(pushes.len());
     for push in pushes {
         // Document au schéma 2 (ADR 0020 §7) : format 2, devant lequel une version d'avant s'arrête.
         journal.append(&push.page_id, &push.update, push.format)?;
         lock()?.doc_published(&push)?;
         journal.compact(&push.page_id, CompactPolicy::default(), push.format)?;
         report.docs_sent += 1;
+        written.push(push.page_id);
+    }
+    Ok(written)
+}
+
+/// Réglage local (jamais synchronisé) : le dossier du coffre où les journaux de cet appareil ont
+/// été passés en revue la dernière fois, quand, et pour chaque document l'empreinte de la liste
+/// des fichiers de son journal quand il se lisait d'un bout à l'autre ([`heal_journals`]). Écrit
+/// au plus une fois par revue complète.
+const JOURNAL_CHECKS_KEY: &str = "sync.journalChecks";
+
+/// Réglage local : documents dont la réparation du journal a échoué (dossier en lecture seule,
+/// erreur de la base), retentée à chaque passage. Écrit seulement quand la liste change.
+const JOURNAL_PENDING_KEY: &str = "sync.journalPending";
+
+/// Intervalle entre deux revues complètes des journaux de cet appareil dans un même dossier.
+const JOURNAL_REVIEW_EVERY_SECS: i64 = 60 * 60;
+
+#[derive(Default, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct JournalChecks {
+    /// Dossier du coffre : dans un autre (déplacé, copié), tout est revu au premier passage.
+    root: String,
+    /// Date de la dernière revue complète (secondes depuis 1970).
+    #[serde(default)]
+    reviewed_at: i64,
+    docs: HashMap<String, String>,
+}
+
+#[derive(Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+struct JournalPending {
+    root: String,
+    docs: Vec<String>,
+}
+
+/// Répare le journal de cet appareil pour un document quand il ne se lit plus d'un bout à
+/// l'autre (fichier abîmé ou perdu par l'outil de synchronisation, journal recopié tel quel par
+/// « Déplacer », base restaurée d'une sauvegarde) : un instantané de l'état local réuni à ce qui se
+/// lit encore du journal, au numéro suivant, comme en changeant de dossier
+/// ([`crate::adopt::heal_own_journals`]). Rien n'est remplacé.
+///
+/// Ce qui est relu, pour ne parcourir aucun journal à un passage ordinaire (docs/PERFORMANCE.md) :
+/// - à chaque passage, les journaux où l'appareil vient d'écrire (`written`) et ceux dont la
+///   réparation a échoué au passage d'avant ;
+/// - au premier passage dans un dossier, puis au plus une fois par heure, tous ceux dont la liste
+///   des fichiers (noms, tailles, dates) a changé depuis la revue d'avant : un fichier abîmé ou
+///   perdu ailleurs que là où l'appareil écrit est réparé à la revue suivante.
+///
+/// Un échec (dossier en lecture seule, erreur de la base) n'arrête pas le passage : il est compté
+/// (`journals_unhealed`) et la réparation est retentée au passage suivant.
+fn heal_journals(
+    store: &Mutex<SqliteStore>,
+    options: &SyncOptions,
+    written: &[String],
+    report: &mut SyncReport,
+) -> Result<()> {
+    let lock = || store.lock().map_err(|_| SyncError::Poisoned);
+    let root = options.root.to_string_lossy().into_owned();
+    let now = Utc::now().timestamp();
+    let (checks, pending) = {
+        let store = lock()?;
+        let checks = store
+            .get_setting(JOURNAL_CHECKS_KEY)?
+            .and_then(|v| serde_json::from_value::<JournalChecks>(v).ok())
+            .filter(|checks| checks.root == root);
+        let pending = store
+            .get_setting(JOURNAL_PENDING_KEY)?
+            .and_then(|v| serde_json::from_value::<JournalPending>(v).ok())
+            .filter(|pending| pending.root == root)
+            .unwrap_or_default();
+        (checks, pending)
+    };
+    // Revue complète : premier passage ici, intervalle écoulé, ou horloge revenue en arrière.
+    let review = checks
+        .as_ref()
+        .is_none_or(|c| now - c.reviewed_at >= JOURNAL_REVIEW_EVERY_SECS || now < c.reviewed_at);
+    let journal = Journal::new(options.root, options.vault, options.device);
+    let mut failed: Vec<String> = Vec::new();
+    // Répare un document ; `Ok(false)` s'il reste à revoir (échec retenu dans `failed`, rien à
+    // poser pour l'instant, ou fichier d'un format plus récent compté dans `newer`). Les pages
+    // changées sont rendues même en cas d'échec ; un verrou empoisonné arrête le passage.
+    let heal = |id: &str, failed: &mut Vec<String>, report: &mut SyncReport| -> Result<bool> {
+        let (healing, changed) = crate::adopt::heal_doc(store, &journal, id);
+        if changed {
+            report.changed.push(id.to_owned());
+        }
+        match healing {
+            Ok(Healing::ReadsThrough | Healing::Sealed(_)) => Ok(true),
+            Ok(Healing::Left) => Ok(false),
+            Ok(Healing::Newer) => {
+                report.newer += 1;
+                Ok(false)
+            }
+            // Se lit : retenu comme tel (la revue ne le relit que si sa liste change), mais dit.
+            Ok(Healing::ReadsPastNewer) => {
+                report.newer += 1;
+                Ok(true)
+            }
+            Err(SyncError::Poisoned) => Err(SyncError::Poisoned),
+            Err(_) => {
+                failed.push(id.to_owned());
+                Ok(false)
+            }
+        }
+    };
+    // Résultat de chaque document déjà revu à ce passage : la revue ne le relit pas.
+    let mut seen: HashMap<&str, bool> = HashMap::new();
+    for id in written.iter().chain(&pending.docs) {
+        if !seen.contains_key(id.as_str()) {
+            let read = heal(id, &mut failed, report)?;
+            seen.insert(id, read);
+        }
+    }
+    if review {
+        let saved = checks.map(|c| c.docs).unwrap_or_default();
+        let ids = lock()?.doc_state_ids()?;
+        let mut docs = HashMap::with_capacity(ids.len());
+        for id in ids {
+            let Some(print) = journal.listing_print(&id) else {
+                // Rien d'écrit pour ce document : un journal vide se lit.
+                continue;
+            };
+            if saved.get(&id) == Some(&print) {
+                docs.insert(id, print);
+                continue;
+            }
+            // Déjà revu à ce passage : son empreinte n'est retenue que s'il se lit.
+            let read = match seen.get(id.as_str()) {
+                Some(&read) => read,
+                None => heal(&id, &mut failed, report)?,
+            };
+            // Après un instantané de réparation, l'empreinte est celle de la liste d'après.
+            if let Some(print) = journal.listing_print(&id).filter(|_| read) {
+                docs.insert(id, print);
+            }
+        }
+        let checks = JournalChecks {
+            root: root.clone(),
+            reviewed_at: now,
+            docs,
+        };
+        lock()?.set_setting(JOURNAL_CHECKS_KEY, &serde_json::to_value(&checks)?)?;
+    }
+    failed.sort();
+    failed.dedup();
+    report.journals_unhealed = failed.len();
+    let pending_now = JournalPending { root, docs: failed };
+    if pending_now.docs != pending.docs {
+        lock()?.set_setting(JOURNAL_PENDING_KEY, &serde_json::to_value(&pending_now)?)?;
     }
     Ok(())
 }

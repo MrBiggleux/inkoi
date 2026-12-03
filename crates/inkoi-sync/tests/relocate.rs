@@ -200,7 +200,7 @@ fn relink(device: &Device, current: &Path, new: &Path) -> (Completed, Adopted) {
         };
         inkoi_sync::absorb_journals(&device.store, &options).unwrap();
     }
-    adopt::heal_own_journals(&device.store, new, &device.vault, &device.id).unwrap();
+    adopt::heal_own_journals(&device.store, new, &device.vault, &device.id, &|_| {}).unwrap();
     let adoption = adopt::plan(&device.store, new, &device.vault, &device.id).unwrap();
     let adopted = device
         .store
@@ -2193,8 +2193,15 @@ fn un_fichier_de_journal_non_lu_n_est_pas_remplace() {
     for (path, data) in homonyms.iter().zip(&before) {
         assert_eq!(&std::fs::read(path).unwrap(), data, "remplacé : {completed:?}");
     }
-    // Ce que la clé a de plus repart par l'état de a, sous un nouveau numéro, et b le reçoit.
-    assert_eq!(adopted.docs, 1, "{adopted:?}");
+    // Ce que la clé a de plus repart par l'état de a, sous un nouveau numéro, et b le reçoit :
+    // le journal de a ne se lisait pas dans le nuage, l'instantané de réparation le porte déjà.
+    // L'adoption compte donc la part de a, et ne republie pas le document en trop.
+    let healed: Vec<String> = names(&cloud.join(&journal))
+        .into_iter()
+        .filter(|name| name.starts_with('s') && !usb.join(&journal).join(name).exists())
+        .collect();
+    assert_eq!(healed.len(), 1, "{:?}", names(&cloud.join(&journal)));
+    assert_eq!(adopted.docs, 0, "{adopted:?}");
     for _ in 0..2 {
         a.sync(&cloud);
         b.sync(&cloud);
@@ -2832,7 +2839,8 @@ fn une_version_abimee_du_nouveau_dossier_ne_couvre_rien() {
 
 /// Un retrait de l'ancien dossier interrompu (support débranché, erreur) reprend à la relance :
 /// l'en-tête n'est pas supprimé d'abord, il est mis de côté sous un nom caché, et ce dossier
-/// n'est déjà plus un coffre pour personne.
+/// n'est plus un coffre pour personne pendant le retrait. Arrêté par une erreur, le retrait rend
+/// l'en-tête ; seul un arrêt brutal le laisse de côté, et le retrait suivant reprend.
 #[test]
 fn un_retrait_interrompu_reprend() {
     let (dir, old, a, _) = setup();
@@ -2850,9 +2858,865 @@ fn un_retrait_interrompu_reprend() {
         remove_vault(&old, &new, &a.vault, &hooks),
         Err(SyncError::Cancelled)
     ));
+    assert!(old.exists() && is_vault(&old), "l’en-tête n’a pas été rendu");
+    assert!(!inkoi_sync::relocate::removal_started(&old));
+    let crash = |step: CopyStep| match step {
+        CopyStep::File(1) => panic!("arrêt brutal"),
+        _ => Ok(()),
+    };
+    let hooks = CopyHooks {
+        step: &crash,
+        ..CopyHooks::default()
+    };
+    assert!(catch_unwind(AssertUnwindSafe(|| remove_vault(&old, &new, &a.vault, &hooks))).is_err());
     assert!(old.exists() && !is_vault(&old));
     assert!(inkoi_sync::relocate::removal_started(&old));
     let removed = remove_vault(&old, &new, &a.vault, &CopyHooks::default()).unwrap();
     assert!(removed.files > 0, "{removed:?}");
     assert!(!old.exists());
+}
+
+/* Limites laissées par la PR 554 : journal réparé à chaque passage, compacté après réparation,
+recopie arrêtée au premier fichier laissé de côté, en-tête rendu. */
+
+/// Le journal d'un appareil pour un document, relatif au coffre.
+fn journal_of(device: &Device, doc_id: &str) -> PathBuf {
+    Path::new("devices")
+        .join(&device.id)
+        .join("docs")
+        .join(device.vault.file_name("doc", doc_id))
+}
+
+/// Chaque paragraphe, lu une seule fois par chaque appareil (aucun texte en double à la fusion).
+fn each_once(devices: &[&Device], lines: &[String]) {
+    for device in devices {
+        let text = notes_text(device);
+        for line in lines {
+            let quoted = serde_json::to_string(line).unwrap();
+            assert_eq!(text.matches(&quoted).count(), 1, "{line} chez {} : {text}", device.id);
+        }
+    }
+}
+
+/// Les paragraphes d'un document, dans l'ordre où la page les montre.
+fn paragraphs(device: &Device, id: &str) -> Vec<String> {
+    let content = device.store.lock().unwrap().get_page(id).unwrap().content;
+    content["content"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|block| block["content"][0]["text"].as_str().unwrap_or_default().to_owned())
+        .collect()
+}
+
+fn joined(lines: &[String]) -> serde_json::Value {
+    doc(&lines.iter().map(String::as_str).collect::<Vec<_>>())
+}
+
+/// L1 : un journal réparé par un instantané se compacte de nouveau. Le fichier refusé que
+/// l'instantané couvre ne compte plus comme un défaut du journal : l'adoption ne republie pas ce
+/// que l'instantané contient, le compactage reprend (nombre de fichiers borné), et le fichier
+/// abîmé reste à sa place : le compactage ne supprime que ce qu'il a lu.
+#[test]
+fn un_journal_repare_se_compacte_de_nouveau() {
+    let (dir, old, a, b) = setup();
+    let notes = a.id_of("Notes");
+    let new = dir.path().join("Nouveau");
+    copy(&old, &new, &a.vault).unwrap();
+    let journal = new.join(journal_of(&a, &notes));
+    let first = journal.join("0000000000000001.enc");
+    scramble(&first);
+    let damaged = std::fs::read(&first).unwrap();
+
+    let (_, adopted) = relink(&a, &old, &new);
+    assert_eq!(names(&journal), ["0000000000000001.enc", "s0000000000000002.enc"]);
+    assert_eq!(adopted.docs, 0, "l'instantané porte déjà la part de a : {adopted:?}");
+    assert_eq!(a.sync(&new).docs_sent, 0, "rien à republier");
+
+    let mut lines = vec!["premier paragraphe".to_owned()];
+    let mut snapshots = std::collections::BTreeSet::new();
+    let mut most = 0;
+    for n in 1..=150 {
+        lines.push(format!("a, ligne {n}"));
+        a.edit(&notes, joined(&lines));
+        assert_eq!(a.sync(&new).docs_sent, 1);
+        let files = names(&journal);
+        most = most.max(files.len());
+        snapshots.extend(files.iter().filter(|f| f.starts_with('s')).cloned());
+        // Le fichier abîmé reste tel quel, compactage ou non : le compactage ne supprime que ce
+        // qu'il a lu. Le journal se lit depuis un instantané.
+        assert_eq!(std::fs::read(&first).unwrap(), damaged, "remplacé ou effacé");
+        assert!(Journal::new(&new, &a.vault, &a.id).reads_through(&notes), "{files:?}");
+    }
+    assert!(
+        snapshots.len() >= 3,
+        "pas de compactage après la réparation : {snapshots:?}"
+    );
+    assert!(most <= 70, "journal sans fin : {most} fichiers");
+    assert_eq!(std::fs::read(&first).unwrap(), damaged, "le fichier abîmé est effacé");
+
+    // Trois appareils, dont un neuf : chaque paragraphe une seule fois.
+    relink(&b, &old, &new);
+    for _ in 0..3 {
+        b.sync(&new);
+        a.sync(&new);
+    }
+    let c = newcomer(3, &new);
+    c.sync(&new);
+    c.sync(&new);
+    each_once(&[&a, &b, &c], &lines);
+}
+
+/// L2 : sans changer de dossier, un passage ordinaire répare le journal de son auteur quand il
+/// ne se lit plus d'un bout à l'autre, par un instantané au numéro suivant, sans rien remplacer.
+/// Avant, b (qui avait déjà lu le fichier abîmé) recevait la suite, un appareil neuf jamais.
+#[test]
+fn un_passage_ordinaire_repare_le_journal_de_son_auteur() {
+    let (_dir, root, a, b) = setup();
+    let notes = a.id_of("Notes");
+    let journal = root.join(journal_of(&a, &notes));
+    let first = journal.join("0000000000000001.enc");
+    scramble(&first);
+    let damaged = std::fs::read(&first).unwrap();
+
+    let lines = vec![
+        "premier paragraphe".to_owned(),
+        "écrit après le fichier abîmé".to_owned(),
+    ];
+    a.edit(&notes, joined(&lines));
+    assert_eq!(a.sync(&root).docs_sent, 1);
+    assert_eq!(std::fs::read(&first).unwrap(), damaged, "remplacé");
+    assert!(
+        Journal::new(&root, &a.vault, &a.id).reads_through(&notes),
+        "{:?}",
+        names(&journal)
+    );
+    // Un second passage ne pose rien de plus.
+    let files = names(&journal);
+    a.sync(&root);
+    assert_eq!(names(&journal), files);
+
+    for _ in 0..2 {
+        b.sync(&root);
+        a.sync(&root);
+    }
+    let c = newcomer(3, &root);
+    c.sync(&root);
+    c.sync(&root);
+    each_once(&[&a, &b, &c], &lines);
+}
+
+/// L2 bis : « Déplacer » recopie un journal abîmé tel quel ; le premier passage dans le nouveau
+/// dossier le répare, sans que l'appareil ait rien écrit.
+#[test]
+fn deplacer_un_journal_abime_le_repare_au_premier_passage() {
+    let (dir, old, a, b) = setup();
+    let notes = a.id_of("Notes");
+    let first = journal_of(&a, &notes).join("0000000000000001.enc");
+    // Abîmé sur place sans que sa taille ni sa date changent (altération du support) : la liste
+    // des fichiers du journal est la même, seul le changement de dossier le fait relire.
+    let date = old.join(&first).metadata().unwrap().modified().unwrap();
+    scramble(&old.join(&first));
+    std::fs::File::options()
+        .write(true)
+        .open(old.join(&first))
+        .unwrap()
+        .set_modified(date)
+        .unwrap();
+    let damaged = std::fs::read(old.join(&first)).unwrap();
+    let new = dir.path().join("Disque").join("Inkoi");
+    copy(&old, &new, &a.vault).unwrap();
+    assert_eq!(std::fs::read(new.join(&first)).unwrap(), damaged);
+    assert!(!Journal::new(&new, &a.vault, &a.id).reads_through(&notes));
+
+    // Déplacer : même état, rien à réaligner ; le passage suivant ne publie rien.
+    let report = a.sync(&new);
+    assert_eq!(report.docs_sent, 0, "{report:?}");
+    assert!(Journal::new(&new, &a.vault, &a.id).reads_through(&notes));
+    assert_eq!(std::fs::read(new.join(&first)).unwrap(), damaged, "remplacé");
+
+    relink(&b, &old, &new);
+    b.sync(&new);
+    let c = newcomer(3, &new);
+    c.sync(&new);
+    c.sync(&new);
+    each_once(&[&a, &b, &c], &["premier paragraphe".to_owned()]);
+}
+
+/// L3 : la recopie d'un journal absent du nouveau dossier s'arrête au premier fichier laissé de
+/// côté (droits retirés, fichier « à la demande » hors ligne) : ce que le nouveau dossier a de ce
+/// journal se lit depuis le début, ou il n'en a rien. Le reste voyage par l'état de l'appareil.
+#[cfg(unix)]
+#[test]
+fn une_recopie_s_arrete_au_premier_fichier_laisse_de_cote() {
+    use std::os::unix::fs::PermissionsExt;
+    let (dir, old, a, b) = setup();
+    let notes = a.id_of("Notes");
+    let usb = dir.path().join("USB");
+    copy(&old, &usb, &a.vault).unwrap();
+    let journal = journal_of(&b, &notes);
+    // Après la copie, b écrit 70 fois : un instantané suivi de quelques mises à jour.
+    let mut lines = vec!["premier paragraphe".to_owned()];
+    for n in 1..=70 {
+        lines.push(format!("b, ligne {n}"));
+        b.edit(&notes, joined(&lines));
+        assert_eq!(b.sync(&old).docs_sent, 1);
+    }
+    let files = names(&old.join(&journal));
+    let snapshot = old
+        .join(&journal)
+        .join(files.iter().find(|f| f.starts_with('s')).unwrap());
+    assert!(files.len() > 1, "{files:?}");
+    assert!(!usb.join(&journal).exists());
+
+    // L'instantané devient illisible une fois le parcours fait, avant la première écriture.
+    let hidden = dir.path().join("instantané mis de côté");
+    let lock = |step: CopyStep| {
+        if step == CopyStep::File(0) {
+            std::fs::set_permissions(&snapshot, std::fs::Permissions::from_mode(0o000)).unwrap();
+            // Sous root, les droits ne disent rien : un dossier à sa place ne se lit pas non plus.
+            if std::fs::read(&snapshot).is_ok() {
+                std::fs::set_permissions(&snapshot, std::fs::Permissions::from_mode(0o600)).unwrap();
+                std::fs::rename(&snapshot, &hidden).unwrap();
+                std::fs::create_dir(&snapshot).unwrap();
+            }
+        }
+        Ok(())
+    };
+    let hooks = CopyHooks {
+        step: &lock,
+        ..CopyHooks::default()
+    };
+    let completed = complete_vault(&old, &usb, &a.vault, &hooks).unwrap();
+    assert!(completed.unreadable >= 1, "{completed:?}");
+    let copied = if usb.join(&journal).exists() {
+        names(&usb.join(&journal))
+    } else {
+        Vec::new()
+    };
+    assert!(
+        Journal::new(&usb, &b.vault, &b.id).reads_through(&notes),
+        "début illisible recopié : {copied:?}"
+    );
+
+    // Rendu lisible ; b change de dossier : tout arrive, une seule fois.
+    if hidden.exists() {
+        std::fs::remove_dir(&snapshot).unwrap();
+        std::fs::rename(&hidden, &snapshot).unwrap();
+    }
+    std::fs::set_permissions(&snapshot, std::fs::Permissions::from_mode(0o600)).unwrap();
+    relink(&a, &old, &usb);
+    relink(&b, &old, &usb);
+    for _ in 0..3 {
+        b.sync(&usb);
+        a.sync(&usb);
+    }
+    let c = newcomer(3, &usb);
+    c.sync(&usb);
+    c.sync(&usb);
+    each_once(&[&a, &b, &c], &lines);
+}
+
+/// L4 : un retrait arrêté par un fichier réécrit entre-temps (un autre appareil écrit encore)
+/// rend l'en-tête sous son nom : le dossier reste un coffre pour cet appareil. Un retrait
+/// relancé reprend.
+#[test]
+fn un_retrait_arrete_rend_l_en_tete() {
+    let (dir, old, a, b) = setup();
+    let new = dir.path().join("Nouveau");
+    copy(&old, &new, &a.vault).unwrap();
+    let budget = b.id_of("Budget");
+    // b écrit dans l'ancien dossier pendant le retrait, après le contrôle d'ensemble : son
+    // passage a commencé avant que l'en-tête ne soit mis de côté.
+    let marker = old.join(".inkoi-retrait.json");
+    let header = old.join(inkoi_sync::HEADER_FILE);
+    let write = |step: CopyStep| {
+        if step == CopyStep::File(0) {
+            std::fs::rename(&marker, &header).unwrap();
+            b.edit(&budget, json!({ "v": 14 }));
+            b.sync(&old);
+            std::fs::rename(&header, &marker).unwrap();
+        }
+        Ok(())
+    };
+    let hooks = CopyHooks {
+        step: &write,
+        ..CopyHooks::default()
+    };
+    assert!(matches!(
+        remove_vault(&old, &new, &a.vault, &hooks),
+        Err(SyncError::FolderAhead(_))
+    ));
+    assert!(is_vault(&old), "l’en-tête n’a pas été rendu");
+    assert!(!inkoi_sync::relocate::removal_started(&old));
+    assert_eq!(read_header(&old).unwrap().unwrap().vault, a.vault.id());
+    // b continue dans l'ancien dossier.
+    b.edit(&budget, json!({ "v": 15 }));
+    b.sync(&old);
+
+    // b rejoint le nouveau dossier : le retrait relancé aboutit.
+    relink(&b, &old, &new);
+    b.sync(&new);
+    remove_vault(&old, &new, &a.vault, &CopyHooks::default()).unwrap();
+    assert!(!old.exists());
+    a.sync(&new);
+    assert!(a.pages().iter().any(|(_, _, content)| *content == json!({ "v": 15 })));
+}
+
+/// L4 bis : un retrait qui échoue en cours de route (support retiré, annulation) rend l'en-tête ;
+/// seul un arrêt brutal le laisse de côté, et le retrait suivant reprend. « Le garder » après un
+/// retrait commencé rend l'en-tête aussi (`restore_header`).
+#[test]
+fn un_retrait_commence_puis_garde_rend_l_en_tete() {
+    let (dir, old, a, _) = setup();
+    let new = dir.path().join("Nouveau");
+    copy(&old, &new, &a.vault).unwrap();
+    let crash = |step: CopyStep| match step {
+        CopyStep::File(2) => panic!("arrêt brutal"),
+        _ => Ok(()),
+    };
+    let hooks = CopyHooks {
+        step: &crash,
+        ..CopyHooks::default()
+    };
+    let crashed = catch_unwind(AssertUnwindSafe(|| remove_vault(&old, &new, &a.vault, &hooks)));
+    assert!(crashed.is_err());
+    assert!(!is_vault(&old) && inkoi_sync::relocate::removal_started(&old));
+    assert!(inkoi_sync::relocate::restore_header(&old).unwrap());
+    assert!(is_vault(&old) && !inkoi_sync::relocate::removal_started(&old));
+    assert_eq!(read_header(&old).unwrap().unwrap().vault, a.vault.id());
+    assert!(!inkoi_sync::relocate::restore_header(&old).unwrap(), "rien à rendre");
+    // Un en-tête déjà là n'est jamais remplacé : celui mis de côté est seulement retiré.
+    let header = old.join(inkoi_sync::HEADER_FILE);
+    let (original, date) = (
+        std::fs::read(&header).unwrap(),
+        header.metadata().unwrap().modified().unwrap(),
+    );
+    let kept = format!("{}\n", std::fs::read_to_string(&header).unwrap());
+    std::fs::write(&header, &kept).unwrap();
+    std::fs::copy(&header, old.join(".inkoi-retrait.json")).unwrap();
+    std::fs::write(&header, format!("{kept} ")).unwrap();
+    assert!(!inkoi_sync::relocate::restore_header(&old).unwrap());
+    assert_eq!(std::fs::read_to_string(&header).unwrap(), format!("{kept} "));
+    assert!(!inkoi_sync::relocate::removal_started(&old));
+    std::fs::write(&header, original).unwrap();
+    std::fs::File::options()
+        .write(true)
+        .open(&header)
+        .unwrap()
+        .set_modified(date)
+        .unwrap();
+    remove_vault(&old, &new, &a.vault, &CopyHooks::default()).unwrap();
+    assert!(!old.exists());
+}
+
+/// Mineur : pour retirer l'ancien dossier, une version nommée du nouveau dossier ne couvre la
+/// sienne que si elle s'ouvre **et** qu'elle est bien celle de son chemin (même version, même
+/// page). Une autre version rangée sous ce nom (fichier déplacé, renommé), plus récente, ne
+/// couvre rien.
+#[test]
+fn une_version_nommee_d_un_autre_nom_ne_couvre_rien() {
+    use inkoi_core::versions::VersionOrigin;
+    let (dir, old, a, _) = setup();
+    let notes = a.id_of("Notes");
+    let named: Vec<_> = ["Relu", "Envoyé"]
+        .into_iter()
+        .map(|label| {
+            a.edit(&notes, doc(&["premier paragraphe", label]));
+            a.store
+                .lock()
+                .unwrap()
+                .create_version(&notes, VersionOrigin::Manual, Some(label))
+                .unwrap()
+        })
+        .collect();
+    a.sync(&old);
+    let new = dir.path().join("Nouveau");
+    copy(&old, &new, &a.vault).unwrap();
+    let path = |id: &str| {
+        Path::new("devices")
+            .join(&a.id)
+            .join("versions")
+            .join(a.vault.file_name("page", &notes))
+            .join(format!("{}.enc", a.vault.file_name("version", id)))
+    };
+    let (first, second) = (path(&named[0].id), path(&named[1].id));
+    assert_ne!(first, second);
+    assert!(new.join(&first).is_file() && new.join(&second).is_file());
+    assert!(uncovered_files(&old, &new, &a.vault).unwrap().sample.is_empty());
+    // Dans le nouveau dossier, la seconde version prend la place de la première, plus récente.
+    std::fs::copy(new.join(&second), new.join(&first)).unwrap();
+    set_date(&new.join(&first), &old.join(&first), 60_000);
+    let sample = uncovered_files(&old, &new, &a.vault).unwrap().sample;
+    assert_eq!(sample, [first.to_string_lossy().replace('\\', "/")]);
+    assert!(matches!(
+        remove_vault(&old, &new, &a.vault, &CopyHooks::default()),
+        Err(SyncError::FolderAhead(_))
+    ));
+    assert!(old.join(&first).exists() && is_vault(&old));
+}
+
+/// L4 ter : une écriture faite pendant le premier contrôle (un appareil écrit encore dans
+/// l'ancien dossier) est vue par le contrôle d'ensemble, une fois l'en-tête de côté, avant le
+/// premier retrait : rien n'est retiré, et l'en-tête est rendu.
+#[test]
+fn une_ecriture_pendant_le_controle_arrete_le_retrait_avant_tout_retrait() {
+    let (dir, old, a, b) = setup();
+    let new = dir.path().join("Nouveau");
+    copy(&old, &new, &a.vault).unwrap();
+    let budget = b.id_of("Budget");
+    let marker = old.join(".inkoi-retrait.json");
+    let header = old.join(inkoi_sync::HEADER_FILE);
+    let before = Mutex::new(BTreeMap::new());
+    let write = |step: CopyStep| {
+        if step == CopyStep::Started {
+            std::fs::rename(&marker, &header).unwrap();
+            b.edit(&budget, json!({ "v": 16 }));
+            b.sync(&old);
+            *before.lock().unwrap() = tree(&old);
+            std::fs::rename(&header, &marker).unwrap();
+        }
+        Ok(())
+    };
+    let hooks = CopyHooks {
+        step: &write,
+        ..CopyHooks::default()
+    };
+    assert!(matches!(
+        remove_vault(&old, &new, &a.vault, &hooks),
+        Err(SyncError::FolderAhead(_))
+    ));
+    assert_eq!(tree(&old), *before.lock().unwrap(), "fichiers retirés");
+    assert!(is_vault(&old) && !inkoi_sync::relocate::removal_started(&old));
+}
+
+/// Relecture de la 575 (2) : la base de l'appareil est restaurée d'une sauvegarde (son
+/// identifiant revient avec elle) ; son journal dans le coffre porte plus que son état local, et
+/// un fichier du début s'abîme. L'instantané de réparation contient tout ce qui se lit encore du
+/// journal, au-delà du fichier abîmé aussi, et la base de l'appareil le rattrape : le compactage
+/// qui suit ne fait rien quitter du coffre.
+#[test]
+fn une_base_restauree_ne_perd_pas_ce_que_son_journal_porte() {
+    let (dir, root, a, b) = setup();
+    let notes = a.id_of("Notes");
+    let journal = root.join(journal_of(&a, &notes));
+    let mut lines = vec!["premier paragraphe".to_owned()];
+    let mut saved = None;
+    for n in 0..3 {
+        lines.push(format!("avant la restauration {n}"));
+        a.edit(&notes, joined(&lines));
+        assert_eq!(a.sync(&root).docs_sent, 1);
+        b.sync(&root);
+        if n == 0 {
+            saved = Some(a.store.lock().unwrap().backup(dir.path(), "restauree").unwrap());
+        }
+    }
+    // La base d'après le premier passage revient ; les deux dernières lignes ne sont plus que
+    // dans le journal (et chez b, qui ne republie pas ce que a avait écrit).
+    *a.store.lock().unwrap() = SqliteStore::open(saved.unwrap()).unwrap();
+    assert!(!notes_text(&a).contains("avant la restauration 2"));
+    let files = names(&journal);
+    assert_eq!(files.len(), 4, "{files:?}");
+    scramble(&journal.join(&files[1]));
+
+    // L'appareil continue d'écrire, à partir de ce que montre sa page (le passage qui répare le
+    // journal y fait revenir ce qui manquait).
+    let mut local = Vec::new();
+    for n in 0..65 {
+        local.push(format!("après la restauration {n}"));
+        let mut shown = paragraphs(&a, &notes);
+        shown.push(local[n].clone());
+        a.edit(&notes, joined(&shown));
+        a.sync(&root);
+        if n == 0 {
+            assert!(notes_text(&a).contains("avant la restauration 2"), "base pas rattrapée");
+        }
+    }
+    assert!(names(&journal).len() < 40, "compactage bloqué : {:?}", names(&journal));
+    b.sync(&root);
+    a.sync(&root);
+    let c = newcomer(3, &root);
+    c.sync(&root);
+    c.sync(&root);
+    let mut all = lines.clone();
+    all.extend(local);
+    each_once(&[&c, &b, &a], &all);
+}
+
+/// Avance l'heure de la revue complète des journaux de l'appareil : elle a lieu au passage
+/// suivant (sinon au plus une fois par heure).
+fn review_due(device: &Device) {
+    let store = device.store.lock().unwrap();
+    let mut checks = store.get_setting("sync.journalChecks").unwrap().unwrap();
+    checks["reviewedAt"] = json!(0);
+    store.set_setting("sync.journalChecks", &checks).unwrap();
+}
+
+/// Relecture de la 575 (3) : la réparation qui échoue (dossier du journal en lecture seule)
+/// n'arrête pas le passage. Elle est comptée, ce que les autres appareils ont écrit est reçu, et
+/// elle est retentée au passage suivant.
+#[cfg(unix)]
+#[test]
+fn une_reparation_impossible_n_arrete_pas_le_passage() {
+    use std::os::unix::fs::PermissionsExt;
+    let (_dir, root, a, b) = setup();
+    let notes = a.id_of("Notes");
+    let journal = root.join(journal_of(&a, &notes));
+    scramble(&journal.join("0000000000000001.enc"));
+    std::fs::set_permissions(&journal, std::fs::Permissions::from_mode(0o555)).unwrap();
+    if std::fs::write(journal.join("essai"), b"").is_ok() {
+        // Sous root, les droits n'empêchent rien : essai sans objet.
+        std::fs::remove_file(journal.join("essai")).unwrap();
+        std::fs::set_permissions(&journal, std::fs::Permissions::from_mode(0o755)).unwrap();
+        eprintln!("essai sans objet sous root");
+        return;
+    }
+    b.edit(&b.id_of("Budget"), json!({ "v": 13 }));
+    b.sync(&root);
+    review_due(&a);
+    let report = a.sync(&root);
+    assert_eq!(report.journals_unhealed, 1, "{report:?}");
+    assert_eq!(report.received, 1, "{report:?}");
+    // Toujours en lecture seule : le passage suivant retente, et ne s'arrête pas davantage.
+    assert_eq!(a.sync(&root).journals_unhealed, 1);
+    assert!(!Journal::new(&root, &a.vault, &a.id).reads_through(&notes));
+
+    std::fs::set_permissions(&journal, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let report = a.sync(&root);
+    assert_eq!(report.journals_unhealed, 0, "{report:?}");
+    assert!(Journal::new(&root, &a.vault, &a.id).reads_through(&notes));
+    let c = newcomer(3, &root);
+    c.sync(&root);
+    c.sync(&root);
+    each_once(&[&a, &b, &c], &["premier paragraphe".to_owned()]);
+}
+
+/// Relecture de la 575 (4) : un passage ordinaire ne relit que les journaux où l'appareil vient
+/// d'écrire. Un fichier abîmé ailleurs est réparé à la revue complète (au premier passage dans un
+/// dossier, puis au plus une fois par heure), et le réglage des revues n'est pas réécrit à chaque
+/// passage qui publie.
+#[test]
+fn un_journal_abime_ailleurs_se_repare_a_la_revue() {
+    let (_dir, root, a, b) = setup();
+    let notes = a.id_of("Notes");
+    let plan = a.create_doc("Plan", "étape");
+    a.sync(&root);
+    let journal = root.join(journal_of(&a, &notes));
+    scramble(&journal.join("0000000000000001.enc"));
+    let checks = || a.store.lock().unwrap().get_setting("sync.journalChecks").unwrap();
+    let before = checks();
+
+    // L'appareil écrit dans un autre document : Notes n'est pas relu, le réglage ne change pas.
+    a.edit(&plan, doc(&["étape", "suite"]));
+    assert_eq!(a.sync(&root).docs_sent, 1);
+    assert!(!Journal::new(&root, &a.vault, &a.id).reads_through(&notes));
+    assert_eq!(checks(), before);
+
+    // La revue suivante le répare.
+    review_due(&a);
+    a.sync(&root);
+    assert!(Journal::new(&root, &a.vault, &a.id).reads_through(&notes));
+    for _ in 0..2 {
+        b.sync(&root);
+        a.sync(&root);
+    }
+    let c = newcomer(3, &root);
+    c.sync(&root);
+    c.sync(&root);
+    each_once(&[&a, &b, &c], &["premier paragraphe".to_owned()]);
+}
+
+/// Relecture de la 575 (1) : le dernier fichier du journal d'un autre appareil s'abîme, et rien
+/// ne le couvre. Un lecteur le compte parmi ce qui n'a pas pu être lu, à chaque lecture, sans
+/// retenir ce qui se lit avant lui. Une fois que l'auteur a réparé son journal (revue suivante),
+/// ce fichier est couvert par l'instantané de réparation : il ne compte plus, et ce qu'il portait
+/// se lit.
+#[test]
+fn un_fichier_abime_en_fin_de_journal_est_compte_puis_lu_une_fois_repare() {
+    let (_dir, root, a, b) = setup();
+    let notes = a.id_of("Notes");
+    b.edit(&notes, doc(&["premier paragraphe", "écrit par b"]));
+    b.sync(&root);
+    a.sync(&root);
+    b.edit(&notes, doc(&["premier paragraphe", "écrit par b", "jamais lu"]));
+    b.sync(&root);
+    let journal = root.join(journal_of(&b, &notes));
+    scramble(&journal.join(names(&journal).last().unwrap()));
+
+    for _ in 0..2 {
+        let report = a.sync(&root);
+        assert_eq!(report.unreadable, 1, "{report:?}");
+    }
+    assert!(!notes_text(&a).contains("jamais lu"));
+    // b passe sans rien écrire dans Notes : son journal n'est relu qu'à la revue complète.
+    b.sync(&root);
+    assert_eq!(a.sync(&root).unreadable, 1);
+    review_due(&b);
+    b.sync(&root);
+    let report = a.sync(&root);
+    assert_eq!(report.unreadable, 0, "{report:?}");
+    let lines = ["premier paragraphe", "écrit par b", "jamais lu"].map(str::to_owned);
+    let c = newcomer(3, &root);
+    c.sync(&root);
+    c.sync(&root);
+    each_once(&[&a, &b, &c], &lines);
+}
+
+/// Relecture de la 575, troisième tour (2) : base restaurée, et un fichier du journal que la base
+/// n'a pas est illisible à l'instant de la réparation et des compactages (droits retirés, fichier
+/// « à la demande » pas encore téléchargé). Le compactage ne supprime jamais un fichier qu'il n'a
+/// pas lu : celui-ci reste à sa place. Une fois lisible de nouveau, un appareil neuf le lit (un
+/// lecteur lit aussi les fichiers laissés sous l'instantané), et son auteur le rattrape.
+///
+/// Ce que l'essai ne prouve pas : un lecteur **déjà passé** (curseur au-delà) ne relit pas ce
+/// fichier. Ce qu'il porte ne l'atteint que par une réparation de l'auteur : quand il réécrit ce
+/// document, ou à la revue si la liste des fichiers a changé, ce que des droits rendus ou un
+/// fichier « à la demande » enfin téléchargé ne font pas forcément (même taille, même date).
+#[cfg(unix)]
+#[test]
+fn un_fichier_illisible_a_l_instant_n_est_jamais_efface() {
+    use std::os::unix::fs::PermissionsExt;
+    let (dir, root, a, b) = setup();
+    let notes = a.id_of("Notes");
+    let journal = root.join(journal_of(&a, &notes));
+    let mut lines = vec!["premier paragraphe".to_owned()];
+    let mut saved = None;
+    for n in 0..3 {
+        lines.push(format!("avant la restauration {n}"));
+        a.edit(&notes, joined(&lines));
+        assert_eq!(a.sync(&root).docs_sent, 1);
+        b.sync(&root);
+        if n == 0 {
+            saved = Some(a.store.lock().unwrap().backup(dir.path(), "restauree").unwrap());
+        }
+    }
+    *a.store.lock().unwrap() = SqliteStore::open(saved.unwrap()).unwrap();
+    let files = names(&journal);
+    assert_eq!(files.len(), 4, "{files:?}");
+    // « avant la restauration 1 » n'est que dans le troisième fichier (et chez b).
+    let away = journal.join(&files[2]);
+    std::fs::set_permissions(&away, std::fs::Permissions::from_mode(0o000)).unwrap();
+    if std::fs::read(&away).is_ok() {
+        std::fs::set_permissions(&away, std::fs::Permissions::from_mode(0o644)).unwrap();
+        eprintln!("essai sans objet sous root");
+        return;
+    }
+
+    let mut local = Vec::new();
+    for n in 0..65 {
+        local.push(format!("après la restauration {n}"));
+        let mut shown = paragraphs(&a, &notes);
+        shown.push(local[n].clone());
+        a.edit(&notes, joined(&shown));
+        a.sync(&root);
+    }
+    assert!(names(&journal).len() < 40, "compactage bloqué : {:?}", names(&journal));
+    assert!(
+        away.exists(),
+        "fichier illisible à l'instant effacé : {:?}",
+        names(&journal)
+    );
+    assert!(!notes_text(&a).contains("avant la restauration 1"));
+    // Le fichier laissé en place ne bloque rien : le journal se lit, l'état de l'auteur aussi.
+    let own = Journal::new(&root, &a.vault, &a.id);
+    assert!(own.reads_through(&notes));
+    assert!(own.own_state(&notes).unwrap().is_some());
+
+    // Lisible de nouveau : un appareil neuf a tout, son auteur le rattrape à sa prochaine écriture.
+    std::fs::set_permissions(&away, std::fs::Permissions::from_mode(0o644)).unwrap();
+    let c = newcomer(3, &root);
+    c.sync(&root);
+    c.sync(&root);
+    let mut all = lines.clone();
+    all.extend(local.iter().cloned());
+    each_once(&[&c], &all);
+    local.push("après les droits rendus".to_owned());
+    let mut shown = paragraphs(&a, &notes);
+    shown.push(local[65].clone());
+    a.edit(&notes, joined(&shown));
+    a.sync(&root);
+    assert!(
+        notes_text(&a).contains("avant la restauration 1"),
+        "auteur pas rattrapé"
+    );
+    for _ in 0..2 {
+        b.sync(&root);
+        c.sync(&root);
+        a.sync(&root);
+    }
+    all.push(local[65].clone());
+    each_once(&[&c, &b, &a], &all);
+    // Relier de nouveau ce dossier : l'adoption trouve la part de a dans son journal, rien à
+    // republier ; le journal reste borné.
+    let adoption = adopt::plan(&a.store, &root, &a.vault, &a.id).unwrap();
+    let adopted = a
+        .store
+        .lock()
+        .unwrap()
+        .transaction(|store| adoption.apply(store))
+        .unwrap();
+    assert_eq!(adopted.docs, 0, "{adopted:?}");
+    assert!(names(&journal).len() < 40, "{:?}", names(&journal));
+}
+
+/// Relecture de la 575, troisième tour (3) : la base rattrape son propre journal, puis
+/// l'instantané de réparation ne s'écrit pas (dossier en lecture seule). La page changée est
+/// rendue quand même, au passage comme en changeant de dossier : le passage suivant ne la verrait
+/// plus changer, et l'interface ne la rechargerait jamais.
+#[cfg(unix)]
+#[test]
+fn une_page_rattrapee_est_rendue_meme_si_la_reparation_echoue() {
+    use std::os::unix::fs::PermissionsExt;
+    let (dir, root, a, _b) = setup();
+    let notes = a.id_of("Notes");
+    let journal = root.join(journal_of(&a, &notes));
+    a.edit(&notes, doc(&["premier paragraphe", "un"]));
+    a.sync(&root);
+    let saved = a.store.lock().unwrap().backup(dir.path(), "restauree").unwrap();
+    // Deux exemplaires de la sauvegarde : ouvrir une base l'écrit.
+    let second = dir.path().join("seconde.db");
+    std::fs::copy(&saved, &second).unwrap();
+    a.edit(&notes, doc(&["premier paragraphe", "un", "deux"]));
+    a.sync(&root);
+    *a.store.lock().unwrap() = SqliteStore::open(saved).unwrap();
+    scramble(&journal.join("0000000000000001.enc"));
+    std::fs::set_permissions(&journal, std::fs::Permissions::from_mode(0o555)).unwrap();
+    if std::fs::write(journal.join("essai"), b"").is_ok() {
+        std::fs::remove_file(journal.join("essai")).unwrap();
+        std::fs::set_permissions(&journal, std::fs::Permissions::from_mode(0o755)).unwrap();
+        eprintln!("essai sans objet sous root");
+        return;
+    }
+
+    // En changeant de dossier (ici, le même) : l'échec remonte, la page est annoncée avant.
+    let announced = Mutex::new(Vec::new());
+    let healed = adopt::heal_own_journals(&a.store, &root, &a.vault, &a.id, &|changed| {
+        announced.lock().unwrap().extend_from_slice(changed)
+    });
+    assert!(healed.is_err(), "{healed:?}");
+    assert_eq!(announced.into_inner().unwrap(), std::slice::from_ref(&notes));
+    assert!(notes_text(&a).contains("deux"));
+
+    // Au passage : la même base restaurée de nouveau, la même chose.
+    *a.store.lock().unwrap() = SqliteStore::open(second).unwrap();
+    review_due(&a);
+    let report = a.sync(&root);
+    assert_eq!(report.journals_unhealed, 1, "{report:?}");
+    assert!(report.changed.contains(&notes), "{report:?}");
+    assert!(notes_text(&a).contains("deux"));
+    std::fs::set_permissions(&journal, std::fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+/// Récrit un fichier du journal avec un numéro de format que cette version ne connaît pas
+/// (`IKJ1`, puis le format sur deux octets), comme l'écrirait une version plus récente.
+fn as_newer_format(path: &Path, vault: &inkoi_sync::Vault) {
+    use std::io::{Read, Write};
+    let label = if path.file_name().unwrap().to_string_lossy().starts_with('s') {
+        "doc-snapshot"
+    } else {
+        "doc-update"
+    };
+    let compressed = vault.open(label, &std::fs::read(path).unwrap()).unwrap();
+    let mut plain = Vec::new();
+    flate2::read::DeflateDecoder::new(compressed.as_slice())
+        .read_to_end(&mut plain)
+        .unwrap();
+    assert_eq!(&plain[..4], b"IKJ1");
+    plain[4..6].copy_from_slice(&(inkoi_sync::JOURNAL_FORMAT + 1).to_be_bytes());
+    let mut encoder = flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::fast());
+    encoder.write_all(&plain).unwrap();
+    std::fs::write(path, vault.seal(label, &encoder.finish().unwrap()).unwrap()).unwrap();
+}
+
+/// Relecture de la 575, troisième tour (1), dans un passage : le journal de l'appareil porte un
+/// fichier abîmé, puis un fichier d'un format plus récent au-delà. Le passage ne le répare pas, ne le compacte
+/// pas, et le compte avec les autres fichiers d'un format plus récent (`newer`).
+#[test]
+fn un_format_plus_recent_dans_le_journal_de_l_appareil_est_compte() {
+    let (_dir, root, a, _b) = setup();
+    let notes = a.id_of("Notes");
+    a.edit(&notes, doc(&["un"]));
+    a.sync(&root);
+    a.edit(&notes, doc(&["un", "deux"]));
+    a.sync(&root);
+    let journal = root.join(journal_of(&a, &notes));
+    let files: Vec<String> = names(&journal).into_iter().filter(|n| !n.starts_with('s')).collect();
+    // Un fichier abîmé avant lui : sans ce défaut, le journal se lit (une version plus récente le
+    // lit jusqu'au bout) et il n'y a rien à réparer.
+    scramble(&journal.join(&files[files.len() - 2]));
+    let last = journal.join(files.last().unwrap());
+    as_newer_format(&last, &a.vault);
+    let kept = std::fs::read(&last).unwrap();
+    let before = names(&journal);
+
+    a.edit(&notes, doc(&["un", "deux", "trois"]));
+    let report = a.sync(&root);
+    assert_eq!(report.newer, 1, "{report:?}");
+    assert_eq!(report.journals_unhealed, 0, "{report:?}");
+    assert_eq!(
+        std::fs::read(&last).unwrap(),
+        kept,
+        "fichier d'un format plus récent remplacé"
+    );
+    let after = names(&journal);
+    assert_eq!(after.len(), before.len() + 1, "instantané posé : {after:?}");
+}
+
+/// Relecture de la 575, quatrième tour (3), dans un passage : un fichier d'un format plus récent
+/// se retrouve sous l'instantané de réparation (récrit après coup, comme le ferait une version
+/// plus récente revenue sur cet appareil). Il est compté à chaque passage qui écrit ce document,
+/// et par l'autre appareil une fois ; il ne bloque pas le compactage, qui ne le supprime pas ; la
+/// revue ne relit pas ce journal tant que sa liste ne change pas.
+#[test]
+fn un_format_plus_recent_sous_l_instantane_est_dit_sans_bloquer_le_journal() {
+    let (_dir, root, a, b) = setup();
+    let notes = a.id_of("Notes");
+    let mut lines = vec!["un".to_owned()];
+    let write = |lines: &mut Vec<String>, line: String| {
+        lines.push(line);
+        let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
+        a.edit(&notes, doc(&refs));
+        a.sync(&root)
+    };
+    write(&mut lines, "deux".into());
+    write(&mut lines, "trois".into());
+    let journal = root.join(journal_of(&a, &notes));
+    let updates: Vec<String> = names(&journal).into_iter().filter(|n| !n.starts_with('s')).collect();
+    scramble(&journal.join(&updates[updates.len() - 2]));
+    let report = write(&mut lines, "quatre".into());
+    assert_eq!(report.newer, 0, "{report:?}");
+    assert!(names(&journal).iter().any(|n| n.starts_with('s')), "réparé");
+    // Le dernier fichier d'avant la réparation passe au format plus récent : il est sous
+    // l'instantané, que cette version lit d'un bout à l'autre.
+    let newer = journal.join(updates.last().unwrap());
+    as_newer_format(&newer, &a.vault);
+    let kept = std::fs::read(&newer).unwrap();
+
+    let report = write(&mut lines, "cinq".into());
+    assert_eq!((report.newer, report.journals_unhealed), (1, 0), "{report:?}");
+    assert_eq!(b.sync(&root).newer, 1);
+    assert_eq!(b.sync(&root).newer, 0, "compté une fois chez l'autre appareil");
+    // La revue d'après relit ce journal (le passage qui publie ne retient pas son empreinte),
+    // puis plus tant que sa liste ne change pas.
+    review_due(&a);
+    assert_eq!(a.sync(&root).newer, 1);
+    review_due(&a);
+    assert_eq!(a.sync(&root).newer, 0, "journal relu à la revue sans changement");
+
+    for n in 0..70 {
+        let report = write(&mut lines, format!("suite {n}"));
+        assert_eq!(report.newer, 1, "{report:?}");
+    }
+    let files = names(&journal);
+    assert!(files.len() < 40, "journal non borné : {} fichiers", files.len());
+    assert_eq!(
+        std::fs::read(&newer).unwrap(),
+        kept,
+        "fichier d'un format plus récent touché"
+    );
+    b.sync(&root);
+    let c = newcomer(3, &root);
+    c.sync(&root);
+    c.sync(&root);
+    each_once(&[&a, &b, &c], &lines);
 }

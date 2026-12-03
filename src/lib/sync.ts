@@ -47,6 +47,8 @@ export interface SyncReport {
   versionsSent?: number;
   /** Versions nommées reçues d'un autre appareil (ou renommées là-bas) : le panneau les relit. */
   versionsReceived?: number;
+  /** Documents dont le journal de cet appareil n'a pas pu être réparé ici (nouvel essai au passage suivant). */
+  journalsUnhealed?: number;
   devices: SyncDevice[];
 }
 
