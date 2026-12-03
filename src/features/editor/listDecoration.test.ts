@@ -20,6 +20,8 @@ function render(html: string) {
 const LOOKS = ['data-decoration="focus"', 'data-decoration="block"'].flatMap((look) => [
   look,
   `${look} data-bg="green"`,
+  // Couleur libre ou dégradé (`paint.ts`) : même cadre.
+  `${look} data-free data-bg="rainbow"`,
 ]);
 
 describe.each(LOOKS)('liste avec %s', (look) => {
@@ -44,8 +46,11 @@ it('le retrait des marqueurs est celui d’une liste sans décoration', () => {
   expect(start(render('<ul><li>a</li></ul>'))).toBe('1.4em');
 });
 
-it('fond choisi sans décoration : la marge du fond, plus le retrait des marqueurs', () => {
-  expect(start(render('<ul data-bg="green"><li>a</li></ul>'))).toBe('calc(8px + 1.4em)');
-  expect(start(render('<ol data-bg="green"><li>a</li></ol>'))).toBe('calc(8px + 1.4em)');
-  expect(start(render('<ul data-type="taskList" data-bg="green"><li>a</li></ul>'))).toBe('8px');
-});
+it.each(['data-bg="green"', 'data-free data-bg="#ff00aa"', 'data-free data-bg="rainbow"'])(
+  'fond choisi sans décoration (%s) : la marge du fond, plus le retrait des marqueurs',
+  (bg) => {
+    expect(start(render(`<ul ${bg}><li>a</li></ul>`))).toBe('calc(8px + 1.4em)');
+    expect(start(render(`<ol ${bg}><li>a</li></ol>`))).toBe('calc(8px + 1.4em)');
+    expect(start(render(`<ul data-type="taskList" ${bg}><li>a</li></ul>`))).toBe('8px');
+  },
+);

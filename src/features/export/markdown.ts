@@ -9,6 +9,7 @@ import {
   hasMark,
   scriptOf,
   headingLevel,
+  highlightColor,
   isChecked,
   isInlineContainer,
   linkHref,
@@ -18,6 +19,7 @@ import {
   cardTitle,
   footnoteNumber,
   footnotesOf,
+  gradientOf,
 } from './prosemirror';
 
 /** Échappe les caractères qui seraient interprétés comme de la syntaxe Markdown. */
@@ -50,13 +52,47 @@ function wrap(text: string, before: string, after = before): string {
   return `${match[1]}${before}${match[2]}${after}${match[3]}`;
 }
 
+/** Balises du texte en couleur, de l'intérieur vers l'extérieur. */
+const HTML_MARKS = [
+  ['bold', 'strong'],
+  ['italic', 'em'],
+  ['strike', 's'],
+  ['underline', 'u'],
+] as const;
+
+/**
+ * Texte en couleur ou en dégradé : pas de Markdown pour cela, donc du HTML en ligne, compris par
+ * Obsidian, GitHub, Typora… Tout ce qu'il contient est aussi en HTML, et sa ponctuation en entités :
+ * Inkoi relit le contenu d'une balise comme du HTML, et `**gras**` y perdrait son gras.
+ */
+function coloredToMarkdown(node: PMNode): string {
+  let out = (node.text ?? '').replace(/[\\`*_[\]<>~|&=$"]/g, (c) => `&#${c.charCodeAt(0)};`);
+  for (const [mark, name] of HTML_MARKS)
+    if (hasMark(node, mark)) out = wrap(out, `<${name}>`, `</${name}>`);
+  const script = scriptOf(node);
+  if (script === 'superscript') out = wrap(out, '<sup>', '</sup>');
+  if (script === 'subscript') out = wrap(out, '<sub>', '</sub>');
+  const tag = (name: string, gradient: string | null, style: string) =>
+    `<${name} ${gradient ? `data-gradient="${gradient}" ` : ''}style="${style}">`;
+  const color = textColor(node);
+  if (color)
+    out = wrap(out, tag('span', gradientOf(node, 'textStyle'), `color: ${color}`), '</span>');
+  const tint = highlightColor(node);
+  if (tint) {
+    const mark = tag('mark', gradientOf(node, 'highlight'), `background-color: ${tint}`);
+    out = wrap(out, mark, '</mark>');
+  } else if (hasMark(node, 'highlight')) out = wrap(out, '<mark>', '</mark>');
+  return out;
+}
+
 function textToMarkdown(node: PMNode): string {
   const raw = node.text ?? '';
   if (hasMark(node, 'math')) return `$${raw}$`;
   // Code : sans marque d'apparence (elles ne s'y posent pas), mais avec son lien.
-  const code = hasMark(node, 'code');
-  let out = code ? inlineCode(raw) : escapeMarkdown(raw);
-  if (code) return withLink(out, node);
+  if (hasMark(node, 'code')) return withLink(inlineCode(raw), node);
+  if (textColor(node) || gradientOf(node, 'highlight'))
+    return withLink(coloredToMarkdown(node), node);
+  let out = escapeMarkdown(raw);
   if (hasMark(node, 'bold')) out = wrap(out, '**');
   if (hasMark(node, 'italic')) out = wrap(out, '*');
   if (hasMark(node, 'strike')) out = wrap(out, '~~');
@@ -66,9 +102,6 @@ function textToMarkdown(node: PMNode): string {
   if (script === 'superscript') out = wrap(out, '<sup>', '</sup>');
   if (script === 'subscript') out = wrap(out, '<sub>', '</sub>');
   if (hasMark(node, 'highlight')) out = wrap(out, '==');
-  // Pas de couleur en Markdown standard : un <span> en ligne, compris par Obsidian, GitHub, Typora…
-  const color = textColor(node);
-  if (color) out = wrap(out, `<span style="color: ${color}">`, '</span>');
   return withLink(out, node);
 }
 

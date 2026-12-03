@@ -241,6 +241,18 @@ export const appearance: Messages['appearance'] = {
     pink: 'Pink',
     red: 'Red',
   },
+  gradients: {
+    sunset: 'Sunset',
+    ember: 'Ember',
+    honey: 'Honey',
+    meadow: 'Meadow',
+    lagoon: 'Lagoon',
+    ocean: 'Ocean',
+    aurora: 'Northern lights',
+    candy: 'Candy',
+    koi: 'Koi',
+    rainbow: 'Rainbow',
+  },
   covers: {
     aurore: 'Dawn',
     lagon: 'Lagoon',

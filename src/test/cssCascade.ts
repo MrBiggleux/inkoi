@@ -38,8 +38,8 @@ function collect(text: string, media: string[], rules: Rule[]) {
       depth--;
       if (depth === 0) {
         const body = text.slice(start, i);
-        if (selector.startsWith('@media')) {
-          if (media.includes(selector.slice('@media'.length).trim())) collect(body, media, rules);
+        if (/^@(media|supports)\b/.test(selector)) {
+          if (media.includes(selector.replace(/^@\w+\s*/, ''))) collect(body, media, rules);
         } else if (!selector.startsWith('@')) {
           const decls = new Map<string, string>();
           for (const decl of body.split(';')) {

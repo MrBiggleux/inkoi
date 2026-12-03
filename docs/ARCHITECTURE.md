@@ -2062,6 +2062,12 @@ le contenu de la page : l'index, les relations, les tâches, la recherche et les
     ni indice, `Y.Doc` intact. Une version plus ancienne encore, sans `onInvalidContent`, effacerait du `Y.Doc`
     le paragraphe entier, et l'effacement se synchroniserait : avant d'utiliser exposant ou indice sur un
     appareil, mettre à jour tous les appareils qui partagent ce coffre.
+  - **Dégradés du texte et du surlignage** (`paint.ts`) : pas une marque nouvelle, justement pour ce qui précède, mais un
+    attribut `gradient` de `textStyle` et de `highlight`, à côté de `color`, qui garde la première couleur. Une version
+    d'avant ouvre la page en écriture et affiche cette couleur ; l'ouvrir n'y change rien, modifier un paragraphe y
+    retire ses dégradés (la couleur reste), sur tous les appareils. Le fond d'un bloc tient dans `background` : une
+    version d'avant l'affiche en gris et le garde. La valeur est une chaîne (`sunset`, `45 #0055ff #ff00aa`) et non un
+    objet : Yjs compare les attributs par `===`. `readGradient` (`theme/gradients.ts`) valide tout ce qui est lu.
 - **Écritures hors de l'éditeur** (agenda, modèles, IA, archive, corbeille) : `update_page` et `import_page` amènent
   l'état Yjs au nouveau contenu en ne remplaçant que les blocs changés (comparés sur le JSON d'avant, sans dériver tout
   le document) ; une modification faite ailleurs dans un autre bloc est gardée à la fusion.

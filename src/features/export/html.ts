@@ -30,13 +30,15 @@ import {
   textColor,
   footnoteNumber,
   footnotesOf,
+  gradientOf,
   type PMNode,
 } from './prosemirror';
 import { isDividerVariant } from '@/features/editor/pageLayout';
 import { dividerCss, lookCss, type PrintLook } from './printLook';
 import { notebookSvgBodies, type ImageData } from './svg';
 import { databaseDocument, pageTables, sectionsOf, type TableData, type Tables } from './table';
-import { PRINT } from '@/features/theme/contentColors';
+import { PRINT, translucent } from '@/features/theme/contentColors';
+import { EMOJI, gradientCss, readGradient } from '@/features/theme/gradients';
 import { FONT_STACKS, type FontStack } from '@/features/theme/tokens';
 
 export const ACCENT = PRINT.accent;
@@ -47,6 +49,15 @@ function mathMl(latex: string, displayMode: boolean): string {
   } catch {
     return `<code>${escapeHtml(latex)}</code>`;
   }
+}
+
+/** Texte en dégradé ; un lecteur qui ne sait pas le peindre garde la couleur unie. */
+function gradientToHtml(html: string, value: string, color: string | null): string {
+  const css = gradientCss(readGradient(value)!);
+  const clip = '-webkit-background-clip: text; background-clip: text';
+  const fill = '-webkit-text-fill-color';
+  const text = html.replace(EMOJI, (emoji) => `<span style="${fill}: initial">${emoji}</span>`);
+  return `<span style="${color ? `color: ${color}; ` : ''}background-image: ${css}; ${clip}; ${fill}: transparent">${text}</span>`;
 }
 
 function textToHtml(node: PMNode): string {
@@ -60,14 +71,18 @@ function textToHtml(node: PMNode): string {
   const script = scriptOf(node);
   if (script === 'superscript') out = `<sup>${out}</sup>`;
   if (script === 'subscript') out = `<sub>${out}</sub>`;
+  // Dégradé : sous le surlignage, dont le fond couvrirait ses lettres.
+  const gradient = gradientOf(node, 'textStyle');
+  if (gradient) out = gradientToHtml(out, gradient, textColor(node));
   if (hasMark(node, 'highlight')) {
-    const background = highlightColor(node);
+    const tint = readGradient(gradientOf(node, 'highlight'));
+    const background = tint ? gradientCss(tint, (c) => translucent(c)) : highlightColor(node);
     out = background
-      ? `<mark style="background-color: ${background}">${out}</mark>`
+      ? `<mark style="background${tint ? '' : '-color'}: ${background}">${out}</mark>`
       : `<mark>${out}</mark>`;
   }
   const color = textColor(node);
-  if (color) out = `<span style="color: ${color}">${out}</span>`;
+  if (color && !gradient) out = `<span style="color: ${color}">${out}</span>`;
   const href = linkHref(node);
   const safe = href && safeHref(href);
   if (safe) out = `<a href="${escapeHtml(safe)}">${out}</a>`;

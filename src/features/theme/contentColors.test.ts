@@ -3,6 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   BOOK_COVERS,
+  CONTENT_GRADIENTS,
   COVER_GRADIENTS,
   PAGE_ACCENTS,
   PAGE_BACKDROPS,
@@ -15,6 +16,7 @@ import {
   SHEET_RULE_STYLES,
   TEXT_COLORS,
 } from './contentColors';
+import { BLOCK_TINT } from '@/features/editor/paint';
 
 const SRC = path.resolve(__dirname, '../..');
 
@@ -80,6 +82,27 @@ describe('couleurs de contenu', () => {
       expect(contrast(color, '#fbf8f2'), `${name} sur clair`).toBeGreaterThanOrEqual(3);
       expect(contrast(color, '#24212b'), `${name} sur sombre`).toBeGreaterThanOrEqual(3);
     }
+  });
+
+  it('dégradés du texte lisibles (3:1) sur Papeterie et Papeterie de nuit, entre les couleurs aussi', () => {
+    /** Couleur à `t` (0 à 1) entre deux autres, comme le navigateur (sRGB). */
+    const mix = (a: string, b: string, t: number) =>
+      `#${[1, 3, 5]
+        .map((i) => {
+          const [x, y] = [a, b].map((c) => parseInt(c.slice(i, i + 2), 16));
+          return Math.round(x + (y - x) * t)
+            .toString(16)
+            .padStart(2, '0');
+        })
+        .join('')}`;
+    expect(CONTENT_GRADIENTS.length).toBeGreaterThanOrEqual(10);
+    for (const { id, stops } of CONTENT_GRADIENTS)
+      for (let i = 0; i < stops.length - 1; i++)
+        for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+          const color = mix(stops[i], stops[i + 1], t);
+          expect(contrast(color, '#fbf8f2'), `${id} ${color} sur clair`).toBeGreaterThanOrEqual(3);
+          expect(contrast(color, '#24212b'), `${id} ${color} sur sombre`).toBeGreaterThanOrEqual(3);
+        }
   });
 
   it('encre par défaut lisible sur chaque papier', () => {
@@ -157,6 +180,44 @@ describe('apparence par objet (#89)', () => {
         expect(contrast(accent[side], PAGE_ON_ACCENT[side])).toBeGreaterThanOrEqual(4.5);
       }
     }
+  });
+});
+
+describe('fonds de bloc choisis librement', () => {
+  it('le texte de chaque palette se lit (4,5:1) sur n’importe quelle couleur', () => {
+    const css = readFileSync(path.join(SRC, 'styles/themes.css'), 'utf8');
+    const blocks = [...css.matchAll(/\[data-palette='([^']+)'\]\s*\{([^}]*)\}/g)];
+    const over = (color: string, bg: string) =>
+      `#${[1, 3, 5]
+        .map((i) => {
+          const [c, b] = [color, bg].map((hex) => parseInt(hex.slice(i, i + 2), 16));
+          return Math.round(c * BLOCK_TINT + b * (1 - BLOCK_TINT))
+            .toString(16)
+            .padStart(2, '0');
+        })
+        .join('')}`;
+    // Les extrêmes suffisent : toute autre couleur est entre elles.
+    const corners = ['00', 'ff'].flatMap((r) =>
+      ['00', 'ff'].flatMap((g) => ['00', 'ff'].map((b) => `#${r}${g}${b}`)),
+    );
+    let seen = 0;
+    for (const [, name, body] of blocks) {
+      const bg = /--bg:\s*(#[0-9a-f]{6})/i.exec(body)?.[1];
+      const text = /--text:\s*(#[0-9a-f]{6})/i.exec(body)?.[1];
+      // En contraste élevé, ces fonds s'effacent.
+      if (!bg || !text || name.startsWith('contraste')) continue;
+      seen++;
+      const side = contrast(bg, '#000000') > contrast(bg, '#ffffff') ? 'light' : 'dark';
+      // La page peut porter un fond à elle. Focus et Bloc n'ajoutent rien dessous : le fond choisi
+      // remplace celui de la décoration (`paint.test.tsx`).
+      for (const page of [bg, ...PAGE_BACKGROUNDS.map((b) => b[side])])
+        for (const color of corners)
+          expect(
+            contrast(text, over(color, page)),
+            `${name} / ${page} / ${color}`,
+          ).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(seen).toBeGreaterThan(3);
   });
 });
 

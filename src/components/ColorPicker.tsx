@@ -27,6 +27,8 @@ interface ColorPickerProps {
   /** Affiche le réglage d'opacité (couleurs de sélection, surlignage…). */
   alpha?: boolean;
   swatches?: string[];
+  /** Dernières couleurs libres utilisées, reproposées avant le nuancier. */
+  recents?: string[];
 }
 
 /**
@@ -38,6 +40,7 @@ export function ColorPicker({
   onChange,
   alpha = false,
   swatches = DEFAULT_SWATCHES,
+  recents = [],
 }: ColorPickerProps) {
   const t = useT();
   // La teinte est gardée localement : un gris ou un noir n'en a pas, mais l'utilisateur
@@ -185,19 +188,30 @@ export function ColorPicker({
         )}
       </div>
 
-      <div className="cp-swatches">
-        {swatches.map((swatch) => (
-          <button
-            key={swatch}
-            className={`cp-swatch${toHex(hsvaToRgba(toHsva(swatch))) === opaque ? ' active' : ''}`}
-            style={{ ['--swatch' as string]: swatch }}
-            title={swatch}
-            aria-label={t('shell.colorPicker.swatch', { color: swatch })}
-            // Le nuancier garde l'opacité choisie : utile pour la couleur de sélection.
-            onClick={() => commit(rgbaToHsva({ ...parseColor(swatch)!, a: hsva.a }))}
-          />
+      {[
+        { id: 'recents', label: t('shell.colorPicker.recents'), colors: recents },
+        { id: 'swatches', label: t('shell.colorPicker.swatches'), colors: swatches },
+      ]
+        .filter((row) => row.colors.length > 0)
+        .map((row) => (
+          <div key={row.id}>
+            {row.id === 'recents' && <p className="cp-label">{row.label}</p>}
+            <div className="cp-swatches" role="group" aria-label={row.label}>
+              {row.colors.map((swatch) => (
+                <button
+                  key={swatch}
+                  type="button"
+                  className={`cp-swatch${toHex(hsvaToRgba(toHsva(swatch))) === opaque ? ' active' : ''}`}
+                  style={{ ['--swatch' as string]: swatch }}
+                  title={swatch}
+                  aria-label={t('shell.colorPicker.swatch', { color: swatch })}
+                  // Le nuancier garde l'opacité choisie : utile pour la couleur de sélection.
+                  onClick={() => commit(rgbaToHsva({ ...parseColor(swatch)!, a: hsva.a }))}
+                />
+              ))}
+            </div>
+          </div>
         ))}
-      </div>
     </div>
   );
 }

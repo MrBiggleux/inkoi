@@ -2,7 +2,10 @@ import { Extension, type Editor } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { NodeSelection } from '@tiptap/pm/state';
 import { FONT_STACKS, type FontStack } from '@/features/theme/tokens';
+import { CALLOUT_TONES } from './blocks';
 import { handledIndex, holdsBlocks, ITEM_TYPES } from './nesting';
+import { blockBackgroundHtml, sendPaint } from './paint';
+import type { UndoGroup } from './undoGroup';
 
 /**
  * Format des blocs façon Craft (#317) : attributs portés par les blocs, réglés depuis le panneau
@@ -241,6 +244,8 @@ export interface FormatState {
   indent: number;
   font: FontStack | null;
   decoration: Decoration | null;
+  /** Fond du bloc que `setBlockBackground` changerait. */
+  background: string | null;
 }
 
 export function formatState(editor: Editor): FormatState {
@@ -258,23 +263,24 @@ export function formatState(editor: Editor): FormatState {
     indent: indentOf(block?.attrs.indent),
     font: isFont(block?.attrs.font) ? block.attrs.font : null,
     decoration: isDecoration(top?.attrs.decoration),
+    background:
+      (formatBlocks(editor, 'background')[0]?.node.attrs.background as string | null) ?? null,
   };
 }
 
-/** Fond coloré (attribut `background` de `BlockColor`) des blocs de la sélection, dans leur conteneur. */
-export const setBlockBackground = (editor: Editor, tone: string | null) =>
-  setAttr(editor, formatBlocks(editor, 'background'), 'background', () => tone);
-
 /**
- * Couleur du texte : la sélection, ou tout le texte du bloc au curseur si rien n'est
- * sélectionné (comme le menu du bloc).
+ * Fond (attribut `background` de `BlockColor`) des blocs de la sélection, dans leur conteneur :
+ * teinte nommée, couleur libre ou dégradé. `setNodeAttribute` ne remplace pas le bloc : la sélection
+ * et le focus ne bougent pas pendant un réglage en direct.
  */
-export function setBlockTextColor(editor: Editor, color: string | null) {
-  const { selection } = editor.state;
-  const chain = editor.chain().focus();
-  if (selection.empty) {
-    const { $from } = selection;
-    chain.setTextSelection({ from: $from.start(), to: $from.end() });
-  }
-  return (color ? chain.setColor(color) : chain.unsetColor()).run();
+export function setBlockBackground(editor: Editor, background: string | null, live?: UndoGroup) {
+  const blocks = formatBlocks(editor, 'background').filter(
+    ({ node }) => 'background' in node.attrs,
+  );
+  if (!blocks.length || !editor.isEditable) return;
+  // Ni teinte, ni couleur, ni dégradé lisible : rien n'est enregistré.
+  if (background !== null && !blockBackgroundHtml(background, CALLOUT_TONES)['data-bg']) return;
+  const { tr } = editor.state;
+  for (const { pos } of blocks) tr.setNodeAttribute(pos, 'background', background);
+  sendPaint(editor, tr, live);
 }

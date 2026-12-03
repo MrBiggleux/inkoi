@@ -1287,27 +1287,6 @@
   border-color: var(--accent);
   box-shadow: 0 0 0 2px var(--accent-soft);
 }
-.tc-custom-tabs {
-  display: flex;
-  gap: 4px;
-  margin-bottom: 10px;
-}
-.tc-custom-tabs button {
-  flex: 1;
-  padding: 6px 4px;
-  border: var(--border-line);
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-muted);
-  font: inherit;
-  font-size: 0.75rem;
-  cursor: pointer;
-}
-.tc-custom-tabs button.active,
-.tc-custom-tabs button:hover {
-  border-color: var(--accent);
-  color: var(--text);
-}
 .tc-popover .color-picker {
   width: 100%;
 }
@@ -1532,6 +1511,86 @@ body.block-dragging * {
 }
 [data-bg='pink'] {
   --tone: var(--hue-pink);
+}
+
+/* --- Couleurs libres et dégradés (paint.ts) ------------------------------------------------
+   `--paint` et `--tone` sont posées sur l'élément, à partir de valeurs validées. Comme toute
+   apparence par objet, elles s'effacent en contraste élevé et en couleurs forcées. */
+
+/* Fond d'un bloc : `:root` précisé, il passe devant le fond des décorations Focus et Bloc. */
+:root:not([data-palette^='contraste']):not([data-forced='on']) .prose [data-free][data-bg] {
+  background: var(--paint);
+}
+:root:is([data-palette^='contraste'], [data-forced='on']) .prose [data-free][data-bg] {
+  --tone: var(--accent) !important;
+  background: none;
+}
+:root:is([data-palette^='contraste'], [data-forced='on'])
+  .prose
+  [data-free][data-bg][data-decoration='block'] {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+
+/* Texte en dégradé : le fond de l'élément, découpé par ses lettres. Curseur et traits (souligné,
+   barré), qui seraient transparents aussi, reçoivent leur couleur. Un moteur qui ne sait pas découper
+   un fond garde la couleur unie posée sur l'élément, la première du dégradé. */
+@supports (background-clip: text) or (-webkit-background-clip: text) {
+  :root:not([data-palette^='contraste']):not([data-forced='on']) .prose span[data-gradient] {
+    background: var(--paint);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent !important;
+    caret-color: var(--text);
+  }
+}
+:root:is([data-palette^='contraste'], [data-forced='on']) .prose span[data-free] {
+  color: inherit !important;
+}
+/* Sélection : le dégradé se voit dessous, pour que l'on suive son réglage sur le texte sélectionné.
+   La couleur de sélection du thème peut être opaque : la sienne est rendue translucide si le moteur
+   sait le faire (couleurs relatives), sinon c'est l'accent. */
+:root:not([data-palette^='contraste']):not([data-forced='on'])
+  .prose
+  span[data-gradient]::selection,
+:root:not([data-palette^='contraste']):not([data-forced='on'])
+  .prose
+  span[data-gradient]
+  *::selection {
+  background: color-mix(in srgb, var(--accent) 25%, transparent);
+}
+@supports (color: color(from red srgb r g b / min(alpha, 0.35))) {
+  :root:not([data-palette^='contraste']):not([data-forced='on'])
+    .prose
+    span[data-gradient]::selection,
+  :root:not([data-palette^='contraste']):not([data-forced='on'])
+    .prose
+    span[data-gradient]
+    *::selection {
+    background: color(from var(--selection) srgb r g b / min(alpha, 0.35));
+  }
+}
+:root:not([data-palette^='contraste']):not([data-forced='on'])
+  .prose
+  span[data-gradient]
+  :is(u, s) {
+  text-decoration-color: var(--tone);
+}
+/* Un résultat de recherche a son propre fond, une puce ou une équation n'est pas du texte, un emoji
+   deviendrait une silhouette : ils reprennent une couleur unie, sans peser sur celle qu'ils ont
+   (`:where`). */
+:where(.prose span[data-gradient]) :where(.gradient-emoji, [contenteditable='false']) {
+  color: var(--tone);
+}
+:where(.prose span[data-gradient]) .search-match {
+  color: var(--text);
+}
+
+/* Surlignage en dégradé, translucide ; en contraste élevé, le surlignage du thème. */
+:root:not([data-palette^='contraste']):not([data-forced='on']) .prose mark[data-gradient] {
+  background: var(--paint) !important;
+}
+:root:is([data-palette^='contraste'], [data-forced='on']) .prose mark[data-free] {
+  background: color-mix(in srgb, var(--hue-yellow) 38%, transparent) !important;
 }
 
 /* --- Liens entre pages ------------------------------------------------------------------- */

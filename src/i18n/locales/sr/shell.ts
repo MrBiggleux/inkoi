@@ -317,6 +317,8 @@ export const shell: Messages['shell'] = {
     percent: '{value} %',
     eyeDropper: 'Uzmi boju sa ekrana',
     swatch: 'Boja {color}',
+    recents: 'Nedavne boje',
+    swatches: 'Uzorci boja',
   },
   linkCard: {
     open: 'Otvori',

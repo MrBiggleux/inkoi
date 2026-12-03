@@ -299,6 +299,8 @@ export const shell = {
     percent: '{value} %',
     eyeDropper: "Prélever une couleur à l'écran",
     swatch: 'Couleur {color}',
+    recents: 'Couleurs récentes',
+    swatches: 'Nuancier',
   },
   linkCard: {
     open: 'Ouvrir',

@@ -104,6 +104,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+.cp-label {
+  margin: 0 0 6px;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
 .cp-swatches {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(20px, 1fr));
@@ -125,6 +130,22 @@
   box-shadow:
     0 0 0 2px var(--bg-elev),
     0 0 0 4px var(--accent);
+}
+
+/* Au doigt : 44 px partout. Le rail des curseurs garde sa finesse, sa zone de toucher grandit. */
+@media (pointer: coarse) {
+  .cp-swatches {
+    grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  }
+  .cp-hue,
+  .cp-alpha {
+    height: 44px;
+    padding-block: 16px;
+    background-clip: content-box;
+  }
+  .cp-text {
+    min-height: 44px;
+  }
 }
 
 /* Pastille + libellé (paramètres) */

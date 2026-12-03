@@ -1,8 +1,7 @@
 import type { AnyExtension } from '@tiptap/core';
-import Highlight from '@tiptap/extension-highlight';
 import { TaskList } from '@tiptap/extension-list';
 import { RichTaskItem } from './richTask';
-import { Color, TextStyle } from '@tiptap/extension-text-style';
+import { TextStyle } from '@tiptap/extension-text-style';
 import { Placeholder } from '@tiptap/extensions';
 import StarterKit from '@tiptap/starter-kit';
 import { InsertDrop } from './insertBlocks';
@@ -51,6 +50,7 @@ import { ClearFormatting, Subscript, Superscript } from './textMarks';
 import { TextCaseCommands } from './textCase';
 import { NoBreakSpace } from './specialChars';
 import { CODE_EXCLUDES } from './markRules';
+import { GradientEmoji, HighlightPaint, TextPaint } from './paint';
 import { PageTreeBlock } from './pageTree';
 
 /** Kit de base, avec le code en ligne qui n'exclut que les marques d'apparence. */
@@ -107,10 +107,11 @@ export function documentExtensions(
         HTMLAttributes: { target: null, rel: 'noopener noreferrer' },
       },
     }),
-    // Surlignage multicolore et couleur du texte (menu « A » de la barre de sélection).
-    Highlight.configure({ multicolor: true }),
+    // Surlignage et couleur du texte, unis ou en dégradé (onglet Format, menu « A » des barres).
+    HighlightPaint.configure({ multicolor: true }),
     TextStyle,
-    Color,
+    TextPaint,
+    GradientEmoji,
     // Exposant et indice (exclusifs l'un de l'autre), « Effacer la mise en forme ».
     Superscript,
     Subscript,

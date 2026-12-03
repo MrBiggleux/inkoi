@@ -241,6 +241,18 @@ export const appearance: Messages['appearance'] = {
     pink: 'Ružičasta',
     red: 'Crvena',
   },
+  gradients: {
+    sunset: 'Zalazak sunca',
+    ember: 'Žar',
+    honey: 'Med',
+    meadow: 'Livada',
+    lagoon: 'Laguna',
+    ocean: 'Okean',
+    aurora: 'Polarna svetlost',
+    candy: 'Bombona',
+    koi: 'Koi',
+    rainbow: 'Duga',
+  },
   covers: {
     aurore: 'Zora',
     lagon: 'Laguna',

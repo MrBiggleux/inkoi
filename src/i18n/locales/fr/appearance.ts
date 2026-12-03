@@ -253,6 +253,19 @@ export const appearance = {
     pink: 'Rose',
     red: 'Rouge',
   },
+  /** Dégradés du texte et des blocs (`CONTENT_GRADIENTS`), par identifiant enregistré dans les pages. */
+  gradients: {
+    sunset: 'Coucher de soleil',
+    ember: 'Braise',
+    honey: 'Miel',
+    meadow: 'Prairie',
+    lagoon: 'Lagon',
+    ocean: 'Océan',
+    aurora: 'Aurore boréale',
+    candy: 'Bonbon',
+    koi: 'Koï',
+    rainbow: 'Arc-en-ciel',
+  },
   /** Dégradés de couverture (`COVER_GRADIENTS`), par identifiant enregistré dans les pages. */
   covers: {
     aurore: 'Aurore',

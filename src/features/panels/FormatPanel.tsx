@@ -42,7 +42,6 @@ import {
   MAX_INDENT,
   setAlign,
   setBlockBackground,
-  setBlockTextColor,
   setDecoration,
   setFont,
   setTextStyle,
@@ -52,6 +51,8 @@ import {
 } from '@/features/editor/blockFormat';
 import { textColorLabel, toneLabel } from '@/features/editor/colorLabels';
 import { LinkButton } from '@/features/editor/LinkTools';
+import { setTextPaint, textPaintOf } from '@/features/editor/paint';
+import { PaintRow } from '@/features/editor/PaintPicker';
 import {
   linkOnlyParagraph,
   linkPreviewToParagraph,
@@ -100,7 +101,7 @@ function readState(editor: Editor) {
     ...formatState(editor),
     ...readMarks(editor),
     formatted: hasCharacterFormat(editor),
-    highlightColor: (editor.getAttributes('highlight').color as string | undefined) ?? null,
+    highlightColor: textPaintOf(editor, 'highlight'),
     // Lu par `LinkButton` à son rendu : suivi ici pour que le panneau se redessine avec lui.
     link: editor.isActive('link'),
     quote: editor.isActive('blockquote'),
@@ -109,8 +110,7 @@ function readState(editor: Editor) {
     bulletList: editor.isActive('bulletList'),
     orderedList: editor.isActive('orderedList'),
     inList: editor.isActive('listItem') || editor.isActive('taskItem'),
-    background: (editor.state.selection.$from.node(1)?.attrs.background as string | null) ?? null,
-    color: (editor.getAttributes('textStyle').color as string | undefined) ?? null,
+    color: textPaintOf(editor, 'text'),
     pages: links.length,
     ...readLinkPreview(editor),
     // Nœud du document (immuable) : il ne change que si la pièce jointe, elle, a changé.
@@ -448,6 +448,7 @@ function Format({ editor }: { editor: Editor }) {
             />
           ))}
         </div>
+        <PaintRow editor={editor} target="background" value={s.background} />
       </Section>
 
       <Section title={t('panels.format.color')}>
@@ -457,7 +458,7 @@ function Format({ editor }: { editor: Editor }) {
             aria-pressed={!s.color}
             title={t('editor.colors.default')}
             aria-label={t('editor.colors.default')}
-            onClick={run(() => setBlockTextColor(editor, null))}
+            onClick={run(() => setTextPaint(editor, 'text', null))}
           >
             A
           </button>
@@ -471,12 +472,13 @@ function Format({ editor }: { editor: Editor }) {
               aria-pressed={s.color === c.color}
               title={textColorLabel(c.id)}
               aria-label={textColorLabel(c.id)}
-              onClick={run(() => setBlockTextColor(editor, c.color))}
+              onClick={run(() => setTextPaint(editor, 'text', c.color))}
             >
               A
             </button>
           ))}
         </div>
+        <PaintRow editor={editor} target="text" value={s.color} />
       </Section>
 
       <Section title={t('editor.colors.highlight')}>
@@ -488,7 +490,7 @@ function Format({ editor }: { editor: Editor }) {
             aria-label={t('editor.colors.highlightNamed', {
               color: t('editor.colors.none').toLowerCase(),
             })}
-            onClick={run(() => chain().unsetHighlight().run())}
+            onClick={run(() => setTextPaint(editor, 'highlight', null))}
           >
             ∅
           </button>
@@ -507,13 +509,14 @@ function Format({ editor }: { editor: Editor }) {
                 aria-label={t('editor.colors.highlightNamed', {
                   color: textColorLabel(c.id).toLowerCase(),
                 })}
-                onClick={run(() => chain().setHighlight({ color }).run())}
+                onClick={run(() => setTextPaint(editor, 'highlight', color))}
               >
                 A
               </button>
             );
           })}
         </div>
+        <PaintRow editor={editor} target="highlight" value={s.highlightColor} />
       </Section>
 
       <Section title={t('panels.format.font')}>

@@ -1,5 +1,7 @@
 import { t } from '@/i18n';
 import { formatSize } from '@/lib/attachments';
+import { translucent } from '@/features/theme/contentColors';
+import { readGradient, solidOfGradient } from '@/features/theme/gradients';
 import { safeColor } from '@/lib/color';
 import { evaluateExpression, formatValue, isError, normalizeInline } from '@/lib/formula';
 import { formatAbsoluteDate } from '@/lib/naturalDate';
@@ -688,12 +690,29 @@ export function scriptOf(node: PMNode): 'superscript' | 'subscript' | null {
 
 /** Couleur du texte (marque `textStyle`), normalisée ; `null` si absente. */
 export function textColor(node: PMNode): string | null {
-  return safeColor(node.marks?.find((m) => m.type === 'textStyle')?.attrs?.color);
+  const gradient = readGradient(gradientOf(node, 'textStyle'));
+  return (
+    safeColor(node.marks?.find((m) => m.type === 'textStyle')?.attrs?.color) ??
+    (gradient && solidOfGradient(gradient))
+  );
 }
 
 /** Couleur de surlignage choisie ; `null` pour le surlignage par défaut ou en l'absence de marque. */
 export function highlightColor(node: PMNode): string | null {
-  return safeColor(node.marks?.find((m) => m.type === 'highlight')?.attrs?.color);
+  const gradient = readGradient(gradientOf(node, 'highlight'));
+  return (
+    safeColor(node.marks?.find((m) => m.type === 'highlight')?.attrs?.color) ??
+    (gradient && translucent(solidOfGradient(gradient)))
+  );
+}
+
+/**
+ * Dégradé du texte ou du surlignage, tel qu'enregistré ; `null` s'il n'y en a pas ou s'il est invalide.
+ * Seul le HTML l'affiche : ailleurs, `textColor` et `highlightColor` rendent sa première couleur.
+ */
+export function gradientOf(node: PMNode, mark: 'textStyle' | 'highlight'): string | null {
+  const value = node.marks?.find((m) => m.type === mark)?.attrs?.gradient;
+  return readGradient(value) ? (value as string) : null;
 }
 
 export function linkHref(node: PMNode): string | null {

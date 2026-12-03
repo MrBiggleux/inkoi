@@ -1,12 +1,15 @@
 import { strFromU8, unzipSync } from 'fflate';
+import { Editor, type JSONContent } from '@tiptap/core';
 import { describe, expect, it } from 'vitest';
+import { documentExtensions } from '@/features/editor/extensions';
 import { formatValue } from '@/lib/formula';
 import { CSV_BOM, csvField, tableToCsv } from './csv';
 import { exportFilename, pageHeading, slugify } from './filename';
 import { escapeHtml } from './escape';
-import { docToHtml, pageToHtml, tableToHtml } from './html';
+import { docToHtml, inlineToHtml, pageToHtml, tableToHtml } from './html';
 import { exportFormatsFor, exportPage, FORMAT_LABELS } from './index';
-import { docToMarkdown, escapeMarkdown, tableToMarkdown } from './markdown';
+import { docToMarkdown, escapeMarkdown, inlineToMarkdown, tableToMarkdown } from './markdown';
+import { textColor, type PMMark } from './prosemirror';
 import { notebookToSvg } from './svg';
 import { databaseTable, spreadsheetTable } from './table';
 import {
@@ -508,6 +511,65 @@ describe('couleurs du texte', () => {
       '<mark style="background-color: rgba(59, 130, 246, 0.28)">surligné</mark>',
     );
     expect(html).not.toContain('url(x)');
+  });
+
+  it('Markdown : un texte en couleur ou en dégradé revient avec toutes ses marques', () => {
+    const e = new Editor({ extensions: documentExtensions('page') });
+    const text = (value: string, ...marks: PMMark[]) => ({ type: 'text', text: value, marks });
+    const gradient = { type: 'textStyle', attrs: { color: '#df4f12', gradient: 'sunset' } };
+    const red = { type: 'textStyle', attrs: { color: '#e5534b', gradient: null } };
+    const tint = {
+      type: 'highlight',
+      attrs: { color: 'rgba(232, 51, 142, 0.28)', gradient: 'candy' },
+    };
+    const link = { type: 'link', attrs: { href: 'https://exemple.org' } };
+    const nodes = [
+      text('gras', gradient, { type: 'bold' }),
+      // Les espaces de bord restent hors des balises : sans couleur au retour.
+      text('et', red),
+      text('a*b_c <d> & `e` [f] | 1 = 2', red, { type: 'italic' }, { type: 'underline' }),
+      text('surligné', tint),
+      text('barré', tint, gradient, { type: 'strike' }, { type: 'superscript' }),
+      text('lien', link, gradient, { type: 'bold' }),
+    ];
+    const content: JSONContent = { type: 'doc', content: [{ type: 'paragraph', content: nodes }] };
+    e.commands.setContent(content);
+    const before = e.getJSON().content?.[0].content;
+    const markdown = inlineToMarkdown(before as Parameters<typeof inlineToMarkdown>[0]);
+    e.commands.setContent(markdown, { contentType: 'markdown' });
+    expect(e.getJSON().content?.[0].content, markdown).toEqual(before);
+    // Sans couleur enregistrée : le dégradé suffit.
+    const alone = { type: 'textStyle', attrs: { gradient: 'sunset' } };
+    expect(inlineToMarkdown([text('a', alone)])).toBe(
+      '<span data-gradient="sunset" style="color: #df4f12">a</span>',
+    );
+    e.destroy();
+  });
+
+  it('dégradés : gardés en HTML, relisibles en Markdown, unis en PDF et Word', () => {
+    const node = (gradient: string) => ({
+      type: 'text',
+      text: 'cap 🌅',
+      marks: [{ type: 'textStyle', attrs: { color: '#df4f12', gradient } }],
+    });
+    const html = inlineToHtml([node('45 #0055ff #ff00aa')]);
+    expect(html).toContain('background-image: linear-gradient(45deg, #0055ff, #ff00aa)');
+    expect(html).toContain('color: #df4f12');
+    expect(html).toContain('<span style="-webkit-text-fill-color: initial">🌅</span>');
+    expect(inlineToHtml([node('x; background: url(y)')])).toBe(
+      '<span style="color: #df4f12">cap 🌅</span>',
+    );
+    expect(inlineToMarkdown([node('sunset')])).toBe(
+      '<span data-gradient="sunset" style="color: #df4f12">cap 🌅</span>',
+    );
+    expect(textColor(node('sunset'))).toBe('#df4f12');
+    const tint = {
+      type: 'highlight',
+      attrs: { color: 'rgba(0, 85, 255, 0.28)', gradient: 'candy' },
+    };
+    expect(inlineToHtml([{ type: 'text', text: 'a', marks: [tint] }])).toContain(
+      '<mark style="background: linear-gradient(90deg, rgba(',
+    );
   });
 
   it('Markdown : couleur en HTML en ligne, surlignage en ==', () => {

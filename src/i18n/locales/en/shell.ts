@@ -289,6 +289,8 @@ export const shell: Messages['shell'] = {
     percent: '{value}%',
     eyeDropper: 'Pick a color from the screen',
     swatch: 'Color {color}',
+    recents: 'Recent colors',
+    swatches: 'Swatches',
   },
   linkCard: {
     open: 'Open',

@@ -118,6 +118,10 @@ une **surface de contenu** (`.main`). Tout est dans `styles/shell.css`.
 - **Vignette d'un style ou d'un thème.** Un aperçu qui porte les attributs ou les variables de ce qu'il montre
   (`data-palette` et `data-kind` pour un thème, l'apparence pour un style de page) : ses couleurs viennent de
   `themes.css` ou de `contentColors.ts`, jamais d'une copie.
+- **Choix d'une couleur.** Les teintes proposées d'abord, puis la rangée `PaintRow` (`editor/PaintPicker.tsx`) : « Personnalisée »
+  et « Dégradé », qui ouvrent leur réglage sur place. Un seul sélecteur dans l'application, `ColorPicker`. Un réglage
+  continu (teinte, angle) s'écrit en direct et ne fait qu'un « Annuler » (`undoGroup.ts`). Une couleur choisie librement
+  est une valeur validée, jamais du CSS, et s'efface en contraste élevé (`data-free`).
 - **Aide.** Pas de phrase d'aide ni de liste de raccourcis affichée en permanence dans la page : `title`, infobulle,
   état vide ou aide (F1).
 - **Vue de l'interface dans un document.** Un bloc qui rend une vue de l'interface au milieu d'un document (la vue

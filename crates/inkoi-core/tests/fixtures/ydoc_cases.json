@@ -112,7 +112,8 @@
                 "marks": [
                   {
                     "attrs": {
-                      "color": "#ffe066"
+                      "color": "#ffe066",
+                      "gradient": null
                     },
                     "type": "highlight"
                   }

@@ -47,6 +47,26 @@ export function translucent(hex: string, alpha = 0.28) {
   return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
 }
 
+/**
+ * Dégradés du texte, du surlignage et des fonds de bloc : identifiant enregistré dans les pages (ne
+ * jamais le changer), angle en degrés et deux ou trois couleurs, de gauche à droite à 90°. Tout le
+ * dégradé, entre ses couleurs compris, tient 3:1 sur Papeterie et Papeterie de nuit, comme
+ * `TEXT_COLORS` (testé). Lecture et rendu : `gradients.ts`.
+ */
+export type ContentGradientId = keyof Messages['appearance']['gradients'];
+export const CONTENT_GRADIENTS: { id: ContentGradientId; angle: number; stops: string[] }[] = [
+  { id: 'sunset', angle: 90, stops: ['#df4f12', '#e43f7b', '#ad5cd6'] },
+  { id: 'ember', angle: 90, stops: ['#c4670a', '#e44550'] },
+  { id: 'honey', angle: 90, stops: ['#a5780d', '#dc5318'] },
+  { id: 'meadow', angle: 90, stops: ['#568d2f', '#198f7f'] },
+  { id: 'lagoon', angle: 90, stops: ['#108f85', '#2b80e1'] },
+  { id: 'ocean', angle: 90, stops: ['#0e89b2', '#6974ea'] },
+  { id: 'aurora', angle: 90, stops: ['#159071', '#1d85ce', '#9964e4'] },
+  { id: 'candy', angle: 90, stops: ['#e8338e', '#9a62e9'] },
+  { id: 'koi', angle: 90, stops: ['#e84513', '#2d87b4'] },
+  { id: 'rainbow', angle: 90, stops: ['#e84334', '#309151', '#5579e7'] },
+];
+
 /** Nuancier proposé par défaut par le sélecteur de couleur : encres et tons doux. */
 export const DEFAULT_SWATCHES = [
   '#3f5170',

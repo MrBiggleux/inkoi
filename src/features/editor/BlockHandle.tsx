@@ -41,6 +41,7 @@ import { shortcutText } from '@/lib/shortcuts';
 import { useAiEnabled, useAiMenu } from '@/store/ai';
 import { listToToggles } from './listToggle';
 import { OWN_FIRST_LINE } from './nesting';
+import { blockBackgroundHtml } from './paint';
 
 // --- Couleur de fond d'un bloc ------------------------------------------------------------------
 
@@ -65,8 +66,10 @@ export const BlockColor = Extension.create({
         attributes: {
           background: {
             default: null,
-            parseHTML: (el) => el.getAttribute('data-bg'),
-            renderHTML: (attrs) => (attrs.background ? { 'data-bg': attrs.background } : {}),
+            // Teinte nommée, couleur libre ou dégradé (`paint.ts`) ; toute autre valeur est ignorée.
+            parseHTML: (el) =>
+              blockBackgroundHtml(el.getAttribute('data-bg'), CALLOUT_TONES)['data-bg'] ?? null,
+            renderHTML: (attrs) => blockBackgroundHtml(attrs.background, CALLOUT_TONES),
           },
         },
       },
