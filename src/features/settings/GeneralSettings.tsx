@@ -6,6 +6,7 @@ import { Setting, Switch } from '@/components/ui';
 import { UpdateSettings } from '@/features/updates/UpdateSettings';
 import { CommandSettings } from './CommandSettings';
 import { SpellSettings } from './SpellSettings';
+import { VoiceSettings } from './VoiceSettings';
 import { describeError, LANGUAGES, useT, type Language } from '@/i18n';
 import { backend } from '@/lib/backend';
 import type { BackgroundSettings as Background } from '@/lib/tasks';
@@ -65,6 +66,7 @@ export function GeneralSettings() {
         />
       </Setting>
       <SpellSettings />
+      <VoiceSettings />
       <CommandSettings />
       <h3>{t('settings.general.help')}</h3>
       <p className="hint">{t('settings.general.helpHint')}</p>

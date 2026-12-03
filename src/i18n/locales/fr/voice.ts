@@ -78,10 +78,35 @@ export const voice = {
     send: 'Envoyer à {provider}',
     sending: 'Transcription par {provider}…',
   },
+  auto: {
+    title: 'Notes vocales',
+    enabled: 'Transcrire automatiquement les notes vocales',
+    enabledHint:
+      'À la fin d’un enregistrement et à l’import d’un dictaphone, sur cet appareil seulement : le son n’est envoyé nulle part.',
+    download: {
+      title: 'Télécharger le modèle « {model} » ?',
+      message:
+        'La transcription sur l’appareil a besoin de ce modèle ({size}). Il est téléchargé une seule fois, depuis Hugging Face, et vérifié par son empreinte.',
+      confirm: 'Télécharger ({size})',
+    },
+    missing: 'Le modèle choisi n’est plus installé : les notes ne sont pas transcrites.',
+    running: 'Transcription en cours',
+    waiting: 'Transcription en attente',
+    failed: 'Note non transcrite. {reason}',
+    unreadable: 'Ce son n’a pas pu être lu.',
+    interrupted: 'L’application s’est arrêtée plusieurs fois pendant la transcription.',
+    dismiss: 'Masquer ce message',
+  },
   transcript: {
     title: 'Transcription',
     copy: 'Copier le texte',
     copied: 'Copié',
+    correct: 'Corriger',
+    corrected: 'Terminer',
+    readOnly:
+      'Page en lecture seule pour l’instant : une correction en cours est gardée, et sera enregistrée ensuite.',
+    unsaved: 'Une correction de transcription n’a pas pu être enregistrée.',
+    phrase: 'Phrase à {time}',
     playFrom: 'Écouter à partir de {time}',
   },
   format: {

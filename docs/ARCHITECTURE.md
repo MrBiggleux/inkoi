@@ -2336,9 +2336,22 @@ Le bouton gomme des stylets (Surface Pen, Wacom) est reconnu via `event.buttons 
   `transcribe_run`, qui transcrit dans `spawn_blocking` (progression `inkoi://transcribe`, annulation
   par le rappel d'abandon de whisper.cpp). Rien ne quitte l'appareil. 13 s de parole : ~2 s avec `tiny`.
 - **Bloc** `transcript` (`features/voice/transcript.tsx`) : `{ attachmentId, language, segments }`,
-  inséré sous le son en un pas d'historique. Un clic sur une phrase lit le son à cet endroit, la phrase
-  en cours est surlignée. Indexé par la recherche (cas partagés `search_cases.json`), exporté en
-  paragraphes horodatés.
+  inséré sous le son en un pas d'historique. Un clic sur une phrase lit le son à cet endroit, la phrase en cours est
+  surlignée. « Corriger » (`TranscriptEdit`, règles dans `transcriptEdits.ts`) modifie les phrases, écrites en
+  quittant leur champ, en sortant du bloc ou après 10 s sans frappe. Limite : les phrases sont un seul attribut du
+  bloc, réécrit en entier ; si deux appareils en corrigent deux en même temps, une seule correction survit. Indexé
+  par la recherche (cas partagés `search_cases.json`), exporté en paragraphes horodatés.
+- **Automatique** (`features/voice/autoTranscribe.ts`, réglage désactivé par défaut) : une file dans la fenêtre
+  principale, une note à la fois, par `transcribe_run` seulement (jamais `ai_transcribe`). Y entrent la fin d'un
+  enregistrement, les notes d'un import de dictaphone, un enregistrement récupéré, et les sons d'une note rapide une
+  fois écrite. Une transcription demandée à la main passe devant : celle en cours s'arrête et reprendra du début.
+  Avant de lire un son, la file regarde sa page (`voiceNoteState`) : déjà transcrite ou supprimée, la note sort de la
+  file ; journal verrouillé ou lecture seule, elle attend que la page se rouvre, et les suivantes passent devant.
+  Réglage et file sont dans le `localStorage` (`inkoi.transcribe.auto`, `inkoi.transcribe.queue` : identifiants et
+  échecs, jamais le son ni le texte), donc propres à l'appareil, comme les modèles installés. Au lancement suivant la
+  file reprend ; après deux arrêts brutaux pendant la même note, elle n'est plus relancée. `insertTranscript` pose le
+  bloc dans l'éditeur ouvert (un pas d'historique à part de la frappe) ou, page fermée, sous le gel d'« Alléger les
+  pages » (`editorFreeze.ts`), avec une version automatique d'avant.
 - **Mettre en forme** (`FormatTranscriptDialog`, `formatTranscript.ts`) : le texte horodaté (jamais le son)
   part au fournisseur affiché avant l'envoi, par morceaux de 12 000 caractères coupés entre deux phrases
   (titre et résumé au premier). Les dates reviennent `@AAAA-MM-JJ` et deviennent des mentions

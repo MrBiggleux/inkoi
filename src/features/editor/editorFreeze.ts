@@ -119,6 +119,19 @@ export function trackEditor(pageId: string, editor: Editor, hooks: EditorHooks =
   };
 }
 
+/** Éditeurs ouverts du document de cette page, ou des fiches de cette ligne de base. */
+export const editorsOf = (pageId: string, row?: string): Editor[] =>
+  [...(open.get(pageId) ?? [])]
+    .filter((entry) => entry.row === row && !entry.editor.isDestroyed)
+    .map((entry) => entry.editor);
+
+/** Ce que montre un éditeur ouvert : une page, ou la ligne d'une base ; `null` s'il n'est pas suivi. */
+export function placeOf(editor: Editor): { pageId: string; rowId?: string } | null {
+  for (const [pageId, editors] of open)
+    for (const entry of editors) if (entry.editor === editor) return { pageId, rowId: entry.row };
+  return null;
+}
+
 /**
  * Garde à l'enregistrement : si la page est gelée, `write` est retenue jusqu'à la fin du gel et
  * la fonction rend vrai ; sinon elle rend faux, et l'appelant écrit tout de suite. `write` rend

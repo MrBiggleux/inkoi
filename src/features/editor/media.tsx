@@ -42,12 +42,15 @@ import { pickImageFile } from '@/lib/files';
 import { useAttachmentAddress } from '@/lib/useAttachmentUrl';
 import { toast } from '@/store/toasts';
 import { AudioPlayer } from '@/features/voice/AudioPlayer';
+import { autoTranscribe, useTranscribeJob } from '@/features/voice/autoTranscribe';
+import { AutoTranscribeStatus } from '@/features/voice/AutoTranscribeStatus';
 import { VoiceRecorder } from '@/features/voice/VoiceRecorder';
 import { TranscriptBlock } from '@/features/voice/transcript';
 import { TranscribeDialog } from '@/features/voice/TranscribeDialog';
 import { useWorkspace } from '@/store/workspace';
 import { Modal } from '@/bestiaire/Modal';
 import { NodeSelection, Selection, TextSelection } from '@tiptap/pm/state';
+import { placeOf } from './editorFreeze';
 import { imageClipboardPlugin } from './imageClipboard';
 import { imageCoverAction } from './imageCover';
 import {
@@ -714,6 +717,7 @@ function AttachmentView(props: NodeViewProps) {
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
+  const job = useTranscribeJob(ref.id);
   const kind = ref.id ? attachmentKind(ref.mime, ref.name, ref.id) : 'file';
   const Icon = KIND_ICON[kind];
 
@@ -739,7 +743,11 @@ function AttachmentView(props: NodeViewProps) {
         <VoiceRecorder
           pageId={useWorkspace.getState().currentId}
           autoFocus
-          onDone={(file) => updateAttributes({ ...file, record: false })}
+          onDone={(file) => {
+            updateAttributes({ ...file, record: false });
+            const place = placeOf(props.editor);
+            if (place) autoTranscribe([{ ...place, attachmentId: file.id }]);
+          }}
           onCancel={() => props.deleteNode()}
         />
       </NodeViewWrapper>
@@ -784,7 +792,7 @@ function AttachmentView(props: NodeViewProps) {
           {ref.name}
         </span>
         <span className="attachment-size">{formatSize(ref.size)}</span>
-        {kind === 'audio' && props.editor.isEditable && (
+        {kind === 'audio' && props.editor.isEditable && (!job || job.state === 'failed') && (
           <button className="btn small ghost" onClick={() => setTranscribing(true)}>
             <ScrollText size={13} /> {t('voice.transcribe.action')}
           </button>
@@ -797,6 +805,12 @@ function AttachmentView(props: NodeViewProps) {
         </button>
       </div>
       {error && <p className="attachment-error">{t('editor.media.fileMissing')}</p>}
+      {kind === 'audio' && (
+        <AutoTranscribeStatus
+          attachmentId={ref.id}
+          onClose={() => props.editor.commands.focus(null, { scrollIntoView: false })}
+        />
+      )}
       {url && image && (
         <img className="attachment-image" src={url} alt={ref.name} draggable={false} />
       )}
@@ -895,7 +909,8 @@ async function saveAttachmentAs(ref: AttachmentRef) {
 function BoxedFile({ node, editor, getPos, selected, place }: NodeViewProps & { place: BoxPlace }) {
   const t = useT();
   const ref = node.attrs as AttachmentRef;
-  const Icon = KIND_ICON[attachmentKind(ref.mime, ref.name, ref.id)];
+  const kind = attachmentKind(ref.mime, ref.name, ref.id);
+  const Icon = KIND_ICON[kind];
 
   /** Échange le fichier avec son voisin (`-1` : au-dessus, `1` : au-dessous). */
   const move = (step: -1 | 1) => {
@@ -979,6 +994,13 @@ function BoxedFile({ node, editor, getPos, selected, place }: NodeViewProps & { 
           </button>
         </span>
       </div>
+      {/* Note vocale rangée ici pendant sa transcription automatique. */}
+      {kind === 'audio' && (
+        <AutoTranscribeStatus
+          attachmentId={ref.id}
+          onClose={() => editor.commands.focus(null, { scrollIntoView: false })}
+        />
+      )}
     </NodeViewWrapper>
   );
 }

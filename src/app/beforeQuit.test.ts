@@ -36,6 +36,11 @@ vi.mock('@/store/theme', () => ({
 vi.mock('@/features/voice/recorder', () => ({
   drainRecordings: step('note vocale', () => Promise.resolve()),
 }));
+/** Le texte d'une note vocale était en train de rejoindre sa page. */
+let transcriptWritten = false;
+vi.mock('@/features/voice/autoTranscribe', () => ({
+  suspendAutoTranscription: step('transcription', () => Promise.resolve(transcriptWritten)),
+}));
 vi.mock('@/features/editor/editorFreeze', () => ({
   freezesOver: step('gels', () => gate('gel')),
 }));
@@ -50,6 +55,7 @@ beforeEach(() => {
   calls.length = 0;
   failing = null;
   themeWaited = false;
+  transcriptWritten = false;
 });
 
 describe('prepareToQuit', () => {
@@ -57,7 +63,12 @@ describe('prepareToQuit', () => {
     let done = false;
     const ready = prepareToQuit().then(() => (done = true));
     await tick();
-    expect(calls).toEqual(['saisies et enregistrements', 'accueil', 'note vocale']);
+    expect(calls).toEqual([
+      'saisies et enregistrements',
+      'accueil',
+      'note vocale',
+      'transcription',
+    ]);
     gates.livre();
     await tick();
     expect(calls.at(-1)).toBe('gels');
@@ -76,7 +87,13 @@ describe('prepareToQuit', () => {
     failing = 'saisies et enregistrements';
     const ready = prepareToQuit();
     await tick();
-    expect(calls).toEqual(['saisies et enregistrements', 'accueil', 'note vocale', 'gels']);
+    expect(calls).toEqual([
+      'saisies et enregistrements',
+      'accueil',
+      'note vocale',
+      'transcription',
+      'gels',
+    ]);
     gates.gel();
     await tick();
     gates.retenue();
@@ -99,6 +116,19 @@ describe('attente des gels en échec', () => {
 describe('branchement', () => {
   it('un changement de thème qui attendait la lecture des réglages : son écriture part aussi', async () => {
     themeWaited = true;
+    const ready = prepareToQuit();
+    await tick();
+    expect(calls.filter((c) => c === 'saisies et enregistrements')).toHaveLength(2);
+    gates.livre();
+    await tick();
+    gates.gel();
+    await tick();
+    gates.retenue();
+    await ready;
+  });
+
+  it('une transcription qui rejoignait sa page : elle est enregistrée avant de quitter', async () => {
+    transcriptWritten = true;
     const ready = prepareToQuit();
     await tick();
     expect(calls.filter((c) => c === 'saisies et enregistrements')).toHaveLength(2);

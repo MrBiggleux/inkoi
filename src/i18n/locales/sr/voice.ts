@@ -85,10 +85,35 @@ export const voice: Messages['voice'] = {
     send: 'Pošalji: {provider}',
     sending: 'Transkripcija preko dobavljača {provider}…',
   },
+  auto: {
+    title: 'Glasovne beleške',
+    enabled: 'Automatski transkribuj glasovne beleške',
+    enabledHint:
+      'Na kraju snimanja i pri uvozu snimaka sa diktafona, samo na ovom uređaju: zvuk se nigde ne šalje.',
+    download: {
+      title: 'Preuzeti model „{model}”?',
+      message:
+        'Transkripciji na uređaju treba ovaj model ({size}). Preuzima se jednom, sa Hugging Face-a, i proverava se po otisku.',
+      confirm: 'Preuzmi ({size})',
+    },
+    missing: 'Izabrani model više nije instaliran: beleške se ne transkribuju.',
+    running: 'Transkripcija u toku',
+    waiting: 'Transkripcija na čekanju',
+    failed: 'Beleška nije transkribovana. {reason}',
+    unreadable: 'Ovaj zvuk nije mogao da se pročita.',
+    interrupted: 'Aplikacija se više puta zaustavila tokom transkripcije.',
+    dismiss: 'Sakrij ovu poruku',
+  },
   transcript: {
     title: 'Transkript',
     copy: 'Kopiraj tekst',
     copied: 'Kopirano',
+    correct: 'Ispravi',
+    corrected: 'Gotovo',
+    readOnly:
+      'Stranica je trenutno samo za čitanje: ispravka u toku je sačuvana i biće upisana kasnije.',
+    unsaved: 'Ispravka transkripta nije mogla da se sačuva.',
+    phrase: 'Rečenica u {time}',
     playFrom: 'Slušaj od {time}',
   },
   format: {

@@ -30,6 +30,12 @@ export type TranscribeLanguage = 'auto' | 'fr' | 'en' | 'sr';
 
 export const TRANSCRIBE_LANGUAGES: TranscribeLanguage[] = ['auto', 'fr', 'en', 'sr'];
 
+/** Modèle et langue relus d'un réglage : la valeur par défaut remplace ce qui n'est pas reconnu. */
+export const readTranscribeModel = (value: unknown): TranscribeModel['id'] =>
+  value === 'tiny' || value === 'small' ? value : 'base';
+export const readTranscribeLanguage = (value: unknown): TranscribeLanguage =>
+  TRANSCRIBE_LANGUAGES.find((language) => language === value) ?? 'auto';
+
 export interface TranscribeProgress {
   /** `download` : octets reçus ; `transcribe` : pour cent. */
   phase: 'download' | 'transcribe';

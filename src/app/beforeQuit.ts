@@ -1,4 +1,5 @@
 import { freezesOver } from '@/features/editor/editorFreeze';
+import { suspendAutoTranscription } from '@/features/voice/autoTranscribe';
 import { drainRecordings } from '@/features/voice/recorder';
 import { writesSettled } from '@/lib/backend/writesInFlight';
 import { heldWritesSettled, startPendingSaves } from '@/lib/hooks';
@@ -14,7 +15,8 @@ import { themeActionsSettled } from '@/store/theme';
  *    (`startPendingSaves`). Chacun rend la promesse de son écriture, attendue ici, même s'il lit
  *    avant d'écrire (un livre relit son contenu).
  * 2. La taille d'un widget de l'accueil en fin de rafale.
- * 3. Le dernier morceau d'une note vocale en cours.
+ * 3. Le dernier morceau d'une note vocale en cours. Une transcription automatique s'arrête et
+ *    reprendra au lancement suivant ; si son texte rejoignait sa page, il est attendu et enregistré.
  *    Et un changement de thème fait avant que ses réglages ne soient lus : rejoué une fois la
  *    lecture faite (`themeActionsSettled`), son écriture retardée part à son tour.
  * 4. Les enregistrements retenus par un gel (« Alléger les pages ») : ils repartent à sa fin ;
@@ -31,6 +33,9 @@ export async function prepareToQuit(): Promise<void> {
     () => startPendingSaves().started,
     () => useHome.getState().flush(),
     () => drainRecordings(),
+    async () => {
+      if (await suspendAutoTranscription()) await startPendingSaves().started;
+    },
     async () => {
       if (await themeActionsSettled()) await startPendingSaves().started;
     },

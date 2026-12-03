@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Modal } from '@/bestiaire/Modal';
 import { useT } from '@/i18n';
+import { autoTranscribePage } from '@/features/voice/autoTranscribe';
 import { backend } from '@/lib/backend';
 import { useShortcut } from '@/lib/hooks';
 import { useToasts } from '@/store/toasts';
@@ -27,6 +28,8 @@ export function QuickNoteHost() {
     window.addEventListener('inkoi:quick-note-show', show);
     window.addEventListener('inkoi:quick-note-hide', hide);
     const stop = backend.onQuickNoteSaved((pageId) => {
+      // Ses notes vocales : la file de transcription est dans cette fenêtre, pas dans la sienne.
+      void autoTranscribePage(pageId).catch(() => undefined);
       void useWorkspace
         .getState()
         .refresh([])

@@ -44,6 +44,7 @@ import { useWorkspace } from '@/store/workspace';
 import { CommandPalette } from './CommandPalette';
 import { MoveDialog } from './MoveDialog';
 import { QuickNoteHost } from './QuickNoteHost';
+import { resumeAutoTranscription } from '@/features/voice/autoTranscribe';
 import { RecoveryHost } from '@/features/voice/RecoveryHost';
 import { TrashDialog } from './TrashDialog';
 import { SpaceDialogs } from '@/features/spaces/SpaceDialogs';
@@ -181,6 +182,11 @@ export function App() {
       // Onglets enregistrés (#292), une fois les pages connues.
       void useTabs.getState().load();
     });
+    // Notes vocales dont la transcription a été coupée par la fermeture : reprises une fois
+    // l'espace de travail lu, ou en échec.
+    void loadWorkspace()
+      .catch(() => undefined)
+      .then(resumeAutoTranscription);
     // Accueil (#88) : affiché au démarrage si le réglage le demande, avant le premier rendu.
     void showHomeAtStartup();
     // Trousseau refusé ou élément des secrets en quarantaine : dit au lancement.

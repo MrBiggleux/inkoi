@@ -78,10 +78,35 @@ export const voice: Messages['voice'] = {
     send: 'Send to {provider}',
     sending: 'Transcribing with {provider}…',
   },
+  auto: {
+    title: 'Voice notes',
+    enabled: 'Transcribe voice notes automatically',
+    enabledHint:
+      'When a recording ends and when voice recorder files are imported, on this device only: the sound is not sent anywhere.',
+    download: {
+      title: 'Download the “{model}” model?',
+      message:
+        'Transcription on the device needs this model ({size}). It is downloaded once, from Hugging Face, and checked against its fingerprint.',
+      confirm: 'Download ({size})',
+    },
+    missing: 'The chosen model is no longer installed: notes are not transcribed.',
+    running: 'Transcribing',
+    waiting: 'Waiting to be transcribed',
+    failed: 'Note not transcribed. {reason}',
+    unreadable: 'This sound could not be read.',
+    interrupted: 'The app stopped several times during the transcription.',
+    dismiss: 'Hide this message',
+  },
   transcript: {
     title: 'Transcript',
     copy: 'Copy text',
     copied: 'Copied',
+    correct: 'Correct',
+    corrected: 'Done',
+    readOnly:
+      'Page read-only for now: a correction in progress is kept, and will be saved afterwards.',
+    unsaved: 'A transcript correction could not be saved.',
+    phrase: 'Sentence at {time}',
     playFrom: 'Listen from {time}',
   },
   format: {

@@ -5,12 +5,15 @@ export function Switch({
   onChange,
   label,
   disabled,
+  busy,
 }: {
   on: boolean;
   onChange: (on: boolean) => void;
   label?: string;
   /** Réglage indisponible (démonstration…) : visible, mais sans effet. */
   disabled?: boolean;
+  /** Changement en cours : sans effet lui aussi, mais il garde le focus. */
+  busy?: boolean;
 }) {
   return (
     <button
@@ -19,8 +22,9 @@ export function Switch({
       aria-checked={on}
       aria-label={label}
       disabled={disabled}
+      aria-disabled={busy || undefined}
       className={`switch${on ? ' on' : ''}`}
-      onClick={() => onChange(!on)}
+      onClick={() => !busy && onChange(!on)}
     />
   );
 }

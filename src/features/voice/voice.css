@@ -88,16 +88,19 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  /* Marge de la carte, tenue aussi quand les vitesses passent à la ligne. */
+  padding: 0 12px 12px;
 }
 .audio-player .attachment-audio {
-  flex: 1;
-  min-width: 220px;
+  /* Par la base, pas par `min-width` : WebKit impose la sienne (44 px) à un lecteur. */
+  flex: 1 1 220px;
 }
 .audio-speeds {
   display: flex;
   gap: 4px;
 }
 .audio-speeds .chip {
+  justify-content: center;
   min-height: 44px;
   min-width: 44px;
 }
@@ -151,6 +154,43 @@
   width: 100%;
   accent-color: var(--accent);
 }
+/* Transcription automatique : où elle en est, dans le bloc de la note vocale. */
+.auto-transcribe-slot {
+  position: relative;
+}
+.auto-transcribe {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 0 12px 10px;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.general-settings .auto-transcribe {
+  padding: 0 0 10px;
+}
+.auto-transcribe progress {
+  flex: 1;
+  min-width: 80px;
+  accent-color: var(--accent);
+}
+.auto-transcribe .btn {
+  margin-left: auto;
+}
+.auto-transcribe.failed {
+  flex-wrap: nowrap;
+}
+.auto-transcribe.failed span {
+  flex: 1;
+}
+@media (pointer: coarse) {
+  .auto-transcribe button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
 .transcript-block {
   margin: calc(var(--space) * 0.6) 0;
   padding: 8px 10px;
@@ -162,6 +202,7 @@
 }
 .transcript-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   color: var(--text-muted);
@@ -170,7 +211,11 @@
 .transcript-head strong {
   color: var(--text);
 }
-.transcript-head .code-copy {
+.transcript-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
   margin-left: auto;
 }
 .prose .transcript-lines {
@@ -212,6 +257,68 @@
   font-family: var(--font-mono);
   font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
+}
+/* Correction : l'horodatage s'écoute, le texte est un champ haut comme son contenu. */
+.transcript-lines.editing li {
+  display: flex;
+  align-items: flex-start;
+  gap: 2px;
+  border-radius: var(--radius);
+}
+.transcript-lines.editing li.active {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.transcript-lines.editing button {
+  flex: none;
+  width: auto;
+  padding-top: 10px;
+}
+.transcript-field {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  color: var(--text);
+  font-size: 0.9375rem;
+}
+/* Le champ et la copie de son texte : mêmes marges, donc même hauteur. Une ligne y est centrée. */
+.transcript-field::after,
+.transcript-field .input {
+  grid-area: 1 / 1;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px;
+  overflow: hidden;
+  font: inherit;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  resize: none;
+}
+.transcript-field::after {
+  border: var(--border-line);
+  content: attr(data-text);
+  visibility: hidden;
+}
+/* En lecture seule, un champ ne se montre pas comme à remplir ; le focus, lui, reste visible. */
+.transcript-field .input:read-only {
+  border-color: transparent;
+  background: transparent;
+}
+.transcript-field .input:read-only:focus {
+  border-color: var(--border-strong);
+  box-shadow: none;
+}
+.transcript-notice {
+  margin: 6px 0 0;
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 0.8125rem;
+}
+@media (pointer: coarse) {
+  .transcript-actions .code-copy {
+    min-height: 44px;
+    padding: 0 12px;
+  }
 }
 .format-provider {
   display: flex;

@@ -2,7 +2,6 @@ import { transcribes } from '@bestiaire/ai';
 import { Download, Send, ShieldCheck } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Modal } from '@/bestiaire/Modal';
-import { Select } from '@/bestiaire/Select';
 import { AiProviderMark } from '@/features/ai/AiProviderMark';
 import { describeError, useT } from '@/i18n';
 import { providerName } from '@/lib/ai';
@@ -10,7 +9,8 @@ import { formatSize } from '@/lib/attachments';
 import { backend } from '@/lib/backend';
 import { isEngineError } from '@/lib/backend/errors';
 import {
-  TRANSCRIBE_LANGUAGES,
+  readTranscribeLanguage,
+  readTranscribeModel,
   type TranscribeLanguage,
   type TranscribeModel,
   type TranscribeProgress,
@@ -18,7 +18,10 @@ import {
 } from '@/lib/transcribe';
 import { useAi } from '@/store/ai';
 import { toast } from '@/store/toasts';
+import { forgetTranscription, holdAutoTranscription } from './autoTranscribe';
 import { attachmentPcm } from './decode';
+import { orStopped, stoppable } from './stoppable';
+import { TranscribeLanguageField, TranscribeModelField } from './TranscribeSelects';
 import './voice.css';
 
 const PREFS_KEY = 'notylus-transcribe-prefs';
@@ -40,10 +43,8 @@ function readPrefs(): Prefs {
     return {
       engine: raw.engine === 'ai' ? 'ai' : 'local',
       aiModel: typeof raw.aiModel === 'string' ? raw.aiModel : '',
-      model: raw.model === 'tiny' || raw.model === 'small' ? raw.model : 'base',
-      language: TRANSCRIBE_LANGUAGES.includes(raw.language as TranscribeLanguage)
-        ? (raw.language as TranscribeLanguage)
-        : 'auto',
+      model: readTranscribeModel(raw.model),
+      language: readTranscribeLanguage(raw.language),
     };
   } catch {
     return { engine: 'local', model: 'base', language: 'auto', aiModel: '' };
@@ -74,7 +75,9 @@ export function TranscribeDialog({
   const [prefs, setPrefs] = useState(readPrefs);
   const [step, setStep] = useState<Step>('choose');
   const [progress, setProgress] = useState<TranscribeProgress | null>(null);
+  // Envoi au fournisseur en cours, ou arrêt du travail en cours sur l'appareil.
   const op = useRef<string | null>(null);
+  const local = useRef<AbortController | null>(null);
   const aiConfig = useAi((s) => s.config);
   const provider = aiConfig?.provider;
   const canUseAi = !!provider && transcribes(provider);
@@ -111,6 +114,8 @@ export function TranscribeDialog({
       onClose();
       return;
     }
+    // Un échec de la transcription automatique n'a plus rien à dire.
+    forgetTranscription(attachmentId);
     onDone(transcript);
     onClose();
   };
@@ -144,33 +149,41 @@ export function TranscribeDialog({
   const start = async () => {
     if (engine === 'ai') return send();
     if (!model) return;
-    const opId = crypto.randomUUID();
-    op.current = opId;
+    const { signal } = (local.current = new AbortController());
+    let release = () => {};
     try {
       if (!model.installed) {
         setStep('download');
-        await backend.transcribeDownload(opId, model.id, setProgress);
+        await stoppable(signal, (opId) => backend.transcribeDownload(opId, model.id, setProgress));
         setModels((list) => list.map((m) => (m.id === model.id ? { ...m, installed: true } : m)));
       }
       setStep('decode');
       setProgress(null);
+      // Une transcription à la fois : celle demandée ici passe devant les automatiques.
+      const hold = holdAutoTranscription();
+      release = hold.release;
+      await orStopped(signal, hold.ready);
       const pcm = await attachmentPcm(attachmentId);
       setStep('transcribe');
-      const transcript = await backend.transcribeRun(
-        { opId, model: model.id, language: prefs.language, pcm },
-        setProgress,
+      const transcript = await stoppable(signal, (opId) =>
+        backend.transcribeRun(
+          { opId, model: model.id, language: prefs.language, pcm },
+          setProgress,
+        ),
       );
       finish(transcript);
     } catch (error) {
       fail(error);
     } finally {
-      op.current = null;
+      release();
+      local.current = null;
     }
   };
 
   const cancel = () => {
-    if (!op.current) return onClose();
-    void (step === 'send' ? backend.aiCancel(op.current) : backend.transcribeCancel(op.current));
+    if (op.current) void backend.aiCancel(op.current);
+    else if (local.current) local.current.abort();
+    else onClose();
   };
 
   const busy = step !== 'choose';
@@ -277,40 +290,20 @@ export function TranscribeDialog({
         )}
         {engine === 'local' && (
           <>
-            <label className="field">
-              <span>{t('voice.transcribe.model')}</span>
-              <Select<TranscribeModel['id']>
-                value={prefs.model}
-                disabled={busy}
-                aria-label={t('voice.transcribe.model')}
-                options={models.map((m) => ({
-                  value: m.id,
-                  label: `${t(`voice.transcribe.models.${m.id}`)} · ${formatSize(m.size)}${
-                    m.installed ? ` · ${t('voice.transcribe.installed')}` : ''
-                  }`,
-                }))}
-                onChange={(value) => save({ model: value })}
-              />
-            </label>
+            <TranscribeModelField
+              models={models}
+              value={prefs.model}
+              disabled={busy}
+              onChange={(model) => save({ model })}
+            />
             <p className="hint">{t('voice.transcribe.modelHint')}</p>
           </>
         )}
-        <label className="field">
-          <span>{t('voice.transcribe.language')}</span>
-          <Select<TranscribeLanguage>
-            value={prefs.language}
-            disabled={busy}
-            aria-label={t('voice.transcribe.language')}
-            options={TRANSCRIBE_LANGUAGES.map((value) => ({
-              value,
-              label:
-                value === 'auto'
-                  ? t('voice.transcribe.autoLanguage')
-                  : t(`voice.transcribe.languages.${value}`),
-            }))}
-            onChange={(value) => save({ language: value })}
-          />
-        </label>
+        <TranscribeLanguageField
+          value={prefs.language}
+          disabled={busy}
+          onChange={(language) => save({ language })}
+        />
         {busy && (
           <div className="transcribe-progress" role="status" aria-live="polite">
             <span>

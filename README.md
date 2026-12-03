@@ -68,7 +68,8 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   1,5× ou 2× avec la position gardée ; **import de dictaphone** (MP3, M4A, WAV, OGG, FLAC…, une note datée par
   fichier) ; **transcription sur l'appareil** (Whisper, modèle téléchargé une fois et vérifié) ou, au choix, par le
   fournisseur d'IA s'il transcrit (OpenAI, modèle local, compatible : seul ce son part, au clic) en phrases
-  horodatées : un clic lit le son à cet endroit ; **mise en forme par l'IA** (texte seul : titre, résumé, sections,
+  horodatées : un clic lit le son à cet endroit, « Corriger » modifie le texte ; **transcription automatique** en option (Réglages › Général, désactivée
+  par défaut), à la fin d'un enregistrement et à l'import, sur l'appareil seulement ; **mise en forme par l'IA** (texte seul : titre, résumé, sections,
   tâches, dates en mentions). Sans ce choix, aucun son ne quitte l'appareil
 - ▶️ **Blocs de commande** (`/Commande`, ou « Commande » sur un bloc de code) : une commande (`npm run build`…) à
   lancer d'un clic dans un dossier choisi sur l'appareil, sortie colorée en direct, code de retour, durée, bouton

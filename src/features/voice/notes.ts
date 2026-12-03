@@ -6,6 +6,7 @@ import { attachmentKind } from '@/lib/attachments';
 import { backend } from '@/lib/backend';
 import type { FinishedRecording, Recording } from '@/lib/recordings';
 import type { Page } from '@/lib/types';
+import { autoTranscribe } from './autoTranscribe';
 
 /** Bloc fichier d'un son joint. */
 export const attachmentBlock = (file: FinishedRecording) => ({
@@ -16,7 +17,10 @@ export const attachmentBlock = (file: FinishedRecording) => ({
 const formatDate = (date: Date) =>
   date.toLocaleString(currentLocale(), { dateStyle: 'long', timeStyle: 'short' });
 
-/** Page de document qui porte un son, avec une phrase d'introduction facultative. */
+/**
+ * Page de document qui porte un son, avec une phrase d'introduction facultative. Le son est
+ * transcrit de lui-même si ce réglage est activé.
+ */
 export async function voiceNotePage(input: {
   parentId: string | null;
   title: string;
@@ -33,7 +37,9 @@ export async function voiceNotePage(input: {
     ...(input.intro ? [{ type: 'paragraph', content: [{ type: 'text', text: input.intro }] }] : []),
     attachmentBlock(input.file),
   ];
-  return backend.updatePage(page.id, { content: { type: 'doc', content } });
+  const written = await backend.updatePage(page.id, { content: { type: 'doc', content } });
+  autoTranscribe([{ pageId: page.id, attachmentId: input.file.id }]);
+  return written;
 }
 
 /**

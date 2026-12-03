@@ -297,11 +297,6 @@
   border-top: var(--border-line);
   background: var(--bg-elev-2);
 }
-.attachment-audio {
-  display: block;
-  width: calc(100% - 24px);
-  margin: 0 12px 12px;
-}
 .attachment-video {
   display: block;
   width: 100%;
@@ -369,6 +364,10 @@
   min-height: 44px;
   padding: 0 6px;
   font-size: 0.8125rem;
+}
+/* Transcription d'un son rangé ici : même retrait que sa ligne. */
+.file-box-item .auto-transcribe {
+  padding: 0 6px 10px;
 }
 .file-box-name {
   flex: 1;
