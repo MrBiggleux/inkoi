@@ -2060,6 +2060,21 @@ body.block-dragging * {
 .prose [data-decoration] {
   padding-inline: 14px;
 }
+/* Une liste ajoute à cette marge le retrait où se placent ses puces et ses numéros (1.4em, comme sans
+   décoration) : sans lui, ils sortent du cadre. Tâches et journal à puces ont leurs signes dans la
+   ligne : la marge suffit. Même règle pour un fond choisi sans décoration (`[data-bg]`, plus haut). */
+.prose :is(ul, ol)[data-bg] {
+  padding-inline-start: calc(8px + 1.4em);
+}
+.prose ul[data-type='taskList'][data-bg] {
+  padding-inline-start: 8px;
+}
+.prose :is(ul, ol)[data-decoration] {
+  padding-inline-start: calc(14px + 1.4em);
+}
+.prose ul:is([data-type='taskList'], [data-type='bullet-log'])[data-decoration] {
+  padding-inline-start: 14px;
+}
 .prose [data-decoration='focus'] {
   border-inline-start: 3px solid var(--accent);
 }

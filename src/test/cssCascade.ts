@@ -113,11 +113,16 @@ function safeMatches(el: Element, selector: string): boolean {
 /**
  * Valeur gagnante d'une propriété pour un élément, ou `''`. `:hover` vaut pour un élément marqué
  * `data-test-hover` (jsdom ne connaît pas le pointeur) ; même poids dans la spécificité.
+ *
+ * Plusieurs noms pour un même côté (`padding`, `padding-inline`, `padding-left`…) se donnent en
+ * liste : la règle la plus forte l'emporte, quel que soit le nom qu'elle emploie.
  */
-export function cascade(rules: Rule[], el: Element, prop: string): string {
+export function cascade(rules: Rule[], el: Element, prop: string | string[]): string {
+  const names = [prop].flat();
   let best: { weight: number; order: number; value: string } | null = null;
   for (const rule of rules) {
-    const value = rule.decls.get(prop);
+    // Dans une même règle, la dernière déclaration l'emporte.
+    const value = [...rule.decls].filter(([name]) => names.includes(name)).at(-1)?.[1];
     if (value === undefined) continue;
     for (const selector of rule.selectors) {
       if (!safeMatches(el, selector.replaceAll(':hover', '[data-test-hover]'))) continue;

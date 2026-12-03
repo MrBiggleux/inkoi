@@ -710,9 +710,14 @@ tr:hover .cell-placeholder,
   box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--hue) 60%, transparent);
 }
 /* Kanban groupé (issue 301) : en-têtes des colonnes en haut, puis une section repliable par
-   option, chaque section alignée sur les mêmes colonnes de 280 px. */
+   option, chaque section alignée sur les mêmes colonnes de 280 px. Une grille d'une colonne, large
+   comme les en-têtes : chaque section prend toute cette largeur, même celle dont le contenu n'est
+   pas mis en page (`content-visibility`, plus bas, coupe ce qui dépasse de la section). */
 .board.grouped {
-  display: block;
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr);
+  align-items: stretch;
+  gap: 0;
 }
 .board-row {
   display: flex;
