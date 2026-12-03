@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.2.0-beta.5](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.4...v0.2.0-beta.5) (2026-12-03)
+
+
+### ✨ Nouveautés
+
+* **voice:** transcription automatique des notes vocales, sur l'appareil seulement ([#591](https://github.com/MrBiggleux/inkoi/issues/591)) ([b653953](https://github.com/MrBiggleux/inkoi/commit/b653953f50c4ce2e21aa9cfd6ba8085086258ef5))
+
+
+### 🐛 Corrections
+
+* **editor:** imbrications de blocs sans limite, et carte de lien posée à la place de son lien ([#589](https://github.com/MrBiggleux/inkoi/issues/589)) ([611737f](https://github.com/MrBiggleux/inkoi/commit/611737f5b99cf8f61f8c0f0ee64cb83328141f4d))
+* **editor:** le cœur compte les doubles du bloc que remet « Annuler » ([#587](https://github.com/MrBiggleux/inkoi/issues/587)) ([26a2c40](https://github.com/MrBiggleux/inkoi/commit/26a2c4093fcc9ffcda30db24e590c6be38cdb454))
+* **sync:** rejoindre un coffre et changer de dossier se trouvent dans les réglages ([#586](https://github.com/MrBiggleux/inkoi/issues/586)) ([1397360](https://github.com/MrBiggleux/inkoi/commit/13973608284d4c1df2b91c9a422133fff74b538a))
+* **transcribe:** la transcription sur l'appareil ne se croit plus annulée (erreur -6) ([#590](https://github.com/MrBiggleux/inkoi/issues/590)) ([1461659](https://github.com/MrBiggleux/inkoi/commit/146165998790e9ac968dacfbdf5075e834a000c1))
+
 ## [0.2.0-beta.4](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.3...v0.2.0-beta.4) (2026-12-03)
 
 
