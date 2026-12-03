@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.2.0-beta.6](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.5...v0.2.0-beta.6) (2026-12-03)
+
+
+### ✨ Nouveautés
+
+* **editor:** couleur libre et dégradés pour le texte, le surlignage et les fonds de bloc ([#596](https://github.com/MrBiggleux/inkoi/issues/596)) ([6991d7e](https://github.com/MrBiggleux/inkoi/commit/6991d7e6fc0886593cb8951dcde307a5bb8d6993))
+* **editor:** dispositions et aperçu en fenêtre des pièces jointes ([#595](https://github.com/MrBiggleux/inkoi/issues/595)) ([9c068c5](https://github.com/MrBiggleux/inkoi/commit/9c068c5224b677445090cd5e2e1f46a55478f727))
+
+
+### 🐛 Corrections
+
+* **build:** application macOS compilée sans certificat annoncée « non signée » ([#601](https://github.com/MrBiggleux/inkoi/issues/601)) ([d5c49d8](https://github.com/MrBiggleux/inkoi/commit/d5c49d8f1e262cf571f31a2b5b366d449e3df051))
+* **editor:** décoration d'un tableau autour de lui, réunie aux blocs voisins ([#599](https://github.com/MrBiggleux/inkoi/issues/599)) ([8fea325](https://github.com/MrBiggleux/inkoi/commit/8fea3258898ba1910ad26cc87bc99944ac8cee5a))
+* **editor:** décoration et fond visibles sur le code, les encadrés et les images ([#598](https://github.com/MrBiggleux/inkoi/issues/598)) ([289d9e8](https://github.com/MrBiggleux/inkoi/commit/289d9e879e6b2daace7ab383e432bbecfb05934c))
+* **ui:** kanban groupé affiché en entier et listes décorées dans leur cadre ([#594](https://github.com/MrBiggleux/inkoi/issues/594)) ([8fac757](https://github.com/MrBiggleux/inkoi/commit/8fac7570a6f32a26b5f8c1189bb711e2e4cf8135))
+
 ## [0.2.0-beta.5](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.4...v0.2.0-beta.5) (2026-12-03)
 
 
