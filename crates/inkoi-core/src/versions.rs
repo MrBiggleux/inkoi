@@ -209,7 +209,7 @@ impl Manifest {
             3 => Layout::Pages,
             _ => return Err(corrupt()),
         };
-        let mut hashes = bytes[2..].chunks_exact(16).map(|c| c.try_into().unwrap_or([0; 16]));
+        let mut hashes = bytes[2..].as_chunks::<16>().0.iter().copied();
         let shell = hashes.next().ok_or_else(corrupt)?;
         Ok(Manifest {
             layout,

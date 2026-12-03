@@ -205,10 +205,7 @@ pub async fn transcribe_run(app: AppHandle, request: Request<'_>) -> CmdResult<T
     if data.len() % 4 != 0 {
         bail!(InvalidInput, "audio");
     }
-    let pcm: Vec<f32> = data
-        .chunks_exact(4)
-        .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
-        .collect();
+    let pcm: Vec<f32> = data.as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b)).collect();
     let dir = models_dir(&app)?;
     let run = Run::new(&op_id);
     let cancel = run.cancel.clone();

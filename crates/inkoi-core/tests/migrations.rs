@@ -74,7 +74,10 @@ fn raw_settings(path: &Path) -> Vec<(String, String)> {
 
 #[test]
 fn fixture_is_a_v0_1_database() {
-    let conn = Connection::open(FIXTURE).unwrap();
+    // Sur une copie : ouverte en écriture, la base du dépôt recevrait son journal, et sous Windows
+    // les essais voisins qui la copient au même moment pourraient se la voir refuser.
+    let (_dir, path) = copy_fixture();
+    let conn = Connection::open(&path).unwrap();
     let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
     assert_eq!(version, V0_1_SCHEMA);
     let kinds: Vec<String> = conn

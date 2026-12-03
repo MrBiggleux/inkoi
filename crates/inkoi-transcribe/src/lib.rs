@@ -300,8 +300,10 @@ mod tests {
         }
         let bytes = std::fs::read(dir.join("voix.f32")).unwrap();
         let pcm: Vec<f32> = bytes
-            .chunks_exact(4)
-            .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|b| f32::from_le_bytes(*b))
             .collect();
         let steps = Arc::new(std::sync::Mutex::new(Vec::new()));
         let seen = steps.clone();

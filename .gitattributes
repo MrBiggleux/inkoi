@@ -1,0 +1,5 @@
+# Fins de ligne : LF dans le dépôt comme dans l'arbre de travail, sous Windows aussi.
+# Sans cette règle, Git pour Windows (`core.autocrlf=true`, le réglage des machines de GitHub)
+# extrait les textes en CRLF, et les essais qui comparent un fichier à un texte produit en LF
+# échouent (`ts_export_is_up_to_date`, textes des jeux d'essai d'import).
+* text=auto eol=lf

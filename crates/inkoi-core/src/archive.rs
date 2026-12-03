@@ -488,6 +488,10 @@ mod tests {
         let quarantine: Vec<Value> = read_json(&mut zip, "quarantine.json").unwrap().unwrap();
         assert_eq!(quarantine.len(), 1);
         assert_eq!(quarantine[0]["pageId"], note.id);
+        // Sous Windows, un dossier ne se retire pas tant qu'un de ses fichiers est ouvert : l'archive
+        // relue et la base sont fermées d'abord.
+        drop(zip);
+        drop(db);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

@@ -2095,7 +2095,9 @@ fn une_piece_jointe_se_juge_a_son_dechiffrement() {
     assert_eq!(std::fs::read(new.join(&attachment)).unwrap(), good);
 
     // Un exemplaire du nouveau qui n'a pas pu être lu (droits, fichier « à la demande ») n'est
-    // pas abîmé pour autant : le retrait ne le remplace pas, il refuse.
+    // pas abîmé pour autant : le retrait ne le remplace pas, il refuse. Droits Unix : sous
+    // Windows, cette partie ne se compile pas (elle n'a pas d'équivalent simple).
+    #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
         let path = new.join(&attachment);
@@ -2140,6 +2142,7 @@ fn une_piece_jointe_se_juge_a_son_dechiffrement() {
 /// instant (droits, fichier « à la demande » hors ligne) n'est pas abîmé. D'autres appareils l'ont
 /// peut-être lu et dépassé : il n'est jamais remplacé. Seul un exemplaire lu en entier et refusé
 /// l'est ([`un_fichier_de_journal_abime_est_repare`]).
+#[cfg(unix)]
 #[test]
 fn un_fichier_de_journal_non_lu_n_est_pas_remplace() {
     use std::os::unix::fs::PermissionsExt;
@@ -2220,7 +2223,6 @@ fn un_fichier_de_journal_non_lu_n_est_pas_remplace() {
 /// suite. Pas lu (droits), seul un exemplaire identique le couvre.
 #[test]
 fn un_fichier_de_journal_illisible_n_est_couvert_que_dans_la_meme_suite() {
-    use std::os::unix::fs::PermissionsExt;
     let (dir, old, a, _) = setup();
     let notes = a.id_of("Notes");
     a.edit(&notes, doc(&["premier paragraphe", "deux"]));
@@ -2274,16 +2276,21 @@ fn un_fichier_de_journal_illisible_n_est_couvert_que_dans_la_meme_suite() {
     std::fs::write(new.join(&first), &kept).unwrap();
     assert!(uncovered().is_empty());
 
-    // Pas lu dans l'ancien dossier : seul un exemplaire identique le couvre.
+    // Pas lu dans l'ancien dossier : seul un exemplaire identique le couvre. Droits Unix : sous
+    // Windows, cette partie ne se compile pas ; le reste de l'essai y tourne.
     std::fs::write(old.join(&second), &good).unwrap();
-    std::fs::set_permissions(old.join(&second), std::fs::Permissions::from_mode(0o000)).unwrap();
-    let readable = std::fs::read(old.join(&second)).is_ok();
-    let sample = uncovered();
-    std::fs::set_permissions(old.join(&second), std::fs::Permissions::from_mode(0o644)).unwrap();
-    if readable {
-        eprintln!("fin d'essai sans effet : le fichier reste lisible malgré ses droits");
-    } else {
-        assert_eq!(sample, std::slice::from_ref(&slash));
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(old.join(&second), std::fs::Permissions::from_mode(0o000)).unwrap();
+        let readable = std::fs::read(old.join(&second)).is_ok();
+        let sample = uncovered();
+        std::fs::set_permissions(old.join(&second), std::fs::Permissions::from_mode(0o644)).unwrap();
+        if readable {
+            eprintln!("fin d'essai sans effet : le fichier reste lisible malgré ses droits");
+        } else {
+            assert_eq!(sample, std::slice::from_ref(&slash));
+        }
     }
 
     // Le retrait de l'ancien dossier, abîmé, aboutit.
