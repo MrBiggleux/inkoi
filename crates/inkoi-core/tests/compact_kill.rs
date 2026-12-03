@@ -4,8 +4,9 @@
 //! en une transaction : un processus tué en cours de route doit laisser une base saine, avec
 //! tout son contenu. L'essai le fait pour de bon : un second processus (ce même binaire d'essai,
 //! dans le rôle de l'application) compacte la base, et il est tué à des moments répartis sur
-//! toute la durée du compactage. Après chaque arrêt, la base est rouverte, contrôlée et relue en
-//! entier, et la copie laissée par l'arrêt a disparu.
+//! toute la durée du compactage, puis au moment où la recopie remplit le journal. Après chaque
+//! arrêt, la base est rouverte, contrôlée et relue en entier, et la copie laissée par l'arrêt a
+//! disparu.
 
 use std::io::{BufRead, BufReader};
 use std::path::Path;
@@ -117,6 +118,14 @@ fn wait_for(output: &mut impl BufRead, word: &str) {
     }
 }
 
+/// Attend que `seen` soit vrai, sans dormir : la recopie ne dure que quelques millisecondes, moins
+/// que le plus court sommeil de certains systèmes. Rend la main aussi quand l'application a fini.
+fn watch_for(child: &mut Child, seen: impl Fn() -> bool) {
+    while !seen() && child.try_wait().unwrap().is_none() {
+        std::thread::yield_now();
+    }
+}
+
 /// Rôle de l'application (second processus) : ouvre la base comme elle, la compacte, le dit.
 #[test]
 fn the_application_compacts() {
@@ -159,6 +168,13 @@ fn killing_the_application_during_a_compaction_loses_nothing() {
     // Arrêts répartis sur la durée du compactage, jusqu'à en voir tomber au moins trois pendant
     // l'écriture de la copie reconstruite, et trois pendant sa recopie dans le journal (les
     // moments où l'ancienne base et la nouvelle coexistent sur le disque).
+    //
+    // Ces deux moments sont brefs, et leur place dans le compactage change d'une machine à
+    // l'autre : sous Windows, 80 arrêts à instants fixes ne sont pas tombés une seule fois
+    // pendant la recopie (CI du 3 décembre 2026, compactage de 2 s). Tant qu'il en manque, un
+    // tour sur quatre guette donc le journal, un autre la copie, et l'application est arrêtée
+    // dès que l'un ou l'autre s'écrit, quelle que soit la vitesse de la machine. Les autres
+    // tours gardent leurs instants fixes : un arrêt peut tomber n'importe quand.
     let copy = inkoi_core::storage::compact_copy(&path);
     let (mut mid_copy, mut mid_write) = (0, 0);
     let mut rounds = 0u32;
@@ -178,7 +194,11 @@ fn killing_the_application_during_a_compaction_loses_nothing() {
         assert!(bloated_pages > compact_pages);
 
         let (mut child, _output) = start(&path);
-        std::thread::sleep(whole.mul_f64(f64::from(rounds % 20) / 20.0) + Duration::from_millis(1));
+        match rounds % 4 {
+            0 if mid_write < 3 => watch_for(&mut child, || size(&wal) > 1_000_000),
+            2 if mid_copy < 3 => watch_for(&mut child, || size(&copy) > 0),
+            _ => std::thread::sleep(whole.mul_f64(f64::from(rounds % 20) / 20.0) + Duration::from_millis(1)),
+        }
         child.kill().unwrap();
         child.wait().unwrap();
 
