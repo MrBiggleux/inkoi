@@ -162,6 +162,19 @@ pub fn language(code: &str) -> Option<&'static str> {
     ["fr", "en", "sr"].into_iter().find(|l| *l == code)
 }
 
+/// Ce que whisper.cpp appelle pour savoir s'il doit s'arrêter : vrai dès que `cancel` est levé.
+///
+/// Toujours rendu **en boîte** (`Box<dyn FnMut() -> bool>`), jamais comme une fermeture nue :
+/// `set_abort_callback_safe` de whisper-rs 0.16.0 range la fermeture dans une
+/// `Box<Box<dyn FnMut() -> bool>>`, mais la relit comme si c'était la fermeture elle-même. Avec
+/// une fermeture nue, whisper.cpp lit donc un octet voisin du tas à la place du drapeau : il se
+/// croit annulé à la fin du premier encodage et rend l'erreur -6 (« failed to encode »), selon
+/// la mémoire du moment. Une fermeture déjà en boîte a exactement le type rangé : la relecture
+/// est alors juste, avec cette version comme avec une version corrigée.
+fn abort_callback(cancel: Arc<AtomicBool>) -> Box<dyn FnMut() -> bool> {
+    Box::new(move || cancel.load(Ordering::Relaxed))
+}
+
 /// Transcrit un son PCM 16 kHz mono (`-1.0` à `1.0`) avec le modèle installé.
 pub fn transcribe(dir: &Path, model: &Model, pcm: &[f32], options: Options<'_>) -> Result<Transcript> {
     if pcm.len() < SAMPLE_RATE as usize / 10 {
@@ -190,8 +203,7 @@ pub fn transcribe(dir: &Path, model: &Model, pcm: &[f32], options: Options<'_>) 
     params.set_print_timestamps(false);
     params.set_suppress_blank(true);
     params.set_progress_callback_safe(options.progress);
-    let cancel = options.cancel.clone();
-    params.set_abort_callback_safe(move || cancel.load(Ordering::Relaxed));
+    params.set_abort_callback_safe(abort_callback(options.cancel.clone()));
 
     let result = state.full(params, pcm);
     if options.cancel.load(Ordering::Relaxed) {
