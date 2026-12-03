@@ -16,6 +16,7 @@ import {
   notesDepuisCommits,
   porteLaVersion,
   refuseeParMsi,
+  versionMsi,
   sectionDuChangelog,
   signatureDesMisesAJour,
   versionDeCargo,
@@ -112,6 +113,19 @@ describe('publication locale', () => {
     expect(refuseeParMsi('0.2.0')).toBe(false);
     expect(refuseeParMsi('0.2.0-1')).toBe(false);
     expect(refuseeParMsi('0.2.0-beta.1')).toBe(true);
+  });
+
+  it('version donnée au MSI : le numéro de préversion en quatrième nombre', () => {
+    expect(versionMsi('0.2.0')).toBeNull();
+    expect(versionMsi('0.2.0-beta.3')).toBe('0.2.0.3');
+    expect(versionMsi('1.10.4-rc.12')).toBe('1.10.4.12');
+    expect(versionMsi('0.2.0-beta')).toBe('0.2.0');
+    expect(versionMsi('0.2.0-1')).toBe('0.2.0.1');
+    // Toute version que le MSI refuse reçoit une version qu'il accepte.
+    for (const version of ['0.2.0-beta.1', '0.2.0-alpha', '3.0.0-rc.2']) {
+      expect(refuseeParMsi(version)).toBe(true);
+      expect(versionMsi(version)).toMatch(/^\d+\.\d+\.\d+(\.\d+)?$/);
+    }
   });
 
   it('historique : versions du CHANGELOG, fusion et ordre', () => {

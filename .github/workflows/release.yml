@@ -160,23 +160,11 @@ jobs:
       - run: npm ci
 
       # Configuration propre à Windows (src-tauri/tauri.windows.conf.json, lue par Tauri) :
-      # version du MSI, que WiX n'accepte qu'en chiffres (`0.2.0-beta.1` devient `0.2.0.1`).
+      # version du MSI, que WiX n'accepte qu'en nombres (`0.2.0-beta.1` devient `0.2.0.1`). Le
+      # même script que `npm run app:build` sur un poste Windows.
       - name: Configuration Windows (version du MSI)
         if: matrix.platform == 'windows-latest'
-        shell: pwsh
-        run: |
-          $windows = @{}
-          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
-          if ($version -match '^(\d+\.\d+\.\d+)-(?:.*\D)?(\d+)$') {
-            $windows.wix = @{ version = "$($Matches[1]).$($Matches[2])" }
-          } elseif ($version -match '^(\d+\.\d+\.\d+)-') {
-            $windows.wix = @{ version = $Matches[1] }
-          }
-          if ($windows.Count -gt 0) {
-            $config = @{ bundle = @{ windows = $windows } } | ConvertTo-Json -Depth 5
-            Set-Content -Path src-tauri/tauri.windows.conf.json -Value $config -Encoding utf8
-            Write-Host $config
-          }
+        run: node scripts/windows/msi-version.mjs
 
       # Signature du code macOS (docs/SIGNATURE.md, « Signature du code macOS ») : le certificat
       # de signature exporté en .p12, encodé en base64 sur une ligne, et son mot de passe, dans les

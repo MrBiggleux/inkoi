@@ -409,6 +409,12 @@ compiler. Options : `-Clean` (efface d'abord les liaisons gardées en cache, à 
 `-Check` (vérifie sans compiler : `npm run windows:check`), `-Persist` (garde les variables par `setx`). Exemple :
 `npm run app:build:windows -- -Clean`.
 
+Pour une préversion (`0.2.0-beta.3`), l'installateur MSI n'accepte que des nombres : `npm run app:build` lui donne
+la version `0.2.0.3` par `src-tauri/tauri.windows.conf.json`, écrit avant la compilation et non suivi par git
+(`scripts/windows/msi-version.mjs`, le script que suit aussi la publication). L'installateur NSIS garde la version
+entière. Un `tauri build` lancé à la main s'arrête, lui, sur « optional pre-release identifier in app version must
+be numeric-only ».
+
 Erreurs que le script corrige :
 
 - « attempt to compute `12_usize - 16_usize` » sur `_G_fpos_t` ou `_IO_FILE` : bindgen a échoué et

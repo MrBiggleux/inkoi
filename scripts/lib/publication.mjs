@@ -149,6 +149,19 @@ export function refuseeParMsi(version) {
 }
 
 /**
+ * Version à donner à l'installateur MSI (WiX), qui n'accepte que des nombres : le numéro de la
+ * préversion devient le quatrième nombre (`0.2.0-beta.3` donne `0.2.0.3`), une préversion sans
+ * numéro garde les trois premiers (`0.2.0-beta` donne `0.2.0`). `null` : pas de préversion, la
+ * version passe telle quelle.
+ */
+export function versionMsi(version) {
+  const numerotee = /^(\d+\.\d+\.\d+)-(?:.*\D)?(\d+)$/.exec(version);
+  if (numerotee) return `${numerotee[1]}.${numerotee[2]}`;
+  const sansNumero = /^(\d+\.\d+\.\d+)-/.exec(version);
+  return sansNumero ? sansNumero[1] : null;
+}
+
+/**
  * Compare deux versions (`0.10.0` > `0.9.2`, `1.0.0` > `1.0.0-beta.2`), comme le site du
  * Bestiaire (scripts/lib/fichiers.mjs, `comparerVersions`).
  */
