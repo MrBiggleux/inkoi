@@ -1018,14 +1018,6 @@
 .link-block:has(.look-card) {
   max-width: 520px;
 }
-/* Carte décorée (Focus, Bloc) : sa marge passe à l'intérieur de la décoration, pour que la barre ou
-   le fond d'un ensemble décoré ne s'interrompe pas autour d'elle. */
-.prose [data-decoration] > .link-block {
-  margin-block: 0;
-}
-.prose [data-decoration='focus']:has(> .link-block) {
-  padding-block: 6px;
-}
 .link-block.selected .link-card,
 .link-block.selected .link-player {
   border-color: var(--accent);
@@ -2141,6 +2133,23 @@ body.block-dragging * {
   border-radius: var(--radius);
   background: color-mix(in srgb, var(--text) 6%, transparent);
   padding-block: 8px;
+}
+/* Bloc à vue React (code, encadré, image, aperçu de lien : `blockLook.ts`) : sa marge passe autour
+   de la décoration ou du fond, pour que la barre ou le fond d'un ensemble ne s'interrompe pas. Il
+   garde son propre fond, sur lequel son texte reste lisible. */
+.prose .react-renderer:is([data-decoration], [data-bg]) {
+  margin-top: calc(var(--space) * 1.2);
+  margin-bottom: calc(var(--space) * 1.2);
+}
+.prose .react-renderer:is([data-decoration], [data-bg]) > [data-node-view-wrapper] {
+  margin-block: 0;
+}
+.prose .react-renderer[data-decoration='focus'] {
+  padding-block: 6px;
+}
+.prose .react-renderer[data-bg]:not([data-decoration]) {
+  padding: 8px;
+  border-radius: var(--radius);
 }
 /* Décoration et fond choisi (Format › Fond) : Bloc prend la teinte dans son fond arrondi, Focus
    dans sa barre et un fond teinté, à angles droits contre la barre. Marges et coins restent ceux de

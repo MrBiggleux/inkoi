@@ -11,6 +11,7 @@ import { LANGUAGES, lowlight, resolveLanguage } from '@/lib/highlight';
 import { Select } from '@/bestiaire/Select';
 import { useT } from '@/i18n';
 import { CommandBlockView } from '@/features/commands/CommandBlock';
+import { withBlockLook } from './blockLook';
 
 /** Langages du bloc de code ; « détection automatique » est ajoutée en tête, dans la langue courante. */
 const LANGUAGE_OPTIONS = LANGUAGES.map(([value, label]) => ({ value, label }));
@@ -167,6 +168,6 @@ export const CodeBlock = CodeBlockLowlight.extend({
     };
   },
   addNodeView() {
-    return ReactNodeViewRenderer(CodeOrCommandView);
+    return withBlockLook(ReactNodeViewRenderer(CodeOrCommandView));
   },
 }).configure({ lowlight, defaultLanguage: null, enableTabIndentation: true });

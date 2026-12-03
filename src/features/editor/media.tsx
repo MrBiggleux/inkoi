@@ -89,6 +89,7 @@ import {
 } from './imageMenu';
 import { holdAnchor, imagePendingPlugin, lostMessage, takeAnchor } from './imagePending';
 import { imageAttachment, imageDisplay } from './imageSource';
+import { withBlockLook } from './blockLook';
 import {
   addImage,
   keepsImagesInline,
@@ -724,7 +725,7 @@ export const ImageBlock = Image.extend({
   },
 
   addNodeView() {
-    return ReactNodeViewRenderer(ImageView, { stopEvent: stopImageEvents });
+    return withBlockLook(ReactNodeViewRenderer(ImageView, { stopEvent: stopImageEvents }));
   },
 
   addProseMirrorPlugins() {

@@ -14,14 +14,14 @@ import {
   SlidersHorizontal,
   Trash2,
 } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { copyLink, LinkCard } from '@/components/LinkCard';
 import { toEmbed } from '@/lib/embed';
 import { confluenceReferenceIn } from '@/lib/confluence';
 import { jiraReferenceIn } from '@/lib/jira';
 import { fetchLinkPreview, knownPreview, openExternal, toUrl, type LinkPreview } from '@/lib/links';
 import { useLayout } from '@/store/layout';
-import { isDecoration } from './blockFormat';
+import { withBlockLook } from './blockLook';
 import {
   linkLayoutOf,
   lostSiteTexts,
@@ -111,15 +111,6 @@ function LinkPreviewView({
   // `links.ts` : réponse en cache, échec récent).
   const [settledUrl, setSettledUrl] = useState(() => (knownPreview(url) ? url : null));
   const retry = useRetrySignal(toLoad && failedUrl === url && !refreshing);
-  // Décoration Focus ou Bloc (`blockFormat.ts`) : posée sur l'enveloppe du bloc dans le document,
-  // comme sur un paragraphe, pour que des blocs voisins décorés pareil forment un seul ensemble.
-  const decoration = isDecoration(node.attrs.decoration);
-  useLayoutEffect(() => {
-    const outer = ref.current?.parentElement;
-    if (!outer) return;
-    if (decoration) outer.setAttribute('data-decoration', decoration);
-    else outer.removeAttribute('data-decoration');
-  }, [decoration, url]);
   // Une tentative par passage à l'écran, par signal de nouvel essai ou par actualisation : l'effet
   // ne repart que quand l'un d'eux change.
   // Rien, pas même une actualisation demandée, dans un éditeur non modifiable : elle reprend quand
@@ -340,7 +331,7 @@ export const LinkPreviewBlock = Node.create({
   },
 
   addNodeView() {
-    return ReactNodeViewRenderer(LinkPreviewView);
+    return withBlockLook(ReactNodeViewRenderer(LinkPreviewView));
   },
 
   addProseMirrorPlugins() {

@@ -246,7 +246,8 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
   une modification faite ailleurs est gardée. Trois limites tiennent au schéma enregistré, que ce lot ne change pas (le changer est une décision
   d'architecture, ADR 0020 §7, et `nestingSync.test.ts` gèle les expressions de contenu) : le premier bloc d'un
   élément de liste reste un paragraphe, le titre d'un bloc dépliant reste du texte, et seuls les types de
-  `DECORATED` portent une décoration.
+  `DECORATED` portent une décoration. Un bloc décorable qui a sa propre vue passe par `withBlockLook`
+  (`blockLook.ts`), qui pose décoration et fond sur son enveloppe : sans lui, rien ne se voit dans l'éditeur.
 - **Carte dans un élément de liste** : un lien affiché en aperçu dans une tâche ou une puce garde donc le
   paragraphe de tête, vidé, et la carte le suit (`linkOnlyParagraph` rend `place: 'after'`) ; « Dans le texte »
   rend le lien à ce paragraphe. `itemHead.ts` replie ce paragraphe vide hors du curseur (classe `item-head-card`,

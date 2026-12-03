@@ -26,6 +26,7 @@ import {
 import { Popover, useAnchor } from '@/components/Popover';
 import { IconPicker } from '@/features/icons/IconPicker';
 import { t, useT } from '@/i18n';
+import { withBlockLook } from './blockLook';
 import {
   CALLOUT_LOOKS,
   CALLOUT_PRESETS,
@@ -64,8 +65,9 @@ export const Toggle = Details.extend({
   // transaction (lecture seule, ouverture différée d'un bloc créé ouvert) : le nœud courant est
   // donc déclaré ici, à la création et à chaque mise à jour, et `renderToggleButton` s'y fie.
   addNodeView() {
-    const base = this.parent?.();
-    if (!base) return null;
+    const parent = this.parent?.();
+    if (!parent) return null;
+    const base = withBlockLook(parent);
     return (props) => {
       const view = base(props);
       const toggle = view.dom.firstElementChild;
@@ -380,7 +382,7 @@ export const Callout = Node.create({
   },
 
   addNodeView() {
-    return ReactNodeViewRenderer(CalloutView);
+    return withBlockLook(ReactNodeViewRenderer(CalloutView));
   },
 });
 
