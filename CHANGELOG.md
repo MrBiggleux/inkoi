@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0-beta.4](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.3...v0.2.0-beta.4) (2026-12-03)
+
+
+### 🐛 Corrections
+
+* **build:** installateurs macOS et Linux d'une préversion ([#584](https://github.com/MrBiggleux/inkoi/issues/584)) ([d8b13e6](https://github.com/MrBiggleux/inkoi/commit/d8b13e6197ffa6e84a5d49ad6b157dd9b0350315))
+
 ## [0.2.0-beta.3](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.2...v0.2.0-beta.3) (2026-12-03)
 
 
