@@ -68,6 +68,111 @@ describe('format des blocs façon Craft (#317)', () => {
     expect(blocks(copy)[0].attrs?.decoration).toBe('block');
   });
 
+  describe('décoration dans un conteneur : le bloc du curseur, à toute profondeur', () => {
+    const callout = (...content: Json[]) => ({ type: 'callout', content });
+    const details = (...content: Json[]) => ({
+      type: 'details',
+      attrs: { open: true },
+      content: [
+        { type: 'detailsSummary', content: [{ type: 'text', text: 'Titre' }] },
+        { type: 'detailsContent', content },
+      ],
+    });
+    const columns = (...cols: Json[][]) => ({
+      type: 'columns',
+      content: cols.map((content) => ({ type: 'column', content })),
+    });
+    /** Curseur à la fin du bloc de texte `text` ; rend les nœuds décorés après « Bloc ». */
+    const decorate = (e: Editor, text: string) => {
+      let at = -1;
+      e.state.doc.descendants((node, pos) => {
+        if (at < 0 && node.isTextblock && node.textContent === text) at = pos + 1;
+      });
+      e.commands.setTextSelection(at);
+      setDecoration(e, 'block');
+      const found: string[] = [];
+      e.state.doc.descendants((node) => {
+        if (node.attrs.decoration)
+          found.push(node.isTextblock ? `${node.type.name}:${node.textContent}` : node.type.name);
+      });
+      return found;
+    };
+
+    it('dans une colonne : le bloc de la colonne (avant : rien)', () => {
+      const e = open({ type: 'doc', content: [columns([para('A')], [para('B')]), para('Fin')] });
+      expect(decorate(e, 'B')).toEqual(['paragraph:B']);
+      expect(formatState(e).decoration).toBe('block');
+    });
+
+    it('dans un encadré : la première ligne est l’encadré, les blocs suivants se décorent eux-mêmes', () => {
+      const first = open({ type: 'doc', content: [callout(para('A'), para('B')), para('Fin')] });
+      expect(decorate(first, 'A')).toEqual(['callout']);
+      const second = open({ type: 'doc', content: [callout(para('A'), para('B')), para('Fin')] });
+      expect(decorate(second, 'B')).toEqual(['paragraph:B']);
+    });
+
+    it('dans un bloc dépliant : le titre est le bloc dépliant, le contenu se décore bloc par bloc', () => {
+      const title = open({ type: 'doc', content: [details(para('A')), para('Fin')] });
+      expect(decorate(title, 'Titre')).toEqual(['details']);
+      const inner = open({
+        type: 'doc',
+        content: [callout(para('E'), details(para('A'), para('B'))), para('Fin')],
+      });
+      expect(decorate(inner, 'B')).toEqual(['paragraph:B']);
+    });
+
+    it('élément de liste : sa liste, comme au premier niveau ; un bloc sous l’élément, lui-même', () => {
+      const item = (...content: Json[]) => ({ type: 'listItem', content });
+      const list = (...content: Json[]) => ({ type: 'bulletList', content });
+      const e = open({
+        type: 'doc',
+        content: [callout(para('E'), list(item(para('A'), para('B')))), para('Fin')],
+      });
+      expect(decorate(e, 'A')).toEqual(['bulletList']);
+      const below = open({
+        type: 'doc',
+        content: [list(item(para('A'), para('B'))), para('Fin')],
+      });
+      expect(decorate(below, 'B')).toEqual(['paragraph:B']);
+    });
+
+    it('le texte d’une cellule reste le tableau ; un encadré dans une cellule se décore', () => {
+      const table = (...cells: Json[][]) => ({
+        type: 'table',
+        content: [
+          { type: 'tableRow', content: cells.map((content) => ({ type: 'tableCell', content })) },
+        ],
+      });
+      const text = open({ type: 'doc', content: [table([para('A')], [para('B')]), para('Fin')] });
+      expect(decorate(text, 'B')).toEqual(['table']);
+      const nested = open({
+        type: 'doc',
+        content: [table([para('A')], [para('B'), callout(para('C'))]), para('Fin')],
+      });
+      expect(decorate(nested, 'C')).toEqual(['callout']);
+    });
+
+    it('plusieurs blocs sélectionnés dans un encadré : eux, pas l’encadré', () => {
+      const e = open({
+        type: 'doc',
+        content: [callout(para('A'), para('B'), para('C')), para('Fin')],
+      });
+      let from = -1;
+      let to = -1;
+      e.state.doc.descendants((node, pos) => {
+        if (node.textContent === 'B' && node.isTextblock) from = pos + 1;
+        if (node.textContent === 'C' && node.isTextblock) to = pos + 2;
+      });
+      e.commands.setTextSelection({ from, to });
+      setDecoration(e, 'focus');
+      const found: string[] = [];
+      e.state.doc.descendants((node) => {
+        if (node.attrs.decoration) found.push(`${node.type.name}:${node.textContent}`);
+      });
+      expect(found).toEqual(['paragraph:B', 'paragraph:C']);
+    });
+  });
+
   it('cartes : les blocs page voisins partagent affichage et colonnes', () => {
     const e = open({
       type: 'doc',

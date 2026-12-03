@@ -549,3 +549,10 @@ AttachmentsDialog.tsx`, M2.2). Des milliers de boutons tabulables rendraient la 
   de la fenêtre (annuler la copie en cours, annoncer le changement de dossier) vit dans des refs lues par le
   nettoyage d'un effet sans dépendance : il ne tourne qu'au démontage, et lit la valeur du moment. Côté Angular,
   c'est `ngOnDestroy`.
+- **Un état partagé ne se modifie pas pendant un rendu** (`features/editor/taskProgress.ts`). TipTap crée
+  l'éditeur pendant le rendu de son composant (`useEditor`) ; un greffon qui écrivait alors dans un store Zustand
+  mettait à jour l'en-tête, abonné à ce store, au milieu du rendu de l'éditeur, et React le signale (« Cannot
+  update a component while rendering a different component »). Le premier compte part donc juste après
+  (`queueMicrotask`) ; les suivants viennent de transactions, hors de tout rendu. Autre piège du même endroit :
+  une page rouverte crée son nouvel éditeur **avant** que l'ancien ne soit détruit, donc le nettoyage de l'ancien
+  ne doit retirer que ce qui lui appartient. Côté Angular, c'est l'erreur `ExpressionChangedAfterItHasBeenChecked`.

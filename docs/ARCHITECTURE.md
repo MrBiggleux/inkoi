@@ -221,11 +221,69 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
   dans le réglage `mentions.people`, 200 noms au plus, gardé par l'archive « toutes mes données »), menu `@` (`lib/naturalDate.ts` comprend « demain 9h », « lundi », « 25/12 »…).
   `docAgenda.ts` tire des documents les échéances du panneau Tâches : dates avec rappel, et dates écrites dans une
   tâche (cocher depuis le panneau coche la tâche).
+- **Imbrications** (`nesting.ts`) : le schéma accepte tout bloc dans un encadré, le contenu d'un bloc dépliant, une
+  citation, une colonne, une cellule (`block+`) et, après son premier paragraphe, dans un élément de liste
+  (`paragraph block*`), à toute profondeur. Les commandes raisonnent donc sur **le bloc du curseur dans son
+  conteneur**, jamais sur « le bloc de premier niveau » : `blockDepth` (le nœud le plus profond dont le parent est un
+  conteneur de blocs, `holdsBlocks`), `slotAfter` / `slotAfterSelection` / `afterBlock` (où poser un bloc à côté du
+  curseur ; depuis le titre d'un bloc dépliant, au début de son contenu, qui s'ouvre), `handledIndex` (le bloc qui
+  porte la poignée : la première ligne d'un élément de liste est l'élément, la première ligne de texte d'un encadré
+  ou d'une citation est ce conteneur). S'en servent : le panneau Insérer et son dépôt (`insertBlocks.ts`), le menu
+  « / » (`runSlash`, `setList`, `wrapBlock` : une transformation reste dans le conteneur, `clearNodes` en sortait le
+  bloc), la poignée et ses transformations (`BlockHandle.tsx`), les décorations et le fond (`blockFormat.ts`,
+  `formatBlocks`), le collage d'une adresse et « Afficher en aperçu » (`LinkPreviewBlock.tsx`, `linkLayout.ts`), le
+  dessin au stylet, l'interprétation Markdown, l'insertion d'une réponse de l'IA. Une commande du menu « / » part en
+  **une seule transaction** (la commande tapée retirée et le bloc posé s'annulent ensemble ; une chaîne Tiptap envoie
+  sa transaction même quand une de ses commandes échoue, d'où `editor.can()` avant `wrapBlock`). Sur un bloc
+  imbriqué qui n'est pas du texte (liste, citation), « Transformer › Encadré » entoure le bloc entier
+  (`wrapBlockAt`). Clavier (`nestingKeys.ts`) : **Tab** fait entrer le bloc du curseur à la fin du conteneur qui le
+  précède (un bloc dépliant fermé s'ouvre), **Maj + Tab** le sort de son encadré, de son bloc dépliant ou de sa
+  citation. Seul le bloc de texte du curseur se déplace, sélection vide : Tab rend la main à un menu de suggestion
+  ouvert (« / », « @ », « [[ », « : »), à du texte sélectionné (contrôle suivant) et à un bloc sélectionné
+  (image, carte : ses boutons) ; listes, tableaux et code gardent leurs touches. Limite connue, fixée par
+  `nestingSync.test.ts` : un déplacement est une suppression suivie d'une insertion, donc ce qu'un autre appareil
+  tape au même moment **dans le bloc déplacé** est perdu (le document reste valide et identique des deux côtés) ;
+  une modification faite ailleurs est gardée. Trois limites tiennent au schéma enregistré, que ce lot ne change pas (le changer est une décision
+  d'architecture, ADR 0020 §7, et `nestingSync.test.ts` gèle les expressions de contenu) : le premier bloc d'un
+  élément de liste reste un paragraphe, le titre d'un bloc dépliant reste du texte, et seuls les types de
+  `DECORATED` portent une décoration.
+- **Carte dans un élément de liste** : un lien affiché en aperçu dans une tâche ou une puce garde donc le
+  paragraphe de tête, vidé, et la carte le suit (`linkOnlyParagraph` rend `place: 'after'`) ; « Dans le texte »
+  rend le lien à ce paragraphe. `itemHead.ts` replie ce paragraphe vide hors du curseur (classe `item-head-card`,
+  pointeur fin seulement : au doigt il reste visible pour être touché) et nomme la case par la carte
+  (`itemLabel`) ; `taskTitle` (`src/lib/tasks.ts`) et `task_title` (`tasks.rs`) donnent le même titre à l'agenda
+  (cas partagé `cardTasks` ; pour une carte de lien : le titre choisi, sinon celui du site, sinon l'adresse). Le
+  greffon ne relit à chaque frappe que l'étendue changée et les éléments de liste qui la contiennent, jamais la
+  liste entière (une page de tâches est souvent une seule liste de plusieurs milliers d'éléments ; `itemHead.test.ts`
+  borne le nombre de nœuds visités). Export Markdown : la carte prend la ligne de la case ; devant une sous-liste,
+  une citation ou du code, la case reste seule sur sa ligne et le bloc suit en retrait (`listItemToMarkdown`, cas
+  partagé `nesting_export.json`, relu par le cœur et par l'éditeur).
+- **Avancement des tâches** (`taskProgress.ts`) : `countTasks` compte les cases d'un bloc à tous les niveaux
+  (cases à cocher et puces de tâche du journal faites ou à faire qui sont nommées : un titre, ou une date sur la
+  ligne ; c'est la règle de l'index des tâches, `isNamedBullet` de `src/lib/tasks.ts`, que le compteur appelle au
+  lieu d'en écrire une seconde, pour ne jamais afficher une tâche que la vue Tâches ne voit pas). Le compte est gardé par nœud (`WeakMap`) : ProseMirror partage les nœuds qui n'ont pas
+  changé, une frappe ne recompte donc que les blocs qui la contiennent. Il s'affiche sur le titre d'un bloc
+  dépliant (`showTaskProgress`, appelé par la vue du bloc à chaque mise à jour ; l'élément est remplacé, jamais
+  modifié, pour que ProseMirror ne relise pas le bloc) et dans l'en-tête de la page (`PageTaskProgress`, renseigné
+  par `TaskProgressFeed`, que seul l'éditeur de la page ajoute). Rien n'est écrit dans le document : ni un autre
+  appareil ni les exports n'en voient rien. Deux pièges de la vue Tiptap du bloc dépliant : elle redessine son
+  bouton (`renderToggleButton`) avec le nœud de **sa création** quand le bloc s'ouvre ou se ferme sans transaction
+  (clic en lecture seule, ouverture différée d'un bloc créé ouvert), d'où `setToggleNode` / `toggleNode`, qui
+  gardent le nœud courant par bouton ; et un changement de langue ne recrée pas l'éditeur, les compteurs affichés
+  se réécrivent donc sur l'abonnement au store de langue (nombres par `Intl.NumberFormat(currentLocale())`).
 - Glisser-déposer par la poignée (`blockDrag.ts`) : aux **événements de pointeur** (souris, doigt, stylet), pas au
-  glisser-déposer HTML5 qui dépend du WebView. Cible = élément de liste, bloc d'une colonne ou bloc de premier
-  niveau ; dépôt avant ou après selon la moitié visée (et non la position dans le texte, comme par défaut dans
-  ProseMirror) ; un élément de liste sorti de sa liste y est enveloppé, un paragraphe déposé dans une liste en devient
-  un élément ; défilement automatique près des bords, Échap annule, `⌥` / `Ctrl` copie.
+  glisser-déposer HTML5 qui dépend du WebView. Cible = le bloc survolé à toute profondeur (`blockAt` : élément de
+  liste, bloc d'un encadré, d'un bloc dépliant, d'une citation, d'une colonne, d'une cellule ; depuis la marge de la
+  page, le bloc entier) ; dépôt avant ou après selon la moitié visée (et non la position dans le texte, comme par
+  défaut dans ProseMirror), le schéma ayant le dernier mot ; un élément de liste sorti de sa liste y est enveloppé,
+  un paragraphe déposé dans une liste en devient un élément, un bloc qui ne peut pas le devenir se pose dans
+  l'élément du dessus (`dropInList`) ; un bloc retiré n'emporte jamais son conteneur (`removeBlock` laisse un
+  paragraphe vide ; le dernier élément d'une liste emporte sa liste, pas l'encadré qui ne contenait qu'elle) ;
+  monter ou descendre au bord d'un conteneur en sort, et dans une liste passe à l'élément voisin, à la fin de celui
+  d'avant ou sous la première ligne de celui d'après (`shiftBlock`) ; un bloc lâché sur lui-même ou dans un de ses
+  descendants ne bouge pas (une copie, elle, y entre) ; défilement automatique près des bords, Échap annule,
+  `⌥` / `Ctrl` copie. Le geste entier est couvert dans jsdom (`blockDrag.test.ts` : boîtes et `posAtCoords`
+  simulés, éditeur monté dans React pour que le contenu d'un encadré ait un DOM).
 - `dragDropEnabled: false` (tauri.conf.json) : sinon Tauri capte tous les glisser-déposer du WebView pour ses
   événements de fichiers (sous macOS, WebKit ne reçoit alors plus ni `dragover` ni `drop`) ; les fichiers déposés
   depuis le Finder ou l'Explorateur arrivent ainsi dans l'éditeur par le glisser-déposer HTML5.
@@ -1502,7 +1560,10 @@ recopiées) : pièce jointe d'abord, `src` en secours, identifiant invalide jama
   - **Fidélité** (d'après des exports réels, l'export de Craft n'étant pas documenté) : `::texte::` est aussi un
     surlignage (ouvert en début de mot : `std::vector` reste du texte) ; un élément de liste `+` (raccourci des blocs
     dépliants de Craft) devient un bloc dépliant (`markdown::convert_craft`), son premier paragraphe ou titre en
-    résumé ; un bloc lien ou vidéo de Craft, exporté en paragraphe qui ne contient qu'un lien web (ou en vignette liée
+    résumé ; un `<callout>`, un `<aside>` ou un `<details>` écrit en retrait dans un élément de liste, ou derrière
+    le `>` d'une citation, reste dans cet élément ou cette citation (`segments` le remplace par un repère que le
+    convertisseur rend à sa place ; avant, il fermait la liste et sortait au premier niveau, ou restait en texte
+    dans la citation) ; un bloc lien ou vidéo de Craft, exporté en paragraphe qui ne contient qu'un lien web (ou en vignette liée
     à une vidéo YouTube ou Vimeo), devient un aperçu de lien (`link_card`, `preview_card`) : le texte du lien pour
     titre, `status: 'pending'`, disposition par défaut, décoration gardée, rien de chargé avant que la carte soit
     à l'écran (l'export ne donne pas la disposition choisie dans Craft) ; les aperçus `X_png_preview.png`

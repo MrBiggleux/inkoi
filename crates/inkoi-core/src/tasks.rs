@@ -261,6 +261,40 @@ fn block_text(node: &Value) -> String {
     }
 }
 
+/// Blocs « carte » et, dans l'ordre, leurs attributs qui peuvent nommer la tâche qui ne contient
+/// qu'eux (`CARD_TITLES` de `src/lib/tasks.ts`) : un lien affiché en aperçu dans une tâche laisse
+/// sa première ligne vide au-dessus de la carte.
+const CARD_TITLES: &[(&str, &[&str])] = &[
+    ("linkPreview", &["title", "siteTitle", "url"]),
+    ("pageLink", &["title"]),
+    ("jiraIssue", &["reference"]),
+    ("githubIssue", &["title"]),
+    ("confluencePage", &["title", "reference"]),
+];
+
+/// `taskTitle` : titre d'une case à cocher, sa ligne, sinon le titre (ou l'adresse) de sa première
+/// carte.
+fn task_title(node: &Value) -> String {
+    let line = children(node).iter().find(|c| str_of(c, "type") == Some("paragraph"));
+    let text = collapse_spaces(&line.map(block_text).unwrap_or_default());
+    if !text.is_empty() {
+        return text;
+    }
+    for child in children(node) {
+        let attrs = CARD_TITLES
+            .iter()
+            .find(|(kind, _)| str_of(child, "type") == Some(kind))
+            .map_or(&[][..], |(_, attrs)| attrs);
+        for attr in attrs {
+            let value = child.get("attrs").and_then(|a| str_of(a, attr)).map(collapse_spaces);
+            if let Some(value) = value.filter(|v| !v.is_empty()) {
+                return value;
+            }
+        }
+    }
+    String::new()
+}
+
 fn children(node: &Value) -> &[Value] {
     node.get("content").and_then(Value::as_array).map_or(&[], Vec::as_slice)
 }
@@ -331,7 +365,6 @@ fn document_tasks(page_id: &str, content: &Value, day: Option<&str>) -> Vec<Task
                     .filter(|t| t.len() == 5 && t.as_bytes()[2] == b':')
                     .map(|t| format!("T{t}"))
                     .unwrap_or_default();
-                let line = children(node).iter().find(|c| str_of(c, "type") == Some("paragraph"));
                 let one_of = |key: &str, allowed: &[&str]| {
                     str_of(&attrs, key).filter(|v| allowed.contains(v)).map(str::to_owned)
                 };
@@ -339,7 +372,7 @@ fn document_tasks(page_id: &str, content: &Value, day: Option<&str>) -> Vec<Task
                     page_id: w.page_id.to_owned(),
                     row_id: id,
                     property_id: "task".into(),
-                    title: collapse_spaces(&line.map(block_text).unwrap_or_default()),
+                    title: task_title(node),
                     date: format!("{due}{time}"),
                     reminder: str_of(&attrs, "reminder").unwrap_or("none").to_owned(),
                     done: attrs.get("checked") == Some(&Value::Bool(true)),
@@ -711,6 +744,7 @@ mod tests {
             ("database", PageKind::Database),
             ("document", PageKind::Document),
             ("taskDetails", PageKind::Document),
+            ("cardTasks", PageKind::Document),
         ] {
             let case = &suite[name];
             let page = case["pageId"].as_str().unwrap();

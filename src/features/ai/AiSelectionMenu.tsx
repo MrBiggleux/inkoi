@@ -21,6 +21,7 @@ import { useAi, useAiMenu } from '@/store/ai';
 import { usePersonalActions } from '@/store/chat';
 import { useReview } from '@/store/review';
 import { toast } from '@/store/toasts';
+import { afterBlock } from '@/features/editor/nesting';
 import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
 import { keepInView } from '@/lib/keepInside';
@@ -222,8 +223,7 @@ export function AiSelectionMenu({ editor, pageId }: { editor: Editor; pageId?: s
                   onClick={() => {
                     // Le bloc proposé se pose après le dernier bloc de la sélection.
                     const { from, to } = editor.state.selection;
-                    const $to = editor.state.doc.resolve(to);
-                    const at = $to.depth ? $to.after(1) : to;
+                    const at = afterBlock(editor.state.doc, to);
                     const text = selectionMarkdown(editor, from, to);
                     close();
                     setDiagramFrom({ text, at });
@@ -336,10 +336,9 @@ export function AiSelectionMenu({ editor, pageId }: { editor: Editor; pageId?: s
                   <button
                     className="btn small"
                     onClick={() => {
-                      // Après le bloc qui contient la fin de la sélection : une réponse en
-                      // plusieurs blocs ne coupe pas le paragraphe en deux.
-                      const $to = editor.state.doc.resolve(state.to);
-                      const after = $to.depth ? $to.after(1) : state.to;
+                      // Après le bloc qui contient la fin de la sélection, dans son conteneur :
+                      // une réponse en plusieurs blocs ne coupe pas le paragraphe en deux.
+                      const after = afterBlock(editor.state.doc, state.to);
                       insertMarkdown(editor, after, after, state.text);
                       close();
                     }}

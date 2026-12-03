@@ -358,11 +358,17 @@ export const LinkPreviewBlock = Node.create({
             const { state } = view;
             const { $from, empty, from, to } = state.selection;
             const parent = $from.parent;
+            // Ligne vide de la page ou d'un conteneur (encadré, bloc dépliant, citation, colonne,
+            // cellule, suite d'un élément de liste) : là où le schéma accepte la carte à la place
+            // du paragraphe. Pas la première ligne d'un élément de liste, qui reste un paragraphe :
+            // l'adresse y devient un lien dans le texte.
+            const index = $from.depth > 0 ? $from.index($from.depth - 1) : 0;
             const emptyLine =
               empty &&
               parent.type.name === 'paragraph' &&
               parent.content.size === 0 &&
-              $from.depth === 1;
+              $from.depth > 0 &&
+              $from.node($from.depth - 1).canReplaceWith(index, index + 1, type);
             const jira = jiraReferenceIn(text);
             if (jira && emptyLine && state.schema.nodes.jiraIssue) {
               insertBlock(

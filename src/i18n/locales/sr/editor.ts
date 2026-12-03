@@ -267,6 +267,7 @@ export const editor: Messages['editor'] = {
   blocks: {
     collapse: 'Sklopi',
     expand: 'Rasklopi',
+    taskProgress: 'Završeni zadaci: {done} od {total} ({percent} %)',
     calloutPicker: 'Ikona i boja',
     callout: {
       presets: 'Šabloni',

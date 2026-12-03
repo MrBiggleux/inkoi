@@ -61,6 +61,36 @@ describe('Markdown', () => {
     expect(html).toContain('data-type="taskList"');
   });
 
+  it('dans une citation : la ligne du curseur est interprétée, la citation et ses voisins restent', () => {
+    const editor = editorWith({
+      type: 'doc',
+      content: [
+        {
+          type: 'blockquote',
+          content: [
+            { type: 'paragraph', content: [{ type: 'text', text: 'Avant' }] },
+            { type: 'paragraph', content: [{ type: 'text', text: '## Titre' }] },
+          ],
+        },
+        { type: 'paragraph', content: [{ type: 'text', text: 'Fin' }] },
+      ],
+    });
+    let at = -1;
+    editor.state.doc.descendants((node, pos) => {
+      if (node.isTextblock && node.textContent === '## Titre') at = pos + 2;
+    });
+    editor.commands.setTextSelection(at);
+    expect(interpretMarkdown(editor)).toBe(true);
+    const quote = editor.state.doc.child(0);
+    expect(quote.type.name).toBe('blockquote');
+    expect([
+      quote.child(0).textContent,
+      quote.child(1).type.name,
+      quote.child(1).textContent,
+    ]).toEqual(['Avant', 'heading', 'Titre']);
+    expect(editor.state.doc.lastChild?.textContent).toBe('Fin');
+  });
+
   it('insère du Markdown collé avec sa mise en forme', () => {
     const editor = editorWith('');
     editor.commands.insertContent('## Étapes\n\n1. Ouvrir\n2. Coller\n\n> Astuce', {

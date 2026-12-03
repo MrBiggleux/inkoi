@@ -1,0 +1,251 @@
+{
+  "description": "Export puis import : une tâche dont la première ligne est vide, suivie d'une sous-liste, d'une citation, d'un bloc de code ou d'un encadré (écrit en citation). `content` : la page. `markdown` : ce que l'interface en exporte (src/features/export/nesting.test.ts ; la case seule sur sa ligne, une espace derrière elle). `outline` : ce que le cœur en relit (`notion/markdown.rs`, essai `tete_vide_exportee_relue_dans_sa_tache`).",
+  "content": [
+    {
+      "type": "taskList",
+      "content": [
+        {
+          "type": "taskItem",
+          "attrs": {
+            "checked": false
+          },
+          "content": [
+            {
+              "type": "paragraph"
+            },
+            {
+              "type": "taskList",
+              "content": [
+                {
+                  "type": "taskItem",
+                  "attrs": {
+                    "checked": false
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Sous-tâche"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "taskItem",
+                  "attrs": {
+                    "checked": true
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Autre sous-tâche"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Suite de la tâche"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "taskItem",
+          "attrs": {
+            "checked": false
+          },
+          "content": [
+            {
+              "type": "paragraph"
+            },
+            {
+              "type": "bulletList",
+              "content": [
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Puce"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "taskItem",
+          "attrs": {
+            "checked": true
+          },
+          "content": [
+            {
+              "type": "paragraph"
+            },
+            {
+              "type": "blockquote",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Citation"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "taskItem",
+          "attrs": {
+            "checked": false
+          },
+          "content": [
+            {
+              "type": "paragraph"
+            },
+            {
+              "type": "codeBlock",
+              "attrs": {
+                "language": null
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "code"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "taskItem",
+          "attrs": {
+            "checked": false
+          },
+          "content": [
+            {
+              "type": "paragraph"
+            },
+            {
+              "type": "callout",
+              "attrs": {
+                "emoji": "💡"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Encadré"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "taskItem",
+          "attrs": {
+            "checked": false
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Parent"
+                }
+              ]
+            },
+            {
+              "type": "taskList",
+              "content": [
+                {
+                  "type": "taskItem",
+                  "attrs": {
+                    "checked": false
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph"
+                    },
+                    {
+                      "type": "taskList",
+                      "content": [
+                        {
+                          "type": "taskItem",
+                          "attrs": {
+                            "checked": false
+                          },
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "Au fond"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "taskItem",
+          "attrs": {
+            "checked": true
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Fin"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "markdown": "- [ ] \n  - [ ] Sous-tâche\n  - [x] Autre sous-tâche\n\n  Suite de la tâche\n- [ ] \n  - Puce\n- [x] \n  > Citation\n- [ ] \n  ```\n  code\n  ```\n- [ ] \n  > 💡 Encadré\n- [ ] Parent\n  - [ ] \n    - [ ] Au fond\n- [x] Fin",
+  "outline": [
+    "taskList(taskItem(paragraph\"\" taskList(taskItem(paragraph\"Sous-tâche\") taskItem(paragraph\"Autre sous-tâche\")) paragraph\"Suite de la tâche\") taskItem(paragraph\"\" bulletList(listItem(paragraph\"Puce\"))) taskItem(paragraph\"\" blockquote(paragraph\"Citation\")) taskItem(paragraph\"\" codeBlock\"code\") taskItem(paragraph\"\" blockquote(paragraph\"💡 Encadré\")) taskItem(paragraph\"Parent\" taskList(taskItem(paragraph\"\" taskList(taskItem(paragraph\"Au fond\"))))) taskItem(paragraph\"Fin\"))"
+  ]
+}

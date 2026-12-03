@@ -1056,5 +1056,296 @@
         "repeat": "monthly"
       }
     ]
+  },
+  "cardTasks": {
+    "description": "Tâche dont la première ligne est vide au-dessus d'une carte (un lien affiché en aperçu dans une tâche) : son titre est celui de la carte (le titre choisi, sinon celui lu sur le site, comme la carte l'affiche), sinon son adresse ; un titre vide ne compte pas. Le texte de la tâche passe toujours avant, et une carte plus bas dans une sous-tâche ne nomme pas son parent.",
+    "pageId": "doc-cards",
+    "content": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "taskList",
+          "content": [
+            {
+              "type": "taskItem",
+              "attrs": {
+                "checked": false,
+                "id": "c1",
+                "due": "2026-12-01"
+              },
+              "content": [
+                {
+                  "type": "paragraph"
+                },
+                {
+                  "type": "linkPreview",
+                  "attrs": {
+                    "url": "https://dev.exemple.org/library",
+                    "status": "ready",
+                    "title": "Library (DEV)"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "taskItem",
+              "attrs": {
+                "checked": false,
+                "id": "c2",
+                "due": "2026-12-02"
+              },
+              "content": [
+                {
+                  "type": "paragraph"
+                },
+                {
+                  "type": "linkPreview",
+                  "attrs": {
+                    "url": "https://dev.exemple.org/library",
+                    "status": "ready",
+                    "title": null
+                  }
+                }
+              ]
+            },
+            {
+              "type": "taskItem",
+              "attrs": {
+                "checked": false,
+                "id": "c3",
+                "due": "2026-12-03"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Texte de la tâche"
+                    }
+                  ]
+                },
+                {
+                  "type": "linkPreview",
+                  "attrs": {
+                    "url": "https://dev.exemple.org/library",
+                    "status": "ready",
+                    "title": "Library (DEV)"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "taskItem",
+              "attrs": {
+                "checked": false,
+                "id": "c4",
+                "due": "2026-12-04"
+              },
+              "content": [
+                {
+                  "type": "paragraph"
+                },
+                {
+                  "type": "pageLink",
+                  "attrs": {
+                    "pageId": "p1",
+                    "title": "  Page liée  "
+                  }
+                }
+              ]
+            },
+            {
+              "type": "taskItem",
+              "attrs": {
+                "checked": false,
+                "id": "c5",
+                "due": "2026-12-05"
+              },
+              "content": [
+                {
+                  "type": "paragraph"
+                },
+                {
+                  "type": "taskList",
+                  "content": [
+                    {
+                      "type": "taskItem",
+                      "attrs": {
+                        "checked": false,
+                        "id": "c6",
+                        "due": "2026-12-06"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        },
+                        {
+                          "type": "linkPreview",
+                          "attrs": {
+                            "url": "https://dev.exemple.org/library",
+                            "status": "ready",
+                            "title": "Sous-tâche en carte"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "taskItem",
+              "attrs": {
+                "checked": false,
+                "id": "c7",
+                "due": "2026-12-07"
+              },
+              "content": [
+                {
+                  "type": "paragraph"
+                },
+                {
+                  "type": "linkPreview",
+                  "attrs": {
+                    "url": "https://dev.exemple.org/library",
+                    "status": "ready",
+                    "title": null,
+                    "siteTitle": "  Titre du   site "
+                  }
+                }
+              ]
+            },
+            {
+              "type": "taskItem",
+              "attrs": {
+                "checked": false,
+                "id": "c8",
+                "due": "2026-12-08"
+              },
+              "content": [
+                {
+                  "type": "paragraph"
+                },
+                {
+                  "type": "linkPreview",
+                  "attrs": {
+                    "url": "https://dev.exemple.org/library",
+                    "status": "ready",
+                    "title": null,
+                    "siteTitle": ""
+                  }
+                }
+              ]
+            },
+            {
+              "type": "taskItem",
+              "attrs": {
+                "checked": false,
+                "id": "c9",
+                "due": "2026-12-09"
+              },
+              "content": [
+                {
+                  "type": "paragraph"
+                },
+                {
+                  "type": "linkPreview",
+                  "attrs": {
+                    "url": "https://dev.exemple.org/library",
+                    "status": "ready",
+                    "title": "Titre choisi",
+                    "siteTitle": "Titre du site"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "expected": [
+      {
+        "pageId": "doc-cards",
+        "rowId": "c1",
+        "propertyId": "task",
+        "title": "Library (DEV)",
+        "date": "2026-12-01",
+        "reminder": "none",
+        "done": false
+      },
+      {
+        "pageId": "doc-cards",
+        "rowId": "c2",
+        "propertyId": "task",
+        "title": "https://dev.exemple.org/library",
+        "date": "2026-12-02",
+        "reminder": "none",
+        "done": false
+      },
+      {
+        "pageId": "doc-cards",
+        "rowId": "c3",
+        "propertyId": "task",
+        "title": "Texte de la tâche",
+        "date": "2026-12-03",
+        "reminder": "none",
+        "done": false
+      },
+      {
+        "pageId": "doc-cards",
+        "rowId": "c4",
+        "propertyId": "task",
+        "title": "Page liée",
+        "date": "2026-12-04",
+        "reminder": "none",
+        "done": false
+      },
+      {
+        "pageId": "doc-cards",
+        "rowId": "c5",
+        "propertyId": "task",
+        "title": "",
+        "date": "2026-12-05",
+        "reminder": "none",
+        "done": false
+      },
+      {
+        "pageId": "doc-cards",
+        "rowId": "c6",
+        "propertyId": "task",
+        "title": "Sous-tâche en carte",
+        "date": "2026-12-06",
+        "reminder": "none",
+        "done": false
+      },
+      {
+        "pageId": "doc-cards",
+        "rowId": "c7",
+        "propertyId": "task",
+        "title": "Titre du site",
+        "date": "2026-12-07",
+        "reminder": "none",
+        "done": false
+      },
+      {
+        "pageId": "doc-cards",
+        "rowId": "c8",
+        "propertyId": "task",
+        "title": "https://dev.exemple.org/library",
+        "date": "2026-12-08",
+        "reminder": "none",
+        "done": false
+      },
+      {
+        "pageId": "doc-cards",
+        "rowId": "c9",
+        "propertyId": "task",
+        "title": "Titre choisi",
+        "date": "2026-12-09",
+        "reminder": "none",
+        "done": false
+      }
+    ]
   }
 }

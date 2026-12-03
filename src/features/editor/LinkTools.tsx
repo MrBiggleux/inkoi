@@ -7,7 +7,7 @@ import { confluenceReferenceIn } from '@/lib/confluence';
 import { jiraReferenceIn } from '@/lib/jira';
 import { PREVIEW_PENDING } from '@/lib/linkLayout';
 import { toUrl } from '@/lib/links';
-import { linkOnlyParagraph, paragraphToLinkPreview } from './linkLayout';
+import { insertPreviewAfter, linkOnlyParagraph, paragraphToLinkPreview } from './linkLayout';
 import { useT } from '@/i18n';
 
 interface LinkTarget {
@@ -185,8 +185,6 @@ export function EditorLinkHover({ editor }: { editor: Editor }) {
               onClick={() => {
                 // Paragraphe fait de ce seul lien : il devient la carte (pages importées de Craft).
                 if (linkOnly && paragraphToLinkPreview(editor, null, target.pos)) return done();
-                const $pos = editor.state.doc.resolve(target.pos);
-                const after = $pos.depth > 0 ? $pos.after(1) : target.pos;
                 const jira = jiraReferenceIn(target.url);
                 const github = !jira && githubIssueIn(target.url);
                 const confluence = !jira && !github && confluenceReferenceIn(target.url);
@@ -203,7 +201,8 @@ export function EditorLinkHover({ editor }: { editor: Editor }) {
                           type: 'linkPreview',
                           attrs: { url: target.url, status: PREVIEW_PENDING },
                         };
-                editor.chain().focus().insertContentAt(after, block).run();
+                // Sous le paragraphe du lien, dans son conteneur (tâche, encadré, bloc dépliant…).
+                insertPreviewAfter(editor, target.pos, block);
                 done();
               }}
             >

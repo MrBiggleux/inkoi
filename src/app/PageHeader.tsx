@@ -14,6 +14,7 @@ import type { Page, PageCover } from '@/lib/types';
 import { useLibrary } from '@/store/library';
 import { takeTitleFocus, useWorkspace } from '@/store/workspace';
 import { editDescription } from '@/store/descriptionEditor';
+import { PageTaskProgress } from '@/features/editor/TaskProgressBadge';
 import { PageTags } from '@/features/tags/PageTags';
 import { useTagUi } from '@/features/tags/store';
 import { PageDescription } from './PageDescription';
@@ -97,9 +98,13 @@ export function PageHeader({
           )}
         </IconTile>
         <div className="page-meta">
-          <span className={`kind-pill kind-${page.kind}`}>
-            <PageIcon kind={page.kind} size={12} />
-            <span className="kind-pill-label">{kindInfo(page.kind).label}</span>
+          <span className="page-meta-row">
+            <span className={`kind-pill kind-${page.kind}`}>
+              <PageIcon kind={page.kind} size={12} />
+              <span className="kind-pill-label">{kindInfo(page.kind).label}</span>
+            </span>
+            {/* Avancement des cases de la page, publié par son éditeur ; rien sans case. */}
+            <PageTaskProgress pageId={page.id} />
           </span>
           {summary && (
             <span className="faint">

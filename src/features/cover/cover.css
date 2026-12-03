@@ -374,3 +374,7 @@
   background: var(--media-scrim);
   color: var(--on-media);
 }
+.page-header.on-cover .task-progress {
+  --task-progress-color: var(--on-media);
+  color: var(--on-media);
+}

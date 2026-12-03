@@ -26,19 +26,62 @@ fn convert_with(source: &str, assets: &mut dyn Assets, craft: bool) -> Vec<Value
     let mut out = Vec::new();
     for segment in segments(source) {
         match segment {
-            Segment::Markdown(text) => {
+            Segment::Markdown(text, held) => {
+                // Encadrés et blocs dépliants gardés à leur place (dans un élément de liste, une
+                // citation) : convertis d'abord, puis rendus par leur repère.
+                let held: Vec<Option<Value>> = held
+                    .into_iter()
+                    .map(|segment| Some(html_container(segment, assets)))
+                    .collect();
                 let mut converter = Converter::new(assets);
                 converter.craft = craft;
+                converter.held = held;
                 out.extend(converter.run(&text));
             }
-            Segment::Aside(inner) => out.push(callout(&inner, assets)),
-            Segment::Details { summary, inner } => {
-                let summary = inline_of(&summary, assets);
-                out.push(b::details(summary, convert(&inner, assets)));
-            }
+            other => out.push(html_container(other, assets)),
         }
     }
     out
+}
+
+/// Encadré (`<aside>`, `<callout>`) ou bloc dépliant (`<details>`) séparé du Markdown.
+fn html_container(segment: Segment, assets: &mut dyn Assets) -> Value {
+    match segment {
+        Segment::Aside(inner) => callout(&inner, assets),
+        Segment::Details { summary, inner } => {
+            let summary = inline_of(&summary, assets);
+            b::details(summary, convert(&inner, assets))
+        }
+        Segment::Markdown(text, _) => b::paragraph(vec![b::text(&text, &[])]),
+    }
+}
+
+/// Repère d'un bloc gardé (`Converter::held`) : son rang entre deux caractères à usage privé,
+/// seul sur sa ligne.
+const HELD: char = '\u{E000}';
+
+fn held_marker(index: usize) -> String {
+    format!("{HELD}{index}{HELD}")
+}
+
+/// Rang du bloc gardé dont `text` est le repère.
+fn held_index(text: &str) -> Option<usize> {
+    text.trim().strip_prefix(HELD)?.strip_suffix(HELD)?.parse().ok()
+}
+
+/// Caractères du préfixe d'une ligne dans un élément de liste (retrait) ou une citation (`>`).
+const PREFIX: [char; 3] = [' ', '\t', '>'];
+
+/// Retire d'une ligne le préfixe de son conteneur, au plus `count` caractères.
+fn strip_prefix(line: &str, count: usize) -> &str {
+    let mut rest = line;
+    for _ in 0..count {
+        match rest.strip_prefix(PREFIX) {
+            Some(next) => rest = next,
+            None => break,
+        }
+    }
+    rest
 }
 
 /// Contenu en ligne d'un court texte Markdown (résumé d'un dépliant).
@@ -83,52 +126,95 @@ fn callout(inner: &str, assets: &mut dyn Assets) -> Value {
 
 #[derive(Debug, PartialEq)]
 enum Segment {
-    Markdown(String),
+    /// Markdown, et les encadrés ou blocs dépliants gardés à leur place dans ce texte (un repère
+    /// `held_marker` par bloc).
+    Markdown(String, Vec<Segment>),
     Aside(String),
-    Details { summary: String, inner: String },
+    Details {
+        summary: String,
+        inner: String,
+    },
 }
 
 /// Sépare les blocs HTML `<aside>` et `<details>` du Markdown qui les entoure (hors des blocs de
 /// code), en respectant leur imbrication.
+///
+/// Un bloc en retrait ou derrière un `>` est dans un élément de liste ou une citation : le couper
+/// là fermerait la liste et le sortirait au premier niveau (ou, dans une citation, le laisserait en
+/// texte). Il est remplacé par un repère au même endroit, que le convertisseur rend à sa place.
 fn segments(source: &str) -> Vec<Segment> {
     let lines: Vec<&str> = source.split_inclusive('\n').collect();
     let mut out = Vec::new();
     let mut markdown = String::new();
-    let mut fence: Option<&str> = None;
+    let mut held: Vec<Segment> = Vec::new();
+    // Bloc de code ouvert : sa clôture, et le nombre de « > » devant elle (0 hors d'une citation).
+    let mut fence: Option<(&str, usize)> = None;
     let mut index = 0;
     while index < lines.len() {
         let line = lines[index];
-        let trimmed = line.trim_start();
-        if let Some(marker) = fence {
-            if trimmed.starts_with(marker) {
+        // `<callout>` : encadré du Markdown de Craft, traité comme l'`<aside>` de Notion.
+        let prefix = &line[..line.len() - line.trim_start_matches(PREFIX).len()];
+        let tagged = &line[prefix.len()..];
+        let quotes = prefix.matches('>').count();
+        if let Some((marker, depth)) = fence {
+            // Le code d'une citation finit avec elle (une ligne qui n'a plus ses « > ») ; cette
+            // ligne est alors relue comme du Markdown.
+            if quotes < depth {
+                fence = None;
+                continue;
+            }
+            // La clôture se lit derrière les « > » de son ouverture, pas plus : dans un bloc de
+            // code du premier niveau, une ligne « > ``` » est du code.
+            let closes = if depth == 0 { line.trim_start() } else { tagged }.starts_with(marker);
+            if closes && quotes == depth {
                 fence = None;
             }
             markdown.push_str(line);
             index += 1;
             continue;
         }
-        if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
-            fence = Some(&trimmed[..3]);
+        if tagged.starts_with("```") || tagged.starts_with("~~~") {
+            fence = Some((&tagged[..3], quotes));
             markdown.push_str(line);
             index += 1;
             continue;
         }
-        // `<callout>` : encadré du Markdown de Craft, traité comme l'`<aside>` de Notion.
         let tag = ["aside", "details", "callout"]
             .into_iter()
-            .find(|tag| trimmed.starts_with(&format!("<{tag}")));
-        if let Some((tag, (inner, rest, next))) = tag.and_then(|tag| Some((tag, html_block(&lines, index, tag)?))) {
+            .find(|tag| tagged.starts_with(&format!("<{tag}")));
+        let segment = |tag: &str, inner: String| match tag {
+            "aside" | "callout" => Segment::Aside(inner),
+            _ => {
+                let (summary, inner) = split_summary(&inner);
+                Segment::Details { summary, inner }
+            }
+        };
+        if let (Some(tag), false) = (tag, prefix.is_empty()) {
+            // Dans un conteneur : les lignes du bloc sans son préfixe, puis un repère à sa place.
+            let count = prefix.chars().count();
+            let inside: Vec<&str> = lines[index..].iter().map(|l| strip_prefix(l, count)).collect();
+            if let Some((inner, rest, next)) = html_block(&inside, 0, tag) {
+                let blank = prefix.trim_end();
+                markdown.push_str(&format!("{blank}\n{prefix}{}\n{blank}\n", held_marker(held.len())));
+                held.push(segment(tag, inner));
+                if !rest.is_empty() {
+                    markdown.push_str(prefix);
+                    markdown.push_str(&rest);
+                }
+                index += next;
+                continue;
+            }
+        } else if let Some((tag, (inner, rest, next))) =
+            tag.and_then(|tag| Some((tag, html_block(&lines, index, tag)?)))
+        {
             if !markdown.trim().is_empty() {
-                out.push(Segment::Markdown(std::mem::take(&mut markdown)));
+                out.push(Segment::Markdown(
+                    std::mem::take(&mut markdown),
+                    std::mem::take(&mut held),
+                ));
             }
             markdown.clear();
-            out.push(match tag {
-                "aside" | "callout" => Segment::Aside(inner),
-                _ => {
-                    let (summary, inner) = split_summary(&inner);
-                    Segment::Details { summary, inner }
-                }
-            });
+            out.push(segment(tag, inner));
             markdown.push_str(&rest);
             index = next;
             continue;
@@ -137,7 +223,7 @@ fn segments(source: &str) -> Vec<Segment> {
         index += 1;
     }
     if !markdown.trim().is_empty() {
-        out.push(Segment::Markdown(markdown));
+        out.push(Segment::Markdown(markdown, held));
     }
     out
 }
@@ -295,6 +381,9 @@ struct Converter<'a> {
     craft: bool,
     /// Le prochain élément de liste commence par `+`.
     next_toggle: bool,
+    /// Encadrés et blocs dépliants gardés à leur place (`segments`), par rang de repère ; `None`
+    /// une fois rendus.
+    held: Vec<Option<Value>>,
 }
 
 fn level(level: HeadingLevel) -> u8 {
@@ -425,7 +514,13 @@ impl<'a> Converter<'a> {
             footnotes: Vec::new(),
             craft: false,
             next_toggle: false,
+            held: Vec::new(),
         }
+    }
+
+    /// Bloc gardé dont `text` est le repère, rendu une seule fois.
+    fn take_held(&mut self, text: &str) -> Option<Value> {
+        self.held.get_mut(held_index(text)?)?.take()
     }
 
     fn run(mut self, source: &str) -> Vec<Value> {
@@ -446,6 +541,8 @@ impl<'a> Converter<'a> {
         }
         let mut root = self.frames.pop().expect("racine");
         root.blocks.append(&mut self.pending);
+        // Un bloc gardé dont le repère n'a pas été retrouvé n'est jamais perdu : à la fin.
+        root.blocks.extend(std::mem::take(&mut self.held).into_iter().flatten());
         attach_footnotes(&mut root.blocks, std::mem::take(&mut self.footnotes));
         root.blocks
     }
@@ -538,6 +635,12 @@ impl<'a> Converter<'a> {
                 if inlines.is_empty() && split {
                     return vec![];
                 }
+                // Repère d'un encadré ou d'un bloc dépliant gardé à sa place : le bloc lui-même.
+                if let [only] = inlines.as_slice() {
+                    if let Some(block) = only["text"].as_str().and_then(|text| self.take_held(text)) {
+                        return vec![block];
+                    }
+                }
                 // Craft : un bloc lien ou vidéo arrive en paragraphe qui ne contient qu'un lien
                 // (`[titre](adresse)`) ; il redevient un aperçu de lien, hors liste et tableau.
                 if self.craft && self.frames.iter().all(|f| matches!(f.kind, Kind::Root | Kind::Quote)) {
@@ -568,6 +671,10 @@ impl<'a> Converter<'a> {
             }
             Kind::Quote => vec![b::blockquote(frame.blocks)],
             Kind::Code { language, text } => {
+                // Repère trop en retrait, lu comme du code : le bloc gardé, pas son repère.
+                if let Some(block) = self.take_held(&text) {
+                    return vec![block];
+                }
                 let code = text.strip_suffix('\n').unwrap_or(&text);
                 if language.as_deref() == Some("mermaid") {
                     vec![serde_json::json!({ "type": "mermaid", "attrs": { "code": code } })]
@@ -1347,6 +1454,267 @@ mod tests {
         );
         assert_eq!(blocks[3]["attrs"]["emoji"], "💡");
         assert_eq!(blocks[3]["content"][0]["content"][0]["text"], "Icône perso");
+    }
+
+    /// Plan d'un bloc : `type(enfants)`, le texte des paragraphes entre guillemets.
+    fn outline(block: &Value) -> String {
+        let kind = block["type"].as_str().unwrap_or_default();
+        let children = block["content"].as_array().map(Vec::as_slice).unwrap_or_default();
+        if matches!(kind, "paragraph" | "heading" | "detailsSummary" | "codeBlock") {
+            let text: String = children.iter().filter_map(|c| c["text"].as_str()).collect();
+            return format!("{kind}\"{text}\"");
+        }
+        let inner: Vec<String> = children.iter().map(outline).collect();
+        format!("{kind}({})", inner.join(" "))
+    }
+
+    fn outlines(blocks: &[Value]) -> Vec<String> {
+        blocks.iter().map(outline).collect()
+    }
+
+    #[test]
+    fn depliant_et_encadre_gardes_dans_un_element_de_liste() {
+        // Notion écrit les blocs d'un élément de liste en retrait, séparés par des lignes vides.
+        let (blocks, issues) = run(concat!(
+            "- Premier\n",
+            "    \n",
+            "    <details>\n",
+            "    <summary>Détails</summary>\n",
+            "    \n",
+            "    Contenu caché\n",
+            "    \n",
+            "    </details>\n",
+            "    \n",
+            "- [ ] Tâche\n",
+            "    - [ ] Sous-tâche\n",
+            "        \n",
+            "        <aside>\n",
+            "        ⚠️ Attention\n",
+            "        </aside>\n",
+            "        \n",
+            "\nAprès\n",
+        ));
+        assert!(issues.is_empty(), "{issues:?}");
+        assert_eq!(
+            outlines(&blocks),
+            [
+                "bulletList(listItem(paragraph\"Premier\" details(detailsSummary\"Détails\" detailsContent(paragraph\"Contenu caché\"))))",
+                "taskList(taskItem(paragraph\"Tâche\" taskList(taskItem(paragraph\"Sous-tâche\" callout(paragraph\"Attention\")))))",
+                "paragraph\"Après\"",
+            ]
+        );
+    }
+
+    #[test]
+    fn depliant_et_encadre_gardes_dans_une_citation() {
+        let (blocks, issues) = run(concat!(
+            "> Citation\n",
+            ">\n",
+            "> <details>\n",
+            "> <summary>Détails</summary>\n",
+            ">\n",
+            "> Contenu caché\n",
+            ">\n",
+            "> </details>\n",
+            ">\n",
+            "> Suite\n",
+        ));
+        assert!(issues.is_empty(), "{issues:?}");
+        assert_eq!(
+            outlines(&blocks),
+            ["blockquote(paragraph\"Citation\" details(detailsSummary\"Détails\" detailsContent(paragraph\"Contenu caché\")) paragraph\"Suite\")"]
+        );
+    }
+
+    #[test]
+    fn trois_niveaux_encadre_depliant_liste_encadre() {
+        let (blocks, issues) = run(concat!(
+            "<aside>\n",
+            "💡 Encadré\n",
+            "\n",
+            "<details>\n",
+            "<summary>Dépliant</summary>\n",
+            "\n",
+            "- Puce\n",
+            "    \n",
+            "    <aside>\n",
+            "    📌 Au fond\n",
+            "    </aside>\n",
+            "    \n",
+            "\n",
+            "</details>\n",
+            "\n",
+            "Fin de l'encadré\n",
+            "</aside>\n",
+        ));
+        assert!(issues.is_empty(), "{issues:?}");
+        assert_eq!(
+            outlines(&blocks),
+            [concat!(
+                "callout(paragraph\"Encadré\" ",
+                "details(detailsSummary\"Dépliant\" detailsContent(",
+                "bulletList(listItem(paragraph\"Puce\" callout(paragraph\"Au fond\"))))) ",
+                "paragraph\"Fin de l'encadré\")"
+            )]
+        );
+    }
+
+    #[test]
+    fn craft_encadre_dans_un_element_de_liste_et_bloc_garde_jamais_perdu() {
+        let mut assets = FakeAssets::default();
+        let blocks = convert_craft("- Élément\n\n  <callout>\n  Note\n  </callout>\n", &mut assets);
+        assert_eq!(
+            outlines(&blocks),
+            ["bulletList(listItem(paragraph\"Élément\" callout(paragraph\"Note\")))"]
+        );
+        // Retrait de quatre espaces hors d'une liste : lu comme du code, le bloc est rendu quand même.
+        let (blocks, _) = run("Avant\n\n    <aside>\n    Loin\n    </aside>\n\nAprès\n");
+        assert_eq!(
+            outlines(&blocks),
+            ["paragraph\"Avant\"", "callout(paragraph\"Loin\")", "paragraph\"Après\""]
+        );
+    }
+
+    /// Aller-retour export puis import : ce que l'interface écrit pour une tâche dont la première
+    /// ligne est vide (`src/features/export/nesting.test.ts`) se relit dans la tâche.
+    #[test]
+    fn tete_vide_exportee_relue_dans_sa_tache() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/nesting_export.json");
+        let case: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let (blocks, issues) = run(case["markdown"].as_str().unwrap());
+        assert!(issues.is_empty(), "{issues:?}");
+        let expected: Vec<&str> = case["outline"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|line| line.as_str().unwrap())
+            .collect();
+        assert_eq!(outlines(&blocks), expected);
+        // L'ancienne écriture, elle, perdait la sous-tâche dans le texte de la tâche.
+        let (blocks, _) = run("- [ ] - [ ] Sous");
+        assert_eq!(outlines(&blocks), ["taskList(taskItem(paragraph\"- [ ] Sous\"))"]);
+    }
+
+    /// Aller-retour import puis export : le contenu importé est celui du cas partagé, que
+    /// l'interface exporte ensuite (`src/features/export/nesting.test.ts`).
+    #[test]
+    fn imbrications_importees_comme_le_cas_partage() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/nesting_import.json");
+        let mut case: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let (blocks, issues) = run(case["markdown"].as_str().unwrap());
+        assert!(issues.is_empty(), "{issues:?}");
+        if std::env::var("NESTING_FIXTURE").as_deref() == Ok("write") {
+            case["content"] = Value::Array(blocks.clone());
+            std::fs::write(path, serde_json::to_string_pretty(&case).unwrap() + "\n").unwrap();
+        }
+        assert_eq!(Value::Array(blocks.clone()), case["content"]);
+        assert_eq!(
+            outlines(&blocks),
+            [
+                concat!(
+                    "taskList(taskItem(paragraph\"Vérifier le démarrage\" taskList(",
+                    "taskItem(paragraph\"Library (DEV)\") ",
+                    "taskItem(paragraph\"Suivi du déploiement\" ",
+                    "details(detailsSummary\"Journal\" detailsContent(paragraph\"Ligne du journal\"))))))"
+                ),
+                concat!(
+                    "callout(paragraph\"Avant de publier\" ",
+                    "details(detailsSummary\"Vérifications\" detailsContent(bulletList(",
+                    "listItem(paragraph\"DEV\") ",
+                    "listItem(paragraph\"STAGING\" callout(paragraph\"Certificat à renouveler\"))))) ",
+                    "paragraph\"Fin de l'encadré\")"
+                ),
+                concat!(
+                    "details(detailsSummary\"Notes de version\" detailsContent(",
+                    "callout(paragraph\"Prévenir le support\") ",
+                    "blockquote(paragraph\"Citation\" ",
+                    "details(detailsSummary\"Dans la citation\" detailsContent(paragraph\"Au fond\")))))"
+                ),
+                concat!(
+                    "blockquote(paragraph\"Exemple de bloc dépliant\" ",
+                    "codeBlock\"<details>\n<summary>Code cité</summary>\nContenu du code\n</details>\")"
+                ),
+                concat!(
+                    "bulletList(listItem(paragraph\"Exemple d'encadré\" ",
+                    "codeBlock\"<p>avant</p>\n<aside>\nEncadré en code\n</aside>\"))"
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn balises_dans_un_bloc_de_code_d_une_citation_restent_du_code() {
+        // La clôture d'un bloc de code d'une citation est derrière son « > ».
+        let (blocks, _) = run("> ```html\n> <details>\n> <summary>S</summary>\n> x\n> </details>\n> ```\n");
+        assert_eq!(
+            outlines(&blocks),
+            ["blockquote(codeBlock\"<details>\n<summary>S</summary>\nx\n</details>\")"]
+        );
+        // Du HTML avant la balise : ni repère dans le code, ni bloc dépliant sorti de la citation.
+        let (blocks, _) = run(concat!(
+            "> ```html\n",
+            "> <p>avant</p>\n",
+            "> <details>\n",
+            "> <summary>S</summary>\n",
+            "> x\n",
+            "> </details>\n",
+            "> ```\n",
+            ">\n",
+            "> Suite\n",
+        ));
+        assert_eq!(
+            outlines(&blocks),
+            ["blockquote(codeBlock\"<p>avant</p>\n<details>\n<summary>S</summary>\nx\n</details>\" paragraph\"Suite\")"]
+        );
+        let text = serde_json::to_string(&blocks).unwrap();
+        assert!(!text.contains(HELD), "{text}");
+    }
+
+    #[test]
+    fn cloture_de_code_citee_dans_un_bloc_de_code_ne_le_ferme_pas() {
+        // Un exemple de Markdown dans un bloc de code du premier niveau : ses « > ``` » sont du
+        // code, et l'`<aside>` qui suit la vraie clôture est bien un encadré.
+        let (blocks, _) = run(concat!(
+            "```md\n",
+            "> ```js\n",
+            "> <aside>\n",
+            "> ```\n",
+            "```\n",
+            "\n",
+            "<aside>\n",
+            "💡 Encadré\n",
+            "</aside>\n",
+        ));
+        assert_eq!(
+            outlines(&blocks),
+            [
+                "codeBlock\"> ```js\n> <aside>\n> ```\"",
+                "callout(paragraph\"Encadré\")"
+            ]
+        );
+    }
+
+    #[test]
+    fn bloc_de_code_d_une_citation_finit_avec_elle() {
+        // Clôture oubliée : le code s'arrête à la fin de la citation, la suite reste lue.
+        let (blocks, _) = run(concat!(
+            "> ```\n",
+            "> code\n",
+            "\n",
+            "<details>\n",
+            "<summary>Après</summary>\n",
+            "\n",
+            "Contenu\n",
+            "\n",
+            "</details>\n",
+        ));
+        assert_eq!(
+            outlines(&blocks),
+            [
+                "blockquote(codeBlock\"code\")",
+                "details(detailsSummary\"Après\" detailsContent(paragraph\"Contenu\"))"
+            ]
+        );
     }
 
     #[test]

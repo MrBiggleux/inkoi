@@ -57,6 +57,7 @@ import { EditorLinkHover, LinkButton } from './LinkTools';
 import { TextCaseMenu } from './TextCaseMenu';
 import { TextColorMenu } from './TextColorMenu';
 import { TaskDetailsHost } from './richTask';
+import { TaskProgressFeed } from './taskProgress';
 import { useSearchTarget, type BlockTarget } from '@/store/searchTarget';
 import { flashBlock } from './searchFlash';
 import './editor.css';
@@ -219,6 +220,8 @@ function CollaborativeEditor({ page, doc }: { page: Page; doc: LoadedDoc }) {
   const editor = useEditor({
     extensions: [
       ...documentExtensions(page.id, true),
+      // Avancement des cases de la page, pour son en-tête.
+      TaskProgressFeed.configure({ pageId: page.id }),
       ImageCover.configure(imageMove.options),
       // Orthographe sur l'appareil (#103) ; remplace celle de la WebView, qui soulignerait en double.
       Spellcheck,

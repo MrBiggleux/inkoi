@@ -1,0 +1,337 @@
+{
+  "content": [
+    {
+      "content": [
+        {
+          "attrs": {
+            "checked": false
+          },
+          "content": [
+            {
+              "content": [
+                {
+                  "text": "Vérifier le démarrage",
+                  "type": "text"
+                }
+              ],
+              "type": "paragraph"
+            },
+            {
+              "content": [
+                {
+                  "attrs": {
+                    "checked": false
+                  },
+                  "content": [
+                    {
+                      "content": [
+                        {
+                          "marks": [
+                            {
+                              "attrs": {
+                                "href": "https://dev.exemple.org/library",
+                                "target": null
+                              },
+                              "type": "link"
+                            }
+                          ],
+                          "text": "Library (DEV)",
+                          "type": "text"
+                        }
+                      ],
+                      "type": "paragraph"
+                    }
+                  ],
+                  "type": "taskItem"
+                },
+                {
+                  "attrs": {
+                    "checked": true
+                  },
+                  "content": [
+                    {
+                      "content": [
+                        {
+                          "text": "Suivi du déploiement",
+                          "type": "text"
+                        }
+                      ],
+                      "type": "paragraph"
+                    },
+                    {
+                      "content": [
+                        {
+                          "content": [
+                            {
+                              "text": "Journal",
+                              "type": "text"
+                            }
+                          ],
+                          "type": "detailsSummary"
+                        },
+                        {
+                          "content": [
+                            {
+                              "content": [
+                                {
+                                  "text": "Ligne du journal",
+                                  "type": "text"
+                                }
+                              ],
+                              "type": "paragraph"
+                            }
+                          ],
+                          "type": "detailsContent"
+                        }
+                      ],
+                      "type": "details"
+                    }
+                  ],
+                  "type": "taskItem"
+                }
+              ],
+              "type": "taskList"
+            }
+          ],
+          "type": "taskItem"
+        }
+      ],
+      "type": "taskList"
+    },
+    {
+      "attrs": {
+        "color": "gray",
+        "emoji": "💡"
+      },
+      "content": [
+        {
+          "content": [
+            {
+              "text": "Avant de publier",
+              "type": "text"
+            }
+          ],
+          "type": "paragraph"
+        },
+        {
+          "content": [
+            {
+              "content": [
+                {
+                  "text": "Vérifications",
+                  "type": "text"
+                }
+              ],
+              "type": "detailsSummary"
+            },
+            {
+              "content": [
+                {
+                  "content": [
+                    {
+                      "content": [
+                        {
+                          "content": [
+                            {
+                              "text": "DEV",
+                              "type": "text"
+                            }
+                          ],
+                          "type": "paragraph"
+                        }
+                      ],
+                      "type": "listItem"
+                    },
+                    {
+                      "content": [
+                        {
+                          "content": [
+                            {
+                              "text": "STAGING",
+                              "type": "text"
+                            }
+                          ],
+                          "type": "paragraph"
+                        },
+                        {
+                          "attrs": {
+                            "color": "gray",
+                            "emoji": "⚠️"
+                          },
+                          "content": [
+                            {
+                              "content": [
+                                {
+                                  "text": "Certificat à renouveler",
+                                  "type": "text"
+                                }
+                              ],
+                              "type": "paragraph"
+                            }
+                          ],
+                          "type": "callout"
+                        }
+                      ],
+                      "type": "listItem"
+                    }
+                  ],
+                  "type": "bulletList"
+                }
+              ],
+              "type": "detailsContent"
+            }
+          ],
+          "type": "details"
+        },
+        {
+          "content": [
+            {
+              "text": "Fin de l'encadré",
+              "type": "text"
+            }
+          ],
+          "type": "paragraph"
+        }
+      ],
+      "type": "callout"
+    },
+    {
+      "content": [
+        {
+          "content": [
+            {
+              "text": "Notes de version",
+              "type": "text"
+            }
+          ],
+          "type": "detailsSummary"
+        },
+        {
+          "content": [
+            {
+              "attrs": {
+                "color": "gray",
+                "emoji": "📌"
+              },
+              "content": [
+                {
+                  "content": [
+                    {
+                      "text": "Prévenir le support",
+                      "type": "text"
+                    }
+                  ],
+                  "type": "paragraph"
+                }
+              ],
+              "type": "callout"
+            },
+            {
+              "content": [
+                {
+                  "content": [
+                    {
+                      "text": "Citation",
+                      "type": "text"
+                    }
+                  ],
+                  "type": "paragraph"
+                },
+                {
+                  "content": [
+                    {
+                      "content": [
+                        {
+                          "text": "Dans la citation",
+                          "type": "text"
+                        }
+                      ],
+                      "type": "detailsSummary"
+                    },
+                    {
+                      "content": [
+                        {
+                          "content": [
+                            {
+                              "text": "Au fond",
+                              "type": "text"
+                            }
+                          ],
+                          "type": "paragraph"
+                        }
+                      ],
+                      "type": "detailsContent"
+                    }
+                  ],
+                  "type": "details"
+                }
+              ],
+              "type": "blockquote"
+            }
+          ],
+          "type": "detailsContent"
+        }
+      ],
+      "type": "details"
+    },
+    {
+      "content": [
+        {
+          "content": [
+            {
+              "text": "Exemple de bloc dépliant",
+              "type": "text"
+            }
+          ],
+          "type": "paragraph"
+        },
+        {
+          "attrs": {
+            "language": "html"
+          },
+          "content": [
+            {
+              "text": "<details>\n<summary>Code cité</summary>\nContenu du code\n</details>",
+              "type": "text"
+            }
+          ],
+          "type": "codeBlock"
+        }
+      ],
+      "type": "blockquote"
+    },
+    {
+      "content": [
+        {
+          "content": [
+            {
+              "content": [
+                {
+                  "text": "Exemple d'encadré",
+                  "type": "text"
+                }
+              ],
+              "type": "paragraph"
+            },
+            {
+              "attrs": {
+                "language": "html"
+              },
+              "content": [
+                {
+                  "text": "<p>avant</p>\n<aside>\nEncadré en code\n</aside>",
+                  "type": "text"
+                }
+              ],
+              "type": "codeBlock"
+            }
+          ],
+          "type": "listItem"
+        }
+      ],
+      "type": "bulletList"
+    }
+  ],
+  "description": "Imbrications à l'import puis à l'export. `markdown` : un export Notion (blocs d'un élément de liste en retrait, `<aside>` et `<details>`). `content` : ce que le cœur en fait (`notion/markdown.rs`, essai `imbrications_importees_comme_le_cas_partage`, réécrit par NESTING_FIXTURE=write). Un `<details>` ou un `<aside>` écrit dans un bloc de code (d'une citation, d'un élément de liste) reste du code. Lu par src/features/export/nesting.test.ts, qui exporte ce contenu dans chaque format.",
+  "markdown": "- [ ] Vérifier le démarrage\n    - [ ] [Library (DEV)](https://dev.exemple.org/library)\n    - [x] Suivi du déploiement\n        \n        <details>\n        <summary>Journal</summary>\n        \n        Ligne du journal\n        \n        </details>\n        \n\n<aside>\n💡 Avant de publier\n\n<details>\n<summary>Vérifications</summary>\n\n- DEV\n- STAGING\n    \n    <aside>\n    ⚠️ Certificat à renouveler\n    </aside>\n    \n\n</details>\n\nFin de l'encadré\n</aside>\n\n<details>\n<summary>Notes de version</summary>\n\n<aside>\n📌 Prévenir le support\n</aside>\n\n> Citation\n>\n> <details>\n> <summary>Dans la citation</summary>\n>\n> Au fond\n>\n> </details>\n\n</details>\n\n> Exemple de bloc dépliant\n>\n> ```html\n> <details>\n> <summary>Code cité</summary>\n> Contenu du code\n> </details>\n> ```\n\n- Exemple d'encadré\n    \n    ```html\n    <p>avant</p>\n    <aside>\n    Encadré en code\n    </aside>\n    ```\n    \n"
+}

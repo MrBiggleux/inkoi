@@ -1,6 +1,6 @@
 import type { Editor } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
-import { NodeSelection, type EditorState } from '@tiptap/pm/state';
+import { NodeSelection, TextSelection, type EditorState } from '@tiptap/pm/state';
 import { t } from '@/i18n';
 import { fetchLinkPreview } from '@/lib/links';
 import {
@@ -15,6 +15,7 @@ import {
   type LinkText,
 } from '@/lib/linkLayout';
 import { toast } from '@/store/toasts';
+import { ITEM_TYPES, openSlot, slotAfter } from './nesting';
 
 /* Commandes de l'éditeur pour la disposition et les textes d'un aperçu de lien (`@/lib/linkLayout`). */
 
@@ -92,14 +93,23 @@ export async function restoreSiteText(editor: Editor, key: LinkText): Promise<bo
 }
 
 /**
- * Paragraphe du curseur (ou de `pos`) qui ne contient qu'un lien externe, et qu'une carte peut
- * remplacer là où il est : premier niveau, colonne, citation, cellule… mais pas le premier
- * paragraphe d'un élément de liste, qui ne peut être qu'un paragraphe.
+ * Paragraphe du curseur (ou de `pos`) qui ne contient qu'un lien externe, et dont une carte peut
+ * prendre la place là où il est, à toute profondeur : page, colonne, citation, encadré, bloc
+ * dépliant, cellule… (`place: 'replace'`). Dans un élément de liste, dont le premier bloc ne peut
+ * être qu'un paragraphe, la carte se pose juste après ce paragraphe, vidé (`place: 'after'`) : la
+ * tâche ou la puce garde sa case, et montre la carte au lieu du texte.
  */
 export function linkOnlyParagraph(
   state: EditorState,
   pos?: number,
-): { from: number; to: number; url: string; text: string; node: PMNode } | null {
+): {
+  from: number;
+  to: number;
+  url: string;
+  text: string;
+  node: PMNode;
+  place: 'replace' | 'after';
+} | null {
   const $from = pos === undefined ? state.selection.$from : state.doc.resolve(pos);
   const $to = pos === undefined ? state.selection.$to : $from;
   const parent = $from.parent;
@@ -108,7 +118,12 @@ export function linkOnlyParagraph(
     return null;
   const container = $from.node($from.depth - 1);
   const index = $from.index($from.depth - 1);
-  if (!container.canReplaceWith(index, index + 1, type)) return null;
+  const place = container.canReplaceWith(index, index + 1, type)
+    ? 'replace'
+    : ITEM_TYPES.has(container.type.name) && container.canReplaceWith(index + 1, index + 1, type)
+      ? 'after'
+      : null;
+  if (!place) return null;
   let url: string | null = null;
   let ok = true;
   parent.forEach((child) => {
@@ -125,13 +140,15 @@ export function linkOnlyParagraph(
     url,
     text: parent.textContent.trim(),
     node: parent,
+    place,
   };
 }
 
 /** Mise en forme du paragraphe qu'une carte ne garde pas : alignement, retrait, police, marques. */
-function droppedFormat(paragraph: PMNode): boolean {
+function droppedFormat(paragraph: PMNode, kept: boolean): boolean {
   const { align, indent, font } = paragraph.attrs;
-  if (align || indent || font) return true;
+  // Paragraphe gardé (élément de liste) : son alignement, son retrait et sa police restent.
+  if (!kept && (align || indent || font)) return true;
   let dropped = false;
   paragraph.forEach((child) => {
     for (const mark of child.marks)
@@ -163,13 +180,41 @@ export function paragraphToLinkPreview(
     return false;
   }
   const title = found.text === found.url ? null : found.text;
-  const decoration = found.node.attrs.decoration ?? null;
+  const kept = found.place === 'after';
+  // Paragraphe gardé : sa décoration reste sur lui.
+  const decoration = kept ? null : (found.node.attrs.decoration ?? null);
   const node = type.create({ url: found.url, status: PREVIEW_PENDING, title, layout, decoration });
-  const tr = editor.state.tr.replaceWith(found.from, found.to, node);
-  tr.setSelection(NodeSelection.create(tr.doc, found.from));
+  const { tr } = editor.state;
+  // Élément de liste : le paragraphe se vide et reste en tête, la carte le suit.
+  if (kept) tr.delete(found.from + 1, found.to - 1).insert(found.from + 2, node);
+  else tr.replaceWith(found.from, found.to, node);
+  tr.setSelection(NodeSelection.create(tr.doc, kept ? found.from + 2 : found.from));
   editor.view.dispatch(tr.scrollIntoView());
   editor.view.focus();
-  if (droppedFormat(found.node)) toast(t('editor.links.formatDropped'));
+  if (droppedFormat(found.node, kept)) toast(t('editor.links.formatDropped'));
+  return true;
+}
+
+/**
+ * Pose un bloc d'aperçu (ou la carte d'un connecteur) pour un lien qui n'est pas seul dans son
+ * paragraphe : juste après ce paragraphe, dans son conteneur (élément de liste, encadré, bloc
+ * dépliant, citation, cellule…), jamais après le bloc de premier niveau. Le texte ne bouge pas.
+ * Depuis le titre d'un bloc dépliant, la carte entre au début de son contenu, qui s'ouvre.
+ */
+export function insertPreviewAfter(
+  editor: Editor,
+  pos: number,
+  block: { type: string; attrs: Record<string, unknown> },
+): boolean {
+  const { state } = editor;
+  const type = state.schema.nodes[block.type];
+  const slot = slotAfter(state.doc.resolve(pos));
+  const $slot = state.doc.resolve(slot.pos);
+  if (!type || !$slot.parent.canReplaceWith($slot.index(), $slot.index(), type)) return false;
+  const tr = openSlot(state.tr.insert(slot.pos, type.create(block.attrs)), slot);
+  tr.setSelection(NodeSelection.create(tr.doc, slot.pos));
+  editor.view.dispatch(tr.scrollIntoView());
+  editor.view.focus();
   return true;
 }
 
@@ -187,15 +232,37 @@ export function linkPreviewToParagraph(editor: Editor): boolean {
   const url = String(attrs.url ?? '');
   const shown = shownTexts({ ...attrs, layout: 'small' });
   const decoration = attrs.decoration ?? null;
+  const linkText = shown.title ?? url;
+  // Carte posée après le premier paragraphe, resté vide, d'un élément de liste : le lien y retourne.
+  const { state } = editor;
+  const $card = state.doc.resolve(found.pos);
+  const head =
+    $card.index() === 1 && ITEM_TYPES.has($card.parent.type.name) ? $card.nodeBefore : null;
+  if (head?.type.name === 'paragraph' && !head.content.size && state.schema.marks.link) {
+    const { schema } = state;
+    const inside = found.pos - 1;
+    const own = ownText(attrs, 'description') ? text(attrs.description) : null;
+    const tr = state.tr;
+    if (own)
+      tr.replaceWith(
+        found.pos,
+        found.pos + found.node.nodeSize,
+        schema.nodes.paragraph.create(null, schema.text(own)),
+      );
+    else tr.delete(found.pos, found.pos + found.node.nodeSize);
+    tr.insert(inside, schema.text(linkText, [schema.marks.link.create({ href: url })]));
+    tr.setSelection(TextSelection.create(tr.doc, inside + linkText.length));
+    editor.view.dispatch(tr.scrollIntoView());
+    editor.view.focus();
+    return true;
+  }
   const paragraph = (content: Record<string, unknown>[]) => ({
     type: 'paragraph',
     attrs: { decoration },
     content,
   });
   const blocks = [
-    paragraph([
-      { type: 'text', text: shown.title ?? url, marks: [{ type: 'link', attrs: { href: url } }] },
-    ]),
+    paragraph([{ type: 'text', text: linkText, marks: [{ type: 'link', attrs: { href: url } }] }]),
     ...(ownText(attrs, 'description')
       ? [paragraph([{ type: 'text', text: text(attrs.description)! }])]
       : []),

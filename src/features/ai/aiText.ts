@@ -1,5 +1,6 @@
 import type { Editor } from '@tiptap/core';
 import { addRow, readDatabase } from '@/features/database/ops';
+import { afterBlock } from '@/features/editor/nesting';
 import { titleProperty } from '@/features/database/values';
 import { backend } from '@/lib/backend';
 import type { PageSummary } from '@/lib/types';
@@ -97,16 +98,14 @@ export function insertMarkdown(editor: Editor, from: number, to: number, markdow
 }
 
 /**
- * Insère une réponse Markdown après le bloc du curseur (ou à la fin de la page sans sélection),
- * sans couper le paragraphe en cours.
+ * Insère une réponse Markdown après le bloc du curseur, dans son conteneur (ou à la fin de la page
+ * sans sélection), sans couper le paragraphe en cours.
  */
 export function insertAfterSelection(editor: Editor, markdown: string) {
   const { $to } = editor.state.selection;
   const at =
     editor.isFocused || $to.pos > 1
-      ? $to.depth
-        ? $to.after(1)
-        : $to.pos
+      ? afterBlock(editor.state.doc, $to.pos)
       : editor.state.doc.content.size;
   return insertMarkdown(editor, at, at, markdown);
 }

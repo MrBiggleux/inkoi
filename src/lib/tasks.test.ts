@@ -18,6 +18,7 @@ const suite = JSON.parse(
   database: Case;
   document: Case;
   taskDetails: Case;
+  cardTasks: Case;
   bulletLog: Case & { day: string; expectedWithoutDay: TaskItem[] };
   reminders: { cases: { date: string; reminder: string; at: string | null }[] };
 };
@@ -39,6 +40,11 @@ describe('tâches partagées avec le cœur (#98)', () => {
 
   it('détails des cases à cocher : échéance, rappel, priorité, indicateur, répétition', () => {
     const { pageId, content, expected } = suite.taskDetails;
+    expect(documentTasks(pageId, content)).toEqual(expected);
+  });
+
+  it('tâche qui ne contient qu’une carte : le titre de la carte, sinon son adresse', () => {
+    const { pageId, content, expected } = suite.cardTasks;
     expect(documentTasks(pageId, content)).toEqual(expected);
   });
 

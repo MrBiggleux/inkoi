@@ -53,6 +53,25 @@
   font-weight: 400;
   pointer-events: none;
 }
+/*
+ * Avancement des cases du contenu, à droite de la ligne de titre (bloc ouvert ou fermé). Le
+ * compteur est hors du flux : le contenu garde toute sa largeur, seul le titre lui laisse la
+ * place (`--task-chars` : la longueur du compte).
+ */
+.prose [data-type='details'] {
+  position: relative;
+}
+.prose [data-type='details'] > .task-progress-slot {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  height: 1.6em;
+}
+.prose [data-type='details'][data-tasks] > div > summary {
+  padding-inline-end: calc(var(--task-chars, 3) * 0.5rem + 28px);
+}
 .prose [data-type='detailsContent'] {
   margin-top: 2px;
 }
@@ -83,6 +102,18 @@
 }
 .prose [data-type='details'][data-heading] > button {
   font-size: calc(1em * var(--heading-scale));
+}
+/* Le compteur reste sur la première ligne du titre, à la hauteur de son bouton. */
+.prose [data-type='details'][data-heading] > .task-progress-slot {
+  top: calc(var(--space) * 1.6);
+  height: 1.3em;
+  font-size: calc(1em * var(--heading-scale));
+}
+.prose [data-type='details'][data-heading='1'] > .task-progress-slot {
+  font-size: calc(1em * var(--heading-scale) * var(--heading-scale) * var(--heading-scale));
+}
+.prose [data-type='details'][data-heading='2'] > .task-progress-slot {
+  font-size: calc(1em * var(--heading-scale) * var(--heading-scale));
 }
 
 /* --- Encadrés ---------------------------------------------------------------------------- */

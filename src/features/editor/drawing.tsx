@@ -646,9 +646,14 @@ function insertOnPen(view: EditorView, event: PointerEvent): boolean {
     if (!at) return false;
     const $pos = state.doc.resolve(at.pos);
     const block = $pos.parent;
-    // Seul un paragraphe vide de premier niveau devient un dessin : écrire au stylet sur du
-    // texte reste une sélection.
-    if (block.type.name !== 'paragraph' || block.content.size > 0 || $pos.depth !== 1) return false;
+    // Seul un paragraphe vide devient un dessin, là où le schéma l'accepte à sa place (la page,
+    // un encadré, un bloc dépliant, une colonne… ; pas la première ligne d'un élément de liste) :
+    // écrire au stylet sur du texte reste une sélection. Une cellule vide de tableau reste une
+    // cellule : le stylet y pose le curseur.
+    if (block.type.name !== 'paragraph' || block.content.size > 0 || $pos.depth < 1) return false;
+    const holder = $pos.node($pos.depth - 1);
+    const index = $pos.index($pos.depth - 1);
+    if (holder.type.spec.tableRole || !holder.canReplaceWith(index, index + 1, type)) return false;
     from = $pos.before();
     to = $pos.after();
   }

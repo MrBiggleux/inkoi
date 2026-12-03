@@ -552,6 +552,18 @@ describe('menu d’une image : clavier', () => {
     expect(document.activeElement).toBe(buttons()[1]);
   });
 
+  it('Tab sur une image sélectionnée qui suit un encadré va à son bouton : elle n’entre pas dans l’encadré', async () => {
+    // Tab fait entrer dans l'encadré le bloc de texte du curseur (`nestingKeys.ts`), jamais un bloc
+    // sélectionné : il doit rester au bouton de l'image.
+    await mount(doc({ type: 'callout', content: [text('Encadré')] }, image({ src: WEB2 })));
+    await select(WEB2);
+    const before = JSON.stringify(editor.getJSON());
+    await key(editor.view.dom, 'Tab', { keyCode: 9 });
+    await settle(10);
+    expect(JSON.stringify(editor.getJSON())).toBe(before);
+    expect(document.activeElement).toBe(buttons()[0]);
+  });
+
   it.each([
     ['touche Menu', 'ContextMenu', {}],
     ['Maj + F10', 'F10', { shiftKey: true }],

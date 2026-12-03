@@ -133,7 +133,7 @@ function cellTasks(pageId: string, content: unknown): TaskItem[] {
   });
 }
 
-interface JsonNode {
+export interface JsonNode {
   type?: string;
   attrs?: Record<string, unknown>;
   content?: JsonNode[];
@@ -161,9 +161,51 @@ export function isBulletTask(node: { type?: string; attrs?: Record<string, unkno
 const ownLine = (node: JsonNode): JsonNode | null =>
   node.content?.find((c) => c.type === 'paragraph') ?? null;
 
+/**
+ * Blocs « carte » et, dans l'ordre, leurs attributs qui peuvent nommer la tâche qui ne contient
+ * qu'eux : un lien affiché en aperçu dans une tâche laisse sa première ligne vide au-dessus de la
+ * carte. Même table dans le cœur (`tasks.rs`, `CARD_TITLES`).
+ */
+export const CARD_TITLES: Readonly<Record<string, readonly string[]>> = {
+  linkPreview: ['title', 'siteTitle', 'url'],
+  pageLink: ['title'],
+  jiraIssue: ['reference'],
+  githubIssue: ['title'],
+  confluencePage: ['title', 'reference'],
+};
+
+/** Titre d'une case à cocher : sa ligne, sinon le titre (ou l'adresse) de sa première carte. */
+function taskTitle(node: JsonNode): string {
+  const line = ownLine(node);
+  const text = (line ? blockText(line) : '').replace(/\s+/g, ' ').trim();
+  if (text) return text;
+  for (const child of node.content ?? [])
+    for (const attr of CARD_TITLES[child.type ?? ''] ?? []) {
+      const value = child.attrs?.[attr];
+      if (typeof value === 'string' && value.trim()) return value.replace(/\s+/g, ' ').trim();
+    }
+  return '';
+}
+
 const hasDate = (node: JsonNode): boolean =>
   (node.type === 'dateMention' && typeof node.attrs?.date === 'string' && !!node.attrs.date) ||
   (node.content ?? []).some(hasDate);
+
+/** Titre d'une puce de tâche : le texte de sa ligne propre, espaces resserrées, sans ses dates. */
+const bulletTitle = (line: JsonNode | null): string =>
+  (line ? blockText(line) : '').replace(/\s+/g, ' ').trim();
+
+/**
+ * Une puce de tâche qui a quelque chose à faire : un titre, ou une date sur sa ligne (l'index la
+ * retient alors par cette date). Une puce vide (celle d'un registre tout juste créé) n'en est pas
+ * une, et ni un saut de ligne, ni une note de bas de page, ni une mention de page sans titre ne la
+ * nomment. Règle unique : l'index des tâches (`documentTasks`) et le compteur d'avancement
+ * (`countTasks`, `taskProgress.ts`) passent par ici.
+ */
+export function isNamedBullet(node: JsonNode): boolean {
+  const line = ownLine(node);
+  return !!line && (!!bulletTitle(line) || hasDate(line));
+}
 
 /** Préfixe de l'identifiant d'une puce sans date : `bullet:<rang parmi les puces de tâches>`. */
 export const BULLET_ROW = 'bullet:';
@@ -190,8 +232,9 @@ export function documentTasks(
     if (bullet) {
       const rank = bullets++;
       const line = ownLine(node);
-      const title = (line ? blockText(line) : '').replace(/\s+/g, ' ').trim();
-      // Puce vide (celle du registre tout juste créé) : rien à faire.
+      const title = bulletTitle(line);
+      // Puce vide (celle du registre tout juste créé) : rien à faire (`isNamedBullet`). Une date
+      // sur la ligne porte la puce elle-même, plus bas.
       if (day && title && !(line && hasDate(line)))
         items.push({
           pageId,
@@ -206,14 +249,13 @@ export function documentTasks(
     // Échéance posée sur la case à cocher (attributs du bloc, détails de la tâche).
     if (node.type === 'taskItem' && isDay(node.attrs?.due) && node.attrs?.id) {
       const attrs = node.attrs;
-      const line = ownLine(node);
       const time =
         typeof attrs.time === 'string' && /^\d{2}:\d{2}$/.test(attrs.time) ? `T${attrs.time}` : '';
       items.push({
         pageId,
         rowId: String(attrs.id),
         propertyId: 'task',
-        title: (line ? blockText(line) : '').replace(/\s+/g, ' ').trim(),
+        title: taskTitle(node),
         date: `${attrs.due}${time}`,
         reminder: typeof attrs.reminder === 'string' ? attrs.reminder : 'none',
         done: attrs.checked === true,

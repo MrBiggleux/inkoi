@@ -199,6 +199,25 @@ Relevés par la chasse aux défauts du 27 novembre 2026 ; à vérifier sur tout 
   Une fois le choix fait, le focus revient au texte.
 - **Une animation ne retarde pas le contenu.** Pas de sortie animée avant de monter la suite
   (`AnimatePresence mode="wait"` avec `exit` animé) : l'entrée s'anime, la sortie est immédiate.
+- **Imbrications** : insérer, déposer, coller ou transformer agit dans le conteneur du curseur (encadré, bloc
+  dépliant, citation, élément de liste, colonne, cellule), à toute profondeur, jamais « après le bloc de premier
+  niveau ». **Tab** fait entrer le bloc dans le conteneur qui le précède, **Maj + Tab** l'en sort ; Entrée sur une
+  ligne vide en fin de conteneur en sort d'un niveau. Un bloc retiré ou déplacé n'emporte jamais son conteneur.
+  Tab ne déplace que le bloc de texte où est le curseur, sélection vide : il rend la main à un menu ouvert au
+  curseur (« / », « @ », « [[ », « : », où il choisit l'entrée), à du texte sélectionné (il passe au contrôle
+  suivant : une case, une carte, la barre de la sélection) et à un bloc sélectionné (image, carte : il mène à ses
+  boutons). Conséquence assumée : dans un bloc de
+  texte qui suit un encadré, un bloc dépliant, une citation ou une liste, Tab modifie le document au lieu de
+  quitter l'éditeur (comme dans Notion, et comme Tab dans une liste) ; on quitte l'éditeur par Tab depuis un bloc
+  sans conteneur avant lui, ou par Maj + Tab depuis un bloc de la page.
+  Une carte de lien prend la place de son lien, dans son conteneur ; dans un élément de liste, la première ligne
+  reste (le schéma la veut), vide et repliée au pointeur fin, et la carte la suit (docs/ARCHITECTURE.md,
+  « Imbrications »).
+- **Avancement des tâches** : `.task-progress` (`base.css`), un petit disque qui se remplit suivi du compte
+  (« 10/39 »), le pourcentage en infobulle et pour les lecteurs d'écran. À droite de la ligne de titre d'un bloc
+  dépliant qui contient des cases, ouvert ou fermé, et dans l'en-tête de la page à côté de la pastille du type.
+  Rien quand il n'y a aucune case. Les nombres sont écrits dans la langue de l'interface (« 1 000/2 500 ») et le
+  libellé suit un changement de langue. C'est le seul motif pour un avancement de cases : ne pas en dessiner un autre.
 
 ## 5. Avant de rendre un écran
 

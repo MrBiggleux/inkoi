@@ -1207,6 +1207,17 @@
   max-width: 100%;
   font-size: 0.75rem;
 }
+/* Pastille du type, puis l'avancement des tâches de la page quand elle a des cases. */
+.page-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.page-meta-row > .kind-pill {
+  flex: 0 1 auto;
+  min-width: 0;
+}
 /*
  * Pastille du type : toujours sur une ligne. L'en-tête réserve la place de ses boutons « Ajouter… »
  * même masqués : sans cela, la pastille se coupait en deux alors que rien ne la gênait. À l'étroit

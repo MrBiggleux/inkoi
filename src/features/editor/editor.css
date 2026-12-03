@@ -361,6 +361,21 @@
   text-decoration: line-through;
   transition: color var(--motion-duration);
 }
+/* Élément de liste dont la première ligne, vide, précède une carte (un lien affiché en aperçu dans
+   une tâche ou une puce : le schéma garde ce paragraphe en tête de l'élément). La ligne se replie et
+   la carte vient à la hauteur de la case ou de la puce ; elle reparaît quand le curseur y entre
+   (`item-head-card`, posé par `itemHead.ts` hors du curseur). Au doigt, elle reste ouverte : une
+   ligne repliée ne se touche pas, et les flèches du clavier manquent pour y entrer. */
+@media (pointer: fine) {
+  .prose p.item-head-card {
+    height: 0;
+    margin: 0;
+    overflow: hidden;
+  }
+  .prose p.item-head-card + * > :first-child {
+    margin-top: 0;
+  }
+}
 /* Tâches enrichies : ligne de détails sous le texte (façon Craft), bouton du survol. */
 .prose ul[data-type='taskList'] li > div {
   flex: 1;

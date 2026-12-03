@@ -659,6 +659,45 @@ input[type='range'] {
   }
 }
 
+/*
+ * Avancement de tâches : un petit disque qui se remplit, suivi du compte (« 10/39 »). La part
+ * faite vient de `--task-progress` (0 à 100), posée sur l'élément. Sur le titre d'un bloc
+ * dépliant et dans l'en-tête de la page (`taskProgress.ts`).
+ */
+.task-progress {
+  --task-progress-color: var(--accent);
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-muted);
+  /* Un repère de l'interface, même posé dans le texte d'une page. */
+  font-family: var(--font-ui);
+  font-size: 0.75rem;
+  font-weight: 500;
+  font-style: normal;
+  letter-spacing: normal;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  user-select: none;
+}
+.task-progress::before {
+  content: '';
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  padding: 1.5px;
+  /* Trait du dessin, pas une bordure d'interface : toujours visible, plus épais en contraste élevé. */
+  border: max(var(--border-width), 1.5px) solid var(--task-progress-color);
+  border-radius: 50%;
+  background: conic-gradient(
+      var(--task-progress-color) calc(var(--task-progress, 0) * 1%),
+      transparent 0
+    )
+    content-box;
+}
+
 /* Aperçu d'une police dans une liste (thème, panneau Apparence). */
 .font-sample {
   display: inline-block;

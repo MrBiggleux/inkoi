@@ -36,6 +36,8 @@ import { mathExtensions } from './math';
 import { mediaExtensions } from './media';
 import { mentionExtensions } from './mentions';
 import { MermaidBlock } from './mermaid';
+import { ItemHead, itemLabel } from './itemHead';
+import { NestingKeys } from './nestingKeys';
 import { DiagramBlock } from './diagramBlock';
 import { PageContext, pageLinkExtensions } from './pageLinks';
 import { PortfolioEmbed } from './portfolioEmbed';
@@ -123,10 +125,13 @@ export function documentExtensions(
       nested: true,
       // Lu à chaque rendu de la case : suit la langue de l'interface.
       a11y: {
-        checkboxLabel: (node) =>
-          node.textContent
-            ? translate('editor.taskCheckbox', { text: node.textContent })
-            : translate('editor.taskCheckboxEmpty'),
+        // Une tâche qui ne contient qu'une carte (un lien affiché en aperçu) porte son titre.
+        checkboxLabel: (node) => {
+          const text = itemLabel(node);
+          return text
+            ? translate('editor.taskCheckbox', { text })
+            : translate('editor.taskCheckboxEmpty');
+        },
       },
     }),
     // Bullet journal (#113) : entrées à puces signifiantes.
@@ -183,6 +188,10 @@ export function documentExtensions(
     DividerVariant,
     PageBreak,
     InsertDrop,
+    // Tab et Maj + Tab : entrer dans un conteneur (encadré, bloc dépliant, citation) et en sortir.
+    // Première ligne vide d'un élément de liste au-dessus d'une carte : repliée hors du curseur.
+    ItemHead,
+    NestingKeys,
     SlashCommands,
   ];
   const editingOnly = new Set(['trailingNode', 'placeholder', 'slashCommands']);

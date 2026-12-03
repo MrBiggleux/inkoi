@@ -89,18 +89,66 @@ export function inlineToMarkdown(nodes: PMNode[]): string {
     .join('');
 }
 
+/** Carte de lien d'un élément de liste dont la première ligne est vide : son lien, sur la ligne. */
+function cardLine(node: PMNode | undefined): { line: string; rest: string } | null {
+  if (!node || !['linkPreview', 'jiraIssue', 'githubIssue'].includes(node.type)) return null;
+  const parts = linkPreviewParts(node);
+  if (!parts) return null;
+  return {
+    line: inlineToMarkdown(parts.title),
+    rest: parts.description.length ? inlineToMarkdown(parts.description) : '',
+  };
+}
+
+/**
+ * Élément de liste : sa première ligne après le marqueur, ses autres blocs en retrait dessous.
+ *
+ * - Le retrait est celui du marqueur de liste (`- ` : deux espaces ; `12. ` : quatre), pas celui de
+ *   la case (`- [ ] `) : à six espaces, un paragraphe ou un encadré sous une tâche était relu comme
+ *   du code, et une sous-tâche comme la suite du texte.
+ * - Première ligne vide au-dessus d'une carte (un lien affiché en aperçu dans une tâche) : le lien
+ *   de la carte prend la ligne, sa description suit en retrait. Vide au-dessus d'un autre bloc :
+ *   ce bloc prend la ligne, pour que l'élément ne commence pas par une ligne blanche.
+ * - Sauf derrière une case, quand ce bloc commence par un marqueur (`BLOCK_START` : sous-liste,
+ *   citation, encadré, qui s'écrit en citation « > 💡 … », code, titre, trait) : « - [ ] - [ ] Sous »
+ *   se relit comme une tâche dont le texte est « - [ ] Sous ». La case reste alors seule sur sa
+ *   ligne et le bloc suit en retrait, sans ligne blanche (le cœur et l'éditeur le relisent tous
+ *   deux dans la tâche).
+ * - Un bloc écrit en HTML (saut de page : `<div style="break-after: page">`) n'a pas de marqueur :
+ *   il reste sur la ligne de la case, et n'est relu ni là ni en retrait.
+ */
 function listItemToMarkdown(item: PMNode, marker: string): string {
-  const parts = children(item);
+  let parts = children(item);
   let body = '';
+  let emptyHead = false;
+  const head = parts[0];
+  if (head?.type === 'paragraph' && !children(head).length && parts.length > 1) {
+    const card = cardLine(parts[1]);
+    if (card) {
+      body = card.line + (card.rest ? `\n\n${card.rest}` : '');
+      parts = [head, ...parts.slice(2)];
+    } else {
+      parts = parts.slice(1);
+      emptyHead = true;
+    }
+  }
   parts.forEach((child, i) => {
+    if (i === 0 && body) return;
     const rendered = blockToMarkdown(child);
     if (i === 0) body = rendered;
-    else body += (child.type.endsWith('List') ? '\n' : '\n\n') + rendered;
+    else body += (LISTS.has(child.type) ? '\n' : '\n\n') + rendered;
   });
-  const pad = ' '.repeat(marker.length);
+  if (emptyHead && marker.endsWith('] ') && BLOCK_START.test(body.split('\n', 1)[0]))
+    body = `\n${body}`;
+  const pad = ' '.repeat(/^\d/.test(marker) ? marker.length : 2);
   const [first = '', ...rest] = body.split('\n');
   return [marker + first, ...rest.map((line) => (line ? pad + line : line))].join('\n');
 }
+
+/** Début de ligne que Markdown lit comme un bloc : liste, citation, clôture de code, titre, tableau, trait. */
+const BLOCK_START = /^(?:[-*+] |\d+[.)] |>|#{1,6} |```|~~~|\||(?:-{3,}|\*{3,}|_{3,})\s*$)/;
+
+const LISTS = new Set(['bulletList', 'orderedList', 'taskList', 'bulletLog']);
 
 function fence(code: string): string {
   const longest = Math.max(2, ...(code.match(/`{3,}/g) ?? []).map((run) => run.length));

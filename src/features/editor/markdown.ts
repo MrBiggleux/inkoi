@@ -2,6 +2,7 @@ import { Extension, type Editor } from '@tiptap/core';
 import { Markdown } from '@tiptap/markdown';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { USER_INSERT } from './imagePending';
+import { holdsBlocks } from './nesting';
 
 /** Début de ligne Markdown : titre, liste, tâche, citation, bloc de code, tableau, séparateur. */
 const BLOCK = /^(#{1,6}\s+\S|[-*+]\s+\S|\d{1,3}[.)]\s+\S|>\s?\S?|```|~~~|\|.+\||(?:[-*_]\s*){3,}$)/;
@@ -43,9 +44,12 @@ export function joinMarkdownLines(lines: string[]): string {
 /** Remplace les blocs sélectionnés (ou celui du curseur) par leur interprétation Markdown. */
 export function interpretMarkdown(editor: Editor): boolean {
   const { $from, $to } = editor.state.selection;
-  // Blocs de premier niveau couverts par la sélection (tout le document après « Tout sélectionner »).
-  const from = $from.depth ? $from.before(1) : $from.pos;
-  const to = $to.depth ? $to.after(1) : $to.pos;
+  // Blocs couverts par la sélection dans leur conteneur commun (la page, un encadré, le contenu
+  // d'un bloc dépliant…) : tout le document après « Tout sélectionner », jamais le conteneur entier
+  // quand le curseur est dans un de ses blocs.
+  const range = $from.blockRange($to, holdsBlocks);
+  const from = range ? range.start : $from.depth ? $from.before(1) : $from.pos;
+  const to = range ? range.end : $to.depth ? $to.after(1) : $to.pos;
   const lines: string[] = [];
   editor.state.doc.nodesBetween(from, to, (node) => {
     if (!node.isTextblock) return true;

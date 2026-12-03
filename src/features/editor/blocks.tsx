@@ -36,6 +36,7 @@ import {
 } from './callouts';
 import { toneLabel } from './colorLabels';
 import { columnCountPlugin } from './columnCount';
+import { setToggleNode, showTaskProgress, toggleNode } from './taskProgress';
 import './blocks.css';
 
 // --- Blocs dépliants et titres dépliants ------------------------------------------------------
@@ -57,18 +58,48 @@ export const Toggle = Details.extend({
       },
     };
   },
+  // La vue de Tiptap ne redessine son bouton que si le bloc s'ouvre ou se ferme : l'avancement
+  // des tâches, lui, change avec le contenu, et se relit donc à chaque mise à jour du bloc.
+  // Elle le redessine aussi avec le nœud de sa création quand le bloc s'ouvre ou se ferme sans
+  // transaction (lecture seule, ouverture différée d'un bloc créé ouvert) : le nœud courant est
+  // donc déclaré ici, à la création et à chaque mise à jour, et `renderToggleButton` s'y fie.
+  addNodeView() {
+    const base = this.parent?.();
+    if (!base) return null;
+    return (props) => {
+      const view = base(props);
+      const toggle = view.dom.firstElementChild;
+      const update = view.update?.bind(view);
+      if (!(toggle instanceof HTMLElement) || !update) return view;
+      setToggleNode(toggle, props.node);
+      view.update = (node, decorations, innerDecorations) => {
+        // Avant la mise à jour de Tiptap, qui peut redessiner le bouton.
+        if (node.type === props.node.type) setToggleNode(toggle, node);
+        const kept = update(node, decorations, innerDecorations);
+        if (kept) showTaskProgress(toggle);
+        return kept;
+      };
+      return view;
+    };
+  },
 }).configure({
   persist: true,
-  // Appelé à la création et à chaque mise à jour du bloc : on en profite pour refléter le niveau de titre.
-  renderToggleButton: ({ element, isOpen, node }) => {
+  // Appelé à la création du bloc et quand il s'ouvre ou se ferme : on en profite pour refléter le
+  // niveau de titre et poser l'avancement de ses tâches.
+  renderToggleButton: ({ element, isOpen, node: given }) => {
     element.setAttribute(
       'aria-label',
       t(isOpen ? 'editor.blocks.collapse' : 'editor.blocks.expand'),
     );
     element.setAttribute('aria-expanded', String(isOpen));
+    // `given` est le nœud de la création de la vue quand aucune transaction n'accompagne
+    // l'ouverture : le nœud courant est celui que la vue a déclaré.
+    const node = toggleNode(element, given);
     const heading = node.attrs.heading as HeadingLevel | null;
     if (heading) element.parentElement?.setAttribute('data-heading', String(heading));
     else element.parentElement?.removeAttribute('data-heading');
+    // Avancement des cases du contenu, à droite du titre (bloc ouvert ou fermé).
+    showTaskProgress(element, node);
   },
 });
 

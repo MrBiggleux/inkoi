@@ -1,6 +1,9 @@
-import { Extension, type Editor, type Range } from '@tiptap/core';
+import { Extension, type ChainedCommands, type Editor, type Range } from '@tiptap/core';
 import { useGitHub } from '@/lib/github';
 import Suggestion from '@tiptap/suggestion';
+import { TextSelection } from '@tiptap/pm/state';
+import { findWrapping } from '@tiptap/pm/transform';
+import { ITEM_TYPES, openSlot, slotAfter } from './nesting';
 import { useDecor } from '@/store/decor';
 import { t, type Messages } from '@/i18n';
 import { useConfluence } from '@/lib/confluence';
@@ -61,6 +64,133 @@ function insertBlock(editor: Editor, range: Range, node: Record<string, unknown>
     .run();
 }
 
+/**
+ * « Texte » : un paragraphe ordinaire le reste, là où il est. Sans cela `setParagraph`, qui ne
+ * trouve rien à changer, retirait le bloc de son conteneur (encadré, citation, élément de liste).
+ */
+function setText(editor: Editor, range: Range) {
+  const chain = editor.chain().focus().deleteRange(range);
+  if (editor.state.doc.resolve(range.from).parent.type.name === 'paragraph') return chain.run();
+  return chain.setParagraph().run();
+}
+
+/**
+ * Liste (puces, numéros, tâches) depuis une ligne qui suit le premier paragraphe d'un élément de
+ * liste : dans une liste du même type, un élément de plus après celui du curseur ; dans une autre,
+ * une sous-liste de ce type dans l'élément. Sans cela la bascule de liste sortait l'élément entier
+ * de sa liste. Ailleurs, la bascule ordinaire.
+ */
+export function setList(
+  editor: Editor,
+  range: Range,
+  list: 'bulletList' | 'orderedList' | 'taskList',
+) {
+  const item = list === 'taskList' ? 'taskItem' : 'listItem';
+  // Astuce Tiptap : les commandes appelées dans `command` écrivent dans la transaction de la
+  // chaîne. La commande tapée retirée et la liste posée partent donc ensemble, et s'annulent
+  // d'un seul Annuler (avant : deux transactions, deux étapes).
+  return editor
+    .chain()
+    .focus()
+    .deleteRange(range)
+    .command(({ state, tr, commands }) => {
+      const toggle = () =>
+        list === 'bulletList'
+          ? commands.toggleBulletList()
+          : list === 'orderedList'
+            ? commands.toggleOrderedList()
+            : commands.toggleTaskList();
+      const { $from } = state.selection;
+      const holder = $from.depth > 1 ? $from.node(-1) : null;
+      if (
+        !holder ||
+        !ITEM_TYPES.has(holder.type.name) ||
+        $from.index(-1) === 0 ||
+        !$from.parent.isTextblock
+      )
+        return toggle();
+      const itemType = state.schema.nodes[item];
+      const listType = state.schema.nodes[list];
+      if ($from.node(-2).type !== listType || holder.type !== itemType || $from.parent.content.size)
+        return commands.wrapInList(list);
+      // Même liste, ligne vide : elle devient l'élément suivant. Les positions lues dans `state`
+      // (le document après le retrait de la commande tapée) ne suivent que les étapes d'ici.
+      const done = tr.steps.length;
+      tr.delete($from.before(), $from.after());
+      const after = tr.mapping.slice(done).map($from.after(-1));
+      tr.insert(after, itemType.createAndFill()!);
+      tr.setSelection(TextSelection.near(tr.doc.resolve(after + 2))).scrollIntoView();
+      return true;
+    })
+    .run();
+}
+
+/**
+ * Citation ou encadré autour du bloc du curseur. Sur la première ligne d'un élément de liste, que
+ * le schéma veut en paragraphe, rien ne pouvait l'entourer et la commande ne faisait rien : le
+ * conteneur se pose alors juste après elle, dans l'élément, le curseur dedans.
+ */
+export function wrapBlock(
+  editor: Editor,
+  range: Range,
+  type: 'blockquote' | 'callout',
+  attrs?: Record<string, unknown>,
+  origin: 'slash' | 'panel' = 'slash',
+) {
+  // Depuis le panneau, on insère : une citation dans une citation s'imbrique. Le « / » tapé dans
+  // une citation la défait, comme la bascule de la barre.
+  const toggled = type === 'blockquote' && origin === 'slash';
+  const wrap = (chain: ChainedCommands) =>
+    toggled ? chain.toggleBlockquote() : chain.wrapIn(type, attrs);
+  // On sait d'abord si le bloc peut être entouré : une chaîne envoie sa transaction même quand une
+  // de ses commandes échoue, et la commande tapée (« /encadré ») serait retirée deux fois, avec le
+  // texte qui la suit.
+  if (wrap(editor.can().chain().deleteRange(range)).run())
+    return wrap(editor.chain().focus().deleteRange(range)).run();
+  // Une seule transaction : la commande tapée retirée et le conteneur posé s'annulent ensemble.
+  const { state } = editor;
+  const nodeType = state.schema.nodes[type];
+  const tr = state.tr.delete(range.from, range.to);
+  const $from = tr.doc.resolve(tr.mapping.map(range.from));
+  const at = $from.depth ? $from.after() : $from.pos;
+  const $at = tr.doc.resolve(at);
+  const fits = $at.parent.canReplaceWith($at.index(), $at.index(), nodeType);
+  if (fits) {
+    tr.insert(at, nodeType.createAndFill(attrs)!);
+    tr.setSelection(TextSelection.near(tr.doc.resolve(at + 2)));
+  }
+  editor.view.focus();
+  // Nulle part où le poser : la commande tapée est retirée quand même, rien d'autre ne change.
+  if (fits || tr.docChanged) editor.view.dispatch(tr.scrollIntoView());
+  return fits;
+}
+
+/**
+ * « Transformer » du menu d'un bloc imbriqué : citation ou encadré autour du bloc `pos`, là où il
+ * est. Un bloc de texte passe par `wrapBlock`, le curseur dedans. Une liste ou une citation est
+ * entourée entière : le curseur dans son premier élément n'entourait rien, et un encadré vide se
+ * posait dans cet élément au lieu d'envelopper la liste.
+ */
+export function wrapBlockAt(editor: Editor, pos: number, type: 'blockquote' | 'callout') {
+  const { state } = editor;
+  const node = state.doc.nodeAt(pos);
+  if (!node) return false;
+  if (node.isTextblock) {
+    const inside = TextSelection.near(state.doc.resolve(pos + 1));
+    editor.view.dispatch(state.tr.setSelection(inside));
+    return wrapBlock(editor, { from: inside.from, to: inside.from }, type, undefined, 'panel');
+  }
+  const range = state.doc.resolve(pos).blockRange(state.doc.resolve(pos + node.nodeSize));
+  const wrapping = range && findWrapping(range, state.schema.nodes[type]);
+  if (!range || !wrapping) return false;
+  const tr = state.tr.wrap(range, wrapping);
+  // Le curseur reste dans le bloc entouré (un cran plus profond).
+  tr.setSelection(TextSelection.near(tr.doc.resolve(pos + 2)));
+  editor.view.focus();
+  editor.view.dispatch(tr.scrollIntoView());
+  return true;
+}
+
 /** Séparateur d'un style donné (#316), suivi d'une ligne vide comme le séparateur ordinaire. */
 function insertDivider(editor: Editor, range: Range, variant: DividerVariant) {
   editor
@@ -79,7 +209,7 @@ const GROUPS: [SlashGroup, Spec[]][] = [
         id: 'text',
         icon: '¶',
         keywords: ['paragraphe', 'text', 'paragraph'],
-        run: (e, r) => e.chain().focus().deleteRange(r).setParagraph().run(),
+        run: (e, r) => void setText(e, r),
       },
       {
         id: 'heading1',
@@ -103,19 +233,19 @@ const GROUPS: [SlashGroup, Spec[]][] = [
         id: 'bulletList',
         icon: '•',
         keywords: ['ul', 'bullet', 'puce'],
-        run: (e, r) => e.chain().focus().deleteRange(r).toggleBulletList().run(),
+        run: (e, r) => void setList(e, r, 'bulletList'),
       },
       {
         id: 'orderedList',
         icon: '1.',
         keywords: ['ol', 'ordered', 'numéro', 'numbered'],
-        run: (e, r) => e.chain().focus().deleteRange(r).toggleOrderedList().run(),
+        run: (e, r) => void setList(e, r, 'orderedList'),
       },
       {
         id: 'taskList',
         icon: '☑',
         keywords: ['todo', 'task', 'checkbox', 'tâche'],
-        run: (e, r) => e.chain().focus().deleteRange(r).toggleTaskList().run(),
+        run: (e, r) => void setList(e, r, 'taskList'),
       },
       // Bullet journal (#113) : tâche, événement, note.
       {
@@ -196,13 +326,13 @@ const GROUPS: [SlashGroup, Spec[]][] = [
         id: 'quote',
         icon: '❝',
         keywords: ['quote', 'blockquote'],
-        run: (e, r) => e.chain().focus().deleteRange(r).toggleBlockquote().run(),
+        run: (e, r, origin) => void wrapBlock(e, r, 'blockquote', undefined, origin),
       },
       {
         id: 'callout',
         icon: '💡',
         keywords: ['callout', 'encadre', 'note', 'info', 'alerte', 'conseil', 'attention'],
-        run: (e, r) => e.chain().focus().deleteRange(r).wrapIn('callout').run(),
+        run: (e, r) => void wrapBlock(e, r, 'callout'),
       },
       // Modèles d'encadré (`callouts.ts`) : « /info », « /astuce »… comme dans Craft.
       ...(
@@ -217,8 +347,7 @@ const GROUPS: [SlashGroup, Spec[]][] = [
         id,
         icon: presetAttrs(preset).emoji,
         keywords: [...keywords],
-        run: (e, r) =>
-          e.chain().focus().deleteRange(r).wrapIn('callout', presetAttrs(preset)).run(),
+        run: (e, r) => void wrapBlock(e, r, 'callout', presetAttrs(preset)),
       })),
       {
         id: 'divider',
@@ -828,6 +957,29 @@ export function filterItems(query: string): SlashItem[] {
   return [...matches].sort((a, b) => ranks.get(a)! - ranks.get(b)!);
 }
 
+/** Commandes qui ne posent que du texte : elles restent dans le titre d'un bloc dépliant. */
+const TEXT_ONLY = new Set<string>(['emoji', 'specialChars']);
+
+/**
+ * Lance une commande du menu « / » sur la plage tapée (`/` et sa saisie). Dans le titre d'un bloc
+ * dépliant, qui ne porte que du texte, un bloc ne peut ni le remplacer ni l'entourer (la commande
+ * ne faisait rien, ou défaisait le bloc dépliant) : la saisie est retirée du titre et la commande
+ * part d'une ligne vide au début du contenu, qui s'ouvre.
+ */
+export function runSlash(editor: Editor, item: SlashItem, range: Range) {
+  const $from = editor.state.doc.resolve(range.from);
+  const key = item.key.replace(/^recent:/, '');
+  if ($from.parent.type.name !== 'detailsSummary' || TEXT_ONLY.has(key))
+    return item.run(editor, range, 'slash');
+  const { tr } = editor.state;
+  tr.delete(range.from, range.to);
+  const slot = slotAfter(tr.doc.resolve(range.from));
+  tr.insert(slot.pos, editor.schema.nodes.paragraph.create());
+  openSlot(tr, slot).setSelection(TextSelection.create(tr.doc, slot.pos + 1));
+  editor.view.dispatch(tr);
+  item.run(editor, { from: slot.pos + 1, to: slot.pos + 1 }, 'slash');
+}
+
 /** Menu « / » pour insérer des blocs, à la Notion / Craft. */
 export const SlashCommands = Extension.create({
   name: 'slashCommands',
@@ -850,7 +1002,7 @@ export const SlashCommands = Extension.create({
           withRecents(filterItems(query), query, recentSlashIds(), t('editor.slash.groups.recent')),
         command: ({ editor, range, props }) => {
           recordSlashUse(props.key.replace(/^recent:/, ''));
-          props.run(editor, range);
+          runSlash(editor, props, range);
         },
         render: floatingMenu<SlashItem>(() => t('editor.slash.empty')),
       }),

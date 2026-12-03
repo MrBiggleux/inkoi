@@ -259,6 +259,7 @@ export const editor: Messages['editor'] = {
   blocks: {
     collapse: 'Collapse',
     expand: 'Expand',
+    taskProgress: 'Tasks done: {done} of {total} ({percent}%)',
     calloutPicker: 'Icon and color',
     callout: {
       presets: 'Presets',

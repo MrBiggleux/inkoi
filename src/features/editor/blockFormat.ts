@@ -1,6 +1,8 @@
 import { Extension, type Editor } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
+import { NodeSelection } from '@tiptap/pm/state';
 import { FONT_STACKS, type FontStack } from '@/features/theme/tokens';
+import { handledIndex, holdsBlocks, ITEM_TYPES } from './nesting';
 
 /**
  * Format des blocs façon Craft (#317) : attributs portés par les blocs, réglés depuis le panneau
@@ -10,7 +12,7 @@ import { FONT_STACKS, type FontStack } from '@/features/theme/tokens';
  *   restent des `heading` (Titre, Sous-titre, En-tête) ;
  * - `align` (gauche, centre, droite, justifié), `indent` (0 à 4) et `font` d'un paragraphe ou
  *   d'un titre ;
- * - `decoration` d'un bloc de premier niveau : `focus` (barre verticale à gauche) ou `block`
+ * - `decoration` d'un bloc, à toute profondeur : `focus` (barre verticale à gauche) ou `block`
  *   (fond teinté arrondi) ; des blocs voisins décorés pareil forment un seul ensemble.
  */
 export const ALIGNS = ['left', 'center', 'right', 'justify'] as const;
@@ -134,16 +136,48 @@ function textBlocks(editor: Editor): { node: PMNode; pos: number }[] {
   return found;
 }
 
-/** Blocs de premier niveau touchés par la sélection (décorations). */
-function topBlocks(editor: Editor): { node: PMNode; pos: number }[] {
+const CELLS = new Set(['tableCell', 'tableHeader']);
+
+/**
+ * Blocs que la sélection décore (Focus, Bloc, fond), à toute profondeur. Une sélection qui touche
+ * plusieurs blocs de son conteneur commun (la page, un encadré, le contenu d'un bloc dépliant, une
+ * citation, une colonne…) les prend tous. Dans un seul bloc, c'est celui qui porte la poignée
+ * (`handledIndex` : la première ligne d'un encadré est l'encadré, celle d'un élément de liste est
+ * l'élément, le titre d'un bloc dépliant est le bloc dépliant) ; un élément de liste donne sa
+ * liste. Un bloc qui ne porte pas `attr` (un encadré n'a pas de fond choisi) ne reçoit rien, et rien
+ * ne remonte à son conteneur. Le texte d'une cellule reste le tableau, comme avant ; un bloc posé
+ * dans une cellule (encadré, liste…) se décore lui-même.
+ *
+ * Avant, seuls les blocs de la page se décoraient : dans des colonnes, rien ne se passait, et dans
+ * un encadré ou un bloc dépliant le conteneur entier était décoré, quel que soit le bloc du curseur.
+ */
+function formatBlocks(editor: Editor, attr: string): { node: PMNode; pos: number }[] {
   const { doc, selection } = editor.state;
-  const found: { node: PMNode; pos: number }[] = [];
-  doc.forEach((node, pos) => {
-    if (pos + node.nodeSize > selection.from && pos < selection.to) found.push({ node, pos });
+  const { $from, $to } = selection;
+  let depth = $from.sharedDepth($to.pos);
+  while (depth > 0 && !holdsBlocks($from.node(depth))) depth--;
+  const start = $from.start(depth);
+  const touched: { node: PMNode; pos: number }[] = [];
+  $from.node(depth).forEach((node, offset) => {
+    const pos = start + offset;
+    if (pos + node.nodeSize > selection.from && pos < selection.to) touched.push({ node, pos });
     else if (selection.empty && pos <= selection.from && selection.from <= pos + node.nodeSize)
-      found.push({ node, pos });
+      touched.push({ node, pos });
   });
-  return found.slice(0, selection.empty ? 1 : undefined);
+  if (touched.length > 1 && !selection.empty) return touched;
+
+  // Un seul bloc : sa lignée, du premier niveau au plus profond.
+  const chain: { node: PMNode; pos: number }[] = [];
+  for (let d = 1; d <= $from.depth; d++) chain.push({ pos: $from.before(d), node: $from.node(d) });
+  if (selection instanceof NodeSelection && selection.node.isBlock)
+    chain.push({ pos: selection.from, node: selection.node });
+  let index = handledIndex(doc, chain);
+  if (index > 0 && chain[index].node.isTextblock && CELLS.has(chain[index - 1].node.type.name))
+    index = chain.findLastIndex((link, i) => i < index && link.node.type.name === 'table');
+  // Un élément de liste ne se décore pas seul : sa liste.
+  if (index > 0 && ITEM_TYPES.has(chain[index].node.type.name)) index--;
+  if (index < 0) return touched.slice(0, 1);
+  return attr in chain[index].node.attrs ? [chain[index]] : [];
 }
 
 /** Change un attribut des blocs donnés, en une seule étape d'historique. */
@@ -185,9 +219,9 @@ export function changeIndent(editor: Editor, delta: 1 | -1) {
   );
 }
 
-/** Décoration Focus ou Bloc des blocs de premier niveau de la sélection (`null` : aucune). */
+/** Décoration Focus ou Bloc des blocs de la sélection, dans leur conteneur (`null` : aucune). */
 export const setDecoration = (editor: Editor, decoration: Decoration | null) =>
-  setAttr(editor, topBlocks(editor), 'decoration', () => decoration);
+  setAttr(editor, formatBlocks(editor, 'decoration'), 'decoration', () => decoration);
 
 /** Style de texte : titres (niveaux 1 à 3), ou paragraphe Fort, Corps ou Légende. */
 export function setTextStyle(editor: Editor, style: TextStyleId) {
@@ -211,7 +245,7 @@ export interface FormatState {
 
 export function formatState(editor: Editor): FormatState {
   const block = textBlocks(editor)[0]?.node;
-  const top = topBlocks(editor)[0]?.node;
+  const top = formatBlocks(editor, 'decoration')[0]?.node;
   let textStyle: TextStyleId | null = null;
   if (block?.type.name === 'heading')
     textStyle =
@@ -227,9 +261,9 @@ export function formatState(editor: Editor): FormatState {
   };
 }
 
-/** Fond coloré (attribut `background` de `BlockColor`) des blocs de premier niveau de la sélection. */
+/** Fond coloré (attribut `background` de `BlockColor`) des blocs de la sélection, dans leur conteneur. */
 export const setBlockBackground = (editor: Editor, tone: string | null) =>
-  setAttr(editor, topBlocks(editor), 'background', () => tone);
+  setAttr(editor, formatBlocks(editor, 'background'), 'background', () => tone);
 
 /**
  * Couleur du texte : la sélection, ou tout le texte du bloc au curseur si rien n'est

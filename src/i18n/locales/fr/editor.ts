@@ -295,6 +295,7 @@ export const editor = {
   blocks: {
     collapse: 'Replier',
     expand: 'Déplier',
+    taskProgress: 'Tâches terminées : {done} sur {total} ({percent} %)',
     calloutPicker: 'Icône et couleur',
     callout: {
       presets: 'Modèles',

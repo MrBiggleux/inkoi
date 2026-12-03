@@ -1044,12 +1044,18 @@ describe('aperçu de lien : transformer en carte, là où une carte peut prendre
         content: [{ type: 'taskItem', attrs: { checked: false }, content: [link()] }],
       },
     ],
-  ])('%s : pas proposé, rien ne change', (_, content) => {
+  ])('%s : la carte suit le premier paragraphe de l’élément, vidé et gardé', (_, content) => {
+    // Le premier bloc d'un élément de liste ne peut être qu'un paragraphe : il reste, vide, et
+    // l'élément montre la carte (avant : pas proposé, et « Afficher en aperçu » posait la carte
+    // après toute la liste).
     const { offered, done, json } = transform(content);
-    expect([offered, done]).toEqual([false, false]);
-    expect(cardsOf(json)).toEqual([]);
-    // Dans le bloc essayé (l'éditeur garde un paragraphe vide en fin de document).
-    expect(emptyParagraphs(json.content![0])).toBe(0);
+    expect([offered, done]).toEqual([true, true]);
+    expect(cardsOf(json)).toEqual([
+      { url: SITE, status: 'pending', title: 'Mon lien', layout: 'card' },
+    ]);
+    const item = json.content![0].content![0] as JSONContent;
+    expect(item.content?.map((node) => node.type)).toEqual(['paragraph', 'linkPreview']);
+    expect(emptyParagraphs(json.content![0])).toBe(1);
   });
 
   it.each([
