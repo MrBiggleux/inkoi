@@ -179,7 +179,11 @@
     background var(--motion-duration),
     box-shadow var(--motion-duration);
 }
-.sync-choice button:hover {
+.sync-choice button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.sync-choice button:hover:not(:disabled) {
   background: var(--bg-hover);
 }
 .sync-choice button.active {
@@ -366,8 +370,25 @@
 
 /* --- Déplacer ou copier le coffre (M2.5) -------------------------------------- */
 
-.sync-vault-actions {
+:is(.sync-setup, .sync-unlock) .setting + .row {
+  margin-top: 12px;
+}
+/* Une action par ligne ; le bouton passe sous son texte quand la place manque. */
+.sync-vault-actions .setting {
   flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.sync-vault-actions .setting > div {
+  flex: 1 1 240px;
+}
+@media (pointer: coarse) {
+  .sync-vault-actions .btn,
+  .sync-setup .btn,
+  .sync-unlock .btn,
+  .sync-notice .btn,
+  .sync-relocate .btn {
+    min-height: 44px;
+  }
 }
 /* Avertissement qui porte un titre, un chemin et des boutons. */
 .sync-notice > div {

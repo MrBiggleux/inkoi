@@ -721,7 +721,7 @@ export interface Backend {
    */
   secretsStatus(): Promise<SecretsStatus>;
 
-  /* Synchronisation (application seulement) */
+  /* Synchronisation (simulée en démonstration) */
   syncStatus(): Promise<SyncStatus>;
   /** Choix du dossier par la boîte de dialogue native, ouverte par le cœur (`null` si annulé). */
   syncChooseFolder(): Promise<FolderInfo | null>;

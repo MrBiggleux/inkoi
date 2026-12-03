@@ -15,7 +15,14 @@ export type Outcome =
   | { mode: RelocateMode; note: 'free' | 'sameVault' | 'sameVaultComplete' }
   | {
       mode: null;
-      note: 'sameVaultCopy' | 'otherVault' | 'occupied' | 'current' | 'notYet';
+      note:
+        | 'sameVaultCopy'
+        | 'otherVault'
+        | 'otherVaultJoin'
+        | 'occupied'
+        | 'current'
+        | 'notYet'
+        | 'notHere';
       recheck?: true;
     };
 
@@ -24,14 +31,26 @@ export type Outcome =
  * coffre, texte de contrôle relu avec la clé, dossier libre) : ceci ne sert qu'à dire d'avance ce
  * qui va se passer.
  */
-export function outcomeOf(intent: RelocateIntent, destination: DestinationInfo): Outcome {
+export function outcomeOf(
+  intent: RelocateIntent,
+  destination: DestinationInfo,
+  unlocked = true,
+): Outcome {
+  // Changer de dossier ne transporte rien : le coffre doit déjà être là, ou y arriver (un outil de
+  // synchronisation qui copie encore laisse un dossier « occupé », sans en-tête). S'il n'a pas
+  // bougé, c'est « Déplacer le coffre » qu'il fallait, proposé seulement coffre ouvert.
+  const absent: Outcome = {
+    mode: null,
+    note: intent === 'change' && destination.sourceAvailable && unlocked ? 'notHere' : 'notYet',
+    recheck: true,
+  };
   switch (destination.state) {
     case 'current':
       return { mode: null, note: 'current' };
     case 'other-vault':
-      return { mode: null, note: 'otherVault' };
+      return { mode: null, note: intent === 'change' ? 'otherVaultJoin' : 'otherVault' };
     case 'occupied':
-      return { mode: null, note: 'occupied' };
+      return intent === 'change' ? absent : { mode: null, note: 'occupied' };
     case 'same-vault':
       if (intent === 'copy') return { mode: null, note: 'sameVaultCopy' };
       // Le dossier courant se lit encore : la destination, peut-être plus ancienne, est d'abord
@@ -42,8 +61,7 @@ export function outcomeOf(intent: RelocateIntent, destination: DestinationInfo):
       };
     case 'free':
       // Rien à copier depuis un dossier qui n'a plus le coffre : on attend qu'il arrive ici.
-      if (intent === 'change' || !destination.sourceAvailable)
-        return { mode: null, note: 'notYet', recheck: true };
+      if (intent === 'change' || !destination.sourceAvailable) return absent;
       return { mode: intent === 'copy' ? 'copy' : 'move', note: 'free' };
   }
 }

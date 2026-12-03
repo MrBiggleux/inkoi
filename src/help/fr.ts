@@ -471,8 +471,8 @@ export const fr: HelpContent = {
         {
           type: 'steps',
           items: [
-            'Sur le premier appareil, celui qui fait référence : Réglages › Synchronisation, choisissez le dossier, puis **Créer un coffre** et une **phrase secrète**. Laissez-le synchroniser une fois.',
-            'Sur l’autre appareil, attendez que votre outil (QSync, OneDrive…) ait copié le dossier « Inkoi », choisissez le même dossier, **Rejoindre un coffre**, et saisissez la même phrase. Si le coffre n’est pas encore arrivé, Inkoi le dit et attend (« Vérifier à nouveau ») au lieu d’en créer un second.',
+            'Sur le premier appareil, celui qui fait référence : Réglages › Synchronisation, **Créer un coffre**, puis choisissez le dossier et une **phrase secrète**. Laissez-le synchroniser une fois.',
+            'Sur l’autre appareil, attendez que votre outil (QSync, OneDrive…) ait copié le dossier « Inkoi », puis **Rejoindre un coffre** : choisissez le même dossier et saisissez la même phrase. Si le coffre n’est pas encore arrivé, Inkoi le dit et attend (« Vérifier à nouveau ») au lieu d’en créer un second.',
             'Pour partir du premier appareil (une copie miroir), choisissez **Reprendre le coffre** : cet appareil prend les pages et les espaces du coffre, sans lui envoyer les siens. Une copie de sa base est faite avant, et ses pages vont à la corbeille. **Fusionner** ajoute au contraire ses pages à celles du coffre.',
           ],
         },
@@ -482,7 +482,7 @@ export const fr: HelpContent = {
         },
         {
           type: 'p',
-          text: 'Pour **changer le dossier du coffre** sans en créer un nouveau, utilisez **Déplacer le coffre…** (Réglages › Synchronisation) : le coffre est copié dans le dossier choisi, la copie est contrôlée, puis cet appareil y est relié sans rien renvoyer. L’ancien dossier reste en place ; sa suppression vous est proposée à part. Sur les autres appareils, **Changer de dossier…** les relie au nouveau dossier. **Copier le coffre…** en fait une copie sur une clé USB, un disque externe ou un partage réseau : elle se reprend sur n’importe quel ordinateur par **Rejoindre un coffre** puis **Reprendre le coffre**, avec la phrase secrète.',
+          text: 'Pour **changer le dossier du coffre** sans en créer un nouveau, utilisez **Déplacer le coffre…** (Réglages › Synchronisation) : le coffre est copié dans le dossier choisi, la copie est contrôlée, puis cet appareil y est relié sans rien renvoyer. L’ancien dossier reste en place ; sa suppression vous est proposée à part. Sur les autres appareils, **Changer de dossier…** les relie au nouveau dossier. Pour rejoindre un **autre** coffre, déconnectez d’abord l’appareil. **Copier le coffre…** en fait une copie sur une clé USB, un disque externe ou un partage réseau : elle se reprend sur n’importe quel ordinateur par **Rejoindre un coffre** puis **Reprendre le coffre**, avec la phrase secrète.',
         },
         {
           type: 'tip',

@@ -2,8 +2,7 @@ import type { Messages } from '../../index';
 
 export const sync: Messages['sync'] = {
   title: 'Sync',
-  unavailable:
-    'Sync between devices goes through a folder on your computer (OneDrive, Google Drive, NAS…): it is available in the desktop app.',
+  demo: 'Demo: sync is simulated, no folder is read or written.',
   secret: {
     show: 'Show',
     hide: 'Hide',
@@ -22,13 +21,13 @@ export const sync: Messages['sync'] = {
       'Inkoi stores your pages in a folder you already sync. Everything is encrypted on this device before being written there: the storage service only sees unreadable files.',
     oneDriveAlt: 'or Google Drive for desktop',
     nasAlt: 'network share, Synology Drive, Syncthing…',
-    folderStep: '1. Folder',
-    existingVault: 'Existing vault: enter its passphrase',
+    folderStep: '1. Vault and folder',
+    existingVault: 'Vault found here: enter its passphrase to join it',
     newVault: 'A new vault will be created here',
     noVaultYet: 'No vault here yet',
     change: 'Change',
-    folderHint:
-      'On the first device, choose your OneDrive folder for example: a “Inkoi” subfolder will be created in it. On the next ones, choose the same folder.',
+    folderCreate: 'Your OneDrive folder for example: an “Inkoi” subfolder will be created in it.',
+    folderJoin: 'The same folder as on your other device.',
     chooseFolder: 'Choose a folder…',
     passphraseStep: '2. Vault passphrase',
     joinStep: '2. Join the vault',
@@ -49,11 +48,11 @@ export const sync: Messages['sync'] = {
       'Before joining, Inkoi saves a copy of this device’s database (in the “backups” folder of the app data). Its pages then go to the trash, where they can be restored; its spaces give way to those of the vault.',
     emptyVault:
       'No device has published any page in this vault yet: make sure the folder copy is complete before taking over the vault.',
-    modeLabel: 'This folder',
+    modeLabel: 'Create or join a vault',
     modeCreate: 'Create a vault',
     modeCreateHint: 'First device: your pages become the reference for the next ones.',
     modeJoin: 'Join a vault',
-    modeJoinHint: 'Another device has already created the vault in this folder.',
+    modeJoinHint: 'Another device has already created the vault: this one is linked to it.',
     notYet:
       'No vault here yet. Check that you chose the same folder as on the other device, or wait for your sync tool (QSync, OneDrive…) to finish copying the “Inkoi” folder. No second vault is created.',
     recheck: 'Check again',
@@ -83,7 +82,6 @@ export const sync: Messages['sync'] = {
     action: 'Unlock',
   },
   phase: {
-    unavailable: 'Unavailable',
     off: 'Off',
     locked: 'Vault locked',
     idle: 'Up to date',
@@ -127,6 +125,17 @@ export const sync: Messages['sync'] = {
   disconnectConfirm: 'Confirm disconnection',
   disconnectHint:
     'The pages stay on this device and in the folder; the key is removed from the keychain.',
+  /** “Vault” section: when each `relocate` button is useful, and disconnection. */
+  actions: {
+    change: 'The vault is already elsewhere',
+    changeHint: 'Links this device to the folder where the vault now is.',
+    move: 'Take the vault elsewhere',
+    moveHint: 'Copies it to another folder, then links this device to it.',
+    copy: 'Keep a copy',
+    copyHint: 'On a USB stick, a drive… The sync folder does not change.',
+    leave: 'Join another vault, or stop',
+    leaveHint: 'To join another one, disconnect this device first, then choose “Join a vault”.',
+  },
   /** Move or copy the vault (M2.5, `RelocateVault.tsx`). */
   relocate: {
     move: 'Move the vault…',
@@ -155,8 +164,12 @@ export const sync: Messages['sync'] = {
       sameVaultCopy:
         'This folder already contains a copy of this vault: choose another one, or remove it first',
       otherVault: 'This folder contains another vault: choose another one',
+      otherVaultJoin:
+        'This folder contains another vault. To join it, disconnect this device first, then choose “Join a vault”',
       occupied: 'This folder already contains other files: choose an empty folder',
       current: 'This is already the vault folder',
+      notHere:
+        'This vault is not in this folder. To take it there, use “Move the vault…”; if your sync tool is copying it there, wait for it to finish',
       notYet:
         'No vault here for now: check the folder, or wait for your sync tool to finish copying it',
     },

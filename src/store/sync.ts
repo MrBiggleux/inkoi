@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { flushPendingSaves } from '@/lib/hooks';
 import { attachmentsArrived } from '@/lib/useAttachmentUrl';
-import { syncApi, syncAvailable, type SyncReport, type SyncStatus } from '@/lib/sync';
+import { syncApi, type SyncReport, type SyncStatus } from '@/lib/sync';
 import { useToasts } from './toasts';
 import { useLibrary } from './library';
 import { settleWrites, useWorkspace } from './workspace';
@@ -9,8 +9,8 @@ import { useSpaces } from './spaces';
 import { useVersions } from './versions';
 import { describeError, t } from '@/i18n';
 
-/** Hors service, non configurée, coffre verrouillé, à jour, en cours, en erreur. */
-export type SyncPhase = 'unavailable' | 'off' | 'locked' | 'idle' | 'syncing' | 'error';
+/** Non configurée, coffre verrouillé, à jour, en cours, en erreur. */
+export type SyncPhase = 'off' | 'locked' | 'idle' | 'syncing' | 'error';
 
 interface SyncState {
   status: SyncStatus | null;
@@ -29,7 +29,6 @@ const INTERVAL_MS = 60_000;
 const FOCUS_MIN_GAP_MS = 20_000;
 
 function phaseOf(status: SyncStatus | null): SyncPhase {
-  if (!syncAvailable) return 'unavailable';
   if (!status?.configured) return 'off';
   if (!status.unlocked) return 'locked';
   return status.lastError ? 'error' : 'idle';
@@ -64,10 +63,9 @@ export async function settleScreen(): Promise<void> {
 
 export const useSync = create<SyncState>((set, get) => ({
   status: null,
-  phase: syncAvailable ? 'off' : 'unavailable',
+  phase: 'off',
 
   async load() {
-    if (!syncAvailable) return;
     const status = await syncApi.status();
     set({ status, phase: phaseOf(status) });
   },
@@ -76,7 +74,7 @@ export const useSync = create<SyncState>((set, get) => ({
 
   async run(manual = false) {
     const { status } = get();
-    if (!syncAvailable || !status?.configured || !status.unlocked) return null;
+    if (!status?.configured || !status.unlocked) return null;
     if (running) {
       again = true;
       return null;
@@ -163,7 +161,6 @@ function announce(report: SyncReport, manual: boolean) {
  * et quelques secondes après une modification. Renvoie la fonction d'arrêt.
  */
 export function startSyncLoop(): () => void {
-  if (!syncAvailable) return () => undefined;
   const { load, run } = useSync.getState();
   const auto = () => !!useSync.getState().status?.auto;
   let changeTimer: ReturnType<typeof setTimeout> | undefined;

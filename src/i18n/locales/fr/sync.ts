@@ -5,8 +5,7 @@
  */
 export const sync = {
   title: 'Synchronisation',
-  unavailable:
-    "La synchronisation entre appareils passe par un dossier de votre ordinateur (OneDrive, Google Drive, NAS…) : elle est disponible dans l'application de bureau.",
+  demo: 'Démonstration : la synchronisation est simulée, aucun dossier n’est lu ni écrit.',
   secret: {
     show: 'Afficher',
     hide: 'Masquer',
@@ -26,13 +25,13 @@ export const sync = {
       "Inkoi dépose vos pages dans un dossier que vous synchronisez déjà. Tout est chiffré sur cet appareil avant d'y être écrit : le service de stockage ne voit que des fichiers illisibles.",
     oneDriveAlt: 'ou Google Drive pour ordinateur',
     nasAlt: 'partage réseau, Synology Drive, Syncthing…',
-    folderStep: '1. Dossier',
-    existingVault: 'Coffre existant : saisissez sa phrase secrète',
+    folderStep: '1. Coffre et dossier',
+    existingVault: 'Coffre trouvé ici : saisissez sa phrase secrète pour le rejoindre',
     newVault: 'Un nouveau coffre sera créé ici',
     noVaultYet: 'Aucun coffre ici pour le moment',
     change: 'Changer',
-    folderHint:
-      'Sur le premier appareil, choisissez par exemple votre dossier OneDrive : un sous-dossier « Inkoi » y sera créé. Sur les suivants, choisissez le même dossier.',
+    folderCreate: 'Par exemple votre dossier OneDrive : un sous-dossier « Inkoi » y sera créé.',
+    folderJoin: 'Le même dossier que sur votre autre appareil.',
     chooseFolder: 'Choisir un dossier…',
     passphraseStep: '2. Phrase secrète du coffre',
     joinStep: '2. Rejoindre le coffre',
@@ -53,11 +52,11 @@ export const sync = {
       'Avant de rejoindre, Inkoi enregistre une copie de la base de cet appareil (dossier « backups » des données de l’application). Ses pages vont ensuite à la corbeille, restaurables ; ses espaces cèdent la place à ceux du coffre.',
     emptyVault:
       'Aucun appareil n’a encore publié de page dans ce coffre : vérifiez que la copie du dossier est complète avant de reprendre le coffre.',
-    modeLabel: 'Ce dossier',
+    modeLabel: 'Créer ou rejoindre un coffre',
     modeCreate: 'Créer un coffre',
     modeCreateHint: 'Premier appareil : vos pages seront la référence des suivants.',
     modeJoin: 'Rejoindre un coffre',
-    modeJoinHint: 'Un autre appareil a déjà créé le coffre dans ce dossier.',
+    modeJoinHint: 'Un autre appareil a déjà créé le coffre : celui-ci s’y relie.',
     notYet:
       'Pas encore de coffre ici. Vérifiez que vous avez choisi le même dossier que sur l’autre appareil, ou attendez que votre outil de synchronisation (QSync, OneDrive…) ait fini de copier le dossier « Inkoi ». Aucun second coffre n’est créé.',
     recheck: 'Vérifier à nouveau',
@@ -88,7 +87,6 @@ export const sync = {
   },
   /** Titre de l'état, en tête du tableau de bord. */
   phase: {
-    unavailable: 'Indisponible',
     off: 'Désactivée',
     locked: 'Coffre verrouillé',
     idle: 'À jour',
@@ -135,6 +133,18 @@ export const sync = {
   disconnectConfirm: 'Confirmer la déconnexion',
   disconnectHint:
     'Les pages restent sur cet appareil et dans le dossier ; la clé est retirée du trousseau.',
+  /** Section « Coffre » : la situation où sert chaque bouton de `relocate`, et la déconnexion. */
+  actions: {
+    change: 'Le coffre est déjà ailleurs',
+    changeHint: 'Relie cet appareil au dossier où le coffre se trouve maintenant.',
+    move: 'Transporter le coffre',
+    moveHint: 'Le copie dans un autre dossier, puis y relie cet appareil.',
+    copy: 'Garder une copie',
+    copyHint: 'Sur une clé USB, un disque… Le dossier de synchronisation ne change pas.',
+    leave: 'Rejoindre un autre coffre, ou arrêter',
+    leaveHint:
+      'Pour en rejoindre un autre, déconnectez d’abord cet appareil, puis choisissez « Rejoindre un coffre ».',
+  },
   /** Déplacer ou copier le coffre (M2.5, `RelocateVault.tsx`). */
   relocate: {
     move: 'Déplacer le coffre…',
@@ -163,8 +173,12 @@ export const sync = {
       sameVaultCopy:
         'Ce dossier contient déjà une copie de ce coffre : choisissez-en un autre, ou retirez-la d’abord',
       otherVault: 'Ce dossier contient un autre coffre : choisissez-en un autre',
+      otherVaultJoin:
+        'Ce dossier contient un autre coffre. Pour le rejoindre, déconnectez d’abord cet appareil, puis choisissez « Rejoindre un coffre »',
       occupied: 'Ce dossier contient déjà d’autres fichiers : choisissez un dossier vide',
       current: 'C’est déjà le dossier du coffre',
+      notHere:
+        'Ce coffre n’est pas dans ce dossier. Pour l’y transporter, utilisez « Déplacer le coffre… » ; si votre outil de synchronisation est en train de l’y copier, attendez qu’il ait fini',
       notYet:
         'Pas de coffre ici pour le moment : vérifiez le dossier, ou attendez que votre outil de synchronisation ait fini de le copier',
     },

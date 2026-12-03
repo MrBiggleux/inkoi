@@ -471,8 +471,8 @@ export const sr: HelpContent = {
         {
           type: 'steps',
           items: [
-            'Na prvom uređaju, onom koji je polazna tačka: Podešavanja › Sinhronizacija, izaberi fasciklu, zatim **Napravi sef** i **lozinku**. Pusti ga da se jednom sinhronizuje.',
-            'Na drugom uređaju sačekaj da alat (QSync, OneDrive…) kopira fasciklu „Inkoi”, izaberi istu fasciklu, **Pridruži se sefu** i unesi istu lozinku. Ako sef još nije stigao, Inkoi to kaže i čeka („Proveri ponovo”) umesto da napravi drugi.',
+            'Na prvom uređaju, onom koji je polazna tačka: Podešavanja › Sinhronizacija, **Napravi sef**, zatim izaberi fasciklu i **lozinku**. Pusti ga da se jednom sinhronizuje.',
+            'Na drugom uređaju sačekaj da alat (QSync, OneDrive…) kopira fasciklu „Inkoi”, zatim **Pridruži se sefu**: izaberi istu fasciklu i unesi istu lozinku. Ako sef još nije stigao, Inkoi to kaže i čeka („Proveri ponovo”) umesto da napravi drugi.',
             'Da bi krenuo od prvog uređaja (kopija u ogledalu), izaberi **Preuzmi sef**: ovaj uređaj preuzima stranice i prostore iz sefa, a svoje ne šalje. Pre toga se pravi kopija njegove baze, a njegove stranice idu u korpu. **Spoji** umesto toga dodaje njegove stranice onima iz sefa.',
           ],
         },
@@ -482,7 +482,7 @@ export const sr: HelpContent = {
         },
         {
           type: 'p',
-          text: 'Da **promeniš fasciklu sefa** bez pravljenja novog sefa, koristi **Premesti sef…** (Podešavanja › Sinhronizacija): sef se kopira u izabranu fasciklu, kopija se proverava, a zatim se ovaj uređaj povezuje sa njom bez ponovnog slanja. Stara fascikla ostaje na mestu; njeno brisanje se nudi posebno. Na ostalim uređajima, **Promeni fasciklu…** ih povezuje sa novom fasciklom. **Kopiraj sef…** pravi kopiju na USB memoriji, spoljnom disku ili mrežnom deljenju: može se preuzeti na bilo kom računaru preko **Pridruži se sefu** pa **Preuzmi sef**, pomoću tajne fraze.',
+          text: 'Da **promeniš fasciklu sefa** bez pravljenja novog sefa, koristi **Premesti sef…** (Podešavanja › Sinhronizacija): sef se kopira u izabranu fasciklu, kopija se proverava, a zatim se ovaj uređaj povezuje sa njom bez ponovnog slanja. Stara fascikla ostaje na mestu; njeno brisanje se nudi posebno. Na ostalim uređajima, **Promeni fasciklu…** ih povezuje sa novom fasciklom. Za pridruživanje **drugom** sefu prvo prekini vezu uređaja. **Kopiraj sef…** pravi kopiju na USB memoriji, spoljnom disku ili mrežnom deljenju: može se preuzeti na bilo kom računaru preko **Pridruži se sefu** pa **Preuzmi sef**, pomoću tajne fraze.',
         },
         {
           type: 'tip',

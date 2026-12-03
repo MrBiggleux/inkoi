@@ -11,7 +11,7 @@ export function SyncIndicator() {
   const phase = useSync((s) => s.phase);
   const status = useSync((s) => s.status);
   const openSettings = useUiStore((s) => s.openSettings);
-  if (phase === 'unavailable' || phase === 'off') return null;
+  if (phase === 'off') return null;
 
   const Icon =
     phase === 'syncing'

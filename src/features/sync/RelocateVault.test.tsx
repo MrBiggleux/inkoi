@@ -154,8 +154,21 @@ describe('ce que permet la destination', () => {
 
   it('changer de dossier : seulement là où ce coffre se trouve déjà', () => {
     expect(outcomeOf('change', destination('same-vault')).mode).toBe('relink');
-    expect(outcomeOf('change', destination('free')).mode).toBeNull();
-    expect(outcomeOf('change', destination('other-vault')).mode).toBeNull();
+    // Coffre resté à sa place : « Déplacer » est cité, sauf s'il est verrouillé (pas proposé).
+    // Un dossier « occupé » est peut-être un coffre dont l'en-tête n'est pas encore arrivé.
+    for (const state of ['free', 'occupied'] as const) {
+      expect(outcomeOf('change', destination(state))).toEqual({
+        mode: null,
+        note: 'notHere',
+        recheck: true,
+      });
+      expect(outcomeOf('change', destination(state), false).note).toBe('notYet');
+      expect(outcomeOf('change', destination(state, false)).note).toBe('notYet');
+    }
+    expect(outcomeOf('change', destination('other-vault'))).toEqual({
+      mode: null,
+      note: 'otherVaultJoin',
+    });
   });
 });
 
@@ -354,6 +367,24 @@ describe('la fenêtre', () => {
       await click('Choisir le dossier…');
       expect(text()).toContain(message);
       expect(button('Copier et relier cet appareil').disabled).toBe(true);
+      unmount!();
+      document.body.replaceChildren();
+    }
+    unmount = undefined;
+    expect(relocate).not.toHaveBeenCalled();
+  });
+
+  it('changer de dossier : dit quoi faire quand ce coffre n’y est pas', async () => {
+    for (const [state, message] of [
+      ['free', 'utilisez « Déplacer le coffre… »'],
+      ['occupied', 'utilisez « Déplacer le coffre… »'],
+      ['other-vault', 'Pour le rejoindre, déconnectez d’abord cet appareil'],
+    ] as const) {
+      choose.mockResolvedValue(destination(state));
+      await open('change');
+      await click('Choisir le dossier…');
+      expect(text()).toContain(message);
+      expect(button('Relier cet appareil').disabled).toBe(true);
       unmount!();
       document.body.replaceChildren();
     }

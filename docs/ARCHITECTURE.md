@@ -59,7 +59,7 @@ blanche au démarrage.
 
 **Mode démo** : pages d'exemple du premier lancement plus un dossier « Démo » (journal, base, réunion, carnet, suivi
 de projet Jira et Confluence), IA simulée en flux (aucune clé enregistrée ni envoyée), Jira et Confluence simulés (site
-« Acme (démo) », tickets et pages fictifs), synchronisation réservée à l'application. Tout se perd au rechargement ; un badge « Démo » le rappelle.
+« Acme (démo) », tickets et pages fictifs), synchronisation simulée (aucun dossier lu ni écrit ; `?sync=on`, `locked`, `missing` ou `locked-missing` pour l'état de départ). Tout se perd au rechargement ; un badge « Démo » le rappelle.
 Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'interface).
 
 - **Commandes** nommées par domaine (`pages_*`, `settings_*`, `files_*`, `attachments_*`, `ai_*`, `connectors_*`,
@@ -1821,9 +1821,10 @@ tenu à jour à chaque changement de format.
     de la copie est retenue). Aucun chemin ne vient de l'interface : la destination se choisit dans le dialogue
     natif et reste derrière un jeton, comme pour `sync_connect`. La connexion et la déconnexion ne prennent pas ce
     verrou : la bascule vérifie donc que l'appareil est toujours relié à ce coffre sous le même identifiant.
-  - **Autres appareils** : tant qu'ils ne sont pas reliés au nouveau dossier, ils continuent dans l'ancien. Si
-    celui-ci disparaît, le passage échoue par `syncFolderMissing`, que le coffre ait déjà été ouvert ou non, et les
-    réglages proposent « Changer de dossier… », qui suit le chemin ci-dessus.
+  - **Autres appareils** : tant qu'ils ne sont pas reliés au nouveau dossier, ils continuent dans l'ancien. Les
+    réglages y proposent toujours « Changer de dossier… », coffre ouvert ou verrouillé, qui suit le chemin ci-dessus.
+    Si l'ancien dossier disparaît, le passage échoue par `syncFolderMissing`, que le coffre ait déjà été ouvert ou
+    non, et un avertissement porte le même bouton. Rejoindre un **autre** coffre passe par la déconnexion.
   - **Limites connues** : une version nommée reçue d'un autre
     appareil n'est pas republiée par celui qui l'a reçue (règle d'avant ce lot) ; elle ne rejoint une copie
     ancienne que par la complétion, ou par son auteur. Un dossier copié sans garder les dates (copie à la main)

@@ -5,7 +5,7 @@
 // le dossier de synchronisation ne change pas) et « changer de dossier » (le coffre a bougé :
 // l'appareil est relié au dossier où il se trouve). Le dossier se choisit dans la boîte de
 // dialogue native, ouverte par le cœur : l'interface ne manipule qu'un jeton.
-import { FolderInput, FolderOpen, FolderSync, RefreshCw, Trash2 } from 'lucide-react';
+import { FolderInput, FolderOpen, FolderOutput, FolderSync, RefreshCw, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { askConfirm } from '@/bestiaire/confirm';
 import { Modal } from '@/bestiaire/Modal';
@@ -58,7 +58,7 @@ export function RelocateDialog({
   // changeant d'état : coffre déverrouillé, erreur levée).
   const pending = useRef<(() => void) | null>(null);
 
-  const outcome = destination ? outcomeOf(intent, destination) : null;
+  const outcome = destination ? outcomeOf(intent, destination, status.unlocked) : null;
   // Coffre verrouillé ici (clé non mémorisée) : la phrase secrète ouvre la destination.
   const needsPassphrase = outcome?.mode === 'relink' && !status.unlocked;
 
@@ -176,19 +176,26 @@ export function RelocateDialog({
       className="sync-relocate"
       footer={
         phase.kind === 'running' ? (
-          <button ref={footerButton} className="btn" onClick={cancel} disabled={phase.cancelling}>
+          <button
+            type="button"
+            ref={footerButton}
+            className="btn"
+            onClick={cancel}
+            disabled={phase.cancelling}
+          >
             {phase.cancelling ? t('sync.relocate.cancelling') : t('sync.relocate.cancel')}
           </button>
         ) : phase.kind === 'done' ? (
-          <button ref={footerButton} className="btn primary" onClick={onClose}>
+          <button type="button" ref={footerButton} className="btn primary" onClick={onClose}>
             {t('common.close')}
           </button>
         ) : (
           <>
-            <button className="btn" onClick={onClose}>
+            <button type="button" className="btn" onClick={onClose}>
               {t('common.close')}
             </button>
             <button
+              type="button"
               className="btn primary"
               onClick={() => void start()}
               disabled={!outcome?.mode || busy || (needsPassphrase && !passphrase)}
@@ -342,35 +349,26 @@ function Summary({ mode, result }: { mode: RelocateMode; result: RelocateResult 
   );
 }
 
-/** Ouvre la fenêtre pour une intention ; le bouton garde le style que lui donne l'appelant. */
+/**
+ * Demande la fenêtre pour une intention. Elle est rendue par `SyncSettings`, hors de ce qui la
+ * demande : un passage automatique peut faire paraître ou disparaître l'avertissement et la ligne
+ * qui portent ce bouton, sans fermer une fenêtre ouverte.
+ */
 export function RelocateButton({
   intent,
-  status,
   className = 'btn',
-  onDone,
+  onRelocate,
 }: {
   intent: RelocateIntent;
-  status: SyncStatus;
   className?: string;
-  onDone: (status: SyncStatus, mode: RelocateMode) => void;
+  onRelocate: (intent: RelocateIntent) => void;
 }) {
   const t = useT();
-  const [open, setOpen] = useState(false);
-  const Icon = intent === 'copy' ? FolderInput : FolderSync;
+  const Icon = { move: FolderOutput, copy: FolderInput, change: FolderSync }[intent];
   return (
-    <>
-      <button type="button" className={className} onClick={() => setOpen(true)}>
-        <Icon size={15} aria-hidden /> {t(`sync.relocate.${intent}`)}
-      </button>
-      {open && (
-        <RelocateDialog
-          intent={intent}
-          status={status}
-          onClose={() => setOpen(false)}
-          onDone={onDone}
-        />
-      )}
-    </>
+    <button type="button" className={className} onClick={() => onRelocate(intent)}>
+      <Icon size={15} aria-hidden /> {t(`sync.relocate.${intent}`)}
+    </button>
   );
 }
 
@@ -378,13 +376,7 @@ export function RelocateButton({
  * Le coffre n'est plus dans le dossier de synchronisation : lecteur déconnecté, ou coffre déplacé
  * depuis un autre appareil. Dans le second cas, l'appareil se relie au nouveau dossier.
  */
-export function MovedNotice({
-  status,
-  onDone,
-}: {
-  status: SyncStatus;
-  onDone: (status: SyncStatus, mode: RelocateMode) => void;
-}) {
+export function MovedNotice({ onRelocate }: { onRelocate: (intent: RelocateIntent) => void }) {
   const t = useT();
   return (
     <div className="sync-warning sync-notice" role="status">
@@ -392,7 +384,7 @@ export function MovedNotice({
       <div>
         <strong>{t('sync.moved.title')}</strong>
         <p>{t('sync.moved.hint')}</p>
-        <RelocateButton intent="change" status={status} className="btn small" onDone={onDone} />
+        <RelocateButton intent="change" className="btn small" onRelocate={onRelocate} />
       </div>
     </div>
   );

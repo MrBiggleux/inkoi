@@ -1,9 +1,5 @@
 import { t } from '@/i18n';
 import { backend, type EngineError } from './backend';
-import { isTauri } from './platform';
-
-/** Synchronisation par dossier partagé : réservée à l'application (accès aux fichiers). */
-export const syncAvailable = isTauri;
 
 export interface SyncDevice {
   id: string;

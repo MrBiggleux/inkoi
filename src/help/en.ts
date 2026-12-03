@@ -466,8 +466,8 @@ export const en: HelpContent = {
         {
           type: 'steps',
           items: [
-            'On the first device, the one used as the reference: Settings › Sync, choose the folder, then **Create a vault** and a **passphrase**. Let it sync once.',
-            'On the other device, wait for your tool (QSync, OneDrive…) to copy the “Inkoi” folder, choose the same folder, **Join a vault**, and enter the same passphrase. If the vault has not arrived yet, Inkoi says so and waits (“Check again”) instead of creating a second one.',
+            'On the first device, the one used as the reference: Settings › Sync, **Create a vault**, then choose the folder and a **passphrase**. Let it sync once.',
+            'On the other device, wait for your tool (QSync, OneDrive…) to copy the “Inkoi” folder, then **Join a vault**: choose the same folder and enter the same passphrase. If the vault has not arrived yet, Inkoi says so and waits (“Check again”) instead of creating a second one.',
             'To start from the first device (a mirror copy), choose **Take over the vault**: this device takes the vault’s pages and spaces without sending its own. A copy of its database is made first, and its pages go to the trash. **Merge** instead adds its pages to those in the vault.',
           ],
         },
@@ -477,7 +477,7 @@ export const en: HelpContent = {
         },
         {
           type: 'p',
-          text: 'To **change the vault folder** without creating a new vault, use **Move the vault…** (Settings › Sync): the vault is copied to the chosen folder, the copy is checked, then this device is linked to it without sending anything again. The old folder stays in place; deleting it is offered separately. On your other devices, **Change folder…** links them to the new folder. **Copy the vault…** makes a copy on a USB stick, an external drive or a network share: it can be taken over on any computer with **Join a vault** then **Take over the vault**, with the passphrase.',
+          text: 'To **change the vault folder** without creating a new vault, use **Move the vault…** (Settings › Sync): the vault is copied to the chosen folder, the copy is checked, then this device is linked to it without sending anything again. The old folder stays in place; deleting it is offered separately. On your other devices, **Change folder…** links them to the new folder. To join **another** vault, disconnect the device first. **Copy the vault…** makes a copy on a USB stick, an external drive or a network share: it can be taken over on any computer with **Join a vault** then **Take over the vault**, with the passphrase.',
         },
         {
           type: 'tip',

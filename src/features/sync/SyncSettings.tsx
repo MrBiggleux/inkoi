@@ -18,25 +18,27 @@ import {
   Unplug,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { focusLost, restFocus } from '@/bestiaire/focus';
 import { Setting, Switch } from '@/components/ui';
 import {
   MIN_PASSPHRASE,
   passphraseStrength,
   syncApi,
-  syncAvailable,
   type ConnectMode,
   type FolderInfo,
   type ForeignFiles,
   type SyncStatus,
 } from '@/lib/sync';
+import { isDemo } from '@/lib/platform';
 import { relativeTime } from '@/lib/time';
 import { useSync, type SyncPhase } from '@/store/sync';
 import './sync.css';
 import { describeError, useT } from '@/i18n';
 import { toast } from '@/store/toasts';
 import { useNow } from '@/lib/useNow';
-import { MovedNotice, OldFolderNotice, RelocateButton } from './RelocateVault';
+import type { RelocateIntent } from './relocate';
+import { MovedNotice, OldFolderNotice, RelocateButton, RelocateDialog } from './RelocateVault';
 
 export function SyncSettings() {
   const t = useT();
@@ -46,14 +48,25 @@ export function SyncSettings() {
     void useSync.getState().load();
   }, []);
 
-  if (!syncAvailable) {
-    return (
-      <div className="section">
-        <h3>{t('sync.title')}</h3>
-        <p className="hint">{t('sync.unavailable')}</p>
-      </div>
-    );
-  }
+  const step = !status ? null : !status.configured ? 'setup' : !status.unlocked ? 'locked' : 'on';
+  const panel = useRef<HTMLDivElement>(null);
+  const [relocating, setRelocating] = useState<RelocateIntent | null>(null);
+  // Ce qui disparaît avec l'état (écran entier, avertissement) emporte parfois le bouton qui avait
+  // le focus : déconnexion, coffre relié à son nouveau dossier, ancien dossier gardé. Une image
+  // plus tard, pour laisser une fenêtre qui se ferme rendre d'abord le focus à son bouton.
+  const shape =
+    step && `${step}|${vaultMissing(status)}|${status?.previousFolder ?? ''}|${relocating ?? ''}`;
+  const shown = useRef(shape);
+  useEffect(() => {
+    const before = shown.current;
+    shown.current = shape;
+    if (!before || before === shape) return;
+    const frame = requestAnimationFrame(() => {
+      if (!relocating && panel.current && focusLost()) restFocus(panel.current);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [shape, relocating]);
+
   if (!status) return <div className="loading-bar" />;
 
   const connected = (next: SyncStatus) => {
@@ -67,35 +80,51 @@ export function SyncSettings() {
   };
 
   return (
-    <AnimatePresence mode="wait" initial={false}>
+    <>
+      {/* Astuce React : changer la `key` remonte le contenu, ce qui rejoue son entrée ; l'ancien
+          écran disparaît aussitôt, sans sortie animée qui retarderait le suivant (docs/UI.md §4). */}
       <motion.div
-        key={!status.configured ? 'setup' : !status.unlocked ? 'locked' : 'on'}
+        key={step}
+        ref={panel}
         initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: -4 }}
+        transition={{ duration: 0.14 }}
       >
-        {!status.configured ? (
+        {isDemo && <p className="hint muted">{t('sync.demo')}</p>}
+        {step === 'setup' ? (
           <Setup defaultName={status.deviceName} onDone={connected} />
-        ) : !status.unlocked ? (
+        ) : step === 'locked' ? (
           <Unlock
             status={status}
             onDone={connected}
             onDisconnect={setStatus}
-            onRelocated={relocated}
+            onRelocate={setRelocating}
           />
         ) : (
           <Dashboard
             status={status}
             phase={phase}
             onChange={setStatus}
-            onRelocated={relocated}
+            onRelocate={setRelocating}
             onRun={() => void run(true)}
           />
         )}
       </motion.div>
-    </AnimatePresence>
+      {relocating && (
+        <RelocateDialog
+          intent={relocating}
+          status={status}
+          onClose={() => setRelocating(null)}
+          onDone={relocated}
+        />
+      )}
+    </>
   );
 }
+
+/** Le coffre n'est plus dans son dossier : lecteur déconnecté, ou coffre déplacé ailleurs. */
+const vaultMissing = (status: SyncStatus | null) =>
+  status?.lastError?.code === 'syncFolderMissing' || status?.lastError?.code === 'notAVault';
 
 /** Champ de phrase secrète avec bouton « afficher ». */
 export function SecretInput({
@@ -165,19 +194,20 @@ function Setup({
   const [replaceLocal, setReplaceLocal] = useState(false);
   // Choix explicite (#171) : sans en-tête, « Rejoindre » attend le coffre au lieu d'en créer un
   // second au même endroit.
-  const [mode, setMode] = useState<ConnectMode>('create');
+  const [wanted, setMode] = useState<ConnectMode>('create');
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Un dossier qui contient un coffre ne peut que se rejoindre ; le choix fait revient avec un
+  // autre dossier.
+  const mode = folder?.exists ? 'join' : wanted;
 
   const choose = async () => {
     setError(null);
     try {
       const picked = await syncApi.chooseFolder();
-      if (picked) {
-        setFolder(picked);
-        if (picked.exists) setMode('join');
-      }
+      if (picked) setFolder(picked);
     } catch (e) {
       setError(describeError(e));
     }
@@ -189,9 +219,7 @@ function Setup({
     setChecking(true);
     setError(null);
     try {
-      const next = await syncApi.inspectFolder(folder.token);
-      setFolder(next);
-      if (next.exists) setMode('join');
+      setFolder(await syncApi.inspectFolder(folder.token));
     } catch (e) {
       setError(describeError(e));
     } finally {
@@ -218,7 +246,7 @@ function Setup({
           passphrase,
           deviceName,
           remember,
-          mode: folder.exists ? 'join' : mode,
+          mode,
           replaceLocal: folder.exists && replaceLocal,
         }),
       );
@@ -246,57 +274,57 @@ function Setup({
 
       <div className="section">
         <h3>{t('sync.setup.folderStep')}</h3>
-        {folder ? (
-          <div className="sync-folder">
-            <FolderOpen size={18} />
-            <div>
-              <code>{folder.vaultDir}</code>
-              <small>
-                {folder.exists
+        {/* Avant tout choix de dossier : créer ou rejoindre. Un dossier qui contient déjà un coffre
+            ne laisse que « Rejoindre ». */}
+        <div className="sync-choice" role="radiogroup" aria-label={t('sync.setup.modeLabel')}>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={mode === 'create'}
+            className={mode === 'create' ? 'active' : ''}
+            disabled={folder?.exists}
+            onClick={() => (setMode('create'), setError(null))}
+          >
+            <CirclePlus size={16} aria-hidden />
+            <strong>{t('sync.setup.modeCreate')}</strong>
+            <small>{t('sync.setup.modeCreateHint')}</small>
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={mode === 'join'}
+            className={mode === 'join' ? 'active' : ''}
+            onClick={() => (setMode('join'), setError(null))}
+          >
+            <FolderSync size={16} aria-hidden />
+            <strong>{t('sync.setup.modeJoin')}</strong>
+            <small>{t('sync.setup.modeJoinHint')}</small>
+          </button>
+        </div>
+        <div className="sync-folder">
+          <FolderOpen size={18} aria-hidden />
+          <div aria-live="polite">
+            {folder && <code>{folder.vaultDir}</code>}
+            <small>
+              {!folder
+                ? t(mode === 'create' ? 'sync.setup.folderCreate' : 'sync.setup.folderJoin')
+                : folder.exists
                   ? t('sync.setup.existingVault')
                   : mode === 'create'
                     ? t('sync.setup.newVault')
                     : t('sync.setup.noVaultYet')}
-              </small>
-            </div>
-            <button type="button" className="btn small ghost" onClick={choose}>
-              {t('sync.setup.change')}
-            </button>
+            </small>
           </div>
-        ) : (
-          <>
-            <p className="hint">{t('sync.setup.folderHint')}</p>
-            <button type="button" className="btn primary" onClick={choose}>
-              <FolderOpen size={15} /> {t('sync.setup.chooseFolder')}
-            </button>
-          </>
-        )}
-        {folder && !folder.exists && (
-          <div className="sync-choice" role="radiogroup" aria-label={t('sync.setup.modeLabel')}>
-            <button
-              type="button"
-              role="radio"
-              aria-checked={mode === 'create'}
-              className={mode === 'create' ? 'active' : ''}
-              onClick={() => (setMode('create'), setError(null))}
-            >
-              <CirclePlus size={16} aria-hidden />
-              <strong>{t('sync.setup.modeCreate')}</strong>
-              <small>{t('sync.setup.modeCreateHint')}</small>
-            </button>
-            <button
-              type="button"
-              role="radio"
-              aria-checked={mode === 'join'}
-              className={mode === 'join' ? 'active' : ''}
-              onClick={() => (setMode('join'), setError(null))}
-            >
-              <FolderSync size={16} aria-hidden />
-              <strong>{t('sync.setup.modeJoin')}</strong>
-              <small>{t('sync.setup.modeJoinHint')}</small>
-            </button>
-          </div>
-        )}
+          {/* Le même bouton avant et après le choix : il garde le focus au retour du dialogue
+              natif. */}
+          <button
+            type="button"
+            className={folder ? 'btn small ghost' : 'btn primary'}
+            onClick={() => void choose()}
+          >
+            {folder ? t('sync.setup.change') : t('sync.setup.chooseFolder')}
+          </button>
+        </div>
         {waiting && (
           <div className="sync-warning" role="status">
             <FolderSync size={16} aria-hidden />
@@ -432,12 +460,12 @@ function Unlock({
   status,
   onDone,
   onDisconnect,
-  onRelocated,
+  onRelocate,
 }: {
   status: SyncStatus;
   onDone: (status: SyncStatus) => void;
   onDisconnect: (status: SyncStatus) => void;
-  onRelocated: (status: SyncStatus) => void;
+  onRelocate: (intent: RelocateIntent) => void;
 }) {
   const t = useT();
   const [passphrase, setPassphrase] = useState('');
@@ -463,41 +491,52 @@ function Unlock({
   };
 
   return (
-    <form className="section" onSubmit={submit}>
-      <div className="sync-hero locked">
-        <LockKeyhole size={22} />
-        <div>
-          <strong>{t('sync.phase.locked')}</strong>
-          <small>{t('sync.unlock.hint')}</small>
+    <>
+      <form className="section sync-unlock" onSubmit={submit}>
+        <div className="sync-hero locked">
+          <LockKeyhole size={22} />
+          <div>
+            <strong>{t('sync.phase.locked')}</strong>
+            <small>{t('sync.unlock.hint')}</small>
+          </div>
         </div>
-      </div>
-      <label className="field">
-        <span>{t('sync.passphrase')}</span>
-        <SecretInput
-          value={passphrase}
-          onChange={(v) => (setPassphrase(v), setError(null))}
-          autoFocus
+        <label className="field">
+          <span>{t('sync.passphrase')}</span>
+          <SecretInput
+            value={passphrase}
+            onChange={(v) => (setPassphrase(v), setError(null))}
+            autoFocus
+          />
+        </label>
+        <Setting title={t('sync.remember')} desc={t('sync.rememberHintShort')}>
+          <Switch on={remember} onChange={setRemember} label={t('sync.rememberSwitch')} />
+        </Setting>
+        {error && <p className="sync-error">{error}</p>}
+        <div className="row">
+          <button type="submit" className="btn primary" disabled={!passphrase || busy}>
+            {busy ? <RefreshCw size={15} className="spin" /> : <LockKeyhole size={15} />}{' '}
+            {t('sync.unlock.action')}
+          </button>
+        </div>
+      </form>
+      <div className="section">
+        <h3>{t('sync.vault')}</h3>
+        <VaultFolder folder={status.folder} />
+        {/* Hors du formulaire : « Changer de dossier… » ne déverrouille pas. */}
+        {moved && <MovedNotice onRelocate={onRelocate} />}
+        <VaultActions
+          unlocked={false}
+          missing={moved}
+          onRelocate={onRelocate}
+          onDisconnect={onDisconnect}
         />
-      </label>
-      <Setting title={t('sync.remember')} desc={t('sync.rememberHintShort')}>
-        <Switch on={remember} onChange={setRemember} label={t('sync.rememberSwitch')} />
-      </Setting>
-      {error && <p className="sync-error">{error}</p>}
-      {moved && <MovedNotice status={status} onDone={onRelocated} />}
-      <div className="row">
-        <button type="submit" className="btn primary" disabled={!passphrase || busy}>
-          {busy ? <RefreshCw size={15} className="spin" /> : <LockKeyhole size={15} />}{' '}
-          {t('sync.unlock.action')}
-        </button>
-        <DisconnectButton onDone={onDisconnect} />
       </div>
-    </form>
+    </>
   );
 }
 
 /** Icône de chaque état ; son titre est le texte `sync.phase.<état>`. */
 const HERO: Record<SyncPhase, { icon: typeof CloudCheck }> = {
-  unavailable: { icon: CloudAlert },
   off: { icon: CloudAlert },
   locked: { icon: LockKeyhole },
   idle: { icon: CloudCheck },
@@ -509,13 +548,13 @@ function Dashboard({
   status,
   phase,
   onChange,
-  onRelocated,
+  onRelocate,
   onRun,
 }: {
   status: SyncStatus;
   phase: SyncPhase;
   onChange: (status: SyncStatus) => void;
-  onRelocated: (status: SyncStatus) => void;
+  onRelocate: (intent: RelocateIntent) => void;
   onRun: () => void;
 }) {
   const t = useT();
@@ -526,9 +565,6 @@ function Dashboard({
   const title = t(`sync.phase.${phase}`);
   const attachments = report ? report.attachmentsSent + report.attachmentsReceived : 0;
   const foreign = useForeignFiles(status.folder);
-  // Le coffre n'est plus dans son dossier : lecteur déconnecté, ou coffre déplacé ailleurs.
-  const vaultMissing =
-    status.lastError?.code === 'syncFolderMissing' || status.lastError?.code === 'notAVault';
 
   const saveName = async () => {
     if (name.trim() && name.trim() !== status.deviceName)
@@ -554,7 +590,7 @@ function Dashboard({
             <RefreshCw size={14} /> {t('sync.syncNow')}
           </button>
         </div>
-        {vaultMissing && <MovedNotice status={status} onDone={onRelocated} />}
+        {vaultMissing(status) && <MovedNotice onRelocate={onRelocate} />}
         {report && (
           <div className="sync-stats">
             <span>
@@ -636,13 +672,7 @@ function Dashboard({
 
       <div className="section">
         <h3>{t('sync.vault')}</h3>
-        <div className="sync-folder">
-          <ShieldCheck size={18} />
-          <div>
-            <code>{status.folder}</code>
-            <small>{t('sync.encryption')}</small>
-          </div>
-        </div>
+        <VaultFolder folder={status.folder} />
         <p className="hint">{t('sync.conflictHint')}</p>
         {foreign.files && foreign.files.total > 0 && (
           <ForeignNotice
@@ -654,13 +684,67 @@ function Dashboard({
         {status.previousFolder && (
           <OldFolderNotice folder={status.previousFolder} onChange={onChange} />
         )}
-        <div className="row sync-vault-actions">
-          <RelocateButton intent="move" status={status} onDone={onRelocated} />
-          <RelocateButton intent="copy" status={status} onDone={onRelocated} />
-          <DisconnectButton onDone={onChange} />
-        </div>
+        <VaultActions
+          unlocked
+          missing={vaultMissing(status)}
+          onRelocate={onRelocate}
+          onDisconnect={onChange}
+        />
       </div>
     </>
+  );
+}
+
+function VaultFolder({ folder }: { folder: string | null }) {
+  const t = useT();
+  return (
+    <div className="sync-folder">
+      <ShieldCheck size={18} aria-hidden />
+      <div>
+        <code>{folder}</code>
+        <small>{t('sync.encryption')}</small>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Ce que l'on peut faire du coffre relié, chaque action avec la situation où elle sert : « changer
+ * de dossier » (le coffre est déjà ailleurs) et « déplacer » (on le transporte) se confondent
+ * sinon. Déplacer et copier lisent le coffre : il doit être déverrouillé. Coffre absent :
+ * l'avertissement porte déjà « Changer de dossier… », qui ne se répète pas ici.
+ */
+function VaultActions({
+  unlocked,
+  missing,
+  onRelocate,
+  onDisconnect,
+}: {
+  unlocked: boolean;
+  missing: boolean;
+  onRelocate: (intent: RelocateIntent) => void;
+  onDisconnect: (status: SyncStatus) => void;
+}) {
+  const t = useT();
+  const intents: RelocateIntent[] = [
+    ...(missing ? [] : ['change' as const]),
+    ...(unlocked ? (['move', 'copy'] as const) : []),
+  ];
+  return (
+    <div className="sync-vault-actions">
+      {intents.map((intent) => (
+        <Setting
+          key={intent}
+          title={t(`sync.actions.${intent}`)}
+          desc={t(`sync.actions.${intent}Hint`)}
+        >
+          <RelocateButton intent={intent} onRelocate={onRelocate} />
+        </Setting>
+      ))}
+      <Setting title={t('sync.actions.leave')} desc={t('sync.actions.leaveHint')}>
+        <DisconnectButton onDone={onDisconnect} />
+      </Setting>
+    </div>
   );
 }
 

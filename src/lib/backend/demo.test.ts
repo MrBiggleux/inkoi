@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { isAttachmentId } from '../attachmentId';
 import type { GoogleCalendarConfig, GoogleEvent } from '../googleCalendar';
 import { createDemoBackend, DEMO_ISSUES, DEMO_PAGES, simulateAnswer } from './demo';
+import { createDemoSync } from './demoSync';
 
 /** Export Notion fictif du dépôt (le même que les tests du cœur Rust), en ZIP. */
 function notionExport(dir: string, prefix = '', files: Zippable = {}): Zippable {
@@ -450,10 +451,109 @@ describe('moteur de démonstration', () => {
     expect(watched.pages.map((p) => p.id)).toContain('103');
   });
 
-  it('synchronisation réservée à l’application', async () => {
+  it('synchronisation simulée : rejoindre un coffre, changer de dossier, se déconnecter', async () => {
     const demo = createDemoBackend();
     expect(await demo.syncStatus()).toMatchObject({ configured: false });
-    await expect(demo.syncNow()).rejects.toMatchObject({ code: 'unavailableInBrowser' });
+    await expect(demo.syncNow()).rejects.toMatchObject({ code: 'syncNotConfigured' });
+    expect(await demo.syncChooseFolder()).toMatchObject({ exists: false });
+    const vault = (await demo.syncChooseFolder())!;
+    expect(vault.exists).toBe(true);
+    const linked = await demo.syncConnect({
+      folderToken: vault.token,
+      passphrase: 'cheval correct agrafe',
+      deviceName: 'Essai',
+      remember: true,
+      mode: 'join',
+      replaceLocal: false,
+    });
+    expect(linked).toMatchObject({ unlocked: true, folder: vault.vaultDir, deviceName: 'Essai' });
+    const destination = (await demo.syncChooseDestination())!;
+    expect(destination.state).toBe('same-vault');
+    const { status } = await demo.syncRelocate(
+      { folderToken: destination.token, opId: 'op', mode: 'relink' },
+      () => undefined,
+      () => undefined,
+    );
+    expect(status).toMatchObject({ folder: destination.vaultDir, previousFolder: vault.vaultDir });
+    expect(await demo.syncDisconnect()).toMatchObject({ configured: false });
+  });
+
+  it('synchronisation simulée : mêmes refus que le cœur', async () => {
+    const connect = (folderToken: string, mode: 'create' | 'join') => ({
+      folderToken,
+      passphrase: 'cheval correct agrafe',
+      deviceName: 'Essai',
+      remember: true,
+      mode,
+      replaceLocal: false,
+    });
+    const move = (
+      sync: ReturnType<typeof createDemoSync>,
+      folderToken: string,
+      mode: 'move' | 'copy' | 'relink',
+      passphrase?: string,
+    ) =>
+      sync.syncRelocate(
+        { folderToken, opId: 'op', mode, passphrase },
+        () => undefined,
+        () => undefined,
+      );
+    const refused = (code: string) => expect.objectContaining({ code });
+    const pick = async (sync: ReturnType<typeof createDemoSync>) => {
+      const found = [];
+      for (let i = 0; i < 4; i++) found.push((await sync.syncChooseDestination())!);
+      return Object.fromEntries(found.map((d) => [d.state, d.token]));
+    };
+
+    // Créer ou rejoindre : selon ce que le dossier contient.
+    const off = createDemoSync();
+    const [empty, vault] = [(await off.syncChooseFolder())!, (await off.syncChooseFolder())!];
+    await expect(off.syncConnect(connect(empty.token, 'join'))).rejects.toEqual(
+      refused('syncVaultNotFound'),
+    );
+    await expect(off.syncConnect(connect(vault.token, 'create'))).rejects.toEqual(
+      refused('vaultExists'),
+    );
+    await expect(off.syncConnect(connect('inconnu', 'join'))).rejects.toEqual(
+      refused('pathNotAllowed'),
+    );
+    for (const call of [off.syncUnlock('x', false), off.syncChooseDestination()])
+      await expect(call).rejects.toEqual(refused('syncNotConfigured'));
+    expect(await off.syncStatus()).toMatchObject({ configured: false });
+
+    // Relié : déplacer et copier vers un dossier libre, relier là où ce coffre se trouve.
+    const on = createDemoSync('on');
+    const to = await pick(on);
+    for (const mode of ['move', 'copy'] as const) {
+      await expect(move(on, to['same-vault'], mode)).rejects.toEqual(refused('vaultExists'));
+      await expect(move(on, to['other-vault'], mode)).rejects.toEqual(refused('vaultExists'));
+      await expect(move(on, to.occupied, mode)).rejects.toEqual(refused('syncDestinationNotEmpty'));
+    }
+    await expect(move(on, to['other-vault'], 'relink')).rejects.toEqual(refused('vaultDifferent'));
+    await expect(move(on, to.free, 'relink')).rejects.toEqual(refused('syncVaultNotFound'));
+    expect((await move(on, to.free, 'move')).status.folder).toBe('/Volumes/USB/Inkoi');
+
+    // Coffre absent : rien à copier, le passage échoue, mais l'appareil se relie ailleurs.
+    const missing = createDemoSync('missing');
+    const away = await pick(missing);
+    await expect(missing.syncNow()).rejects.toEqual(refused('syncFolderMissing'));
+    await expect(move(missing, away.free, 'copy')).rejects.toEqual(refused('notAVault'));
+    expect(await move(missing, away['same-vault'], 'relink')).toMatchObject({
+      sourceMissing: true,
+      status: { lastError: null, previousFolder: null },
+    });
+
+    // Verrouillé et absent : la phrase ne suffit pas à déverrouiller, mais ouvre le bon dossier.
+    const locked = createDemoSync('locked-missing');
+    const there = await pick(locked);
+    await expect(locked.syncUnlock('phrase', false)).rejects.toEqual(refused('syncFolderMissing'));
+    await expect(move(locked, there.free, 'move')).rejects.toEqual(refused('syncLocked'));
+    await expect(move(locked, there['same-vault'], 'relink')).rejects.toEqual(
+      refused('syncLocked'),
+    );
+    expect((await move(locked, there['same-vault'], 'relink', 'phrase')).status.unlocked).toBe(
+      true,
+    );
   });
 
   it('import d’un export Notion : rien d’écrasé, dossier d’import, rapport', async () => {

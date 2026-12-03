@@ -13,7 +13,6 @@ import {
   type NotionReport,
   type Reimport,
 } from '../notionImport';
-import type { SyncStatus } from '../sync';
 import {
   DEFAULT_TRASH_RETENTION_DAYS,
   TRASH_RETENTION_KEY,
@@ -92,6 +91,7 @@ import {
   type DemoAttachmentSources,
 } from './demoAttachments';
 import { DemoPages } from './demoSchema';
+import { createDemoSync, DEMO_SYNC_STARTS } from './demoSync';
 import { BackendError } from './errors';
 import type { DatabaseContent } from '@/features/database/model';
 import type { Backend } from './index';
@@ -100,8 +100,7 @@ import type { Backend } from './index';
  * Moteur de démonstration (ADR 0002), comme celui de Gitsune : tout est en mémoire et se perd au
  * rechargement. Il sert à `npm run dev` (interface sans Rust, rechargement instantané) et aux
  * captures Playwright. Les pages d'exemple viennent du premier lancement (`seedWorkspace`, avec
- * des exemples en plus en démo) ; l'IA, Jira, Confluence et Google Agenda sont simulés, la synchronisation est réservée à
- * l'application.
+ * des exemples en plus en démo) ; l'IA, Jira, Confluence, Google Agenda et la synchronisation sont simulés.
  *
  * Comme `tauri.ts`, ce module est chargé par `await import` depuis `index.ts` : il n'importe que
  * des types et `errors.ts` (vérifié par `scripts/check-bundle.mjs`).
@@ -906,19 +905,6 @@ const CONNECTORS: ConnectorInfo[] = [
     enabled: false,
   },
 ];
-
-const NO_SYNC: SyncStatus = {
-  configured: false,
-  unlocked: false,
-  folder: null,
-  deviceId: null,
-  deviceName: 'Navigateur (démo)',
-  auto: false,
-  lastSync: null,
-  lastError: null,
-  lastReport: null,
-  previousFolder: null,
-};
 
 /* ── Moteur ──────────────────────────────────────────────────────────────── */
 
@@ -3826,22 +3812,8 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
     /* Trousseau : la démonstration n'en a pas, rien à signaler. */
     secretsStatus: () => Promise.resolve({ unread: false, quarantine: null }),
 
-    /* Synchronisation : réservée à l'application (coffre chiffré dans un dossier). */
-    syncStatus: () => Promise.resolve({ ...NO_SYNC }),
-    syncChooseFolder: unavailable,
-    syncInspectFolder: unavailable,
-    syncCheckFolder: unavailable,
-    syncConnect: unavailable,
-    syncUnlock: unavailable,
-    syncNow: unavailable,
-    syncConfigure: unavailable,
-    syncDisconnect: () => Promise.resolve({ ...NO_SYNC }),
-    // Déplacer ou copier le coffre (M2.5) : il n'y a pas de coffre ici, donc rien à déplacer.
-    syncChooseDestination: unavailable,
-    syncInspectDestination: unavailable,
-    syncRelocate: unavailable,
-    syncRelocateCancel: () => Promise.resolve(),
-    syncOldFolder: () => Promise.resolve({ repaired: 0, status: { ...NO_SYNC } }),
+    /* Synchronisation simulée : aucun dossier n'est lu ni écrit. */
+    ...createDemoSync(demoSyncStart()),
 
     /*
      * Mises à jour (#72) : la démo est à jour, sauf avec `?update` dans l'adresse (captures de
@@ -3868,6 +3840,16 @@ const demoParam = (name: string) => {
     return new URLSearchParams(location.search).has(name);
   } catch {
     return false;
+  }
+};
+
+/** État de départ de la synchronisation simulée (`?sync=on`, `locked`, `missing`, `locked-missing`). */
+const demoSyncStart = () => {
+  try {
+    const start = new URLSearchParams(location.search).get('sync');
+    return DEMO_SYNC_STARTS.find((known) => known === start) ?? null;
+  } catch {
+    return null;
   }
 };
 

@@ -2,8 +2,7 @@ import type { Messages } from '../../index';
 
 export const sync: Messages['sync'] = {
   title: 'Sinhronizacija',
-  unavailable:
-    'Sinhronizacija između uređaja ide preko fascikle na vašem računaru (OneDrive, Google Drive, NAS…): dostupna je u desktop aplikaciji.',
+  demo: 'Demo: sinhronizacija je simulirana, nijedna fascikla se ne čita niti menja.',
   secret: {
     show: 'Prikaži',
     hide: 'Sakrij',
@@ -22,13 +21,14 @@ export const sync: Messages['sync'] = {
       'Inkoi smešta vaše stranice u fasciklu koju već sinhronizujete. Sve se šifruje na ovom uređaju pre upisa: servis za skladištenje vidi samo nečitljive fajlove.',
     oneDriveAlt: 'ili Google Drive za računar',
     nasAlt: 'deljena mrežna fascikla, Synology Drive, Syncthing…',
-    folderStep: '1. Fascikla',
-    existingVault: 'Postojeći sef: unesite njegovu tajnu frazu',
+    folderStep: '1. Sef i fascikla',
+    existingVault: 'Sef je pronađen ovde: unesite njegovu tajnu frazu da biste mu se pridružili',
     newVault: 'Ovde će biti napravljen novi sef',
     noVaultYet: 'Ovde za sada nema sefa',
     change: 'Promeni',
-    folderHint:
-      'Na prvom uređaju izaberite, na primer, svoju OneDrive fasciklu: u njoj će biti napravljena potfascikla „Inkoi”. Na sledećim uređajima izaberite istu fasciklu.',
+    folderCreate:
+      'Na primer, vaša OneDrive fascikla: u njoj će biti napravljena potfascikla „Inkoi”.',
+    folderJoin: 'Ista fascikla kao na vašem drugom uređaju.',
     chooseFolder: 'Izaberi fasciklu…',
     passphraseStep: '2. Tajna fraza sefa',
     joinStep: '2. Pridruživanje sefu',
@@ -49,11 +49,11 @@ export const sync: Messages['sync'] = {
       'Pre pridruživanja Inkoi čuva kopiju baze ovog uređaja (fascikla „backups” u podacima aplikacije). Njegove stranice zatim idu u korpu, odakle se mogu vratiti; njegovi prostori ustupaju mesto prostorima iz sefa.',
     emptyVault:
       'Nijedan uređaj još nije objavio stranicu u ovom sefu: proverite da li je kopija fascikle potpuna pre preuzimanja sefa.',
-    modeLabel: 'Ova fascikla',
+    modeLabel: 'Napravi sef ili mu se pridruži',
     modeCreate: 'Napravi sef',
     modeCreateHint: 'Prvi uređaj: vaše stranice postaju polazna tačka za sledeće.',
     modeJoin: 'Pridruži se sefu',
-    modeJoinHint: 'Drugi uređaj je već napravio sef u ovoj fascikli.',
+    modeJoinHint: 'Drugi uređaj je već napravio sef: ovaj se povezuje sa njim.',
     notYet:
       'Ovde još nema sefa. Proverite da li ste izabrali istu fasciklu kao na drugom uređaju ili sačekajte da alat za sinhronizaciju (QSync, OneDrive…) završi kopiranje fascikle „Inkoi”. Drugi sef se ne pravi.',
     recheck: 'Proveri ponovo',
@@ -84,7 +84,6 @@ export const sync: Messages['sync'] = {
     action: 'Otključaj',
   },
   phase: {
-    unavailable: 'Nedostupna',
     off: 'Isključena',
     locked: 'Sef je zaključan',
     idle: 'Ažurno',
@@ -131,6 +130,18 @@ export const sync: Messages['sync'] = {
   disconnectConfirm: 'Potvrdi prekid veze',
   disconnectHint:
     'Stranice ostaju na ovom uređaju i u fascikli; ključ se uklanja iz priveska ključeva.',
+  /** Odeljak „Sef”: kada služi svako dugme iz `relocate`, i prekid veze. */
+  actions: {
+    change: 'Sef je već na drugom mestu',
+    changeHint: 'Povezuje ovaj uređaj sa fasciklom u kojoj se sef sada nalazi.',
+    move: 'Prenesi sef',
+    moveHint: 'Kopira ga u drugu fasciklu, a zatim povezuje ovaj uređaj sa njom.',
+    copy: 'Sačuvaj kopiju',
+    copyHint: 'Na USB memoriji, disku… Fascikla za sinhronizaciju se ne menja.',
+    leave: 'Pridruži se drugom sefu ili prekini',
+    leaveHint:
+      'Da biste se pridružili drugom, prvo prekinite vezu ovog uređaja, zatim izaberite „Pridruži se sefu”.',
+  },
   /** Premeštanje ili kopiranje sefa (M2.5, `RelocateVault.tsx`). */
   relocate: {
     move: 'Premesti sef…',
@@ -159,8 +170,12 @@ export const sync: Messages['sync'] = {
       sameVaultCopy:
         'Ova fascikla već sadrži kopiju ovog sefa: izaberite drugu, ili je prvo uklonite',
       otherVault: 'Ova fascikla sadrži drugi sef: izaberite drugu',
+      otherVaultJoin:
+        'Ova fascikla sadrži drugi sef. Da biste mu se pridružili, prvo prekinite vezu ovog uređaja, zatim izaberite „Pridruži se sefu”',
       occupied: 'Ova fascikla već sadrži druge datoteke: izaberite praznu fasciklu',
       current: 'Ovo je već fascikla sefa',
+      notHere:
+        'Ovaj sef nije u ovoj fascikli. Da biste ga tamo preneli, koristite „Premesti sef…”; ako ga alat za sinhronizaciju upravo kopira, sačekajte da završi',
       notYet:
         'Ovde za sada nema sefa: proverite fasciklu ili sačekajte da alat za sinhronizaciju završi kopiranje',
     },
