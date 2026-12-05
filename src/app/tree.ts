@@ -3,6 +3,7 @@
 // (ADR 0006) : ces fonctions disent seulement « sous tel parent, avant telle sœur ».
 import type { PageSummary } from '@/lib/types';
 import { childrenOf, isSelfOrDescendant } from '@/store/workspace';
+import { foldText } from '@/lib/fold';
 
 /** Ligne affichée : la page, sa profondeur et son rang parmi ses sœurs (pour l'ARIA). */
 export interface TreeRow {
@@ -146,18 +147,20 @@ export function keyMovePlace(pages: PageSummary[], id: string, move: KeyMove): T
   }
 }
 
-/** Ligne suivante dont le titre commence par `prefix` (recherche à la frappe, sans casse ni accents). */
+/**
+ * Ligne suivante dont le titre commence par `prefix` (recherche à la frappe, par la règle commune
+ * du repli : sans casse, accents ni caractères spéciaux).
+ */
 export function typeAhead(
   rows: TreeRow[],
   fromIndex: number,
   prefix: string,
   title: (page: PageSummary) => string,
 ): number {
-  const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-  const wanted = fold(prefix);
+  const wanted = foldText(prefix);
   for (let step = 1; step <= rows.length; step++) {
     const i = (fromIndex + step) % rows.length;
-    if (fold(title(rows[i].page)).startsWith(wanted)) return i;
+    if (foldText(title(rows[i].page)).startsWith(wanted)) return i;
   }
   return -1;
 }

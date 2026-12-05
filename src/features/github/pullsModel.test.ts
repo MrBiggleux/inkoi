@@ -56,6 +56,10 @@ describe('pull requests : listes, attention, recherche', () => {
     expect(filterPulls(items, 'pdf bug').map((p) => p.number)).toEqual([1]);
     expect(filterPulls(items, 'carnet#2').map((p) => p.number)).toEqual([2]);
     expect(filterPulls(items, 'lea').map((p) => p.number)).toEqual([2]);
+    // Règle commune du repli (#520) : accents, lettres doubles, tirets.
+    const special = [pr(3, { title: 'Cœur du rendu : porte-monnaie' }), pr(4, { author: 'Đorđe' })];
+    expect(filterPulls(special, 'coeur porte monnaie').map((p) => p.number)).toEqual([3]);
+    expect(filterPulls(special, 'dorde').map((p) => p.number)).toEqual([4]);
     expect(filterPulls(items, '')).toHaveLength(2);
   });
 

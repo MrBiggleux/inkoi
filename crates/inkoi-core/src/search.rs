@@ -5,6 +5,25 @@
 //! d'une base (`r:<id>`). L'index `search` (FTS5, `unicode61 remove_diacritics 2` : sans accents
 //! ni casse) en est le reflet, tenu par d'autres déclencheurs. Enregistrer une page ne réécrit que
 //! les blocs qui ont changé ; la recherche classe par bm25 et renvoie un extrait surligné.
+//!
+//! Lettres qui ne se décomposent pas (« œ », « ß », « đ », issue 520) : `unicode61` ne les connaît
+//! pas. Les déclencheurs passent donc le texte par la table des lettres avant de l'indexer, et la
+//! saisie y passe avant d'être cherchée (`crate::fold`). `search_text` garde le texte d'origine :
+//! c'est lui que l'extrait montre.
+//!
+//! **L'index n'est donc plus le reflet exact de son contenu**, et les deux commandes de FTS5 qui
+//! le supposent ne valent plus (de même pour `row_title_search`) :
+//!
+//! - **ne jamais reconstruire par `'rebuild'`** (`INSERT INTO search(search) VALUES('rebuild')`) :
+//!   FTS5 relirait `search_text` sans passer par les déclencheurs et referait, sans erreur, un
+//!   index non replié (« coeur » ne trouverait plus « Cœur »). Pour refaire l'index : vider
+//!   `search_text` et le réécrire (`reindex_search`), les déclencheurs font le reste ;
+//! - `'integrity-check'` comparé au contenu (`INSERT INTO search(search, rank)
+//!   VALUES('integrity-check', 1)`) échoue dès qu'un texte porte une lettre de la table, sans que
+//!   l'index soit abîmé. Sans `rank`, il ne vérifie que l'index lui-même et reste juste. Les
+//!   essais comparent les mots indexés à ceux d'une base neuve au même contenu (`indexed_words`).
+//!
+//! Essai `the_index_is_not_the_mirror_of_its_content`.
 
 use std::collections::{HashMap, HashSet};
 
@@ -12,11 +31,11 @@ use rusqlite::{params, OptionalExtension};
 use serde::Serialize;
 use serde_json::{Map, Value};
 use unicode_normalization::char::is_combining_mark;
-use unicode_normalization::UnicodeNormalization;
 
 use crate::database::js_string;
 use crate::db_rows::RowsDiff;
 use crate::error::Result;
+use crate::fold::{fold, index_fold};
 use crate::model::PageKind;
 use crate::store::SqliteStore;
 
@@ -358,26 +377,6 @@ const ROW_LOOKUPS_MAX: usize = 250;
 /// mieux classés par l'index des titres. Elles suffisent presque toujours ; sinon, toutes.
 const ROW_SEARCH_BATCH: usize = 8;
 
-/// Lettre latine, dont les accents s'effacent dans la recherche des lignes comme dans l'index
-/// (`remove_diacritics`, qui ne touche qu'à l'écriture latine). Mêmes plages que `isLatinLetter`
-/// (`src/lib/searchText.ts`).
-fn is_latin_letter(c: char) -> bool {
-    matches!(
-        c as u32,
-        0x41..=0x5A
-            | 0x61..=0x7A
-            | 0xC0..=0xD6
-            | 0xD8..=0xF6
-            | 0xF8..=0x24F
-            | 0x1E00..=0x1EFF
-            | 0x2C60..=0x2C7F
-            | 0xA720..=0xA7FF
-            | 0xAB30..=0xAB6F
-            | 0xFF21..=0xFF3A
-            | 0xFF41..=0xFF5A
-    )
-}
-
 /// Mots d'un texte tels qu'écrits, pour la recherche des lignes : coupés à tout ce qui n'est ni
 /// lettre, ni chiffre, ni signe combinant (« Col·lecció » : « Col », « lecció » ; « हिन्दी »
 /// reste entier), sans les morceaux faits de signes seuls.
@@ -386,29 +385,12 @@ fn row_raw_words(text: &str) -> impl Iterator<Item = &str> {
         .filter(|word| word.chars().any(char::is_alphanumeric))
 }
 
-/// Forme comparée d'un mot : sans les accents de ses lettres latines, recomposé, en minuscules.
+/// Mots d'un texte sous leur forme comparée : [`row_raw_words`], chacun replié par la règle
+/// commune ([`fold`] : casse, accents des lettres latines, lettres qui ne se décomposent pas).
 /// Les signes des autres écritures (devanagari, voyelles arabes, accents grecs) restent : l'index
-/// les garde aussi, et un titre ne se trouve que par ce qu'il trouve. Recomposé comme l'index
-/// compare : « ελληνικα » n'est pas le début de « ελληνικά », dont le α porte son accent.
-fn fold_row_word(word: &str) -> String {
-    let mut folded = String::with_capacity(word.len());
-    let mut latin = false;
-    for c in word.nfd() {
-        if is_combining_mark(c) {
-            if !latin {
-                folded.push(c);
-            }
-            continue;
-        }
-        latin = is_latin_letter(c);
-        folded.push(c);
-    }
-    folded.nfc().collect::<String>().to_lowercase()
-}
-
-/// Mots d'un texte sous leur forme comparée ([`row_raw_words`], [`fold_row_word`]).
+/// les garde aussi, et un titre ne se trouve que par ce qu'il trouve.
 fn title_words(text: &str) -> Vec<String> {
-    row_raw_words(text).map(fold_row_word).collect()
+    row_raw_words(text).map(fold).collect()
 }
 
 /// Le titre porte-t-il chacun des mots `words` ([`title_words`] d'une saisie) au début d'un des
@@ -421,12 +403,13 @@ fn title_has_words(title: &str, words: &[String]) -> bool {
         .all(|word| title.iter().any(|own| own.starts_with(word.as_str())))
 }
 
-/// Requête FTS5 de [`SqliteStore::search_rows`] : chaque mot tel qu'écrit, entre guillemets, en
-/// début de mot. L'index le découpe et l'efface comme le titre : tout titre qui porte les mots
-/// (règle de [`title_has_words`]) en est candidat.
+/// Requête FTS5 de [`SqliteStore::search_rows`] : chaque mot tel qu'écrit, passé par la table des
+/// lettres comme le titre indexé ([`index_fold`]), entre guillemets, en début de mot. L'index le
+/// découpe et l'efface comme le titre : tout titre qui porte les mots (règle de
+/// [`title_has_words`]) en est candidat.
 fn row_fts_query(query: &str) -> String {
     row_raw_words(query)
-        .map(|word| format!("\"{word}\"*"))
+        .map(|word| format!("\"{}\"*", index_fold(word)))
         .collect::<Vec<_>>()
         .join(" ")
 }
@@ -485,12 +468,89 @@ pub(crate) const MIGRATION_ROW_TITLES: &str = r#"
 
 pub(crate) const ROW_TITLES_KEY: &str = "core.rowTitles";
 
-/// Requête FTS5 à partir d'une saisie libre : chaque mot entre guillemets (aucun opérateur
-/// interprété), le dernier en préfixe pour chercher pendant la frappe. `None` sans mot.
+/// Migration n° 29 (issue 520) : les deux index plein texte passent leur texte par la table des
+/// lettres qui ne se décomposent pas ([`fold_sql!`] : « œ » → « oe », « ß » → « ss », « đ » →
+/// « d »…), que `unicode61` ne connaît pas. `search_text` et `row_titles` gardent le texte
+/// d'origine : rien de ce que l'on lit ne change, seuls les mots indexés.
+///
+/// Les déclencheurs sont refaits, puis l'index des textes déjà là est repris dans la même
+/// transaction : pour ceux qui portent une lettre de la table (`inkoi_has_fold_letter`, les seuls
+/// que le repli change), les anciens mots sont retirés et les mots repliés indexés. Les autres
+/// sont déjà justes. Une base sans ces lettres n'écrit donc rien.
+///
+/// Les déclencheurs n'appellent aucune fonction enregistrée : une connexion quelconque (une
+/// version d'avant, un outil) écrit dans la base et l'index reste juste. La reprise, elle, passe
+/// par deux fonctions enregistrées pour la migration seulement ([`crate::fold::register`]) :
+/// `inkoi_index_fold` donne le texte de l'expression des déclencheurs (essai
+/// `the_sql_expression_folds_like_index_fold`) en une passe au lieu d'une par lettre de la table,
+/// ce qui compte quand presque tous les textes sont à reprendre (mesures : `docs/PERFORMANCE.md`).
+pub(crate) const MIGRATION_FOLD: &str = concat!(
+    r#"
+    DROP TRIGGER search_text_insert;
+    DROP TRIGGER search_text_delete;
+    DROP TRIGGER search_text_update;
+    CREATE TRIGGER search_text_insert AFTER INSERT ON search_text BEGIN
+        INSERT INTO search (rowid, text) VALUES (new.id, "#,
+    fold_sql!("new.text"),
+    r#");
+    END;
+    CREATE TRIGGER search_text_delete AFTER DELETE ON search_text BEGIN
+        INSERT INTO search (search, rowid, text) VALUES ('delete', old.id, "#,
+    fold_sql!("old.text"),
+    r#");
+    END;
+    CREATE TRIGGER search_text_update AFTER UPDATE OF text ON search_text BEGIN
+        INSERT INTO search (search, rowid, text) VALUES ('delete', old.id, "#,
+    fold_sql!("old.text"),
+    r#");
+        INSERT INTO search (rowid, text) VALUES (new.id, "#,
+    fold_sql!("new.text"),
+    r#");
+    END;
+    INSERT INTO search (search, rowid, text)
+        SELECT 'delete', id, text FROM search_text WHERE inkoi_has_fold_letter(text);
+    INSERT INTO search (rowid, text)
+        SELECT id, inkoi_index_fold(text) FROM search_text WHERE inkoi_has_fold_letter(text);
+
+    DROP TRIGGER row_titles_insert;
+    DROP TRIGGER row_titles_delete;
+    DROP TRIGGER row_titles_update;
+    CREATE TRIGGER row_titles_insert AFTER INSERT ON row_titles BEGIN
+        INSERT INTO row_title_search (rowid, title) VALUES (new.id, "#,
+    fold_sql!("new.title"),
+    r#");
+    END;
+    CREATE TRIGGER row_titles_delete AFTER DELETE ON row_titles BEGIN
+        INSERT INTO row_title_search (row_title_search, rowid, title) VALUES ('delete', old.id, "#,
+    fold_sql!("old.title"),
+    r#");
+    END;
+    CREATE TRIGGER row_titles_update AFTER UPDATE OF title ON row_titles BEGIN
+        INSERT INTO row_title_search (row_title_search, rowid, title) VALUES ('delete', old.id, "#,
+    fold_sql!("old.title"),
+    r#");
+        INSERT INTO row_title_search (rowid, title) VALUES (new.id, "#,
+    fold_sql!("new.title"),
+    r#");
+    END;
+    INSERT INTO row_title_search (row_title_search, rowid, title)
+        SELECT 'delete', id, title FROM row_titles WHERE inkoi_has_fold_letter(title);
+    INSERT INTO row_title_search (rowid, title)
+        SELECT id, inkoi_index_fold(title) FROM row_titles WHERE inkoi_has_fold_letter(title);
+"#
+);
+
+/// Requête FTS5 à partir d'une saisie libre : chaque mot passé par la table des lettres comme le
+/// texte indexé ([`index_fold`]), entre guillemets (aucun opérateur interprété), le dernier en
+/// préfixe pour chercher pendant la frappe. `None` sans mot.
+///
+/// Un mot qui porte une apostrophe ou un trait d'union devient une suite de mots voisins
+/// (« porte-monnaie » : « porte » puis « monnaie »), que l'index a coupés au même endroit :
+/// « porte monnaie » dans un texte est trouvé aussi.
 pub fn fts_query(input: &str) -> Option<String> {
     let words: Vec<String> = input
         .split_whitespace()
-        .map(|w| w.replace('"', ""))
+        .map(|w| index_fold(w).replace('"', ""))
         .filter(|w| w.chars().any(char::is_alphanumeric))
         .collect();
     let last = words.len().checked_sub(1)?;
@@ -669,22 +729,20 @@ impl SqliteStore {
         let key = format!("r:{id}");
         match row_block(properties, row) {
             Some(block) => {
-                let updated = self.conn.execute(
-                    "UPDATE search_text SET text = ?3 WHERE page_id = ?1 AND block = ?2",
-                    params![page_id, key, block.text],
-                )?;
+                let updated = self
+                    .conn
+                    .prepare_cached("UPDATE search_text SET text = ?3 WHERE page_id = ?1 AND block = ?2")?
+                    .execute(params![page_id, key, block.text])?;
                 if updated == 0 {
-                    self.conn.execute(
-                        "INSERT INTO search_text (page_id, block, text) VALUES (?1, ?2, ?3)",
-                        params![page_id, key, block.text],
-                    )?;
+                    self.conn
+                        .prepare_cached("INSERT INTO search_text (page_id, block, text) VALUES (?1, ?2, ?3)")?
+                        .execute(params![page_id, key, block.text])?;
                 }
             }
             None => {
-                self.conn.execute(
-                    "DELETE FROM search_text WHERE page_id = ?1 AND block = ?2",
-                    params![page_id, key],
-                )?;
+                self.conn
+                    .prepare_cached("DELETE FROM search_text WHERE page_id = ?1 AND block = ?2")?
+                    .execute(params![page_id, key])?;
             }
         }
         Ok(())
@@ -1878,5 +1936,703 @@ mod tests {
         let hits = store.search("tête", 10).unwrap();
         assert_eq!(hits.len(), 1);
         assert_eq!(hits[0].block, "b0");
+    }
+
+    // --- Repli du texte cherché (issue 520) --------------------------------------------------
+
+    fn fold_suite() -> Value {
+        serde_json::from_str(include_str!("../tests/fixtures/fold_cases.json")).unwrap()
+    }
+
+    fn paragraph_doc(text: &str) -> Value {
+        json!({ "type": "doc", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": text }] }] })
+    }
+
+    fn titled_base(titles: &[&str]) -> Value {
+        let rows: Vec<Value> = titles
+            .iter()
+            .enumerate()
+            .map(|(n, title)| json!({ "id": format!("r{n}"), "cells": { "t": title } }))
+            .collect();
+        json!({ "properties": [{ "id": "t", "name": "Nom", "type": "title" }], "rows": rows, "views": [] })
+    }
+
+    /// Mots des deux index, avec leur place : `(page, bloc ou ligne, mot, rang du mot)`. Deux
+    /// bases au même contenu ont les mêmes, quel que soit le chemin qui les a indexées.
+    fn indexed_words(store: &SqliteStore) -> Vec<(String, String, String, i64)> {
+        store
+            .conn
+            .execute_batch(
+                "CREATE VIRTUAL TABLE IF NOT EXISTS temp.search_words USING fts5vocab(main, search, instance);
+                 CREATE VIRTUAL TABLE IF NOT EXISTS temp.title_words USING fts5vocab(main, row_title_search, instance);",
+            )
+            .unwrap();
+        let mut words = Vec::new();
+        for sql in [
+            "SELECT p.title, t.block, w.term, w.offset FROM temp.search_words w
+             JOIN search_text t ON t.id = w.doc JOIN pages p ON p.id = t.page_id",
+            "SELECT p.title, 'titre:' || t.row_id, w.term, w.offset FROM temp.title_words w
+             JOIN row_titles t ON t.id = w.doc JOIN pages p ON p.id = t.page_id",
+        ] {
+            let mut stmt = store.conn.prepare(sql).unwrap();
+            let found = stmt
+                .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+                .unwrap();
+            words.extend(found.map(|w| w.unwrap()));
+        }
+        words.sort();
+        words
+    }
+
+    /// Suite partagée avec l'interface (`fold_cases.json`) : chaque saisie trouve son texte dans
+    /// la recherche globale (texte d'un bloc, titre d'une page) et parmi les lignes proposées par
+    /// « [[ » (titre d'une ligne). Le filtre des bases lit la même suite (`database.rs`).
+    #[test]
+    fn fold_shared_finds_in_search_and_row_titles() {
+        let suite = fold_suite();
+        let cases = suite["finds"].as_array().unwrap();
+        assert!(cases.len() >= 42);
+        for case in cases {
+            let (name, query) = (&case["name"], case["query"].as_str().unwrap());
+            let (text, expected) = (case["text"].as_str().unwrap(), case["found"].as_bool().unwrap());
+            let store = SqliteStore::open_in_memory().unwrap();
+            let doc = page(&store, "Page", PageKind::Document, paragraph_doc(text));
+            let titled = page(
+                &store,
+                text,
+                PageKind::Document,
+                json!({ "type": "doc", "content": [] }),
+            );
+            let base = page(&store, "Base", PageKind::Database, titled_base(&[text]));
+            let hits = found(&store, query);
+            assert_eq!(hits.contains(&(doc.clone(), "b0".into())), expected, "bloc : {name}");
+            assert_eq!(
+                hits.contains(&(titled.clone(), String::new())),
+                expected,
+                "titre : {name}"
+            );
+            // La ligne est trouvée aussi par la recherche globale, et proposée par « [[ ».
+            assert_eq!(
+                hits.contains(&(base.clone(), "r:r0".into())),
+                expected,
+                "ligne : {name}"
+            );
+            let rows: Vec<String> = store
+                .search_rows(query, 5)
+                .unwrap()
+                .into_iter()
+                .map(|h| h.row_id)
+                .collect();
+            assert_eq!(rows == ["r0"], expected, "« [[ » : {name}");
+        }
+    }
+
+    /// Extrait d'un résultat : le mot trouvé est surligné en entier, même quand il n'a pas la
+    /// longueur de la saisie (« coeur » dans « Cœur », « strasse » dans « Straße »).
+    #[test]
+    fn fold_shared_highlights_fall_on_the_found_word() {
+        let suite = fold_suite();
+        let cases = suite["highlights"].as_array().unwrap();
+        assert!(cases.len() >= 11);
+        for case in cases {
+            let store = SqliteStore::open_in_memory().unwrap();
+            page(
+                &store,
+                "Page",
+                PageKind::Document,
+                paragraph_doc(case["text"].as_str().unwrap()),
+            );
+            let hits = store.search(case["query"].as_str().unwrap(), 10).unwrap();
+            assert_eq!(hits.len(), 1, "{}", case["name"]);
+            let marked = hits[0].snippet.replace(MARK_START, "[").replace(MARK_END, "]");
+            assert_eq!(marked, case["words"].as_str().unwrap(), "{}", case["name"]);
+        }
+    }
+
+    /// L'index compte les mêmes mots que le texte d'origine, pour chaque lettre de la table et
+    /// chaque séparateur : le mot qui suit est surligné, lui et lui seul. Vérifié dans l'index
+    /// lui-même, dont le découpage (`unicode61`) n'est pas celui de Rust.
+    #[test]
+    fn fold_keeps_the_words_of_the_text() {
+        let suite = fold_suite();
+        let store = SqliteStore::open_in_memory().unwrap();
+        let mut texts: Vec<String> = suite["letters"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|entry| format!("mot {}mot suivant", entry["from"].as_str().unwrap()))
+            .collect();
+        for code in suite["separators"].as_array().unwrap() {
+            let separator = char::from_u32(u32::from_str_radix(code.as_str().unwrap(), 16).unwrap()).unwrap();
+            texts.push(format!("mot{separator}suivant"));
+        }
+        for text in &texts {
+            let id = page(&store, "Page", PageKind::Document, paragraph_doc(text));
+            let hits = store.search("suivant", 10).unwrap();
+            assert_eq!(hits.len(), 1, "{text:?}");
+            // Le texte gardé (ses espaces réduites à une par l'extraction), mot suivant surligné.
+            let stored: String = store
+                .conn
+                .query_row(
+                    "SELECT text FROM search_text WHERE page_id = ?1 AND block = 'b0'",
+                    [&id],
+                    |r| r.get(0),
+                )
+                .unwrap();
+            let (before, _) = stored.rsplit_once("suivant").unwrap();
+            assert_eq!(hits[0].snippet, format!("{before}\u{1}suivant\u{2}"), "{text:?}");
+            store.delete_page(&id).unwrap();
+        }
+    }
+
+    /// Migration n° 29 sur une base écrite avant elle : ce qui était indexé est replié, dans les
+    /// deux index, et la base a exactement les mots d'une base neuve au même contenu. Écrire
+    /// ensuite (modifier, retirer) laisse l'index juste.
+    #[test]
+    fn the_fold_migration_refolds_what_was_indexed() {
+        use crate::store::MIGRATIONS;
+        let fill = |store: &SqliteStore| -> (String, String, String) {
+            let doc = page(
+                store,
+                "Łódź",
+                PageKind::Document,
+                json!({ "type": "doc", "content": [
+                    { "type": "paragraph", "content": [{ "type": "text", "text": "Un Cœur vaillant, des ﬁnances saines." }] },
+                    { "type": "paragraph", "content": [{ "type": "text", "text": "Rien de spécial ici : été, déjà, « guillemets »." }] },
+                    // Un caractère NUL devant des lettres de la table : repris par la migration,
+                    // puis retiré par un déclencheur, qui doit retirer les mêmes mots.
+                    { "type": "paragraph", "content": [{ "type": "text", "text": "Note\u{0} Ǆungla ﬂoue" }] },
+                ] }),
+            );
+            let plain = page(
+                store,
+                "Carnet d’été",
+                PageKind::Document,
+                paragraph_doc("Texte simple."),
+            );
+            let base = page(
+                store,
+                "Adresses",
+                PageKind::Database,
+                titled_base(&["Hauptstraße 12", "Đorđe Balašević", "Rue du Bac", "Nul\u{0} Ǌegoš"]),
+            );
+            (doc, plain, base)
+        };
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("notylus.db");
+        let (doc, plain, base) = {
+            let store = SqliteStore::open_with_migrations(&path, &MIGRATIONS[..28]).unwrap();
+            assert_eq!(store.schema_version().unwrap(), 28);
+            let ids = fill(&store);
+            // Avant la migration : les lettres qui ne se décomposent pas ne se replient pas.
+            assert!(found(&store, "coeur").is_empty());
+            assert!(found(&store, "lodz").is_empty());
+            assert!(store.search_rows("hauptstrasse", 5).unwrap().is_empty());
+            assert!(indexed_words(&store).iter().any(|w| w.2 == "cœur"));
+            assert!(!indexed_words(&store).iter().any(|w| w.2 == "coeur"));
+            ids
+        };
+        {
+            let store = SqliteStore::open(&path).unwrap();
+            assert_eq!(store.schema_version().unwrap(), crate::store::SCHEMA_VERSION);
+            // Sauvegardée avant d'être migrée, comme pour toute migration.
+            let saved = std::fs::read_dir(dir.path().join("backups")).unwrap().count();
+            assert_eq!(saved, 1);
+            assert_eq!(found(&store, "coeur"), [(doc.clone(), "b0".into())]);
+            assert_eq!(found(&store, "cœur"), [(doc.clone(), "b0".into())]);
+            assert_eq!(found(&store, "finances sai"), [(doc.clone(), "b0".into())]);
+            assert_eq!(found(&store, "lodz"), [(doc.clone(), String::new())]);
+            assert_eq!(
+                found(&store, "ete"),
+                [(plain.clone(), String::new()), (doc.clone(), "b1".into())]
+            );
+            let rows = |query: &str| -> Vec<String> {
+                store
+                    .search_rows(query, 5)
+                    .unwrap()
+                    .into_iter()
+                    .map(|h| h.row_id)
+                    .collect()
+            };
+            assert_eq!(rows("hauptstrasse"), ["r0"]);
+            assert_eq!(rows("dorde bal"), ["r1"]);
+            assert_eq!(rows("bac"), ["r2"]);
+            assert_eq!(rows("njegos"), ["r3"]);
+            assert_eq!(found(&store, "dzungla floue"), [(doc.clone(), "b2".into())]);
+            // Le texte gardé est celui d'origine : seuls les mots indexés ont changé.
+            assert_eq!(
+                store.search("coeur", 5).unwrap()[0].snippet,
+                "Un \u{1}Cœur\u{2} vaillant, des ﬁnances saines."
+            );
+            // Les mêmes mots qu'une base neuve.
+            let fresh = SqliteStore::open_in_memory().unwrap();
+            fill(&fresh);
+            assert_eq!(indexed_words(&store), indexed_words(&fresh));
+            assert!(indexed_words(&store).iter().any(|w| w.2 == "coeur"));
+            assert!(!indexed_words(&store)
+                .iter()
+                .any(|w| w.2 == "cœur" || w.2 == "hauptstraße"));
+
+            // Écritures après la migration : texte modifié, titre changé, ligne et page retirées.
+            store
+                .update_page(
+                    &doc,
+                    PagePatch {
+                        title: Some("Ærø".into()),
+                        content: Some(paragraph_doc("Une Œuvre brève.")),
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+            store
+                .update_page(
+                    &base,
+                    PagePatch {
+                        content: Some(titled_base(&["Hauptstrasse 12"])),
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+            store.delete_page(&plain).unwrap();
+            assert!(found(&store, "coeur").is_empty());
+            assert!(found(&store, "lodz").is_empty());
+            assert_eq!(found(&store, "oeuvre"), [(doc.clone(), "b0".into())]);
+            assert_eq!(found(&store, "aero"), [(doc.clone(), String::new())]);
+            assert_eq!(rows("hauptstraße"), ["r0"]);
+            assert!(rows("dorde").is_empty());
+            assert!(rows("njegos").is_empty());
+            assert!(found(&store, "dzungla").is_empty());
+            let fresh = SqliteStore::open_in_memory().unwrap();
+            page(&fresh, "Ærø", PageKind::Document, paragraph_doc("Une Œuvre brève."));
+            page(
+                &fresh,
+                "Adresses",
+                PageKind::Database,
+                titled_base(&["Hauptstrasse 12"]),
+            );
+            assert_eq!(indexed_words(&store), indexed_words(&fresh));
+            let check: String = store
+                .conn
+                .query_row("PRAGMA integrity_check", [], |r| r.get(0))
+                .unwrap();
+            assert_eq!(check, "ok");
+        }
+        // Rouverte : rien à refaire, pas de seconde sauvegarde.
+        let store = SqliteStore::open(&path).unwrap();
+        assert_eq!(std::fs::read_dir(dir.path().join("backups")).unwrap().count(), 1);
+        assert_eq!(found(&store, "oeuvre"), [(doc, "b0".into())]);
+        assert!(store.pending_catch_ups().unwrap().is_empty());
+    }
+
+    /// Migration n° 29 sur une base réelle de la v0.1 (`tests/fixtures/v0.1.db`), où l'on a écrit,
+    /// comme la v0.1 l'aurait fait, des lettres qui ne se décomposent pas. Menée d'abord au schéma
+    /// d'avant (n° 28, une installation à jour), puis migrée : aucune donnée ne change (pages,
+    /// texte cherché, titres des lignes : octet pour octet), la base d'avant est sauvegardée, et
+    /// l'index a les mots de la même base migrée d'une traite.
+    #[test]
+    fn the_fold_migration_on_a_real_v0_1_database() {
+        use crate::store::MIGRATIONS;
+        let copy = || {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("notylus.db");
+            std::fs::copy(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/v0.1.db"), &path).unwrap();
+            let conn = rusqlite::Connection::open(&path).unwrap();
+            conn.execute_batch(
+                "UPDATE pages SET title = 'Cœur de Łódź',
+                        content = replace(content, 'Réunion du 20 octobre', 'Œuvre de Đorđe, Straße 12')
+                    WHERE id = 'document';
+                 UPDATE pages SET content = replace(content, 'Équipe', 'Ærø ﬁnances') WHERE id = 'base';",
+            )
+            .unwrap();
+            assert_eq!(conn.changes(), 1);
+            (dir, path)
+        };
+        // Tout ce que la base garde, lu sans passer par le cœur.
+        let dump = |path: &std::path::Path| -> Vec<String> {
+            let conn = rusqlite::Connection::open(path).unwrap();
+            let mut lines = Vec::new();
+            for sql in [
+                "SELECT quote(id) || quote(parent_id) || quote(title) || quote(icon) || quote(kind) || quote(content)
+                    || quote(position) || quote(created_at) || quote(updated_at) || quote(cover) FROM pages ORDER BY id",
+                "SELECT quote(page_id) || quote(position) || quote(data) FROM db_rows ORDER BY page_id, position",
+                "SELECT quote(key) || quote(value) FROM settings ORDER BY key",
+                "SELECT quote(id) || quote(page_id) || quote(block) || quote(text) FROM search_text ORDER BY id",
+                "SELECT quote(id) || quote(page_id) || quote(row_id) || quote(title) FROM row_titles ORDER BY id",
+            ] {
+                let mut stmt = conn.prepare(sql).unwrap();
+                lines.extend(stmt.query_map([], |r| r.get::<_, String>(0)).unwrap().map(|l| l.unwrap()));
+            }
+            lines
+        };
+        let (dir, path) = copy();
+        {
+            let store = SqliteStore::open_with_migrations(&path, &MIGRATIONS[..28]).unwrap();
+            assert_eq!(store.schema_version().unwrap(), 28);
+            assert!(store.pending_catch_ups().unwrap().is_empty());
+            assert!(indexed_words(&store).iter().any(|w| w.2 == "cœur"));
+            assert!(found(&store, "coeur").is_empty());
+        }
+        let before = dump(&path);
+        assert!(before.iter().any(|line| line.contains("Œuvre de Đorđe, Straße 12")));
+        assert!(before.iter().any(|line| line.contains("Ærø ﬁnances")));
+
+        let store = SqliteStore::open(&path).unwrap();
+        assert_eq!(store.schema_version().unwrap(), crate::store::SCHEMA_VERSION);
+        // Tout se trouve, par l'écriture simple.
+        let pages = |query: &str| -> Vec<(String, String)> { found(&store, query) };
+        assert_eq!(pages("coeur lodz"), [("document".into(), String::new())]);
+        assert_eq!(pages("oeuvre dorde strasse"), [("document".into(), "b0".into())]);
+        assert_eq!(pages("aero fi"), [("base".into(), "r:ligne-2".into())]);
+        let rows: Vec<String> = store
+            .search_rows("aero finances", 5)
+            .unwrap()
+            .into_iter()
+            .map(|h| h.row_id)
+            .collect();
+        assert_eq!(rows, ["ligne-2"]);
+        // Ce qui se trouvait déjà se trouve encore.
+        assert_eq!(pages("decisions importantes"), [("document".into(), "b1".into())]);
+        assert_eq!(pages("budget").len(), 3);
+        let words = indexed_words(&store);
+        drop(store);
+
+        // Aucune donnée n'a changé, et la base d'avant est sauvegardée telle quelle.
+        assert_eq!(dump(&path), before);
+        let saved: Vec<_> = std::fs::read_dir(dir.path().join("backups"))
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .collect();
+        assert_eq!(saved.len(), 1);
+        assert!(saved[0].to_string_lossy().ends_with("-v28.db"));
+        assert_eq!(dump(&saved[0]), before);
+
+        // La même base migrée d'une traite (de la v0.1 à aujourd'hui) : les mêmes mots indexés.
+        let (_direct_dir, direct_path) = copy();
+        let direct = SqliteStore::open(&direct_path).unwrap();
+        assert_eq!(indexed_words(&direct), words);
+        assert!(words.iter().any(|w| w.2 == "coeur") && words.iter().any(|w| w.2 == "strasse"));
+        assert!(!words
+            .iter()
+            .any(|w| ["cœur", "straße", "łódź", "đorđe"].contains(&w.2.as_str())));
+    }
+
+    /// Une connexion quelconque (une version d'avant de l'application, un outil) écrit dans une
+    /// base migrée : les déclencheurs replient sans fonction enregistrée, et l'index reste juste.
+    #[test]
+    fn a_plain_connection_keeps_the_folded_index_right() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("notylus.db");
+        let id = {
+            let store = SqliteStore::open(&path).unwrap();
+            page(&store, "Carnet", PageKind::Document, paragraph_doc("Un Cœur vaillant."))
+        };
+        {
+            let conn = rusqlite::Connection::open(&path).unwrap();
+            conn.execute("UPDATE pages SET title = 'Straße de Łódź' WHERE id = ?1", [&id])
+                .unwrap();
+            conn.execute(
+                "UPDATE search_text SET text = 'Une Œuvre' WHERE page_id = ?1 AND block = 'b0'",
+                [&id],
+            )
+            .unwrap();
+        }
+        let store = SqliteStore::open(&path).unwrap();
+        assert_eq!(found(&store, "strasse lodz"), [(id.clone(), String::new())]);
+        assert_eq!(found(&store, "oeuvre"), [(id.clone(), "b0".into())]);
+        assert!(found(&store, "coeur").is_empty());
+        let fresh = SqliteStore::open_in_memory().unwrap();
+        page(&fresh, "Straße de Łódź", PageKind::Document, paragraph_doc("Une Œuvre"));
+        assert_eq!(indexed_words(&store), indexed_words(&fresh));
+    }
+
+    /// Un texte qui porte un caractère NUL (U+0000 : collé depuis un fichier, importé) est indexé
+    /// comme un autre, où que soit le NUL : ses lettres de la table sont repliées, ce qui suit le
+    /// NUL compris. `GLOB`, dans l'expression des déclencheurs, s'arrête au NUL : sans le détour
+    /// de `fold_sql!`, « œuvre » ne se trouvait plus, et modifier le bloc d'une base migrée
+    /// laissait un mot fantôme. Par l'API : écrire, modifier, supprimer, puis les mots d'une base
+    /// neuve au même contenu.
+    #[test]
+    fn a_text_with_a_nul_is_indexed_like_any_other() {
+        for text in [
+            "Note\u{0} Œuvre de Łódź",
+            "\u{0}Œuvre de Łódź",
+            "Œuvre de Łódź\u{0}",
+            "Œuvre\u{0}\u{0} de\u{0}Łódź",
+        ] {
+            let store = SqliteStore::open_in_memory().unwrap();
+            let doc = page(&store, "Page", PageKind::Document, paragraph_doc(text));
+            let titled = page(
+                &store,
+                text,
+                PageKind::Document,
+                json!({ "type": "doc", "content": [] }),
+            );
+            let base = page(&store, "Base", PageKind::Database, titled_base(&[text, "Autre"]));
+            let rows = |query: &str| -> Vec<String> {
+                store
+                    .search_rows(query, 5)
+                    .unwrap()
+                    .into_iter()
+                    .map(|h| h.row_id)
+                    .collect()
+            };
+            for query in ["oeuvre", "œuvre", "lodz", "Łódź", "oeuvre de lodz"] {
+                let hits = found(&store, query);
+                assert!(
+                    hits.contains(&(doc.clone(), "b0".into())),
+                    "bloc : {query} dans {text:?}"
+                );
+                assert!(
+                    hits.contains(&(titled.clone(), String::new())),
+                    "titre : {query} dans {text:?}"
+                );
+                assert!(
+                    hits.contains(&(base.clone(), "r:r0".into())),
+                    "ligne : {query} dans {text:?}"
+                );
+                assert_eq!(rows(query), ["r0"], "« [[ » : {query} dans {text:?}");
+            }
+            // Le texte gardé est celui d'origine, NUL compris.
+            let stored: String = store
+                .conn
+                .query_row(
+                    "SELECT text FROM search_text WHERE page_id = ?1 AND block = 'b0'",
+                    [&doc],
+                    |r| r.get(0),
+                )
+                .unwrap();
+            assert_eq!(stored, text);
+            let fresh = SqliteStore::open_in_memory().unwrap();
+            page(&fresh, "Page", PageKind::Document, paragraph_doc(text));
+            page(
+                &fresh,
+                text,
+                PageKind::Document,
+                json!({ "type": "doc", "content": [] }),
+            );
+            page(&fresh, "Base", PageKind::Database, titled_base(&[text, "Autre"]));
+            assert_eq!(indexed_words(&store), indexed_words(&fresh), "{text:?}");
+
+            // Modifier : les mots d'avant partent tous, ceux d'après sont repliés.
+            let after = "Straße\u{0} de Đorđe";
+            for (id, patch) in [
+                (
+                    &doc,
+                    PagePatch {
+                        content: Some(paragraph_doc(after)),
+                        ..Default::default()
+                    },
+                ),
+                (
+                    &titled,
+                    PagePatch {
+                        title: Some(after.into()),
+                        ..Default::default()
+                    },
+                ),
+                (
+                    &base,
+                    PagePatch {
+                        content: Some(titled_base(&[after, "Autre"])),
+                        ..Default::default()
+                    },
+                ),
+            ] {
+                store.update_page(id, patch).unwrap();
+            }
+            for query in ["oeuvre", "œuvre", "lodz"] {
+                assert!(found(&store, query).is_empty(), "{query} après {text:?}");
+                assert!(rows(query).is_empty(), "{query} après {text:?}");
+            }
+            assert_eq!(found(&store, "strasse dorde").len(), 3, "{text:?}");
+            assert_eq!(rows("strasse dorde"), ["r0"], "{text:?}");
+            let fresh = SqliteStore::open_in_memory().unwrap();
+            page(&fresh, "Page", PageKind::Document, paragraph_doc(after));
+            page(
+                &fresh,
+                after,
+                PageKind::Document,
+                json!({ "type": "doc", "content": [] }),
+            );
+            page(&fresh, "Base", PageKind::Database, titled_base(&[after, "Autre"]));
+            assert_eq!(indexed_words(&store), indexed_words(&fresh), "{text:?}");
+
+            // Supprimer : plus un mot du texte, ni dans un index ni dans l'autre.
+            store
+                .update_page(
+                    &doc,
+                    PagePatch {
+                        content: Some(json!({ "type": "doc", "content": [] })),
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+            store.delete_page(&titled).unwrap();
+            store
+                .update_page(
+                    &base,
+                    PagePatch {
+                        content: Some(titled_base(&["Autre"])),
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+            assert!(found(&store, "strasse").is_empty(), "{text:?}");
+            assert!(rows("dorde").is_empty(), "{text:?}");
+            let fresh = SqliteStore::open_in_memory().unwrap();
+            page(
+                &fresh,
+                "Page",
+                PageKind::Document,
+                json!({ "type": "doc", "content": [] }),
+            );
+            page(&fresh, "Base", PageKind::Database, titled_base(&["Autre"]));
+            assert_eq!(indexed_words(&store), indexed_words(&fresh), "{text:?}");
+        }
+    }
+
+    /// L'index garde le texte replié, `search_text` le texte d'origine : les commandes de FTS5 qui
+    /// supposent l'un reflet de l'autre ne valent plus (en-tête du module). `'integrity-check'`
+    /// comparé au contenu échoue sur un index juste, et `'rebuild'` referait sans erreur un index
+    /// non replié : le cœur ne s'en sert nulle part.
+    #[test]
+    fn the_index_is_not_the_mirror_of_its_content() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        // Avec `rank` à 1, l'index est comparé à ce que donnerait son contenu ; sans, à lui-même.
+        let check = |store: &SqliteStore| {
+            store
+                .conn
+                .execute("INSERT INTO search (search, rank) VALUES ('integrity-check', 1)", [])
+        };
+        let check_alone = |store: &SqliteStore| {
+            store
+                .conn
+                .execute("INSERT INTO search (search) VALUES ('integrity-check')", [])
+        };
+        let plain = page(
+            &store,
+            "Page",
+            PageKind::Document,
+            paragraph_doc("Un texte simple, déjà."),
+        );
+        check(&store).unwrap();
+        let folded = page(&store, "Autre", PageKind::Document, paragraph_doc("Un Cœur vaillant."));
+        assert_eq!(found(&store, "coeur"), [(folded.clone(), "b0".into())]);
+        assert!(check(&store).is_err());
+        check_alone(&store).unwrap();
+        // Reconstruit par FTS5 : plus de repli, sans une erreur.
+        store
+            .conn
+            .execute("INSERT INTO search (search) VALUES ('rebuild')", [])
+            .unwrap();
+        check(&store).unwrap();
+        assert!(found(&store, "coeur").is_empty());
+        assert_eq!(found(&store, "simple"), [(plain, "b0".into())]);
+        // Aucune source du cœur ne reconstruit ainsi, hors essais.
+        let sources = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut pending = vec![sources];
+        while let Some(dir) = pending.pop() {
+            for entry in std::fs::read_dir(dir).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    pending.push(path);
+                } else if path.extension().is_some_and(|e| e == "rs") {
+                    let source = std::fs::read_to_string(&path).unwrap();
+                    let code = source.split("\nmod tests").next().unwrap();
+                    let code: String = code.lines().filter(|l| !l.trim_start().starts_with("//")).collect();
+                    assert!(!code.contains("'rebuild'"), "{}", path.display());
+                }
+            }
+        }
+    }
+
+    /// Une base neuve passe par toutes les migrations, sur une connexion nue comprise : la n° 29
+    /// enregistre elle-même la fonction dont elle se sert.
+    #[test]
+    fn the_fold_migration_runs_on_a_plain_connection() {
+        use crate::store::{migrate, MIGRATIONS};
+        let mut conn = rusqlite::Connection::open_in_memory().unwrap();
+        migrate(&mut conn, MIGRATIONS, None).unwrap();
+        let triggers: Vec<String> = conn
+            .prepare(
+                "SELECT sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name IN ('search_text', 'row_titles')",
+            )
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .map(|sql| sql.unwrap())
+            .collect();
+        assert_eq!(triggers.len(), 6);
+        for sql in triggers {
+            assert!(sql.contains("'œ', 'oe'"), "{sql}");
+            assert!(
+                !sql.contains("inkoi_"),
+                "aucune fonction enregistrée dans un déclencheur"
+            );
+        }
+    }
+
+    /// Les déclencheurs de l'index portent la table des lettres (`fold_sql!`) : une requête qui
+    /// les entraîne coûte de 0,1 à 0,3 ms à préparer. Celles du cœur passent par
+    /// `prepare_cached` : préparées une fois par connexion, pas à chaque écriture (renommer une
+    /// page passait de 0,4 à 1,4 ms). Lu dans les sources, hors essais.
+    #[test]
+    fn writes_that_index_are_prepared_once() {
+        let indexing = |sql: &str| {
+            let sql = sql.split_whitespace().collect::<Vec<_>>().join(" ");
+            ["search_text", "row_titles", "pages"].iter().any(|table| {
+                sql.starts_with(&format!("INSERT INTO {table} "))
+                    || sql.starts_with(&format!("DELETE FROM {table} "))
+                    || (sql.starts_with(&format!("UPDATE {table} SET "))
+                        && (*table != "pages" || sql.contains("title")))
+            })
+        };
+        assert!(indexing("UPDATE pages SET parent_id = ?2,\n title = ?3 WHERE id = ?1"));
+        assert!(indexing("DELETE FROM pages WHERE id = ?1"));
+        assert!(!indexing("UPDATE pages SET position = ?2 WHERE id = ?1"));
+        let mut folders = vec![std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src")];
+        let mut checked = 0;
+        while let Some(folder) = folders.pop() {
+            for entry in std::fs::read_dir(folder).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    folders.push(path);
+                    continue;
+                }
+                if path.extension().is_none_or(|e| e != "rs") {
+                    continue;
+                }
+                let source = std::fs::read_to_string(&path).unwrap();
+                let code = source.split("\nmod tests").next().unwrap();
+                // Préparée à chaque appel : `execute("…")` comme `prepare("…")`.
+                for call in [".execute(", ".prepare("] {
+                    for (at, _) in code.match_indices(call) {
+                        checked += 1;
+                        let rest = code[at + call.len()..].trim_start();
+                        let Some(literal) = rest.strip_prefix('"') else {
+                            continue;
+                        };
+                        let sql = &literal[..literal.find('"').unwrap_or(literal.len())];
+                        assert!(
+                            !indexing(sql),
+                            "{} : « {sql} » entraîne les déclencheurs de l'index, à préparer par `prepare_cached`",
+                            path.display()
+                        );
+                    }
+                }
+            }
+        }
+        assert!(checked > 100, "{checked} écritures lues");
+    }
+
+    #[test]
+    fn queries_are_folded_like_the_index() {
+        assert_eq!(fts_query("Cœur vaill").as_deref(), Some("\"Coeur\" \"vaill\"*"));
+        assert_eq!(fts_query("straße").as_deref(), Some("\"strasse\"*"));
+        assert_eq!(fts_query("porte-monnaie").as_deref(), Some("\"porte-monnaie\"*"));
+        assert_eq!(row_fts_query("Đorđe ﬁn"), "\"dorde\"* \"fin\"*");
+        assert_eq!(title_words("Hauptstraße — Ærø"), ["hauptstrasse", "aero"]);
+        // Les signes des autres écritures restent (PR 517).
+        assert_eq!(title_words("Ελληνικά हिन्दी"), ["ελληνικά", "हिन्दी"]);
     }
 }

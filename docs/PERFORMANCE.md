@@ -965,6 +965,107 @@ alternés, trois passages (l'exemple est le même des deux côtés) :
   déchiffrement des 39 fichiers et deux chargements du document. La version précédente le chargeait une fois par
   fichier (164 ms de plus).
 
+### Recherche sans caractères spéciaux (#520, migration n° 29, 5 décembre 2026)
+
+Les deux index plein texte passent leur texte par la table des lettres qui ne se décomposent pas (« œ » → « oe »,
+115 lettres, 106 lors des premières mesures), dans leurs déclencheurs, en SQL pur ; les filtres des bases passent par le repli commun (`fold`).
+Base de référence générée par `main` (`f88ad57`, schéma 28), mesurée par les deux cœurs, `--release`, machine Linux
+de la session (Intel Xeon 2,3 GHz, 4 cœurs virtuels), trois passages alternés. Les temps absolus ne se comparent pas
+à ceux des sections mesurées sur l'Apple M4 Pro.
+
+| Opération                                                   | Avant, froid (ms) | Avant, chaud (ms) | Après, froid (ms) | Après, chaud (ms) |
+| ----------------------------------------------------------- | ----------------: | ----------------: | ----------------: | ----------------: |
+| Recherche dans les titres (palette)                         |         5,7 à 6,7 |         5,7 à 6,6 |         6,4 à 7,3 |         6,4 à 7,6 |
+| Recherche dans le contenu (FTS5, 50 résultats avec extrait) |       14,5 à 15,6 |       14,2 à 14,4 |       14,4 à 15,7 |       14,1 à 15,2 |
+| Recherche dans un espace                                    |       15,0 à 15,6 |       14,9 à 16,2 |       14,9 à 16,4 |       15,0 à 16,2 |
+| Recherche pendant la frappe (préfixe « lisb »)              |       14,0 à 15,2 |       14,1 à 14,9 |       14,1 à 15,4 |       14,0 à 15,4 |
+| Recherche d'une ligne de la base de 20 000 lignes (palette) |        9,4 à 10,4 |         9,3 à 9,6 |        9,9 à 10,2 |        9,4 à 10,8 |
+| « [[ » : cinq lignes proposées, un mot entier               |         2,2 à 2,3 |         1,9 à 2,1 |         2,2 à 2,5 |         2,0 à 2,1 |
+| « [[ » : cinq lignes proposées, deux lettres                |         1,9 à 2,0 |         1,8 à 1,9 |         1,9 à 2,1 |         1,9 à 2,1 |
+| « [[ » : « le », porté par 20 000 lignes, un seul titre     |         2,4 à 2,8 |         2,1 à 2,3 |         2,5 à 2,7 |         2,1 à 2,5 |
+| Paragraphe ajouté puis retiré en tête du document           |       20,8 à 24,0 |       19,3 à 23,3 |       23,4 à 26,0 |       22,4 à 23,5 |
+| Enregistrement d'une cellule de la base de 20 000 lignes    |       81,9 à 90,1 |       56,0 à 61,5 |       86,3 à 88,0 |       61,1 à 62,6 |
+| Renommer la base de 20 000 lignes (champs seuls)            |         0,8 à 1,4 |         0,3 à 0,9 |         1,2 à 1,6 |         0,3 à 0,9 |
+| Déplacer la base de 20 000 lignes                           |         0,4 à 1,1 |         0,3 à 0,9 |         0,4 à 1,0 |         0,3 à 1,0 |
+
+Deux mesures à part, plus fines que le passage complet (médiane de 40 essais, trois séries alternées) :
+
+| Opération                                               |  Avant (ms) |  Après (ms) |
+| ------------------------------------------------------- | ----------: | ----------: |
+| Ouverture de la base, arborescence et métadonnées       | 11,4 à 11,7 |  9,9 à 12,0 |
+| Base de 20 000 lignes : filtre « contient »             | 28,8 à 29,1 | 26,8 à 27,1 |
+| Base de 20 000 lignes : filtre « n'est pas », deux tris | 48,8 à 49,7 | 49,1 à 49,7 |
+
+- **Recherches et « [[ »** : dans le bruit des trois passages. La saisie passe par la table des lettres
+  (`index_fold`, une passe, sans copie quand elle n'en porte aucune) ; l'index n'a pas changé de forme.
+- **Filtres** : `fold` lit le texte par morceaux, sans copie intermédiaire (une suite en ASCII octet par octet, le
+  reste par la décomposition). Le filtre « contient » sur 20 000 titres passe de 28,9 à 27,0 ms ; le tri garde
+  `normalize`, son ordre et son coût.
+- **Première ouverture après la mise à jour** (schéma 28 → 29, deux essais chacun), sauvegarde comprise
+  (`VACUUM INTO` de 120 Mo : 210 à 300 ms sur cette machine) :
+
+  | Base                                                              | Première ouverture (ms) | Ouvertures suivantes (ms) |
+  | ----------------------------------------------------------------- | ----------------------: | ------------------------: |
+  | Jeu de référence (aucun de ses 82 902 textes ne porte la table)   |               468 à 478 |                        13 |
+  | 40 % des textes portent une lettre de la table (« Đorđe » ajouté) |               657 à 699 |                   11 à 13 |
+  | Tous les textes en portent une (pire cas)                         |               964 à 978 |                        12 |
+
+  Sous la cible du démarrage (800 ms) pour le jeu de référence et pour une base dont 40 % des blocs et des titres
+  sont à reprendre ; au-dessus, une seule fois, dans le pire cas. Le jeu de référence n'a aucune lettre de la
+  table : la migration n'y refait que les déclencheurs, d'où les deux variantes. Seuls les textes que la table
+  change sont repris (retrait des anciens mots, puis mots repliés).
+
+- **Borne essayée puis écartée** : reprendre l'index avec l'expression SQL des déclencheurs. Dans le pire cas, la
+  première ouverture prenait 2 567 à 2 676 ms : 106 `replace` emboîtés, c'est 106 passes sur chaque texte (1,1 s
+  pour 8 Mo de texte, contre 0,2 s d'indexation). La reprise passe donc par une fonction enregistrée pour la
+  migration (`inkoi_index_fold`, une passe), qui donne le même texte (essai
+  `the_sql_expression_folds_like_index_fold`).
+- **Ce que les déclencheurs coûtent** :
+  - à l'écriture d'un bloc : un texte en Latin-1 et ponctuation générale passe par un `GLOB`, la recherche d'un
+    caractère NUL et 9 `replace` ; tout autre texte (serbe latin avec « č », emoji, « € ») par toute la table, soit
+    environ 0,13 µs par octet de texte (40 µs pour un bloc de 300 octets) ;
+  - à la préparation : une requête qui les entraîne se compile en 135 à 260 µs au lieu de 4 à 9. Sans précaution,
+    renommer ou déplacer une page passait de 0,3 à 1,4 ms, et générer la base de référence de 7,2 à 10,5 s. Ces
+    requêtes passent par `prepare_cached`, et la connexion d'écriture garde 128 requêtes prêtes au lieu de 16 :
+    renommer et déplacer reviennent à 0,3 ms, la génération à 7,2 à 7,4 s (avant : 7,2 à 7,4 s). L'essai
+    `writes_that_index_are_prepared_once` refuse une écriture indexée préparée à chaque appel ;
+  - à l'ouverture d'une connexion : lecture du schéma en 0,67 ms au lieu de 0,21 (20 ko de déclencheurs au lieu
+    de 1). C'est l'écart de « Lecture d'une page pendant un enregistrement long », qui ouvre son lecteur : 2,2 à
+    2,9 ms avant, 3,2 à 3,4 après.
+- Une version antérieure de l'application qui écrit dans la base migrée garde l'index juste (les déclencheurs
+  sont dans la base), mais prépare ses requêtes à chaque appel : elle paie les 0,1 à 0,3 ms par écriture.
+
+**Après la relecture de la PR** (même jour, même machine) : la table passe à 115 lettres (« ǿ », « ǽ », « ǣ »,
+« ǡ », « Ǯ », que l'index ne repliait pas comme `fold`), l'expression des déclencheurs cherche un caractère NUL
+(`instr` sur les octets : `GLOB` s'arrête à lui), et un filtre dont la valeur n'est faite que de séparateurs se
+compare tel quel. Remesuré, six passages alternés ; la machine était plus bruyante, les valeurs « avant »
+elles-mêmes ont bougé :
+
+| Opération                                                   | Avant, chaud (ms) | Après, chaud (ms) |
+| ----------------------------------------------------------- | ----------------: | ----------------: |
+| Recherche dans les titres (palette)                         |         6,0 à 9,4 |         6,1 à 9,5 |
+| Recherche dans le contenu (FTS5, 50 résultats avec extrait) |       14,9 à 15,6 |       14,8 à 16,5 |
+| Recherche pendant la frappe (préfixe « lisb »)              |       14,8 à 15,4 |       14,6 à 15,8 |
+| Recherche d'une ligne de la base de 20 000 lignes (palette) |        9,8 à 10,7 |        9,7 à 11,7 |
+| « [[ » : cinq lignes proposées, un mot entier               |         2,0 à 2,7 |         2,0 à 2,3 |
+| « [[ » : « le », porté par 20 000 lignes, un seul titre     |         2,2 à 3,3 |         2,3 à 3,6 |
+| Paragraphe ajouté puis retiré en tête du document           |       19,8 à 26,5 |       20,1 à 28,2 |
+| Renommer la base de 20 000 lignes (champs seuls)            |         0,3 à 1,0 |         0,3 à 0,5 |
+| Déplacer la base de 20 000 lignes                           |         0,3 à 0,8 |         0,3 à 0,5 |
+| Lecture d'une page pendant un enregistrement long           |         2,4 à 3,1 |         3,4 à 4,3 |
+
+- **Filtres**, mesure à part (médiane de 40, trois séries alternées) : « contient » 30,3 à 32,1 ms avant, 28,1 à
+  30,4 après ; « n'est pas » et deux tris 50,8 à 55,8 avant, 50,7 à 57,8 après. La valeur n'est repliée qu'une
+  fois par ligne, comme avant ; une valeur qui commence par une lettre ou un chiffre ASCII ne passe pas par le
+  test des séparateurs.
+- **Première ouverture après la mise à jour** (deux essais) : 498 à 511 ms pour le jeu de référence, 679 à 721
+  pour 40 % des textes à reprendre, 995 à 1 123 dans le pire cas. Génération de la base de référence : 7,3 à 7,8 s.
+- **Expression des déclencheurs**, appelée seule (requête préparée une fois) : pour un bloc de 300 octets, 9,7 µs
+  avant la relecture et 9,5 après en Latin-1, 33 puis 38 µs en serbe latin (neuf passes de plus) ; pour 9 Mo d'un
+  coup, 216 puis 231 ms en Latin-1 (la copie que lit `instr`), 1,03 puis 1,23 s en serbe latin.
+- Lecture du schéma à l'ouverture d'une connexion : les six déclencheurs pèsent 21,7 ko au lieu de 19,9 (1,1 ko
+  avant la migration), d'où la dernière ligne du tableau.
+
 ### Pièces jointes et leurs citations (lot M2.2, 30 novembre 2026)
 
 `--run` ajoute à la base de travail 2 000 fichiers : 1 200 cités par des documents, 400 par des cellules de la base de

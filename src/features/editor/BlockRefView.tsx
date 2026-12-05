@@ -17,9 +17,9 @@ import {
   findBlock,
   type CitableBlock,
 } from './blockRefs';
-import { normalize } from './floatingMenu';
 import { currentPageId } from './pageLinks';
 import { opener } from '@/app/pageOpener';
+import { foldedIncludes, foldQuery } from '@/lib/fold';
 
 const CitedContent = lazy(() => import('./CitedContent'));
 
@@ -73,14 +73,14 @@ function PagePicker({
   const metas = useLibrary((s) => s.metas);
   const [query, setQuery] = useState('');
   const choices = useMemo(() => {
-    const q = normalize(query.trim());
+    const q = foldQuery(query);
     return pages
       .filter(
         (p) =>
           p.kind === 'document' &&
           p.id !== currentId &&
           !isLockedJournal(metas.get(p.id)?.appearance) &&
-          normalize(p.title || t('common.untitled')).includes(q),
+          foldedIncludes(p.title || t('common.untitled'), q),
       )
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
       .slice(0, 8);
@@ -140,8 +140,8 @@ function BlockPicker({
   const [query, setQuery] = useState('');
   const blocks = useMemo(() => citableBlocks(content), [content]);
   const shown = useMemo(() => {
-    const q = normalize(query.trim());
-    return blocks.filter((b) => normalize(b.text).includes(q)).slice(0, 60);
+    const q = foldQuery(query);
+    return blocks.filter((b) => foldedIncludes(b.text, q)).slice(0, 60);
   }, [blocks, query]);
   const label = (b: CitableBlock) => {
     const key = TYPE_LABELS[b.type];

@@ -5,6 +5,7 @@ import type { Property, SelectOption } from './model';
 import { addOption } from './ops';
 import { useDatabase } from './context';
 import { useT } from '@/i18n';
+import { foldedIncludes, foldQuery } from '@/lib/fold';
 
 export function Tag({ option }: { option: SelectOption }) {
   return (
@@ -30,9 +31,11 @@ export function OptionPicker({ property, value, anchor, onClose, onChange }: Opt
   const multi = property.type === 'multiSelect';
   const selected = new Set(Array.isArray(value) ? value : value ? [value] : []);
   const options = property.options ?? [];
-  const q = query.trim().toLowerCase();
-  const filtered = options.filter((o) => o.name.toLowerCase().includes(q));
-  const exact = options.some((o) => o.name.toLowerCase() === q);
+  // La recherche passe par la règle commune du repli (#520) ; « cette option existe déjà » reste
+  // à la casse près : « Résumé » et « Resume » sont deux options.
+  const typed = query.trim();
+  const filtered = options.filter((o) => foldedIncludes(o.name, foldQuery(query)));
+  const exact = options.find((o) => o.name.toLowerCase() === typed.toLowerCase());
 
   const toggle = (id: string) => {
     if (!multi) {
@@ -69,8 +72,11 @@ export function OptionPicker({ property, value, anchor, onClose, onChange }: Opt
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Enter') {
-            if (filtered[0] && (exact || !q)) toggle(filtered[0].id);
-            else if (q) create();
+            // L'option qui porte ce nom, et non la première trouvée : la recherche en trouve
+            // d'autres (« Resume » trouve aussi « Résumé »).
+            const target = exact ?? (typed ? undefined : filtered[0]);
+            if (target) toggle(target.id);
+            else if (typed) create();
           }
         }}
       />
@@ -82,7 +88,7 @@ export function OptionPicker({ property, value, anchor, onClose, onChange }: Opt
             {selected.has(o.id) && <Check size={14} />}
           </button>
         ))}
-        {q && !exact && (
+        {typed && !exact && (
           <button className="menu-item" onClick={create}>
             <Plus size={14} /> {t('database.optionPicker.create')}{' '}
             <span className="tag" data-color="gray">
@@ -90,7 +96,7 @@ export function OptionPicker({ property, value, anchor, onClose, onChange }: Opt
             </span>
           </button>
         )}
-        {!filtered.length && !q && (
+        {!filtered.length && !typed && (
           <p className="faint option-empty">{t('database.optionPicker.none')}</p>
         )}
       </div>

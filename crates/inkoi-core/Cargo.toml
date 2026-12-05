@@ -25,7 +25,8 @@ blake3 = { version = "1", features = ["pure"] }
 zeroize = "1"
 chrono.workspace = true
 # Compactage (M2.1) : la base reconstruite est recopiée par l'API de sauvegarde de SQLite.
-rusqlite = { workspace = true, features = ["backup"] }
+# `functions` : fonction SQL de la migration qui replie l'index plein texte (#520, `fold.rs`).
+rusqlite = { workspace = true, features = ["backup", "functions"] }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
@@ -45,7 +46,8 @@ quick-xml = "0.42"
 # Import d'un manuscrit Word (L1.11) : lecture du .docx (WordprocessingML), en lecture seule.
 roxmltree = "0.21"
 scraper = "0.27"
-# Filtres des bases (#97) : comparaison sans accents, comme `normalize` côté interface.
+# Filtres des bases (#97) et repli du texte cherché (#520) : comparaison sans accents, comme
+# l'interface.
 unicode-normalization = "0.1"
 # Documents en Yjs (#101, ADR 0005) : même format binaire que `yjs` dans l'éditeur.
 yrs = "0.28"

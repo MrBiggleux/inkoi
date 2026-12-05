@@ -31,6 +31,18 @@ describe('liste de courses', () => {
     ).toEqual(['5 œufs']);
   });
 
+  it('garde la clé d’une ligne, unité comprise, telle qu’elle est enregistrée', () => {
+    // Comme `ingredientKey` (`cooking.test.ts`) : clé d'identité, pas une recherche (#520).
+    // Valeurs relevées sur la version 0.2.0-beta.6.
+    const keys = (text: string) =>
+      buildShoppingList([{ title: 'A', recipe: recipe(null, text), people: null }]).map(
+        (entry) => entry.key,
+      );
+    expect(keys('2 Cuillères à soupe d’huile d’olive')).toEqual(['cuillere a soupe|huile d’olive']);
+    expect(keys("2 cuillères à soupe d'huile d'olive")).toEqual(["cuillere a soupe|huile d'olive"]);
+    expect(keys('3 œufs\n1 chou-fleur\nsel')).toEqual(['|oeuf', '|chou-fleur', '-|sel']);
+  });
+
   it('des unités différentes restent sur deux lignes', () => {
     expect(
       lines([

@@ -374,6 +374,10 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
 - ¹ **Notes de bas de page** (commande « / », panneau Insérer ou raccourci) : numérotées seules, éditées dans une petite
   fenêtre (marques, liens, mentions), listées sous le document avec liens aller et retour, cherchées avec la page ;
   en bas de page en PDF, vraies notes en Word, `[^1]` en Markdown (import compris)
+- 🔎 **Recherche sans casse, accents ni caractères spéciaux, partout** : « coeur » trouve « Cœur », « strasse »
+  « Straße », « dorde » « Đorđe », « aujourd hui » « aujourd’hui », « porte monnaie » « porte-monnaie », et
+  l'inverse ; même règle dans la recherche globale, « [[ », « / », l'arbre, les filtres des bases, les sélecteurs et
+  la recherche dans la page, où le surlignage couvre le texte trouvé même quand sa longueur diffère de la saisie
 - ⌨️ **Palette de commandes** (`Ctrl/⌘ + K`) et **panneaux ancrables** : Pages, Tâches, Journal, Insérer, Format, Style,
   Infos, Sommaire du document, Index, Rétroliens, Versions, Étiquettes et Assistant, en onglets que l'on glisse à gauche,
   à droite ou sous la page (guides de dépôt, ou au clavier par le menu

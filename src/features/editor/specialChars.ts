@@ -2,6 +2,7 @@ import { Extension, type Editor } from '@tiptap/core';
 import { create } from 'zustand';
 import type { MessageKey, Translate } from '@/i18n';
 import { LANGUAGES, translate } from '@/i18n';
+import { foldText } from '@/lib/fold';
 
 /**
  * Caractères spéciaux (comme « Insérer un symbole » de Word) : ce que le clavier ne tape pas
@@ -214,13 +215,13 @@ export const charShort = (t: Translate, id: string) => t(`specialChars.short.${i
 export const codePoint = (char: string) =>
   `U+${(char.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0')}`;
 
-/** Texte sans accents ni casse, pour comparer. */
-const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-
-/** Mots d'un texte : coupés aux espaces, virgules, parenthèses, apostrophes et tirets. */
+/**
+ * Mots d'un texte, par la règle commune du repli : coupés aux espaces, apostrophes et tirets (qui
+ * se replient en espaces), aux virgules et aux parenthèses.
+ */
 const wordsOf = (text: string) =>
-  plain(text)
-    .split(/[\s,()’'-]+/)
+  foldText(text)
+    .split(/[ ,()]+/)
     .filter(Boolean);
 
 /**
@@ -249,11 +250,15 @@ function haystack(c: SpecialChar): string[] {
 export function searchSpecialChars(query: string): SpecialChar[] {
   const q = query.trim();
   if (!q) return [...ALL_SPECIAL_CHARS];
-  // Un seul caractère : lui-même sans tenir compte de la casse (« é » trouve « É »), sinon sans
-  // ses accents (« e » trouve « É », « È », « Ê »).
+  // Un seul caractère : lui-même sans tenir compte de la casse (« é » trouve « É »), sinon par son
+  // repli (« e » trouve « É », « È », « Ê »). Un séparateur ne trouve que lui : ils se replient
+  // tous en une espace.
   if ([...q].length === 1) {
     const same = ALL_SPECIAL_CHARS.filter((c) => c.char.toLowerCase() === q.toLowerCase());
-    return same.length ? same : ALL_SPECIAL_CHARS.filter((c) => plain(c.char) === plain(q));
+    const folded = foldText(q);
+    return same.length || folded === ' '
+      ? same
+      : ALL_SPECIAL_CHARS.filter((c) => foldText(c.char) === folded);
   }
   // Point de code écrit « U+A0 » ou « U+00A0 » : comparé en nombre, zéros de tête ou non.
   const code = /^u\+([0-9a-f]{1,6})$/i.exec(q);

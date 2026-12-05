@@ -2,16 +2,18 @@ import { Extension, type Editor } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, TextSelection, type EditorState } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
+import { findFolded, foldText, isOnlySeparators } from '@/lib/fold';
 import { hasFindBar, useFindUi } from './findUi';
 
 // Ouverture de la recherche : dans un module léger (`findUi.ts`), repris ici pour ses usages.
 export { useFindUi };
 
 /**
- * Recherche dans la page (barre de document) : les occurrences d'un texte, sans tenir compte de
- * la casse ni des accents (« ete » trouve « Été »), surlignées par des décorations ; l'occurrence
- * courante est mise en avant. Remplacer passe par des transactions ordinaires : annuler, Yjs et
- * la synchronisation suivent. `findMatches` est pure et testée (`pageSearch.test.ts`).
+ * Recherche dans la page (barre de document) : les occurrences d'un texte, par la règle commune
+ * du repli (`foldText`, #520 : « ete » trouve « Été », « coeur » trouve « Cœur », « porte
+ * monnaie » trouve « porte-monnaie »), surlignées par des décorations ; l'occurrence courante est
+ * mise en avant. Remplacer passe par des transactions ordinaires : annuler, Yjs et la
+ * synchronisation suivent. `findMatches` est pure et testée (`pageSearch.test.ts`).
  */
 
 export interface Match {
@@ -19,13 +21,23 @@ export interface Match {
   to: number;
 }
 
-/** Un caractère sans casse ni accent, de même longueur (pour garder les positions). */
-function fold(char: string): string {
-  const plain = char.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-  return plain.length === 1 ? plain : char.toLowerCase().slice(0, 1) || char;
+/**
+ * Ce que l'on cherche : le repli de la saisie, ou la saisie telle quelle quand elle n'est faite
+ * que de séparateurs. Chercher « — » trouve les tirets cadratins, pas toutes les espaces et
+ * apostrophes de la page (ils se replient tous en une espace), ce que « tout remplacer »
+ * changerait d'un coup. Un guillemet ou un tiret au bord de la saisie ne compte pas (« "cœur" »
+ * cherche « cœur ») ; une espace tapée au bord compte, dans les deux cas (« de » suivi d'une
+ * espace ne trouve pas « des », un tiret entre deux espaces ne trouve pas celui de
+ * « porte—monnaie »).
+ */
+function needleOf(query: string): { folded: string } | { literal: string } | null {
+  if (!query.trim()) return null;
+  if (isOnlySeparators(query)) return { literal: query };
+  let folded = foldText(query);
+  if (!/^\s/u.test(query)) folded = folded.trimStart();
+  if (!/\s$/u.test(query)) folded = folded.trimEnd();
+  return { folded };
 }
-// Unité UTF-16 par unité : les positions de ProseMirror comptent ainsi (un emoji vaut deux).
-const foldText = (text: string) => text.split('').map(fold).join('');
 
 /** Nombre maximal d'occurrences surlignées (un mot très courant dans un long document). */
 export const MAX_MATCHES = 1000;
@@ -36,7 +48,7 @@ export const MAX_MATCHES = 1000;
  * comptent pour un caractère qui ne correspond à rien.
  */
 export function findMatches(doc: PMNode, query: string): Match[] {
-  const needle = foldText(query.trim() ? query : '');
+  const needle = needleOf(query);
   if (!needle) return [];
   const matches: Match[] = [];
   doc.descendants((node, pos) => {
@@ -56,13 +68,23 @@ export function findMatches(doc: PMNode, query: string): Match[] {
         text += '￼';
       }
     });
-    const hay = foldText(text);
-    let index = hay.indexOf(needle);
-    while (index !== -1 && matches.length < MAX_MATCHES) {
-      const last = index + needle.length - 1;
-      matches.push({ from: positions[index], to: positions[last] + 1 });
-      index = hay.indexOf(needle, index + needle.length);
+    const left = MAX_MATCHES - matches.length;
+    if ('literal' in needle) {
+      let index = text.indexOf(needle.literal);
+      while (index !== -1 && matches.length < MAX_MATCHES) {
+        const last = index + needle.literal.length - 1;
+        matches.push({ from: positions[index], to: positions[last] + 1 });
+        index = text.indexOf(needle.literal, last + 1);
+      }
+      return false;
     }
+    // Le repli ne garde pas les longueurs (« œ » donne « oe ») : `findFolded` rend les bornes dans
+    // le texte d'origine. Un bloc sans occurrence n'en paie pas le calcul. Occurrences entières
+    // seulement : « e » ne trouve pas la moitié de « œ », que « tout remplacer » écraserait
+    // (« Cœur », e → é, donnait « Céur »).
+    if (!foldText(text).includes(needle.folded)) return false;
+    for (const range of findFolded(text, needle.folded, left, true))
+      matches.push({ from: positions[range.start], to: positions[range.end - 1] + 1 });
     return false;
   });
   return matches;

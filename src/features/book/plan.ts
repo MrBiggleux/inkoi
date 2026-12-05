@@ -1,4 +1,5 @@
 import type { BookPart } from '@/lib/types';
+import { foldedIncludes, foldQuery } from '@/lib/fold';
 
 /**
  * Plan du livre (L1.2) : règles pures de l'affichage et de la réorganisation, sur la liste à
@@ -14,12 +15,6 @@ export interface PlanRow {
   /** La partie a des sous-parties (on peut la replier). */
   hasChildren: boolean;
 }
-
-const fold = (s: string) =>
-  s
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase();
 
 /** Index de la partie parente de `index` (la plus proche au-dessus, un niveau plus haut), ou -1. */
 export function parentIndex(parts: readonly BookPart[], index: number): number {
@@ -50,11 +45,11 @@ export function planRows(
     index,
     hasChildren: (parts[index + 1]?.depth ?? -1) > parts[index].depth,
   });
-  const q = fold(query.trim());
+  const q = foldQuery(query);
   if (q) {
     const keep = new Set<number>();
     parts.forEach((part, i) => {
-      if (!fold(part.title).includes(q)) return;
+      if (!foldedIncludes(part.title, q)) return;
       for (let at = i; at >= 0 && !keep.has(at); at = parentIndex(parts, at)) keep.add(at);
     });
     return [...keep].sort((a, b) => a - b).map(row);

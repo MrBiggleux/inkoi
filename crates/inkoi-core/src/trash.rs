@@ -156,7 +156,9 @@ impl SqliteStore {
             ],
         )?;
         // Cascade : sous-pages et métadonnées partent avec la page.
-        self.conn.execute("DELETE FROM pages WHERE id = ?1", [id])?;
+        self.conn
+            .prepare_cached("DELETE FROM pages WHERE id = ?1")?
+            .execute([id])?;
         Ok(entry)
     }
 
@@ -204,12 +206,12 @@ impl SqliteStore {
                     Some(parent) if index == 0 && !s.page_exists(parent)? => None,
                     other => other.clone(),
                 };
-                s.conn.execute(
-                    "INSERT INTO pages (id, parent_id, title, icon, kind, content, position, created_at, updated_at, cover,
+                s.conn
+.prepare_cached("INSERT INTO pages (id, parent_id, title, icon, kind, content, position, created_at, updated_at, cover,
                                         content_schema)
                      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
-                     ON CONFLICT(id) DO NOTHING",
-                    params![
+                     ON CONFLICT(id) DO NOTHING")?
+.execute(params![
                         page.id,
                         parent,
                         page.title,
@@ -221,8 +223,7 @@ impl SqliteStore {
                         page.updated_at,
                         page.cover,
                         page.content_schema,
-                    ],
-                )?;
+                    ])?;
             }
             // Espace (E1.3) : sous un parent existant, la branche prend le sien ; à la racine,
             // celui d'où elle vient s'il existe encore, sinon celui demandé, sinon le premier.

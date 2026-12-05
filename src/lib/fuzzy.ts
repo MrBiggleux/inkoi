@@ -1,13 +1,16 @@
+import { foldQuery, foldText } from './fold';
+
 /**
  * Score de correspondance floue (#73, repris de la palette de Gitsune) : les lettres de la
  * requête doivent apparaître dans l'ordre ; une suite contiguë et un début de mot comptent
- * plus, une sous-chaîne exacte encore plus (et davantage en tête). Insensible à la casse et aux
- * accents (« reglages » trouve « Réglages »). `-1` : pas de correspondance.
+ * plus, une sous-chaîne exacte encore plus (et davantage en tête). Par la règle commune du repli
+ * (`foldText` : « reglages » trouve « Réglages », « coeur » trouve « Cœur »). `-1` : pas de
+ * correspondance.
  */
 export function fuzzyScore(query: string, text: string): number {
-  const q = fold(query.trim());
+  const q = foldQuery(query);
   if (!q) return 0;
-  const t = fold(text);
+  const t = foldText(text);
   const direct = t.indexOf(q);
   if (direct >= 0)
     return 1000 - direct + (direct === 0 || /[\s/_.-]/.test(t[direct - 1]) ? 200 : 0);
@@ -25,10 +28,3 @@ export function fuzzyScore(query: string, text: string): number {
   }
   return score;
 }
-
-/** Minuscules sans accents, même longueur que le texte d'origine pour les lettres courantes. */
-export const fold = (s: string) =>
-  s
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase();

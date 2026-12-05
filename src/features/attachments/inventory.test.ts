@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AttachmentInventory, AttachmentUse } from '@/lib/types';
 import { counts, kindOf, selectable, visibleFiles, type AttachmentFilter } from './inventory';
+import { foldSuite } from '@/test/foldSuite';
 
 const entry = (id: string, over: Partial<AttachmentUse> = {}): AttachmentUse => ({
   id,
@@ -134,5 +135,14 @@ describe('vue des pièces jointes', () => {
       'gardee.png',
       'cite.png',
     ]);
+  });
+});
+
+// Règle commune du repli (#520) : suite partagée avec le cœur (`fold_cases.json`).
+describe('recherche des pièces jointes : suite du repli partagée avec le cœur', () => {
+  it.each(foldSuite.finds)('trouve : $name', ({ query, text, found }) => {
+    const named = { ...inventory, files: [entry('f.bin', { name: text })] };
+    const shown = visibleFiles(named, { filter: 'all', sort: 'date', query, locale: 'fr' });
+    expect(shown.length === 1).toBe(found);
   });
 });

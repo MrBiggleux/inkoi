@@ -1,4 +1,5 @@
 import type { PullRequestLists, RepoPullRequest } from '@bestiaire/connectors';
+import { foldTerms, foldText } from '@/lib/fold';
 
 /** Liste de PR affichée : à relire, les miennes, assignées, des dépôts suivis. */
 export type PullList = 'review' | 'authored' | 'assigned' | 'watched';
@@ -38,20 +39,23 @@ export function attentionOf(pr: RepoPullRequest): ('checks' | 'changes' | 'confl
   return out;
 }
 
-/** Recherche dans le titre, le dépôt, l'auteur, la branche et les étiquettes (tous les mots). */
+/**
+ * Recherche dans le titre, le dépôt, l'auteur, la branche et les étiquettes (tous les mots), par
+ * la règle commune du repli (`foldText`, #520).
+ */
 export function filterPulls(items: readonly RepoPullRequest[], search: string): RepoPullRequest[] {
-  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+  const words = foldTerms(search);
   if (!words.length) return [...items];
   return items.filter((pr) => {
-    const text = [
-      pr.title,
-      `${pr.repo}#${pr.number}`,
-      pr.author,
-      pr.sourceBranch,
-      ...(pr.labels ?? []).map((l) => l.name),
-    ]
-      .join(' ')
-      .toLowerCase();
+    const text = foldText(
+      [
+        pr.title,
+        `${pr.repo}#${pr.number}`,
+        pr.author,
+        pr.sourceBranch,
+        ...(pr.labels ?? []).map((l) => l.name),
+      ].join(' '),
+    );
     return words.every((w) => text.includes(w));
   });
 }

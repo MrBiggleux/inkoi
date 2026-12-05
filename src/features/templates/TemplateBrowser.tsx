@@ -13,14 +13,9 @@ import { instantiate } from './instantiate';
 import { TemplatePreview } from './TemplatePreview';
 import { deleteUserTemplate, listUserTemplates, type UserTemplate } from './userTemplates';
 import './templates.css';
+import { foldedIncludes, foldQuery, foldText } from '@/lib/fold';
 
 type Filter = 'all' | TemplateCategory | 'mine';
-
-const normalize = (s: string) =>
-  s
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase();
 
 /** Pages des modèles du catalogue, construites dans la langue courante (`language` : clé du cache). */
 const buildPreviews = (_language: string) =>
@@ -44,7 +39,7 @@ export function TemplateBrowser() {
   // Recalculé à chaque rendu (une vingtaine de modèles) : les noms sont lus dans la langue
   // courante, et `useT` redessine le composant quand elle change. Astuce React : un `useMemo`
   // ne verrait pas ce changement, ses dépendances ne mentionnant pas la langue.
-  const q = normalize(query.trim());
+  const q = foldQuery(query);
   // Aperçus (#117) : chaque modèle construit une fois à l'ouverture, et de nouveau si la langue
   // change (titres traduits). Astuce React : la langue est passée au calcul pour figurer dans les
   // dépendances du `useMemo` ; sans elle, le cache garderait les titres de l'ancienne langue.
@@ -53,12 +48,10 @@ export function TemplateBrowser() {
   const visible = TEMPLATES.filter(
     (t) =>
       (filter === 'all' || filter === t.category) &&
-      (!q || normalize(`${t.name} ${t.description} ${t.features.join(' ')}`).includes(q)),
+      (!q || foldedIncludes(`${t.name} ${t.description} ${t.features.join(' ')}`, q)),
   );
 
-  const visibleMine = mine.filter(
-    (t) => !query || normalize(`${t.name} ${t.description}`).includes(normalize(query)),
-  );
+  const visibleMine = mine.filter((t) => !q || foldedIncludes(`${t.name} ${t.description}`, q));
 
   const use = async (build: () => Parameters<typeof instantiate>[0], name: string) => {
     close();
@@ -140,7 +133,7 @@ export function TemplateBrowser() {
                         <span className="kind-pill-label">{KIND_INFO[t.kind].label}</span>
                       </span>
                       {t.features
-                        .filter((f) => !normalize(KIND_INFO[t.kind].label).includes(normalize(f)))
+                        .filter((f) => !foldedIncludes(KIND_INFO[t.kind].label, foldText(f)))
                         .map((f) => (
                           <span key={f} className="tpl-chip">
                             {f}

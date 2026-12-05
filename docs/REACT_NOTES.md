@@ -220,6 +220,27 @@ Côté Angular, c'est `fakeAsync` et `tick(500)` au lieu d'un `setTimeout` dans 
 échoue dans la suite complète trahit presque toujours une course de ce genre. Pour la reproduire, on relance l'essai
 en boucle pendant que d'autres tâches occupent tous les processeurs.
 
+### Une règle partagée vit dans un module pur, et le surlignage se rend en morceaux (#520)
+
+La recherche « sans casse, accents ni caractères spéciaux » était recopiée dans une vingtaine de composants
+(`text.normalize('NFD')…`), chacun avec ses oublis. Elle vit maintenant dans un module sans React ni état
+(`src/lib/fold.ts`), que les composants appellent **pendant le rendu** :
+
+- un sélecteur ne garde en état que ce qui est tapé (`query`) ; la liste filtrée se calcule au rendu
+  (`options.filter((o) => foldedIncludes(o.name, foldQuery(query)))`). Ranger la liste filtrée dans un second état,
+  mis à jour par un `useEffect`, coûterait un rendu de plus et un instant où les deux se contredisent ;
+- `useMemo` ne vient que là où le calcul pèse : le catalogue des emojis replie ses 1 800 noms une fois, au chargement
+  (`buildCatalog`), pas à chaque lettre tapée ;
+- un passage trouvé ne se surligne pas avec `dangerouslySetInnerHTML` : `findFolded(text, repli)` rend des bornes dans
+  le texte d'origine (« coeur » couvre les quatre lettres de « Cœur »), l'extrait arrive avec ces bornes, et
+  `Snippet` (`app/CommandPalette.tsx`) rend le texte en morceaux, `avant`, `<mark>trouvé</mark>`, `après`, comme
+  autant d'enfants. React échappe le texte ; aucune balise venue du contenu ne passe.
+
+Un module pur se teste sans monter de composant : `fold.test.ts` lit la même suite de cas que le cœur Rust
+(`fold_cases.json`), et c'est ce qui tient les deux écritures de la règle égales. Côté Angular, c'est un service sans
+état ou un `pipe` pur, et `computed()` pour la liste filtrée ; côté C#, une méthode statique partagée plutôt qu'un
+`string.Normalize` recopié.
+
 ## Notions qui arriveront avec la refonte (phase 1 et suivantes)
 
 - **`useSyncExternalStore`** : la bonne façon de s'abonner à une source extérieure à React

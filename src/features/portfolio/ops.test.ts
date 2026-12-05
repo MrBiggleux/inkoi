@@ -99,6 +99,11 @@ describe('portfolio', () => {
     expect(visibleItems(p, { kind: 'video' }).map((i) => i.id)).toEqual([c.id]);
     expect(visibleItems(p, { tag: 'ANIMAUX' }).map((i) => i.id)).toEqual([b.id, c.id]);
     expect(visibleItems(p, { query: 'crepes' }).map((i) => i.id)).toEqual([a.id]);
+    // Règle commune du repli (#520) : une ligature, un tiret pour une espace.
+    const d = { ...noteItem('Cœur d’artichaut', new Date('2026-04-01')), tags: [] };
+    const more = { ...p, items: [...p.items, d] };
+    expect(visibleItems(more, { query: 'coeur d artichaut' }).map((i) => i.id)).toEqual([d.id]);
+    expect(visibleItems(more, { query: 'recette-de' }).map((i) => i.id)).toEqual([a.id]);
     expect(visibleItems({ ...p, sort: 'recent' }, {}).map((i) => i.id)).toEqual([b.id, c.id, a.id]);
     expect(visibleItems({ ...p, sort: 'title' }, {}, 'fr').map((i) => i.title)).toEqual([
       '',

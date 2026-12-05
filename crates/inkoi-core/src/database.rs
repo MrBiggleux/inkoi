@@ -16,6 +16,7 @@ use serde_json::Value;
 use unicode_normalization::{char::is_combining_mark, UnicodeNormalization};
 
 use crate::error::{CoreError, Result};
+use crate::fold::{fold, is_only_separators};
 use crate::model::PageKind;
 use crate::store::SqliteStore;
 
@@ -157,7 +158,8 @@ fn unsupported(reason: impl Into<String>) -> CoreError {
     CoreError::UnsupportedQuery(reason.into())
 }
 
-/// Texte comparé : décomposé, sans signes diacritiques, en minuscules (`normalize` de l'interface).
+/// Texte trié ou regroupé : décomposé, sans signes diacritiques, en minuscules (`sortText` de
+/// l'interface). Ce qui cherche (filtres) passe par [`fold`], pas par ici.
 pub fn normalize(text: &str) -> String {
     text.nfd()
         .filter(|c| !is_combining_mark(*c))
@@ -629,8 +631,18 @@ fn check_filter(property: &Property, filter: &Filter) -> Result<()> {
 /// `matchesFilter` de l'interface.
 fn matches(property: &Property, raw: &Value, filter: &Filter, today: &Day) -> bool {
     use FilterOperator::*;
-    let expected = || normalize(filter.value.as_deref().unwrap_or(""));
-    let text = || normalize(&property.text(raw));
+    // Ce qui cherche passe par la règle commune du repli (issue 520 : « coeur » trouve « Cœur ») ;
+    // le tri garde `normalize` (`sort_key`) : l'ordre affiché ne change pas.
+    // Une valeur faite de séparateurs seuls (« - », une apostrophe, une espace) se compare telle
+    // qu'elle est tapée : repliée, elle vaudrait une espace, que porte tout texte de deux mots.
+    let texts = || {
+        let (value, text) = (filter.value.as_deref().unwrap_or(""), property.text(raw));
+        if is_only_separators(value) {
+            (text, value.to_owned())
+        } else {
+            (fold(&text), fold(value))
+        }
+    };
     let empty = is_empty_for_filter(raw);
     // Jour d'une date (sans l'heure) et borne résolue (date ISO ou date relative).
     let day = || js_string(raw).chars().take(10).collect::<String>();
@@ -655,10 +667,15 @@ fn matches(property: &Property, raw: &Value, filter: &Filter, today: &Day) -> bo
             period(filter.value.as_deref().unwrap_or(""), today)
                 .is_some_and(|(from, to)| value >= from.iso() && value <= to.iso())
         }
-        Contains => text().contains(&expected()),
-        NotContains => !text().contains(&expected()),
-        Equals => text() == expected(),
-        NotEquals => text() != expected(),
+        Contains | NotContains | Equals | NotEquals => {
+            let (text, expected) = texts();
+            match filter.operator {
+                Contains => text.contains(&expected),
+                NotContains => !text.contains(&expected),
+                Equals => text == expected,
+                _ => text != expected,
+            }
+        }
         AtLeast | AtMost => match (cell_number(raw), literal_number(filter.value.as_deref().unwrap_or(""))) {
             (Some(a), Some(b)) if !empty => {
                 if filter.operator == AtLeast {
@@ -828,6 +845,7 @@ fn sort_key(property: &Property, raw: &Value) -> Key {
 mod tests {
     use super::*;
     use crate::model::{NewPage, PagePatch};
+    use serde_json::json;
 
     #[derive(Deserialize)]
     struct Suite {
@@ -954,5 +972,158 @@ mod tests {
         assert_eq!(parse_number("12 34"), None);
         assert_eq!(parse_number("abc"), None);
         assert_eq!(literal_number("vrai"), Some(1.0));
+    }
+
+    /// Suite partagée du repli (`fold_cases.json`, issue 520) : le filtre « contient » d'une base
+    /// trouve ce que trouvent la recherche globale et « [[ », et « ne contient pas » l'inverse.
+    #[test]
+    fn fold_shared_finds_in_filters() {
+        let suite: Value = serde_json::from_str(include_str!("../tests/fixtures/fold_cases.json")).unwrap();
+        let cases = suite["finds"].as_array().unwrap();
+        assert!(cases.len() >= 42);
+        let store = SqliteStore::open_in_memory().unwrap();
+        for case in cases {
+            let id = base(
+                &store,
+                json!({
+                    "properties": [{ "id": "t", "name": "Nom", "type": "title" }],
+                    "rows": [{ "id": "r", "cells": { "t": case["text"] } }],
+                    "views": [],
+                }),
+            );
+            let rows = |operator: &str| {
+                let query: RowQuery = serde_json::from_value(json!({
+                    "filters": [{ "propertyId": "t", "operator": operator, "value": case["query"] }],
+                }))
+                .unwrap();
+                store.query_rows(&id, &query).unwrap()
+            };
+            let found = case["found"].as_bool().unwrap();
+            assert_eq!(rows("contains") == ["r"], found, "contient : {}", case["name"]);
+            assert_eq!(
+                rows("notContains") == ["r"],
+                !found,
+                "ne contient pas : {}",
+                case["name"]
+            );
+        }
+    }
+
+    /// Suite partagée du repli, filtres (`fold_cases.json`, `filters`) : une valeur faite de
+    /// séparateurs seuls se compare telle qu'elle est tapée. Repliée, elle vaudrait une espace :
+    /// « contient - » gardait toute ligne de deux mots, « est une espace » la ligne « - ».
+    #[test]
+    fn fold_shared_filters_take_separators_as_typed() {
+        let suite: Value = serde_json::from_str(include_str!("../tests/fixtures/fold_cases.json")).unwrap();
+        let titles: Vec<&str> = suite["filters"]["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|title| title.as_str().unwrap())
+            .collect();
+        let rows: Vec<Value> = titles
+            .iter()
+            .enumerate()
+            .map(|(n, title)| json!({ "id": format!("r{n}"), "cells": { "t": title } }))
+            .collect();
+        let store = SqliteStore::open_in_memory().unwrap();
+        let id = base(
+            &store,
+            json!({
+                "properties": [{ "id": "t", "name": "Nom", "type": "title" }],
+                "rows": rows,
+                "views": [],
+            }),
+        );
+        let cases = suite["filters"]["cases"].as_array().unwrap();
+        assert!(cases.len() >= 17);
+        for case in cases {
+            let query: RowQuery = serde_json::from_value(json!({
+                "filters": [{ "propertyId": "t", "operator": case["operator"], "value": case["value"] }],
+            }))
+            .unwrap();
+            let kept: Vec<&str> = store
+                .query_rows(&id, &query)
+                .unwrap()
+                .iter()
+                .map(|row| titles[row[1..].parse::<usize>().unwrap()])
+                .collect();
+            let expected: Vec<&str> = case["expected"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|title| title.as_str().unwrap())
+                .collect();
+            assert_eq!(kept, expected, "{}", case["name"]);
+        }
+    }
+
+    /// Le repli ne touche que ce qui cherche : « est » compare deux replis, et le tri garde son
+    /// ordre d'avant (issue 520). Une lettre qui ne se décompose pas se range après « z », comme
+    /// avant, et non à la place de son écriture simple.
+    #[test]
+    fn folding_changes_what_filters_find_not_the_sort_order() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let titles = [
+            "Zèbre",
+            "œuvre",
+            "Cœur",
+            "coeur",
+            "Straße",
+            "Strasse",
+            "Đorđe",
+            "dorde",
+            "porte-monnaie",
+            "porte monnaie",
+            "Odeur",
+        ];
+        let rows: Vec<Value> = titles
+            .iter()
+            .enumerate()
+            .map(|(n, title)| json!({ "id": format!("r{n}"), "cells": { "t": title } }))
+            .collect();
+        let id = base(
+            &store,
+            json!({ "properties": [{ "id": "t", "name": "Nom", "type": "title" }], "rows": rows, "views": [] }),
+        );
+        let ask = |query: Value| -> Vec<&str> {
+            let query: RowQuery = serde_json::from_value(query).unwrap();
+            store
+                .query_rows(&id, &query)
+                .unwrap()
+                .iter()
+                .map(|row| titles[row[1..].parse::<usize>().unwrap()])
+                .collect()
+        };
+        let equals =
+            |value: &str| ask(json!({ "filters": [{ "propertyId": "t", "operator": "equals", "value": value }] }));
+        assert_eq!(equals("coeur"), ["Cœur", "coeur"]);
+        assert_eq!(equals("STRASSE"), ["Straße", "Strasse"]);
+        assert_eq!(equals("porte monnaie"), ["porte-monnaie", "porte monnaie"]);
+        assert_eq!(
+            ask(json!({ "filters": [{ "propertyId": "t", "operator": "notEquals", "value": "Đorđe" }] })).len(),
+            titles.len() - 2
+        );
+        // Le tri : l'ordre d'avant l'issue 520, lettre pour lettre (`normalize`, pas `fold`).
+        let sorted = ask(json!({ "sorts": [{ "propertyId": "t", "direction": "asc" }] }));
+        assert_eq!(
+            sorted,
+            [
+                "coeur",
+                "Cœur",
+                "dorde",
+                "Odeur",
+                "porte monnaie",
+                "porte-monnaie",
+                "Strasse",
+                "Straße",
+                "Zèbre",
+                "Đorđe",
+                "œuvre"
+            ]
+        );
+        let mut by_normalize: Vec<&str> = titles.to_vec();
+        by_normalize.sort_by(|a, b| compare_natural(&normalize(a), &normalize(b)));
+        assert_eq!(sorted, by_normalize);
     }
 }

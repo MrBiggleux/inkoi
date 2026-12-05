@@ -8,12 +8,7 @@ import { toast } from '@/store/toasts';
 import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
 import { childrenMap, topLevelSelection } from './tree';
-
-const normalize = (s: string) =>
-  s
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase();
+import { foldedIncludes, foldQuery } from '@/lib/fold';
 
 /** « Déplacer vers… » : alternative au glisser-déposer, utilisable au doigt. */
 const NO_PAGES: PageSummary[] = [];
@@ -49,9 +44,9 @@ export function MoveDialog() {
     return result;
   }, [pages, pageId, moved]);
   const destinations = useMemo(() => {
-    const q = normalize(query.trim());
+    const q = foldQuery(query);
     return q
-      ? all.filter((d) => normalize(d.page.title).includes(q)).map((d) => ({ ...d, depth: 0 }))
+      ? all.filter((d) => foldedIncludes(d.page.title, q)).map((d) => ({ ...d, depth: 0 }))
       : all;
   }, [all, query]);
 

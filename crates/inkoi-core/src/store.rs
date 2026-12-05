@@ -132,7 +132,12 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     crate::search::MIGRATION_ROW_TITLES,
     // Nettoyage des pièces jointes (M2.3, ADR 0020) : mises de côté, retraits, retraits reçus.
     crate::citations::cleanup::MIGRATION,
+    // Recherche sans caractères spéciaux (issue 520) : index plein texte repliés (« œ » → « oe »).
+    crate::search::MIGRATION_FOLD,
 ];
+
+/// Requêtes préparées gardées par la connexion d'écriture (voir `init`).
+const STATEMENT_CACHE: usize = 128;
 
 /// Rattrapages des index dérivés (`init`) : nom montré dans Réglages › Données, et drapeau que
 /// pose leur migration et que retire le rattrapage réussi.
@@ -165,6 +170,9 @@ pub(crate) fn migrate(conn: &mut Connection, migrations: &[&str], backups: Optio
     if version >= target {
         return Ok(None);
     }
+    // Fonction SQL dont se sert la migration du repli de l'index (issue 520) ; rien d'autre ne
+    // l'appelle, et une base migrée s'écrit sans elle.
+    crate::fold::register(conn)?;
     let backup = match backups {
         Some(dir) if version > 0 => Some(backup_before_migration(conn, dir, version)?),
         _ => None,
@@ -312,6 +320,10 @@ impl SqliteStore {
 
     fn init(mut conn: Connection, migrations: &[&str], backups: Option<&Path>) -> Result<Self> {
         conn.execute_batch("PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;")?;
+        // Requêtes gardées prêtes (`prepare_cached`) : 16 par défaut, moins que n'en demande un
+        // enregistrement. Celles qui indexent du texte coûtent cher à préparer (issue 520,
+        // `fold_sql!`) : elles ne doivent pas sortir du cache entre deux écritures.
+        conn.set_prepared_statement_cache_capacity(STATEMENT_CACHE);
         // Sauvegardée ici même avant une migration : cette copie vaut pour toute l'ouverture.
         let saved = migrate(&mut conn, migrations, backups)?.is_some();
         let store = Self {
@@ -506,18 +518,19 @@ impl SqliteStore {
                 page.position = position;
             }
             page.updated_at = Utc::now();
-            s.conn.execute(
-                "UPDATE pages SET parent_id = ?2, title = ?3, icon = ?4, position = ?5, updated_at = ?6
+            s.conn
+                .prepare_cached(
+                    "UPDATE pages SET parent_id = ?2, title = ?3, icon = ?4, position = ?5, updated_at = ?6
                  WHERE id = ?1",
-                params![
+                )?
+                .execute(params![
                     page.id,
                     page.parent_id,
                     page.title,
                     page.icon,
                     page.position,
                     page.updated_at.to_rfc3339()
-                ],
-            )?;
+                ])?;
             if let Some(cover) = patch.cover {
                 s.conn.execute(
                     "UPDATE pages SET cover = ?2 WHERE id = ?1",
@@ -711,11 +724,13 @@ impl SqliteStore {
             created_at: now,
             updated_at: now,
         };
-        self.conn.execute(
-            "INSERT INTO pages (id, parent_id, title, icon, kind, content, position, created_at, updated_at,
+        self.conn
+            .prepare_cached(
+                "INSERT INTO pages (id, parent_id, title, icon, kind, content, position, created_at, updated_at,
                                 content_schema, space_id)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
-            params![
+            )?
+            .execute(params![
                 page.id,
                 page.parent_id,
                 page.title,
@@ -727,8 +742,7 @@ impl SqliteStore {
                 page.updated_at.to_rfc3339(),
                 page.schema,
                 space,
-            ],
-        )?;
+            ])?;
         Ok(page)
     }
 
@@ -828,11 +842,13 @@ impl SqliteStore {
             page.cover = cover;
         }
         page.updated_at = Utc::now();
-        self.conn.execute(
-            "UPDATE pages SET parent_id = ?2, title = ?3, icon = ?4, content = ?5,
+        self.conn
+            .prepare_cached(
+                "UPDATE pages SET parent_id = ?2, title = ?3, icon = ?4, content = ?5,
                               position = ?6, updated_at = ?7, cover = ?8, content_schema = ?9
              WHERE id = ?1",
-            params![
+            )?
+            .execute(params![
                 page.id,
                 page.parent_id,
                 page.title,
@@ -842,8 +858,7 @@ impl SqliteStore {
                 page.updated_at.to_rfc3339(),
                 cover_sql,
                 page.schema,
-            ],
-        )?;
+            ])?;
         if moved {
             // Espace (E1.3) : la page et sa branche prennent celui de leur nouveau parent.
             self.settle_space(&page.id)?;
@@ -963,10 +978,16 @@ impl SqliteStore {
 
     /// Supprime la page et, par cascade, toutes ses sous-pages.
     pub fn delete_page(&self, id: &str) -> Result<()> {
-        self.transaction(|s| match s.conn.execute("DELETE FROM pages WHERE id = ?1", [id])? {
-            0 => Err(CoreError::PageNotFound(id.to_owned())),
-            // Supprimée pour de bon, sous-pages comprises : leurs versions partent avec elles.
-            _ => s.drop_deleted_pages_data(),
+        self.transaction(|s| {
+            match s
+                .conn
+                .prepare_cached("DELETE FROM pages WHERE id = ?1")?
+                .execute([id])?
+            {
+                0 => Err(CoreError::PageNotFound(id.to_owned())),
+                // Supprimée pour de bon, sous-pages comprises : leurs versions partent avec elles.
+                _ => s.drop_deleted_pages_data(),
+            }
         })
     }
 
@@ -1070,8 +1091,9 @@ impl SqliteStore {
                 self.quarantine(&page.id, &raw, &e.to_string())?;
             }
         }
-        self.conn.execute(
-            "INSERT INTO pages (id, parent_id, title, icon, kind, content, position, created_at, updated_at, cover,
+        self.conn
+            .prepare_cached(
+                "INSERT INTO pages (id, parent_id, title, icon, kind, content, position, created_at, updated_at, cover,
                                 content_schema)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
              ON CONFLICT(id) DO UPDATE SET
@@ -1079,7 +1101,8 @@ impl SqliteStore {
                 kind = excluded.kind, content = excluded.content, position = excluded.position,
                 created_at = excluded.created_at, updated_at = excluded.updated_at, cover = excluded.cover,
                 content_schema = excluded.content_schema",
-            params![
+            )?
+            .execute(params![
                 page.id,
                 parent_id,
                 page.title,
@@ -1091,8 +1114,7 @@ impl SqliteStore {
                 page.updated_at.to_rfc3339(),
                 page.cover.as_ref().map(|c| c.to_string()),
                 schema,
-            ],
-        )?;
+            ])?;
         // Espace (E1.3) : une page reçue prend celui de son parent ; à la racine, elle garde le
         // sien (une nouvelle va dans l'espace par défaut).
         self.settle_space(&page.id)?;
@@ -1118,7 +1140,9 @@ impl SqliteStore {
             "UPDATE pages SET parent_id = ?2, updated_at = ?3 WHERE parent_id = ?1",
             params![id, parent, Utc::now().to_rfc3339()],
         )?;
-        self.conn.execute("DELETE FROM pages WHERE id = ?1", [id])?;
+        self.conn
+            .prepare_cached("DELETE FROM pages WHERE id = ?1")?
+            .execute([id])?;
         // Supprimée sur un autre appareil : ses versions locales partent avec elle (ADR 0018).
         self.drop_page_versions(id)?;
         Ok(children)

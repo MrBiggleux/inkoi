@@ -12,6 +12,7 @@ const { linkedPageIds } = await import('./backlinks');
 const { filterItems } = await import('./slashCommands');
 const { useAi } = await import('@/store/ai');
 const { useJira } = await import('@/lib/jira');
+const { foldSuite } = await import('@/test/foldSuite');
 
 describe('colonnes', () => {
   it('largeurs normalisées, parts égales par défaut', () => {
@@ -55,6 +56,13 @@ describe('liens entre pages', () => {
     expect(found.at(-1)).toMatchObject({ create: 'itine', title: 'Créer « itine »' });
   });
 
+  // Règle commune du repli (#520) : suite partagée avec le cœur (`fold_cases.json`).
+  it.each(foldSuite.finds)('« [[ » trouve une page : $name', ({ query, text, found }) => {
+    const titled = [{ ...pages[0], id: 'cherchee', title: text }];
+    const proposed = pageChoices(titled, query, null).some((c) => c.pageId === 'cherchee');
+    expect(proposed).toBe(found);
+  });
+
   it('rétroliens : mentions et blocs « page », à toute profondeur', () => {
     const content = {
       type: 'doc',
@@ -77,6 +85,10 @@ describe('menu « / »', () => {
     expect(titles('video')).toContain('Fichier, PDF, audio ou vidéo');
     expect(titles('colonnes').slice(0, 3)).toEqual(['2 colonnes', '3 colonnes', '4 colonnes']);
     expect(titles('sous-page')).toContain('Page');
+    // Règle commune du repli (#520) : avec ou sans tiret, apostrophe ou accent.
+    expect(titles('sous page')).toContain('Page');
+    expect(titles('Bloc—dépliant')).toContain('Bloc dépliant');
+    expect(titles('liste a puces')).toContain('Liste à puces');
   });
 
   it('commandes de priorité 2', () => {

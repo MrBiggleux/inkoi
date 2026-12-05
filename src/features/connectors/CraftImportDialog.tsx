@@ -19,6 +19,7 @@ import { toast } from '@/store/toasts';
 import { useWorkspace } from '@/store/workspace';
 import { SelectionButtons } from './SelectionButtons';
 import './notion.css';
+import { foldedIncludes, foldQuery } from '@/lib/fold';
 
 type Phase =
   | { kind: 'loading' }
@@ -70,11 +71,9 @@ export default function CraftImportDialog({ onClose }: { onClose: () => void }) 
     [documents, imported],
   );
   const shown = useMemo(() => {
-    const needle = filter.trim().toLocaleLowerCase(locale);
+    const needle = foldQuery(filter);
     const sorted = sortDocuments(documents, locale);
-    return needle
-      ? sorted.filter((d) => d.title.toLocaleLowerCase(locale).includes(needle))
-      : sorted;
+    return needle ? sorted.filter((d) => foldedIncludes(d.title, needle)) : sorted;
   }, [documents, filter, locale]);
 
   const toggle = (id: string) =>

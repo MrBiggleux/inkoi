@@ -9,6 +9,7 @@
  */
 import type { MessageKey, Translate } from '@/i18n';
 import { isMac } from './platform';
+import { foldText } from './fold';
 
 export interface Combo {
   /** Ctrl (Windows, Linux) ou ⌘ (macOS). */
@@ -356,13 +357,13 @@ export const SHORTCUT_GROUPS: {
 
 /**
  * Filtre de la page Raccourcis : un mot du libellé ou une touche (« gras », « ctrl b », « F2 »),
- * sans tenir compte de la casse ni des accents. Tous les mots doivent se trouver.
+ * par la règle commune du repli (casse, accents, caractères spéciaux). Tous les mots doivent se
+ * trouver.
  */
 export function matchesQuery(query: string, label: string, keys: readonly string[]): boolean {
-  const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-  const haystack = plain(`${label} ${keys.join(' ')} ${keys.join('')}`);
-  return plain(query)
-    .split(/[\s+]+/)
+  const haystack = foldText(`${label} ${keys.join(' ')} ${keys.join('')}`);
+  return foldText(query)
+    .split(/[ +]+/)
     .filter(Boolean)
     .every((word) => haystack.includes(word));
 }

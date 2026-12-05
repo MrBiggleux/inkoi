@@ -57,14 +57,8 @@ import {
   lightenGesture,
   showsAsCover,
 } from './demoRowImage';
-import {
-  foldText,
-  MARK_END,
-  MARK_START,
-  rowTitleMatches,
-  searchBlocks,
-  titleWords,
-} from '../searchText';
+import { MARK_END, MARK_START, rowTitleMatches, searchBlocks, titleWords } from '../searchText';
+import { findFolded, findFoldedWord, foldText, foldWords } from '../fold';
 import {
   COMMAND_SETTINGS_KEY,
   type CommandSettings,
@@ -2441,22 +2435,20 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       };
       // Même découpage que l'index du cœur (#5), sans classement fin : le titre d'abord, puis
       // les blocs dans l'ordre. Le dernier mot peut n'être qu'un début de mot, comme en FTS5.
-      const words = foldText(query)
-        .split(/\s+/u)
-        .filter((w) => /[\p{L}\p{N}]/u.test(w));
+      // Même règle de repli que le cœur (`foldText`, #520) : « coeur » trouve « Cœur ».
+      const words = foldWords(query);
       if (!words.length) return [];
       const matches = (text: string) => {
         const folded = foldText(text);
         return words.every((w) => folded.includes(w));
       };
       const snippet = (text: string) => {
-        const folded = foldText(text);
-        const at = folded.indexOf(words[0]);
-        if (at < 0) return text;
-        // `foldText` garde la longueur pour les accents usuels : les positions se reportent.
-        const end = at + words[0].length;
-        const start = Math.max(0, at - 40);
-        return `${start ? '…' : ''}${text.slice(start, at)}${MARK_START}${text.slice(at, end)}${MARK_END}${text.slice(end, end + 60)}`;
+        // Le mot trouvé, en entier, comme l'extrait du cœur ; le repli ne garde pas les longueurs
+        // (« œ » donne « oe ») : les bornes sont celles du texte d'origine.
+        const found = findFoldedWord(text, words[0]) ?? findFolded(text, words[0], 1)[0];
+        if (!found) return text;
+        const start = Math.max(0, found.start - 40);
+        return `${start ? '…' : ''}${text.slice(start, found.start)}${MARK_START}${text.slice(found.start, found.end)}${MARK_END}${text.slice(found.end, found.end + 60)}`;
       };
       const hits = [];
       for (const page of [...pages.values()].sort((a, b) => a.position - b.position)) {

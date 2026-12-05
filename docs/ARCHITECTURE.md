@@ -1165,6 +1165,72 @@ recopiées) : pièce jointe d'abord, `src` en secours, identifiant invalide jama
   ouvrir un résultat mène au bloc (sélection + décoration `search-flash`, `searchFlash.ts`) ou à la fiche de la ligne.
   Extraction miroir en TypeScript (`src/lib/searchText.ts`, démo), suite partagée `search_cases.json`. Projets : description et jalons (C2.1). Pas encore
   indexés : carnets (en attente de l'OCR), tableurs, diagrammes, portfolios (titre seulement).
+- **Règle du repli** (#520, `crates/inkoi-core/src/fold.rs` et `src/lib/fold.ts`) : ce qui est tapé dans une
+  recherche et le texte où l'on cherche passent par la même règle, écrite une fois dans le cœur (`fold`) et une
+  fois dans l'interface (`foldText`), tenues égales par la suite partagée `fold_cases.json` (table, séparateurs,
+  replis, ce qui est trouvé, où tombe le surlignage), que lisent aussi les tests de chaque endroit qui cherche.
+  - **La règle**, dans l'ordre : décomposition (NFD) ; signes combinants retirés après une lettre latine seulement
+    (dévanagari, arabe vocalisé, grec gardent les leurs) ; recomposition (NFC) ; minuscules ; **table des lettres**
+    qui ne se décomposent pas (« œ » → « oe », « æ » → « ae », « ß » → « ss », « đ » → « d », « ł » → « l »,
+    « ø » → « o », « ð » → « d », « þ » → « th », « ħ » → « h », « ŧ » → « t », « ı » → « i », « ĳ » → « ij »,
+    « ſ » → « s », digrammes « ǆ ǉ ǌ ǳ », ligatures « ﬀ ﬁ ﬂ ﬃ ﬄ ﬅ ﬆ », formes pleine chasse, sigma final ; 115
+    entrées avec les majuscules et les lettres accentuées dont l'index ne retire pas les signes, « ǿ », « ǽ »,
+    « ǣ », « ǡ », « Ǯ ») ;
+    chaque suite de **séparateurs** (espaces de toute sorte, apostrophes droites et courbes, guillemets, traits
+    d'union et tirets) devient une espace. « aujourd hui » trouve « aujourd’hui », « porte monnaie » trouve
+    « porte-monnaie », et l'inverse.
+  - **Index plein texte** (migration n° 29, `search::MIGRATION_FOLD`) : `search_text` et `row_titles` gardent le
+    texte d'origine ; leurs déclencheurs indexent ce texte passé par la table des lettres, par une expression SQL
+    pure (`fold_sql!`, des `replace` engendrés depuis la table de `fold.rs`, la seule copie). `unicode61` fait le
+    reste (casse, accents, coupe aux séparateurs). Aucune fonction propre à Inkoi dans un déclencheur : une
+    version antérieure de l'application ou un outil SQLite écrivent encore dans la base, et l'index reste juste.
+    La table remplace des lettres par des lettres : le rang de chaque mot est celui du texte d'origine, et
+    l'extrait (`snippet`) surligne le bon mot (« coeur » marque « Cœur »). Les requêtes (`fts_query`,
+    `row_fts_query`) passent chaque mot par la même table (`index_fold`) ; `title_has_words` par `fold`.
+    - L'expression rend le texte d'`index_fold` pour **tout** texte, caractère NUL compris (`GLOB` s'arrête au
+      NUL : un texte qui en porte un passe par la table entière). Sans cela, le `delete` d'un déclencheur
+      retirerait d'autres mots que ceux indexés et laisserait un mot fantôme.
+    - L'index garde chaque lettre latine comme `fold` la replie (essai
+      `the_index_keeps_latin_letters_as_fold_does`, tous les points de code des plages latines). Écart admis,
+      décrit dans l'essai par sa nature : les majuscules des blocs latins récents (étendu D depuis U+A796,
+      étendu E) que `unicode61` ne met pas en minuscules, trouvées dans la recherche globale dans leur seule
+      casse. Leur nombre suit la version d'Unicode de Rust (37 avec Rust 1.97, 41 avec Rust 1.100), l'essai n'en
+      dépend pas. Hors des plages latines, « µ », que l'index range avec le mu grec.
+    - **L'index n'est plus le reflet exact de son contenu. Ne jamais le reconstruire par `'rebuild'`** : FTS5
+      relirait `search_text` sans les déclencheurs et referait, sans erreur, un index non replié. Pour le refaire,
+      réécrire `search_text` (`reindex_search`). De même, `'integrity-check'` comparé au contenu (`rank` à 1)
+      échoue dès qu'un texte porte une lettre de la table, sans que l'index soit abîmé ; sans `rank`, il ne
+      vérifie que l'index et reste juste (essai `the_index_is_not_the_mirror_of_its_content`).
+  - **Migration** : dans sa transaction, après la sauvegarde automatique, elle remplace les six déclencheurs puis
+    réindexe les seules lignes que la table change (fonctions `inkoi_has_fold_letter` et `inkoi_index_fold`,
+    enregistrées pour la migration seulement : une passe par texte, au lieu d'un `replace` par lettre). Une base
+    sans ces lettres n'écrit rien. Changer la table des lettres demande une nouvelle migration du même modèle.
+    Tests : base de schéma 28, base v0.1 réelle (`tests/fixtures/v0.1.db`), connexion sans les fonctions.
+  - **Coût des déclencheurs** : préparer une requête qui les entraîne (écriture dans `search_text` ou
+    `row_titles`, titre d'une page) compile l'expression, 0,1 à 0,3 ms. Ces requêtes passent par `prepare_cached`
+    (essai `writes_that_index_are_prepared_once`), et la connexion d'écriture garde 128 requêtes prêtes au lieu
+    de 16 (`STATEMENT_CACHE`, `store.rs`). Mesures : `docs/PERFORMANCE.md`.
+  - **Filtres des bases** (`database.rs`, `features/database/ops.ts`) : « contient », « est » et leurs contraires
+    comparent deux replis. Une valeur faite de séparateurs seuls (« - », une apostrophe, une espace) se compare
+    telle qu'elle est tapée (`is_only_separators`, `isOnlySeparators`) : repliée, elle vaudrait une espace, que
+    porte tout texte de deux mots. Le **tri** et les **groupes** gardent leur clé d'avant (`normalize`,
+    `sortText`) : l'ordre affiché d'une base ne dépend pas de la table (tests des deux côtés).
+  - **Interface** : arbre, déplacement, palette, « [[ », « / », « @ », relations, options, bibliothèque de modèles,
+    pièces jointes, icônes, emojis, caractères spéciaux, aide et moteur de démonstration cherchent par
+    `foldText` / `foldQuery`. Le repli ne garde pas les longueurs : `foldMap` et `findFolded` rendent les bornes
+    dans le texte d'origine (recherche dans la page, extrait du moteur de démonstration) ; le chemin court de
+    `foldMap` ne sert que pour un texte fait de caractères dont le repli reste à sa place (plages listées, chaque
+    point de code essayé). **Recherche dans la page** : une occurrence commence et finit à la frontière d'un
+    caractère du texte (« coe » trouve « Cœ », « co » et « e » ne trouvent pas « œ », « s » ne trouve pas
+    « ß »), pour que « remplacer » n'écrase jamais la moitié d'une lettre double ; une saisie faite de
+    séparateurs seuls se cherche telle quelle, espaces de bord comprises (« — » ne trouve que les tirets
+    cadratins), pour que « tout remplacer » ne touche pas aux espaces.
+  - **Hors de la règle** : « dj » ne trouve pas « đ », « d » suffit (décidé le 5 décembre 2026) ; l'apostrophe
+    modificative (U+02BC) et le trait d'union conditionnel (U+00AD) ne sont pas des séparateurs ; les noms de
+    fichiers, les identifiants de formules et l'analyse des dates gardent leur propre normalisation, qui ne
+    cherche rien, comme la clé d'un ingrédient des recettes (`features/recipes/cooking.ts`), enregistrée avec
+    les rayons choisis (`notylus.recipes.aisles`) : une clé enregistrée ne change pas avec la règle ;
+    `src/bestiaire/listbox.ts` garde celle du kit (ADR 0001).
 - **Pool de connexions** (`crates/inkoi-core/src/pool.rs`, #95) : `Database` ouvre un écrivain (qui migre la base) et
   quatre lecteurs en lecture seule (`SqliteStore::open_reader`, `query_only`). En WAL, une lecture n'attend pas une
   écriture : ouvrir une page pendant qu'une synchronisation applique ses pages prend 0,2 à 3 ms au lieu de ~70 ms
@@ -1222,7 +1288,7 @@ recopiées) : pièce jointe d'abord, `src` en secours, identifiant invalide jama
     des lignes qui les portent ailleurs (une option partagée par 20 000 lignes). L'index donne les candidats,
     tels qu'écrits dans la saisie (`row_fts_query`), et la règle du titre décide ; les `limit × 8` mieux classés
     sont lus d'abord, les autres seulement s'il en manque : rien n'est manqué. Suite partagée avec le moteur de
-    démonstration : `row_search_cases.json`. Lignes au même identifiant (inhabituelles) : la première partout,
+    démonstration : `row_search_cases.json`. Les mots suivent la règle du repli (#520, ci-dessus). Lignes au même identifiant (inhabituelles) : la première partout,
     comme `row_labels` qui la nomme ; une autre qui change ou part ne touche pas son titre (chemin complet comme
     chemin par différence).
   - **Index dérivés à l'ouverture** : les rattrapages d'après migration (liens par ligne, réparation, tâches,

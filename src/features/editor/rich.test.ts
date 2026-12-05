@@ -84,6 +84,20 @@ describe('emojis', () => {
     expect(searchEmojis(list, 'fete')[0].emoji).toBe('🎉');
     expect(searchEmojis(list, '')).toEqual([]);
   });
+
+  it('par la règle commune du repli : lettres doubles et tirets (#520)', () => {
+    const folded = buildEmojis(
+      [
+        { unicode: '👁️', hexcode: '1F441', label: 'œil', tags: ['regard'] },
+        { unicode: '👛', hexcode: '1F45B', label: 'porte-monnaie', tags: ['argent'] },
+      ],
+      [],
+    );
+    expect(searchEmojis(folded, 'oeil')[0].emoji).toBe('👁️');
+    expect(searchEmojis(folded, 'ŒIL')[0].emoji).toBe('👁️');
+    expect(searchEmojis(folded, 'porte monnaie')[0].emoji).toBe('👛');
+    expect(searchEmojis(folded, 'porte—monnaie')[0].emoji).toBe('👛');
+  });
 });
 
 describe('mentions @', () => {
@@ -109,6 +123,12 @@ describe('mentions @', () => {
     ]);
     expect(personChoices(['Paul'], 'paul').map((c) => c.title)).toEqual(['Paul']);
     expect(personChoices([], 'demain').length).toBe(0);
+  });
+
+  it('personnes trouvées sans leurs lettres spéciales (#520)', () => {
+    const people = ['Đorđe Petrović', 'Jean-Luc', 'Zoé'];
+    expect(personChoices(people, 'dorde').map((c) => c.title)[0]).toBe('Đorđe Petrović');
+    expect(personChoices(people, 'jean luc').map((c) => c.title)[0]).toBe('Jean-Luc');
   });
 });
 

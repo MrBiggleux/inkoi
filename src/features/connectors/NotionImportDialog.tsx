@@ -19,6 +19,7 @@ import { toast } from '@/store/toasts';
 import { SelectionButtons } from './SelectionButtons';
 import { useWorkspace } from '@/store/workspace';
 import { importIntoCurrentSpace } from '@/store/spaces';
+import { foldedIncludes, foldQuery } from '@/lib/fold';
 
 type Phase =
   | { kind: 'loading' }
@@ -64,11 +65,11 @@ export default function NotionImportDialog({ onClose }: { onClose: () => void })
   const items = useMemo(() => (phase.kind === 'choose' ? phase.items : NO_ITEMS), [phase]);
   const tree = useMemo(() => notionTree(items), [items]);
   const shown = useMemo(() => {
-    const needle = filter.trim().toLowerCase();
+    const needle = foldQuery(filter);
     // Filtré : une liste à plat des correspondances.
     if (!needle) return tree;
     return items
-      .filter((i) => i.title.toLowerCase().includes(needle))
+      .filter((i) => foldedIncludes(i.title, needle))
       .map((item) => ({ item, children: [] }));
   }, [filter, items, tree]);
 

@@ -16,12 +16,7 @@ import {
 } from './relations';
 import { RowIcon } from './RowIcon';
 import { opener, openPage } from '@/app/pageOpener';
-
-const normalize = (s: string) =>
-  s
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase();
+import { foldedIncludes, foldQuery } from '@/lib/fold';
 
 /** Lignes proposées au plus dans le sélecteur (la recherche affine). */
 const PICKER_LIMIT = 50;
@@ -134,11 +129,11 @@ function RelationPicker({
   const self = isSelfRelation(property, pageId);
   const candidates = useMemo(() => {
     if (!target) return [];
-    const q = normalize(query.trim());
+    const q = foldQuery(query);
     return target.rows
       .filter((r) => !(self && r.id === rowId))
       .map((r) => ({ id: r.id, title: rowTitle(target, r), icon: r.icon }))
-      .filter((r) => !q || normalize(r.title).includes(q))
+      .filter((r) => !q || foldedIncludes(r.title, q))
       .slice(0, PICKER_LIMIT);
   }, [target, query, self, rowId]);
   const toggle = (id: string) => onChange(toggleRelation(value, id));

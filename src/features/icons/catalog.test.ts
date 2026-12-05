@@ -23,6 +23,11 @@ describe('catalogue des emojis', () => {
     expect(searchCatalog(catalog, 'fusee')[0].emoji).toBe('🚀');
     expect(searchCatalog(catalog, 'coeur rouge').map((e) => e.emoji)).toContain('❤️');
     expect(searchCatalog(catalog, '  ')).toEqual([]);
+    // Règle commune du repli (#520) : « œ » s'écrit « oe », un tiret ou une apostrophe une espace.
+    expect(searchCatalog(catalog, 'oeil').map((e) => e.label)).toContain('œil');
+    expect(searchCatalog(catalog, 'œil')[0].label).toBe(searchCatalog(catalog, 'oeil')[0].label);
+    expect(searchCatalog(catalog, 'porte monnaie')[0].label).toBe('porte-monnaie');
+    expect(searchCatalog(catalog, 'porte-monnaie')[0].label).toBe('porte-monnaie');
   });
 
   it('applique la teinte de peau quand l’emoji en a une', () => {

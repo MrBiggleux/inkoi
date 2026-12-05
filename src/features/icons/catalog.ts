@@ -1,3 +1,5 @@
+import { foldTerms, foldText } from '@/lib/fold';
+
 /**
  * Catalogue des emojis du sélecteur d'icône (#290) : toutes les catégories d'emojibase, dans
  * leur ordre, avec les teintes de peau. Noms et mots-clés dans la langue de l'interface (le
@@ -54,15 +56,6 @@ export type RawEmoji = {
   skins?: { unicode: string; hexcode: string }[];
 };
 
-export const fold = (text: string) =>
-  text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-    // Ligatures : « cœur » se trouve en tapant « coeur ».
-    .replace(/œ/g, 'oe')
-    .replace(/æ/g, 'ae');
-
 /**
  * Emojis plus récents que les polices des systèmes courants (Windows 11, macOS 14) : affichés
  * en carrés vides, ils sont laissés de côté. Versions d'emojibase (`versions/emoji.json`).
@@ -94,7 +87,7 @@ export function buildCatalog(
         emoji: e.unicode,
         label: e.label,
         group: GROUP_OF[e.group!],
-        words: fold([e.label, ...(e.tags ?? [])].join(' ')),
+        words: foldText([e.label, ...(e.tags ?? [])].join(' ')),
         ...(skins?.length === 5 && { skins: skins.map((s) => s.unicode) }),
       };
     });
@@ -106,14 +99,14 @@ export const withSkin = (e: CatalogEmoji, tone: SkinTone) =>
 
 /** Recherche : tous les mots de la requête, au début d'un mot du nom ou des mots-clés. */
 export function searchCatalog(list: readonly CatalogEmoji[], query: string, limit = 120) {
-  const terms = fold(query).split(/\s+/).filter(Boolean);
+  const terms = foldTerms(query);
   if (!terms.length) return [];
   const found = list.filter((e) =>
     terms.every((t) => e.words.startsWith(t) || e.words.includes(` ${t}`)),
   );
   // Le nom d'abord (« fusée » avant « astronaute », dont « fusée » n'est qu'un mot-clé).
   const inLabel = (e: CatalogEmoji) => {
-    const label = fold(e.label);
+    const label = foldText(e.label);
     return terms.every((t) => label.startsWith(t) || label.includes(` ${t}`));
   };
   return [...found.filter(inLabel), ...found.filter((e) => !inLabel(e))].slice(0, limit);

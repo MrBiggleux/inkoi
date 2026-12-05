@@ -12,12 +12,7 @@ import { spaceName, useSpaces } from '@/store/spaces';
 import { toast } from '@/store/toasts';
 import { useWorkspace } from '@/store/workspace';
 import { placeAfter, removeMoved, useMoveText, type MoveTextRequest } from './moveText';
-
-const normalize = (s: string) =>
-  s
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase();
+import { foldedIncludes, foldQuery } from '@/lib/fold';
 
 /** « Déplacer vers… » : monté une fois, ouvert par le menu de la sélection (`moveText.ts`). */
 export function MoveTextDialog() {
@@ -56,9 +51,9 @@ function Dialog({ request }: { request: MoveTextRequest }) {
     return result;
   }, [pages, spaceId, request.pageId]);
   const shown = useMemo(() => {
-    const q = normalize(query.trim());
+    const q = foldQuery(query);
     return q
-      ? all.filter((d) => normalize(d.page.title).includes(q)).map((d) => ({ ...d, depth: 0 }))
+      ? all.filter((d) => foldedIncludes(d.page.title, q)).map((d) => ({ ...d, depth: 0 }))
       : all;
   }, [all, query]);
 

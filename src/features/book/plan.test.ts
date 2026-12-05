@@ -44,6 +44,11 @@ describe('plan du livre', () => {
   it('filtre sans accents ni casse et garde les ancêtres, même repliés', () => {
     expect(ids(planRows(parts, new Set(['P1']), 'ecume'))).toEqual(['P1', 'B', 'B1']);
     expect(ids(planRows(parts, new Set(), 'DÉ'))).toEqual(['P2', 'D']);
+    // Règle commune du repli (#520) : lettres doubles, tirets et apostrophes.
+    const special = [part('X', 0, 'L’Œuvre'), part('Y', 0, 'Porte-monnaie')];
+    expect(ids(planRows(special, new Set(), 'l oeuvre'))).toEqual(['X']);
+    expect(ids(planRows(special, new Set(), "l'œuvre"))).toEqual(['X']);
+    expect(ids(planRows(special, new Set(), 'porte monnaie'))).toEqual(['Y']);
   });
 
   it('ne garde pas une sous-partie dont l’ancêtre est choisi', () => {

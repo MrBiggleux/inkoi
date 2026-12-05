@@ -78,6 +78,11 @@ describe('aide intégrée', () => {
     expect(searchTopics(en, 'spreadsheet')[0]).toBe('spreadsheet');
     expect(searchTopics(sr, 'sinhronizacija')[0]).toBe('sync');
     expect(searchTopics(fr, 'zzz introuvable')).toEqual([]);
+    // Règle commune du repli (#520) : « œ » sans sa ligature, un mot composé sans son tiret.
+    expect(searchTopics(fr, 'noeud')).not.toEqual([]);
+    expect(searchTopics(fr, 'noeud')).toEqual(searchTopics(fr, 'nœud'));
+    expect(searchTopics(fr, 'glisser deposer')).not.toEqual([]);
+    expect(searchTopics(fr, 'glisser deposer')).toEqual(searchTopics(fr, 'glisser-déposer'));
   });
 
   it('met en forme le code, le gras et les liens', () => {

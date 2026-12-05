@@ -109,6 +109,12 @@ describe('arbre des pages', () => {
     expect(typeAhead(rows, 0, 'el', title)).toBe(5);
     expect(typeAhead(rows, 5, 'a', title)).toBe(0);
     expect(typeAhead(rows, 0, 'z', title)).toBe(-1);
+    // Règle commune du repli (#520) : « oe » pour « œ », une espace pour une apostrophe.
+    const special = (p: PageSummary) =>
+      p.id === 'b' ? 'Œuvres' : p.id === 'c1' ? 'L’été' : p.title;
+    expect(typeAhead(rows, 0, 'oeu', special)).toBe(3);
+    expect(typeAhead(rows, 0, 'l et', special)).toBe(5);
+    expect(typeAhead(rows, 0, "l'ét", special)).toBe(5);
   });
 });
 

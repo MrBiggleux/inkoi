@@ -10,7 +10,7 @@ import { useConfluence } from '@/lib/confluence';
 import { useJira } from '@/lib/jira';
 import { ConnectorMark } from '@/features/connectors/ConnectorMark';
 import { insertColumns, insertToggle } from './blocks';
-import { floatingMenu, normalize, type MenuChoice } from './floatingMenu';
+import { floatingMenu, type MenuChoice } from './floatingMenu';
 import { dateMentionContent } from './mentions';
 import type { DividerVariant } from './pageLayout';
 import { openSpecialChars } from './specialChars';
@@ -21,6 +21,7 @@ import { ingredientsNode, stepsNode } from '@/features/recipes/RecipeBlocks';
 import { trackerNode } from '@/features/journal/trackers';
 import { useAi, useAiPrompt } from '@/store/ai';
 import { recentSlashIds, recordSlashUse, withRecents } from './slashRecents';
+import { foldedIncludes, foldQuery, foldTerms, foldText } from '@/lib/fold';
 
 /** Identifiant d'une commande : ses textes sont sous `editor.slash.items.<id>`. */
 export type SlashId = keyof Messages['editor']['slash']['items'];
@@ -938,19 +939,19 @@ export function slashItems(): SlashItem[] {
 
 /** Commandes correspondant à la saisie (titre ou mot-clé, sans accents ni casse) et disponibles. */
 export function filterItems(query: string): SlashItem[] {
-  const q = normalize(query);
+  const q = foldQuery(query);
   const matches = slashItems().filter(
     (item) =>
       (item.available?.() ?? true) &&
-      [item.title, ...item.keywords].some((k) => normalize(k).includes(q)),
+      [item.title, ...item.keywords].some((k) => foldedIncludes(k, q)),
   );
   if (!q) return matches;
   // Classement (tri stable : l'ordre des groupes est gardé à égalité) : le titre commence par la
   // saisie (« /tab » : « Tableau ») ; puis un mot-clé ou un mot du titre (« Graphique de tableur ») ;
   // puis tout le reste, qui ne fait que la contenir (« /ia » : « dépliant »).
   const rank = (item: SlashItem) => {
-    if (normalize(item.title).startsWith(q)) return 0;
-    const words = [item.title, ...item.keywords].flatMap((k) => normalize(k).split(/[\s-]+/));
+    if (foldText(item.title).startsWith(q)) return 0;
+    const words = [item.title, ...item.keywords].flatMap((k) => foldTerms(k));
     return words.some((word) => word.startsWith(q)) ? 1 : 2;
   };
   const ranks = new Map(matches.map((item) => [item, rank(item)]));

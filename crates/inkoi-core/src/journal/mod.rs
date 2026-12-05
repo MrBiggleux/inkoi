@@ -672,11 +672,13 @@ impl SqliteStore {
             meta,
         };
         let stored = self.journal_seal_plain(&page.id, page.schema, &plain)?;
-        self.conn.execute(
-            "UPDATE pages SET parent_id = ?2, title = '', icon = NULL, cover = NULL, content = ?3,
+        self.conn
+            .prepare_cached(
+                "UPDATE pages SET parent_id = ?2, title = '', icon = NULL, cover = NULL, content = ?3,
                               position = ?4, updated_at = ?5, content_schema = ?6
              WHERE id = ?1",
-            params![
+            )?
+            .execute(params![
                 page.id,
                 page.parent_id,
                 stored.to_string(),
@@ -684,8 +686,7 @@ impl SqliteStore {
                 page.updated_at.to_rfc3339(),
                 // Le schéma est scellé avec le contenu (`page_aad`) : il s'écrit avec lui.
                 page.schema,
-            ],
-        )?;
+            ])?;
         // Rien du texte ne reste dans les index ni dans l'état Yjs.
         self.index_search(&page.id, &page.kind, &stored)?;
         self.index_links(&page.id, &page.kind, &stored)?;
@@ -745,16 +746,15 @@ impl SqliteStore {
         let page = self.get_page(id)?;
         let pinned = self.page_meta_raw(id)?.pinned;
         let meta = self.journal_sealed_meta(id)?;
-        self.conn.execute(
-            "UPDATE pages SET title = ?2, icon = ?3, cover = ?4, content = ?5 WHERE id = ?1",
-            params![
+        self.conn
+            .prepare_cached("UPDATE pages SET title = ?2, icon = ?3, cover = ?4, content = ?5 WHERE id = ?1")?
+            .execute(params![
                 page.id,
                 page.title,
                 page.icon,
                 page.cover.as_ref().map(Value::to_string),
                 page.content.to_string()
-            ],
-        )?;
+            ])?;
         self.index_search(&page.id, &page.kind, &page.content)?;
         self.index_links(&page.id, &page.kind, &page.content)?;
         self.index_tasks(&page.id, &page.kind, &page.content)?;

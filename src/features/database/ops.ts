@@ -26,6 +26,7 @@ import { rowLookOf, withRowCover, withRowIcon } from './rowLook';
 import { cellText, cellValue, compareNatural, titleProperty } from './values';
 import { t, type MessageKey } from '@/i18n';
 import { translatedLabels } from './labels';
+import { foldedIncludes, foldQuery, foldText, isOnlySeparators, sortText } from '@/lib/fold';
 
 const now = () => new Date().toISOString();
 
@@ -532,7 +533,7 @@ export function addView(db: DatabaseContent, type: View['type']): DatabaseConten
  */
 export function timelineDefaults(db: DatabaseContent): Partial<View> {
   const dates = db.properties.filter((p) => p.type === 'date');
-  const named = (pattern: RegExp) => dates.find((p) => pattern.test(normalize(p.name)));
+  const named = (pattern: RegExp) => dates.find((p) => pattern.test(sortText(p.name)));
   const start = named(/^(debut|start|pocetak|date de debut)/) ?? dates[0];
   // « Fin » avant une échéance, qui n'est la fin d'une tâche qu'à défaut.
   const end =
@@ -580,18 +581,18 @@ export function deleteView(db: DatabaseContent, viewId: string): DatabaseContent
   return { ...db, views, activeViewId: db.activeViewId === viewId ? views[0].id : db.activeViewId };
 }
 
-const normalize = (s: string) =>
-  s
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase();
-
 function matchesFilter(db: DatabaseContent, row: Row, filter: Filter, today: string): boolean {
   const property = db.properties.find((p) => p.id === filter.propertyId);
   if (!property) return true;
   const raw = cellValue(db, row, property);
-  const text = normalize(cellText(db, row, property));
-  const expected = normalize(filter.value ?? '');
+  // Ce qui cherche passe par la règle commune du repli (#520 : « coeur » trouve « Cœur »), comme
+  // `matches` dans le cœur ; le tri garde `sortText` : l'ordre affiché ne change pas.
+  // Une valeur faite de séparateurs seuls (« - », une apostrophe, une espace) se compare telle
+  // qu'elle est tapée : repliée, elle vaudrait une espace, que porte tout texte de deux mots.
+  const typed = filter.value ?? '';
+  const literal = isOnlySeparators(typed);
+  const text = literal ? cellText(db, row, property) : foldText(cellText(db, row, property));
+  const expected = literal ? typed : foldText(typed);
   const empty = raw === null || raw === '' || (Array.isArray(raw) && raw.length === 0);
   // Jour d'une date (sans l'heure) et borne résolue (date ISO ou date relative).
   const day = () => String(raw).slice(0, 10);
@@ -667,7 +668,7 @@ function sortKey(db: DatabaseContent, row: Row, property: Property): SortKey {
   if (property.type === 'date' && typeof value === 'string') return { kind: 'text', s: value };
   if (typeof value === 'number') return { kind: 'number', n: value };
   if (typeof value === 'boolean') return { kind: 'bool', b: value };
-  return { kind: 'text', s: normalize(cellText(db, row, property)) };
+  return { kind: 'text', s: sortText(cellText(db, row, property)) };
 }
 
 function compareKeys(a: SortKey, b: SortKey): number {
@@ -702,7 +703,11 @@ export function visibleRows(
   search = '',
   today = localToday(),
 ): Row[] {
-  const query = normalize(search.trim());
+  // Même règle que les filtres : des séparateurs seuls (« - ») se cherchent tels quels.
+  const typed = search.trim();
+  const literal = isOnlySeparators(typed);
+  const query = literal ? typed : foldQuery(search);
+  const has = (text: string) => (literal ? text.includes(query) : foldedIncludes(text, query));
   const filters = view.filters ?? [];
   let rows = filters.length
     ? db.rows.filter((row) => matchesItems(db, row, filters, view.filterMode ?? 'and', today))
@@ -710,8 +715,8 @@ export function visibleRows(
   if (query) {
     rows = rows.filter(
       (row) =>
-        db.properties.some((p) => normalize(cellText(db, row, p)).includes(query)) ||
-        normalize(row.preview?.text ?? row.notes ?? '').includes(query),
+        db.properties.some((p) => has(cellText(db, row, p))) ||
+        has(row.preview?.text ?? row.notes ?? ''),
     );
   }
   const sorts = (view.sorts ?? []).flatMap((s) => {

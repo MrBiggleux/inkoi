@@ -9,6 +9,7 @@ import type { CellValue, DatabaseContent, Property, Row } from '@/features/datab
 import { fileNames } from '@/features/database/files';
 import { compareNatural, optionName } from '@/features/database/values';
 import type { SummarySpec } from './model';
+import { sortText } from '@/lib/fold';
 
 /** Lignes rendues au plus (liste, frise), comme le cœur. */
 export const MAX_ROWS = 200;
@@ -31,12 +32,6 @@ export class SummaryError extends Error {
 }
 
 const COMPUTED = new Set(['formula', 'relation', 'rollup']);
-
-const normalize = (s: string) =>
-  s
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase();
 
 const isEmpty = (raw: unknown) =>
   raw === null || raw === undefined || raw === '' || (Array.isArray(raw) && raw.length === 0);
@@ -112,7 +107,7 @@ function groupKeys(property: Property, raw: unknown, bucket?: string | null): [s
     }
     default: {
       const label = text(property, raw).trim();
-      return label ? [[normalize(label), label]] : none;
+      return label ? [[sortText(label), label]] : none;
     }
   }
 }

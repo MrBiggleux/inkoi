@@ -169,10 +169,3 @@ export function floatingMenu<T extends MenuChoice>(
     };
   };
 }
-
-/** Compare sans tenir compte de la casse ni des accents. */
-export const normalize = (s: string) =>
-  s
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase();

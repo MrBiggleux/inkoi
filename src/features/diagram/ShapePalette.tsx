@@ -5,15 +5,10 @@ import { shapeLabel } from './labels';
 import { CATEGORIES, SHAPE_IDS, shapeDef, type ShapeId } from './library';
 import { rememberShape, setLibraryOpen, toggleCategory, useLibraryState } from './recentShapes';
 import { shapeGeometry } from './shapes';
+import { foldedIncludes, foldQuery } from '@/lib/fold';
 
 /** Type de donnée d'un glisser-déposer de forme vers le canevas. */
 export const SHAPE_DRAG_TYPE = 'application/x-inkoi-shape';
-
-const normalize = (s: string) =>
-  s
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase();
 
 /** Aperçu d'une forme (même géométrie que sur le canevas, réduite à la vignette). */
 const ShapeIcon = memo(function ShapeIcon({ shape }: { shape: ShapeId }) {
@@ -97,8 +92,8 @@ export const ShapePalette = memo(function ShapePalette({
 
   const labels = useMemo(() => new Map(SHAPE_IDS.map((id) => [id, shapeLabel(t, id)])), [t]);
   const found = useMemo(() => {
-    const q = normalize(query.trim());
-    return q ? SHAPE_IDS.filter((id) => normalize(labels.get(id) ?? id).includes(q)) : null;
+    const q = foldQuery(query);
+    return q ? SHAPE_IDS.filter((id) => foldedIncludes(labels.get(id) ?? id, q)) : null;
   }, [query, labels]);
 
   const tiles = (shapes: readonly ShapeId[]) => (

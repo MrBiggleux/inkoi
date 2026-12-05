@@ -1,5 +1,5 @@
 {
-  "about": "Lignes proposées par « [[ » (ADR 0021 §5) : celles dont le titre porte chaque mot tapé, en début de mot. La casse et les accents des lettres latines sont ignorés ; les autres signes (devanagari, voyelles arabes, accents grecs) comptent, comme dans l'index ; tout ce qui n'est ni lettre, ni chiffre, ni signe sépare les mots (« Col·lecció » : « col », « lecció »). Le titre est la première propriété `title` de la base, sinon sa première propriété. Une cellule, une option ou le contenu de la ligne ne comptent pas. Suite partagée entre le cœur (`search_rows`, `search.rs`) et le moteur de démonstration (`searchRows`, `src/lib/backend/rowSearch.test.ts`). `expected` : lignes trouvées, `base/ligne`, sans ordre (le cœur classe par pertinence, la démonstration dans l'ordre des pages).",
+  "about": "Lignes proposées par « [[ » (ADR 0021 §5) : celles dont le titre porte chaque mot tapé, en début de mot. La casse et les accents des lettres latines sont ignorés, et les lettres qui ne se décomposent pas se trouvent par leur écriture simple (« ø » par « o » : règle commune du repli, `fold_cases.json`, issue 520) ; les autres signes (devanagari, voyelles arabes, accents grecs) comptent, comme dans l'index ; tout ce qui n'est ni lettre, ni chiffre, ni signe sépare les mots (« Col·lecció » : « col », « lecció »). Le titre est la première propriété `title` de la base, sinon sa première propriété. Une cellule, une option ou le contenu de la ligne ne comptent pas. Suite partagée entre le cœur (`search_rows`, `search.rs`) et le moteur de démonstration (`searchRows`, `src/lib/backend/rowSearch.test.ts`). `expected` : lignes trouvées, `base/ligne`, sans ordre (le cœur classe par pertinence, la démonstration dans l'ordre des pages).",
   "bases": [
     {
       "id": "carnet",
@@ -423,9 +423,11 @@
       ]
     },
     {
-      "name": "lettre barrée : pas un accent",
+      "name": "lettre barrée : trouvée par sa lettre simple (issue 520)",
       "query": "kobenhavn",
-      "expected": []
+      "expected": [
+        "ecritures/kb"
+      ]
     },
     {
       "name": "lettre barrée tapée",

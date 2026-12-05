@@ -2,7 +2,8 @@ import { Extension, InputRule } from '@tiptap/core';
 import { PluginKey } from '@tiptap/pm/state';
 import Suggestion from '@tiptap/suggestion';
 import { t } from '@/i18n';
-import { floatingMenu, normalize, type MenuChoice } from './floatingMenu';
+import { floatingMenu, type MenuChoice } from './floatingMenu';
+import { foldText } from '@/lib/fold';
 
 export interface EmojiEntry {
   emoji: string;
@@ -33,6 +34,12 @@ export function loadEmojis(): Promise<EmojiEntry[]> {
   return loading;
 }
 
+/**
+ * Forme comparée d'un code court ou d'un nom : la règle commune du repli, les espaces en « _ »
+ * (« :smiling face: » et « :smiling_face: », « e-mail » et « e_mail »).
+ */
+const codeKey = (text: string) => foldText(text).replace(/ /g, '_');
+
 export function buildEmojis(data: Compact, shortcodeSets: Shortcodes[]): EmojiEntry[] {
   return data
     .filter((e) => e.unicode && e.label)
@@ -40,9 +47,9 @@ export function buildEmojis(data: Compact, shortcodeSets: Shortcodes[]): EmojiEn
       emoji: e.unicode,
       label: e.label,
       shortcodes: [
-        ...new Set(shortcodeSets.flatMap((set) => [set[e.hexcode] ?? []].flat()).map(normalize)),
+        ...new Set(shortcodeSets.flatMap((set) => [set[e.hexcode] ?? []].flat()).map(codeKey)),
       ],
-      tags: (e.tags ?? []).map(normalize),
+      tags: (e.tags ?? []).map(foldText),
     }));
 }
 
@@ -51,10 +58,10 @@ export function buildEmojis(data: Compact, shortcodeSets: Shortcodes[]): EmojiEn
  * mot, puis le reste.
  */
 export function searchEmojis(list: EmojiEntry[], query: string, limit = 40): EmojiEntry[] {
-  const q = normalize(query.replace(/:$/, '')).replace(/\s+/g, '_');
+  const q = codeKey(query.replace(/:$/, '').trim());
   if (!q) return [];
   const score = (e: EmojiEntry) => {
-    const label = normalize(e.label).replace(/\s+/g, '_');
+    const label = codeKey(e.label);
     if (e.shortcodes.includes(q) || label === q) return 0;
     if (e.shortcodes.some((s) => s.startsWith(q)) || label.startsWith(q)) return 1;
     if (e.tags.some((t) => t.startsWith(q.replace(/_/g, ' ')))) return 2;
@@ -100,8 +107,8 @@ export const EmojiSuggest = Extension.create({
           if (
             !found ||
             !(
-              found.shortcodes.includes(normalize(match[1])) ||
-              normalize(found.label) === normalize(match[1])
+              found.shortcodes.includes(codeKey(match[1])) ||
+              codeKey(found.label) === codeKey(match[1])
             )
           )
             return null;

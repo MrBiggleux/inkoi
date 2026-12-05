@@ -66,6 +66,10 @@ describe('raccourcis nommés (#73)', () => {
     expect(matchesQuery('ctrl+b', 'Gras', keys)).toBe(true);
     expect(matchesQuery('⌘B', 'Gras', ['⌘', 'B'])).toBe(true);
     expect(matchesQuery('detail tache', 'Détails de la tâche', [])).toBe(true);
+    // Règle commune du repli (#520) : apostrophes, tirets et lettres doubles.
+    expect(matchesQuery('l element', 'Renommer l’élément', [])).toBe(true);
+    expect(matchesQuery('presse papiers', 'Coller le presse-papiers', [])).toBe(true);
+    expect(matchesQuery('oeil', 'Afficher l’œil', [])).toBe(true);
     expect(matchesQuery('italique', 'Gras', keys)).toBe(false);
   });
 

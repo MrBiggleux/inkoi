@@ -61,6 +61,35 @@ describe('nom comparable', () => {
     expect(ingredientKey('tomates (bien mûres)')).toBe('tomate');
     expect(ingredientKey('of flour')).toBe('flour');
   });
+
+  it('garde la clé enregistrée avec les rayons choisis', () => {
+    // Cette clé n'est pas une recherche : elle est écrite dans `localStorage`
+    // (`notylus.recipes.aisles`) avec le rayon que l'utilisateur a choisi pour l'ingrédient. Elle
+    // ne suit donc pas la règle commune du repli (#520) : la changer ferait perdre ces rayons,
+    // sans un mot. Valeurs relevées sur la version 0.2.0-beta.6.
+    const keys: [string, string][] = [
+      ["d'huile d'olive", "huile d'olive"],
+      ['d’huile d’olive', 'huile d’olive'],
+      ['de l’huile d’olive', 'huile d’olive'],
+      ["de l'eau", 'eau'],
+      ['d’ail', 'ail'],
+      ['choux-fleurs', 'choux-fleur'],
+      ['porte—monnaie', 'porte—monnaie'],
+      ['des œufs frais', 'oeuf frai'],
+      ['Œufs', 'oeuf'],
+      ['ÆBLESKIVER', 'aebleskiver'],
+      ['de la crème fraîche, épaisse', 'creme fraiche'],
+      ['de pâte feuilletée ; pur beurre', 'pate feuilletee'],
+      ['du thé  vert', 'the vert'],
+      ['e\u0301pices', 'epice'],
+      ['jalapeño', 'jalapeno'],
+      // Écritures non latines : les signes sont retirés ici, la règle commune les garde.
+      ['сметаны', 'сметаны'],
+      ['Свёклы', 'свеклы'],
+      ['ελληνικά', 'ελληνικα'],
+    ];
+    for (const [text, key] of keys) expect(ingredientKey(text), text).toBe(key);
+  });
 });
 
 describe('ingrédients d’une étape', () => {

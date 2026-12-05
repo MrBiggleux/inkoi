@@ -15,12 +15,13 @@ import { openRow } from '@/store/rowTarget';
 import { toast } from '@/store/toasts';
 import { useWorkspace } from '@/store/workspace';
 import { useBacklinkSources } from './backlinks';
-import { floatingMenu, normalize, type MenuChoice } from './floatingMenu';
+import { floatingMenu, type MenuChoice } from './floatingMenu';
 import { columnsOf } from './pageDisplay';
 import { usePagePreview } from './pagePreview';
 import { ROW_CHOICES, rowChoices } from './rowChoices';
 import { opener, pageOpener } from '@/app/pageOpener';
 import { shortcutText } from '@/lib/shortcuts';
+import { foldedIncludes, foldQuery } from '@/lib/fold';
 
 // --- Page en cours ------------------------------------------------------------------------------
 
@@ -335,9 +336,9 @@ export function pageChoices(
   query: string,
   currentId: string | null,
 ): PageChoice[] {
-  const q = normalize(query.trim());
+  const q = foldQuery(query);
   const found: PageChoice[] = pages
-    .filter((p) => p.id !== currentId && normalize(p.title || t('editor.untitled')).includes(q))
+    .filter((p) => p.id !== currentId && foldedIncludes(p.title || t('editor.untitled'), q))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     .slice(0, 8)
     .map((p) => ({

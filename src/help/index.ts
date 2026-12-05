@@ -7,6 +7,7 @@ import { en } from './en';
 import { fr } from './fr';
 import { sr } from './sr';
 import { HELP_TOPICS, type HelpBlock, type HelpContent, type HelpTopicId } from './types';
+import { foldTerms, foldText } from '@/lib/fold';
 
 export {
   HELP_GROUPS,
@@ -53,19 +54,15 @@ function blockText(block: HelpBlock, language: string): string {
   }
 }
 
-/** Minuscules, sans accents : « Dépôt » est trouvé avec « depot ». */
-export const normalize = (text: string) =>
-  text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase();
+/** Règle commune du repli (#520) : « Dépôt » est trouvé avec « depot », « Œuvre » avec « oeuvre ». */
+export const normalize = foldText;
 
 /**
  * Sujets correspondant à la recherche : chaque mot doit figurer dans le titre, le résumé,
  * les mots-clés ou le contenu. Les sujets dont le titre correspond viennent en tête.
  */
 export function searchTopics(content: HelpContent, query: string): HelpTopicId[] {
-  const words = normalize(query).split(/\s+/).filter(Boolean);
+  const words = foldTerms(query);
   if (!words.length) return [...HELP_TOPICS];
   const language = Object.entries(CONTENT).find(([, c]) => c === content)?.[0] ?? 'fr';
   const scored = HELP_TOPICS.flatMap((id) => {

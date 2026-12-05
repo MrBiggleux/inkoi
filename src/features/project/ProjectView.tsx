@@ -47,6 +47,7 @@ import {
 } from './model';
 import './project.css';
 import { pageOpener } from '@/app/pageOpener';
+import { foldedIncludes, foldQuery } from '@/lib/fold';
 
 /** Date du jour sur l'appareil, `YYYY-MM-DD`. */
 function todayKey(): string {
@@ -622,12 +623,6 @@ function Tasks({ pageIds }: { pageIds: Set<string> }) {
 
 /* ── Rattacher une page ─────────────────────────────────────────────────── */
 
-const normalize = (s: string) =>
-  s
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase();
-
 function AttachDialog({
   projectId,
   linked,
@@ -643,10 +638,10 @@ function AttachDialog({
   const pages = useWorkspace((s) => s.pages);
   const [query, setQuery] = useState('');
   const candidates = useMemo(() => {
-    const q = normalize(query.trim());
+    const q = foldQuery(query);
     return pages
       .filter((p) => p.id !== projectId && p.kind !== 'folder' && !linked.has(p.id))
-      .filter((p) => !q || normalize(p.title).includes(q))
+      .filter((p) => !q || foldedIncludes(p.title, q))
       .slice(0, 60);
   }, [pages, projectId, linked, query]);
   return (

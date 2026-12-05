@@ -41,6 +41,14 @@ describe('vue d’ensemble des dépôts', () => {
     expect(names({ owner: 'moi' })).toEqual(['moi/carnet', 'moi/fork-de-x']);
     expect(names({ search: 'api publ' })).toEqual(['acme/api']);
     expect(names({ search: 'rust' })).toEqual(['moi/carnet']);
+    // Règle commune du repli (#520) : le tiret du nom s'écrit ou non.
+    expect(names({ search: 'fork de x' })).toEqual(['moi/fork-de-x']);
+    expect(names({ search: 'API PUBLIQUE' })).toEqual(['acme/api']);
+    const special = [repo('moi/x', { description: 'Œuvre complète de Đorđe' })];
+    const found = (search: string) =>
+      filterRepos(special, { ...DEFAULT_REPO_FILTERS, search }).map((r) => r.fullName);
+    expect(found('oeuvre dorde')).toEqual(['moi/x']);
+    expect(found('ŒUVRE')).toEqual(['moi/x']);
     expect(names({ sort: 'issues' })).toEqual(['moi/carnet', 'moi/fork-de-x', 'acme/api']);
     expect(names({ sort: 'stars' })[0]).toBe('acme/api');
     expect(names({ sort: 'name' })).toEqual(['acme/api', 'moi/carnet', 'moi/fork-de-x']);

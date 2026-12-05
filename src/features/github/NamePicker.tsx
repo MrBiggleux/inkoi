@@ -3,6 +3,7 @@ import { useMemo, useRef, useState } from 'react';
 import { Popover } from '@/components/Popover';
 import { useT } from '@/i18n';
 import { toggleIn } from './issuesModel';
+import { foldedIncludes, foldQuery } from '@/lib/fold';
 
 export interface NameOption {
   name: string;
@@ -37,8 +38,8 @@ export function NamePicker({
   const [chosen, setChosen] = useState<string[]>([...value]);
   const initial = useRef([...value]);
   const shown = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return options.filter((o) => !q || o.name.toLowerCase().includes(q)).slice(0, 100);
+    const q = foldQuery(query);
+    return options.filter((o) => !q || foldedIncludes(o.name, q)).slice(0, 100);
   }, [options, query]);
   const isChosen = (name: string) => chosen.some((c) => c.toLowerCase() === name.toLowerCase());
   const close = () => {

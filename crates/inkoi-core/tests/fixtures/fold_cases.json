@@ -1,0 +1,1176 @@
+{
+  "about": "Repli du texte cherché (issue 520) : la règle unique de tout ce qui cherche, écrite une fois dans le cœur (`crates/inkoi-core/src/fold.rs`) et une fois dans l'interface (`src/lib/fold.ts`). Cette suite, lue des deux côtés, les tient égales. `letters` : la table entière des lettres qui ne se décomposent pas ; chaque côté vérifie que sa table est celle-ci. `separators` : tous les séparateurs, par leur point de code ; une suite de séparateurs vaut une espace. `folds` : le repli attendu d'un texte. `finds` : la saisie trouve-t-elle le texte ? Vrai pour tout ce qui cherche : la règle (le repli de la saisie est dans celui du texte), la recherche globale, les lignes proposées par « [[ » (le texte est alors le titre d'une ligne) et le filtre « contient » d'une base. `highlights` : ce qui est surligné, entre crochets ; `words` par mots entiers (extrait d'un résultat de recherche, cœur et démonstration), `part` au plus juste (recherche dans la page, interface seule), où un passage commence et finit à la frontière d'un caractère : une saisie qui ne couvre que la moitié d'une lettre double n'y trouve rien, pour que « tout remplacer » n'écrase pas l'autre moitié. `filters` : filtres d'une base sur les lignes `rows` (leur titre), dont les valeurs faites de séparateurs seuls, qui se comparent telles qu'elles sont tapées ; `expected` : les titres gardés, dans l'ordre.",
+  "letters": [
+    {
+      "from": "ß",
+      "to": "ss"
+    },
+    {
+      "from": "æ",
+      "to": "ae"
+    },
+    {
+      "from": "Æ",
+      "to": "ae"
+    },
+    {
+      "from": "ø",
+      "to": "o"
+    },
+    {
+      "from": "Ø",
+      "to": "o"
+    },
+    {
+      "from": "ð",
+      "to": "d"
+    },
+    {
+      "from": "Ð",
+      "to": "d"
+    },
+    {
+      "from": "þ",
+      "to": "th"
+    },
+    {
+      "from": "Þ",
+      "to": "th"
+    },
+    {
+      "from": "œ",
+      "to": "oe"
+    },
+    {
+      "from": "Œ",
+      "to": "oe"
+    },
+    {
+      "from": "ẞ",
+      "to": "ss"
+    },
+    {
+      "from": "đ",
+      "to": "d"
+    },
+    {
+      "from": "Đ",
+      "to": "d"
+    },
+    {
+      "from": "ł",
+      "to": "l"
+    },
+    {
+      "from": "Ł",
+      "to": "l"
+    },
+    {
+      "from": "ħ",
+      "to": "h"
+    },
+    {
+      "from": "Ħ",
+      "to": "h"
+    },
+    {
+      "from": "ŧ",
+      "to": "t"
+    },
+    {
+      "from": "Ŧ",
+      "to": "t"
+    },
+    {
+      "from": "ı",
+      "to": "i"
+    },
+    {
+      "from": "ſ",
+      "to": "s"
+    },
+    {
+      "from": "ĳ",
+      "to": "ij"
+    },
+    {
+      "from": "Ĳ",
+      "to": "ij"
+    },
+    {
+      "from": "Ǡ",
+      "to": "a"
+    },
+    {
+      "from": "ǡ",
+      "to": "a"
+    },
+    {
+      "from": "Ǣ",
+      "to": "ae"
+    },
+    {
+      "from": "ǣ",
+      "to": "ae"
+    },
+    {
+      "from": "Ǽ",
+      "to": "ae"
+    },
+    {
+      "from": "ǽ",
+      "to": "ae"
+    },
+    {
+      "from": "Ǿ",
+      "to": "o"
+    },
+    {
+      "from": "ǿ",
+      "to": "o"
+    },
+    {
+      "from": "Ǯ",
+      "to": "ʒ"
+    },
+    {
+      "from": "ǆ",
+      "to": "dz"
+    },
+    {
+      "from": "ǅ",
+      "to": "dz"
+    },
+    {
+      "from": "Ǆ",
+      "to": "dz"
+    },
+    {
+      "from": "ǉ",
+      "to": "lj"
+    },
+    {
+      "from": "ǈ",
+      "to": "lj"
+    },
+    {
+      "from": "Ǉ",
+      "to": "lj"
+    },
+    {
+      "from": "ǌ",
+      "to": "nj"
+    },
+    {
+      "from": "ǋ",
+      "to": "nj"
+    },
+    {
+      "from": "Ǌ",
+      "to": "nj"
+    },
+    {
+      "from": "ǳ",
+      "to": "dz"
+    },
+    {
+      "from": "ǲ",
+      "to": "dz"
+    },
+    {
+      "from": "Ǳ",
+      "to": "dz"
+    },
+    {
+      "from": "ς",
+      "to": "σ"
+    },
+    {
+      "from": "ﬀ",
+      "to": "ff"
+    },
+    {
+      "from": "ﬁ",
+      "to": "fi"
+    },
+    {
+      "from": "ﬂ",
+      "to": "fl"
+    },
+    {
+      "from": "ﬃ",
+      "to": "ffi"
+    },
+    {
+      "from": "ﬄ",
+      "to": "ffl"
+    },
+    {
+      "from": "ﬅ",
+      "to": "st"
+    },
+    {
+      "from": "ﬆ",
+      "to": "st"
+    },
+    {
+      "from": "０",
+      "to": "0"
+    },
+    {
+      "from": "１",
+      "to": "1"
+    },
+    {
+      "from": "２",
+      "to": "2"
+    },
+    {
+      "from": "３",
+      "to": "3"
+    },
+    {
+      "from": "４",
+      "to": "4"
+    },
+    {
+      "from": "５",
+      "to": "5"
+    },
+    {
+      "from": "６",
+      "to": "6"
+    },
+    {
+      "from": "７",
+      "to": "7"
+    },
+    {
+      "from": "８",
+      "to": "8"
+    },
+    {
+      "from": "９",
+      "to": "9"
+    },
+    {
+      "from": "Ａ",
+      "to": "a"
+    },
+    {
+      "from": "Ｂ",
+      "to": "b"
+    },
+    {
+      "from": "Ｃ",
+      "to": "c"
+    },
+    {
+      "from": "Ｄ",
+      "to": "d"
+    },
+    {
+      "from": "Ｅ",
+      "to": "e"
+    },
+    {
+      "from": "Ｆ",
+      "to": "f"
+    },
+    {
+      "from": "Ｇ",
+      "to": "g"
+    },
+    {
+      "from": "Ｈ",
+      "to": "h"
+    },
+    {
+      "from": "Ｉ",
+      "to": "i"
+    },
+    {
+      "from": "Ｊ",
+      "to": "j"
+    },
+    {
+      "from": "Ｋ",
+      "to": "k"
+    },
+    {
+      "from": "Ｌ",
+      "to": "l"
+    },
+    {
+      "from": "Ｍ",
+      "to": "m"
+    },
+    {
+      "from": "Ｎ",
+      "to": "n"
+    },
+    {
+      "from": "Ｏ",
+      "to": "o"
+    },
+    {
+      "from": "Ｐ",
+      "to": "p"
+    },
+    {
+      "from": "Ｑ",
+      "to": "q"
+    },
+    {
+      "from": "Ｒ",
+      "to": "r"
+    },
+    {
+      "from": "Ｓ",
+      "to": "s"
+    },
+    {
+      "from": "Ｔ",
+      "to": "t"
+    },
+    {
+      "from": "Ｕ",
+      "to": "u"
+    },
+    {
+      "from": "Ｖ",
+      "to": "v"
+    },
+    {
+      "from": "Ｗ",
+      "to": "w"
+    },
+    {
+      "from": "Ｘ",
+      "to": "x"
+    },
+    {
+      "from": "Ｙ",
+      "to": "y"
+    },
+    {
+      "from": "Ｚ",
+      "to": "z"
+    },
+    {
+      "from": "ａ",
+      "to": "a"
+    },
+    {
+      "from": "ｂ",
+      "to": "b"
+    },
+    {
+      "from": "ｃ",
+      "to": "c"
+    },
+    {
+      "from": "ｄ",
+      "to": "d"
+    },
+    {
+      "from": "ｅ",
+      "to": "e"
+    },
+    {
+      "from": "ｆ",
+      "to": "f"
+    },
+    {
+      "from": "ｇ",
+      "to": "g"
+    },
+    {
+      "from": "ｈ",
+      "to": "h"
+    },
+    {
+      "from": "ｉ",
+      "to": "i"
+    },
+    {
+      "from": "ｊ",
+      "to": "j"
+    },
+    {
+      "from": "ｋ",
+      "to": "k"
+    },
+    {
+      "from": "ｌ",
+      "to": "l"
+    },
+    {
+      "from": "ｍ",
+      "to": "m"
+    },
+    {
+      "from": "ｎ",
+      "to": "n"
+    },
+    {
+      "from": "ｏ",
+      "to": "o"
+    },
+    {
+      "from": "ｐ",
+      "to": "p"
+    },
+    {
+      "from": "ｑ",
+      "to": "q"
+    },
+    {
+      "from": "ｒ",
+      "to": "r"
+    },
+    {
+      "from": "ｓ",
+      "to": "s"
+    },
+    {
+      "from": "ｔ",
+      "to": "t"
+    },
+    {
+      "from": "ｕ",
+      "to": "u"
+    },
+    {
+      "from": "ｖ",
+      "to": "v"
+    },
+    {
+      "from": "ｗ",
+      "to": "w"
+    },
+    {
+      "from": "ｘ",
+      "to": "x"
+    },
+    {
+      "from": "ｙ",
+      "to": "y"
+    },
+    {
+      "from": "ｚ",
+      "to": "z"
+    }
+  ],
+  "separators": [
+    "0009",
+    "000A",
+    "000B",
+    "000C",
+    "000D",
+    "0020",
+    "0022",
+    "0027",
+    "002D",
+    "0060",
+    "0085",
+    "00A0",
+    "00AB",
+    "00B4",
+    "00BB",
+    "1680",
+    "2000",
+    "2001",
+    "2002",
+    "2003",
+    "2004",
+    "2005",
+    "2006",
+    "2007",
+    "2008",
+    "2009",
+    "200A",
+    "2010",
+    "2011",
+    "2012",
+    "2013",
+    "2014",
+    "2015",
+    "2018",
+    "2019",
+    "201A",
+    "201B",
+    "201C",
+    "201D",
+    "201E",
+    "201F",
+    "2028",
+    "2029",
+    "202F",
+    "2032",
+    "2033",
+    "2039",
+    "203A",
+    "205F",
+    "2212",
+    "3000",
+    "FE58",
+    "FE63",
+    "FF02",
+    "FF07",
+    "FF0D"
+  ],
+  "folds": [
+    {
+      "name": "casse",
+      "text": "Écrire À ZOÉ",
+      "folded": "ecrire a zoe"
+    },
+    {
+      "name": "accents des lettres latines",
+      "text": "Čačak, Šabac, Žabljak, Łódź, Ñandú",
+      "folded": "cacak, sabac, zabljak, lodz, nandu"
+    },
+    {
+      "name": "forme décomposée",
+      "text": "Ébène",
+      "folded": "ebene"
+    },
+    {
+      "name": "plusieurs accents sur une lettre",
+      "text": "Việt Nam",
+      "folded": "viet nam"
+    },
+    {
+      "name": "i pointé majuscule",
+      "text": "İstanbul, Diyarbakır",
+      "folded": "istanbul, diyarbakir"
+    },
+    {
+      "name": "e dans l’o, e dans l’a",
+      "text": "Œuvre, cœur, Ærø, ex æquo",
+      "folded": "oeuvre, coeur, aero, ex aequo"
+    },
+    {
+      "name": "eszett, dans ses deux casses",
+      "text": "Straße, STRAẞE",
+      "folded": "strasse, strasse"
+    },
+    {
+      "name": "lettres barrées",
+      "text": "Đorđe, Łódź, København, Ħal",
+      "folded": "dorde, lodz, kobenhavn, hal"
+    },
+    {
+      "name": "lettre barrée accentuée",
+      "text": "Ǿ, ǿ, Ǽ",
+      "folded": "o, o, ae"
+    },
+    {
+      "name": "eth et thorn",
+      "text": "Þór, Guðrún",
+      "folded": "thor, gudrun"
+    },
+    {
+      "name": "ligatures",
+      "text": "ﬁnances, ﬂeur, eﬃcace, aﬄux, ﬆyle",
+      "folded": "finances, fleur, efficace, afflux, style"
+    },
+    {
+      "name": "digrammes",
+      "text": "ǅamija, ǈubav, ǋegoš, Ǆ, Ǉ, Ǌ",
+      "folded": "dzamija, ljubav, njegos, dz, lj, nj"
+    },
+    {
+      "name": "pleine chasse",
+      "text": "ＡＢＣ　ａｂｃ　１２３",
+      "folded": "abc abc 123"
+    },
+    {
+      "name": "apostrophes droite et courbe",
+      "text": "aujourd'hui, aujourd’hui",
+      "folded": "aujourd hui, aujourd hui"
+    },
+    {
+      "name": "traits d’union et tirets",
+      "text": "porte-monnaie, porte‑monnaie, avant – après — fin",
+      "folded": "porte monnaie, porte monnaie, avant apres fin"
+    },
+    {
+      "name": "espaces insécables",
+      "text": "10 000 €",
+      "folded": "10 000 €"
+    },
+    {
+      "name": "guillemets",
+      "text": "« Bonjour », “hello”, \"ciao\"",
+      "folded": " bonjour , hello , ciao "
+    },
+    {
+      "name": "une suite de séparateurs vaut une espace",
+      "text": "l' «  été  » -- à\tSète\n",
+      "folded": "l ete a sete "
+    },
+    {
+      "name": "le reste de la ponctuation reste",
+      "text": "a.b, c_d : e/f @g #h 50 %",
+      "folded": "a.b, c_d : e/f @g #h 50 %"
+    },
+    {
+      "name": "point médian",
+      "text": "Col·lecció",
+      "folded": "col·leccio"
+    },
+    {
+      "name": "devanagari : ses signes restent",
+      "text": "हिन्दी पुस्तक",
+      "folded": "हिन्दी पुस्तक"
+    },
+    {
+      "name": "arabe : ses voyelles restent",
+      "text": "كِتَاب",
+      "folded": "كِتَاب"
+    },
+    {
+      "name": "grec : ses accents restent, pas sa casse",
+      "text": "Ελληνικά",
+      "folded": "ελληνικά"
+    },
+    {
+      "name": "grec décomposé : recomposé",
+      "text": "Ελληνικά",
+      "folded": "ελληνικά"
+    },
+    {
+      "name": "sigma final",
+      "text": "ΟΔΟΣ, οδός",
+      "folded": "οδοσ, οδόσ"
+    },
+    {
+      "name": "cyrillique : casse seule",
+      "text": "Ђорђе Йод",
+      "folded": "ђорђе йод"
+    },
+    {
+      "name": "hangul décomposé : recomposé",
+      "text": "한",
+      "folded": "한"
+    },
+    {
+      "name": "émoji",
+      "text": "Fête 🎉 !",
+      "folded": "fete 🎉 !"
+    },
+    {
+      "name": "vide",
+      "text": "",
+      "folded": ""
+    }
+  ],
+  "finds": [
+    {
+      "name": "issue : coeur",
+      "query": "coeur",
+      "text": "Cœur",
+      "found": true
+    },
+    {
+      "name": "issue : oeuvre",
+      "query": "oeuvre",
+      "text": "Œuvre",
+      "found": true
+    },
+    {
+      "name": "issue : dorde",
+      "query": "dorde",
+      "text": "Đorđe",
+      "found": true
+    },
+    {
+      "name": "issue : aero",
+      "query": "aero",
+      "text": "Ærø",
+      "found": true
+    },
+    {
+      "name": "issue : strasse",
+      "query": "strasse",
+      "text": "Straße",
+      "found": true
+    },
+    {
+      "name": "issue : lodz",
+      "query": "lodz",
+      "text": "Łódź",
+      "found": true
+    },
+    {
+      "name": "issue : kobenhavn",
+      "query": "kobenhavn",
+      "text": "København",
+      "found": true
+    },
+    {
+      "name": "issue : fi (ligature)",
+      "query": "fi",
+      "text": "ﬁnances",
+      "found": true
+    },
+    {
+      "name": "lettre tapée, texte simple : cœur",
+      "query": "cœur",
+      "text": "Un coeur vaillant",
+      "found": true
+    },
+    {
+      "name": "lettre tapée, texte simple : straße",
+      "query": "straße",
+      "text": "Hauptstrasse, Strasse 12",
+      "found": true
+    },
+    {
+      "name": "lettre tapée, texte simple : Đorđe",
+      "query": "Đorđe",
+      "text": "dorde petrovic",
+      "found": true
+    },
+    {
+      "name": "lettre tapée, même lettre",
+      "query": "Łódź",
+      "text": "Łódź",
+      "found": true
+    },
+    {
+      "name": "majuscules",
+      "query": "STRASSE",
+      "text": "Straße",
+      "found": true
+    },
+    {
+      "name": "eszett majuscule",
+      "query": "STRAẞE",
+      "text": "strasse",
+      "found": true
+    },
+    {
+      "name": "début de mot",
+      "query": "koben",
+      "text": "København",
+      "found": true
+    },
+    {
+      "name": "plusieurs mots",
+      "query": "coeur vaill",
+      "text": "Un Cœur vaillant",
+      "found": true
+    },
+    {
+      "name": "digramme : une lettre pour deux",
+      "query": "dzamija",
+      "text": "ǅamija",
+      "found": true
+    },
+    {
+      "name": "digramme tapé en deux lettres",
+      "query": "džamija",
+      "text": "ǅamija",
+      "found": true
+    },
+    {
+      "name": "pleine chasse",
+      "query": "abc",
+      "text": "ＡＢＣ",
+      "found": true
+    },
+    {
+      "name": "pleine chasse tapée",
+      "query": "ａｂｃ",
+      "text": "Abc",
+      "found": true
+    },
+    {
+      "name": "serbe : đ par d",
+      "query": "dord",
+      "text": "Đorđe Balašević",
+      "found": true
+    },
+    {
+      "name": "serbe : đ par dj, pas encore décidé",
+      "query": "djordje",
+      "text": "Đorđe",
+      "found": false
+    },
+    {
+      "name": "serbe : accents",
+      "query": "cacak",
+      "text": "Čačak",
+      "found": true
+    },
+    {
+      "name": "apostrophe : sans elle",
+      "query": "aujourd hui",
+      "text": "Aujourd’hui",
+      "found": true
+    },
+    {
+      "name": "apostrophe droite pour une courbe",
+      "query": "aujourd'hui",
+      "text": "Aujourd’hui",
+      "found": true
+    },
+    {
+      "name": "apostrophe courbe pour une droite",
+      "query": "aujourd’hui",
+      "text": "Aujourd'hui",
+      "found": true
+    },
+    {
+      "name": "apostrophe tapée, texte sans",
+      "query": "aujourd'hui",
+      "text": "aujourd hui",
+      "found": true
+    },
+    {
+      "name": "trait d’union : sans lui",
+      "query": "porte monnaie",
+      "text": "Un porte-monnaie",
+      "found": true
+    },
+    {
+      "name": "trait d’union tapé, texte sans",
+      "query": "porte-monnaie",
+      "text": "Un porte monnaie",
+      "found": true
+    },
+    {
+      "name": "trait d’union insécable",
+      "query": "porte-monnaie",
+      "text": "Un porte‑monnaie",
+      "found": true
+    },
+    {
+      "name": "tiret",
+      "query": "avant apres",
+      "text": "avant — après",
+      "found": true
+    },
+    {
+      "name": "espace insécable",
+      "query": "10 000",
+      "text": "10 000 €",
+      "found": true
+    },
+    {
+      "name": "espace insécable tapée",
+      "query": "10 000",
+      "text": "10 000 €",
+      "found": true
+    },
+    {
+      "name": "guillemets : sans eux",
+      "query": "bonjour",
+      "text": "« Bonjour »",
+      "found": true
+    },
+    {
+      "name": "guillemets et apostrophe",
+      "query": "l ete",
+      "text": "« L'été »",
+      "found": true
+    },
+    {
+      "name": "autre mot",
+      "query": "coeur",
+      "text": "Cour",
+      "found": false
+    },
+    {
+      "name": "une lettre de plus",
+      "query": "strassen",
+      "text": "Straße",
+      "found": false
+    },
+    {
+      "name": "devanagari",
+      "query": "हिन्दी",
+      "text": "हिन्दी पुस्तक",
+      "found": true
+    },
+    {
+      "name": "grec avec ses accents",
+      "query": "ελληνικά",
+      "text": "Ελληνικά",
+      "found": true
+    },
+    {
+      "name": "grec sans ses accents : ils comptent",
+      "query": "ελληνικα",
+      "text": "Ελληνικά",
+      "found": false
+    },
+    {
+      "name": "arabe vocalisé",
+      "query": "كِتَاب",
+      "text": "كِتَاب",
+      "found": true
+    },
+    {
+      "name": "arabe sans ses voyelles : elles comptent",
+      "query": "كتاب",
+      "text": "كِتَاب",
+      "found": false
+    }
+  ],
+  "highlights": [
+    {
+      "name": "une lettre pour deux",
+      "query": "coeur",
+      "text": "Un Cœur vaillant",
+      "words": "Un [Cœur] vaillant",
+      "part": "Un [Cœur] vaillant"
+    },
+    {
+      "name": "début de mot : la lettre double entière",
+      "query": "coe",
+      "text": "Un Cœur vaillant",
+      "words": "Un [Cœur] vaillant",
+      "part": "Un [Cœ]ur vaillant"
+    },
+    {
+      "name": "la moitié d’une lettre double : le mot dans l'extrait, rien dans la page",
+      "query": "co",
+      "text": "Un Cœur vaillant",
+      "words": "Un [Cœur] vaillant",
+      "part": "Un Cœur vaillant"
+    },
+    {
+      "name": "eszett",
+      "query": "strasse",
+      "text": "Die Straße dort",
+      "words": "Die [Straße] dort",
+      "part": "Die [Straße] dort"
+    },
+    {
+      "name": "eszett, à moitié : le mot dans l'extrait, rien dans la page",
+      "query": "stras",
+      "text": "Die Straße dort",
+      "words": "Die [Straße] dort",
+      "part": "Die Straße dort"
+    },
+    {
+      "name": "ligature",
+      "query": "fin",
+      "text": "Les ﬁnances",
+      "words": "Les [ﬁnances]",
+      "part": "Les [ﬁn]ances"
+    },
+    {
+      "name": "lettres barrées",
+      "query": "dorde",
+      "text": "Chez Đorđe ce soir",
+      "words": "Chez [Đorđe] ce soir",
+      "part": "Chez [Đorđe] ce soir"
+    },
+    {
+      "name": "accent décomposé : la lettre et son accent",
+      "query": "ebe",
+      "text": "Bois d’Ébène",
+      "words": "Bois d’[Ébène]",
+      "part": "Bois d’[Ébè]ne"
+    },
+    {
+      "name": "après une lettre double : pas de décalage",
+      "query": "vaillant",
+      "text": "Un Cœur vaillant",
+      "words": "Un Cœur [vaillant]",
+      "part": "Un Cœur [vaillant]"
+    },
+    {
+      "name": "lettre tapée, texte simple",
+      "query": "cœur",
+      "text": "Un coeur vaillant",
+      "words": "Un [coeur] vaillant",
+      "part": "Un [coeur] vaillant"
+    },
+    {
+      "name": "après un émoji",
+      "query": "coeur",
+      "text": "🎉 Cœur",
+      "words": "🎉 [Cœur]",
+      "part": "🎉 [Cœur]"
+    }
+  ],
+  "filters": {
+    "rows": [
+      "Jean Dupont",
+      "Marie-Claire",
+      "Solo",
+      "-",
+      "L'été",
+      "L’été",
+      "Avant — après"
+    ],
+    "cases": [
+      {
+        "name": "tiret seul : tel que tapé, pas « toute ligne qui porte un séparateur »",
+        "operator": "contains",
+        "value": "-",
+        "expected": [
+          "Marie-Claire",
+          "-"
+        ]
+      },
+      {
+        "name": "tiret seul, ne contient pas",
+        "operator": "notContains",
+        "value": "-",
+        "expected": [
+          "Jean Dupont",
+          "Solo",
+          "L'été",
+          "L’été",
+          "Avant — après"
+        ]
+      },
+      {
+        "name": "tiret seul, est",
+        "operator": "equals",
+        "value": "-",
+        "expected": [
+          "-"
+        ]
+      },
+      {
+        "name": "tiret seul, n'est pas",
+        "operator": "notEquals",
+        "value": "-",
+        "expected": [
+          "Jean Dupont",
+          "Marie-Claire",
+          "Solo",
+          "L'été",
+          "L’été",
+          "Avant — après"
+        ]
+      },
+      {
+        "name": "apostrophe droite seule",
+        "operator": "contains",
+        "value": "'",
+        "expected": [
+          "L'été"
+        ]
+      },
+      {
+        "name": "apostrophe courbe seule",
+        "operator": "contains",
+        "value": "’",
+        "expected": [
+          "L’été"
+        ]
+      },
+      {
+        "name": "apostrophe droite seule, ne contient pas",
+        "operator": "notContains",
+        "value": "'",
+        "expected": [
+          "Jean Dupont",
+          "Marie-Claire",
+          "Solo",
+          "-",
+          "L’été",
+          "Avant — après"
+        ]
+      },
+      {
+        "name": "espace seule",
+        "operator": "contains",
+        "value": " ",
+        "expected": [
+          "Jean Dupont",
+          "Avant — après"
+        ]
+      },
+      {
+        "name": "espace seule, est : aucune ligne, pas celle d'un tiret",
+        "operator": "equals",
+        "value": " ",
+        "expected": []
+      },
+      {
+        "name": "espace seule, n'est pas",
+        "operator": "notEquals",
+        "value": " ",
+        "expected": [
+          "Jean Dupont",
+          "Marie-Claire",
+          "Solo",
+          "-",
+          "L'été",
+          "L’été",
+          "Avant — après"
+        ]
+      },
+      {
+        "name": "tiret cadratin seul",
+        "operator": "contains",
+        "value": "—",
+        "expected": [
+          "Avant — après"
+        ]
+      },
+      {
+        "name": "tiret cadratin entre ses espaces",
+        "operator": "contains",
+        "value": " — ",
+        "expected": [
+          "Avant — après"
+        ]
+      },
+      {
+        "name": "tiret et espace : pas un tiret cadratin",
+        "operator": "contains",
+        "value": "- ",
+        "expected": []
+      },
+      {
+        "name": "témoin : une lettre suffit pour replier, l'apostrophe vaut une espace",
+        "operator": "contains",
+        "value": "l ete",
+        "expected": [
+          "L'été",
+          "L’été"
+        ]
+      },
+      {
+        "name": "témoin : est, à travers le trait d'union",
+        "operator": "equals",
+        "value": "marie claire",
+        "expected": [
+          "Marie-Claire"
+        ]
+      },
+      {
+        "name": "témoin : contient, à travers le tiret",
+        "operator": "contains",
+        "value": "avant après",
+        "expected": [
+          "Avant — après"
+        ]
+      },
+      {
+        "name": "témoin : n'est pas, à travers le trait d'union",
+        "operator": "notEquals",
+        "value": "Marie Claire",
+        "expected": [
+          "Jean Dupont",
+          "Solo",
+          "-",
+          "L'été",
+          "L’été",
+          "Avant — après"
+        ]
+      }
+    ]
+  }
+}

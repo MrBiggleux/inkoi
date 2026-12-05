@@ -1,6 +1,7 @@
 import { attachmentKind, extensionOf } from '@/lib/attachments';
 import { imageTypeOfId } from '@/lib/attachmentId';
 import type { AttachmentInventory, AttachmentStatus, AttachmentUse } from '@/lib/types';
+import { foldTerms, foldText } from '@/lib/fold';
 
 /*
  * Vue « Pièces jointes » (M2.2) : ce qui se décide sur la liste rendue par le cœur. Le cœur dit
@@ -50,9 +51,6 @@ export function counts(inventory: AttachmentInventory): Record<AttachmentFilter,
   };
 }
 
-/** Mots cherchés sans accents ni casse. */
-const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase();
-
 /** Ordre des genres dans le tri par type : images, vidéos, sons, PDF, autres fichiers. */
 const KIND_ORDER: AttachmentKindLabel[] = ['image', 'video', 'audio', 'pdf', 'file'];
 
@@ -76,11 +74,11 @@ export function visibleFiles(
   inventory: AttachmentInventory,
   options: { filter: AttachmentFilter; sort: AttachmentSort; query: string; locale: string },
 ): AttachmentUse[] {
-  const words = fold(options.query).split(/\s+/).filter(Boolean);
+  const words = foldTerms(options.query);
   const files = inventory.files.filter((file) => {
     if (!inFilter(file, options.filter)) return false;
     if (!words.length) return true;
-    const text = fold(
+    const text = foldText(
       [file.name ?? '', file.id, ...file.citations.map((citation) => citation.title)].join(' '),
     );
     return words.every((word) => text.includes(word));

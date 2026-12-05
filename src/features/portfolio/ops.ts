@@ -11,6 +11,7 @@ import {
   type PortfolioRead,
   type PortfolioSort,
 } from './model';
+import { foldQuery, foldText } from '@/lib/fold';
 
 const LAYOUTS: readonly PortfolioLayout[] = ['masonry', 'grid', 'list'];
 const SORTS: readonly PortfolioSort[] = ['manual', 'recent', 'title', 'kind'];
@@ -180,12 +181,6 @@ export function moveItem(p: PortfolioContent, id: string, index: number): Portfo
 export const allTags = (items: readonly PortfolioItem[], locale?: string): string[] =>
   normalizeTags(items.flatMap((i) => i.tags)).sort((a, b) => a.localeCompare(b, locale));
 
-const normalize = (s: string) =>
-  s
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase();
-
 export interface PortfolioFilter {
   kind?: ItemKind | null;
   tag?: string | null;
@@ -198,14 +193,14 @@ export function visibleItems(
   filter: PortfolioFilter,
   locale?: string,
 ): PortfolioItem[] {
-  const q = normalize(filter.query?.trim() ?? '');
+  const q = foldQuery(filter.query ?? '');
   const tag = filter.tag?.toLowerCase();
   const items = p.items.filter(
     (i) =>
       (!filter.kind || displayKind(i) === filter.kind) &&
       (!tag || i.tags.some((t) => t.toLowerCase() === tag)) &&
       (!q ||
-        normalize(
+        foldText(
           [i.title, i.caption, i.text, i.url, i.attachment?.name, ...i.tags]
             .filter(Boolean)
             .join(' '),

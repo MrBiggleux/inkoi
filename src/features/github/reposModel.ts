@@ -1,4 +1,5 @@
 import type { RepositoryOverview } from '@bestiaire/connectors';
+import { foldTerms, foldText } from '@/lib/fold';
 
 /** Tri de la vue d'ensemble : dernière activité, nom, issues ouvertes, étoiles. */
 export type RepoSort = 'activity' | 'name' | 'issues' | 'stars';
@@ -39,13 +40,14 @@ export function filterRepos(
   items: readonly RepositoryOverview[],
   filters: RepoFilters,
 ): RepositoryOverview[] {
-  const words = filters.search.toLowerCase().split(/\s+/).filter(Boolean);
+  // Règle commune du repli (`foldText`, #520).
+  const words = foldTerms(filters.search);
   const kept = items.filter((r) => {
     if (filters.owner && r.owner !== filters.owner) return false;
     if (!filters.archived && r.archived) return false;
     if (!filters.forks && r.fork) return false;
     if (!words.length) return true;
-    const text = `${r.fullName} ${r.description ?? ''} ${r.language ?? ''}`.toLowerCase();
+    const text = foldText(`${r.fullName} ${r.description ?? ''} ${r.language ?? ''}`);
     return words.every((w) => text.includes(w));
   });
   const byName = (a: RepositoryOverview, b: RepositoryOverview) =>

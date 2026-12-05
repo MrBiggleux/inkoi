@@ -13,6 +13,7 @@ import {
 } from '@/lib/formula';
 import { useT } from '@/i18n';
 import { useLanguageStore } from '@/store/language';
+import { foldText, matchesFold } from '@/lib/fold';
 
 /** Une entrée par fonction (nom français en premier), sans `prop()` réservée aux bases. */
 const FUNCTIONS = FUNCTIONS_HELP.filter(
@@ -42,13 +43,6 @@ const EXAMPLES = [
   { expr: 'JOURS("2026-12-25"; AUJOURDHUI())', label: 'days' },
 ] as const;
 
-/** Compare sans tenir compte de la casse ni des accents. */
-const fold = (s: string) =>
-  s
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toUpperCase();
-
 /** Nom de fonction en cours de saisie juste avant le curseur. */
 function wordBefore(value: string, caret: number): string {
   return /[A-Za-zÀ-ÿ.]+$/.exec(value.slice(0, caret))?.[0] ?? '';
@@ -76,9 +70,9 @@ function CalcView({ node, updateAttributes, selected }: NodeViewProps) {
   const word = wordBefore(expr, caret);
   const suggestions = useMemo(() => {
     if (!word) return [];
-    const typed = fold(word);
+    const typed = foldText(word);
     return FUNCTIONS_HELP.filter(
-      (f) => f.name !== 'PROP' && fold(f.name).startsWith(typed) && fold(f.name) !== typed,
+      (f) => f.name !== 'PROP' && foldText(f.name).startsWith(typed) && foldText(f.name) !== typed,
     ).slice(0, 6);
   }, [word]);
 
@@ -111,7 +105,7 @@ function CalcView({ node, updateAttributes, selected }: NodeViewProps) {
   };
 
   const listed = FUNCTIONS.filter(
-    (f) => !search || fold(`${f.name} ${f.description}`).includes(fold(search)),
+    (f) => !search || matchesFold(`${f.name} ${f.description}`, search),
   );
 
   return (

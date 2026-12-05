@@ -17,10 +17,11 @@ import {
 import { backend } from '@/lib/backend';
 import { isoDate } from '@/lib/time';
 import { useWorkspace } from '@/store/workspace';
-import { floatingMenu, normalize, type MenuChoice } from './floatingMenu';
+import { floatingMenu, type MenuChoice } from './floatingMenu';
 import { createMentionedPage, currentPageId, pageChoices } from './pageLinks';
 import { Select } from '@/bestiaire/Select';
 import { t as translate, useT } from '@/i18n';
+import { foldedIncludes, foldQuery, sortText } from '@/lib/fold';
 
 // --- Date et rappel en ligne ---------------------------------------------------------------------
 
@@ -179,7 +180,7 @@ async function loadPeople(): Promise<string[]> {
 /** Retient une personne mentionnée (les plus récentes d'abord). */
 async function rememberPerson(name: string) {
   const list = await loadPeople();
-  people = [name, ...list.filter((p) => normalize(p) !== normalize(name))].slice(0, 200);
+  people = [name, ...list.filter((p) => sortText(p) !== sortText(name))].slice(0, 200);
   await backend.setSetting(PEOPLE_KEY, people);
 }
 
@@ -279,9 +280,9 @@ export function dateChoices(query: string, now = new Date()): MentionChoice[] {
 
 /** Personnes déjà mentionnées qui correspondent, puis « Ajouter « Nom » ». */
 export function personChoices(list: string[], query: string): MentionChoice[] {
-  const q = normalize(query.trim());
+  const q = foldQuery(query);
   const found: MentionChoice[] = list
-    .filter((name) => normalize(name).includes(q))
+    .filter((name) => foldedIncludes(name, q))
     .slice(0, 5)
     .map((name) => ({
       key: `person:${name}`,
@@ -295,7 +296,7 @@ export function personChoices(list: string[], query: string): MentionChoice[] {
   if (
     name &&
     name.length <= 60 &&
-    !list.some((p) => normalize(p) === q) &&
+    !list.some((p) => sortText(p) === sortText(name)) &&
     !parseNaturalDate(name)
   ) {
     found.push({

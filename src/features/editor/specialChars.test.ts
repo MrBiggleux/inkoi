@@ -54,6 +54,10 @@ describe('caractères spéciaux', () => {
     expect(found('demi')).toEqual(expect.arrayContaining(['½', '–']));
     expect(found('un demi')).toEqual(['½']);
     expect(found('trema')).toEqual(['Ÿ']);
+    // Règle commune du repli (#520) : le nom se trouve sans son tiret ni ses guillemets.
+    expect(found('demi cadratin')).toEqual(['–']);
+    expect(found('« demi—cadratin »')).toEqual(['–']);
+    expect(found('d barre serbe')).toEqual(['đ', 'Đ']);
     // Même découpe que les noms (tirets, apostrophes, parenthèses).
     expect(found('demi-cadratin')).toEqual(['–']);
     expect(found('tiret demi-cadratin')).toEqual(['–']);
