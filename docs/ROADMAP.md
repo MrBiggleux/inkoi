@@ -370,6 +370,8 @@ parallèle, sur le modèle de Jira)
 - `feat(editor): notes vocales (enregistrement dans l'application, import de dictaphone)` (M). Demande de l'auteur (20 novembre 2026) : enregistrer des notes vocales directement dans Inkoi, ou importer les enregistrements d'un dictaphone (#321).
 - `feat(ai): transcrire une note vocale et en faire une page enrichie` (L). Demande de l'auteur (20 novembre 2026) : transcrire une note vocale (enregistrée ou importée) puis en faire une page enrichie (#322).
 - `feat(ui): ouvrir une page dans un nouvel onglet depuis un lien, la recherche et l'accueil` (M). Demande de l'auteur (30 novembre 2026) : la barre d'onglets est là, mais l'application n'en utilise jamais qu'un, faute de savoir comment en ouvrir un autre (#518).
+- `fix(editor): un bloc dépliant créé ouvert s'affiche fermé s'il est modifié avant la fin de son ouverture` (S). Un bloc dépliant créé ouvert (`open: true`) s'affiche fermé s'il reçoit une modification avant que Tiptap ait fini de l'ouvrir (#593).
+- `perf(editor): transcrire un long enregistrement sans décoder tout le son en mémoire` (M). Avant de transcrire, l'interface décode le fichier entier en mémoire (`decodeToPcm`, `src/features/voice/decode.ts`) : `decodeAudioData` rend tout le son en flottants 32 bits, à la fréquence du con… (#602).
 
 **D2. Bibliothèque et dossiers**
 
@@ -436,6 +438,11 @@ parallèle, sur le modèle de Jira)
 - `feat(editor): documents en Yjs` (L). `y-prosemirror` côté interface, `yrs` côté cœur, JSON
   dérivé pour l'index et les exports.
 - `feat(sync): migration v1 vers v2 sans perte` (M). Les appareils v1 sont avertis. **Ferme #14**.
+- `fix(editor): un bloc déplacé sur un appareil garde ce qui s'y tape au même moment sur un autre` (M). Trouvé à la relecture de la PR #589 (imbrications de blocs), le 3 décembre 2026 (#592).
+- `fix(editor): une frappe reportée dans un bloc déplacé survit à la réunion de ce bloc avec le précédent` (M). Limite écrite à la fusion de la PR #604 (issue #592), acceptée le 6 décembre 2026 (#606).
+- `fix(editor): le bloc d'un doublon réglé n'est pas perdu quand l'exemplaire gagnant est un élément de liste` (M). Limite écrite à la fusion de la PR #604 (issue #592), acceptée le 6 décembre 2026 (#607).
+- `fix(editor): une frappe entre deux blocs voisins échangés puis remis en place n'est pas perdue` (M). Limite écrite à la fusion de la PR #604 (issue #592), acceptée le 6 décembre 2026 (#608).
+- `fix(editor): un bloc supprimé exprès ne revient pas après un doublon réglé` (S). Limite écrite à la fusion de la PR #604 (issue #592), acceptée le 6 décembre 2026 (#609).
 
 **C4a. IA d'écriture**
 

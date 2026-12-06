@@ -2208,6 +2208,107 @@ Aujourd'hui, seuls trois endroits ouvrent un nouvel onglet (\`useTabs.openInNewT
 [ROADMAP.md](https://github.com/MrBiggleux/inkoi/blob/main/docs/ROADMAP.md) · [UI.md](https://github.com/MrBiggleux/inkoi/blob/main/docs/UI.md) · [adr/0019](https://github.com/MrBiggleux/inkoi/tree/main/docs/adr)`,
   },
   {
+    cle: 'D1.18',
+    numero: 593,
+    epique: 'D1',
+    titre:
+      "fix(editor): un bloc dépliant créé ouvert s'affiche fermé s'il est modifié avant la fin de son ouverture",
+    taille: 'S',
+    dependances: [],
+    priorite: 'low',
+    domaines: ['editor'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{D1}} · **Phase :** 2 · **Taille :** S · **Priorité :** basse
+
+## Contexte
+
+Un bloc dépliant créé ouvert (\`open: true\`) s'affiche fermé s'il reçoit une modification avant que Tiptap ait fini de l'ouvrir. Vu à la relecture de la PR #589, reproduit sur \`main\` (\`611737f5\`) par un essai sur la vraie vue Tiptap, dans jsdom. **Pas observé dans l'application** : il faut une transaction qui touche le bloc dans le même tour d'exécution que sa création.
+
+La cause est dans la vue de nœud de \`@tiptap/extension-details\` (3.32.1), que \`Toggle\` étend dans \`src/features/editor/blocks.tsx\` :
+
+- à la création, un bloc ouvert est ouvert en différé : \`if (node.attrs.open) setTimeout(() => toggleDetailsContent())\`. Cet appel **inverse** l'état affiché au lieu de le fixer ;
+- si une transaction modifie le bloc avant ce délai, \`update\` l'ouvre déjà (\`toggleDetailsContent({ setToValue: true })\`) ; le \`setTimeout\` passe ensuite et le referme.
+
+Ce que l'on obtient alors :
+
+| | classe \`is-open\` | \`aria-expanded\` | contenu | attribut \`open\` du document |
+| --- | --- | --- | --- | --- |
+| attendu | oui | \`true\` | visible | \`true\` |
+| obtenu | non | \`false\` | masqué | \`true\` |
+
+Le document et l'affichage ne disent plus la même chose, et le premier clic sur le bouton ne fait rien de visible : il ouvre le bloc, puis la transaction du clic écrit \`open: false\` et le referme. Il faut un second clic pour l'ouvrir.
+
+Ce qui ne déclenche rien : aucune transaction avant le délai ; une transaction ailleurs dans la page ; une modification du bloc après le délai.
+
+Cas où cela peut arriver, à vérifier : un contenu posé par \`setContent\` ou par une insertion (modèle, import, réponse de l'IA, collage) suivi aussitôt d'une transaction qui touche le bloc ; une mise à jour reçue d'un autre appareil pendant le chargement de la page.
+
+## À faire
+
+- [ ] Écrire l'essai qui échoue : bloc créé ouvert, une frappe dans le bloc avant le délai de Tiptap, puis attendre ; le bloc doit être affiché ouvert (classe, \`aria-expanded\`, contenu visible), et un seul clic doit le fermer
+- [ ] Corriger dans la vue de \`Toggle\` (\`blocks.tsx\`), sans modifier \`node_modules\` : l'affichage suit toujours l'attribut \`open\` du nœud courant, quel que soit l'ordre entre la première mise à jour et l'ouverture différée
+- [ ] Chercher dans l'application un chemin qui déclenche le défaut (ouverture d'une page, modèle, import, IA, synchronisation) et le noter dans la PR, même s'il n'y en a aucun
+- [ ] Signaler le défaut aux auteurs de Tiptap si la dernière version l'a encore (décision de l'auteur)
+
+## Critères d'acceptation
+
+- [ ] Un bloc dépliant dont le document dit \`open: true\` est toujours affiché ouvert, et inversement
+- [ ] Un seul clic sur le bouton ouvre ou ferme le bloc, en écriture comme en lecture seule
+- [ ] Le compteur de tâches du bloc (PR #589) reste juste dans ce cas
+- [ ] Critères communs (\`CLAUDE.md\`) : utilisable au clavier ; aucune régression des fonctions du README ; vérifications locales vertes
+
+## Références
+
+- PR #589 (relecture du 3 décembre 2026), essai « bloc créé ouvert, case cochée avant que Tiptap ne l'ouvre » de \`src/features/editor/taskProgress.test.tsx\`, qui ne vérifie que le compte
+- \`src/features/editor/blocks.tsx\` (\`Toggle\`, \`addNodeView\`, \`renderToggleButton\`)
+- \`node_modules/@tiptap/extension-details/dist/index.js\` (vue de nœud : \`toggleDetailsContent\`, \`update\`)`,
+  },
+  {
+    cle: 'D1.19',
+    numero: 602,
+    epique: 'D1',
+    titre: 'perf(editor): transcrire un long enregistrement sans décoder tout le son en mémoire',
+    taille: 'M',
+    dependances: [],
+    priorite: 'low',
+    domaines: ['editor'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{D1}} · **Phase :** 2 · **Taille :** M · **Priorité :** basse
+
+## Contexte
+
+Avant de transcrire, l'interface décode le fichier entier en mémoire (\`decodeToPcm\`, \`src/features/voice/decode.ts\`) : \`decodeAudioData\` rend tout le son en flottants 32 bits, à la fréquence du contexte audio et par voie, puis \`OfflineAudioContext\` le ramène à 16 kHz mono, et ce PCM part d'un bloc vers \`transcribe_run\`. La mémoire prise grandit donc avec la durée de l'enregistrement, quel que soit le poids du fichier.
+
+Mesuré le 3 décembre 2026 sur un entretien fabriqué de 30 minutes (Apple M4 Pro, WebKit de Playwright, mêmes appels que \`decodeToPcm\`) :
+
+| Fichier | Taille | Mémoire au plus haut du processus de contenu web |
+| --- | --- | --- |
+| M4A stéréo, 128 kb/s | 22 Mo | 1,6 Go |
+| WAV mono 44,1 kHz | 160 Mo | 2,4 Go |
+| WAV stéréo 44,1 kHz | 320 Mo | 3,4 Go |
+
+Au repos, ce processus prend 115 Mo. En ajoutant l'envoi du PCM hors de la page, comme le fait l'application vers le moteur, le plus haut passe à 2,2 Go, 2,9 Go et 3,9 Go. Le décodage lui-même est rapide (une seconde) et le moteur reste à 1,4 Go avec le modèle \`small\`.
+
+Par extrapolation, non mesurée : un WAV stéréo de deux heures demanderait de l'ordre de 14 Go. Sur une machine de 8 Go, ou pour une longue réunion, la page risque d'être tuée ou la transcription d'échouer.
+
+**Pas mesuré** : l'application elle-même (WKWebView du système, WebView2, WebKitGTK), ni un échec réel par manque de mémoire.
+
+## À faire
+
+- [ ] Mesurer dans l'application, sous macOS au moins, pour confirmer l'ordre de grandeur
+- [ ] Borner la mémoire du décodage pour qu'elle ne dépende plus de la durée. Pistes, à choisir :
+  - décoder par tranches dans la page (découpe du fichier pour les formats qui s'y prêtent) et envoyer le PCM au moteur au fil de l'eau ;
+  - décoder dans le cœur Rust, en flux, directement en 16 kHz mono (attention aux formats que la WebView sait lire aujourd'hui : Opus/WebM, M4A, MP3, WAV, Ogg, FLAC) ;
+  - à défaut, refuser proprement au-delà d'une durée, avec un message qui le dit, plutôt que d'échouer
+- [ ] Ne pas garder en mémoire à la fois le fichier, le son décodé et le PCM plus longtemps que nécessaire
+- [ ] Si la mémoire manque malgré tout : une erreur structurée et traduite, jamais une page blanche
+
+## Fini quand
+
+- [ ] Transcrire un WAV stéréo de deux heures garde la mémoire de l'interface sous une borne fixée dans l'issue (à décider après mesure), ou est refusé avec un message clair
+- [ ] La transcription d'un enregistrement court donne le même texte qu'avant
+- [ ] La mesure avant et après figure dans la PR`,
+  },
+  {
     cle: 'D2.1',
     numero: 84,
     epique: 'D2',
@@ -2659,6 +2760,255 @@ S'y ajoute que la règle est recopiée une douzaine de fois dans l'interface (\`
       'Un appareil v1 voit « format 2 » et demande la mise à jour, sans écraser',
     ],
     criteres: ['Coffre v1 réel migré sans perte (test)'],
+  },
+  {
+    cle: 'B3.4',
+    numero: 592,
+    epique: 'B3',
+    titre:
+      "fix(editor): un bloc déplacé sur un appareil garde ce qui s'y tape au même moment sur un autre",
+    taille: 'M',
+    dependances: ['B3.2'],
+    priorite: 'medium',
+    domaines: ['editor', 'storage'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{B3}} · **Phase :** 3 · **Taille :** M · **Priorité :** moyenne
+**Dépend de :** {{B3.2}}
+
+## Contexte
+
+Trouvé à la relecture de la PR #589 (imbrications de blocs), le 3 décembre 2026.
+
+Dans un document synchronisé, déplacer un bloc est, pour Yjs, une suppression suivie d'une insertion : le bloc déplacé est un nouvel élément. Si un autre appareil tape dans ce même bloc avant d'avoir reçu le déplacement, sa frappe atterrit dans l'élément supprimé et disparaît à la fusion. Les deux appareils finissent sur le même document, valide, mais sans le texte tapé. Rien ne le signale.
+
+Le défaut n'est pas né avec la PR #589 : le glisser-déposer d'un bloc au premier niveau l'avait déjà. Elle ajoute des gestes qui déplacent (Tab et Maj + Tab hors des listes, glisser dans un conteneur, monter et descendre par la poignée), donc des occasions de plus.
+
+Rejoué par un essai, deux éditeurs sur deux documents Yjs :
+
+1. Les deux appareils ont \`encadré(« Encadré »)\`, \`« Texte »\`, \`« Fin »\`.
+2. Appareil A : curseur dans « Texte », Tab. Le paragraphe entre dans l'encadré.
+3. Appareil B, avant l'échange : ajoute « modifié » à la fin de « Texte ».
+4. Échange des mises à jour dans les deux sens.
+5. Les deux appareils affichent \`encadré(« Encadré », « Texte »)\` : « modifié » est perdu.
+
+## À faire
+
+- [ ] Choisir l'approche et l'écrire (ADR 0005 à compléter si elle change ce qui est synchronisé) : déplacement qui garde l'élément Yjs, ou report de la frappe perdue dans le bloc déplacé à la fusion, ou à défaut copie de ce qui a été tapé à côté du bloc avec un avertissement
+- [ ] Couvrir tous les gestes qui déplacent un bloc : glisser-déposer, Tab et Maj + Tab, monter et descendre par la poignée, « Transformer »
+- [ ] Vérifier le même cas dans le cœur (\`yrs\`) pour un déplacement fait par une écriture hors éditeur (page fermée, import, version restaurée)
+
+## Critères d'acceptation
+
+- [ ] L'essai ci-dessus passe : après l'échange, « Texte modifié » est dans l'encadré sur les deux appareils
+- [ ] Même garantie pour une frappe faite sur l'appareil qui déplace, et pour deux déplacements concurrents du même bloc (un seul exemplaire du bloc, aucun texte perdu)
+- [ ] Un appareil d'une version d'avant lit et réécrit le document sans perte (ADR 0020 §7)
+- [ ] Aucune régression de mesure sur le document de 2 000 blocs (ADR 0007)
+- [ ] Critères communs (\`CLAUDE.md\`) : aucune couleur en dur ; utilisable au clavier ; « réduire les animations » respecté ; textes dans les trois langues ; moteur démo à jour ; aucune régression des fonctions du README ; vérifications locales vertes
+
+## Références
+
+- \`src/features/editor/nestingSync.test.ts\` (essais de synchronisation des imbrications), \`src/features/editor/nestingKeys.ts\`, \`src/features/editor/blockDrag.ts\`, \`src/features/editor/collab.ts\`
+- [adr/](https://github.com/MrBiggleux/inkoi/blob/main/docs/adr/) : 0005 (synchronisation), 0020`,
+  },
+  {
+    cle: 'B3.5',
+    numero: 606,
+    epique: 'B3',
+    titre:
+      'fix(editor): une frappe reportée dans un bloc déplacé survit à la réunion de ce bloc avec le précédent',
+    taille: 'M',
+    dependances: [],
+    priorite: 'low',
+    domaines: ['editor', 'storage'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{B3}} · **Phase :** 3 · **Taille :** M · **Priorité :** basse
+**Dépend de :** #592
+
+## Contexte
+
+Limite écrite à la fusion de la PR #604 (issue #592), acceptée le 6 décembre 2026.
+
+Depuis #592, une frappe faite dans un bloc qu'un autre appareil déplace au même moment est reportée dans le bloc déplacé. Si l'auteur du déplacement réunit ensuite ce bloc au précédent (Retour arrière en tête du bloc), sans avoir reçu le report, la frappe est perdue. Sans l'extension de #592, elle restait seule dans l'ancien emplacement.
+
+C'est la limite de Yjs sur la réunion de deux paragraphes : le texte joint est réécrit, et ce qui arrive ensuite dans l'ancien bloc part avec lui. Le report la rend visible.
+
+Rejoué par un essai, deux appareils, dans les deux ordres d'identifiants :
+
+1. Les deux appareils ont \`« Début »\`, \`encadré(« Texte »)\`, \`« Fin »\`.
+2. Appareil B : dépose « Texte » en fin de page.
+3. Appareil A : ajoute « tapé » à la fin de « Texte », puis reçoit le déplacement de B. Sa frappe est reportée dans le bloc neuf et quitte l'encadré.
+4. Appareil B, sans rien recevoir : curseur en tête de « Texte », Retour arrière. Le bloc rejoint « Fin ».
+5. Échange dans les deux sens : \`« Début »\`, \`encadré(paragraphe vide)\`, \`« FinTexte »\`. « tapé » est perdu.
+
+Fréquence : environ 1 % des suites tirées au hasard quand ce geste fait partie des gestes tirés (53 sur 5 040 à la relecture).
+
+## À faire
+
+- [ ] Choisir l'approche et l'écrire dans l'ADR 0005 : suivre une réunion de paragraphes comme un déplacement du texte joint, ou ne retirer la frappe de l'ancien bloc qu'une fois le report reçu par l'auteur du déplacement, ou autre
+- [ ] Couvrir aussi la réunion par Suppr en fin du bloc précédent
+- [ ] Même règle dans le cœur (\`yrs\`) et dans l'éditeur
+
+## Critères d'acceptation
+
+- [ ] L'essai « limite » devient un essai de garantie : après l'échange, « tapé » est présent une fois, dans les deux ordres d'identifiants
+- [ ] La recherche aléatoire avec Retour arrière en tête de bloc ne trouve plus de suite où la branche perd ce que l'éditeur sans l'extension garde
+- [ ] Aucune régression de mesure sur le document de 2 000 blocs (ADR 0007)
+- [ ] Critères communs (\`CLAUDE.md\`) : aucune régression des fonctions du README ; vérifications locales vertes
+
+## Références
+
+- \`src/features/editor/blockMoves.ts\`, \`crates/inkoi-core/src/ymove.rs\` (le cœur et l'éditeur donnent la même fusion : cas partagés dans \`crates/inkoi-core/tests/fixtures/ymove_cases.json\`)
+- Essai qui fixe la limite, dans \`src/features/editor/blockMoves.test.ts\`, « limites connues » : « limite : une frappe reportée, puis le bloc joint au précédent par l’auteur du déplacement : elle est perdue »
+- [ADR 0005](https://github.com/MrBiggleux/inkoi/blob/main/docs/adr/0005-synchronisation-crdt.md), limite « Une frappe reportée, puis le bloc joint au précédent par l'auteur du déplacement »
+- PR #604 (issue #592), section « Quatrième relecture »`,
+  },
+  {
+    cle: 'B3.6',
+    numero: 607,
+    epique: 'B3',
+    titre:
+      "fix(editor): le bloc d'un doublon réglé n'est pas perdu quand l'exemplaire gagnant est un élément de liste",
+    taille: 'M',
+    dependances: [],
+    priorite: 'low',
+    domaines: ['editor', 'storage'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{B3}} · **Phase :** 3 · **Taille :** M · **Priorité :** basse
+**Dépend de :** #592
+
+## Contexte
+
+Limite écrite à la fusion de la PR #604 (issue #592), acceptée le 6 décembre 2026.
+
+Quand deux appareils déplacent le même bloc, un exemplaire gagne et l'autre appareil retire le sien. Si l'auteur du gagnant dépose ensuite le bloc dans un conteneur que l'autre appareil vient de supprimer, l'appareil qui a retiré son exemplaire repose le bloc en entier (\`wonOver\` / \`won_over\`). Cette repose ne se fait pas quand l'exemplaire gagnant est un élément de liste : le bloc n'existe plus nulle part. Sans l'extension de #592, l'exemplaire du perdant serait resté.
+
+Le mécanisme : sorti de son élément de liste, le paragraphe est réécrit sur place ; la source arrivée morte est un texte resté là, et \`lostRoots\` / \`lost_roots\` ne descend que dans les éléments, donc la repose en entier ne repose rien.
+
+Rejoué par un essai, deux appareils (A = client 2, B = client 1) :
+
+1. Les deux appareils ont \`« Début »\`, \`« Texte »\`, \`liste(« Un »)\`, \`« Fin »\`, \`encadré(« Encadré »)\`, \`« Bas »\`.
+2. A dépose « Texte » en fin de liste ; B le dépose avant « Bas » ; échange. L'exemplaire de la liste gagne, B retire le sien.
+3. B supprime l'encadré. A, sans rien recevoir, dépose « Texte » dans l'encadré.
+4. Échange : \`« Début »\`, \`liste(« Un », élément vide)\`, \`« Fin »\`, \`« Bas »\`. « Texte » est perdu.
+
+À trois appareils, même perte quand le gagnant est celui qui a déposé dans la liste. Le cas n'est sorti dans aucun des tirages aléatoires de la relecture (2 400 graines par configuration).
+
+## À faire
+
+- [ ] Reposer aussi un texte réécrit sur place quand il est l'exemplaire gagnant arrivé mort, et écrire la règle dans l'ADR 0005
+- [ ] Mesurer ce que cela change au cas voisin (un bloc supprimé exprès qui revient) : la règle l'étend aux éléments de liste
+- [ ] Même règle dans le cœur (\`yrs\`) et dans l'éditeur ; fusion partagée mise à jour
+
+## Critères d'acceptation
+
+- [ ] L'essai « limite » devient un essai de garantie : « Texte » est présent une fois après l'échange, à deux appareils dans les deux ordres et à trois appareils dans les six
+- [ ] L'élément de liste vide laissé derrière est retiré ou gardé de façon écrite
+- [ ] La recherche aléatoire ne trouve aucune suite où la branche perd ce que l'éditeur sans l'extension garde
+- [ ] Critères communs (\`CLAUDE.md\`) : aucune régression des fonctions du README ; vérifications locales vertes
+
+## Références
+
+- \`src/features/editor/blockMoves.ts\`, \`crates/inkoi-core/src/ymove.rs\` (le cœur et l'éditeur donnent la même fusion : cas partagés dans \`crates/inkoi-core/tests/fixtures/ymove_cases.json\`)
+- Essai qui fixe la limite, dans \`src/features/editor/blockMoves.test.ts\`, « limites connues » : « limite : l’exemplaire gagnant, un élément de liste, déposé dans un encadré supprimé par l’autre : le bloc est perdu »
+- [ADR 0005](https://github.com/MrBiggleux/inkoi/blob/main/docs/adr/0005-synchronisation-crdt.md), limite « Exemplaire gagnant arrivé mort après un doublon »
+- PR #604 (issue #592), section « Quatrième relecture »`,
+  },
+  {
+    cle: 'B3.7',
+    numero: 608,
+    epique: 'B3',
+    titre:
+      "fix(editor): une frappe entre deux blocs voisins échangés puis remis en place n'est pas perdue",
+    taille: 'M',
+    dependances: [],
+    priorite: 'low',
+    domaines: ['editor', 'storage'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{B3}} · **Phase :** 3 · **Taille :** M · **Priorité :** basse
+**Dépend de :** #592
+
+## Contexte
+
+Limite écrite à la fusion de la PR #604 (issue #592), acceptée le 6 décembre 2026. Trouvée par la recherche aléatoire de la quatrième relecture (graine 215) ; elle existait avant.
+
+Monter ou descendre un bloc par la poignée échange deux voisins en réécrivant leurs textes sur place. Quand un appareil échange deux paragraphes, tape dans l'un, les remet en place puis dépose l'autre ailleurs, pendant que le second appareil a déposé le premier au même endroit, la frappe part avec un texte que le report ne suit plus. Sans l'extension de #592, elle reste.
+
+Rejoué par un essai, deux appareils (A = client 3, B = client 2) :
+
+1. Les deux appareils ont \`« Un »\`, \`« Deux »\`, \`liste(« Liste »)\`, \`« Trois »\`.
+2. B monte « Deux » (il passe avant « Un »).
+3. A dépose « Un » en fin de liste ; A reçoit B.
+4. B tape « b0 » à la fin de « Un », redescend « Deux », puis dépose « Deux » en fin de liste.
+5. Échange : \`liste(« Liste », « Deux », « Un »)\`, \`« Trois »\`. « b0 » est perdu.
+
+Dans l'autre ordre d'identifiants (A = 2, B = 3), rien n'est perdu. Fréquence : 2 des 14 pertes relevées par les tirages aléatoires de la PR #604 (7 200 suites).
+
+## À faire
+
+- [ ] Suivre une suite d'échanges sur place (le texte d'un bloc passé par deux échanges reste lié à sa source), ou écrire pourquoi ce n'est pas fait
+- [ ] Même règle dans le cœur (\`yrs\`) et dans l'éditeur ; fusion partagée mise à jour
+
+## Critères d'acceptation
+
+- [ ] L'essai « limite » devient un essai de garantie : « b0 » est présent une fois après l'échange, dans les deux ordres d'identifiants
+- [ ] La recherche aléatoire ne trouve aucune suite où la branche perd ce que l'éditeur sans l'extension garde
+- [ ] Aucune régression de mesure sur le document de 2 000 blocs (ADR 0007)
+- [ ] Critères communs (\`CLAUDE.md\`) : aucune régression des fonctions du README ; vérifications locales vertes
+
+## Références
+
+- \`src/features/editor/blockMoves.ts\`, \`crates/inkoi-core/src/ymove.rs\` (le cœur et l'éditeur donnent la même fusion : cas partagés dans \`crates/inkoi-core/tests/fixtures/ymove_cases.json\`)
+- Essai qui fixe la limite, dans \`src/features/editor/blockMoves.test.ts\`, « limites connues » : « limite : deux voisins échangés sur place puis remis, une frappe entre les deux, l’un déposé ailleurs par chacun : elle est perdue »
+- [ADR 0005](https://github.com/MrBiggleux/inkoi/blob/main/docs/adr/0005-synchronisation-crdt.md), limite « Deux voisins échangés sur place puis remis, une frappe entre les deux, un bloc déposé de chaque côté »
+- PR #604 (issue #592), section « Quatrième relecture »`,
+  },
+  {
+    cle: 'B3.8',
+    numero: 609,
+    epique: 'B3',
+    titre: 'fix(editor): un bloc supprimé exprès ne revient pas après un doublon réglé',
+    taille: 'S',
+    dependances: [],
+    priorite: 'low',
+    domaines: ['editor', 'storage'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{B3}} · **Phase :** 3 · **Taille :** S · **Priorité :** basse
+**Dépend de :** #592
+
+## Contexte
+
+Limite écrite à la fusion de la PR #604 (issue #592), acceptée le 6 décembre 2026. Rien n'est perdu : un bloc est en trop.
+
+Quand deux appareils déplacent le même bloc, un exemplaire gagne et l'autre appareil retire le sien. Si l'auteur du gagnant dépose ensuite le bloc dans un conteneur que l'autre appareil vient de supprimer, celui-ci repose le bloc en entier (\`wonOver\` / \`won_over\`), pour qu'il ne disparaisse pas. Mais si l'auteur du gagnant supprime ensuite ce bloc exprès, la repose se fait quand même : le bloc revient sur les deux appareils.
+
+Pourquoi ce n'est pas corrigé dans #604 : une suppression Yjs ne porte pas d'auteur, un type posé dans un conteneur déjà supprimé n'est jamais gardé, et livrée après le dépôt, la suppression arrive de toute façon après la repose.
+
+Rejoué par un essai, deux appareils (A = client 1, B = client 2) :
+
+1. Les deux appareils ont \`« Début »\`, \`« Texte »\`, \`liste(« Un »)\`, \`« Fin »\`, \`encadré(« Encadré »)\`, \`« Bas »\`.
+2. A dépose « Texte » en fin de liste ; B le dépose avant « Bas » ; échange. L'exemplaire de B gagne, A retire le sien.
+3. A supprime l'encadré. B, sans rien recevoir, dépose « Texte » dans l'encadré, puis supprime « Texte » (ou tout l'encadré).
+4. Échange : \`« Début »\`, \`liste(« Un »)\`, \`« Fin »\`, \`« Texte »\`, \`« Bas »\`. « Texte » est revenu.
+
+## À faire
+
+- [ ] Chercher un signal fiable de la suppression voulue. Piste : l'ensemble des suppressions de la mise à jour reçue contient le bloc quand son auteur l'a supprimé lui-même, mais seulement si le dépôt et la suppression arrivent ensemble
+- [ ] Décider ce qui se passe quand la suppression arrive après la repose (retirer la repose, ou garder le bloc), et l'écrire dans l'ADR 0005
+- [ ] Ne jamais échanger ce retour contre une perte : le cas où l'auteur ne supprime rien doit garder le bloc
+
+## Critères d'acceptation
+
+- [ ] Les deux variantes de l'essai « limite » (le bloc, l'encadré) deviennent des essais de garantie : « Texte » ne revient pas
+- [ ] L'essai « un élément sorti de sa liste puis redéposé à sa fin, pendant que l'autre recrée la liste : il reste » passe toujours
+- [ ] Même règle dans le cœur (\`yrs\`) et dans l'éditeur ; fusions partagées mises à jour
+- [ ] Critères communs (\`CLAUDE.md\`) : aucune régression des fonctions du README ; vérifications locales vertes
+
+## Références
+
+- \`src/features/editor/blockMoves.ts\`, \`crates/inkoi-core/src/ymove.rs\` (le cœur et l'éditeur donnent la même fusion : cas partagés dans \`crates/inkoi-core/tests/fixtures/ymove_cases.json\`)
+- Essai qui fixe la limite, dans \`src/features/editor/blockMoves.test.ts\`, « limites connues » : « limite : le bloc déposé par le gagnant dans un encadré supprimé ici, puis supprimé par lui (…), revient »
+- [ADR 0005](https://github.com/MrBiggleux/inkoi/blob/main/docs/adr/0005-synchronisation-crdt.md), limite « Exemplaire gagnant arrivé mort après un doublon »
+- PR #604 (issue #592), section « Quatrième relecture »`,
   },
   {
     cle: 'C4a.1',
