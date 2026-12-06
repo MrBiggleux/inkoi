@@ -11,6 +11,7 @@ import {
   type Schema,
 } from '@tiptap/pm/model';
 import type * as Y from 'yjs';
+import { BlockMoves } from './blockMoves';
 import { DocAttrsSync, FRAGMENT, isDocAttrsFromY } from './collab';
 
 /**
@@ -277,5 +278,8 @@ export function collaborationExtensions(ydoc: Y.Doc, handlers: ContentHandlers):
       },
     }),
     DocAttrsSync.configure({ document: ydoc }),
+    // Blocs déplacés : notés dans le `Y.Doc`, pour qu'une frappe faite ailleurs au même moment
+    // soit reportée dans le bloc déplacé à la fusion (#592).
+    BlockMoves.configure({ document: ydoc }),
   ];
 }

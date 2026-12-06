@@ -244,7 +244,8 @@ impl SqliteStore {
             _ if applied.edits.is_empty() => None,
             None => Some(doc),
             Some((state, held)) => {
-                let (state, written) = ydoc::edit_blocks_update(&state, ydoc::random_client(), &applied.edits)?;
+                let client = ydoc::random_client();
+                let (state, written) = ydoc::edit_blocks_update(&state, client, &applied.edits)?;
                 // Le JSON de l'état changé est celui que le geste devait donner, ou rien n'est écrit.
                 if ydoc::normalize(&written) != ydoc::normalize(&doc) {
                     return Err(CoreError::InvalidContent {
@@ -252,6 +253,8 @@ impl SqliteStore {
                         reason: "le contenu du document ne suit pas son état Yjs".into(),
                     });
                 }
+                // Écriture de cet appareil : son client Yjs est retenu comme les autres (#592).
+                self.note_doc_clients(&[client])?;
                 if held {
                     self.write_doc_state(id, &state)?;
                 } else {

@@ -554,7 +554,8 @@ impl SqliteStore {
             Some(state) => (state.state, true),
             None => (ydoc::seed_state(id, &self.get_page(id)?.content)?, false),
         };
-        let edited = ydoc::edit_attrs_update(&state, "image", ydoc::random_client(), |attrs| {
+        let client = ydoc::random_client();
+        let edited = ydoc::edit_attrs_update(&state, "image", client, |attrs| {
             work.convert(attrs).map_err(CoreError::Attachment)
         })?;
         let Some((state, content)) = edited else {
@@ -568,6 +569,8 @@ impl SqliteStore {
         done.after = weight(&content);
         self.transaction(|s| {
             s.create_version(id, VersionOrigin::BeforeConvert, None)?;
+            // Écriture de cet appareil : son client Yjs est retenu comme les autres (#592).
+            s.note_doc_clients(&[client])?;
             if held {
                 // L'état converti remplace l'ancien (à publier) : gardé avec une mise à jour à
                 // sa suite, l'ancien porterait encore les images, relues à chaque ouverture.
@@ -1178,7 +1181,11 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let id = page(&store, PageKind::Document, "Ouverte", six());
         let opened = store.doc_state(&id).unwrap().state;
+        let known = store.doc_clients();
         assert_eq!(store.lighten_page(&id, dir.path()).unwrap().images, 2);
+        // Le client de la conversion est retenu comme l'un de ceux de cet appareil (#592).
+        let noted = store.doc_clients().into_iter().filter(|client| !known.contains(client));
+        assert_eq!(noted.count(), 1);
         let expected = ["P[Un]", "IMG[A att]", "P[Deux]", "P[Trois]", "IMG[B att]", "P[Quatre]"];
         assert_eq!(outline(&store.get_page(&id).unwrap().content), expected);
 

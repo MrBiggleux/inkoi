@@ -191,6 +191,200 @@ fn editor_edits(state: &[u8], letters: [&str; 2]) -> Vec<(Vec<u8>, Value)> {
         .collect()
 }
 
+/// Registre des déplacements (#592) : ce que deux sortes d'écritures hors de l'éditeur y laissent
+/// dans le document de 2 000 blocs, et ce que coûte ensuite la fusion d'une frappe venue d'un
+/// autre appareil. Premier et dernier blocs changés : rien ne change de place, le registre reste
+/// vide. Document retourné : tous les blocs changent de place, 6 645 entrées par écriture (blocs,
+/// descendants et textes). Entre les deux, le registre seul : 16 000 entrées reçues d'un autre
+/// appareil sans qu'aucun bloc ne change. Sur des copies de la base : les autres mesures n'en
+/// voient rien.
+fn registry_section(dir: &Path, heavy: &str) {
+    use yrs::updates::decoder::Decode;
+    use yrs::{Doc, Map, Transact, Update};
+    let work = tempfile::tempdir().expect("dossier temporaire");
+    let path = work.path().join(DB);
+    std::fs::copy(dir.join(DB), &path).expect("copie de la base");
+    let store = SqliteStore::open(&path).expect("base");
+    let entries = |state: &[u8]| {
+        let doc = Doc::new();
+        let moves = doc.get_or_insert_map("moves");
+        doc.transact_mut()
+            .apply_update(Update::decode_v1(state).expect("état"))
+            .expect("état");
+        let len = moves.len(&doc.transact());
+        len
+    };
+    // Une lettre ajoutée au premier texte d'un bloc.
+    fn retouch(node: &mut Value, letter: &str) -> bool {
+        if let Some(text) = node.get("text").and_then(Value::as_str) {
+            node["text"] = Value::String(format!("{text}{letter}"));
+            return true;
+        }
+        match node.get_mut("content").and_then(Value::as_array_mut) {
+            Some(children) => children.iter_mut().any(|child| retouch(child, letter)),
+            None => false,
+        }
+    }
+    let ms = |start: Instant| start.elapsed().as_secs_f64() * 1e3;
+    println!("### Registre des déplacements (#592)\n");
+    println!("| Écritures hors de l'éditeur | Entrées au registre | État (ko) | Dernière écriture (ms) | Fusion d'une frappe (ms) |");
+    println!("| --- | ---: | ---: | ---: | ---: |");
+    // Fusion d'une lettre tapée ailleurs, sur l'état publié : ce que la suite fait grossir ou non.
+    let merge = |store: &SqliteStore, letters: [&str; 2]| {
+        for push in store.doc_pushes().expect("modifications à publier") {
+            if push.page_id == heavy {
+                store.doc_published(&push).expect("publication");
+            }
+        }
+        let state = store.doc_state(heavy).expect("état Yjs").state;
+        let (typed, _) = editor_edits(&state, letters).swap_remove(0);
+        let start = Instant::now();
+        store.apply_remote_doc(heavy, &typed).expect("fusion");
+        (ms(start), state)
+    };
+    let (merged, state) = merge(&store, ["g", "h"]);
+    println!(
+        "| aucune | {} | {:.0} | — | {merged:.1} |",
+        entries(&state),
+        state.len() as f64 / 1e3
+    );
+    // Le registre seul : 16 000 entrées venues d'un autre appareil, sans qu'aucun bloc ne change,
+    // sur une autre copie de la base.
+    {
+        use yrs::{Any, ReadTxn};
+        let path = work.path().join("registre.db");
+        std::fs::copy(dir.join(DB), &path).expect("copie de la base");
+        let store = SqliteStore::open(&path).expect("base");
+        let state = store.doc_state(heavy).expect("état Yjs").state;
+        let doc = Doc::with_client_id(778);
+        let moves = doc.get_or_insert_map("moves");
+        doc.transact_mut()
+            .apply_update(Update::decode_v1(&state).expect("état"))
+            .expect("état");
+        let before = doc.transact().state_vector();
+        let int = |n: i64| Any::Number(yrs::Number::Int(n));
+        let map = |pairs: Vec<(&str, Any)>| {
+            let pairs: std::collections::HashMap<String, Any> =
+                pairs.into_iter().map(|(key, value)| (key.to_owned(), value)).collect();
+            Any::Map(pairs.into())
+        };
+        {
+            let mut txn = doc.transact_mut();
+            let known = map(vec![("777", int(16_000)), ("778", int(0))]);
+            moves.insert(&mut txn, "@778:0", map(vec![("known", known)]));
+            let by = Any::Array(vec![int(778), int(0), int(16_001)].into());
+            for i in 0..16_000_i64 {
+                let mut entry = vec![("to", Any::String(format!("779:{i}").into())), ("by", by.clone())];
+                // Un type sur deux est un texte, avec la provenance de ses caractères.
+                if i % 2 == 1 {
+                    let src = vec![int(779), int(i), int(777), int(i), int(40)];
+                    entry.push(("src", Any::Array(src.into())));
+                }
+                moves.insert(&mut txn, format!("777:{i}/778:0"), map(entry));
+            }
+        }
+        let update = doc.transact().encode_state_as_update_v1(&before);
+        let start = Instant::now();
+        store.apply_remote_doc(heavy, &update).expect("fusion du registre");
+        let written = ms(start);
+        let (merged, state) = merge(&store, ["g", "h"]);
+        println!(
+            "| aucune, 16 000 entrées reçues d'un autre appareil | {} | {:.0} | {written:.1} (leur fusion) | {merged:.1} |",
+            entries(&state),
+            state.len() as f64 / 1e3,
+        );
+    }
+    // 10 000 entrées sur une même source, écrites par des appareils qui s'ignorent tous : le pire
+    // cas des entrées qu'aucune ne suit (`heads_of`), relues à chaque déplacement de cette source.
+    // Puis une entrée de plus, sur une autre copie de la base.
+    {
+        use yrs::{Any, ReadTxn};
+        let path = work.path().join("source.db");
+        std::fs::copy(dir.join(DB), &path).expect("copie de la base");
+        let store = SqliteStore::open(&path).expect("base");
+        let state = store.doc_state(heavy).expect("état Yjs").state;
+        let int = |n: i64| Any::Number(yrs::Number::Int(n));
+        let map = |pairs: Vec<(&str, Any)>| {
+            let pairs: std::collections::HashMap<String, Any> =
+                pairs.into_iter().map(|(key, value)| (key.to_owned(), value)).collect();
+            Any::Map(pairs.into())
+        };
+        let entries_from = |state: &[u8], clients: std::ops::Range<i64>| {
+            let doc = Doc::with_client_id(776);
+            let moves = doc.get_or_insert_map("moves");
+            doc.transact_mut()
+                .apply_update(Update::decode_v1(state).expect("état"))
+                .expect("état");
+            let before = doc.transact().state_vector();
+            {
+                let mut txn = doc.transact_mut();
+                for client in clients {
+                    let entry = vec![
+                        ("to", Any::String(format!("{client}:0").into())),
+                        ("by", Any::Array(vec![int(client), int(0), int(1)].into())),
+                        ("known", map(vec![])),
+                    ];
+                    moves.insert(&mut txn, format!("777:5/{client}:0"), map(entry));
+                }
+            }
+            let update = doc.transact().encode_state_as_update_v1(&before);
+            update
+        };
+        let update = entries_from(&state, 10_000..20_000);
+        let start = Instant::now();
+        store.apply_remote_doc(heavy, &update).expect("fusion des entrées");
+        let written = ms(start);
+        let state = store.doc_state(heavy).expect("état Yjs").state;
+        let one = entries_from(&state, 20_000..20_001);
+        let start = Instant::now();
+        store.apply_remote_doc(heavy, &one).expect("fusion d'une entrée");
+        let next = ms(start);
+        let (merged, state) = merge(&store, ["g", "h"]);
+        println!(
+            "| aucune, 10 000 entrées reçues sur une même source, puis une de plus | {} | {:.0} | {written:.1} (leur fusion), {next:.1} (une de plus) | {merged:.1} |",
+            entries(&state),
+            state.len() as f64 / 1e3,
+        );
+    }
+    type Change = fn(&mut Vec<Value>, usize);
+    let series: [(&str, Change); 2] = [
+        ("premier et dernier blocs changés", |blocks, round| {
+            let last = blocks.len() - 1;
+            let letter = ["k", "l", "m", "n"][round % 4];
+            assert!(retouch(&mut blocks[0], letter) && retouch(&mut blocks[last], letter));
+        }),
+        ("document retourné", |blocks, _| blocks.reverse()),
+    ];
+    for (label, change) in series {
+        for round in 0..4 {
+            let mut content = store.get_page(heavy).expect("document").content;
+            change(content["content"].as_array_mut().expect("blocs"), round);
+            let start = Instant::now();
+            store
+                .update_page(
+                    heavy,
+                    PagePatch {
+                        content: Some(content),
+                        ..Default::default()
+                    },
+                )
+                .expect("écriture hors de l'éditeur");
+            let written = ms(start);
+            if round == 2 {
+                continue;
+            }
+            let (merged, state) = merge(&store, ["o", "p"]);
+            println!(
+                "| {label}, {} fois | {} | {:.0} | {written:.1} | {merged:.1} |",
+                round + 1,
+                entries(&state),
+                state.len() as f64 / 1e3,
+            );
+        }
+    }
+    println!();
+}
+
 /// Photo de synthèse en JPEG, `data:` comprise : 1 200 × 900 px avec du grain, pour peser ce que
 /// pèse une photo importée (≈ 0,35 Mo). `n` change le grain : cinquante photos, cinquante fichiers.
 fn embedded_photo(n: u32) -> String {
@@ -351,6 +545,62 @@ fn run(dir: &Path) {
         (cold, warm),
         Some(30.0),
         "agenda, modèles : seuls les blocs changés rejoignent l'état",
+    );
+
+    // Ce qui vient d'un autre appareil (#592). Une frappe : aucun bloc déplacé, la fusion ne lit
+    // rien de plus qu'avant. Un bloc déplacé là-bas pendant qu'on y tape ici : la frappe est
+    // reportée dans le bloc déplacé, et l'état d'avant la fusion est relu pour la retrouver.
+    let heavy = &marks.heavy_document;
+    let publish = |store: &SqliteStore| {
+        for push in store.doc_pushes().expect("modifications à publier") {
+            if &push.page_id == heavy {
+                store.doc_published(&push).expect("publication");
+            }
+        }
+    };
+    publish(&store);
+    let base = store.doc_state(heavy).expect("état Yjs").state;
+    let typed = editor_edits(&base, ["g", "h"]);
+    let mut typed_iter = typed.iter();
+    let (cold, warm, _) = twice(|| {
+        let (update, _) = typed_iter.next().expect("frappe");
+        store.apply_remote_doc(heavy, update).expect("fusion")
+    });
+    add(
+        "Fusion d'une frappe venue d'un autre appareil (document de 2 000 blocs)",
+        (cold, warm),
+        None,
+        "aucun bloc déplacé : rien de plus n'est lu (#592)",
+    );
+    let mut merges = [0.0, 0.0];
+    for (client, merge) in (592u64..).zip(&mut merges) {
+        let state = store.doc_state(heavy).expect("état Yjs").state;
+        let content = store.get_page(heavy).expect("document").content;
+        // Ici : une lettre tapée dans le premier paragraphe, pas encore publiée.
+        let (update, typed) = editor_edits(&state, ["i", "j"]).swap_remove(0);
+        store.save_doc(heavy, &update, typed).expect("enregistrement Yjs");
+        // Là-bas, sans cette lettre et page fermée : ce paragraphe échangé avec le bloc suivant.
+        let mut moved = content.clone();
+        let blocks = moved["content"].as_array_mut().expect("blocs");
+        let at = blocks
+            .iter()
+            .position(|b| b["type"] == "paragraph" && b["content"][0]["text"].is_string())
+            .expect("paragraphe");
+        blocks.swap(at, at + 1);
+        let (remote, _) = inkoi_core::ydoc::replace_update(&[&state], &moved, Some(&content), client)
+            .expect("écriture hors de l'éditeur")
+            .expect("blocs déplacés");
+        let start = Instant::now();
+        let changed = store.apply_remote_doc(heavy, &remote).expect("fusion");
+        *merge = start.elapsed().as_secs_f64() * 1e3;
+        assert!(changed, "le déplacement est arrivé");
+        publish(&store);
+    }
+    add(
+        "Fusion d'un bloc déplacé ailleurs pendant qu'on y tape ici (document de 2 000 blocs)",
+        (merges[0], merges[1]),
+        None,
+        "la frappe est reportée dans le bloc déplacé (#592)",
     );
 
     // Images (ADR 0020 §5) : enregistrer un document de 2 000 blocs et 50 images, d'abord avec ses
@@ -1357,6 +1607,7 @@ fn run(dir: &Path) {
         assert!(!done.pending);
         total.as_secs_f64() * 1e3
     };
+    registry_section(dir, &marks.heavy_document);
     println!("### Compactage (M2.1)\n");
     let first = compaction("Base de travail, après les mesures");
     let again = compaction("Même base, aussitôt recompactée");

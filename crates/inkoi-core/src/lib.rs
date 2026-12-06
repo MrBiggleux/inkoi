@@ -51,6 +51,7 @@ pub mod versions;
 pub mod writing;
 pub mod ydiagram;
 pub mod ydoc;
+pub mod ymove;
 pub mod ynotebook;
 
 pub use content::{PageContent, ATTACHMENT_IMAGE_SCHEMA, FIRST_SCHEMA};

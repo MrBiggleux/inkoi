@@ -64,6 +64,20 @@ pub(crate) const MIGRATION: &str = r#"
     CREATE INDEX doc_pending_page ON doc_pending(page_id, id);
 "#;
 
+/// Clients Yjs de cet appareil (#592) : ceux de ses éditeurs et des écritures du cœur dans un
+/// document (contenu écrit hors de l'éditeur, images allégées ou posées, reports). À la fusion
+/// d'un déplacement fait ailleurs, seul l'appareil qui a écrit dans le bloc y reporte sa frappe
+/// (`ymove`), et cette table est la seule à dire qui a écrit. Table locale, jamais synchronisée.
+///
+/// N'y sont pas : le client d'une amorce (le même sur tous les appareils, pour que deux amorces
+/// se fondent : aucun ne doit la reporter), ni ceux des carnets et des diagrammes (leurs états
+/// n'ont pas de registre des déplacements, rien n'y est jamais reporté).
+pub(crate) const MIGRATION_CLIENTS: &str = r#"
+    CREATE TABLE doc_clients (
+        client  INTEGER PRIMARY KEY
+    ) WITHOUT ROWID;
+"#;
+
 /// Au-delà de ce nombre de mises à jour en attente, elles rejoignent l'état.
 const PENDING_MAX: i64 = 64;
 
@@ -72,7 +86,7 @@ pub fn empty_update() -> Vec<u8> {
     Doc::new().transact().encode_state_as_update_v1(&StateVector::default())
 }
 
-fn invalid(reason: impl Into<String>) -> CoreError {
+pub(crate) fn invalid(reason: impl Into<String>) -> CoreError {
     CoreError::InvalidContent {
         page: String::new(),
         reason: reason.into(),
@@ -98,6 +112,12 @@ pub fn check_update(update: &[u8]) -> Result<()> {
     Update::decode_v1(update)
         .map(|_| ())
         .map_err(|_| invalid("mise à jour Yjs illisible"))
+}
+
+/// Clients Yjs dont une mise à jour porte des éléments (elle est vérifiée au passage).
+fn update_clients(update: &[u8]) -> Result<Vec<u64>> {
+    let decoded = Update::decode_v1(update).map_err(|_| invalid("mise à jour Yjs illisible"))?;
+    Ok(decoded.state_vector().iter().map(|(client, _)| client.get()).collect())
 }
 
 /// Fusionne des mises à jour en une seule.
@@ -236,7 +256,7 @@ fn text_to_json<T: ReadTxn>(text: &XmlTextRef, txn: &T, out: &mut Vec<Value>) {
     }
 }
 
-fn node_to_json<T: ReadTxn>(node: &XmlOut, txn: &T, out: &mut Vec<Value>) {
+pub(crate) fn node_to_json<T: ReadTxn>(node: &XmlOut, txn: &T, out: &mut Vec<Value>) {
     match node {
         XmlOut::Element(el) => {
             let mut json = Map::new();
@@ -449,7 +469,12 @@ fn write_children<F: XmlFragment>(parent: &F, txn: &mut yrs::TransactionMut, chi
     write_children_at(parent, txn, 0, children);
 }
 
-fn write_children_at<F: XmlFragment>(parent: &F, txn: &mut yrs::TransactionMut, start: u32, children: &[Value]) {
+pub(crate) fn write_children_at<F: XmlFragment>(
+    parent: &F,
+    txn: &mut yrs::TransactionMut,
+    start: u32,
+    children: &[Value],
+) {
     let mut index = start;
     let mut i = 0;
     while i < children.len() {
@@ -517,12 +542,16 @@ pub(crate) fn random_client() -> u64 {
 }
 
 /// Mise à jour qui amène le document `state` au contenu `content`, au nom du client `client` :
-/// les blocs identiques au début et à la fin sont gardés, ceux du milieu remplacés, et les
-/// attributs du nœud racine alignés. `None` si rien ne change.
+/// un bloc resté identique à sa place relative garde son élément ([`plan_blocks`]), les autres
+/// sont retirés ou écrits, et les attributs du nœud racine alignés. `None` si rien ne change.
 ///
 /// `previous` : le contenu que l'état représentait (celui de la page avant l'écriture). Les blocs
 /// sont alors comparés sur ce JSON déjà en mémoire, sans dériver tout le document (chemin chaud :
 /// une tâche cochée depuis l'agenda dans le document de 2 000 blocs, ADR 0007).
+///
+/// Ce qu'un autre appareil tape au même moment dans un bloc gardé y reste de lui-même. Un bloc
+/// identique qui change de place est réécrit, et noté dans le registre des déplacements : cette
+/// frappe le suit à la fusion (#592, [`crate::ymove`]).
 ///
 /// `state` : l'état puis les mises à jour qui le suivent, lus dans un seul document. Renvoie la
 /// mise à jour et le nouvel état complet.
@@ -547,6 +576,7 @@ pub fn replace_update(
     }
     let fragment = doc.get_or_insert_xml_fragment(FRAGMENT);
     let attrs_map = doc.get_or_insert_map(DOC_ATTRS);
+    let moves = doc.get_or_insert_map(crate::ymove::MOVES);
     let empty = Vec::new();
     let new_blocks = content.get("content").and_then(Value::as_array).unwrap_or(&empty);
     let (old_blocks, old_attrs) = {
@@ -595,17 +625,48 @@ pub fn replace_update(
     if blocks_same && attrs_same {
         return Ok(None);
     }
-    let mut txn = doc.transact_mut();
-    let removed = (old_blocks.len() - prefix - suffix) as u32;
-    if removed > 0 {
-        fragment.remove_range(&mut txn, prefix as u32, removed);
-    }
-    write_children_at(
-        &fragment,
-        &mut txn,
-        prefix as u32,
+    let (old_middle, new_middle) = (
+        &old_blocks[prefix..old_blocks.len() - suffix],
         &new_blocks[prefix..new_blocks.len() - suffix],
     );
+    let plan = plan_blocks(old_middle, new_middle, &same);
+    let rank = |index: usize| (prefix + index) as u32;
+    let mut txn = doc.transact_mut();
+    let before = (!plan.moved.is_empty()).then(|| txn.state_vector());
+    let old_ids = crate::ymove::block_ids(
+        &txn,
+        &fragment,
+        &plan.moved.iter().map(|(old, _)| rank(*old)).collect::<Vec<_>>(),
+    );
+    // D'un bloc gardé au suivant : ce qui les séparait est retiré, ce qui les sépare est écrit.
+    let (mut old_at, mut new_at) = (0, 0);
+    let ends = (old_middle.len(), new_middle.len());
+    for (old_kept, new_kept) in plan.kept.iter().copied().chain(std::iter::once(ends)) {
+        if old_kept > old_at {
+            fragment.remove_range(&mut txn, rank(new_at), (old_kept - old_at) as u32);
+        }
+        write_children_at(&fragment, &mut txn, rank(new_at), &new_middle[new_at..new_kept]);
+        (old_at, new_at) = (old_kept + 1, new_kept + 1);
+    }
+    if let Some(before) = before {
+        let new_ids = crate::ymove::block_ids(
+            &txn,
+            &fragment,
+            &plan.moved.iter().map(|(_, new)| rank(*new)).collect::<Vec<_>>(),
+        );
+        let pairs: Vec<_> = plan
+            .moved
+            .iter()
+            .filter_map(|(old, new)| {
+                Some(crate::ymove::pairs_of(
+                    old_ids.get(&rank(*old))?,
+                    new_ids.get(&rank(*new))?,
+                ))
+            })
+            .flatten()
+            .collect();
+        crate::ymove::record(&mut txn, &moves, client, &before, &pairs);
+    }
     let mut keys: Vec<&String> = old_attrs.keys().collect();
     keys.sort();
     for key in keys {
@@ -624,6 +685,117 @@ pub fn replace_update(
     drop(txn);
     let state = doc.transact().encode_state_as_update_v1(&StateVector::default());
     Ok(Some((update, state)))
+}
+
+/// Ce que deviennent les blocs du milieu d'une écriture (rangs dans chaque suite).
+#[derive(Debug, Default, PartialEq)]
+struct BlockPlan {
+    /// Blocs gardés : identiques, et dans le même ordre des deux côtés. Leur élément Yjs reste.
+    kept: Vec<(usize, usize)>,
+    /// Blocs identiques qui changent de place : réécrits, et notés au registre des déplacements.
+    moved: Vec<(usize, usize)>,
+}
+
+/// Au plus ce nombre de blocs de chaque côté : le plan est exact (plus longue sous-suite commune).
+const EXACT_PLAN: usize = 256;
+
+/// Apparie les blocs identiques de deux suites et garde en place la plus longue série qui ne se
+/// croise pas : seuls les blocs qui changent vraiment de place sont réécrits.
+///
+/// - Jusqu'à [`EXACT_PLAN`] blocs de chaque côté, la série gardée est une plus longue sous-suite
+///   commune, même quand des blocs identiques se répètent (paragraphes vides, séparateurs).
+/// - Au-delà (une écriture qui change quelques blocs épars d'un long document), les blocs sont
+///   d'abord comparés rang par rang, sans rien copier, puis appariés par contenu dans l'ordre, et
+///   la série gardée est la plus longue série croissante de cet appariement (en n log n). Avec des
+///   blocs identiques répétés, elle peut être plus courte que la meilleure : un bloc de plus est
+///   alors réécrit et noté déplacé, rien n'est perdu.
+fn plan_blocks(old: &[Value], new: &[Value], same: &dyn Fn(&Value, &Value) -> bool) -> BlockPlan {
+    if old.is_empty() || new.is_empty() {
+        return BlockPlan::default();
+    }
+    let key = |block: &Value| normalize(block).to_string();
+    // Pour chaque nouveau bloc, le rang de l'ancien bloc identique qui lui revient, et s'il reste
+    // en place.
+    let mut from: Vec<Option<usize>> = vec![None; new.len()];
+    let mut in_place = vec![false; new.len()];
+    let mut taken = vec![false; old.len()];
+    let exact = old.len() <= EXACT_PLAN && new.len() <= EXACT_PLAN;
+    if exact {
+        let (a, b): (Vec<String>, Vec<String>) = (old.iter().map(key).collect(), new.iter().map(key).collect());
+        // `best[i][j]` : longueur de la plus longue sous-suite commune de `a[i..]` et `b[j..]`.
+        let width = b.len() + 1;
+        let mut best = vec![0u16; (a.len() + 1) * width];
+        for i in (0..a.len()).rev() {
+            for j in (0..b.len()).rev() {
+                best[i * width + j] = if a[i] == b[j] {
+                    best[(i + 1) * width + j + 1] + 1
+                } else {
+                    best[(i + 1) * width + j].max(best[i * width + j + 1])
+                };
+            }
+        }
+        let (mut i, mut j) = (0, 0);
+        while i < a.len() && j < b.len() {
+            if a[i] == b[j] {
+                (from[j], in_place[j], taken[i]) = (Some(i), true, true);
+                (i, j) = (i + 1, j + 1);
+            } else if best[(i + 1) * width + j] >= best[i * width + j + 1] {
+                i += 1;
+            } else {
+                j += 1;
+            }
+        }
+    } else if old.len() == new.len() {
+        for (index, (a, b)) in old.iter().zip(new).enumerate() {
+            if same(a, b) {
+                (from[index], taken[index]) = (Some(index), true);
+            }
+        }
+    }
+    if from.iter().any(Option::is_none) && taken.iter().any(|taken| !taken) {
+        // Les autres : par contenu, chaque ancien bloc ne servant qu'une fois, dans l'ordre.
+        let mut free: HashMap<String, std::collections::VecDeque<usize>> = HashMap::new();
+        for (index, block) in old.iter().enumerate() {
+            if !taken[index] {
+                free.entry(key(block)).or_default().push_back(index);
+            }
+        }
+        for (index, block) in new.iter().enumerate() {
+            if from[index].is_none() {
+                from[index] = free.get_mut(&key(block)).and_then(|same| same.pop_front());
+            }
+        }
+    }
+    if !exact {
+        // Plus longue série croissante des rangs d'origine : `tails[k]` est le nouveau rang où
+        // finit la meilleure série de longueur k + 1, `previous` remonte chaque série.
+        let mut tails: Vec<usize> = Vec::new();
+        let mut previous: Vec<Option<usize>> = vec![None; new.len()];
+        for (index, origin) in from.iter().enumerate() {
+            let Some(origin) = origin else { continue };
+            let length = tails.partition_point(|&tail| from[tail].is_some_and(|other| other < *origin));
+            previous[index] = length.checked_sub(1).map(|shorter| tails[shorter]);
+            if length == tails.len() {
+                tails.push(index);
+            } else {
+                tails[length] = index;
+            }
+        }
+        let mut at = tails.last().copied();
+        while let Some(index) = at {
+            in_place[index] = true;
+            at = previous[index];
+        }
+    }
+    let mut plan = BlockPlan::default();
+    for (index, origin) in from.iter().enumerate() {
+        match origin {
+            Some(origin) if in_place[index] => plan.kept.push((*origin, index)),
+            Some(origin) => plan.moved.push((*origin, index)),
+            None => {}
+        }
+    }
+    plan
 }
 
 /// Changement d'un attribut d'un nœud : sa nouvelle valeur, ou `None` pour le retirer.
@@ -923,6 +1095,39 @@ impl SqliteStore {
         Ok(())
     }
 
+    /// Retient des clients Yjs de cet appareil ([`MIGRATION_CLIENTS`]).
+    pub(crate) fn note_doc_clients(&self, clients: &[u64]) -> Result<()> {
+        let mut stmt = self
+            .conn
+            .prepare_cached("INSERT OR IGNORE INTO doc_clients (client) VALUES (?1)")?;
+        for client in clients {
+            stmt.execute([*client as i64])?;
+        }
+        Ok(())
+    }
+
+    /// Clients Yjs retenus pour cet appareil, pour les essais.
+    #[cfg(test)]
+    pub(crate) fn doc_clients(&self) -> Vec<u64> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT client FROM doc_clients ORDER BY client")
+            .unwrap();
+        let rows = stmt.query_map([], |row| row.get::<_, i64>(0)).unwrap();
+        rows.map(|client| client.unwrap() as u64).collect()
+    }
+
+    /// Vrai si le client Yjs `client` est de cet appareil : il y a écrit, et il y a été retenu
+    /// ([`MIGRATION_CLIENTS`]). Rien d'autre ne le dit : ce que le coffre n'a pas encore peut
+    /// aussi venir d'un autre appareil (reçu, puis l'état partagé remis à zéro ou rebasé), et
+    /// reporter sa frappe à sa place la doublerait.
+    fn doc_client_is_local(&self, client: u64) -> bool {
+        self.conn
+            .prepare_cached("SELECT 1 FROM doc_clients WHERE client = ?1")
+            .and_then(|mut stmt| stmt.exists([client as i64]))
+            .unwrap_or(false)
+    }
+
     fn ensure_document(&self, page: &Page) -> Result<()> {
         if page.kind != PageKind::Document || !crate::content::is_writable(&page.kind, page.schema) {
             return Err(CoreError::ReadOnlyContent(page.id.clone()));
@@ -942,8 +1147,9 @@ impl SqliteStore {
     /// Enregistre une modification de l'éditeur : la mise à jour Yjs rejoint l'état (à publier
     /// au prochain passage) et le JSON de l'éditeur devient le contenu de la page.
     pub fn save_doc(&self, id: &str, update: &[u8], content: Value) -> Result<Page> {
-        check_update(update)?;
+        let clients = update_clients(update)?;
         self.transaction(|s| {
+            s.note_doc_clients(&clients)?;
             if s.doc_awaiting(id)? == Some(true) {
                 return Err(CoreError::ReadOnlyContent(id.to_owned()));
             }
@@ -981,8 +1187,9 @@ impl SqliteStore {
     ///
     /// Plus coûteuse que [`save_doc`] (tout l'état est relu) : pour ce cas seulement.
     pub fn merge_doc_update(&self, id: &str, update: &[u8]) -> Result<Page> {
-        check_update(update)?;
+        let clients = update_clients(update)?;
         self.transaction(|s| {
+            s.note_doc_clients(&clients)?;
             s.ensure_document_id(id)?;
             // Le contenu sera relu de l'état : il en faut un, complet. Sans état (page jamais
             // ouverte, entrée scellée du journal, qui n'en garde pas) ou avec un état attendu
@@ -1056,9 +1263,11 @@ impl SqliteStore {
         let parts: Vec<&[u8]> = std::iter::once(base.as_slice())
             .chain(pending.iter().map(Vec::as_slice))
             .collect();
-        let Some((_, state)) = replace_update(&parts, &page.content, previous, random_client())? else {
+        let client = random_client();
+        let Some((_, state)) = replace_update(&parts, &page.content, previous, client)? else {
             return Ok(());
         };
+        self.note_doc_clients(&[client])?;
         self.write_doc_state(&page.id, &state)
     }
 
@@ -1177,18 +1386,29 @@ impl SqliteStore {
                 (Some(state), Some(shared)) => Some((state.state, shared)),
                 _ => None,
             };
-            let (state, shared) = match row {
-                Some((state, shared)) => (apply(&state, &[update])?, apply(&shared, &[update])?),
+            let (state, shared, rescued) = match row {
+                Some((state, shared)) => {
+                    // Un bloc que cette mise à jour déplace garde ce qui a été écrit ici dedans
+                    // (#592) : le report est une modification de cet appareil, à publier.
+                    let client = random_client();
+                    let local = |unit: u64| s.doc_client_is_local(unit);
+                    let merged = crate::ymove::apply_remote(&state, update, client, &local)?;
+                    if merged.rescued {
+                        s.note_doc_clients(&[client])?;
+                    }
+                    (merged.state, apply(&shared, &[update])?, merged.rescued)
+                }
                 None => {
                     s.resync_page(id)?;
                     let state = apply(&empty_update(), &[update])?;
-                    (state.clone(), state)
+                    (state.clone(), state, false)
                 }
             };
             s.conn.execute(
                 "INSERT INTO doc_states (page_id, state, shared) VALUES (?1, ?2, ?3)
-                 ON CONFLICT(page_id) DO UPDATE SET state = excluded.state, shared = excluded.shared, awaiting = 0",
-                params![id, state, shared],
+                 ON CONFLICT(page_id) DO UPDATE SET state = excluded.state, shared = excluded.shared, awaiting = 0,
+                     dirty = dirty + ?4",
+                params![id, state, shared, i64::from(rescued)],
             )?;
             s.conn.execute("DELETE FROM doc_pending WHERE page_id = ?1", [id])?;
             // Page d'un carnet (#109) : le carnet est réassemblé depuis ses états.
@@ -2068,5 +2288,421 @@ mod tests {
         store.reset_doc_cursors().unwrap();
         assert_eq!(store.get_setting(CURSORS_KEY).unwrap(), Some(json!({})));
         assert!(!store.no_sync_pass_started().unwrap());
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // Blocs déplacés (#592).
+
+    fn para(text: &str) -> Value {
+        json!({ "type": "paragraph", "content": [{ "type": "text", "text": text }] })
+    }
+
+    fn blocks(texts: &[&str]) -> Value {
+        json!({ "type": "doc", "content": texts.iter().map(|text| para(text)).collect::<Vec<_>>() })
+    }
+
+    /// Frappe d'un éditeur : `text` ajouté à la fin du bloc de premier niveau `block`.
+    fn type_in(state: &[u8], client: u64, block: u32, text: &str) -> Vec<u8> {
+        let doc = Doc::with_options(Options {
+            client_id: yrs::block::ClientID::new(client),
+            offset_kind: yrs::OffsetKind::Utf16,
+            ..Options::default()
+        });
+        doc.transact_mut()
+            .apply_update(Update::decode_v1(state).unwrap())
+            .unwrap();
+        let fragment = doc.get_or_insert_xml_fragment(FRAGMENT);
+        let before = doc.transact().state_vector();
+        {
+            let mut txn = doc.transact_mut();
+            let Some(XmlOut::Element(paragraph)) = fragment.get(&txn, block) else {
+                panic!("bloc {block} absent");
+            };
+            let Some(XmlOut::Text(inner)) = paragraph.get(&txn, 0) else {
+                panic!("bloc {block} sans texte");
+            };
+            let len = inner.len(&txn);
+            inner.insert(&mut txn, len, text);
+        }
+        let update = doc.transact().encode_state_as_update_v1(&before);
+        update
+    }
+
+    /// Texte de chaque bloc de premier niveau.
+    fn texts(content: &Value) -> Vec<String> {
+        fn text_of(node: &Value, out: &mut String) {
+            if let Some(text) = node.get("text").and_then(Value::as_str) {
+                out.push_str(text);
+            }
+            for child in node.get("content").and_then(Value::as_array).into_iter().flatten() {
+                text_of(child, out);
+            }
+        }
+        let blocks = content["content"].as_array().unwrap();
+        blocks
+            .iter()
+            .map(|block| {
+                let mut out = String::new();
+                text_of(block, &mut out);
+                out
+            })
+            .collect()
+    }
+
+    fn moves_len(state: &[u8]) -> u32 {
+        let doc = load(state).unwrap();
+        let moves = doc.get_or_insert_map(crate::ymove::MOVES);
+        let len = moves.len(&doc.transact());
+        len
+    }
+
+    /// Enregistre sur l'appareil ce qu'un éditeur vient d'y taper.
+    fn save_typing(store: &SqliteStore, id: &str, client: u64, block: u32, text: &str) {
+        let state = store.doc_state(id).unwrap().state;
+        let typed = type_in(&state, client, block, text);
+        let merged = apply(&state, &[&typed]).unwrap();
+        store.save_doc(id, &typed, to_json(&merged).unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_block_moved_outside_the_editor_keeps_what_this_device_typed_in_it() {
+        let content = blocks(&["Un", "Deux", "Trois", "Quatre"]);
+        let (store, id) = store_with_doc(content.clone());
+        let base = store.doc_state(&id).unwrap().state;
+        // Ici : une frappe dans « Deux » et une dans « Quatre », pas encore publiées.
+        save_typing(&store, &id, 7, 1, " modifié");
+        save_typing(&store, &id, 7, 3, " aussi");
+        // Ailleurs, au même moment, page fermée : « Deux » passe à la fin (version restaurée,
+        // import, IA). Lui seul est réécrit et noté au registre : « Trois » et « Quatre » gardent
+        // leurs éléments, et la frappe faite dans « Quatre » y reste d'elle-même.
+        let moved = blocks(&["Un", "Trois", "Quatre", "Deux"]);
+        let (remote, elsewhere) = replace_update(&[&base], &moved, Some(&content), 8).unwrap().unwrap();
+        assert_eq!(
+            moves_len(&elsewhere),
+            3,
+            "le bloc déplacé, son texte, et ce que l'écriture connaissait"
+        );
+        assert!(store.apply_remote_doc(&id, &remote).unwrap());
+        let page = store.get_page(&id).unwrap();
+        assert_eq!(texts(&page.content), ["Un", "Trois", "Quatre aussi", "Deux modifié"]);
+        // Le report part au prochain passage, et l'autre appareil lit le même document.
+        let push = store.doc_pushes().unwrap().remove(0);
+        let there = apply(&elsewhere, &[&push.update]).unwrap();
+        assert_eq!(normalize(&to_json(&there).unwrap()), normalize(&page.content));
+        // Reçue une seconde fois : rien n'est reporté deux fois.
+        assert!(!store.apply_remote_doc(&id, &remote).unwrap());
+        assert_eq!(texts(&store.get_page(&id).unwrap().content)[3], "Deux modifié");
+    }
+
+    #[test]
+    fn a_typing_already_published_is_reported_and_published_again() {
+        let content = blocks(&["Un", "Deux", "Trois", "Quatre"]);
+        let (store, id) = store_with_doc(content.clone());
+        let base = store.doc_state(&id).unwrap().state;
+        save_typing(&store, &id, 7, 1, " modifié");
+        // La frappe est dans le coffre, mais l'autre appareil a déplacé le bloc sans l'avoir lue.
+        for push in store.doc_pushes().unwrap() {
+            store.doc_published(&push).unwrap();
+        }
+        assert!(store.doc_pushes().unwrap().is_empty());
+        let moved = blocks(&["Un", "Trois", "Quatre", "Deux"]);
+        let (remote, elsewhere) = replace_update(&[&base], &moved, Some(&content), 8).unwrap().unwrap();
+        assert!(store.apply_remote_doc(&id, &remote).unwrap());
+        let page = store.get_page(&id).unwrap();
+        assert_eq!(texts(&page.content), ["Un", "Trois", "Quatre", "Deux modifié"]);
+        // Cet appareil est reconnu comme l'auteur de la frappe par son client Yjs, et le report,
+        // qui n'est pas dans le coffre, est à publier.
+        let pushes = store.doc_pushes().unwrap();
+        assert_eq!(pushes.len(), 1);
+        let state = store.doc_state(&id).unwrap().state;
+        let there = apply(&elsewhere, &[&state]).unwrap();
+        assert_eq!(normalize(&to_json(&there).unwrap()), normalize(&page.content));
+    }
+
+    #[test]
+    fn a_device_that_did_not_type_reports_nothing() {
+        let content = blocks(&["Un", "Deux", "Trois", "Quatre"]);
+        let (store, id) = store_with_doc(content.clone());
+        let base = store.doc_state(&id).unwrap().state;
+        for push in store.doc_pushes().unwrap() {
+            store.doc_published(&push).unwrap();
+        }
+        // La frappe d'un troisième appareil, reçue ici, puis le déplacement fait sans elle : seul
+        // son auteur la reporte (deux reports la doubleraient).
+        assert!(store.apply_remote_doc(&id, &type_in(&base, 9, 1, " modifié")).unwrap());
+        let moved = blocks(&["Un", "Trois", "Quatre", "Deux"]);
+        let (remote, _) = replace_update(&[&base], &moved, Some(&content), 8).unwrap().unwrap();
+        assert!(store.apply_remote_doc(&id, &remote).unwrap());
+        assert_eq!(
+            texts(&store.get_page(&id).unwrap().content),
+            ["Un", "Trois", "Quatre", "Deux"]
+        );
+        assert!(store.doc_pushes().unwrap().is_empty(), "rien à publier");
+    }
+
+    /// Défaut 3 de la relecture de #592. La frappe d'un autre appareil, reçue ici, n'est pas dans
+    /// ce que le coffre « a déjà » dès que cet appareil l'oublie (déconnexion du dossier, coffre
+    /// changé) : elle ne devient pas pour autant une frappe d'ici. Reportée ici et par son
+    /// auteur, elle se lirait deux fois (« Deux C C »).
+    #[test]
+    fn a_typing_received_from_another_device_is_reported_by_its_author_only() {
+        let content = blocks(&["Un", "Deux", "Trois", "Quatre"]);
+        let (store, id) = store_with_doc(content.clone());
+        let base = store.doc_state(&id).unwrap().state;
+        for push in store.doc_pushes().unwrap() {
+            store.doc_published(&push).unwrap();
+        }
+        // C tape dans « Deux » ; sa frappe arrive ici.
+        let typed = type_in(&base, 9, 1, " C");
+        assert!(store.apply_remote_doc(&id, &typed).unwrap());
+        // Cet appareil oublie ce que le coffre a reçu.
+        store.clear_doc_sync_state().unwrap();
+        // A déplace « Deux » sans connaître la frappe de C.
+        let moved = blocks(&["Un", "Trois", "Quatre", "Deux"]);
+        let (remote, _) = replace_update(&[&base], &moved, Some(&content), 8).unwrap().unwrap();
+        assert!(store.apply_remote_doc(&id, &remote).unwrap());
+        assert_eq!(
+            texts(&store.get_page(&id).unwrap().content),
+            ["Un", "Trois", "Quatre", "Deux"],
+            "la frappe de C n'est pas reportée ici"
+        );
+        // C la reporte lui-même : elle arrive ici une fois.
+        let on_c = apply(&base, &[&typed]).unwrap();
+        let reported = crate::ymove::apply_remote(&on_c, &remote, 10, &|client| client == 9).unwrap();
+        assert!(reported.rescued);
+        let here = store.doc_state(&id).unwrap().state;
+        store
+            .apply_remote_doc(&id, &diff(&reported.state, &here).unwrap())
+            .unwrap();
+        assert_eq!(
+            texts(&store.get_page(&id).unwrap().content),
+            ["Un", "Trois", "Quatre", "Deux C"]
+        );
+    }
+
+    /// Limite connue : `doc_clients` est locale à une base. Une base copiée sur une seconde
+    /// machine (sauvegarde restaurée ailleurs, dossier de profil recopié) emporte la table : les
+    /// deux machines se croient l'auteur des frappes d'avant la copie, et les reportent toutes
+    /// les deux.
+    #[test]
+    fn limit_a_copied_database_shares_its_clients_and_reports_twice() {
+        let content = blocks(&["Un", "Deux", "Trois", "Quatre"]);
+        let (store, id) = store_with_doc(content.clone());
+        let base = store.doc_state(&id).unwrap().state;
+        save_typing(&store, &id, 7, 1, " modifié");
+        // La copie : la même base, donc le même document, la même frappe, les mêmes clients.
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("copie.db");
+        store.conn.execute("VACUUM INTO ?1", [path.to_str().unwrap()]).unwrap();
+        let (copy, copy_id) = (SqliteStore::open(&path).unwrap(), id.clone());
+        let moved = blocks(&["Un", "Trois", "Quatre", "Deux"]);
+        let (remote, _) = replace_update(&[&base], &moved, Some(&content), 8).unwrap().unwrap();
+        assert!(store.apply_remote_doc(&id, &remote).unwrap());
+        assert!(copy.apply_remote_doc(&copy_id, &remote).unwrap());
+        // Chacune a reporté la frappe ; une fois échangés, les deux reports se lisent.
+        let (here, there) = (
+            store.doc_state(&id).unwrap().state,
+            copy.doc_state(&copy_id).unwrap().state,
+        );
+        store.apply_remote_doc(&id, &diff(&there, &here).unwrap()).unwrap();
+        assert_eq!(texts(&store.get_page(&id).unwrap().content)[3], "Deux modifié modifié");
+    }
+
+    /// Défaut 2 de la relecture de #592 : un bloc du milieu resté identique à sa place relative
+    /// n'est ni supprimé ni réécrit, quel que soit le nombre de blocs changés autour de lui. Rien
+    /// n'entre au registre, et ce qu'un autre appareil tape dedans y reste sans report.
+    #[test]
+    fn changing_the_first_and_last_blocks_rewrites_nothing_in_between() {
+        let names: Vec<String> = (0..2000).map(|i| format!("Bloc {i}")).collect();
+        let doc_of = |names: &[String]| blocks(&names.iter().map(String::as_str).collect::<Vec<_>>());
+        let mut content = doc_of(&names);
+        let base = seed_state("page", &content).unwrap();
+        let typed = type_in(&base, 99, 1000, " modifié");
+        let mut state = base.clone();
+        let mut names = names;
+        // Plusieurs écritures de suite : le registre ne grossit pas.
+        for round in 0..4 {
+            names[0] = format!("Premier {round}");
+            names[1999] = format!("Dernier {round}");
+            let next = doc_of(&names);
+            let (update, written) = replace_update(&[&state], &next, Some(&content), 8 + round)
+                .unwrap()
+                .unwrap();
+            assert_eq!(moves_len(&written), 0, "rien n'a changé de place");
+            assert!(
+                update.len() < 400,
+                "seuls deux blocs sont écrits : {} octets",
+                update.len()
+            );
+            (state, content) = (written, next);
+        }
+        let merged = crate::ymove::apply_remote(&state, &typed, 20, &|_| false).unwrap();
+        assert!(!merged.rescued);
+        let read = texts(&to_json(&merged.state).unwrap());
+        assert_eq!(read[1000], "Bloc 1000 modifié");
+        assert_eq!((read[0].as_str(), read[1999].as_str()), ("Premier 3", "Dernier 3"));
+    }
+
+    #[test]
+    fn only_the_blocks_that_change_place_are_planned_as_moved() {
+        let list = |texts: &[&str]| texts.iter().map(|text| para(text)).collect::<Vec<_>>();
+        let same = |a: &Value, b: &Value| a == b;
+        let plan = |old: &[&str], new: &[&str]| plan_blocks(&list(old), &list(new), &same);
+        // Premier et dernier changés : tout le milieu est gardé, rang pour rang.
+        let kept = plan(&["a", "B", "C", "D", "e"], &["A", "B", "C", "D", "E"]);
+        assert_eq!((kept.kept, kept.moved), (vec![(1, 1), (2, 2), (3, 3)], vec![]));
+        // Un bloc passe à la fin : lui seul change de place.
+        let moved = plan(&["A", "B", "C", "D"], &["B", "C", "D", "A"]);
+        assert_eq!((moved.kept, moved.moved), (vec![(1, 0), (2, 1), (3, 2)], vec![(0, 3)]));
+        // Deux blocs échangés : l'un reste, l'autre est déplacé.
+        let swapped = plan(&["A", "B"], &["B", "A"]);
+        assert_eq!((swapped.kept.len(), swapped.moved.len()), (1, 1));
+        // Un bloc ajouté, un retiré : les autres restent.
+        let edited = plan(&["A", "B", "C"], &["A", "X", "C", "Y"]);
+        assert_eq!((edited.kept, edited.moved), (vec![(0, 0), (2, 2)], vec![]));
+        // Deux blocs identiques : chacun avec le sien, dans l'ordre.
+        let twins = plan(&["M", "A", "M"], &["M", "M", "A"]);
+        assert_eq!((twins.kept.len(), twins.moved.len()), (2, 1));
+        assert_eq!(twins.kept[0], (0, 0));
+        // Des blocs identiques répétés (paragraphes vides) : la série gardée est la plus longue
+        // possible, un seul bloc est réécrit (seconde relecture de #592).
+        let repeated = plan(&["", "", "X", ""], &["X", "", "", ""]);
+        assert_eq!(
+            (repeated.kept, repeated.moved),
+            (vec![(0, 1), (1, 2), (3, 3)], vec![(2, 0)])
+        );
+        let crossed = plan(&["P", "Q", "U", "x", "y"], &["a", "b", "U", "P", "Q"]);
+        assert_eq!((crossed.kept, crossed.moved), (vec![(0, 3), (1, 4)], vec![(2, 2)]));
+    }
+
+    /// Au-delà de `EXACT_PLAN` blocs, l'appariement rapide : jamais faux, parfois un bloc réécrit
+    /// de plus quand des blocs identiques se répètent (limite écrite, sans perte).
+    #[test]
+    fn a_long_write_is_planned_by_the_fast_pairing() {
+        let same = |a: &Value, b: &Value| a == b;
+        let filler: Vec<String> = (0..EXACT_PLAN).map(|index| format!("Bloc {index}")).collect();
+        let list = |head: &[&str]| {
+            head.iter()
+                .copied()
+                .chain(filler.iter().map(String::as_str))
+                .map(para)
+                .collect::<Vec<_>>()
+        };
+        // Les mêmes quatre blocs que plus haut, devant un long document : deux réécrits, pas un.
+        let plan = plan_blocks(&list(&["", "", "X", ""]), &list(&["X", "", "", ""]), &same);
+        assert_eq!(plan.moved.len(), 2);
+        assert_eq!(plan.kept.len(), EXACT_PLAN + 2);
+        // Chaque bloc est gardé ou déplacé une fois, et la série gardée ne se croise pas.
+        assert!(plan
+            .kept
+            .windows(2)
+            .all(|pair| pair[0].0 < pair[1].0 && pair[0].1 < pair[1].1));
+    }
+
+    /// Le même bloc déplacé par deux écritures du cœur (page fermée des deux côtés) : un seul
+    /// exemplaire après l'échange, et la frappe que seul le perdant connaissait le rejoint (elle
+    /// se suit par la provenance des caractères, notée par [`crate::ymove::record`]).
+    #[test]
+    fn the_same_block_moved_outside_the_editor_on_two_devices_ends_in_one_copy() {
+        let content = blocks(&["Un", "Deux", "Trois", "Quatre", "Cinq"]);
+        let base = seed_state("page", &content).unwrap();
+        // Ici (clients 7 puis 5) : une frappe dans « Deux », puis « Deux » passe à la fin. Deux
+        // places plus loin : aucun autre plan ne garde autant de blocs à leur place.
+        let typed = apply(&base, &[&type_in(&base, 7, 1, " modifié")]).unwrap();
+        let typed_content = blocks(&["Un", "Deux modifié", "Trois", "Quatre", "Cinq"]);
+        let first = blocks(&["Un", "Trois", "Quatre", "Cinq", "Deux modifié"]);
+        let (_, here) = replace_update(&[&typed], &first, Some(&typed_content), 5)
+            .unwrap()
+            .unwrap();
+        // Là-bas (client 8, le gagnant) : « Deux » passe avant « Cinq », sans connaître la frappe.
+        let last = blocks(&["Un", "Trois", "Quatre", "Deux", "Cinq"]);
+        let (_, there) = replace_update(&[&base], &last, Some(&content), 8).unwrap().unwrap();
+        // Sans le registre, la fusion garde les deux exemplaires : c'est bien le même bloc que les
+        // deux écritures ont déplacé.
+        let plain = apply(&here, &[&diff(&there, &here).unwrap()]).unwrap();
+        assert_eq!(
+            texts(&to_json(&plain).unwrap()),
+            ["Un", "Trois", "Quatre", "Deux", "Cinq", "Deux modifié"]
+        );
+        let mine = |client: u64| [5, 7, 11].contains(&client);
+        let theirs = |client: u64| [8, 12].contains(&client);
+        let on_here = crate::ymove::apply_remote(&here, &diff(&there, &here).unwrap(), 11, &mine).unwrap();
+        let on_there = crate::ymove::apply_remote(&there, &diff(&here, &there).unwrap(), 12, &theirs).unwrap();
+        assert!(on_here.rescued);
+        assert_eq!(
+            texts(&to_json(&on_here.state).unwrap()),
+            ["Un", "Trois", "Quatre", "Deux modifié", "Cinq"]
+        );
+        // Là-bas, l'exemplaire perdant est déjà retiré ; la frappe arrive avec le report d'ici.
+        assert_eq!(
+            texts(&to_json(&on_there.state).unwrap()),
+            ["Un", "Trois", "Quatre", "Deux", "Cinq"]
+        );
+        let rest = crate::ymove::apply_remote(
+            &on_there.state,
+            &diff(&on_here.state, &on_there.state).unwrap(),
+            12,
+            &theirs,
+        )
+        .unwrap();
+        assert_eq!(
+            normalize(&to_json(&rest.state).unwrap()),
+            normalize(&to_json(&on_here.state).unwrap())
+        );
+    }
+
+    #[test]
+    fn a_remote_update_that_moves_nothing_is_merged_as_before() {
+        let (store, id) = store_with_doc(blocks(&["Un", "Deux"]));
+        let base = store.doc_state(&id).unwrap().state;
+        for push in store.doc_pushes().unwrap() {
+            store.doc_published(&push).unwrap();
+        }
+        let remote = type_in(&base, 9, 1, " modifié");
+        assert!(store.apply_remote_doc(&id, &remote).unwrap());
+        assert_eq!(store.doc_state(&id).unwrap().state, apply(&base, &[&remote]).unwrap());
+        assert!(store.doc_pushes().unwrap().is_empty());
+    }
+
+    /// ADR 0020 §7 : un appareil d'une version d'avant ne connaît pas le registre. Il lit et
+    /// réécrit le document par les fonctions d'avant ([`apply`], [`to_json`]), sans rien perdre.
+    #[test]
+    fn a_device_from_before_the_registry_reads_and_rewrites_the_document() {
+        let content = blocks(&["Un", "Deux", "Trois"]);
+        let base = seed_state("page", &content).unwrap();
+        let moved = blocks(&["Un", "Trois", "Deux"]);
+        let (_, with_registry) = replace_update(&[&base], &moved, Some(&content), 8).unwrap().unwrap();
+        let entries = moves_len(&with_registry);
+        assert!(entries > 0);
+        // L'ancienne version fusionne une frappe, relit, réécrit l'état.
+        let typed = type_in(&with_registry, 9, 2, " relu");
+        let rewritten = apply(&with_registry, &[&typed]).unwrap();
+        assert_eq!(texts(&to_json(&rewritten).unwrap()), ["Un", "Trois", "Deux relu"]);
+        assert_eq!(moves_len(&rewritten), entries, "le registre est gardé");
+        // Et un document écrit par l'ancien code (sans registre) se fusionne ici comme avant.
+        let old = apply(&base, &[&type_in(&base, 9, 1, " ancien")]).unwrap();
+        let remote = type_in(&base, 10, 2, " reçu");
+        let merged = crate::ymove::apply_remote(&old, &remote, 11, &|_| true).unwrap();
+        assert!(!merged.rescued);
+        assert_eq!(merged.state, apply(&old, &[&remote]).unwrap());
+        assert_eq!(moves_len(&merged.state), 0);
+    }
+
+    #[test]
+    fn blocks_rewritten_unchanged_are_recorded_once_each() {
+        // Deux blocs identiques : chacun est noté avec le sien, dans l'ordre.
+        let content = blocks(&["Même", "Autre", "Même", "Fin"]);
+        let base = seed_state("page", &content).unwrap();
+        let next = blocks(&["Neuf", "Même", "Même", "Autre", "Fin"]);
+        let (_, state) = replace_update(&[&base], &next, Some(&content), 8).unwrap().unwrap();
+        assert_eq!(
+            moves_len(&state),
+            3,
+            "le bloc déplacé, son texte, et ce qui était connu"
+        );
+        // Rien de réécrit à l'identique : pas de registre.
+        let other = blocks(&["Même", "Autre changé", "Même", "Fin"]);
+        let (_, state) = replace_update(&[&base], &other, Some(&content), 8).unwrap().unwrap();
+        assert_eq!(moves_len(&state), 0);
     }
 }

@@ -1099,3 +1099,99 @@ lecteur du pool, comme la commande. Apple M4 Pro, macOS, build `--release`, troi
   recherche redessine la liste en 28 à 57 ms ; une seconde ouverture de la vue montre la liste en 508 ms, dont
   360 de calcul dans le moteur de démonstration (250 d'attente simulée). Script : `fluidite.mjs` du lot, dans le
   dossier de notes de la session.
+
+### Blocs déplacés pendant une frappe (#592, 5 décembre 2026)
+
+Un registre des déplacements rejoint le document Yjs (ADR 0005, complément du 5 décembre 2026), et la fusion d'une
+mise à jour distante reporte dans le bloc déplacé ce qui a été tapé ici dans l'ancien. `--run` gagne deux lignes : la
+fusion d'une frappe venue d'un autre appareil, et celle d'un bloc déplacé là-bas (échangé avec son voisin par une
+écriture hors de l'éditeur) pendant qu'une lettre est tapée ici dedans. Session cloud Linux (Xeon 2,1 GHz, 4 cœurs), build
+`--release`, `main` puis la branche l'une après l'autre, sans autre charge ; six passages avant et huit après pour
+les lignes d'avant, trois et trois pour les deux nouvelles :
+
+| Opération (document de 2 000 blocs)                        | Froid, `main` | Froid, branche | Chaud, `main` | Chaud, branche |
+| ---------------------------------------------------------- | ------------: | -------------: | ------------: | -------------: |
+| Ouverture du document (lecture)                            |     5,2 à 6,6 |      5,3 à 9,9 |     1,9 à 2,3 |      1,9 à 2,6 |
+| Enregistrement de ce document                              |   23,9 à 50,3 |    24,3 à 37,1 |   15,8 à 18,5 |    15,2 à 20,0 |
+| État Yjs : amorce, puis lecture                            |   27,6 à 32,1 |    27,1 à 35,5 |           0,2 |            0,2 |
+| Saisie depuis l'éditeur (`save_doc`)                       |   23,2 à 26,3 |    22,5 à 35,3 |     126 à 137 |    21,8 à 27,1 |
+| Écriture hors de l'éditeur d'un document en Yjs            |   28,9 à 35,6 |    25,1 à 36,2 |   19,9 à 25,6 |    20,8 à 25,0 |
+| Paragraphe ajouté puis retiré en tête                      |   27,0 à 33,7 |    27,6 à 37,0 |   26,0 à 37,2 |    23,9 à 40,6 |
+| Version du document, puis la suivante                      |   35,6 à 49,3 |    30,7 à 51,2 |    7,3 à 12,4 |     7,6 à 14,0 |
+| Fusion d'une frappe venue d'un autre appareil              |   58,9 à 66,8 |    57,6 à 83,2 |   46,9 à 49,0 |    47,4 à 58,1 |
+| Fusion d'un bloc déplacé ailleurs pendant qu'on y tape ici |   56,1 à 65,7 |    69,4 à 74,2 |   52,9 à 81,9 |    55,6 à 66,6 |
+
+- **Sans bloc déplacé, rien de plus n'est lu** : la fusion charge le document une fois, comme avant, et ne lit le
+  registre que s'il a des entrées. Les écarts sont ceux d'un passage à l'autre.
+- **Avec un bloc déplacé et une frappe à reporter**, l'état d'avant la fusion est chargé une seconde fois pour y
+  retrouver la frappe : une dizaine de millisecondes à froid. Sur `main`, la même fusion perd la lettre tapée.
+- **La saisie à chaud à 126–137 ms sur `main` ne mesure pas le code** : la branche donne la même valeur (133,5 ms)
+  sur une base déjà migrée. La migration faite à l'ouverture déplace ce relevé, sans doute un point de contrôle du
+  journal SQLite qui tombe ailleurs ; ce n'est pas un gain de la branche. Sur la machine de référence, cette ligne
+  est à 19–20 ms (plus haut).
+- **Migration** : la table `doc_clients` est créée à la première ouverture, après la sauvegarde automatique. Sur la
+  base de référence (5 000 pages, 120 Mo), l'ouverture passe une fois de 17–21 ms à 416–546 ms, puis revient à sa
+  valeur.
+- **Synchronisation** (`-p inkoi-sync --example perf`, un passage sur `main`, trois sur la branche) : passage qui
+  publie une modification du document de 2 000 blocs, 67 à 79 ms avant, 59 à 79 après ; passage sans changement,
+  documents en Yjs, 38 à 41 ms avant, 36 à 48 après ; passage avec journal réparé, 76 à 89 ms avant, 82 à 98 après
+  (84 à 91 sur un premier relevé de `main`).
+- **Éditeur** (Vitest, jsdom, document de 2 000 blocs : paragraphes, titres, listes, encadrés), avec l'extension
+  `blockMoves` et sans elle, quatre passages : mise en place du contenu, 57 à 90 ms avec, 65 à 101 sans ; frappe,
+  3,0 à 3,3 ms par caractère dans les deux cas (une transaction qui ne supprime rien ne lit rien) ; bloc monté d'un
+  cran, 6,4 à 8,6 ms avec, 6,1 à 6,8 sans. Quarante déplacements laissent 91 entrées au registre et 8,5 ko de plus
+  dans un état de 285 ko, soit un peu plus de 200 octets par déplacement.
+
+#### Registre et écritures hors de l'éditeur (relecture de #592, 5 décembre 2026)
+
+Deux corrections touchent un chemin chaud. Une écriture hors de l'éditeur (`replace_update`) ne supprime et ne
+réécrit plus un bloc resté identique à sa place relative : seuls les blocs qui changent vraiment de place sont
+recréés et notés au registre. Et la fusion d'une mise à jour distante ne lit plus le registre que si elle lui
+apporte une entrée. `--run` gagne une section « Registre des déplacements » : sur des copies de la base, des
+écritures hors de l'éditeur dans le document de 2 000 blocs, puis la fusion d'une lettre tapée sur un autre
+appareil (`apply_remote_doc`, état publié). Même machine que plus haut, build `--release`, trois passages sur la
+première livraison de la branche (« avant », avec le même exemple de mesure) puis trois sur celle-ci (« après »),
+l'un après l'autre et sans autre charge. La machine était plus lente ce jour-là que pour le tableau du dessus : les
+deux colonnes se comparent entre elles, pas à lui.
+
+| Écritures hors de l'éditeur (dans l'ordre)        | Entrées, avant | Entrées, après | État (ko), avant | État (ko), après | Écriture (ms), avant | Écriture (ms), après | Fusion d'une frappe (ms), avant | Fusion d'une frappe (ms), après |
+| ------------------------------------------------- | -------------: | -------------: | ---------------: | ---------------: | -------------------: | -------------------: | ------------------------------: | ------------------------------: |
+| aucune                                            |              0 |              0 |              437 |              437 |                    — |                    — |                         66 à 99 |                        76 à 162 |
+| premier et dernier blocs changés, 1 fois          |          6 643 |              0 |        930 à 957 |              437 |             82 à 113 |              30 à 41 |                       143 à 236 |                       219 à 240 |
+| premier et dernier blocs changés, 2 fois          |         13 286 |              0 |    1 406 à 1 459 |              437 |            111 à 126 |              42 à 55 |                       236 à 359 |                        82 à 108 |
+| premier et dernier blocs changés, 4 fois          |         26 572 |              0 |    2 391 à 2 431 |              437 |            177 à 216 |              31 à 45 |                       481 à 806 |                        70 à 102 |
+| puis document retourné, 1 fois                    |         33 219 |          6 645 |    2 867 à 2 914 |    1 104 à 1 146 |            185 à 284 |            121 à 142 |                       601 à 788 |                       150 à 223 |
+| puis document retourné, 2 fois                    |         39 866 |         13 290 |    3 364 à 3 399 |    1 747 à 1 805 |            233 à 404 |            134 à 191 |                     808 à 1 137 |                       251 à 345 |
+| puis document retourné, 4 fois                    |         53 160 |         26 580 |    4 339 à 4 405 |    3 027 à 3 105 |            258 à 319 |            240 à 270 |                     890 à 1 224 |                       450 à 634 |
+| aucune, 16 000 entrées reçues d'un autre appareil |         16 001 |         16 001 |            1 463 |            1 463 |                    — |                    — |                       257 à 382 |                       234 à 352 |
+
+- **Une écriture qui ne déplace rien n'ajoute plus rien** : premier et dernier blocs changés, l'état ne bouge pas
+  (437 ko) et le registre reste vide, là où chaque écriture laissait 6 643 entrées et 500 ko. La fusion d'une frappe
+  revient à son prix sans registre dès la deuxième écriture (le premier relevé d'une copie de la base est à froid,
+  avant comme après).
+- **Retourner le document** (tous les blocs changent de place) note 6 645 entrées par écriture : les blocs, leurs
+  descendants et leurs textes, avec la provenance de leurs caractères. C'est le pire cas, et il reste linéaire.
+- **Le registre n'est plus lu, mais il pèse** : 16 000 entrées font 1 Mo de plus dans l'état, soit 64 octets par
+  entrée. La fusion d'une frappe ne parcourt pas ces entrées (un compteur le vérifie dans les essais), mais elle
+  charge l'état, et `apply_remote_doc` le charge plusieurs fois (fusion, état partagé, nature de l'état, JSON pour
+  la version d'avant, JSON de la page) : elle passe de 76–162 ms à 234–352 ms, autant qu'avant la correction (la
+  lecture du registre comptait peu devant ces chargements, et la première livraison, dont les clés avaient une autre
+  forme, écartait ces entrées sans les lire plus loin). Un chargement des 16 000 entrées seules, mesuré à part :
+  18 ms (8 ms de décodage, 10 ms d'intégration), puis 4 ms pour réencoder. Ce coût est celui de tout contenu de
+  même poids, et il ne vient plus que de blocs réellement déplacés : 8 000 déplacements de paragraphes dans un même
+  document. Charger l'état une seule fois par fusion le diviserait ; ce n'est pas fait ici (chemin d'avant #592).
+- **Les lignes d'avant ne bougent pas** (froid, puis chaud, trois passages avant et trois après) :
+
+| Opération (document de 2 000 blocs), ms                                | Froid, avant | Froid, après | Chaud, avant | Chaud, après |
+| ---------------------------------------------------------------------- | -----------: | -----------: | -----------: | -----------: |
+| Ouverture du document (lecture)                                        |    7,5 à 8,7 |    5,5 à 7,8 |    3,2 à 4,0 |    2,3 à 3,6 |
+| Enregistrement de ce document                                          |  35,9 à 37,5 |  27,2 à 39,9 |  20,0 à 25,4 |  19,1 à 28,0 |
+| Saisie depuis l'éditeur (`save_doc`)                                   |  34,0 à 39,1 |  24,0 à 36,2 |  26,8 à 41,5 |  24,3 à 33,9 |
+| Écriture hors de l'éditeur d'un document en Yjs (tâche cochée, agenda) |  29,2 à 44,2 |  29,6 à 39,5 |  22,3 à 38,1 |  28,0 à 34,0 |
+| Paragraphe ajouté puis retiré en tête                                  |  37,3 à 42,4 |  34,6 à 47,0 |  42,5 à 63,1 |  46,9 à 60,1 |
+| Fusion d'une frappe venue d'un autre appareil                          |     86 à 160 |      69 à 98 |  60,5 à 90,1 |  67,6 à 85,1 |
+| Fusion d'un bloc déplacé ailleurs pendant qu'on y tape ici             |  64,5 à 81,2 |  71,3 à 99,6 |  69,0 à 91,5 |   69,6 à 138 |
+
+Une première écriture de cette correction lisait les identifiants des caractères par un instantané du document :
+retourner les 2 000 blocs prenait alors 4 à 10 s. Ils sont lus un par un à leur rang (`StickyIndex`), d'où les 121 à
+270 ms du tableau.

@@ -397,6 +397,43 @@ fn a_document_never_opened_starts_from_its_seed() {
     );
 }
 
+/// Le geste écrit dans l'état Yjs sous un client neuf : il est retenu comme ceux de l'éditeur,
+/// sans quoi l'image reposée dans un conteneur déplacé ailleurs au même moment ne le suivrait
+/// pas (#592).
+#[test]
+fn the_client_of_the_gesture_is_noted_as_one_of_this_device() {
+    use yrs::updates::decoder::Decode;
+    use yrs::{ReadTxn, Transact};
+    let store = SqliteStore::open_in_memory().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let look = json!({ "type": "image", "value": PHOTO, "image": { "caption": "Quais" } });
+    let id = page(&store, doc(vec![p("Avant"), p("Après")]), Some(look.clone()), true);
+    let before = store.doc_clients();
+    // La couverture revient dans le contenu : le geste y écrit un bloc.
+    let back = to_content(image(PHOTO, "Quais"), look, vec![1]);
+    store.move_page_image(&id, &back, dir.path()).unwrap();
+    let noted: Vec<u64> = store
+        .doc_clients()
+        .into_iter()
+        .filter(|client| !before.contains(client))
+        .collect();
+    assert_eq!(noted.len(), 1, "le client du geste est retenu");
+    // C'est bien celui qui a écrit dans l'état.
+    let state = store.read_doc_state(&id).unwrap().unwrap().state;
+    let merged = yrs::Doc::new();
+    merged
+        .transact_mut()
+        .apply_update(yrs::Update::decode_v1(&state).unwrap())
+        .unwrap();
+    assert!(
+        merged
+            .transact()
+            .state_vector()
+            .get(&yrs::block::ClientID::new(noted[0]))
+            > 0
+    );
+}
+
 #[test]
 fn what_is_typed_elsewhere_during_the_gesture_is_kept() {
     let store = SqliteStore::open_in_memory().unwrap();

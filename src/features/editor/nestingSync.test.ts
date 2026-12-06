@@ -155,26 +155,9 @@ describe('imbrications : deux appareils gardent tout', () => {
     expect(ea.state.doc.textContent).toContain('Fin de page');
   });
 
-  // Limite connue, fixée ici pour qu'elle ne change pas sans qu'on le voie : déplacer un bloc, c'est
-  // le supprimer puis l'insérer ailleurs (au clavier comme par la poignée, au premier niveau
-  // aussi). Ce qu'un autre appareil tape dans ce bloc au même moment va au bloc supprimé.
-  it('le même paragraphe entré dans l’encadré par Tab ici et modifié là-bas : la frappe faite là-bas est perdue, la page reste la même et valide des deux côtés', () => {
-    const { a, b, ea, eb } = devices(callout(p('Encadré')), p('Texte'), p('Fin'));
-    cursorIn(ea, 'Texte');
-    ea.view.dom.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }),
-    );
-    cursorIn(eb, 'Texte');
-    eb.commands.insertContent(' modifié');
-    exchange(a, b);
-    const merged = 'doc(callout(paragraph"Encadré" paragraph"Texte") paragraph"Fin")';
-    expect(outline(ea.state.doc)).toBe(merged);
-    expect(outline(eb.state.doc)).toBe(merged);
-    expect(() => ea.state.doc.check()).not.toThrow();
-    expect(() => eb.state.doc.check()).not.toThrow();
-    expect(normalizePm(yDocToJson(a))).toEqual(normalizePm(ea.getJSON()));
-    expect(normalizePm(yDocToJson(b))).toEqual(normalizePm(eb.getJSON()));
-  });
+  // Le même bloc déplacé ici et modifié là-bas : la frappe suit le bloc depuis #592. Les essais sont
+  // dans `blockMoves.test.ts`, avec les extensions de l'application ; ces éditeurs-ci, branchés
+  // sans le registre des déplacements, se comportent comme une version d'avant.
 });
 
 describe('schéma des conteneurs : celui des versions d’avant', () => {

@@ -240,10 +240,9 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
   précède (un bloc dépliant fermé s'ouvre), **Maj + Tab** le sort de son encadré, de son bloc dépliant ou de sa
   citation. Seul le bloc de texte du curseur se déplace, sélection vide : Tab rend la main à un menu de suggestion
   ouvert (« / », « @ », « [[ », « : »), à du texte sélectionné (contrôle suivant) et à un bloc sélectionné
-  (image, carte : ses boutons) ; listes, tableaux et code gardent leurs touches. Limite connue, fixée par
-  `nestingSync.test.ts` : un déplacement est une suppression suivie d'une insertion, donc ce qu'un autre appareil
-  tape au même moment **dans le bloc déplacé** est perdu (le document reste valide et identique des deux côtés) ;
-  une modification faite ailleurs est gardée. Trois limites tiennent au schéma enregistré, que ce lot ne change pas (le changer est une décision
+  (image, carte : ses boutons) ; listes, tableaux et code gardent leurs touches. Un déplacement est, pour Yjs,
+  une suppression suivie d'une insertion : depuis #592, ce qu'un autre appareil tape au même moment **dans le bloc
+  déplacé** le suit à la fusion (« Blocs déplacés », plus bas), et une modification faite ailleurs est gardée. Trois limites tiennent au schéma enregistré, que ce lot ne change pas (le changer est une décision
   d'architecture, ADR 0020 §7, et `nestingSync.test.ts` gèle les expressions de contenu) : le premier bloc d'un
   élément de liste reste un paragraphe, le titre d'un bloc dépliant reste du texte, et seuls les types de
   `DECORATED` portent une décoration. Un bloc décorable qui a sa propre vue passe par `withBlockLook`
@@ -2138,6 +2137,85 @@ le contenu de la page : l'index, les relations, les tâches, la recherche et les
 - **Écritures hors de l'éditeur** (agenda, modèles, IA, archive, corbeille) : `update_page` et `import_page` amènent
   l'état Yjs au nouveau contenu en ne remplaçant que les blocs changés (comparés sur le JSON d'avant, sans dériver tout
   le document) ; une modification faite ailleurs dans un autre bloc est gardée à la fusion.
+- **Blocs déplacés** (#592, complément de l'ADR 0005) : déplacer un bloc, pour Yjs, c'est le supprimer et le réécrire
+  ailleurs ; ce qu'un autre appareil y tape au même moment resterait dans l'élément supprimé. Deux moitiés, la même
+  règle des deux côtés, tenue par une suite de cas rejouée par l'éditeur et par le cœur
+  (`crates/inkoi-core/tests/fixtures/ymove_cases.json` ; un cas « tardif » y est rejoué d'un coup puis en deux
+  temps, le retrait après le déplacement, et un cas « en file » une mise à jour à la fois, comme le journal du
+  coffre ; chaque cas compare aussi le nombre de témoins de retrait au repos ; les fusions de suites à trois
+  appareils y sont rejouées une à une, depuis l'état relu par yrs et depuis l'état brut d'un éditeur ouvert) et
+  par une table de lecture des entrées et des témoins (`ymove_entries.json`) :
+  - **registre** : la carte `moves` du `Y.Doc`, une entrée par déplacement (clé : `<source>/<client>:<début>`, le
+    type dont le contenu part puis l'écriture qui le déplace ; valeur : `to`, `by`, `known` et, pour un texte, `src`,
+    la provenance de chaque caractère de la copie). Deux déplacements du même type ne s'écrasent jamais. L'éditeur
+    l'écrit après chaque transaction locale (`features/editor/blockMoves.ts`, `recordMoves` : types supprimés et
+    créés de même contenu, descendants compris, et textes que `y-tiptap` réécrit sur place entre deux voisins) ; le
+    cœur l'écrit pour les blocs qu'une écriture hors de l'éditeur fait vraiment changer de place (`replace_update`,
+    `plan_blocks`, `ymove::record`) : un bloc resté identique à sa place relative garde son élément et n'entre pas
+    au registre, qui ne grossit donc pas d'une écriture à l'autre. Une entrée abîmée est lue de la même façon des
+    deux côtés (`readEntry`, `entry_of` : identifiants en chiffres et bornés, entrée ignorée, `known` lu comme
+    inconnu ou provenance écartée selon ce qui est illisible), sans calcul qui puisse déborder ;
+  - **report** : `apply_remote_doc` passe par `ymove::apply_remote`. L'état qu'elle reçoit est celui que le cœur
+    garde, réencodé par yrs (le contenu supprimé y est nettoyé) ; un état encodé sans nettoyage (celui d'un éditeur
+    ouvert, dont l'historique garde les conteneurs supprimés) donne la même fusion : ce qu'elle relit de l'état
+    d'avant, elle le relit nettoyé. Les deux moitiés lisent le registre en clés triées et les sources dans l'ordre
+    de leurs identifiants. Le registre n'est lu que si la mise à jour
+    reçue lui apporte une entrée (les clés arrivées sont relevées pendant la fusion) : une frappe se fusionne sans
+    le parcourir (il pèse dans l'état comme tout contenu, une soixantaine d'octets par entrée). Quand un déplacement arrive pour un type encore en vie ici, ce que cet
+    appareil y avait écrit et que l'auteur du déplacement ne connaissait pas (`known`) est reporté dans le type qui
+    le remplace ; le report compte comme une modification locale (`dirty`), publiée au passage suivant. Seul l'auteur
+    d'une frappe la reporte, et seule la table locale `doc_clients` dit qui il est : clients Yjs des éditeurs de cet
+    appareil et des écritures du cœur dans un document (`save_doc`, `merge_doc_update`, `reconcile_doc`, reports,
+    images allégées ou posées). Le client d'une amorce (le même sur tous les appareils) et ceux des carnets et des
+    diagrammes (sans registre) n'y sont pas. Ce que le coffre n'a pas encore (`shared`) ne dit rien : une frappe
+    reçue d'un autre appareil n'y est plus dès que `shared` est vidé ou rebasé ;
+  - **le même bloc déplacé des deux côtés** : deux entrées de la même source qu'aucune ne suit. Tout appareil qui
+    les voit règle le doublon à la fusion, sans attendre l'auteur de l'exemplaire perdant : le gagnant est le même
+    partout (plus grand client, puis écriture la plus tardive), chacun y reporte ce qu'il a écrit dans l'autre
+    exemplaire (la provenance `src` dit, caractère par caractère, ce que le gagnant connaissait déjà), puis l'autre
+    est retiré, avec l'élément de liste ou l'enveloppe qu'il laisserait vide. Dans le doute, les deux exemplaires
+    restent : exemplaire perdant déplacé ou réécrit sur place depuis, bloc transformé d'un côté, texte réécrit sur
+    place contre copie neuve, contenus différents passés par le même texte, provenance illisible ;
+  - **un retrait ne laisse jamais un autre appareil sans report** : l'appareil qui retire un exemplaire écrit avec
+    lui un témoin de retrait (clé `!source/client:horloge`), pour que le retrait n'arrive jamais sans rien au
+    registre. Celui qui avait gardé l'exemplaire dans le doute revoit alors le doublon : sa frappe dans un texte
+    seul en double rejoint le gagnant, et ce que l'exemplaire portait d'autre (frappe, contenu d'un autre bloc
+    arrivé par une réécriture sur place) est reposé avec lui, à sa place (`restore`), puis noté au registre comme
+    un déplacement de l'exemplaire retiré. Le doublon revient, rien n'est perdu ;
+  - **conteneur remplacé ou retiré par l'autre appareil** : une liste que l'éditeur recrée pour y poser un
+    élément est lue comme déplacée vers la neuve (ses enfants y sont partis, elle est du même type et de la même
+    écriture ; sans enfant pour les relier, le conteneur du même type que la même écriture a posé tout contre
+    l'ancien), et ce que cet appareil avait posé dans l'ancienne y est reporté ; un déplacement arrivé dans un
+    conteneur déjà supprimé ici fait reposer sa source avec ce que cet appareil y avait écrit, et en entier si elle
+    est l'exemplaire gagnant, réécrit, d'un bloc dont cet appareil a retiré le sien (`wonOver`, `won_over`, témoin
+    lu par sa seule clé) ; une liste retirée
+    avec l'exemplaire perdant par l'appareil qui la voyait vide est reposée, sans l'exemplaire, par celui qui y
+    avait posé autre chose ; une frappe partie avec un autre déplacement d'un texte resté en place n'a pas été
+    reportée, sa copie n'est pas retirée. Rien n'est reposé dans un conteneur que son auteur a supprimé ;
+  - **élément d'un autre** : un élément écrit par un autre appareil, inconnu de l'auteur du déplacement, est
+    reporté par son auteur ; s'il porte aussi une frappe ou un report de cet appareil, cet appareil le reporte
+    aussi, en entier (son auteur, qui n'a peut-être pas encore reçu ce qui s'y est écrit, le reporterait sans). Le
+    bloc peut rester en double ;
+  - **coût** : les entrées d'une même source qu'aucune autre ne suit, et la première, se trouvent en un passage
+    (par client, la plus grande horloge connue et la fin d'écriture la plus proche), sans comparer les entrées deux
+    à deux.
+
+  L'éditeur ne reçoit jamais de mise à jour d'un autre appareil pendant qu'il est ouvert (la page est rechargée) :
+  son `rescueMoves` vaut pour les essais à deux éditeurs et pour une fusion en direct à venir. Une version d'avant
+  ignore `moves` et la garde. Limites (détail et essais dans le complément de l'ADR 0005) : suppressions, mises en
+  forme et attributs changés dans l'ancien élément ne sont pas reportés ; un déplacement reçu avant la mise à jour
+  dont il dépend (trois appareils) perd la frappe ; annuler un déplacement après un report laisse la frappe où elle
+  a été reportée ; une base copiée sur une seconde machine partage `doc_clients` et double le report ; une frappe
+  d'avant la mise à jour, pas encore publiée, n'est pas reportée ; l'exemplaire gagnant supprimé par son auteur
+  emporte le bloc (la suppression l'emporte), de même s'il est vidé au lieu d'être supprimé ; l'exemplaire gagnant
+  déposé par son auteur dans un conteneur supprimé ici, après un doublon, revient même si son auteur le supprime
+  ensuite, et il est perdu si c'est un élément de liste ; une frappe reportée, puis le bloc joint au précédent par
+  l'auteur du déplacement, est perdue, de même qu'une frappe entre deux voisins échangés sur place puis remis quand
+  chaque appareil en dépose un ailleurs ; un bloc dont la source
+  est reposée avec une frappe, ou dont l'élément part avec un conteneur recréé alors qu'un autre appareil y avait
+  écrit, peut rester en double, et ce qui est reporté dans un conteneur recréé n'est pas noté au registre ; le
+  registre n'est pas compacté.
+
 - **Moteur de démo** : il garde les mises à jour sans embarquer Yjs ; l'éditeur amorce lui-même un document sans
   état, et un contenu écrit hors de l'éditeur efface les mises à jour gardées.
 

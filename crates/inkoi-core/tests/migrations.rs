@@ -404,6 +404,55 @@ fn v0_1_database_stays_writable() {
     assert_eq!(left, ["vierge"]);
 }
 
+/// Clients Yjs de l'appareil (#592) : la table arrive vide sur une base v0.1 migrée, et retient le
+/// client de la première saisie faite dans un de ses documents.
+#[test]
+fn v0_1_database_remembers_the_yjs_clients_of_this_device() {
+    use yrs::updates::decoder::Decode;
+    use yrs::{GetString, ReadTxn, Text, Transact, XmlFragment};
+
+    let (_dir, path) = copy_fixture();
+    let clients = |path: &Path| -> Vec<i64> {
+        let conn = Connection::open(path).unwrap();
+        let mut stmt = conn.prepare("SELECT client FROM doc_clients ORDER BY client").unwrap();
+        let rows = stmt.query_map([], |r| r.get(0)).unwrap();
+        rows.collect::<rusqlite::Result<_>>().unwrap()
+    };
+    let store = SqliteStore::open(&path).unwrap();
+    assert!(clients(&path).is_empty());
+    // Un éditeur ouvre le document de la v0.1 et y tape.
+    let before = store.get_page("document").unwrap();
+    let state = store.doc_state("document").unwrap().state;
+    let doc = yrs::Doc::with_options(yrs::Options {
+        client_id: yrs::ClientID::new(4242),
+        offset_kind: yrs::OffsetKind::Utf16,
+        ..yrs::Options::default()
+    });
+    doc.transact_mut()
+        .apply_update(yrs::Update::decode_v1(&state).unwrap())
+        .unwrap();
+    let fragment = doc.get_or_insert_xml_fragment("default");
+    let known = doc.transact().state_vector();
+    let typed = {
+        let mut txn = doc.transact_mut();
+        let Some(yrs::XmlOut::Element(first)) = fragment.get(&txn, 0) else {
+            panic!("le document de la v0.1 commence par un bloc");
+        };
+        let Some(yrs::XmlOut::Text(text)) = first.get(&txn, 0) else {
+            panic!("son premier bloc porte du texte");
+        };
+        text.insert(&mut txn, 0, "Saisi : ");
+        text.get_string(&txn)
+    };
+    assert!(typed.contains("Saisi : "));
+    let update = doc.transact().encode_state_as_update_v1(&known);
+    let merged = inkoi_core::ydoc::apply(&state, &[&update]).unwrap();
+    let content = inkoi_core::ydoc::to_json(&merged).unwrap();
+    let after = store.save_doc("document", &update, content).unwrap();
+    assert_ne!(after.content, before.content);
+    assert_eq!(clients(&path), [4242]);
+}
+
 /// Historique des versions (V1.1) : sur une base v0.1 migrée, chaque page se versionne et sa
 /// version se relit identique à la page.
 #[test]

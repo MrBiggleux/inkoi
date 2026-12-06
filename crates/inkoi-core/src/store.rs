@@ -134,6 +134,8 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     crate::citations::cleanup::MIGRATION,
     // Recherche sans caractères spéciaux (issue 520) : index plein texte repliés (« œ » → « oe »).
     crate::search::MIGRATION_FOLD,
+    // Clients Yjs de cet appareil (#592) : pour reporter ses frappes dans un bloc déplacé ailleurs.
+    crate::ydoc::MIGRATION_CLIENTS,
 ];
 
 /// Requêtes préparées gardées par la connexion d'écriture (voir `init`).

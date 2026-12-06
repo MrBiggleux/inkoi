@@ -209,7 +209,22 @@ caractère sans conflit. Ce paragraphe décrit le stockage, dans `crates/inkoi-s
 chaque passage lit d'abord les journaux des autres appareils (curseurs gardés dans le réglage local
 `sync.docCursors`, oubliés à la déconnexion), applique les mises à jour reçues à l'état de chaque document et en
 dérive son contenu, puis, après les versions de pages, publie la différence entre l'état d'ici et ce que le coffre en
-a déjà (`doc_states.shared`) et compacte son journal. Forme du `Y.Doc` : fragment XML `default` et carte `docAttrs`
+a déjà (`doc_states.shared`) et compacte son journal. Forme du `Y.Doc` : fragment XML `default`, carte `docAttrs` et,
+depuis #592, carte `moves` (registre des blocs déplacés, qu'une version d'avant ignore et garde ; à la fusion d'un
+déplacement, l'appareil qui a tapé dans le bloc y reporte sa frappe et la publie au passage suivant). Une entrée
+par déplacement, forme figée : clé `<client>:<horloge>/<client>:<début>` (le type dont le contenu part, puis
+l'écriture qui le déplace), valeur `{ to: "<client>:<horloge>", by: [client, début, fin], known?: { "<client>":
+horloge }, src?: [client, horloge, client, horloge, longueur, …] }` ; `known` absent se lit sous la clé
+`@<client>:<début>` (`{ known }`, écritures du cœur). Témoin de retrait : clé `!<client>:<horloge>/<client>:<horloge>`
+(la source disputée, puis le client qui retire un exemplaire perdant et son horloge), valeur `1`, écrite avec le
+retrait. Lecture, la même pour l'éditeur et le cœur (table `crates/inkoi-core/tests/fixtures/ymove_entries.json`) :
+un identifiant s'écrit en chiffres sans zéro de tête, client d'au plus 2^53 − 1, horloge d'au plus 2^32 − 1 ; `by`
+est fait de trois entiers dans ces bornes, égaux à ceux de la clé, la fin au moins égale au début ; une clé d'une
+autre forme, un `to` ou un `by` illisible font ignorer l'entrée ; dans `known`, un client ou une horloge illisible
+est lu comme inconnu ; un `src` qui n'est pas fait de suites de cinq entiers dans ces bornes, ou dont une suite
+dépasserait la dernière horloge, est écarté (l'entrée reste lisible, mais ne sert plus à régler un doublon) ; un
+entier écrit en BigInt est lu comme un entier ; un témoin dont l'un des deux identifiants ne s'écrit pas ainsi
+n'en est pas un, et un témoin se lit par sa seule clé, quelle que soit sa valeur
 ([ARCHITECTURE.md](ARCHITECTURE.md#documents-en-yjs-adr-0005-101)).
 
 ### Fichiers

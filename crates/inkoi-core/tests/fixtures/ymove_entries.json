@@ -1,0 +1,1127 @@
+{
+  "about": "Lecture du registre des déplacements (#592) : les mêmes tables pour l'éditeur (readEntry et runsReader, blockMoves.ts) et pour le cœur (entry_of et origin_in, ymove.rs). `cases` : une entrée (`others` : les autres clés de la carte ; `read` : l'entrée lue, ou null si elle est ignorée). `origins` : des provenances lues ensemble (`lists`), puis des questions (`asks` : client et horloge d'un caractère de la copie, puis client et horloge de celui qu'il recopie, ou null deux fois). `notes` : des clés de témoin de retrait (`!source/client:horloge`), puis la source lue (`source`), ou null si la clé n'en est pas un.",
+  "cases": [
+    {
+      "name": "entrée lisible, avec ce que l'auteur connaissait et la provenance du texte",
+      "key": "1:7/2:10",
+      "value": {
+        "to": "2:10",
+        "by": [
+          2,
+          10,
+          14
+        ],
+        "known": {
+          "1": 9,
+          "3": 4
+        },
+        "src": [
+          2,
+          11,
+          1,
+          8,
+          3
+        ]
+      },
+      "read": {
+        "to": "2:10",
+        "by": [
+          2,
+          10,
+          14
+        ],
+        "known": {
+          "1": 9,
+          "3": 4
+        },
+        "src": [
+          2,
+          11,
+          1,
+          8,
+          3
+        ],
+        "damaged": false
+      }
+    },
+    {
+      "name": "`known` rangé une fois pour toute l'écriture (écritures du cœur)",
+      "key": "1:7/2:10",
+      "value": {
+        "to": "2:10",
+        "by": [
+          2,
+          10,
+          14
+        ]
+      },
+      "others": {
+        "@2:10": {
+          "known": {
+            "1": 9
+          }
+        }
+      },
+      "read": {
+        "to": "2:10",
+        "by": [
+          2,
+          10,
+          14
+        ],
+        "known": {
+          "1": 9
+        },
+        "damaged": false
+      }
+    },
+    {
+      "name": "sans `known` nulle part : l'auteur ne connaissait rien",
+      "key": "1:7/2:10",
+      "value": {
+        "to": "2:10",
+        "by": [
+          2,
+          10,
+          14
+        ]
+      },
+      "read": {
+        "to": "2:10",
+        "by": [
+          2,
+          10,
+          14
+        ],
+        "known": {},
+        "damaged": false
+      }
+    },
+    {
+      "name": "client et horloges aux bornes : 53 bits pour l'un, 32 pour les autres",
+      "key": "9007199254740991:4294967295/9007199254740991:4294967290",
+      "value": {
+        "to": "9007199254740991:4294967295",
+        "by": [
+          9007199254740991,
+          4294967290,
+          4294967295
+        ],
+        "known": {
+          "9007199254740991": 4294967295
+        }
+      },
+      "read": {
+        "to": "9007199254740991:4294967295",
+        "by": [
+          9007199254740991,
+          4294967290,
+          4294967295
+        ],
+        "known": {
+          "9007199254740991": 4294967295
+        },
+        "damaged": false
+      }
+    },
+    {
+      "name": "horloge de `known` qui n'est pas un entier : ce client est lu comme inconnu",
+      "key": "1:7/2:10",
+      "value": {
+        "to": "2:10",
+        "by": [
+          2,
+          10,
+          14
+        ],
+        "known": {
+          "1": 9.5,
+          "3": 4
+        }
+      },
+      "read": {
+        "to": "2:10",
+        "by": [
+          2,
+          10,
+          14
+        ],
+        "known": {
+          "3": 4
+        },
+        "damaged": false
+      }
+    },
+    {
+      "name": "horloge de `known` négative, au-delà de 32 bits, ou qui n'est pas un nombre : lue comme inconnue",
+      "key": "1:7/2:10",
+      "value": {
+        "to": "2:10",
+        "by": [
+          2,
+          10,
+          14
+        ],
+        "known": {
+          "1": -1,
+          "3": 4294967296,
+          "4": "9",
+          "5": null,
+          "6": 2
+        }
+      },
+      "read": {
+        "to": "2:10",
+        "by": [
+          2,
+          10,
+          14
+        ],
+        "known": {
+          "6": 2
+        },
+        "damaged": false
+      }
+    },
+    {
+      "name": "client de `known` écrit avec un zéro de tête, un signe ou au-delà de 53 bits : lu comme inconnu",
+      "key": "1:7/2:10",
+      "value": {
+        "to": "2:10",
+        "by": [
+          2,
+          10,
+          14
+        ],
+        "known": {
+          "05": 9,
+          "+6": 9,
+          "9007199254740993": 9,
+          "": 9,
+          "x": 9,
+          "7": 3
+        }
+      },
+      "read": {
+        "to": "2:10",
+        "by": [
+          2,
+          10,
+          14
+        ],
+        "known": {
+          "7": 3
+        },
+        "damaged": false
+      }
+    },
+    {
+      "name": "`known` qui n'est pas une carte : l'auteur ne connaissait rien",
+      "key": "1:7/2:10",
+      "value": {
+        "to": "2:10",
+        "by": [
+          2,
+          10,
+          14
+        ],
+        "known": [
+          1,
+          9
+        ]
+      },
+      "read": {
+        "to": "2:10",
+        "by": [
+          2,
+          10,
+          14
+        ],
+        "known": {},
+        "damaged": false
+      }
+    },
+    {
+      "name": "`known` qui n'est pas une carte, rangé aussi pour toute l'écriture : celui de l'écriture est lu",
+      "key": "1:7/2:10",
+      "value": {
+        "to": "2:10",
+        "by": [
+          2,
+          10,
+          14
+        ],
+        "known": [
+          1,
+          9
+        ]
+      },
+      "others": {
+        "@2:10": {
+          "known": {
+            "1": 9
+          }
+        }
+      },
+      "read": {
+        "to": "2:10",
+        "by": [
+          2,
+          10,
+          14
+        ],
+        "known": {
+          "1": 9
+        },
+        "damaged": false
+      }
+    },
+    {
+      "name": "`to` dont le client dépasse 53 bits : entrée ignorée",
+      "key": "1:7/2:10",
+      "value": {
+        "to": "9007199254740993:10",
+        "by": [
+          2,
+          10,
+          14
+        ]
+      },
+      "read": null
+    },
+    {
+      "name": "`to` dont l'horloge dépasse 32 bits : entrée ignorée",
+      "key": "1:7/2:10",
+      "value": {
+        "to": "2:4294967296",
+        "by": [
+          2,
+          10,
+          14
+        ]
+      },
+      "read": null
+    },
+    {
+      "name": "`to` écrit avec un zéro de tête : entrée ignorée",
+      "key": "1:7/2:10",
+      "value": {
+        "to": "02:10",
+        "by": [
+          2,
+          10,
+          14
+        ]
+      },
+      "read": null
+    },
+    {
+      "name": "`to` qui n'est pas un texte : entrée ignorée",
+      "key": "1:7/2:10",
+      "value": {
+        "to": 210,
+        "by": [
+          2,
+          10,
+          14
+        ]
+      },
+      "read": null
+    },
+    {
+      "name": "sans `to` : entrée ignorée",
+      "key": "1:7/2:10",
+      "value": {
+        "by": [
+          2,
+          10,
+          14
+        ]
+      },
+      "read": null
+    },
+    {
+      "name": "clé dont la source est écrite avec un zéro de tête : entrée ignorée",
+      "key": "01:7/2:10",
+      "value": {
+        "to": "2:10",
+        "by": [
+          2,
+          10,
+          14
+        ]
+      },
+      "read": null
+    },
+    {
+      "name": "clé dont l'écriture est écrite avec un zéro de tête : entrée ignorée",
+      "key": "1:7/2:010",
+      "value": {
+        "to": "2:10",
+        "by": [
+          2,
+          10,
+          14
+        ]
+      },
+      "read": null
+    },
+    {
+      "name": "clé dont un client dépasse 53 bits : entrée ignorée",
+      "key": "9007199254740993:7/2:10",
+      "value": {
+        "to": "2:10",
+        "by": [
+          2,
+          10,
+          14
+        ]
+      },
+      "read": null
+    },
+    {
+      "name": "clé dont une horloge dépasse 32 bits : entrée ignorée",
+      "key": "1:4294967296/2:10",
+      "value": {
+        "to": "2:10",
+        "by": [
+          2,
+          10,
+          14
+        ]
+      },
+      "read": null
+    },
+    {
+      "name": "clé d'un autre format (la source seule, un signe) : entrée ignorée",
+      "key": "1:7",
+      "value": {
+        "to": "2:10",
+        "by": [
+          2,
+          10,
+          14
+        ]
+      },
+      "read": null
+    },
+    {
+      "name": "clé avec un signe : entrée ignorée",
+      "key": "1:7/+2:10",
+      "value": {
+        "to": "2:10",
+        "by": [
+          2,
+          10,
+          14
+        ]
+      },
+      "read": null
+    },
+    {
+      "name": "sans `by` : entrée ignorée",
+      "key": "1:7/2:10",
+      "value": {
+        "to": "2:10",
+        "known": {
+          "1": 9
+        }
+      },
+      "read": null
+    },
+    {
+      "name": "`by` dont la fin dépasse 32 bits : entrée ignorée",
+      "key": "1:7/2:10",
+      "value": {
+        "to": "2:10",
+        "by": [
+          2,
+          10,
+          4294967296
+        ]
+      },
+      "read": null
+    },
+    {
+      "name": "`by` dont une horloge n'est pas un entier : entrée ignorée",
+      "key": "1:7/2:10",
+      "value": {
+        "to": "2:10",
+        "by": [
+          2,
+          10,
+          14.5
+        ]
+      },
+      "read": null
+    },
+    {
+      "name": "`by` négatif : entrée ignorée",
+      "key": "1:7/2:10",
+      "value": {
+        "to": "2:10",
+        "by": [
+          2,
+          10,
+          -1
+        ]
+      },
+      "read": null
+    },
+    {
+      "name": "`by` qui n'est pas fait de trois nombres : entrée ignorée",
+      "key": "1:7/2:10",
+      "value": {
+        "to": "2:10",
+        "by": [
+          2,
+          "10",
+          14
+        ]
+      },
+      "read": null
+    },
+    {
+      "name": "`by` de quatre nombres : entrée ignorée",
+      "key": "1:7/2:10",
+      "value": {
+        "to": "2:10",
+        "by": [
+          2,
+          10,
+          14,
+          15
+        ]
+      },
+      "read": null
+    },
+    {
+      "name": "`by` dont le client contredit la clé : entrée ignorée",
+      "key": "1:7/2:10",
+      "value": {
+        "to": "2:10",
+        "by": [
+          3,
+          10,
+          14
+        ]
+      },
+      "read": null
+    },
+    {
+      "name": "`by` dont le début contredit la clé : entrée ignorée",
+      "key": "1:7/2:10",
+      "value": {
+        "to": "2:10",
+        "by": [
+          2,
+          11,
+          14
+        ]
+      },
+      "read": null
+    },
+    {
+      "name": "`by` qui finit avant de commencer : entrée ignorée",
+      "key": "1:7/2:10",
+      "value": {
+        "to": "2:10",
+        "by": [
+          2,
+          10,
+          9
+        ]
+      },
+      "read": null
+    },
+    {
+      "name": "valeur qui n'est pas une carte : entrée ignorée",
+      "key": "1:7/2:10",
+      "value": "2:10",
+      "read": null
+    },
+    {
+      "name": "provenance dont une horloge dépasse 32 bits : écartée, l'entrée le dit",
+      "key": "1:7/2:10",
+      "value": {
+        "to": "2:10",
+        "by": [
+          2,
+          10,
+          14
+        ],
+        "src": [
+          2,
+          11,
+          1,
+          4294967296,
+          3
+        ]
+      },
+      "read": {
+        "to": "2:10",
+        "by": [
+          2,
+          10,
+          14
+        ],
+        "known": {},
+        "damaged": true
+      }
+    },
+    {
+      "name": "provenance dont une suite sortirait des horloges de Yjs : écartée",
+      "key": "1:7/2:10",
+      "value": {
+        "to": "2:10",
+        "by": [
+          2,
+          10,
+          14
+        ],
+        "src": [
+          2,
+          0,
+          1,
+          4294967295,
+          5
+        ]
+      },
+      "read": {
+        "to": "2:10",
+        "by": [
+          2,
+          10,
+          14
+        ],
+        "known": {},
+        "damaged": true
+      }
+    },
+    {
+      "name": "provenance dont la copie sortirait des horloges de Yjs : écartée",
+      "key": "1:7/2:10",
+      "value": {
+        "to": "2:10",
+        "by": [
+          2,
+          10,
+          14
+        ],
+        "src": [
+          2,
+          4294967293,
+          1,
+          8,
+          3
+        ]
+      },
+      "read": {
+        "to": "2:10",
+        "by": [
+          2,
+          10,
+          14
+        ],
+        "known": {},
+        "damaged": true
+      }
+    },
+    {
+      "name": "provenance dont un client dépasse 53 bits : écartée",
+      "key": "1:7/2:10",
+      "value": {
+        "to": "2:10",
+        "by": [
+          2,
+          10,
+          14
+        ],
+        "src": [
+          2,
+          11,
+          9007199254740993,
+          8,
+          3
+        ]
+      },
+      "read": {
+        "to": "2:10",
+        "by": [
+          2,
+          10,
+          14
+        ],
+        "known": {},
+        "damaged": true
+      }
+    },
+    {
+      "name": "provenance qui n'est pas faite de suites de cinq nombres : écartée",
+      "key": "1:7/2:10",
+      "value": {
+        "to": "2:10",
+        "by": [
+          2,
+          10,
+          14
+        ],
+        "src": [
+          2,
+          11,
+          1,
+          8
+        ]
+      },
+      "read": {
+        "to": "2:10",
+        "by": [
+          2,
+          10,
+          14
+        ],
+        "known": {},
+        "damaged": true
+      }
+    },
+    {
+      "name": "provenance dont un nombre n'est pas un entier positif : écartée",
+      "key": "1:7/2:10",
+      "value": {
+        "to": "2:10",
+        "by": [
+          2,
+          10,
+          14
+        ],
+        "src": [
+          2,
+          11,
+          1,
+          8.5,
+          3,
+          2,
+          14,
+          1,
+          -1,
+          1
+        ]
+      },
+      "read": {
+        "to": "2:10",
+        "by": [
+          2,
+          10,
+          14
+        ],
+        "known": {},
+        "damaged": true
+      }
+    },
+    {
+      "name": "provenance qui n'est pas une liste : écartée",
+      "key": "1:7/2:10",
+      "value": {
+        "to": "2:10",
+        "by": [
+          2,
+          10,
+          14
+        ],
+        "src": "2,11,1,8,3"
+      },
+      "read": {
+        "to": "2:10",
+        "by": [
+          2,
+          10,
+          14
+        ],
+        "known": {},
+        "damaged": true
+      }
+    },
+    {
+      "name": "provenance vide : lue, sans suite",
+      "key": "1:7/2:10",
+      "value": {
+        "to": "2:10",
+        "by": [
+          2,
+          10,
+          14
+        ],
+        "src": []
+      },
+      "read": {
+        "to": "2:10",
+        "by": [
+          2,
+          10,
+          14
+        ],
+        "known": {},
+        "src": [],
+        "damaged": false
+      }
+    },
+    {
+      "name": "une suite qui finit à la dernière horloge est lue",
+      "key": "1:7/2:10",
+      "value": {
+        "to": "2:10",
+        "by": [
+          2,
+          10,
+          14
+        ],
+        "src": [
+          2,
+          4294967290,
+          1,
+          4294967292,
+          3
+        ]
+      },
+      "read": {
+        "to": "2:10",
+        "by": [
+          2,
+          10,
+          14
+        ],
+        "known": {},
+        "src": [
+          2,
+          4294967290,
+          1,
+          4294967292,
+          3
+        ],
+        "damaged": false
+      }
+    }
+  ],
+  "origins": [
+    {
+      "name": "une suite : chaque caractère recopié a son origine, les autres n'en ont pas",
+      "lists": [
+        [
+          2,
+          11,
+          1,
+          8,
+          3
+        ]
+      ],
+      "asks": [
+        [
+          2,
+          10,
+          null,
+          null
+        ],
+        [
+          2,
+          11,
+          1,
+          8
+        ],
+        [
+          2,
+          13,
+          1,
+          10
+        ],
+        [
+          2,
+          14,
+          null,
+          null
+        ],
+        [
+          1,
+          11,
+          null,
+          null
+        ],
+        [
+          3,
+          11,
+          null,
+          null
+        ]
+      ]
+    },
+    {
+      "name": "plusieurs provenances de la même écriture, données dans le désordre",
+      "lists": [
+        [
+          2,
+          30,
+          1,
+          0,
+          2,
+          2,
+          20,
+          3,
+          5,
+          1
+        ],
+        [
+          4,
+          0,
+          1,
+          2,
+          2,
+          2,
+          11,
+          1,
+          8,
+          3
+        ]
+      ],
+      "asks": [
+        [
+          2,
+          11,
+          1,
+          8
+        ],
+        [
+          2,
+          20,
+          3,
+          5
+        ],
+        [
+          2,
+          21,
+          null,
+          null
+        ],
+        [
+          2,
+          31,
+          1,
+          1
+        ],
+        [
+          2,
+          32,
+          null,
+          null
+        ],
+        [
+          4,
+          1,
+          1,
+          3
+        ],
+        [
+          4,
+          2,
+          null,
+          null
+        ]
+      ]
+    },
+    {
+      "name": "suites abîmées qui se chevauchent : la dernière qui commence au caractère ou avant lui répond seule",
+      "lists": [
+        [
+          2,
+          0,
+          1,
+          100,
+          10,
+          2,
+          5,
+          3,
+          0,
+          2
+        ]
+      ],
+      "asks": [
+        [
+          2,
+          4,
+          1,
+          104
+        ],
+        [
+          2,
+          5,
+          3,
+          0
+        ],
+        [
+          2,
+          6,
+          3,
+          1
+        ],
+        [
+          2,
+          7,
+          null,
+          null
+        ],
+        [
+          2,
+          9,
+          null,
+          null
+        ]
+      ]
+    },
+    {
+      "name": "suites abîmées qui commencent au même caractère : rangées par leurs cinq nombres",
+      "lists": [
+        [
+          2,
+          5,
+          3,
+          0,
+          4
+        ],
+        [
+          2,
+          5,
+          1,
+          7,
+          2,
+          2,
+          5,
+          3,
+          0,
+          1
+        ]
+      ],
+      "asks": [
+        [
+          2,
+          5,
+          3,
+          0
+        ],
+        [
+          2,
+          6,
+          3,
+          1
+        ],
+        [
+          2,
+          8,
+          3,
+          3
+        ],
+        [
+          2,
+          9,
+          null,
+          null
+        ]
+      ]
+    },
+    {
+      "name": "aux dernières horloges",
+      "lists": [
+        [
+          9007199254740991,
+          4294967290,
+          9007199254740991,
+          0,
+          5
+        ]
+      ],
+      "asks": [
+        [
+          9007199254740991,
+          4294967294,
+          9007199254740991,
+          4
+        ],
+        [
+          9007199254740991,
+          4294967295,
+          null,
+          null
+        ]
+      ]
+    }
+  ],
+  "notes": [
+    {
+      "name": "témoin lisible",
+      "key": "!5:3/7:1",
+      "source": "5:3"
+    },
+    {
+      "name": "client nul et horloge nulle",
+      "key": "!0:0/0:0",
+      "source": "0:0"
+    },
+    {
+      "name": "zéro de tête dans le client qui retire",
+      "key": "!5:3/007:1",
+      "source": null
+    },
+    {
+      "name": "zéro de tête dans l'horloge qui retire",
+      "key": "!5:3/7:01",
+      "source": null
+    },
+    {
+      "name": "zéro de tête dans la source",
+      "key": "!05:3/7:1",
+      "source": null
+    },
+    {
+      "name": "client de la source au-delà de 53 bits",
+      "key": "!9007199254740992:3/7:1",
+      "source": null
+    },
+    {
+      "name": "client qui retire au plus grand entier sûr",
+      "key": "!5:3/9007199254740991:1",
+      "source": "5:3"
+    },
+    {
+      "name": "horloge qui retire au-delà de 32 bits",
+      "key": "!5:3/7:4294967296",
+      "source": null
+    },
+    {
+      "name": "horloge de la source à la dernière valeur de 32 bits",
+      "key": "!5:4294967295/7:1",
+      "source": "5:4294967295"
+    },
+    {
+      "name": "sans le point d'exclamation : une clé d'entrée, pas un témoin",
+      "key": "5:3/7:1",
+      "source": null
+    },
+    {
+      "name": "sans l'écriture qui retire",
+      "key": "!5:3",
+      "source": null
+    },
+    {
+      "name": "signe négatif",
+      "key": "!5:3/-7:1",
+      "source": null
+    },
+    {
+      "name": "espace",
+      "key": "!5:3/7: 1",
+      "source": null
+    },
+    {
+      "name": "chiffres d'une autre écriture que l'ASCII",
+      "key": "!5:3/７:1",
+      "source": null
+    }
+  ]
+}

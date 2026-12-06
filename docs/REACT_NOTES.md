@@ -577,3 +577,11 @@ AttachmentsDialog.tsx`, M2.2). Des milliers de boutons tabulables rendraient la 
   (`queueMicrotask`) ; les suivants viennent de transactions, hors de tout rendu. Autre piège du même endroit :
   une page rouverte crée son nouvel éditeur **avant** que l'ancien ne soit détruit, donc le nettoyage de l'ancien
   ne doit retirer que ce qui lui appartient. Côté Angular, c'est l'erreur `ExpressionChangedAfterItHasBeenChecked`.
+- **Un fichier de composant n'exporte que des composants** (`features/editor/blockTransforms.ts`, #592). La liste
+  des transformations d'un bloc vivait dans `BlockHandle.tsx` ; un essai qui en avait besoin aurait demandé de
+  l'exporter à côté du composant. Fast Refresh (le rechargement à chaud de Vite) ne sait garder l'état d'un
+  composant que si son module n'exporte que des composants : avec une constante exportée en plus, toute
+  modification du fichier recharge la page entière, et ESLint le signale (`react-refresh/only-export-components`).
+  Les données et les fonctions partagées vont donc dans un module voisin sans JSX, que le composant et les essais
+  importent. Côté Angular, c'est sortir une constante du fichier du composant vers un fichier `*.model.ts`, sauf
+  qu'ici l'outil de développement en dépend.
