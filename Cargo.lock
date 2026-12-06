@@ -412,7 +412,7 @@ dependencies = [
 
 [[package]]
 name = "bestiaire-updater"
-version = "0.2.0-beta.6"
+version = "0.2.0-beta.7"
 dependencies = [
  "base64 0.22.1",
  "bestiaire-net",
@@ -3013,7 +3013,7 @@ dependencies = [
 
 [[package]]
 name = "inkoi"
-version = "0.2.0-beta.6"
+version = "0.2.0-beta.7"
 dependencies = [
  "async-trait",
  "bestiaire-ai",
@@ -3052,7 +3052,7 @@ dependencies = [
 
 [[package]]
 name = "inkoi-book"
-version = "0.2.0-beta.6"
+version = "0.2.0-beta.7"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -3072,7 +3072,7 @@ dependencies = [
 
 [[package]]
 name = "inkoi-connectors"
-version = "0.2.0-beta.6"
+version = "0.2.0-beta.7"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -3093,7 +3093,7 @@ dependencies = [
 
 [[package]]
 name = "inkoi-core"
-version = "0.2.0-beta.6"
+version = "0.2.0-beta.7"
 dependencies = [
  "aho-corasick",
  "argon2",
@@ -3128,7 +3128,7 @@ dependencies = [
 
 [[package]]
 name = "inkoi-links"
-version = "0.2.0-beta.6"
+version = "0.2.0-beta.7"
 dependencies = [
  "bestiaire-net",
  "reqwest",
@@ -3141,7 +3141,7 @@ dependencies = [
 
 [[package]]
 name = "inkoi-sync"
-version = "0.2.0-beta.6"
+version = "0.2.0-beta.7"
 dependencies = [
  "argon2",
  "chacha20poly1305",

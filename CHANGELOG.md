@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.0-beta.7](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.6...v0.2.0-beta.7) (2026-12-06)
+
+
+### ✨ Nouveautés
+
+* **core:** recherche insensible aux caractères spéciaux (œ, đ, ß, apostrophes, tirets), partout ([#603](https://github.com/MrBiggleux/inkoi/issues/603)) ([9190bba](https://github.com/MrBiggleux/inkoi/commit/9190bba19634c2518921e0d8b7f01f6ef6025168))
+
+
+### 🐛 Corrections
+
+* **editor:** un bloc déplacé sur un appareil garde ce qui s'y tape au même moment sur un autre ([#604](https://github.com/MrBiggleux/inkoi/issues/604)) ([5b46dd5](https://github.com/MrBiggleux/inkoi/commit/5b46dd5bf2286729bc792475cb684fa7f6f4f7df))
+
 ## [0.2.0-beta.6](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.5...v0.2.0-beta.6) (2026-12-03)
 
 
