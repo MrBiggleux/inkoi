@@ -756,12 +756,13 @@ demandent en plus les trois suivants. Aucun carnet de l'auteur n'entre dans le d
 
 - `spike(ink): lire une sauvegarde GoodNotes (format des carnets)` (M, C5.2). Tracés décodés en entier, éléments
   supprimés, ordre des pages ; format écrit dans `docs/formats/goodnotes.md` ; fichiers d'essai fabriqués.
-- `feat(import): importer une sauvegarde GoodNotes, dossiers, carnets et fonds de page` (L, G1.1, C5.6). Lecteur
-  dans le cœur, en flux ; bilan, annulation, aucun doublon au réimport.
+- `feat(import): importer une sauvegarde GoodNotes, dossiers, carnets et fonds de page` (L, G1.1, C5.6, G1.6).
+  Lecteur dans le cœur, en flux ; bilan, annulation, aucun doublon au réimport ; après la taille des pages, pour les
+  planificateurs en paysage.
 - `feat(import): tracés d'une sauvegarde GoodNotes` (L, G1.2). L'encre arrive en tracés modifiables, alignés sur le
   fond.
 - `feat(import): zones de texte et images d'une sauvegarde GoodNotes` (M, G1.2, C5.5). Texte simple à ce stade ;
-  JPEG 2000 converti à l'import.
+  JPEG 2000 converti à l'import, décodeur choisi par un essai en local.
 - `feat(ink): liens d'un PDF cliquables dans un carnet` (M, C5.6). Onglets et calendrier des planificateurs :
   30 000 à 105 000 liens internes par PDF.
 - `feat(ink): pages de carnet à la taille et à l'orientation de leur PDF` (M, C5.6). Décision d'architecture

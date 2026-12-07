@@ -5455,9 +5455,9 @@ Demande de l'auteur (20 novembre 2026) : reprendre ses documents Craft. Craft ex
     epique: 'G1',
     titre: 'feat(import): importer une sauvegarde GoodNotes, dossiers, carnets et fonds de page',
     taille: 'L',
-    dependances: ['G1.1', 'C5.6'],
+    dependances: ['G1.1', 'C5.6', 'G1.6'],
     contexte:
-      'Après {{G1.1}}. Le modèle des carnets suffit pour cette étape : une page porte déjà son fond PDF (`pdf = { ref, page, width, height }`, {{C5.6}}), et un PDF de plusieurs pages peut servir de fond à autant de pages.',
+      'Après {{G1.1}}. Le modèle des carnets suffit pour cette étape : une page porte déjà son fond PDF (`pdf = { ref, page, width, height }`, {{C5.6}}), et un PDF de plusieurs pages peut servir de fond à autant de pages. Les planificateurs de l’auteur sont en paysage, à la taille de leur PDF : {{G1.6}} passe avant cet import (décision du 7 décembre 2026, après l’étude du format), pour qu’ils n’arrivent pas en petit sur un A4 en portrait.',
     aFaire: [
       'Lecteur dans le cœur (`inkoi-core`, sans Tauri, testable seul) : le ZIP et ses carnets lus en flux, sans tout charger en mémoire (un carnet de la sauvegarde de l’auteur pèse 111 Mo)',
       'Dossiers repris avec leur arborescence et leur icône ; un carnet par fichier `.goodnotes`, ses pages dans l’ordre, chaque PDF de fond gardé une seule fois en pièce jointe',
@@ -5486,6 +5486,7 @@ Demande de l'auteur (20 novembre 2026) : reprendre ses documents Craft. Craft ex
       'Convertir chaque tracé décodé ({{G1.1}}) en tracé d’Inkoi, dans le repère de la page (le fond PDF et l’encre restent alignés)',
       'Stylo et surligneur ; un style de stylo qu’Inkoi n’a pas devient un stylo, et le bilan le dit',
       'Éléments supprimés dans GoodNotes : non repris',
+      'Surligneur et styles de stylo : vérifiés en local sur le carnet d’essai de l’auteur (`docs/formats/goodnotes.md`, § 12) ; sans ce carnet, le bilan de la PR dit ce qui n’a pas pu l’être',
       'Mesurer l’import et l’ouverture d’un carnet de 713 tracés sur 3 pages, puis d’un carnet de 50 000 tracés fabriqué (ADR 0007)',
     ],
     criteres: [
@@ -5507,6 +5508,8 @@ Demande de l'auteur (20 novembre 2026) : reprendre ses documents Craft. Craft ex
     aFaire: [
       'Zones de texte : position, largeur, taille, couleur et texte, en zone de texte d’Inkoi ({{C5.5}}) ; la mise en forme du RTF est perdue à ce stade, le bilan le dit ({{G1.8}})',
       'Images : PNG et JPEG en images de page, par la règle des images des documents (épique M1) ; JPEG 2000 converti à l’import, dans le cœur',
+      'Décodeur JPEG 2000 : choisi par un essai en local sur les 480 images de l’auteur, un décodeur en Rust pur d’abord, à défaut une bibliothèque compilée avec l’application (comme whisper.cpp) ; jamais le décodeur du système, absent hors des systèmes d’Apple',
+      'Zones de texte : vérifiées en local sur le carnet d’essai de l’auteur (`docs/formats/goodnotes.md`, § 12)',
       'Une image qui ne se convertit pas est listée, la page arrive sans elle',
     ],
     criteres: [
