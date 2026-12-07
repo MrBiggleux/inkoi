@@ -27,3 +27,4 @@ statut **proposé** tant que l'auteur ne l'a pas validée ; elle passe alors à 
 | [0019](0019-coque-immersive.md)                       | Coque immersive : l'interface suit la page, palettes propres à Inkoi         | accepté             |
 | [0020](0020-images-en-pieces-jointes.md)              | Images des documents : en pièces jointes, plus dans le contenu               | accepté             |
 | [0021](0021-lignes-ouvertes-comme-des-pages.md)       | Bases : une ligne s'ouvre comme une page (icône, couverture, onglet, liens)  | accepté             |
+| [0022](0022-taille-des-pages-de-carnet.md)            | Carnets : une page à la taille et à l'orientation de son PDF                 | accepté             |
