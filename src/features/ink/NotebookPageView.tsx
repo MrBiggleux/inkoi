@@ -79,6 +79,12 @@ export interface PageViewProps {
   paper: PaperStyle;
   paperColor: PaperColor;
   scale: number;
+  /**
+   * Échelle à laquelle les canevas sont dessinés : celle de l'affichage, sauf pendant que la zone
+   * des pages change de largeur. Les canevas sont alors étirés par leur style, puis redessinés une
+   * fois la largeur stable (#628).
+   */
+  resolution: number;
   /** Proche de l'écran : canevas et décorations montés ; sinon, le papier seul. */
   visible: boolean;
   index: number;
@@ -154,6 +160,7 @@ function PageInk({
   page,
   paperColor,
   scale,
+  resolution,
   tool,
   ink,
   highlight,
@@ -224,13 +231,13 @@ function PageInk({
     (canvas: HTMLCanvasElement | null) => {
       if (!canvas) return null;
       const dpr = window.devicePixelRatio || 1;
-      canvas.width = Math.round(PAGE_WIDTH * scale * dpr);
-      canvas.height = Math.round(PAGE_HEIGHT * scale * dpr);
+      canvas.width = Math.round(PAGE_WIDTH * resolution * dpr);
+      canvas.height = Math.round(PAGE_HEIGHT * resolution * dpr);
       const ctx = canvas.getContext('2d')!;
-      ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
+      ctx.setTransform(resolution * dpr, 0, 0, resolution * dpr, 0, 0);
       return ctx;
     },
-    [scale],
+    [resolution],
   );
 
   // Redessine les tracés validés quand ils changent ou au zoom. Pendant un geste sur une

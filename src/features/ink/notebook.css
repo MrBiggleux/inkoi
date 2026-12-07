@@ -49,9 +49,11 @@
   border-radius: 50%;
   background: currentColor;
 }
+/* Zone des pages : sa largeur est celle que la page ajustée occupe (issue 628). Pas de
+   `justify-content: center` : une colonne plus large que la zone déborderait des deux côtés, et
+   Chromium ne fait pas défiler vers la gauche. La colonne centre elle-même ses pages. */
 .paper-viewport {
   display: flex;
-  justify-content: center;
 }
 .paper {
   position: relative;

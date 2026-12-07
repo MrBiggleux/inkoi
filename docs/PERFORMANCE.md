@@ -657,6 +657,54 @@ précédentes de l'interface.
   à l'arrêt, les 200 liens de chaque page visible sont là (400 à 600 boutons) sans tâche longue.
 - Import du PDF de 100 000 liens : 4,7 à 6,2 s selon l'ordre de passage, avant comme après (code d'import inchangé).
 
+### Largeur ajustée d'un carnet (#628, 7 décembre 2026)
+
+La page d'un carnet suit maintenant la largeur de sa zone (`pageFit.ts`, `NotebookEditor.tsx`) : l'échelle change
+donc à chaque largeur que prend la zone pendant qu'on redimensionne la fenêtre ou qu'un panneau s'ouvre. Pour que
+l'encre n'en paie pas le prix, l'échelle d'affichage (`scale`) et celle des canevas (`resolution`) sont séparées :
+la page suit la zone à chaque image, ses canevas sont étirés par leur style, puis redessinés une seule fois, 150 ms
+après la dernière largeur. Au repos, les deux échelles sont égales : le chemin du tracé est le même qu'avant.
+
+Moteur de démonstration (`npm run dev`), carnet « Croquis », Chromium sans écran à 1 280 × 800, sans accélération
+graphique, les deux panneaux ouverts (zone de 623 px). Le script de mesure n'est pas dans le dépôt.
+
+| Mesure                                                      | Avant (`main`)      | Après                |
+| ----------------------------------------------------------- | ------------------- | -------------------- |
+| Trait : temps du gestionnaire par point (4 800 points)      | médiane < 0,1 ms    | médiane < 0,1 ms     |
+| … 95 % / maximum                                            | 0,1 ms / 2,8 à 3,3  | 0,1 ms / 1,8 à 2,3   |
+| Canevas d'une page à 100 %                                  | 1 000 × 1 414 px    | 623 × 881 px         |
+| Zone redimensionnée à chaque image (91 images, 43 largeurs) | la page ne suit pas | la page suit         |
+| … intervalle entre deux images, médiane / 95 %              | 16,6 ms / 17 ms     | 16,7 ms / 26 à 36 ms |
+| … canevas remis à zéro pendant le redimensionnement         | 0                   | 0                    |
+| Fenêtre de 1 280 à 880 px en 41 pas, trois pages à l'écran  | la page ne suit pas | 0 pendant, 6 après   |
+
+- **Le trait ne change pas** : même temps par point, sur un canevas plus petit (la page ne déborde plus de sa
+  zone). La mesure porte sur le gestionnaire (événements de pointeur fabriqués), pas sur l'affichage à l'écran,
+  que seul un appareil à stylet donne (`Mode développeur → Latence du trait`).
+- **Un redimensionnement coûte un rendu React par largeur**, sans redessin : quelques images prennent deux
+  intervalles (95 % à 26–36 ms) là où, avant, rien ne bougeait puisque la page gardait ses 1 000 px. Les six
+  remises à zéro d'après sont le redessin unique des trois pages à l'écran (deux canevas par page).
+- **Aucune boucle** : la barre verticale du défilement, qui prend sa place dans la zone, ne fait pas osciller la
+  largeur (`nextZone` : une largeur regagnée est essayée une fois). 33 hauteurs de fenêtre autour du seuil où le
+  carnet commence à dépasser, 30 images chacune : aucune largeur instable, aucune erreur de `ResizeObserver`.
+  Le refus d'une largeur tombe dès que la hauteur visible, le nombre de pages ou le zoom change.
+- **Ce que l'on regarde ne glisse pas** : le point au milieu de l'écran est retenu en unités de page, un axe
+  après l'autre, et seul un vrai défilement le change. Le relire à chaque largeur perdait une fraction de pixel
+  par pas, toujours dans le même sens : le défilement est tronqué au pixel, et Chromium le corrige encore quand
+  la barre du carnet change de hauteur. Point au milieu de l'écran, page 7 d'un carnet de 12 pages, fenêtre de
+  1 260 à 390 px puis retour :
+
+  | Redimensionnement                  | Avant                  | Après                  |
+  | ---------------------------------- | ---------------------- | ---------------------- |
+  | pas de 20 px, 60 ms entre deux pas | 707 → 691 → 675 unités | 707 → 707 → 707 unités |
+  | pas de 20 px sans attente          | 707 → 715 → 712 unités | 707 → 707 → 707 unités |
+  | saut de 1 260 à 390 px et retour   | non mesuré             | 707 → 707 → 707 unités |
+
+  Pendant le redimensionnement, le milieu reste entre 705,5 et 707,5 unités (un pixel à l'échelle de la page),
+  sans s'accumuler. Le zoom à la molette reprend le même point d'un cran à l'autre tant que le pointeur et le
+  défilement ne bougent pas : il perdait 1,7 unité en quatre crans dans la géométrie simulée des essais
+  (`NotebookFit.test.tsx`).
+
 ## Export PDF d'un livre (L1.5)
 
 Mesuré le 23 novembre 2026, build de production, 4 cœurs :

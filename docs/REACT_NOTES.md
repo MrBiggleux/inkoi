@@ -619,3 +619,27 @@ AttachmentsDialog.tsx`, M2.2). Des milliers de boutons tabulables rendraient la 
   n'a rien à viser au moment du saut. L'identifiant attendu est gardé dans une ref (`focusAfter`), et un effet qui
   dépend de la plage affichée pose le focus dès que la page existe, puis vide la ref. Une ref et pas un état : la
   changer ne doit pas redessiner. Côté Angular, c'est attendre `ngAfterViewInit` ou un `ViewChildren.changes`.
+- **Mesurer un élément que son contenu ne tient pas ouvert** (`features/ink/NotebookEditor.tsx`, `pageFit.ts`,
+  #628). La page d'un carnet s'ajuste à la largeur de sa zone. La mesure se faisait sur la colonne des pages, qui a
+  `min-width: min-content` : la page, dessinée d'après cette mesure, tenait la colonne à sa propre largeur, et la
+  mesure ne pouvait plus rétrécir (elle s'emballait même au zoom). Un `ResizeObserver` se pose sur le conteneur qui
+  reçoit sa taille du dehors (`.paper-viewport`, `min-width: 0`), jamais sur un élément dont la taille dépend de ce
+  que l'on dessine avec la mesure. Trois détails vont avec. La première mesure se fait dans `useLayoutEffect` :
+  l'état posé là est rendu avant l'affichage, la page n'apparaît pas une image à la mauvaise taille. Le calcul
+  (largeur ajustée, barre de défilement qui apparaît et disparaît, point gardé à l'écran) est dans un module sans
+  React ni DOM : jsdom ne fait pas de mise en page, des fonctions pures s'essaient sans elle. Enfin deux échelles :
+  celle de l'affichage suit la zone à chaque image (un rendu React, des styles), celle des canevas attend que la
+  zone soit stable (un `setTimeout` relancé par un effet), parce que redessiner l'encre à chaque image d'un
+  redimensionnement coûterait bien plus. Côté Angular, ce serait un `ResizeObserver` dans une directive, la
+  première mesure dans `ngAfterViewInit` suivie d'un `detectChanges()`, et un `debounceTime` sur le flux des
+  largeurs pour le redessin.
+- **Retenir ce que l'on regarde dans une ref, pas le relire à chaque rendu** (`features/ink/NotebookEditor.tsx`,
+  #628). Quand l'échelle change, la page en cours doit rester au milieu. Relire le point au milieu de l'écran
+  avant chaque mise à l'échelle faisait glisser la vue : le défilement est arrondi au pixel, et l'erreur d'un pas
+  devenait le point de départ du suivant (16 unités de page sur un redimensionnement aller et retour). Le point
+  est donc retenu dans une ref (`middle`), en unités de page, et seuls les événements de défilement le changent.
+  Une ref et pas un état : il change à chaque défilement sans rien redessiner, et l'effet qui replace la vue
+  (`useLayoutEffect` sur l'échelle) le lit au moment où il en a besoin. Les fonctions qui le lisent (`keepMiddle`,
+  `pointOn`) sont publiées dans des refs à chaque rendu, pour que l'écouteur posé une seule fois appelle toujours
+  la dernière version. Côté Angular, c'est un champ de la classe que modifie un `@HostListener('scroll')`, hors
+  du cycle de détection des changements.

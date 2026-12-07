@@ -90,6 +90,15 @@ import {
   setPageStrokes,
   withLoadedStrokes,
 } from './notebookPages';
+import {
+  fitScale,
+  nextZone,
+  placeOf,
+  pointAt,
+  type PagePoint,
+  type Zone,
+  type ZoneMeasure,
+} from './pageFit';
 import { PageStrip } from './PageStrip';
 import type { SelectionAction } from './SelectionBox';
 import { PAPERS, paletteOf } from './paper';
@@ -126,6 +135,8 @@ const ZOOM_STEPS = [0.4, 0.5, 0.67, 0.8, 1, 1.25, 1.5, 2, 2.5, 3];
 const OVERSCAN = 1;
 /** Marge laissée au-dessus d'une page où l'on arrive, en pixels. */
 const PAGE_MARGIN = 12;
+/** Largeur de la zone restée stable ce temps-là (ms) : les canevas sont redessinés à sa taille. */
+const SETTLE_MS = 150;
 
 /** Nom affiché d'une encre ; une encre sans nom connu garde sa valeur. */
 function inkName(color: string, defaultInk: string, t: Translate): string {
@@ -135,6 +146,12 @@ function inkName(color: string, defaultInk: string, t: Translate): string {
 }
 
 const clampZoom = (z: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
+
+/** Milieu, à l'écran, de ce que l'on voit du carnet : la zone des pages dans son défilement. */
+function viewCentre(el: HTMLElement, zone: HTMLElement) {
+  const view = zone.getBoundingClientRect();
+  return { x: view.left + view.width / 2, y: el.getBoundingClientRect().top + el.clientHeight / 2 };
+}
 
 /** Étape d'annulation : la page telle qu'elle était (tracés, images, textes). */
 interface HistoryEntry {
@@ -201,10 +218,22 @@ export function NotebookEditor({ page }: { page: Page }) {
   const paperMenu = useAnchor();
 
   const columnRef = useRef<HTMLDivElement>(null);
+  const zoneRef = useRef<HTMLDivElement>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
+  // Largeur ajustée (`base`) : l'échelle à laquelle une page occupe la largeur de sa zone ; le
+  // zoom se règle autour. `drawnBase` la suit une fois la zone stable : c'est l'échelle des
+  // canevas, qui ne sont pas redessinés à chaque image d'un redimensionnement (#628).
   const [base, setBase] = useState(1);
+  const [drawnBase, setDrawnBase] = useState(1);
   const [zoom, setZoom] = useState(1);
   const scale = base * zoom;
+  const resolution = drawnBase * zoom;
+  const scaleRef = useRef(scale);
+  const zoomRef = useRef(zoom);
+  useLayoutEffect(() => {
+    scaleRef.current = scale;
+    zoomRef.current = zoom;
+  });
   const [range, setRange] = useState<[number, number]>([0, 2]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const current = notebook.pages[Math.min(currentIndex, notebook.pages.length - 1)];
@@ -259,18 +288,124 @@ export function NotebookEditor({ page }: { page: Page }) {
 
   const scroller = () => columnRef.current?.closest<HTMLElement>('.page-scroll') ?? null;
 
-  // Largeur ajustée : la colonne des pages (responsive, mobile compris).
+  // Point du carnet à remettre à sa place après un changement d'échelle (zoom, largeur de la
+  // zone) : à l'endroit de l'écran donné (`at`), sinon au milieu de ce que l'on voit.
+  const anchor = useRef<{ point: PagePoint; at?: { x: number; y: number } } | null>(null);
+  // Milieu de ce que l'on voit, relevé quand on fait défiler. Quand la fenêtre rétrécit, la barre
+  // du carnet passe sur plus de lignes et pousse les pages avant même que la zone ne soit
+  // mesurée : c'est ce point-là, d'avant, qui dit quelle page on regardait.
+  const middle = useRef<PagePoint | null>(null);
+  /** Point du carnet à un endroit de l'écran (par défaut, le milieu de ce que l'on voit). */
+  const pointOn = (at?: { x: number; y: number }) => {
+    const el = scroller();
+    const column = columnRef.current;
+    const zone = zoneRef.current;
+    if (!el || !column || !zone) return null;
+    const { x, y } = at ?? viewCentre(el, zone);
+    return pointAt(column.getBoundingClientRect(), scaleRef.current, GAP, x, y);
+  };
+  const pointOnRef = useRef(pointOn);
+  // Défilement (vertical, horizontal) au moment où le milieu a été retenu.
+  const middleAt = useRef({ top: 0, left: 0 });
+  /**
+   * Retient le milieu de ce que l'on voit, un axe après l'autre : celui de `kept` sur un axe qui
+   * n'a pas défilé depuis, ou où `kept` est encore au milieu à l'arrondi près ; sinon le point lu
+   * à l'écran. Le navigateur arrondit le défilement au pixel, Chromium le corrige encore pour
+   * garder un élément en place quand la barre du carnet change de hauteur, et la zone qui
+   * rétrécit déplace son milieu horizontal sans défiler : relire le milieu à chaque fois perdait
+   * une fraction de pixel par pas d'un redimensionnement, toujours dans le même sens (32 unités
+   * de page sur 28 pas aller et retour). Seul un vrai défilement le change.
+   */
+  const keepMiddle = (kept: PagePoint | null) => {
+    const el = scroller();
+    const column = columnRef.current;
+    const zone = zoneRef.current;
+    if (!el || !column || !zone) return;
+    const box = column.getBoundingClientRect();
+    const centre = viewCentre(el, zone);
+    const seen = pointAt(box, scaleRef.current, GAP, centre.x, centre.y);
+    const was = middleAt.current;
+    const at = kept && placeOf(box, scaleRef.current, GAP, kept);
+    const keepY = at && (el.scrollTop === was.top || Math.abs(at.y - centre.y) < 1.5);
+    const keepX = at && (zone.scrollLeft === was.left || Math.abs(at.x - centre.x) < 1.5);
+    middle.current = {
+      ...(keepY ? kept : seen),
+      x: keepX ? kept.x : seen.x,
+    };
+    middleAt.current = { top: el.scrollTop, left: zone.scrollLeft };
+  };
+  const keepMiddleRef = useRef(keepMiddle);
   useLayoutEffect(() => {
-    const column = columnRef.current!;
-    const observer = new ResizeObserver(([entry]) =>
-      setBase(Math.min(1.4, Math.max(0.2, entry.contentRect.width / PAGE_WIDTH))),
-    );
-    observer.observe(column);
-    return () => observer.disconnect();
+    pointOnRef.current = pointOn;
+    keepMiddleRef.current = keepMiddle;
+  });
+
+  // Largeur ajustée : celle de la zone des pages (`.paper-viewport`), que son contenu ne tient
+  // pas ouverte ; la colonne, elle, ne descend jamais sous la largeur de la page qu'elle porte
+  // (#628). Elle suit la zone dans les deux sens : fenêtre, panneaux, bande des miniatures.
+  //
+  // Astuce React : un état posé dans `useLayoutEffect` est rendu avant que le navigateur
+  // n'affiche quoi que ce soit ; la page arrive donc à la bonne largeur, sans image à 1 000 px.
+  // Les mesures suivantes viennent d'un `ResizeObserver`, l'équivalent d'un `@HostListener` de
+  // redimensionnement qui écouterait un élément plutôt que la fenêtre.
+  const refit = useRef<() => void>(() => undefined);
+  useLayoutEffect(() => {
+    const zone = zoneRef.current!;
+    const el = scroller();
+    const read = (): ZoneMeasure => ({
+      // Largeur calculée, arrondie vers le bas : une page plus large que sa zone d'une fraction
+      // de pixel (écran à 125 % ou 150 %) ferait apparaître un défilement horizontal.
+      width: Math.floor(parseFloat(getComputedStyle(zone).width)),
+      // La barre verticale du défilement prend sa place dans la zone : `nextZone` en tient compte.
+      scrollbar: el ? el.offsetWidth - el.clientWidth : 0,
+      layout: `${el?.clientHeight}|${latest.current.pages.length}|${zoomRef.current}`,
+    });
+    let last: Zone | null = null;
+    const fit = () => {
+      const next = nextZone(last, read());
+      if (!next || next === last) return;
+      if (last) {
+        // La page en cours reste à l'écran : le milieu d'avant, à défaut ce que l'on voit.
+        const point = middle.current ?? pointOnRef.current();
+        if (point) anchor.current = { point };
+      } else {
+        // Première mesure : rien à garder en place, et les canevas sont dessinés tout de suite.
+        setDrawnBase(fitScale(next.width));
+      }
+      last = next;
+      setBase(fitScale(next.width));
+    };
+    fit();
+    refit.current = fit;
+    const observer = new ResizeObserver(fit);
+    observer.observe(zone);
+    // La hauteur de la fenêtre ne change pas la zone, mais elle décide si le carnet dépasse.
+    let frame = 0;
+    const onResize = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
+    };
+    window.addEventListener('resize', onResize);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+      window.removeEventListener('resize', onResize);
+    };
   }, []);
+  const pageCount = notebook.pages.length;
+  // Comme le nombre de pages et le zoom : une largeur refusée peut redevenir la bonne.
+  useEffect(() => {
+    refit.current();
+  }, [pageCount, zoom]);
+  // Les canevas attendent que la zone ait fini de bouger : étirés entre-temps, puis redessinés
+  // une seule fois à la taille finale, et non à chaque image d'un redimensionnement (ADR 0007).
+  useEffect(() => {
+    if (drawnBase === base) return;
+    const timer = window.setTimeout(() => setDrawnBase(base), SETTLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [base, drawnBase]);
 
   const pageStep = PAGE_HEIGHT * scale + GAP;
-  const pageCount = notebook.pages.length;
   // Pages à l'écran, calculées depuis le défilement : toutes ont la même hauteur.
   const measure = useCallback(() => {
     const el = scroller();
@@ -289,17 +424,27 @@ export function NotebookEditor({ page }: { page: Page }) {
     const el = scroller();
     if (!el) return;
     let frame = 0;
-    const onScroll = () => {
+    const onResize = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(measure);
     };
+    // Un défilement, et lui seul, change ce que l'on regarde (`middle`) : un redimensionnement
+    // déplace les pages sans que l'on ait choisi d'en voir une autre.
+    const zone = zoneRef.current;
+    const onScroll = () => {
+      keepMiddleRef.current(middle.current);
+      onResize();
+    };
     measure();
     el.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll);
+    // Défilement horizontal de la zone, au-delà de 100 % : il change aussi ce que l'on voit.
+    zone?.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onResize);
     return () => {
       cancelAnimationFrame(frame);
       el.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onScroll);
+      zone?.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onResize);
     };
   }, [measure]);
 
@@ -331,35 +476,48 @@ export function NotebookEditor({ page }: { page: Page }) {
 
   /* ── Zoom : Ctrl + molette, pincer, boutons ──────────────────────────── */
 
-  // Point à garder sous le pointeur après un zoom (position dans la colonne et à l'écran).
-  const anchor = useRef<{ x: number; y: number; cx: number; cy: number; scale: number } | null>(
+  // Point remis sous le pointeur au dernier cran de zoom, et le défilement qui l'y a mis. Tant que
+  // ni le pointeur ni le défilement n'ont bougé, le cran suivant reprend ce point plutôt que de le
+  // relire sur un défilement arrondi au pixel : un geste de vingt crans ne glisse pas.
+  const pinned = useRef<{ point: PagePoint; x: number; y: number; top: number; left: number }>(
     null,
   );
-  const zoomTo = useCallback(
-    (next: number, at?: { clientX: number; clientY: number }) => {
-      const el = scroller();
-      const column = columnRef.current;
-      if (el && column) {
-        const rect = column.getBoundingClientRect();
-        const cx = at?.clientX ?? rect.left + rect.width / 2;
-        const cy = at?.clientY ?? el.getBoundingClientRect().top + el.clientHeight / 2;
-        anchor.current = { x: cx - rect.left, y: cy - rect.top, cx, cy, scale };
-      }
-      setZoom(clampZoom(next));
-    },
-    [scale],
-  );
+  // Le point sous le pointeur (ou au milieu de l'écran) y reste après un zoom.
+  const zoomTo = useCallback((next: number, at?: { clientX: number; clientY: number }) => {
+    const screen = at && { x: at.clientX, y: at.clientY };
+    const p = pinned.current;
+    const still =
+      screen &&
+      p &&
+      p.x === screen.x &&
+      p.y === screen.y &&
+      p.top === scroller()?.scrollTop &&
+      p.left === zoneRef.current?.scrollLeft;
+    const point = still ? p.point : pointOnRef.current(screen);
+    if (point) anchor.current = { point, at: screen };
+    setZoom(clampZoom(next));
+  }, []);
+  // Après le rendu à la nouvelle échelle et avant l'affichage : le défilement remet le point
+  // retenu où il était, dans les deux sens.
   useLayoutEffect(() => {
     const a = anchor.current;
     const el = scroller();
     const column = columnRef.current;
+    const zone = zoneRef.current;
     anchor.current = null;
-    if (!a || !el || !column || a.scale === scale) return;
-    const ratio = scale / a.scale;
-    const rect = column.getBoundingClientRect();
-    el.scrollTop += rect.top + a.y * ratio - a.cy;
-    const strip = column.parentElement;
-    if (strip) strip.scrollLeft += rect.left + a.x * ratio - a.cx;
+    if (!el || !column || !zone) return;
+    if (a) {
+      const now = placeOf(column.getBoundingClientRect(), scale, GAP, a.point);
+      const to = a.at ?? viewCentre(el, zone);
+      el.scrollTop += now.y - to.y;
+      zone.scrollLeft += now.x - to.x;
+    }
+    pinned.current = a?.at
+      ? { point: a.point, ...a.at, top: el.scrollTop, left: zone.scrollLeft }
+      : null;
+    // Le point remis au milieu le reste, à l'arrondi près ; un point remis sous le pointeur, ou
+    // arrêté par un bord du défilement, laisse lire ce que l'on voit.
+    keepMiddleRef.current(a && !a.at ? a.point : null);
   }, [scale]);
   useEffect(() => {
     const column = columnRef.current;
@@ -1275,7 +1433,7 @@ export function NotebookEditor({ page }: { page: Page }) {
             onNeed={need}
           />
         )}
-        <div className="paper-viewport">
+        <div ref={zoneRef} className="paper-viewport">
           <div
             ref={columnRef}
             className="notebook-pages"
@@ -1295,6 +1453,7 @@ export function NotebookEditor({ page }: { page: Page }) {
                   paper={paper}
                   paperColor={paperColor}
                   scale={scale}
+                  resolution={resolution}
                   visible
                   index={range[0] + i}
                   total={pageCount}
