@@ -23,6 +23,7 @@ import { Popover, useAnchor } from '@/components/Popover';
 import { Switch } from '@/components/ui';
 import { useT } from '@/i18n';
 import { imageToDataUrl, pickImageFile } from '@/lib/files';
+import { droppedFiles } from '@/lib/dragOrigin';
 import type { PageCover as Cover } from '@/lib/types';
 import { toast } from '@/store/toasts';
 import {
@@ -89,7 +90,8 @@ export function CoverPicker({
   const onDrop = (event: DragEvent) => {
     event.preventDefault();
     setDragging(false);
-    void importImage(event.dataTransfer.files[0] ?? null);
+    // Fichier venu d'ailleurs seulement : une image tirée dans la fenêtre n'en est pas un.
+    void importImage(droppedFiles(event.dataTransfer)[0] ?? null);
   };
 
   const submitLink = () => {

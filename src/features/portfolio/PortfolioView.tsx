@@ -41,6 +41,7 @@ import {
 } from './ops';
 import { Viewer } from './Viewer';
 import './portfolio.css';
+import { draggedFromApp } from '@/lib/dragOrigin';
 import { shortcutText } from '@/lib/shortcuts';
 import { EmptyState } from '@/components/Illustration';
 
@@ -191,10 +192,14 @@ function Editor({
     dragged.current = id;
   }, []);
 
-  // Fichiers ou adresses déposés depuis le système ou le navigateur.
+  // Fichiers ou adresses déposés depuis le système ou le navigateur, jamais un glisser parti de la
+  // fenêtre : l'image du visualiseur (une fenêtre en portail, dans l'arbre de la vue) tirée et
+  // lâchée sur elle-même ajoutait une copie, par son adresse (`text/uri-list`, tous moteurs) ou
+  // par son fichier (`Files`, que WebKit y met).
   const external = (event: DragEvent) =>
-    event.dataTransfer.types.includes('Files') ||
-    event.dataTransfer.types.includes('text/uri-list');
+    !draggedFromApp() &&
+    (event.dataTransfer.types.includes('Files') ||
+      event.dataTransfer.types.includes('text/uri-list'));
   const onDragOver = (event: DragEvent) => {
     if (!external(event)) return;
     event.preventDefault();

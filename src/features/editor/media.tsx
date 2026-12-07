@@ -97,6 +97,7 @@ import {
   rememberAttachment,
 } from './imageUpload';
 import './media.css';
+import { droppedFiles } from '@/lib/dragOrigin';
 import { currentPageId } from './pageLinks';
 import { describeError, t as translate, useT } from '@/i18n';
 
@@ -207,7 +208,8 @@ function DropZone({
     event.preventDefault();
     event.stopPropagation();
     setDragging(false);
-    const file = event.dataTransfer.files[0];
+    // Fichier venu d'ailleurs seulement : une image tirée dans la fenêtre n'en est pas un.
+    const [file] = droppedFiles(event.dataTransfer);
     if (file) onFile(file);
   };
 
@@ -1279,7 +1281,9 @@ function FileBoxView({ node, editor, getPos, updateAttributes, selected }: NodeV
         e.preventDefault();
         e.stopPropagation();
         setDragging(false);
-        void add([...e.dataTransfer.files]);
+        // Fichiers venus d'ailleurs seulement : une image tirée dans la fenêtre n'en est pas un.
+        const dropped = droppedFiles(e.dataTransfer);
+        if (dropped.length) void add(dropped);
       }}
     >
       <div className="file-box-head" contentEditable={false}>

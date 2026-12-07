@@ -5,6 +5,7 @@ import { pickFiles } from '@/features/portfolio/media';
 import { useT } from '@/i18n';
 import { openAttachment, saveAttachment } from '@/lib/attachments';
 import { openExternal } from '@/lib/links';
+import { droppedFiles } from '@/lib/dragOrigin';
 import { toast } from '@/store/toasts';
 import { describeError } from '@/i18n/errors';
 import { fileRefs, isImageFile, isUrlRef, useImageUrl } from './files';
@@ -65,10 +66,12 @@ export function FilesCell({
     }
   };
   const onDrop = (e: DragEvent) => {
-    if (readOnly || !e.dataTransfer.files.length) return;
+    // Fichiers venus d'ailleurs seulement : une image tirée dans la fenêtre n'en est pas un.
+    const dropped = droppedFiles(e.dataTransfer);
+    if (readOnly || !dropped.length) return;
     e.preventDefault();
     setOver(false);
-    void add([...e.dataTransfer.files]);
+    void add(dropped);
   };
 
   return (

@@ -200,5 +200,9 @@ export default function DecorPicker() {
 /** Vignette d'une image de « Mes images » (pièce jointe, affichée par `<img>`). */
 function LibraryThumb({ id }: { id: string }) {
   const url = useAttachmentUrl(id);
-  return url ? <img className="decor-art" src={url} alt="" /> : <span className="decor-art" />;
+  return url ? (
+    <img className="decor-art" src={url} alt="" draggable={false} />
+  ) : (
+    <span className="decor-art" />
+  );
 }

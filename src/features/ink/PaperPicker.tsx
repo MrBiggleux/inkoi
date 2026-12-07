@@ -42,7 +42,8 @@ export function PaperPicker({ paper, color, anchor, onClose, onChange }: PaperPi
                 title={t(`ink.papers.${p.id}.description`)}
                 onClick={() => onChange(p.id, color)}
               >
-                <img src={paperDataUri(p.id, color)} alt="" loading="lazy" />
+                {/* Pas d'image à tirer : WebKit ferait d'un clic qui bouge un fichier déposé sur la page. */}
+                <img src={paperDataUri(p.id, color)} alt="" loading="lazy" draggable={false} />
                 <span>{t(`ink.papers.${p.id}.label`)}</span>
               </button>
             ))}

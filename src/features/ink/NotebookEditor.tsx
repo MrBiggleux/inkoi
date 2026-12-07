@@ -37,6 +37,7 @@ import { useT, type Translate } from '@/i18n';
 import { useShortcut } from '@/lib/hooks';
 import { shortcutText } from '@/lib/shortcuts';
 import { backend } from '@/lib/backend';
+import { draggedFromApp } from '@/lib/dragOrigin';
 import { pagePaper, readNotebook, strokeCount } from '@/lib/notebook';
 import type { InkStroke, NotebookContent, Page, PaperColor, PaperStyle } from '@/lib/types';
 import { useDecor, type DecorChoice } from '@/store/decor';
@@ -786,6 +787,13 @@ export function NotebookEditor({ page }: { page: Page }) {
         if ([...e.dataTransfer.items].some((i) => i.kind === 'file')) e.preventDefault();
       }}
       onDrop={(e) => {
+        // Un glisser parti de la fenêtre n'est pas un import : WebKit y met l'image tirée (une
+        // vignette de papier, dans sa fenêtre en portail mais dans l'arbre React du carnet) en
+        // type `Files`. Le dépôt est pris, pour que le moteur n'en fasse rien d'autre.
+        if (draggedFromApp()) {
+          e.preventDefault();
+          return;
+        }
         // Sur la page où le fichier tombe, sinon la page en cours.
         const pageId = (e.target as HTMLElement).closest<HTMLElement>('[data-page-id]')?.dataset
           .pageId;
