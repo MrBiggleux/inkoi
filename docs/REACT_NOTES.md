@@ -241,6 +241,26 @@ Un module pur se teste sans monter de composant : `fold.test.ts` lit la même su
 état ou un `pipe` pur, et `computed()` pour la liste filtrée ; côté C#, une méthode statique partagée plutôt qu'un
 `string.Normalize` recopié.
 
+### Un moteur de dessin vit hors de React, et React ne voit que ce qui change rarement (#618)
+
+Le prototype du tableau blanc (`features/whiteboard/prototype/`) dessine 20 000 tracés et déplace la vue à chaque
+image. Passer la vue par un `useState` redessinerait tout le composant soixante fois par seconde. Le partage :
+
+- le moteur est une **classe ordinaire** (`canvasEngine.ts`) qui tient la vue, les tuiles et le tracé en cours, et
+  peint ses canevas dans `requestAnimationFrame`. Le composant la crée dans un `useEffect` (et la détruit au
+  nettoyage), la garde dans une ref et lui passe les évènements du pointeur. Le compilateur de React refuse qu'on
+  crée un tel objet ou qu'on écrive une ref **pendant le rendu** : tout passe par l'effet ;
+- la vue est dans un petit magasin (`ViewStore`, `get` et `subscribe`) ; seuls les boutons du zoom s'y abonnent, par
+  `useSyncExternalStore`, pour afficher le pourcentage. Le reste du composant ne se redessine pas quand la vue bouge ;
+- React ne reçoit que ce qui change rarement : la liste des post-its à l'écran (`onVisible`, appelée seulement quand
+  l'ensemble des régions visibles change). Leur position suit la vue par une transformation CSS que le moteur écrit
+  sur la couche, pas par des props ;
+- `useImperativeHandle` donne au parent une petite API (`fit`, `painted`, `stats`) au lieu d'exposer le moteur.
+
+Côté Angular, c'est un service hors de la zone (`NgZone.runOutsideAngular`) qui peint, et un `signal` lu par le seul
+composant qui affiche le zoom ; côté C#, un contrôle qui dessine dans `OnRender` sans passer chaque image par le
+`DataContext`.
+
 ## Notions qui arriveront avec la refonte (phase 1 et suivantes)
 
 - **`useSyncExternalStore`** : la bonne façon de s'abonner à une source extérieure à React

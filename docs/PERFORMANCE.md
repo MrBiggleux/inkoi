@@ -429,6 +429,176 @@ Mode développement (`npm run dev`, React non optimisé) :
   vérification elle-même tourne dans un Web Worker (Hunspell en WebAssembly) et n'envoie que les mots jamais vus :
   rien ne bloque la saisie.
 
+## Tableau blanc : prototype W1.0 (#618, 7 décembre 2026)
+
+Prototype de l'ADR 0023 § 2 : le canevas maison (`src/features/whiteboard/prototype/`) contre le mode `board` des
+diagrammes (React Flow, `DiagramCanvas` monté tel quel), sur le même tableau de référence fabriqué par le code (graine
+618 : 1 000 post-its, 400 formes, 300 textes, 100 images, 50 cadres, 150 connecteurs, 20 000 tracés, 300 régions de
+2 048 unités). Conclusion et règle de choix : ADR 0023 § 2.
+
+**Méthode** (`spikes/whiteboard/measure.mjs`, à rejouer telle quelle : `spikes/whiteboard/README.md`) :
+
+- ouverture : du choix du moteur au premier rendu, puis à la vue entièrement peinte ;
+- déplacement : quatre glisser de 900 × 450 px, un pas par image ;
+- zoom : Ctrl + molette sous le pointeur, de 100 % à 10 %, à 200 %, puis vers 100 %, au même pas pour les deux
+  moteurs (formule de d3-zoom) ;
+- « tout afficher » : jusqu'à la vue peinte ;
+- trait : quatre tracés de 60 points à 100 %, un point toutes les 8 ms. La latence suit la définition de
+  `inkLatency.ts` : de l'évènement au `requestAnimationFrame` suivant. Le traitement, lui, va du début de
+  l'évènement à la fin de son traitement par la page ;
+- Chromium seulement : tâches longues (`PerformanceObserver`), tas JavaScript (`performance.memory`, arrondi), et
+  trace du compositeur (`PipelineReporter`, `EventLatency`) pour les images réellement présentées ou perdues et le
+  délai de l'entrée jusqu'à l'écran.
+
+Deux machines, avec le même script. Build de production servi par `vite preview`, fenêtre de 1 280 × 800, page neuve
+pour chaque passage, ordre des moteurs alterné. Le tableau se fabrique en 113 à 199 ms (conteneur), hors de la
+mesure d'ouverture. « Sans encre » : le mode `board` moins ses 20 000 tracés, borne basse de l'option A (React Flow
+avec l'encre en tuiles).
+
+### Conteneur Linux sans GPU (session de la PR, densité 1)
+
+Linux, Xeon 2,3 GHz, 4 cœurs, 15 Go, sans GPU ni écran. Chromium 158.0.8127.88 sans interface, en rendu logiciel
+(WebGL annonce SwiftShader), et WebKit 26.6 (portage WebKitGTK) de Playwright 1.63. Trois passages par moteur, deux
+pour « sans encre ».
+
+| Mesure                                             | Canevas maison, Chromium    | Canevas maison, WebKit  | Mode `board`, Chromium                  | Mode `board`, WebKit | `board` sans encre, Chromium | `board` sans encre, WebKit | Cible    |
+| -------------------------------------------------- | --------------------------- | ----------------------- | --------------------------------------- | -------------------- | ---------------------------- | -------------------------- | -------- |
+| Ouverture, premier rendu (ms)                      | 50–53                       | 118–192 (1 144 à froid) | 5 280–5 432                             | 6 270–6 986          | 623–657                      | 1 245–1 299                | < 400    |
+| Ouverture, vue peinte (ms)                         | 59–66                       | 173–245 (1 708 à froid) | idem                                    | idem                 | idem                         | idem                       |          |
+| Tâches longues à l'ouverture (ms)                  | aucune                      | non mesuré              | 4 420–4 644 et 726–782                  | non mesuré           | 275–285 et 296–341           | non mesuré                 |          |
+| Déplacement : intervalle p95 / max (ms)            | 16,7–16,8 / 16,8            | 22–27 / 35–207          | 16,8 / 83–100                           | 46–55 / 253–297      | 16,7–16,8 / 16,8             | 48 / 58–61                 | 16,7     |
+| Déplacement : images > 50 ms, tâches longues       | 0, aucune                   | 0–2                     | 2–3, trois ou quatre de 55 à 99 ms      | 13–19                | 0, aucune                    | 4–7                        | 0        |
+| Zoom : intervalle p95 / max (ms)                   | 16,7–16,8 / 16,8–33,3       | 93–121 / 227–945        | 16,7–16,8 / 16,8–33,3                   | 59–69 / 94–220       | 16,7 / 16,8                  | 46–47 / 54–58              | 16,7     |
+| Zoom : images > 50 ms, tâches longues              | 0, aucune                   | 13–23                   | 0, aucune                               | 20–26                | 0, aucune                    | 5                          | 0        |
+| « Tout afficher » (ms)                             | 85–114 (zoom 2,3 %)         | 293–412                 | 46–78, zoom bloqué à 10 %               | 163–180, idem        | 35, idem                     | 157–172, idem              | < 200    |
+| Latence du trait : médiane / p95 / max (ms)        | 2,6–3,3 / 17,3–17,6 / 18–19 | 7–10 / 17–21 / 36–37    | 4,4–4,6 / 14,6–16,4 / 18–19             | 9 / 16 / 119–124     | — / 10,4–16,9 / —            | — / 16 / —                 | p95 < 16 |
+| Traitement d'un point, p95 (ms)                    | 0,6                         | 1                       | 0,6–0,7                                 | 1                    | 0,7–0,8                      | 1                          |          |
+| Fin d'un tracé, jusqu'à l'image peinte (ms)        | 17–30                       | 20–39                   | 6–30, tâches de 51 à 80 ms en traçant   | 36–52                |                              |                            |          |
+| Nœuds du DOM                                       | 353                         | 353                     | 22 513 (23 355 après « tout afficher ») | 22 513               | 2 513                        | 2 513                      |          |
+| Tas JavaScript                                     | 60 Mo                       | non mesuré              | 254 à 588 Mo                            | non mesuré           | 97 Mo                        | non mesuré                 |          |
+| Tuiles d'encre en mémoire, après « tout afficher » | 90 Mo (plafond : 96 Mo)     | 90 Mo                   | —                                       | —                    | —                            | —                          |          |
+
+Trace du compositeur de Chromium, conteneur (trois passages) :
+
+| Geste       | Moteur         | Images perdues | Entrée jusqu'à l'écran, médiane / p95 (ms) |
+| ----------- | -------------- | -------------: | -----------------------------------------: |
+| Déplacement | canevas maison |      28 à 33 % |                              34–35 / 37–38 |
+| Déplacement | mode `board`   |           33 % |                              23–24 / 29–31 |
+| Déplacement | sans encre     |        3 à 5 % |                                          — |
+| Zoom        | canevas maison |           31 % |                              66–67 / 74–75 |
+| Zoom        | mode `board`   |      25 à 27 % |                              44–45 / 58–67 |
+| Zoom        | sans encre     |      15 à 19 % |                                          — |
+| Tracés      | canevas maison |       0 à 10 % |                                  — / 26–40 |
+| Tracés      | mode `board`   |        5 à 7 % |                                  — / 35–42 |
+
+Le nombre d'images présentées par seconde (30 à 57) suit le rythme du script, un pas par aller-retour avec la page,
+et ne se lit pas comme une fréquence d'affichage.
+
+Zoom lent du canevas maison dans WebKit, essai ponctuel (même zoom, un passage par variante, une feuille de style
+ajoutée par Playwright) :
+
+- couche des objets cachée : p95 26–29 ms, aucune image de plus de 50 ms ;
+- ombres, arrondis et `will-change` retirés : 37 ms, 2 images de plus de 50 ms ;
+- ombres seules retirées : 69 ms, 14 images ;
+- encre cachée : inchangé.
+
+### Mac, Chromium en rendu logiciel et WebKit (relecture locale de la PR, densité 2)
+
+Mesures rejouées lors de la relecture de la PR, avec `measure.mjs` pointé vers un Playwright déjà installé :
+`--runs 3 --dpr 2 --engines canvas,board,board-noink`. Apple M4 Pro, 14 cœurs, 48 Go, macOS 27.3. Navigateurs sans
+interface : Chromium 153 (« headless shell ») et WebKit 27.2 de Playwright, le WebKit de macOS mais pas WKWebView.
+Ni stylet ni écran. **Sans argument, ce Chromium rend en logiciel** (WebGL annonce SwiftShader) : ces colonnes ne
+sont pas « avec GPU ». Dans WebKit, WebGL annonce « Apple GPU », un nom masqué : l'usage du GPU pour composer la page
+n'y est pas vérifié.
+
+| Mesure                                  | Canevas maison, Chromium    | Canevas maison, WebKit | Mode `board`, Chromium    | Mode `board`, WebKit | `board` sans encre, Chromium | `board` sans encre, WebKit | Cible    |
+| --------------------------------------- | --------------------------- | ---------------------- | ------------------------- | -------------------- | ---------------------------- | -------------------------- | -------- |
+| Ouverture, premier rendu (ms)           | 29–33                       | 33                     | 1 616–1 700               | 1 973–2 035          | 189–192                      | 397–404                    | < 400    |
+| Ouverture, vue peinte (ms)              | 45–50                       | 49–51                  | idem                      | idem                 | idem                         | idem                       |          |
+| Tâches longues à l'ouverture (ms)       | aucune                      | non mesuré             | 1 486 et 188              | non mesuré           | non relevé                   | non mesuré                 |          |
+| Déplacement : intervalle p95 (ms)       | 16,7–16,8                   | 19 (max 19)            | 16,7–16,8                 | 19 (max 87–88)       | 16,7–16,8                    | 18                         | 16,7     |
+| Déplacement : images > 50 ms            | 0, aucune tâche longue      | 0 (aucune > 20 ms)     | 0                         | 7                    | 0                            | 0                          | 0        |
+| Zoom : intervalle p95 / max (ms)        | 16,8 / 33                   | 19–20 / 31–55          | 16,8                      | 18–19                | 16,7–16,8                    | 17–18                      | 16,7     |
+| Zoom : images > 50 ms (> 20 ms)         | 0 (0 à 2)                   | 0 à 1 (5 à 7 sur 171)  | 0                         | 0                    | 0                            | 0                          | 0        |
+| « Tout afficher » (ms)                  | 130–132 (44–49 à densité 1) | 74                     | 24–33, zoom bloqué à 10 % | 70–74, idem          | 30–31, idem                  | 54–70, idem                | < 200    |
+| Latence du trait : médiane / p95 (ms)   | 4,9–5 / 6,7–7,1             | 8–9 / 16–17            | 4,9–5 / 6,5–7             | 9–10 / 17            | 5 / 6,6–7,2                  | 9–10 / 16–17               | p95 < 16 |
+| Traitement d'un point, p95 (ms)         | 0,2                         | 1                      | 0,2                       | 1                    | 0,2                          | 1                          |          |
+| Nœuds du DOM / tas JavaScript           | 353 / 60 Mo                 | 353 / non mesuré       | 22 513 / 842 Mo           | 22 513 / non mesuré  | 2 513 / 97 Mo                | 2 513 / non mesuré         |          |
+| Tuiles d'encre, après « tout afficher » | 96 Mo (plafond atteint)     |                        | —                         | —                    | —                            | —                          |          |
+
+Trace du compositeur de Chromium en rendu logiciel, Mac :
+
+| Geste       | Moteur         |                              Images perdues | Entrée jusqu'à l'écran, p95 (ms) |
+| ----------- | -------------- | ------------------------------------------: | -------------------------------: |
+| Déplacement | canevas maison |                                     0 à 1 % |                               27 |
+| Déplacement | mode `board`   |                                     0 à 1 % |                               20 |
+| Déplacement | sans encre     |                                         1 % |                                — |
+| Zoom        | canevas maison | 11 à 15 % à densité 2 (1 à 2 % à densité 1) |                            54–55 |
+| Zoom        | mode `board`   |                                    4 à 16 % |                            50–51 |
+| Zoom        | sans encre     |                                     0 à 4 % |                                — |
+| Tracés      | canevas maison |                                     0 à 1 % |                            14–15 |
+| Tracés      | mode `board`   |                                         2 % |                               12 |
+| Tracés      | sans encre     |                                         0 % |                                — |
+
+Dans WebKit, `performance.now()` est arrondi à la milliseconde, et le plancher mesuré est de 17 à 19 ms par image,
+même pour le mode `board` sans encre : 19 ms au 95ᵉ centile y est le plancher de la mesure, et la latence de 16 à
+17 ms la même dans les deux moteurs. Sur le Mac, le bundle a aussi été recompté : 7,2 Ko gzip pour le canevas,
+95,9 Ko pour le mode `board`.
+
+### Mac, Chromium avec GPU (relecture locale de la PR, densité 2)
+
+Même machine, même script, `--runs 3 --dpr 2 --args "--use-angle=metal"` : WebGL annonce « ANGLE (Apple, ANGLE Metal
+Renderer: Apple M4 Pro) ».
+
+| Mesure                                                         | Canevas maison                                                              | Mode `board`                                   | `board` sans encre                 | Cible    |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------- | ---------------------------------------------- | ---------------------------------- | -------- |
+| Ouverture, premier rendu (ms)                                  | 33 (peinte 49–50), aucune tâche longue                                      | 1 573–1 598 (tâches de 1 381–1 410 et 172–176) | 182–202 (tâches de 83–99 et 89–91) | < 400    |
+| Déplacement : intervalle p95 (ms), images > 50 ms              | 16,7–16,8, 0 (1 image > 20 ms, max 33), aucune tâche longue                 | 16,7–16,8, 0 à 1 (max 83 sur un passage)       | 16,7–16,8, 0                       | 16,7 ; 0 |
+| Zoom : intervalle p95 (ms), images > 50 ms                     | 16,7–16,8 ; 0 sur deux passages, 1 sur le troisième (67, sans tâche longue) | 16,7, 0                                        | 16,7–16,8, 0                       | 16,7 ; 0 |
+| « Tout afficher » (ms)                                         | 38–55                                                                       | 29–33, zoom bloqué à 10 %                      | 30–31, idem                        | < 200    |
+| Latence du trait : médiane / p95 (ms)                          | 3,6–3,7 / 6,4–6,7 sur deux passages, 18,5 sur le troisième                  | 3,7 / 5,8–14,5                                 | 3,6–4,1 / 6,5–11                   | p95 < 16 |
+| Traitement d'un point, p95 (ms)                                | 0,6                                                                         | 0,6–0,7                                        | 0,6–0,7                            |          |
+| Compositeur, images perdues : déplacement / zoom / tracés      | 1 % / 0 à 3 % / 0 %                                                         | 0 à 3 % / 0 % / 2 %                            | 1 % / 0 % / 0 %                    |          |
+| Entrée jusqu'à l'écran, p95 : déplacement / zoom / tracés (ms) | 20 / 50 / 8–20                                                              | 21 / 50 / 7–16                                 | 21–22 / 51 / 8–14                  |          |
+| Tas JavaScript                                                 | 54–60 Mo, plus 96 Mo de tuiles                                              | 225 Mo à 1,1 Go                                | 92–97 Mo                           |          |
+
+### Poids et lecture
+
+**Poids ajouté au lot** (`node spikes/whiteboard/bundle.mjs`, après `npm run build` ; ce que le morceau charge en plus
+de l'entrée) : canevas maison 17,6 Ko minifiés, **7,2 Ko gzip** (l'encre perfect-freehand est déjà dans l'entrée) ;
+mode `board` 291,5 Ko, **96,0 Ko gzip** (page Diagramme, React Flow et ses styles) ; fenêtre du prototype et
+instruments 4,8 Ko gzip, générateur 1,3 Ko gzip, tous deux hors du produit.
+
+**Lecture** :
+
+- **Sur le Mac, le canevas maison tient presque toutes les cibles dans les trois jeux**, avec ces écarts :
+  - Chromium avec GPU : cibles tenues sur deux passages sur trois ; le troisième a une image de 67 ms au zoom (sans
+    tâche longue) et une latence au 95ᵉ centile de 18,5 ms ;
+  - Chromium en rendu logiciel : cibles tenues, mais le compositeur perd 11 à 15 % des images au zoom à densité 2
+    (0 à 3 % avec le GPU) ;
+  - WebKit : 0 à 1 image de plus de 50 ms au zoom par passage et latence de 16 à 17 ms, au plancher de la mesure et
+    comme le mode `board`.
+- **Sur le conteneur, il ne les tient pas dans WebKit**, et le compositeur de Chromium perd un tiers des images dans
+  les deux moteurs. Le zoom lent de WebKit y vient de la couche HTML des objets (essai ci-dessus).
+- **L'écart entre les deux machines n'a pas de cause unique établie** : le Mac en rendu logiciel tient aussi les
+  cibles, l'écart vient donc au moins autant du processeur (Xeon 2,3 GHz à 4 cœurs contre M4 Pro) que du GPU, et pour
+  WebKit du portage (WebKitGTK contre WebKit de macOS). Aucune mesure ne les sépare. Seul effet isolé du GPU : sur le
+  Mac, les images perdues au zoom passent de 11–15 % à 0–3 %.
+- Le mode `board` paie à l'ouverture ses 20 000 tracés en SVG : 1,4 à 1,6 s de plus sur le Mac, 4,7 s sur le
+  conteneur, et un tas de 225 Mo à 1,1 Go sur le Mac. Sans encre, il s'ouvre en 182 à 202 ms (Chromium) et 397 à
+  404 ms (WebKit) sur le Mac, 0,6 et 1,3 s sur le conteneur, et tient alors le déplacement et le zoom sur le Mac. Son zoom minimum de 10 % ne montre pas le tableau
+  entier.
+- La latence du trait ne départage pas les moteurs sur une même machine : le traitement d'un point coûte 0,2 à 1 ms,
+  le reste est l'attente de l'image suivante, et elle varie d'un passage à l'autre dans les deux moteurs (jusqu'à
+  18,5 ms pour le canevas et 14,5 ms pour `board`, dans Chromium avec GPU). Elle se juge au stylet, dans une vraie WebView.
+- À densité 2, « tout afficher » atteint le plafond de 96 Mo de tuiles (1 Mo par tuile) ; la vue seule peut en
+  demander jusqu'à 88. Au plafond, les tuiles les moins récemment vues hors de la vue sont oubliées, puis repeintes
+  au retour (coût non mesuré).
+- Ce qu'aucune des deux machines ne mesure : un poste modeste avec GPU (portable Windows, WebView2) — le M4 Pro est un
+  poste rapide, le conteneur un pire cas —, le stylet, un écran à 120 Hz, WKWebView, WebView2, WebKitGTK de Tauri, et
+  la mémoire de la WebView entière (canevas compris, au Moniteur d'activité). Depuis ces mesures, `measure.mjs` écrit
+  pour chaque passage le rendu annoncé par WebGL, pour qu'une mesure dise elle-même si elle a eu le GPU.
+
 ## Carnets synchronisés tracé par tracé (#109)
 
 Mesuré le 22 novembre 2026 (même machine, `--release`, deux passages) sur le carnet de 200 pages et 50 000 tracés.

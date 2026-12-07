@@ -45,6 +45,7 @@ import { trash } from './trash';
 import { updates } from './updates';
 import { voice } from './voice';
 import { versions } from './versions';
+import { whiteboard } from './whiteboard';
 
 /**
  * Référence des traductions : son type définit les clés (voir `src/i18n/index.ts`). Les textes
@@ -88,6 +89,7 @@ export const fr = {
   updates,
   voice,
   versions,
+  whiteboard,
   dock,
   panels,
   home,

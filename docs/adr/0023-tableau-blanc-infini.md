@@ -87,19 +87,19 @@ Contraintes qui s'appliquent (CLAUDE.md, ADR 0005 à 0007, 0018 à 0020, docs/UI
 
 ### Le moteur du canevas
 
-|                                 | A. React Flow, comme le mode `board`                                         | B. Canevas maison sur l'encre des carnets                                   | C. Excalidraw (plan B de l'ADR 0008)                                                  |
-| ------------------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| Licence                         | MIT (vérifié)                                                                | —                                                                           | MIT (vérifié, 0.18.1)                                                                 |
-| Latence du trait                | Même tracé en cours que les carnets ; outil de mesure branché, aucun chiffre | Même code que les carnets : 13,8 ms au 95ᵉ centile (mesuré, carnet de démo) | Son propre dessin à main levée ; non mesurée                                          |
-| Tracés nombreux                 | Un `<path>` par tracé, tous dans le DOM (vérifié) ; à revoir en canevas      | Tuiles de canevas : seul ce qui est à l'écran se dessine (à écrire, estimé) | Rendu sur canevas, conçu pour cela (non mesuré ici)                                   |
-| Objets nombreux                 | Formes hors écran démontées au-delà de 150 (vérifié)                         | Même principe, à écrire                                                     | Pris en charge                                                                        |
-| Thèmes, jetons, contraste élevé | Total : nœuds React et variables CSS (vérifié)                               | Total                                                                       | Clair ou sombre, palette et style « croquis » à lui (ADR 0008, non revérifié)         |
-| Clavier et accessibilité        | Clavier repris par Inkoi (`disableKeyboardA11y`, `onKeyDown`)                | Tout à écrire, sur le modèle du diagramme                                   | Raccourcis et annonces à lui, hors des conventions d'Inkoi                            |
-| Poids du lot                    | 56 Ko gzip, déjà chargé par les diagrammes (mesuré)                          | Encre : 2,4 Ko gzip (mesuré) ; canevas neuf : 30 à 60 Ko gzip (estimé)      | 338 Ko gzip à l'ouverture, 2,4 Mo en tout, 13 Mo de polices (mesuré)                  |
-| Hors ligne                      | Oui                                                                          | Oui                                                                         | Polices sur un CDN par défaut ; à embarquer (`EXCALIDRAW_ASSET_PATH`)                 |
-| Format et synchronisation       | Le nôtre                                                                     | Le nôtre                                                                    | Le sien, à traduire dans les deux sens ; une seconde encre, différente de `InkStroke` |
-| Ce qu'il apporte                | Poignées, connecteurs, mini-carte                                            | Une seule chaîne de rendu pour l'écran et les exports                       | Tout un tableau blanc, prêt                                                           |
-| Effort                          | Moyen à élevé : l'encre et le rangement sont à refaire de toute façon        | Élevé                                                                       | Moyen pour l'afficher ; élevé pour les thèmes, la synchronisation et la conversion    |
+|                                 | A. React Flow, comme le mode `board`                                         | B. Canevas maison sur l'encre des carnets                                                        | C. Excalidraw (plan B de l'ADR 0008)                                                  |
+| ------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| Licence                         | MIT (vérifié)                                                                | —                                                                                                | MIT (vérifié, 0.18.1)                                                                 |
+| Latence du trait                | Même tracé en cours que les carnets ; outil de mesure branché, aucun chiffre | Même code que les carnets : 13,8 ms au 95ᵉ centile (mesuré, carnet de démo)                      | Son propre dessin à main levée ; non mesurée                                          |
+| Tracés nombreux                 | Un `<path>` par tracé, tous dans le DOM (vérifié) ; à revoir en canevas      | Tuiles de canevas : seul ce qui est à l'écran se dessine (à écrire, estimé)                      | Rendu sur canevas, conçu pour cela (non mesuré ici)                                   |
+| Objets nombreux                 | Formes hors écran démontées au-delà de 150 (vérifié)                         | Même principe, à écrire                                                                          | Pris en charge                                                                        |
+| Thèmes, jetons, contraste élevé | Total : nœuds React et variables CSS (vérifié)                               | Total                                                                                            | Clair ou sombre, palette et style « croquis » à lui (ADR 0008, non revérifié)         |
+| Clavier et accessibilité        | Clavier repris par Inkoi (`disableKeyboardA11y`, `onKeyDown`)                | Tout à écrire, sur le modèle du diagramme                                                        | Raccourcis et annonces à lui, hors des conventions d'Inkoi                            |
+| Poids du lot                    | 56 Ko gzip, déjà chargé par les diagrammes (mesuré)                          | Encre : 2,4 Ko gzip (mesuré) ; canevas neuf : 30 à 60 Ko gzip (estimé ; prototype : 7,2 Ko, § 2) | 338 Ko gzip à l'ouverture, 2,4 Mo en tout, 13 Mo de polices (mesuré)                  |
+| Hors ligne                      | Oui                                                                          | Oui                                                                                              | Polices sur un CDN par défaut ; à embarquer (`EXCALIDRAW_ASSET_PATH`)                 |
+| Format et synchronisation       | Le nôtre                                                                     | Le nôtre                                                                                         | Le sien, à traduire dans les deux sens ; une seconde encre, différente de `InkStroke` |
+| Ce qu'il apporte                | Poignées, connecteurs, mini-carte                                            | Une seule chaîne de rendu pour l'écran et les exports                                            | Tout un tableau blanc, prêt                                                           |
+| Effort                          | Moyen à élevé : l'encre et le rangement sont à refaire de toute façon        | Élevé                                                                                            | Moyen pour l'afficher ; élevé pour les thèmes, la synchronisation et la conversion    |
 
 **Excalidraw est écarté.** Son poids (six fois React Flow à l'ouverture, plus 13 Mo de polices à embarquer), sa
 palette et son style à lui (contraires à la règle des couleurs) et sa seconde encre, à convertir dans les deux sens,
@@ -170,6 +170,149 @@ ajouté) :
   si le mode `board` les tient une fois ce changement fait. Si aucun ne les tient, l'ADR est amendée avant d'aller
   plus loin. Excalidraw n'est pas réexaminé, sauf changement de poids ou de licence.
 - Le résultat amende ce paragraphe, chiffres à l'appui, avant le lot suivant.
+
+#### Résultat du prototype W1.0 (#618, 7 décembre 2026)
+
+Mesures prises avec le même script (`spikes/whiteboard/measure.mjs`) dans le moteur de démonstration (build de
+production, `vite preview`, fenêtre de 1 280 × 800), trois passages par moteur, sur deux machines :
+
+- **Conteneur Linux** (session de la PR) : Xeon 2,3 GHz, 4 cœurs, 15 Go, sans GPU ni écran, densité 1. Chromium 158
+  sans interface, en rendu logiciel (WebGL annonce SwiftShader), et WebKit 26.6 de Playwright (portage WebKitGTK).
+- **Mac** (relecture locale de la PR) : Apple M4 Pro, 14 cœurs, 48 Go, macOS 27.3, densité 2. Trois jeux :
+  - Chromium 153 (« headless shell ») **avec le GPU**, lancé avec `--use-angle=metal` (WebGL annonce « ANGLE Metal
+    Renderer: Apple M4 Pro ») ;
+  - le même Chromium **en rendu logiciel**, son réglage par défaut sans interface sur un Mac (WebGL annonce
+    SwiftShader) ;
+  - WebKit 27.2 de Playwright, le WebKit de macOS mais pas WKWebView. WebGL y annonce « Apple GPU », un nom que
+    WebKit masque : l'usage du GPU pour composer la page n'est pas vérifié.
+
+Aucune n'a de stylet ni d'écran, et aucune n'est la WebView de Tauri. « Sans encre » : le mode `board` avec le même
+tableau, moins ses 20 000 tracés, soit ce qui resterait de React Flow une fois l'encre passée en tuiles. C'est une
+borne basse de l'option A, puisque les tuiles n'y sont pas. Méthode, détail et trace du compositeur :
+[PERFORMANCE.md](../PERFORMANCE.md), « Tableau blanc : prototype W1.0 » ; prototype et script :
+`src/features/whiteboard/prototype/`, `spikes/whiteboard/`.
+
+**Canevas maison**
+
+| Mesure (cible du § 6)                        | Mac, Chromium avec GPU                                            | Mac, Chromium logiciel | Mac, WebKit                     | Conteneur, Chromium logiciel | Conteneur, WebKit          |
+| -------------------------------------------- | ----------------------------------------------------------------- | ---------------------- | ------------------------------- | ---------------------------- | -------------------------- |
+| Ouverture, premier rendu (< 400 ms)          | 33 ms (vue peinte 49–50)                                          | 29–33 ms (45–50)       | 33 ms (49–51)                   | 50–53 ms (59–66)             | 118–192 ms (1 144 à froid) |
+| Déplacement : intervalle p95, images > 50 ms | 16,7–16,8 ms, 0                                                   | 16,7–16,8 ms, 0        | 19 ms, 0                        | 16,7–16,8 ms, 0              | 22–27 ms, 0–2              |
+| Zoom : intervalle p95, images > 50 ms        | 16,7–16,8 ms ; 0, 0 et **1** (67 ms, sans tâche longue)           | 16,8 ms, 0             | 19–20 ms, **0 à 1** (max 31–55) | 16,7–16,8 ms, 0              | 93–121 ms, 13–23           |
+| « Tout afficher » (< 200 ms)                 | 38–55 ms                                                          | 130–132 ms             | 74 ms                           | 85–114 ms                    | 293–412 ms                 |
+| Latence du trait, médiane / p95 (< 16 ms)    | 3,6–3,7 / 6,4–6,7 ms sur deux passages, **18,5** sur le troisième | 4,9–5 / 6,7–7,1 ms     | 8–9 / **16–17 ms**              | 2,6–3,3 / 17,3–17,6 ms       | 7–10 / 17–21 ms            |
+| Traitement d'un point, p95                   | 0,6 ms                                                            | 0,2 ms                 | 1 ms                            | 0,6 ms                       | 1 ms                       |
+| Compositeur, images perdues au zoom          | 0 à 3 %                                                           | 11 à 15 %              | non mesuré                      | 31 %                         | non mesuré                 |
+| Tas JavaScript, tuiles                       | 54–60 Mo, plus 96 Mo                                              | 60 Mo, plus 96 Mo      | non mesuré                      | 60 Mo, plus 90 Mo            | non mesuré, 90 Mo          |
+
+**Mode `board` (React Flow)**, avec son encre en SVG puis sans encre
+
+| Mesure (cible du § 6)                        | Mac, Chromium avec GPU                                 | Mac, Chromium logiciel              | Mac, WebKit                      | Conteneur, Chromium logiciel             | Conteneur, WebKit                       |
+| -------------------------------------------- | ------------------------------------------------------ | ----------------------------------- | -------------------------------- | ---------------------------------------- | --------------------------------------- |
+| Ouverture, premier rendu (< 400 ms)          | 1 573–1 598 ms ; sans encre 182–202 ms                 | 1 616–1 700 ms ; sans encre 189–192 | 1 973–2 035 ; sans encre 397–404 | 5 280–5 432 ; sans encre 623–657         | 6 270–6 986 ; sans encre 1 245–1 299    |
+| Déplacement : intervalle p95, images > 50 ms | 16,7–16,8 ms, 0 à 1 ; sans encre 0                     | 16,7–16,8 ms, 0 ; sans encre 0      | 19 ms, 7 ; sans encre 18 ms, 0   | 16,8 ms, 2–3 ; sans encre 0              | 46–55 ms, 13–19 ; sans encre 48 ms, 4–7 |
+| Zoom : intervalle p95, images > 50 ms        | 16,7 ms, 0 ; sans encre 0                              | 16,8 ms, 0 ; sans encre 0           | 18–19 ms, 0 ; sans encre 0       | 16,7–16,8 ms, 0 ; sans encre 0           | 59–69 ms, 20–26 ; sans encre 5          |
+| « Tout afficher » (< 200 ms)                 | **tableau incomplet** (zoom bloqué à 10 %)             | idem                                | idem                             | idem                                     | idem                                    |
+| Latence du trait, p95 (< 16 ms)              | 5,8–14,5 ms ; sans encre 6,5–11 ms                     | 6,5–7 ms ; sans encre 6,6–7,2 ms    | 17 ms ; sans encre 16–17         | 14,6–16,4 ms ; sans encre 10,4–16,9      | 16 ms ; sans encre 16 ms                |
+| Nœuds du DOM / tas JavaScript                | 22 513 / 225 Mo à 1,1 Go ; sans encre 2 513 / 92–97 Mo | 22 513 / 842 Mo ; sans encre 97 Mo  | 22 513 / non mesuré              | 22 513 / 254 à 588 Mo ; sans encre 97 Mo | 22 513 / non mesuré                     |
+
+Poids gzip ajouté au lot : 7,2 Ko pour le canevas maison, 96,0 Ko pour le mode `board` (déjà chargé par la page
+Diagramme). Le canevas maison garde 353 nœuds dans le DOM partout.
+
+**Lire WebKit** : `performance.now()` y est arrondi à la milliseconde, et le plancher mesuré sur le Mac est de 17 à
+19 ms par image, même pour le mode `board` sans encre. Un 95ᵉ centile de 19 ms y est le plancher de la mesure, pas un
+retard ; la latence de 16 à 17 ms est la même dans les deux moteurs.
+
+Ce que disent ces chiffres :
+
+- **Sur le Mac, le canevas maison tient presque toutes les cibles dans les trois jeux**, avec ces écarts, écrits
+  tels quels :
+  - Chromium avec GPU : les cibles sont tenues sur deux passages sur trois ; le troisième a une image de 67 ms au zoom,
+    sans tâche longue, et une latence au 95ᵉ centile de 18,5 ms ;
+  - Chromium en rendu logiciel : toutes les cibles sont tenues, mais le compositeur perd 11 à 15 % des images au zoom
+    (0 à 3 % avec le GPU, sur la même machine) ;
+  - WebKit : deux écarts au plancher de la mesure, partagés par le mode `board` (0 à 1 image de plus de 50 ms au
+    zoom, latence de 16 à 17 ms).
+- **Sur le conteneur, il ne les tient pas dans WebKit** (zoom à 93–121 ms au 95ᵉ centile, « tout afficher » à 293–412
+  ms), et le compositeur de Chromium perd un tiers des images, dans les deux moteurs. Le zoom lent de WebKit y vient
+  de la couche HTML des objets : couche cachée, il tombe à 26–29 ms ; encre cachée, il ne change pas.
+- **L'écart entre les deux machines n'a pas de cause unique établie.** Le Mac en rendu logiciel tient lui aussi les
+  cibles : l'écart vient au moins autant du processeur (Xeon 2,3 GHz à 4 cœurs contre M4 Pro) que du GPU, et pour
+  WebKit du portage (WebKitGTK contre WebKit de macOS). Aucune mesure ne les sépare. Seul effet isolé du GPU : sur le
+  Mac, il fait passer les images perdues par le compositeur au zoom de 11–15 % à 0–3 %.
+- **Le mode `board` ne tient l'ouverture sur aucune machine** avec son encre en SVG (1,6 à 2,0 s sur le Mac, 5,3 à
+  7,0 s sur le conteneur), et ne peut jamais tout afficher : son zoom s'arrête à 10 %, où le tableau de référence
+  n'entre pas. **Sans encre, sur le Mac, il tient le déplacement et le zoom** et s'ouvre en 182 à 202 ms dans Chromium,
+  397 à 404 ms dans WebKit : à la cible avant même d'y ajouter les tuiles de l'encre.
+- **Ce qui sépare encore A de B** : l'ouverture (33 ms avec les 20 000 tracés, contre 182 à 404 ms sans aucun), le
+  DOM (353 nœuds contre 2 513), la mémoire (54 à 60 Mo de tas plus 96 Mo de tuiles, contre 92 à 97 Mo sans encre et
+  225 Mo à 1,1 Go avec), le zoom minimum de 10 %, et le poids (7,2 Ko contre 96 Ko).
+- **La latence du trait** ne départage pas les moteurs sur une même machine : le tracé coûte 0,2 à 1 ms par point, le
+  reste est l'attente de l'image suivante, et les deux moteurs varient d'un passage à l'autre (jusqu'à 18,5 ms pour
+  le canevas, 14,5 ms pour `board`, dans Chromium avec GPU).
+- **Mémoire des tuiles** : à densité 2, une tuile pèse 1 Mo, et « tout afficher » atteint le plafond de 96 Mo. Au
+  plafond, chaque image oublie les tuiles les moins récemment vues, hors de celles de la vue en cours, toujours
+  gardées. Revenir sur une zone oubliée la fait repeindre, dans le budget de 8 ms par image, derrière une tuile d'un
+  autre palier quand il en reste une, ou un vide sinon ; ce coût de retour n'est pas mesuré. La vue en cours compte
+  de 20 à 88 tuiles à 1 280 × 800 (une tuile fait de 128 à 256 px à l'écran selon le zoom), soit jusqu'à 88 Mo à
+  densité 2 : le plafond ne laisse alors presque rien en réserve, et il doit suivre la densité.
+- Le tableau de référence (40 960 × 30 720 unités) ne tient pas dans 1 280 × 800 à 5 %, le plus petit zoom du § 6 :
+  « tout afficher » demande 2,3 %. Le prototype descend à 2 %.
+
+**Quelle machine ressemble aux postes visés ?** Aucune des deux. Le M4 Pro est un poste rapide, pas un poste moyen ; le
+conteneur est un pire cas (serveur lent, sans GPU). Il manque une machine modeste avec GPU, par exemple un portable
+Windows et sa WebView2 (voir « Ce qui n'a pas été vérifié »).
+
+**Règle de choix appliquée mot pour mot.**
+
+- Mac : « B si le prototype tient les cibles du § 6 ». Dans Chromium avec GPU, **B tient les cibles sur deux passages
+  sur trois** ; le troisième a une image de 67 ms au zoom et une latence au 95ᵉ centile de 18,5 ms. Dans Chromium en
+  rendu logiciel, B tient toutes les cibles. Dans WebKit, B les tient à deux écarts près, au plancher de la mesure et
+  partagés par le mode `board`.
+- Conteneur : « B si le prototype tient les cibles du § 6 » : non (WebKit ne tient ni le déplacement, ni le zoom, ni
+  « tout afficher », ni la latence ; Chromium dépasse la latence de 1,3 à 1,6 ms). « Sinon, A avec l'encre passée en
+  tuiles de canevas si le mode `board` les tient une fois ce changement fait » : non, même sans encre (ouverture de
+  0,6 à 1,3 s, tableau incomplet). « Si aucun ne les tient, l'ADR est amendée avant d'aller plus loin » : ce serait
+  le cas sur une telle machine.
+- Partout, A ne tient pas « tout afficher » tant que son zoom s'arrête à 10 %, ni l'ouverture avec son encre en SVG.
+
+**Conclusion** : B, le canevas maison, est le seul des deux qui tient ou frôle les cibles, sur un poste rapide, avec ou
+sans GPU. Les chiffres ne disent pas ce qu'il en est sur un poste modeste ; ils ne tranchent pas seuls contre A sur le
+Mac, où le mode `board` sans encre tient la fluidité, mais le départagent par l'ouverture, le DOM, la mémoire, le zoom
+minimum et le poids.
+
+**Amendement proposé** (à accepter avant le lot W1.1 ; le § 6 n'est pas modifié ici) :
+
+1. Garder B, le canevas maison.
+2. Abaisser le zoom minimum du § 6 de 5 % à 2 %, pour que « tout afficher » montre le tableau de référence.
+3. Borner la mémoire des tuiles selon la plateforme et la densité (96 Mo atteints à densité 2, jusqu'à 88 Mo pour la
+   seule vue en cours), avec le comportement au plafond décrit plus haut, et mesurer le coût d'un retour sur une zone
+   oubliée.
+4. Deux remèdes au coût du rendu sur un poste lent, à trancher par l'auteur :
+   - dessiner les objets dans les tuiles pendant un geste de zoom, les éléments HTML et leurs ombres au repos ;
+   - poser les tuiles comme des calques que le compositeur déplace (un élément transformé par tuile, ou un
+     `OffscreenCanvas` dans un worker), au lieu de recomposer un canevas plein écran à chaque image.
+
+   **Première lecture** (relecture de la PR) : des options. Sur un poste rapide, avec ou sans GPU, le coût
+   n'apparaît pas ; il reste à savoir ce qu'il en est sur un poste modeste, et on ne les prend que si une vraie
+   WebView ou un tel poste les demande. **Seconde lecture** : des préalables. Le conteneur montre ce coût (zoom de
+   WebKit à 93–121 ms, un tiers des images perdues), et même le M4 Pro, en rendu logiciel, perd 11 à 15 % des images
+   au zoom à densité 2 ; les postes sans GPU ou modestes existent (machines virtuelles, WebKitGTK en rendu logiciel).
+
+5. Juger la latence et les 60 images par seconde dans l'application, au stylet ou au pavé, dans WKWebView et
+   WebView2, et sur un poste modeste avec GPU, avant de déclarer les cibles tenues (la latence s'affiche dans le
+   prototype ; `node measure.mjs --headed --dpr 2`, et `--args "--use-angle=metal"` pour Chromium sur un Mac).
+
+Les cibles du § 6 paraissent tenables sur un poste rapide : ouverture et « tout afficher » le sont dans tous les jeux
+du Mac, déplacement et zoom à une image près, la latence à un passage près dans Chromium et à la milliseconde près
+dans WebKit. Sur un poste lent sans GPU, le zoom à 60 images par seconde dans WebKit ne l'est pas. L'ADR 0007 n'est
+pas amendée ici.
+
+Ce que le prototype simplifie : les objets sont des boîtes HTML sans édition, sélection ni poignées ; les connecteurs
+sont des segments droits ; les images sont des aplats gris ; l'encre se dessine au stylo seul (ni gomme, ni lasso,
+ni formes reconnues) et rien n'est enregistré (pas de Yjs, pas de cœur Rust) ; les régions sont calculées dans
+l'interface au chargement ; les tracés sont des « mots » de 16 à 32 points, plus réguliers qu'une vraie écriture ; de
+loin, les tracés trop fins sont des lignes groupées par encre et les objets des aplats.
 
 ### 3. Le format enregistré
 
@@ -571,10 +714,20 @@ L'auteur a accepté l'ADR le 7 décembre 2026 avec les onze réponses proposées
 
 ## Ce qui n'a pas été vérifié
 
-- **Les performances du mode `board` sur un grand tableau** : l'outil de latence y est branché, mais aucun chiffre
-  n'est publié, ni pour la latence ni pour la fluidité. Le coût d'un état Yjs de 20 000 tracés est estimé à partir
-  de deux mesures des carnets qui ne le donnent pas directement. C'est l'objet du prototype W1.0.
-- **Le canevas maison** : poids (30 à 60 Ko gzip) et tenue des cibles sont des estimations.
+- **Les deux moteurs dans une vraie WebView** : le prototype W1.0 (§ 2) a été mesuré dans Chromium et WebKit sans
+  interface, sur un conteneur Linux lent sans GPU et sur un Mac rapide (Chromium avec et sans GPU ; WebKit de macOS,
+  GPU non vérifié). Restent à mesurer dans WKWebView, WebView2 et WebKitGTK de Tauri, au stylet : la latence, les
+  images réellement présentées et la mémoire de la WebView, canevas compris. La méthode est prête
+  (`spikes/whiteboard/README.md`). Le coût d'un état Yjs de 20 000 tracés reste estimé, le prototype n'enregistrant
+  rien.
+- **Un poste modeste avec GPU**, par exemple un portable Windows et sa WebView2 : ni le conteneur (lent, sans GPU) ni
+  le M4 Pro (rapide) ne lui ressemblent, et l'écart entre les deux n'est attribué ni au processeur, ni au GPU, ni au
+  portage de WebKit.
+- **L'option A avec l'encre en tuiles** n'a pas été construite : elle est jugée par sa borne basse, le mode `board`
+  sans aucune encre.
+- **Les remèdes du rendu sans GPU** (objets en tuiles pendant le zoom, tuiles posées en calques) ne sont pas essayés ;
+  seule la cause du zoom lent dans WebKit sans GPU l'est, en cachant la couche des objets ou ses ombres.
+- **Le coût d'un retour sur une zone dont les tuiles ont été oubliées**, une fois le plafond de mémoire atteint.
 - **La carte de champs par objet et le `Y.Text` des post-its** : poids de l'état, temps d'amorce et comportement des
   fusions décrits au § 4 sont lus dans le fonctionnement de Yjs, pas essayés ; ils le seront au lot W1.1.
 - **Ce qu'une version d'avant fait d'un état Yjs reçu pour une page de type inconnu** : `apply_remote_doc` ne
@@ -586,5 +739,5 @@ L'auteur a accepté l'ADR le 7 décembre 2026 avec les onze réponses proposées
   WebView2, WebKitGTK et WKWebView.
 - **La taille maximale d'une image d'export** (PNG du tableau entier) dans ces WebView : au-delà, l'export réduit
   l'échelle ou découpe ; à mesurer au lot W1.5.
-- **Le build complet** n'a pas pu être lancé dans cette session (sous-module `vendor/bestiaire` absent) : le poids de
-  React Flow est mesuré seul, pas celui du morceau de la page Diagramme.
+- Le poids du canevas maison est mesuré (7,2 Ko gzip pour le prototype, contre 30 à 60 Ko estimés), celui du
+  canevas complet (gomme, lasso, sélection, connecteurs) ne l'est pas.

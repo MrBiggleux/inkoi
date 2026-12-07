@@ -46,6 +46,7 @@ import { trash } from './trash';
 import { updates } from './updates';
 import { voice } from './voice';
 import { versions } from './versions';
+import { whiteboard } from './whiteboard';
 
 export const sr: Messages = {
   common,
@@ -85,6 +86,7 @@ export const sr: Messages = {
   updates,
   voice,
   versions,
+  whiteboard,
   dock,
   panels,
   home,

@@ -1,0 +1,13 @@
+{
+  "name": "spike-whiteboard",
+  "private": true,
+  "type": "module",
+  "description": "Prototype W1.0 du tableau blanc (#618) : script de mesure, hors de l'application.",
+  "scripts": {
+    "measure": "node measure.mjs",
+    "bundle": "cd ../.. && node spikes/whiteboard/bundle.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}
