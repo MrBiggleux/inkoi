@@ -100,6 +100,9 @@ flowchart LR
   V1 --> M2
   C5 --> G1[G1 Reprise d'une sauvegarde GoodNotes]
   M1 --> G1
+  C1 --> W1[W1 Tableau blanc infini]
+  C5 --> W1
+  G1 --> W1
 ```
 
 ## 3. Règles de découpage
@@ -165,6 +168,7 @@ flowchart LR
 | R1   | Lignes ouvertes comme des pages                                  | 3     | ui, core, editor      | 0021             |
 | M2   | Entretien de la base et des pièces jointes                       | 3     | core, storage, ui     | 0020             |
 | G1   | Reprise d'une sauvegarde GoodNotes                               | 4     | ink, core             | 0006, 0007, 0020 |
+| W1   | Tableau blanc infini                                             | 5     | diagrams, ink, core   | 0023, 0008, 0007 |
 
 ## 5. Issues proposées (titres et résumés)
 
@@ -765,6 +769,34 @@ demandent en plus les trois suivants. Aucun carnet de l'auteur n'entre dans le d
 - `feat(ink): zones de texte enrichies dans les carnets` (M, C5.5). Gras, couleur de fond, bordure ; l'import
   reprend alors la mise en forme.
 - `feat(ink): plan du carnet et signets de pages` (M, C5.2). Signets nommés, plan d'un PDF, aller à une page.
+
+### Tableau blanc infini
+
+**W1. Tableau blanc infini** : un type de page à part, sur un plan sans bord, d'abord support d'encre, avec
+post-its, textes, formes, cadres, images et connecteurs. Ajoutée le 7 décembre 2026, à la demande de l'auteur, avec
+l'ADR 0023 acceptée le même jour : canevas maison à confirmer par un prototype mesuré, contenu rangé par régions du
+plan dans le cœur et synchronisé région par région, journal du coffre au format 4. Le mode tableau des diagrammes
+(ADR 0008) reste lisible et modifiable, mais ne se crée plus ; rien n'est converti d'office. Place : après les quatre
+premiers lots de G1, qui touchent l'encre que le tableau reprend ; le prototype peut passer avant ou en parallèle.
+
+- `spike(whiteboard): prototype mesuré du canevas du tableau blanc` (M). Moteur de démonstration seul, rien
+  d'enregistré ; canevas maison et mode tableau actuel mesurés sur le même tableau de référence ; chiffres dans
+  l'ADR 0023 et dans PERFORMANCE.md.
+- `feat(core): tableau blanc, type de page, rangement par régions et synchronisation` (L, W1.0, G1.6). Tout le
+  cœur, rien à l'écran : schéma, table et migration, corbeille, archive, versions, recherche, états Yjs par région ;
+  suit le lot 1 de l'ADR 0022.
+- `feat(whiteboard): canevas infini, déplacement, zoom et encre` (L, W1.1, G1.4). La vue, avec l'encre des
+  carnets ; palette d'outils sur le canevas, pas de barre de plus.
+- `feat(whiteboard): post-its, texte, formes, cadres et images` (L, W1.2). Objets, collage, glisser-déposer, barre
+  de la sélection ; images en pièces jointes.
+- `feat(whiteboard): connecteurs et bibliothèque de formes` (M, W1.3). Un connecteur dont un bout disparaît est
+  gardé.
+- `feat(whiteboard): exports PNG, SVG et PDF` (M, W1.3). Tableau entier, cadre ou sélection ; PDF : une page par
+  cadre.
+- `feat(whiteboard): convertir un diagramme en mode tableau en tableau blanc` (M, W1.4). Conversion à la demande,
+  en copie ; création du mode tableau retirée.
+- `feat(editor): bloc tableau blanc dans un document` (M, W1.5). Par référence à la page, avec l'aperçu d'un cadre.
+- `feat(whiteboard): modèles de tableau blanc` (S, W1.3). Rétrospective, SWOT, carte d'empathie, semaine.
 
 ### Plus tard
 
