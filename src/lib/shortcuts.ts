@@ -187,6 +187,8 @@ const DEFS = {
   indexTerm: { combo: { alt: true, shift: true, key: 'X' } },
   /** Carnets (#2) : zoom sous le pointeur. */
   notebookZoom: { combo: { mod: true, key: 'Wheel' } },
+  /** Carnets (#562) : retour à la page quittée en suivant un lien du PDF, comme dans un lecteur. */
+  notebookBack: { combo: { alt: true, key: 'ArrowLeft' } },
   // Arbre des pages
   rename: { combo: { key: 'F2' } },
   pageMenu: { combo: { shift: true, key: 'F10' } },
@@ -331,7 +333,7 @@ export const SHORTCUT_GROUPS: {
   },
   { id: 'book', names: ['indexTerm', 'bookPrevPart', 'bookNextPart'] },
   { id: 'spreadsheet', names: ['sheetPrev', 'sheetNext', 'fillDown', 'fillRight'] },
-  { id: 'notebook', names: ['notebookZoom'] },
+  { id: 'notebook', names: ['notebookZoom', 'notebookBack'] },
   {
     id: 'mindmap',
     names: [

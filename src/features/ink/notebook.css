@@ -430,6 +430,34 @@
   color: var(--text-muted);
   font-size: 0.85rem;
 }
+
+/* Liens du PDF (issue 562) : couche posée sur l'encre en mode « Liens ». Le doigt fait défiler
+   la page ; une zone de lien ne se montre qu'au survol, à l'appui et au focus : un calendrier
+   en porte des centaines, et la page doit rester celle du planificateur. */
+.pdf-links {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  touch-action: pan-x pan-y;
+}
+.pdf-link {
+  position: absolute;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  cursor: pointer;
+  transition: background var(--motion-duration) var(--ease);
+}
+.pdf-link:hover {
+  background: var(--accent-soft);
+}
+/* Contour du focus : la règle commune de base.css. La page d'arrivée d'un lien (issue 562) la reprend
+   aussi quand elle reçoit le focus au clavier. */
+.pdf-link:active,
+.pdf-link:focus-visible {
+  background: var(--selection);
+}
 .ink-progress {
   color: var(--text-muted);
   font-size: 0.8rem;

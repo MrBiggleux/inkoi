@@ -25,6 +25,11 @@ interface Props {
   textTool: boolean;
   /** Zone en cours d'écriture (nouvelle ou existante), `null` sinon. */
   editing: TextBox | null;
+  /**
+   * Outil « Liens » (#562) : rien ne s'écrit. Les objets ne prennent plus le focus et ne
+   * répondent plus au clavier (Suppr, flèches, +, −, [, ], Entrée).
+   */
+  locked?: boolean;
   onCreate: (at: Point) => void;
   onEdit: (box: TextBox) => void;
   onTextDone: (box: TextBox, text: string) => void;
@@ -52,6 +57,7 @@ export const PageObjects = memo(function PageObjects({
   fontFamily,
   textTool,
   editing,
+  locked = false,
   onCreate,
   onEdit,
   onTextDone,
@@ -62,7 +68,8 @@ export const PageObjects = memo(function PageObjects({
   const hint = useId();
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>, id: string, center: Point) => {
-    if (event.target !== event.currentTarget) return;
+    // Un objet qui avait le focus avant le passage à l'outil Liens le garde : il ne bouge pas.
+    if (locked || event.target !== event.currentTarget) return;
     const step = event.shiftKey ? BIG_STEP : STEP;
     const at = { ...IDENTITY, origin: center };
     const moves: Record<string, [number, number]> = {
@@ -110,6 +117,7 @@ export const PageObjects = memo(function PageObjects({
           image={image}
           scale={scale}
           hint={hint}
+          focusable={!locked}
           onKeyDown={(e) => onKeyDown(e, image.id, { x: image.x, y: image.y })}
         />
       ))}
@@ -138,7 +146,7 @@ export const PageObjects = memo(function PageObjects({
             key={box.id}
             className="page-text"
             style={style}
-            tabIndex={0}
+            tabIndex={locked ? undefined : 0}
             role="button"
             aria-roledescription={t('ink.objects.text')}
             aria-label={box.text}
@@ -150,6 +158,7 @@ export const PageObjects = memo(function PageObjects({
               onEdit(box);
             }}
             onKeyDown={(e) => {
+              if (locked) return;
               if (e.key === 'Enter' && e.target === e.currentTarget) {
                 e.preventDefault();
                 onEdit(box);
@@ -175,11 +184,13 @@ function PageImageView({
   image,
   scale,
   hint,
+  focusable,
   onKeyDown,
 }: {
   image: PageImage;
   scale: number;
   hint: string;
+  focusable: boolean;
   onKeyDown: (e: KeyboardEvent<HTMLElement>) => void;
 }) {
   const t = useT();
@@ -196,7 +207,7 @@ function PageImageView({
         height,
         transform: image.rotate ? `rotate(${image.rotate}deg)` : undefined,
       }}
-      tabIndex={0}
+      tabIndex={focusable ? 0 : undefined}
       role="img"
       aria-label={t('ink.objects.image')}
       aria-describedby={hint}

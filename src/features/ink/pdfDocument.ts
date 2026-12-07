@@ -2,6 +2,7 @@ import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist/legacy/build/pdf.m
 import { attachmentUrl } from '@/lib/attachments';
 import { backend } from '@/lib/backend';
 import { MAX_PDF_PAGES, MAX_PDF_SIZE, type PdfBackground } from './pdfBackground';
+import { readPageLinks, resolvePdfPage, type PdfInternalTarget, type PdfLink } from './pdfLinks';
 
 /**
  * Lecture des PDF importés dans un carnet (#108), par pdf.js : chargé au premier PDF (≈ 2 Mo,
@@ -114,6 +115,47 @@ export function renderPdfPage(
     cancelled = true;
     task?.cancel();
   };
+}
+
+/** Liens déjà lus, par page de PDF : revenir sur une page ne les redemande pas. */
+const pageLinks = new Map<string, Promise<PdfLink[]>>();
+const MAX_LINK_PAGES = 32;
+
+/**
+ * Liens d'une page PDF (#562), lus à la demande : pdf.js analyse les annotations de cette page
+ * seule, dans son worker, et le fil de l'interface n'en reçoit que la liste. Jamais de parcours
+ * des liens du fichier entier (un planificateur en a jusqu'à 100 000). Les dernières pages lues
+ * restent en mémoire, les plus anciennes sont oubliées.
+ */
+export function pdfPageLinks(bg: PdfBackground): Promise<PdfLink[]> {
+  const key = `${bg.ref}#${bg.page}#${bg.width}x${bg.height}`;
+  let found = pageLinks.get(key);
+  if (found) {
+    pageLinks.delete(key);
+    pageLinks.set(key, found);
+    return found;
+  }
+  found = pdfDocument(bg.ref).then((doc) => readPageLinks(doc, bg));
+  // Un échec (PDF absent ou abîmé) n'est pas gardé : la page sera relue à son retour à l'écran.
+  found.catch(() => pageLinks.delete(key));
+  pageLinks.set(key, found);
+  while (pageLinks.size > MAX_LINK_PAGES) pageLinks.delete(pageLinks.keys().next().value!);
+  return found;
+}
+
+/**
+ * Page du PDF visée par un lien interne de la page `bg` (#562), cherchée à l'appui seulement ;
+ * `null` si la destination est introuvable ou le PDF illisible.
+ */
+export async function pdfLinkPage(
+  bg: PdfBackground,
+  target: PdfInternalTarget,
+): Promise<number | null> {
+  try {
+    return await resolvePdfPage(await pdfDocument(bg.ref), target, bg.page);
+  } catch {
+    return null;
+  }
 }
 
 /**

@@ -7,6 +7,7 @@ export const ink = {
     eraser: 'Gomme',
     lasso: 'Lasso : entourer des tracés, images ou textes pour les modifier',
     text: 'Texte : cliquer sur la page pour écrire au clavier',
+    links: 'Liens : suivre les onglets et les liens du PDF (rien ne s’écrit dans ce mode)',
   },
   /** Nom d'une encre, pour les lecteurs d'écran. */
   color: 'Encre : {name}',
@@ -87,6 +88,26 @@ export const ink = {
     tooLarge: 'PDF trop lourd (200 Mo ou 1 000 pages au plus).',
     unreadable: 'PDF illisible ou protégé par un mot de passe.',
     missing: 'PDF introuvable',
+  },
+  /** Liens du PDF en fond (#562), suivis avec l'outil « Liens ». */
+  links: {
+    group: 'Liens du PDF',
+    /** Nom d'un lien pour un lecteur d'écran : son rang suffit, la cible n'est connue qu'à l'appui. */
+    internal: 'Lien {index} sur {count}',
+    external: 'Lien {index} sur {count}, hors d’Inkoi : {url}',
+    unknown: 'Ce lien ne mène à aucune page du PDF.',
+    removed: 'La page {page} du PDF n’est plus dans ce carnet.',
+    back: 'Revenir à la page {index} ({keys})',
+    open: {
+      /** L'hôte, en entier et à part : c'est lui qui dit où l'on va. */
+      title: 'Ouvrir dans le navigateur ?',
+      message: 'Ce lien du PDF mène hors d’Inkoi.\nSite : {host}\nAdresse complète : {url}',
+      mailTitle: 'Écrire un courriel ?',
+      mailMessage:
+        'Ce lien du PDF ouvre un nouveau courriel dans votre messagerie.\nDestinataires : {to}',
+      confirm: 'Ouvrir',
+      failed: 'Le lien n’a pas pu être ouvert.',
+    },
   },
   objects: {
     image: 'Image',

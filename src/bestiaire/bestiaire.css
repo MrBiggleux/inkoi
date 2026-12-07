@@ -178,6 +178,9 @@
   color: var(--text-muted);
   line-height: 1.5;
   white-space: pre-line;
+  /* Une adresse ou un nom de fichier sans espace passe à la ligne plutôt que de sortir de la
+     fenêtre : ce qu'il faut lire pour confirmer ne se cache pas derrière un défilement. */
+  overflow-wrap: anywhere;
 }
 .modal-footer {
   display: flex;

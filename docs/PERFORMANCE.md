@@ -457,6 +457,36 @@ Mesuré le 21 novembre 2026 sur le build de production (`vite preview`, Chromium
   autres libèrent leur image) ;
 - export PDF annoté des 101 pages : 262 Ko, pages d'origine vectorielles.
 
+### Liens d'un PDF (#562, 7 décembre 2026)
+
+Carnet de démonstration dans lequel est importé un planificateur **fabriqué** (`plannerPdf(500, 200)` de
+`src/features/ink/test-fixtures/pdfMaker.ts` : 500 pages A4, 200 liens internes par page, **100 000 liens**, aucun
+fichier réel). Build de production (`vite preview`), Chromium sans écran à 1 280 × 800, 4 cœurs, sans
+accélération graphique. Le conteneur `.page-scroll` défile par programme à chaque image (`requestAnimationFrame`),
+600 images par passe ; on relève l'intervalle entre deux images et les tâches longues (`PerformanceObserver`,
+`longtask`). Deux allures : **lecture** (40 px par image, les pages passent une à une) et **survol** (1 200 px par
+image, presque une page par image, tout le carnet). Trois tours de trois passes par version, dans des ordres
+différents (le dernier dans l'ordre inverse : la machine ralentit au fil des tours, quelle que soit la version).
+Le script de mesure n'est pas dans le dépôt (Playwright n'en est pas une dépendance), comme pour les mesures
+précédentes de l'interface.
+
+| Allure  | Version            | Intervalle médian |  95 % | Images > 50 ms | Tâches longues / passe | Plus longue |
+| ------- | ------------------ | ----------------: | ----: | -------------: | ---------------------: | ----------: |
+| lecture | avant (`main`)     |           16,7 ms | 33 ms |          0,3 % |                    0,3 |       62 ms |
+| lecture | après, stylo       |           16,7 ms | 33 ms |          0,2 % |                      0 |           — |
+| lecture | après, outil Liens |           16,7 ms | 33 ms |          0,2 % |                    0,1 |       50 ms |
+| survol  | avant (`main`)     |           49,9 ms | 67 ms |         24,4 % |                   13,7 |      208 ms |
+| survol  | après, stylo       |           49,9 ms | 67 ms |         25,2 % |                   17,8 |      149 ms |
+| survol  | après, outil Liens |           49,9 ms | 67 ms |         26,8 % |                   14,8 |      120 ms |
+
+- **Aucun ralentissement mesurable** : les écarts entre versions restent dans ceux d'une passe à l'autre (images
+  de plus de 50 ms en survol : 111 à 166 par passe avant, 116 à 188 après au stylo, 121 à 209 avec l'outil Liens).
+  Le survol est lent avant comme après : c'est le dessin des fonds PDF par pdf.js, déjà mesuré plus haut (#108).
+- Au stylo, aucun lien n'est lu : la couche des liens n'est pas montée.
+- Avec l'outil Liens, les pages qui ne font que passer ne sont pas lues (lecture 120 ms après l'arrivée à l'écran) ;
+  à l'arrêt, les 200 liens de chaque page visible sont là (400 à 600 boutons) sans tâche longue.
+- Import du PDF de 100 000 liens : 4,7 à 6,2 s selon l'ordre de passage, avant comme après (code d'import inchangé).
+
 ## Export PDF d'un livre (L1.5)
 
 Mesuré le 23 novembre 2026, build de production, 4 cœurs :

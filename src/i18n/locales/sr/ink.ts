@@ -8,6 +8,7 @@ export const ink: Messages['ink'] = {
     eraser: 'Gumica',
     lasso: 'Laso: zaokružite poteze, slike ili tekst da biste ih menjali',
     text: 'Tekst: kliknite na stranicu da biste kucali',
+    links: 'Veze: pratite jezičke i veze iz PDF-a (u ovom režimu se ništa ne piše)',
   },
   color: 'Mastilo: {name}',
   inks: {
@@ -86,6 +87,23 @@ export const ink: Messages['ink'] = {
     tooLarge: 'PDF je prevelik (najviše 200 MB ili 1.000 stranica).',
     unreadable: 'PDF je nečitljiv ili zaštićen lozinkom.',
     missing: 'PDF nije pronađen',
+  },
+  links: {
+    group: 'Veze iz PDF-a',
+    internal: 'Veza {index} od {count}',
+    external: 'Veza {index} od {count}, van Inkoija: {url}',
+    unknown: 'Ova veza ne vodi ni na jednu stranicu PDF-a.',
+    removed: 'Stranica {page} PDF-a više nije u ovoj svesci.',
+    back: 'Nazad na stranicu {index} ({keys})',
+    open: {
+      title: 'Otvoriti u pregledaču?',
+      message: 'Ova veza iz PDF-a vodi van Inkoija.\nSajt: {host}\nPuna adresa: {url}',
+      mailTitle: 'Napisati poruku?',
+      mailMessage:
+        'Ova veza iz PDF-a otvara novu poruku u vašem programu za e-poštu.\nPrimaoci: {to}',
+      confirm: 'Otvori',
+      failed: 'Veza nije mogla da se otvori.',
+    },
   },
   objects: {
     image: 'Slika',

@@ -81,6 +81,7 @@ export const shortcuts: Messages['shortcuts'] = {
     alignJustify: 'Justify (again: left)',
     spelling: 'Next spelling mistake',
     notebookZoom: 'Zoom in a notebook',
+    notebookBack: 'Go back to the page left through a PDF link',
     rename: 'Rename the page',
     pageMenu: 'Page actions',
     movePage: 'Move the page up or down',

@@ -81,6 +81,7 @@ export const shortcuts: Messages['shortcuts'] = {
     alignJustify: 'Poravnaj obostrano (ponovo: levo)',
     spelling: 'Sledeća pravopisna greška',
     notebookZoom: 'Zumiranje u beležnici',
+    notebookBack: 'Povratak na stranicu napuštenu preko veze iz PDF-a',
     rename: 'Preimenuj stranicu',
     pageMenu: 'Radnje stranice',
     movePage: 'Pomeri stranicu gore ili dole',

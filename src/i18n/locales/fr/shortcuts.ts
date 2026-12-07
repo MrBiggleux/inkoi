@@ -80,6 +80,7 @@ export const shortcuts = {
     alignJustify: 'Justifier (de nouveau : à gauche)',
     spelling: 'Faute d’orthographe suivante',
     notebookZoom: 'Zoom dans un carnet',
+    notebookBack: 'Revenir à la page quittée par un lien du PDF',
     rename: 'Renommer la page',
     pageMenu: 'Actions de la page',
     movePage: 'Monter ou descendre la page',

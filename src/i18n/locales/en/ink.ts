@@ -8,6 +8,7 @@ export const ink: Messages['ink'] = {
     eraser: 'Eraser',
     lasso: 'Lasso: circle strokes, images or text to edit them',
     text: 'Text: click the page to type',
+    links: 'Links: follow the tabs and links of the PDF (nothing is written in this mode)',
   },
   color: 'Ink: {name}',
   inks: {
@@ -80,6 +81,22 @@ export const ink: Messages['ink'] = {
     tooLarge: 'PDF too large (200 MB or 1,000 pages at most).',
     unreadable: 'Unreadable or password-protected PDF.',
     missing: 'PDF not found',
+  },
+  links: {
+    group: 'PDF links',
+    internal: 'Link {index} of {count}',
+    external: 'Link {index} of {count}, outside Inkoi: {url}',
+    unknown: 'This link does not lead to any page of the PDF.',
+    removed: 'Page {page} of the PDF is no longer in this notebook.',
+    back: 'Go back to page {index} ({keys})',
+    open: {
+      title: 'Open in the browser?',
+      message: 'This PDF link leads outside Inkoi.\nSite: {host}\nFull address: {url}',
+      mailTitle: 'Write an email?',
+      mailMessage: 'This PDF link opens a new email in your mail app.\nRecipients: {to}',
+      confirm: 'Open',
+      failed: 'The link could not be opened.',
+    },
   },
   objects: {
     image: 'Image',

@@ -49,9 +49,13 @@ import { recognizeShape } from './shapes';
 import { PAGE_HEIGHT, PAGE_WIDTH, drawStroke, paintOrder, strokeHit } from './strokes';
 import { readPdfBackground } from './pdfBackground';
 import { PdfLayer } from './PdfLayer';
+import type { PdfBackground } from './pdfBackground';
+import type { PdfLink } from './pdfLinks';
+import { PdfLinksLayer } from './PdfLinksLayer';
 import { fontMeasure } from './textMeasure';
 
-export type Tool = InkTool | 'eraser' | 'lasso' | 'text';
+/** `links` (#562) : suivre les liens du PDF en fond ; rien ne s'écrit dans ce mode. */
+export type Tool = InkTool | 'eraser' | 'lasso' | 'text' | 'links';
 
 /** Changement d'une page : tracés, images ou zones de texte (#107). */
 export interface PagePatch {
@@ -105,6 +109,8 @@ export interface PageViewProps {
   selected: readonly string[] | null;
   onSelect: (pageId: string, ids: string[]) => void;
   onSelectionAction: (action: SelectionAction) => void;
+  /** Lien du PDF en fond suivi sur cette page, en mode « Liens » (#562). */
+  onFollowLink: (pageId: string, bg: PdfBackground, link: PdfLink) => void;
 }
 
 /**
@@ -117,7 +123,7 @@ export interface PageViewProps {
  * redessinerait toutes les pages.
  */
 export const NotebookPageView = memo(function NotebookPageView(props: PageViewProps) {
-  const { page, paper, paperColor, scale, visible, index, total } = props;
+  const { page, paper, paperColor, scale, visible, index, total, tool, onFollowLink } = props;
   const t = useT();
   const width = PAGE_WIDTH * scale;
   const height = PAGE_HEIGHT * scale;
@@ -128,11 +134,17 @@ export const NotebookPageView = memo(function NotebookPageView(props: PageViewPr
       className="notebook-page"
       data-page-id={page.id}
       aria-label={t('ink.pages.label', { index: index + 1, total })}
+      // Reçoit le focus après un saut par un lien ou un retour (#562) : il ne retombe pas sur <body>.
+      tabIndex={-1}
       style={{ width, height }}
     >
       <img className="paper-bg" src={paperDataUri(paper, paperColor)} alt="" draggable={false} />
       {pdf && <PdfLayer bg={pdf} active={visible} zoom={scale} />}
       {visible && <PageInk {...props} />}
+      {/* Liens du PDF (#562) : au-dessus de l'encre, et seulement quand l'outil est « Liens ». */}
+      {pdf && visible && tool === 'links' && (
+        <PdfLinksLayer bg={pdf} pageId={page.id} scale={scale} onFollow={onFollowLink} />
+      )}
       {!page.strokes && visible && <span className="page-loading" aria-hidden />}
     </section>
   );
@@ -344,6 +356,8 @@ function PageInk({
   const onPointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const pen = event.pointerType === 'pen';
     if (pen) onPen();
+    // Mode « Liens » (#562) : on navigue, aucun tracé ne commence, même sur une page sans PDF.
+    if (tool === 'links') return;
     // Page pas encore lue : rien ne s'écrit par-dessus des tracés absents.
     if (!page.strokes || pinching.current) return;
     if (penOnly && !pen) return;
@@ -503,6 +517,7 @@ function PageInk({
         textTool={tool === 'text' && !!page.strokes}
         // Changer d'outil retire le champ, qui enregistre son texte en partant.
         editing={tool === 'text' ? editing : null}
+        locked={tool === 'links'}
         onCreate={(at) => setEditing(createText(at, ink, textSize))}
         onEdit={setEditing}
         onTextDone={onTextDone}
@@ -515,8 +530,9 @@ function PageInk({
         className="ink-layer ink-live"
         style={{
           touchAction: penOnly ? 'pan-x pan-y' : 'none',
-          // Outil texte : les clics vont aux zones de texte, sous l'encre.
-          pointerEvents: tool === 'text' ? 'none' : undefined,
+          // Outil texte : les clics vont aux zones de texte, sous l'encre. Liens : le doigt fait
+          // défiler la page.
+          pointerEvents: tool === 'text' || tool === 'links' ? 'none' : undefined,
         }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}

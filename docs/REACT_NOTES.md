@@ -585,3 +585,17 @@ AttachmentsDialog.tsx`, M2.2). Des milliers de boutons tabulables rendraient la 
   Les données et les fonctions partagées vont donc dans un module voisin sans JSX, que le composant et les essais
   importent. Côté Angular, c'est sortir une constante du fichier du composant vers un fichier `*.model.ts`, sauf
   qu'ici l'outil de développement en dépend.
+- **Une couche qui n'existe que dans un mode ne coûte rien hors de ce mode** (`features/ink/PdfLinksLayer.tsx`,
+  #562). Les liens d'un PDF ne sont lus que par la couche de l'outil « Liens », montée par
+  `{tool === 'links' && <PdfLinksLayer … />}` : avec un autre outil le composant n'est pas dans l'arbre, donc ni son
+  effet (la lecture des liens), ni ses écouteurs, ni ses boutons n'existent, et il n'y a aucune garde à écrire dans
+  le chemin du tracé. C'est plus sûr qu'une couche toujours montée que l'on rendrait inerte par un `if` ou par
+  `pointer-events`. L'effet lit après un court délai et son nettoyage annule : une page qui ne fait que défiler
+  est démontée avant l'échéance, et rien n'est demandé à pdf.js. Dans la couche, un seul lien a `tabIndex={0}`
+  (« roving tabindex », comme la liste virtualisée plus haut) : Tab s'arrête une fois par page, pas deux cents fois.
+  Côté Angular, c'est un `*ngIf` autour du composant plutôt qu'un `[hidden]`, et `ngOnDestroy` pour l'annulation.
+- **Poser le focus sur un élément qui n'est pas encore monté** (`features/ink/NotebookEditor.tsx`, `jumpTo`, #562).
+  Suivre un lien fait défiler le carnet jusqu'à une page que la virtualisation n'a pas encore rendue : `focus()`
+  n'a rien à viser au moment du saut. L'identifiant attendu est gardé dans une ref (`focusAfter`), et un effet qui
+  dépend de la plage affichée pose le focus dès que la page existe, puis vide la ref. Une ref et pas un état : la
+  changer ne doit pas redessiner. Côté Angular, c'est attendre `ngAfterViewInit` ou un `ViewChildren.changes`.

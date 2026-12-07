@@ -2,12 +2,14 @@ import {
   ClipboardPaste,
   Copy,
   CopyPlus,
+  CornerUpLeft,
   Eraser,
   FileText,
   Lasso,
   Hand,
   Highlighter,
   ImagePlus,
+  MousePointerClick,
   PanelLeft,
   PenTool,
   Plus,
@@ -35,7 +37,8 @@ import { HIGHLIGHTERS, INKS } from '@/features/theme/contentColors';
 import { toast } from '@/store/toasts';
 import { useT, type Translate } from '@/i18n';
 import { useShortcut } from '@/lib/hooks';
-import { shortcutText } from '@/lib/shortcuts';
+import { openExternal } from '@/lib/links';
+import { matchesShortcut, shortcutText } from '@/lib/shortcuts';
 import { backend } from '@/lib/backend';
 import { draggedFromApp } from '@/lib/dragOrigin';
 import { pagePaper, readNotebook, strokeCount } from '@/lib/notebook';
@@ -62,7 +65,17 @@ import {
   type TextBox,
 } from './pageObjects';
 import { imageFiles, importPageImage } from './pageImages';
+import { readPdfBackground, type PdfBackground } from './pdfBackground';
 import { pdfFiles } from './pdfFiles';
+import {
+  externalPlace,
+  lastOrigin,
+  notebookPageOf,
+  shownUrl,
+  trailAfter,
+  type PdfLink,
+  type TrailEntry,
+} from './pdfLinks';
 import { fontMeasure } from './textMeasure';
 import { NotebookPageView, type PagePatch, type Tool } from './NotebookPageView';
 import {
@@ -93,6 +106,8 @@ const TOOLS: [Tool, typeof PenTool][] = [
   ['lasso', Lasso],
   ['text', Type],
 ];
+/** Suivre les liens du PDF (#562) : proposé quand le carnet porte un PDF. */
+const LINKS_TOOL: [Tool, typeof PenTool] = ['links', MousePointerClick];
 /** Décalage d'une copie collée ou dupliquée sur sa propre page. */
 const COPY_OFFSET = 20;
 /** Noms des encres de `INKS`, dans le même ordre (contentColors.ts : bleu nuit, rouge, vert…). */
@@ -109,6 +124,8 @@ const MAX_ZOOM = 3;
 const ZOOM_STEPS = [0.4, 0.5, 0.67, 0.8, 1, 1.25, 1.5, 2, 2.5, 3];
 /** Pages montées au-dessus et au-dessous de l'écran (canevas prêts avant d'arriver). */
 const OVERSCAN = 1;
+/** Marge laissée au-dessus d'une page où l'on arrive, en pixels. */
+const PAGE_MARGIN = 12;
 
 /** Nom affiché d'une encre ; une encre sans nom connu garde sa valeur. */
 function inkName(color: string, defaultInk: string, t: Translate): string {
@@ -184,6 +201,7 @@ export function NotebookEditor({ page }: { page: Page }) {
   const paperMenu = useAnchor();
 
   const columnRef = useRef<HTMLDivElement>(null);
+  const toolbarRef = useRef<HTMLDivElement>(null);
   const [base, setBase] = useState(1);
   const [zoom, setZoom] = useState(1);
   const scale = base * zoom;
@@ -200,6 +218,19 @@ export function NotebookEditor({ page }: { page: Page }) {
   // Zones de texte (#107) : police du carnet, taille selon l'épaisseur choisie.
   const font = notebookFont(notebook.font);
   const textSize = TEXT_SIZES[Math.max(0, SIZES.indexOf(size))];
+
+  // Liens du PDF (#562) : l'outil n'existe que si une page porte un PDF lisible (un fond illisible
+  // n'a pas de couche de liens). Sans PDF (dernière page de PDF supprimée), on revient au stylo,
+  // et pour de bon : un PDF importé ensuite ne ramène pas l'outil Liens sans qu'on le choisisse.
+  const hasPdf = useMemo(
+    () => notebook.pages.some((p) => !!readPdfBackground(p.pdf)),
+    [notebook.pages],
+  );
+  // Astuce React : un état corrigé pendant le rendu, à partir d'un autre. React refait aussitôt le
+  // rendu, avant d'afficher quoi que ce soit ; un effet le ferait une image trop tard. Côté
+  // Angular, ce serait un `ngOnChanges` qui remet le champ à jour.
+  if (tool === 'links' && !hasPdf) setTool('pen');
+  const tools = hasPdf ? [...TOOLS, LINKS_TOOL] : TOOLS;
 
   const save = usePageSaver<NotebookContent>(page, 800);
   // Pages modifiées depuis l'ouverture : seules leurs tracés repartent au cœur.
@@ -568,19 +599,132 @@ export function NotebookEditor({ page }: { page: Page }) {
 
   /* ── Pages : aller, insérer, déplacer, supprimer, papier ─────────────── */
 
-  const goTo = useCallback(
+  /** Haut d'une page dans le défilement, en pixels ; `null` si elle n'est plus dans le carnet. */
+  const pagePosition = useCallback(
     (id: string) => {
       const index = latest.current.pages.findIndex((p) => p.id === id);
       const el = scroller();
       const column = columnRef.current;
-      if (index < 0 || !el || !column) return;
+      if (index < 0 || !el || !column) return null;
       const top =
         column.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop;
-      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      el.scrollTo({ top: top + index * pageStep - 12, behavior: reduce ? 'auto' : 'smooth' });
+      return { el, top: top + index * pageStep };
     },
     [pageStep],
   );
+
+  const goTo = useCallback(
+    (id: string) => {
+      const at = pagePosition(id);
+      if (!at) return;
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      at.el.scrollTo({ top: at.top - PAGE_MARGIN, behavior: reduce ? 'auto' : 'smooth' });
+    },
+    [pagePosition],
+  );
+
+  /* ── Liens du PDF (#562) : suivre, revenir ───────────────────────────── */
+
+  // Page qui doit recevoir le focus dès qu'elle est montée (elle peut être loin de l'écran).
+  const focusAfter = useRef<string | null>(null);
+  const focusPage = useCallback((id: string) => {
+    const section = columnRef.current?.querySelector<HTMLElement>(`[data-page-id="${id}"]`);
+    if (!section) return false;
+    section.focus({ preventScroll: true });
+    return true;
+  }, []);
+
+  /**
+   * Saut d'une page à l'autre, sans défilement animé : un lien peut mener 800 pages plus loin, et
+   * les pages traversées n'ont pas à se dessiner. Le focus suit la page d'arrivée : le lien suivi
+   * (ou le bouton de retour) disparaît de l'écran, le focus ne doit pas retomber sur <body>.
+   */
+  const jumpTo = useCallback(
+    (id: string, offset?: number) => {
+      const at = pagePosition(id);
+      if (!at) return;
+      at.el.scrollTo({
+        top: at.top + (offset === undefined ? -PAGE_MARGIN : offset * scale),
+        behavior: 'auto',
+      });
+      // La barre du carnet reste collée en haut : le haut de la page d'arrivée, où un planificateur
+      // met ses onglets, ne doit pas finir dessous. Mesuré après le saut, une fois la barre collée.
+      // Un retour rend la place exacte où l'on était, sans correction.
+      const bar = toolbarRef.current;
+      if (offset === undefined && bar) {
+        const covered = bar.getBoundingClientRect().bottom - at.el.getBoundingClientRect().top;
+        if (covered > 0) at.el.scrollTo({ top: at.el.scrollTop - covered, behavior: 'auto' });
+      }
+      focusAfter.current = focusPage(id) ? null : id;
+    },
+    [pagePosition, focusPage, scale],
+  );
+
+  const [trail, setTrail] = useState<TrailEntry[]>([]);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  const onFollowLink = useCallback(
+    async (pageId: string, source: PdfBackground, link: PdfLink) => {
+      if (link.target.kind === 'url') {
+        // Un PDF vient d'ailleurs : rien ne s'ouvre hors d'Inkoi sans que l'on sache où. Le titre
+        // d'une fenêtre tient sur une ligne et se coupe par la fin, sur un téléphone dès 30
+        // caractères : il ne porte donc pas l'hôte, dont c'est la fin qui dit où l'on va. Le
+        // message, qui passe à la ligne, le donne en entier en premier (ou les destinataires),
+        // puis l'adresse complète.
+        const { mail, place } = externalPlace(link.target.url);
+        const ok = await askConfirm(
+          mail
+            ? {
+                title: t('ink.links.open.mailTitle'),
+                message: t('ink.links.open.mailMessage', { to: place }),
+                confirmLabel: t('ink.links.open.confirm'),
+              }
+            : {
+                title: t('ink.links.open.title'),
+                message: t('ink.links.open.message', {
+                  host: place,
+                  url: shownUrl(link.target.url),
+                }),
+                confirmLabel: t('ink.links.open.confirm'),
+              },
+        );
+        if (!ok) return;
+        await openExternal(link.target.url).catch(() => toast(t('ink.links.open.failed'), 'error'));
+        return;
+      }
+      const { pdfLinkPage } = await import('./pdfDocument');
+      const pdfPage = await pdfLinkPage(source, link.target);
+      // Le carnet a été fermé pendant la recherche : plus rien à dire ni à faire défiler.
+      if (!mounted.current) return;
+      if (pdfPage === null) return void toast(t('ink.links.unknown'), 'info');
+      // Relu après l'attente : les pages ont pu changer entre-temps.
+      const pages = latest.current.pages;
+      const from = pages.findIndex((p) => p.id === pageId);
+      const index = notebookPageOf(pages, source.ref, pdfPage, from);
+      // La page visée a été retirée du carnet : on le dit, on ne mène pas ailleurs.
+      if (index < 0) return void toast(t('ink.links.removed', { page: pdfPage }), 'info');
+      const origin = pagePosition(pageId);
+      if (origin && index !== from) {
+        const offset = (origin.el.scrollTop - origin.top) / scale;
+        setTrail((entries) => trailAfter(entries, { pageId, offset }));
+      }
+      jumpTo(pages[index].id);
+    },
+    [t, pagePosition, jumpTo, scale],
+  );
+
+  // Dernière page d'origine encore dans le carnet : une page supprimée depuis est passée.
+  const back = useMemo(() => lastOrigin(trail, notebook.pages), [trail, notebook.pages]);
+  const goBack = (to: NonNullable<typeof back>) => {
+    setTrail((entries) => entries.slice(0, to.depth));
+    jumpTo(to.entry.pageId, to.entry.offset);
+  };
 
   const addPage = useCallback(
     (afterId: string) => {
@@ -779,10 +923,23 @@ export function NotebookEditor({ page }: { page: Page }) {
     () => notebook.pages.slice(range[0], range[1] + 1),
     [notebook.pages, range],
   );
+  // Page d'arrivée d'un saut (#562) : elle prend le focus quand elle arrive à l'écran.
+  useEffect(() => {
+    const id = focusAfter.current;
+    if (id && focusPage(id)) focusAfter.current = null;
+  }, [shown, focusPage]);
 
   return (
     <div
       className="notebook"
+      onKeyDown={(e) => {
+        // Retour à la page d'où l'on vient (#562), hors d'un champ de saisie (Alt + ← y déplace
+        // le curseur). Écouté ici et non sur la fenêtre : dans l'arbre, la touche range une page.
+        if (!back || !matchesShortcut(e.nativeEvent, 'notebookBack')) return;
+        if ((e.target as HTMLElement).closest('input, textarea, [contenteditable="true"]')) return;
+        e.preventDefault();
+        goBack(back);
+      }}
       onDragOver={(e) => {
         if ([...e.dataTransfer.items].some((i) => i.kind === 'file')) e.preventDefault();
       }}
@@ -809,7 +966,7 @@ export function NotebookEditor({ page }: { page: Page }) {
         void addImages(files, pageId);
       }}
     >
-      <div className="ink-toolbar" role="toolbar" aria-label={t('ink.toolbar')}>
+      <div ref={toolbarRef} className="ink-toolbar" role="toolbar" aria-label={t('ink.toolbar')}>
         <button
           className={`icon-btn${stripOpen ? ' active' : ''}`}
           title={t('ink.pages.toggle')}
@@ -820,7 +977,7 @@ export function NotebookEditor({ page }: { page: Page }) {
           <PanelLeft size={16} />
         </button>
         <div className="segmented">
-          {TOOLS.map(([id, Icon]) => (
+          {tools.map(([id, Icon]) => (
             <button
               key={id}
               title={t(`ink.tools.${id}`)}
@@ -1039,6 +1196,22 @@ export function NotebookEditor({ page }: { page: Page }) {
             <ZoomIn size={15} />
           </button>
         </div>
+        {back && (
+          <button
+            className="icon-btn"
+            onClick={() => goBack(back)}
+            title={t('ink.links.back', {
+              index: back.index + 1,
+              keys: shortcutText('notebookBack', t),
+            })}
+            aria-label={t('ink.links.back', {
+              index: back.index + 1,
+              keys: shortcutText('notebookBack', t),
+            })}
+          >
+            <CornerUpLeft size={16} />
+          </button>
+        )}
         <span className="faint ink-page-number" aria-live="polite">
           {t('ink.pages.label', { index: currentIndex + 1, total: pageCount })}
         </span>
@@ -1142,6 +1315,7 @@ export function NotebookEditor({ page }: { page: Page }) {
                   selected={selection?.pageId === p.id ? selection.ids : null}
                   onSelect={onSelect}
                   onSelectionAction={onSelectionAction}
+                  onFollowLink={onFollowLink}
                 />
               );
             })}

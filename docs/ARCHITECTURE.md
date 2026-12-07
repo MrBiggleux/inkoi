@@ -2425,6 +2425,54 @@ Le bouton gomme des stylets (Surface Pen, Wacom) est reconnu via `event.buttons 
   au plus restent ouverts. Données de pdf.js (décodeurs wasm et leur repli JavaScript, CMaps, polices standard) :
   servies sous `/pdfjs/` par le greffon `pdfjsData` de `vite.config.ts` (copiées dans `dist/` au build, rien d'Internet). CSP :
   `script-src 'self' 'wasm-unsafe-eval'` pour ces décodeurs.
+- **Liens du PDF** (#562, `pdfLinks.ts`, `PdfLinksLayer.tsx`) : les onglets et le calendrier d'un planificateur sont
+  des liens internes, jusqu'à 100 000 par fichier. **Rien n'est lu à l'ouverture ni enregistré** : pas de champ de
+  plus dans le carnet, pas de commande de plus dans le moteur.
+  - **L'outil décide.** L'outil « Liens » de la barre du carnet (`Tool = 'links'`, proposé dès qu'une page porte un
+    PDF) monte sur chaque page à l'écran une couche de boutons au-dessus de l'encre. Avec un autre outil, cette couche
+    n'existe pas : aucun lien n'est lu et un tracé ne peut rien ouvrir. Dans ce mode, aucun tracé ne commence
+    (`PageInk` rend la main), le doigt fait défiler, et les images et zones de texte de la page sortent du parcours
+    de Tab et ne répondent plus au clavier (`PageObjects`, `locked`). Les commandes explicites de la barre (annuler,
+    coller, importer, ajouter une page) restent permises. L'outil n'est proposé que si un fond PDF est lisible
+    (`readPdfBackground`) ; s'il n'y en a plus, le carnet revient au stylo, et un PDF importé ensuite ne ramène pas
+    l'outil Liens sans qu'on le choisisse.
+  - **Lecture à la demande** (`pdfPageLinks`, `pdfDocument.ts`) : `page.getAnnotations()` de pdf.js pour la page
+    affichée, analysée dans son worker, 120 ms après son arrivée à l'écran (une page qui ne fait que défiler n'est pas
+    lue) ; les 32 dernières pages lues restent en mémoire. `readPdfLinks` ne garde que les annotations `Link` qui
+    mènent quelque part (destination, action `NextPage` / `PrevPage` / `FirstPage` / `LastPage`, adresse `http`,
+    `https` ou `mailto`), place leurs zones en unités de page par `pdfFrame` (rotation comprise,
+    `convertToViewportPoint`), les borne à la page PDF et en garde 2 000 au plus par page, dans l'ordre de lecture.
+  - **À l'appui** : la destination n'est cherchée qu'alors (`resolvePdfPage` : `getDestination` pour un nom,
+    `getPageIndex` pour une référence), puis la page du carnet est trouvée **par son fond** (`notebookPageOf` : même
+    pièce jointe, même numéro de page), pas par son rang : les pages peuvent avoir été déplacées. Destination
+    introuvable ou page retirée du carnet : un message, et l'on ne bouge pas. Le saut est immédiat (pas de défilement
+    animé à travers des centaines de pages) ; la page d'arrivée prend le focus et son haut n'est pas caché sous la
+    barre collante du carnet (mesurée après le saut). Carnet fermé pendant la recherche : rien n'est dit.
+  - **Retour** : la page quittée et la place où l'on en était vont dans un fil de 50 entrées (`trailAfter`), gardé
+    le temps de la séance ; bouton « Revenir » de la barre et Alt + ← (`notebookBack`, écouté sur le carnet et non sur
+    la fenêtre : dans l'arbre, la même touche range une page). Une page d'origine supprimée depuis est passée.
+  - **Lien sortant** : un PDF vient d'ailleurs. Ni `file:`, ni `javascript:`, ni `tel:`, ni rien d'autre que le
+    Web et le courriel ne devient un lien (`safeExternalUrl`, et pdf.js ne remplit `url` que pour une adresse
+    absolue valide). Une adresse du Web qui porte des identifiants (`https://banque.exemple@autre.exemple/`, qui
+    mène à `autre.exemple`) est refusée ; un courriel est réduit à ses destinataires (copie cachée, sujet, corps et
+    pièce jointe retirés). Le titre d'une fenêtre tient sur une ligne et se coupe par la fin (dès 30 caractères
+    sur un téléphone) : celui de `askConfirm` ne porte donc ni l'hôte, dont c'est la fin qui dit où l'on va, ni les
+    destinataires. Le message, qui passe à la ligne n'importe où (`.confirm-message`), les donne en premier et en
+    entier (`externalPlace` : `url.host`, port compris, en punycode pour un nom international), puis l'adresse
+    complète ; une adresse coupée (`shownUrl`, confirmation et nom du lien) ne l'est jamais avant la fin de l'hôte.
+    Puis `openExternal`. Les adresses locales (`localhost`, `127.0.0.1`, `[::1]`) restent permises : l'hôte est
+    montré avant d'ouvrir.
+  - **Clavier et toucher** : un arrêt de tabulation par page (« roving tabindex », revenu au premier lien si une
+    relecture en donne moins), flèches d'un lien à l'autre, Début, Fin, Entrée ; avec Alt, Ctrl, ⌘ ou Maj, la
+    couche laisse la touche (Alt + ← est le retour). Chaque lien s'annonce par son rang (« Lien 12 sur 400 ») : la
+    page visée n'est connue qu'à l'appui. Un pointeur suit le lien sous le point visé, le plus petit si deux zones
+    se recouvrent (`linkAt`, quel que soit le bouton du dessus) ; au doigt et au stylet, un appui à côté d'une
+    petite zone suit le lien le plus proche dans la limite d'une zone de 44 px à l'écran ; à la souris, la zone
+    exacte. Un clic reçu par un lien mais arrondi hors de toutes les zones (au bord, le navigateur donne `clientX` /
+    `clientY` entiers) suit ce lien. Entrée ou Espace (un clic sans pointeur) suit le lien qui a le focus.
+  - **Essais** : `pdfLinks.test.ts` lit de vrais PDF fabriqués par `test-fixtures/pdfMaker.ts` avec le vrai pdf.js
+    (dont un fichier de 100 000 liens) ; `PdfLinksLayer.test.tsx` joue la couche seule (clic, zoom, clavier) et
+    `NotebookLinks.test.tsx` le carnet entier. Aucun PDF de l'auteur dans le dépôt.
 - **Export** : PDF (`export/annotatedPdf.ts`, pdf-lib chargé à la demande) : l'export habituel du carnet par pdfmake,
   zone du PDF laissée vide (`pdfUnder` : papier découpé autour, `outsideFrame`), puis chaque page d'origine glissée
   dessous, vectorielle (`embedPage`, boîte de recadrage, rotation `/Rotate` par `pdfPlacement`). SVG : la page PDF
