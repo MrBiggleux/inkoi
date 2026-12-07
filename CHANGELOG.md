@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0-beta.9](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.8...v0.2.0-beta.9) (2026-12-07)
+
+
+### 🐛 Corrections
+
+* **ink:** la page d'un carnet s'ajuste à la largeur de sa zone ([#629](https://github.com/MrBiggleux/inkoi/issues/629)) ([e86c0ac](https://github.com/MrBiggleux/inkoi/commit/e86c0acf8cc8963a2b164a04783777f8adda369a))
+
 ## [0.2.0-beta.8](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.7...v0.2.0-beta.8) (2026-12-07)
 
 
