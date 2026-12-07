@@ -1,6 +1,9 @@
 # 0008. Bibliothèques de diagrammes
 
-- Statut : **accepté** (28 octobre 2026)
+- Statut : **accepté** (28 octobre 2026). **Révisée par [0023](0023-tableau-blanc-infini.md)** (7 décembre 2026) pour
+  sa partie tableau blanc et son plan B : le tableau blanc devient un type de page à part, sur un canevas maison ;
+  le mode `board` reste lisible et modifiable, mais ne se crée plus à partir du lot W1.6. Le reste (cartes
+  mentales, flux, organigrammes, bloc diagramme) ne change pas.
 - Décision soumise : n° 4 (bibliothèque(s) de diagrammes)
 
 ## Contexte
@@ -33,6 +36,8 @@ Contraintes :
 hors ligne sans clé.
 
 ## Choix proposé : React Flow pour tout, encre et formes maison pour le tableau blanc
+
+> Le tableau blanc et le plan B ci-dessous sont révisés par l'ADR [0023](0023-tableau-blanc-infini.md).
 
 - **Une seule base** : `@xyflow/react` porte les cartes mentales, les organigrammes, les flux
   **et** le tableau blanc. Le tableau blanc est un mode où les nœuds sont libres (note, forme,
