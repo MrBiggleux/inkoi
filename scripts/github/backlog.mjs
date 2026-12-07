@@ -3191,6 +3191,57 @@ Rejoué par un essai, deux appareils (A = client 1, B = client 2) :
     domaines: ['ink', 'storage'],
   },
   {
+    cle: 'C5.9',
+    numero: 628,
+    epique: 'C5',
+    titre:
+      "fix(ink): la page d'un carnet ne s'ajuste pas à la largeur de sa zone, elle est coupée des deux côtés",
+    taille: 'S',
+    dependances: [],
+    domaines: ['ink'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{C5}} · **Phase :** 4 · **Taille :** S · **Priorité :** haute
+
+## Contexte
+
+Une page de carnet devrait s'ajuster à la largeur de sa zone (« Largeur ajustée : la colonne des pages (responsive, mobile compris) », \`src/features/ink/NotebookEditor.tsx\`), le zoom se réglant autour de cette largeur. Dans les faits elle garde sa largeur de 1 000 px dès que la zone est plus étroite : la page est coupée des deux côtés, et le zoom affiche « 100 % ».
+
+Vu pendant la relecture de la PR #613, mesuré ensuite sur \`main\` dans le moteur de démonstration (\`npm run dev\`, carnet « Croquis », les deux panneaux ouverts), dans WebKit et dans Chromium :
+
+| Fenêtre | Zone de la page | Page | Coupé de chaque côté |
+| --- | --- | --- | --- |
+| 1 920 px | 1 000 px | 1 000 px | 0 |
+| 1 440 px | 783 px | 1 000 px | 109 px |
+| 1 280 px | 623 px | 1 000 px | 189 px |
+| 1 024 px | 667 px | 1 000 px | 167 px |
+| 390 px (fenêtre réduite depuis 1 280 px) | 329 px | 1 000 px | 336 px |
+
+Ce que l'on perd :
+
+- le bord gauche et le bord droit de la page ne se voient pas sans défiler ou dézoomer à la main ;
+- dans Chromium (WebView2 sous Windows), la partie gauche est hors d'atteinte : \`.paper-viewport\` centre son contenu (\`justify-content: center\`) et ne défile que vers la droite (\`scrollLeft\` de 0 à 183 à 1 280 px). Un tracé, une image ou un lien de PDF ({{G1.5}}) qui s'y trouve ne peut être ni vu ni touché à 100 % ;
+- dans WebKit (macOS), le défilement va des deux côtés (\`scrollLeft\` de −188 à 189), mais la page s'ouvre quand même coupée.
+
+## Cause
+
+La largeur ajustée se mesure sur \`.notebook-pages\` (\`ResizeObserver\`, \`setBase(contentRect.width / PAGE_WIDTH)\`), et cette colonne a \`width: 100%\` avec \`min-width: min-content\` (\`src/features/ink/notebook.css\`). Sa largeur ne peut donc pas descendre sous celle de la page qu'elle contient : la page, dessinée à l'échelle 1 au premier rendu, tient la colonne à 1 000 px, et l'échelle mesurée reste 1. La mesure ne peut que grandir (fenêtre de 1 920 px : 1 000 px), jamais rétrécir ; réduire la fenêtre ensuite ne change rien. Les deux lignes datent des carnets de plusieurs pages (#280).
+
+## À faire
+
+- [ ] Mesurer la largeur disponible sur un élément que la page ne tient pas ouvert (la zone \`.paper-viewport\`, pas la colonne des pages), pour que la largeur ajustée suive la zone dans les deux sens
+- [ ] Garder le défilement horizontal quand le zoom dépasse la largeur ajustée, et rendre toute la page atteignable des deux côtés dans Chromium comme dans WebKit (pas de contenu centré qui déborde à gauche)
+- [ ] Vérifier ce qui dépend de l'échelle : point gardé sous le pointeur au zoom, pages montées à l'écran (\`measure\`), retour après un lien suivi ({{G1.5}}), zones de toucher de la couche des liens, miniatures
+- [ ] Un essai qui échoue aujourd'hui : zone plus étroite que la page, la page tient dans la zone à 100 %
+
+## Critères d'acceptation
+
+- [ ] À 1 280 px et à 390 px, en clair et en sombre, avec et sans les panneaux : la page entière est visible à 100 %, dans WebKit et dans Chromium
+- [ ] Réduire puis agrandir la fenêtre, ouvrir ou fermer un panneau : la page suit, sans à-coup et sans perdre la page en cours
+- [ ] Zoom au-delà de la largeur ajustée : toute la page s'atteint en défilant, à gauche comme à droite
+- [ ] Latence du trait et cibles des carnets inchangées (ADR 0007) : mesure avant et après
+- [ ] Aucune régression des fonctions des carnets listées dans le README (encre, lasso, images, texte, PDF, export)`,
+  },
+  {
     cle: 'D5.1',
     numero: 110,
     epique: 'D5',

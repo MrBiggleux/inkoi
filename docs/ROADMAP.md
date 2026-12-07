@@ -472,6 +472,7 @@ parallèle, sur le modèle de Jira)
   l'intégration de la branche oubliée ; il reste à partager les outils des carnets (lasso, papier)
   et l'insertion au stylet. **Ferme #10**.
 - `feat(sync): synchronisation des carnets tracé par tracé` (M, après B3).
+- `fix(ink): la page d'un carnet ne s'ajuste pas à la largeur de sa zone, elle est coupée des deux côtés` (S). Une page de carnet devrait s'ajuster à la largeur de sa zone (« Largeur ajustée : la colonne des pages (responsive, mobile compris) », `src/features/ink/NotebookEditor.tsx`), le zoom se réglant aut… (#628).
 
 **D5. Journal intime**
 
