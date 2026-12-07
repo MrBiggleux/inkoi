@@ -3127,6 +3127,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "inkoi-goodnotes"
+version = "0.2.0-beta.7"
+dependencies = [
+ "inkoi-goodnotes",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "zip",
+]
+
+[[package]]
 name = "inkoi-links"
 version = "0.2.0-beta.7"
 dependencies = [

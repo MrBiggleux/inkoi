@@ -1,0 +1,22 @@
+[package]
+name = "inkoi-goodnotes"
+description = "Lecture des carnets d'une sauvegarde GoodNotes (format non documenté, #558)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+# Fabricant de carnets d'essai (`fabrique`) : pour les essais des imports (#559 à #561), qui ne
+# peuvent lire aucun carnet réel.
+fabrique = []
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+# Même version et mêmes options que `inkoi-core` : aucune crate de plus à compiler. Un carnet et
+# la sauvegarde sont des ZIP compressés en « deflate ».
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[dev-dependencies]
+inkoi-goodnotes = { path = ".", features = ["fabrique"] }

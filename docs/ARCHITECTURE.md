@@ -42,6 +42,7 @@ d'interface. Les points sensibles (stockage, appels IA, connecteurs, clés) rest
 │ inkoi-connectors  HTTP…    │
 │ inkoi-links       HTTP     │
 │ inkoi-sync        dossier  │
+│ inkoi-goodnotes   lecture  │
 ├─ vendor/bestiaire (kit) ─────┤
 │ bestiaire-connectors HTTP    │
 │ bestiaire-ai        HTTP     │
@@ -1491,6 +1492,14 @@ recopiées) : pièce jointe d'abord, `src` en secours, identifiant invalide jama
 
 ## Imports
 
+- **Sauvegarde GoodNotes** (#558, épique #557 ; crate `inkoi-goodnotes`) : lecteur seul, sans base ni Tauri. Le
+  format n'est pas documenté : [formats/goodnotes.md](formats/goodnotes.md) dit ce qui est prouvé, supposé ou
+  inconnu. Un carnet se lit en deux temps (`NotebookReader::notebook`, puis `page_content` page par page) ; toute
+  taille est bornée (`Limits`) ; un élément inconnu ou illisible est rendu à part (`PageContent::unknown`,
+  `errors`), jamais perdu en silence. Crate à part : un format étranger qui peut changer, compilé et essayé seul
+  en quelques secondes ; les imports #559 à #561 l'appellent depuis le cœur. Ses essais ne lisent que des carnets
+  fabriqués (`fabrique`, option du même nom pour les essais des imports) ; `--example releve` passe le lecteur sur
+  une vraie sauvegarde, en local, sans rien en afficher que des comptes.
 - **Règle commune** (`inkoi_core::import`) : rien n'est écrasé. Une page déjà présente (même identifiant) est
   gardée telle quelle, les pages racines arrivent dans un dossier créé pour l'occasion (seulement si une page y
   arrive), tout s'écrit dans une transaction, et une pièce jointe n'est jamais remplacée (fichier `.partiel` renommé
