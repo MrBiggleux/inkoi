@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.2.0-beta.8](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.7...v0.2.0-beta.8) (2026-12-07)
+
+
+### ✨ Nouveautés
+
+* **ink:** liens d'un PDF cliquables dans un carnet ([#613](https://github.com/MrBiggleux/inkoi/issues/613)) ([d15be7a](https://github.com/MrBiggleux/inkoi/commit/d15be7ac914fbf808a603eac9a3a4a0026e05a7d))
+
+
+### 🐛 Corrections
+
+* une image tirée par mégarde n'est plus ajoutée au carnet ni au portfolio (vignette de papier, visualiseur) ([#614](https://github.com/MrBiggleux/inkoi/issues/614)) ([dfd477f](https://github.com/MrBiggleux/inkoi/commit/dfd477f22c3c5982ab5b4e57592588571020963f))
+
+
+### 📚 Documentation
+
+* **adr:** tableau blanc infini (0023) ([#615](https://github.com/MrBiggleux/inkoi/issues/615)) ([f66e304](https://github.com/MrBiggleux/inkoi/commit/f66e304ceb76268bf66f7aaf03ab0747e43edcbe))
+* **adr:** taille et orientation des pages de carnet (0022) ([#611](https://github.com/MrBiggleux/inkoi/issues/611)) ([b27f30d](https://github.com/MrBiggleux/inkoi/commit/b27f30d713ffacb4d5a24386c4d099a281fb2ca0))
+
 ## [0.2.0-beta.7](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.6...v0.2.0-beta.7) (2026-12-06)
 
 
