@@ -776,8 +776,8 @@ demandent en plus les trois suivants. Aucun carnet de l'auteur n'entre dans le d
 
 **W1. Tableau blanc infini** : un type de page à part, sur un plan sans bord, d'abord support d'encre, avec
 post-its, textes, formes, cadres, images et connecteurs. Ajoutée le 7 décembre 2026, à la demande de l'auteur, avec
-l'ADR 0023 acceptée le même jour : canevas maison à confirmer par un prototype mesuré, contenu rangé par régions du
-plan dans le cœur et synchronisé région par région, journal du coffre au format 4. Le mode tableau des diagrammes
+l'ADR 0023 acceptée le même jour : canevas maison, confirmé par le prototype mesuré (amendement du § 2), contenu
+rangé par régions du plan dans le cœur et synchronisé région par région, journal du coffre au format 4. Le mode tableau des diagrammes
 (ADR 0008) reste lisible et modifiable, mais ne se crée plus ; rien n'est converti d'office. Place : après les quatre
 premiers lots de G1, qui touchent l'encre que le tableau reprend ; le prototype peut passer avant ou en parallèle.
 
@@ -788,7 +788,9 @@ premiers lots de G1, qui touchent l'encre que le tableau reprend ; le prototype 
   cœur, rien à l'écran : schéma, table et migration, corbeille, archive, versions, recherche, états Yjs par région ;
   suit le lot 1 de l'ADR 0022.
 - `feat(whiteboard): canevas infini, déplacement, zoom et encre` (L, W1.1, G1.4). La vue, avec l'encre des
-  carnets ; palette d'outils sur le canevas, pas de barre de plus.
+  carnets ; palette d'outils sur le canevas, pas de barre de plus. Amendement de l'ADR 0023 § 2 : zoom dès 2 %,
+  mémoire des tuiles bornée, cibles jugées dans WKWebView et WebView2 ; les remèdes du rendu sur un poste lent
+  restent des options.
 - `feat(whiteboard): post-its, texte, formes, cadres et images` (L, W1.2). Objets, collage, glisser-déposer, barre
   de la sélection ; images en pièces jointes.
 - `feat(whiteboard): connecteurs et bibliothèque de formes` (M, W1.3). Un connecteur dont un bout disparaît est

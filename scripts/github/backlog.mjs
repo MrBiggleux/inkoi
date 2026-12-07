@@ -5683,16 +5683,19 @@ Demande de l'auteur (20 novembre 2026) : reprendre ses documents Craft. Craft ex
     taille: 'L',
     dependances: ['W1.1', 'G1.4'],
     contexte:
-      'ADR 0023 § 6 et 7. La vue du tableau blanc, avec l’encre seule : le tracé, la gomme, le lasso, les formes reconnues et la mesure de latence viennent des carnets (`features/ink`), d’où la place après les quatre premiers lots de l’épique G1 ({{G1.4}}), qui touchent le même code.',
+      'ADR 0023 § 6 et 7, et l’amendement de son § 2 après le prototype {{W1.0}} : canevas maison gardé, zoom minimum à 2 %, mémoire des tuiles bornée. La vue du tableau blanc, avec l’encre seule : le tracé, la gomme, le lasso, les formes reconnues et la mesure de latence viennent des carnets (`features/ink`), d’où la place après les quatre premiers lots de l’épique G1 ({{G1.4}}), qui touchent le même code.',
     aFaire: [
       'Vue chargée par `React.lazy`, page large, en-tête de la page gardé ; entrée « Tableau blanc » dans « Nouveau », palette de commandes, dossiers, bibliothèque, aide et README',
-      'Déplacement (molette, deux doigts, espace + glisser, outil Main) et zoom de 5 % à 800 % sous le pointeur ; stylet seulement et rejet de la paume comme dans les carnets',
+      'Déplacement (molette, deux doigts, espace + glisser, outil Main) et zoom de 2 % à 800 % sous le pointeur ; stylet seulement et rejet de la paume comme dans les carnets',
       'Encre par tuiles de canevas, seul le tracé en cours redessiné ; régions lues à l’écran et dans leur couronne ; de loin, une région dessinée depuis une image réduite',
+      'Mémoire des tuiles bornée selon la plateforme et la densité de l’écran (le prototype atteint 96 Mo à densité 2) ; coût d’un retour sur une zone oubliée mesuré',
       'Palette d’outils compacte posée sur le canevas (sélection, main, stylo, surligneur, gomme, lasso) ; zoom, « tout afficher » et mini-carte en bas à droite ; fond du tableau (aucun, points, quadrillage, lignes) dans l’onglet Style',
       'Clavier : flèches, `+`, `-`, `0`, Maj + 1, Maj + 2, raccourcis déclarés dans `src/lib/shortcuts` ; état vide avec une phrase et une action',
     ],
     criteres: [
       'Sur le tableau de référence : ouverture sous 400 ms, 60 images par seconde et aucune tâche de plus de 50 ms au déplacement et au zoom, latence du trait sous 16 ms au 95ᵉ centile, « tout afficher » sous 200 ms',
+      'Latence et 60 images par seconde jugées dans l’application, au stylet ou au pavé, dans WKWebView et WebView2, et sur un poste modeste avec GPU, avant de déclarer les cibles tenues (amendement, point 5)',
+      'Les deux remèdes du rendu sur un poste lent (objets dessinés dans les tuiles pendant un geste de zoom, tuiles posées comme des calques du compositeur) restent des options, décision de l’auteur du 7 décembre 2026 : pris seulement si ces mesures les demandent',
       'Pas de barre de plus au-dessus de la page ; la coque suit la teinte de la page ; « réduire les animations » respecté',
       'Captures à 1 280 px et à 390 px, en clair et en sombre, autour d’une page qui teinte la coque ; textes dans les trois langues',
       'Utilisable au clavier, zones de toucher de 44 px, aucune couleur en dur',

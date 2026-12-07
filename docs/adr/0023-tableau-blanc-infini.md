@@ -1,7 +1,9 @@
 # 0023. Tableau blanc infini : une vue à part
 
 - Statut : **accepté** (7 décembre 2026 ; proposé le même jour), avec les onze réponses proposées : voir
-  « Décisions prises à l'acceptation », en fin de fichier.
+  « Décisions prises à l'acceptation », en fin de fichier. **Amendement du § 2 accepté** en décembre 2026, après le
+  prototype W1.0 : canevas maison gardé, zoom minimum à 2 %, mémoire des tuiles bornée, remèdes du rendu sur un
+  poste lent gardés comme des options.
 - Épique : aucune encore. Les lots du § 9 entreront à part dans `scripts/github/backlog.mjs` et la
   [ROADMAP](../ROADMAP.md), avec l'accord de l'auteur, sous un code libre (`W1` est proposé).
 - Révise : l'ADR [0008](0008-bibliotheques-de-diagrammes.md) pour son tableau blanc (« React Flow pour tout, encre et
@@ -281,23 +283,26 @@ sans GPU. Les chiffres ne disent pas ce qu'il en est sur un poste modeste ; ils 
 Mac, où le mode `board` sans encre tient la fluidité, mais le départagent par l'ouverture, le DOM, la mémoire, le zoom
 minimum et le poids.
 
-**Amendement proposé** (à accepter avant le lot W1.1 ; le § 6 n'est pas modifié ici) :
+**Amendement accepté** (proposé le 7 décembre 2026 par le lot W1.0 ; point 4 tranché par l'auteur le même jour ;
+le § 6 est aligné sur les points 2 et 3) :
 
 1. Garder B, le canevas maison.
 2. Abaisser le zoom minimum du § 6 de 5 % à 2 %, pour que « tout afficher » montre le tableau de référence.
 3. Borner la mémoire des tuiles selon la plateforme et la densité (96 Mo atteints à densité 2, jusqu'à 88 Mo pour la
    seule vue en cours), avec le comportement au plafond décrit plus haut, et mesurer le coût d'un retour sur une zone
    oubliée.
-4. Deux remèdes au coût du rendu sur un poste lent, à trancher par l'auteur :
+4. Deux remèdes au coût du rendu sur un poste lent, gardés comme des **options** (décision de l'auteur, voir plus
+   bas) :
    - dessiner les objets dans les tuiles pendant un geste de zoom, les éléments HTML et leurs ombres au repos ;
    - poser les tuiles comme des calques que le compositeur déplace (un élément transformé par tuile, ou un
      `OffscreenCanvas` dans un worker), au lieu de recomposer un canevas plein écran à chaque image.
 
-   **Première lecture** (relecture de la PR) : des options. Sur un poste rapide, avec ou sans GPU, le coût
-   n'apparaît pas ; il reste à savoir ce qu'il en est sur un poste modeste, et on ne les prend que si une vraie
-   WebView ou un tel poste les demande. **Seconde lecture** : des préalables. Le conteneur montre ce coût (zoom de
-   WebKit à 93–121 ms, un tiers des images perdues), et même le M4 Pro, en rendu logiciel, perd 11 à 15 % des images
-   au zoom à densité 2 ; les postes sans GPU ou modestes existent (machines virtuelles, WebKitGTK en rendu logiciel).
+   **Décision de l'auteur** (7 décembre 2026, « Des options ») : ce sont des options, pas des préalables du lot
+   W1.2. Sur un poste rapide, avec ou sans GPU, le coût n'apparaît pas ; il reste à savoir ce qu'il en est sur un
+   poste modeste, et on ne les prend que si une vraie WebView ou un tel poste les demande (point 5). **Lecture
+   écartée** : des préalables. Elle s'appuyait sur le conteneur, qui montre ce coût (zoom de WebKit à 93–121 ms, un
+   tiers des images perdues), et sur le M4 Pro, qui perd 11 à 15 % des images au zoom à densité 2 en rendu
+   logiciel ; les postes sans GPU ou modestes existent (machines virtuelles, WebKitGTK en rendu logiciel).
 
 5. Juger la latence et les 60 images par seconde dans l'application, au stylet ou au pavé, dans WKWebView et
    WebView2, et sur un poste modeste avec GPU, avant de déclarer les cibles tenues (la latence s'affiche dans le
@@ -569,7 +574,8 @@ v0.1) :
 
 - **Déplacement** : molette (vertical), Maj + molette (horizontal), glisser à deux doigts sur le pavé tactile ou
   l'écran, barre d'espace + glisser, outil Main. **Zoom** : Ctrl ou ⌘ + molette et pincement du pavé, sous le
-  pointeur ; pincer à deux doigts à l'écran ; de 5 % à 800 %.
+  pointeur ; pincer à deux doigts à l'écran ; de 2 % à 800 % (5 % avant l'amendement du § 2 : le tableau de
+  référence demande 2,3 % pour « tout afficher »).
 - **Stylet et doigt** : le stylet dessine ; le doigt déplace la vue quand « stylet seulement » est actif, comme dans
   les carnets (`penOnly`, rejet de la paume). Un second contact pendant un tracé l'abandonne (`pinching`).
 - **Clavier** : flèches pour déplacer la vue (sans sélection) ou l'objet choisi (Maj : grand pas), `+` et `-` pour le
@@ -579,8 +585,8 @@ v0.1) :
   objets. Mini-carte à la demande, fermée par défaut. Les cadres forment le plan du tableau (onglet Infos) : un clic y
   amène la vue.
 - **Hors écran, rien ne se dessine.** L'encre se peint par tuiles de canevas, gardées en mémoire tant qu'elles
-  servent, redessinées au changement de palier de zoom ; seul le tracé en cours est redessiné pendant l'écriture
-  (règle de CLAUDE.md). Les objets ne sont montés qu'à l'écran. De loin, une région se dessine depuis une image
+  servent, dans une limite qui suit la plateforme et la densité de l'écran (amendement du § 2), redessinées au
+  changement de palier de zoom ; seul le tracé en cours est redessiné pendant l'écriture (règle de CLAUDE.md). Les objets ne sont montés qu'à l'écran. De loin, une région se dessine depuis une image
   réduite.
 - **« Réduire les animations »** : déplacements de la vue sans transition.
 
@@ -712,6 +718,16 @@ L'auteur a accepté l'ADR le 7 décembre 2026 avec les onze réponses proposées
 11. **Texte d'un post-it modifié sur deux appareils hors ligne** : **texte fusionné** comme celui d'un document (un
     `Y.Text` par objet à texte, la différence calculée par le cœur), pas le dernier écrivain.
 
+### Amendement du § 2, après le prototype W1.0
+
+Le lot W1.0 (#618) a proposé l'amendement le 7 décembre 2026, avec ses mesures. L'auteur a tranché son point 4 le
+même jour (« Des options ») : les deux remèdes au coût du rendu sur un poste lent (objets dessinés dans les tuiles
+pendant un geste de zoom, tuiles posées comme des calques du compositeur) ne sont pas des préalables du lot W1.2 ;
+ils ne se prennent que si les mesures du point 5, dans une vraie WebView ou sur un poste modeste, les demandent. Les
+points 1, 2, 3 et 5 sont acceptés tels que proposés : canevas maison gardé, zoom minimum à 2 %, mémoire des tuiles
+bornée selon la plateforme et la densité, latence et fluidité jugées dans l'application avant de déclarer les cibles
+tenues.
+
 ## Ce qui n'a pas été vérifié
 
 - **Les deux moteurs dans une vraie WebView** : le prototype W1.0 (§ 2) a été mesuré dans Chromium et WebKit sans
@@ -725,7 +741,8 @@ L'auteur a accepté l'ADR le 7 décembre 2026 avec les onze réponses proposées
   portage de WebKit.
 - **L'option A avec l'encre en tuiles** n'a pas été construite : elle est jugée par sa borne basse, le mode `board`
   sans aucune encre.
-- **Les remèdes du rendu sans GPU** (objets en tuiles pendant le zoom, tuiles posées en calques) ne sont pas essayés ;
+- **Les remèdes du rendu sans GPU** (objets en tuiles pendant le zoom, tuiles posées en calques), gardés comme des
+  options, ne sont pas essayés ;
   seule la cause du zoom lent dans WebKit sans GPU l'est, en cachant la couche des objets ou ses ombres.
 - **Le coût d'un retour sur une zone dont les tuiles ont été oubliées**, une fois le plafond de mémoire atteint.
 - **La carte de champs par objet et le `Y.Text` des post-its** : poids de l'état, temps d'amorce et comportement des
