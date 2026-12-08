@@ -14,8 +14,9 @@
 //!
 //! Le schéma d'une page est **posé par ce module**, à chaque écriture de contenu
 //! ([`schema_after`]) : aucun appelant ne le choisit. Un document ou une base passe au schéma 2
-//! dès que son contenu cite une image en pièce jointe (ADR 0020 §7), et n'en redescend pas ; les
-//! autres types sont en 1, les carnets en 2.
+//! dès que son contenu cite une image en pièce jointe (ADR 0020 §7), et n'en redescend pas ; un
+//! carnet naît au schéma 2 et passe au 3 dès qu'une de ses pages porte sa taille (`size`,
+//! ADR 0022 §4), sans en redescendre non plus ; les autres types sont en 1.
 //!
 //! Les champs non typés sont gardés (`rest`) : relire puis réécrire une vue ne perd rien.
 
@@ -31,11 +32,15 @@ pub const FIRST_SCHEMA: u16 = 1;
 /// `image` y porte un attribut `attachment`, qu'une version d'avant retire en réécrivant la page.
 pub const ATTACHMENT_IMAGE_SCHEMA: u16 = 2;
 
+/// Schéma d'un carnet dont une page porte sa taille (`size`, ADR 0022 §4) : une version d'avant
+/// la dessinerait en A4 et laisserait écrire hors de la page, ou à côté de son fond.
+pub const SIZED_PAGE_SCHEMA: u16 = 3;
+
 /// Dernier schéma que cette version sait lire et écrire, par type de page.
 pub fn current_schema(kind: &PageKind) -> Option<u16> {
     match kind {
-        // Carnets de plusieurs pages (#2).
-        PageKind::Notebook => Some(crate::notebook_pages::NOTEBOOK_SCHEMA),
+        // Carnets de plusieurs pages (#2), pages à taille propre (ADR 0022).
+        PageKind::Notebook => Some(known_notebook_schema()),
         // Images en pièces jointes (ADR 0020).
         PageKind::Document | PageKind::Database => Some(known_attachment_image_schema()),
         kind => kind.is_known().then_some(FIRST_SCHEMA),
@@ -60,15 +65,42 @@ fn known_attachment_image_schema() -> u16 {
     ATTACHMENT_IMAGE_SCHEMA
 }
 
+#[cfg(not(test))]
+fn known_notebook_schema() -> u16 {
+    SIZED_PAGE_SCHEMA
+}
+
 #[cfg(test)]
 thread_local! {
     /// Tests : schéma des documents et des bases que la version simulée connaît.
     static KNOWN_SCHEMA: std::cell::Cell<u16> = const { std::cell::Cell::new(ATTACHMENT_IMAGE_SCHEMA) };
+    /// Tests : schéma des carnets que la version simulée connaît.
+    static KNOWN_NOTEBOOK_SCHEMA: std::cell::Cell<u16> = const { std::cell::Cell::new(SIZED_PAGE_SCHEMA) };
 }
 
 #[cfg(test)]
 fn known_attachment_image_schema() -> u16 {
     KNOWN_SCHEMA.get()
+}
+
+#[cfg(test)]
+fn known_notebook_schema() -> u16 {
+    KNOWN_NOTEBOOK_SCHEMA.get()
+}
+
+/// Tests : exécute `f` comme une version d'Inkoi qui ne connaît, pour les carnets, que le schéma
+/// `known` (2 : une version d'avant les pages à taille propre, qui garde un carnet au schéma 3
+/// entier dans le JSON de sa page, en lecture seule).
+#[cfg(test)]
+pub(crate) fn as_version_knowing_notebooks<T>(known: u16, f: impl FnOnce() -> T) -> T {
+    struct Restore(u16);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            KNOWN_NOTEBOOK_SCHEMA.set(self.0);
+        }
+    }
+    let _restore = Restore(KNOWN_NOTEBOOK_SCHEMA.replace(known));
+    f()
 }
 
 /// Tests : exécute `f` comme une version d'Inkoi qui ne connaît, pour les documents et les bases,
@@ -109,10 +141,26 @@ fn cites_attachment_image(document: &Value) -> bool {
     false
 }
 
-/// Documents ProseMirror que porte le contenu d'une page : le contenu d'un document, le contenu
-/// riche de chaque ligne d'une base (#163). Aucun pour les autres types.
-pub fn documents<'a>(kind: &PageKind, content: &'a Value) -> impl Iterator<Item = &'a Value> + 'a {
-    let whole = (*kind == PageKind::Document).then_some(content);
+/// La page de carnet porte-t-elle sa taille (ADR 0022 §1) ? Tout `size` qui n'est pas `null`
+/// compte, même mal formé : il est gardé dans la page, et une version d'avant ne doit pas y écrire.
+fn is_sized_page(page: &Value) -> bool {
+    page.get("size").is_some_and(|size| !size.is_null())
+}
+
+/// Le carnet a-t-il une page à taille propre ? Seuls ses champs de page sont lus : ni tracé ni
+/// décoration n'est parcouru (enregistrement d'un tracé : chemin chaud, ADR 0007).
+fn has_sized_page(notebook: &Value) -> bool {
+    notebook
+        .get("pages")
+        .and_then(Value::as_array)
+        .is_some_and(|pages| pages.iter().any(is_sized_page))
+}
+
+/// Ce qui, dans le contenu d'une page, peut faire monter son schéma ([`schema_after`]) : le
+/// contenu d'un document, le contenu riche de chaque ligne d'une base (#163), le carnet lui-même.
+/// Rien pour les autres types.
+pub fn schema_sources<'a>(kind: &PageKind, content: &'a Value) -> impl Iterator<Item = &'a Value> + 'a {
+    let whole = matches!(kind, PageKind::Document | PageKind::Notebook).then_some(content);
     let rows = (*kind == PageKind::Database)
         .then(|| content.get("rows").and_then(Value::as_array))
         .flatten();
@@ -121,38 +169,65 @@ pub fn documents<'a>(kind: &PageKind, content: &'a Value) -> impl Iterator<Item 
         .chain(rows.into_iter().flatten().filter_map(|row| row.get("content")))
 }
 
-/// Schéma d'une page après l'écriture de `written`, les documents qu'elle reçoit ([`documents`],
-/// ou le contenu d'une seule ligne) : **la seule fonction qui en décide** (ADR 0006, ADR 0020 §7).
+/// Schéma d'une page après l'écriture de `written`, ce qu'elle reçoit ([`schema_sources`], ou le
+/// contenu d'une seule ligne) : **la seule fonction qui en décide** (ADR 0006, ADR 0020 §7,
+/// ADR 0022 §4).
 ///
 /// - un document ou une base passe à [`ATTACHMENT_IMAGE_SCHEMA`] dès qu'un document écrit cite
 ///   une image en pièce jointe ;
-/// - le schéma ne redescend pas : une version de la page peut encore citer l'image, le journal
-///   Yjs d'un document passé au format 2 y reste (`inkoi-sync`), et savoir qu'aucune ligne d'une
-///   base n'en cite plus demanderait de toutes les relire à chaque enregistrement d'une fiche ;
-/// - tout autre cas garde `previous` : un schéma que cette version ne connaît pas, un autre
-///   type, une entrée scellée du journal (son contenu en clair passe ici avant d'être scellé).
+/// - un carnet de pages passe à [`SIZED_PAGE_SCHEMA`] dès qu'une des pages écrites porte `size` ;
+/// - le schéma ne redescend pas : une version de la page peut encore citer l'image ou porter la
+///   page à taille propre, le journal Yjs passé au format du schéma y reste (`inkoi-sync`), et
+///   savoir qu'aucune ligne d'une base n'en cite plus demanderait de toutes les relire à chaque
+///   enregistrement d'une fiche ;
+/// - tout autre cas garde `previous` : un schéma que cette version ne connaît pas, un carnet
+///   d'avant les pages (schéma 1, converti ailleurs), un autre type, une entrée scellée du
+///   journal (son contenu en clair passe ici avant d'être scellé).
 ///
-/// Une page déjà au schéma 2 ne relit rien : `written` n'est parcouru que tant qu'elle est en 1.
+/// Une page déjà à son dernier schéma ne relit rien : `written` n'est parcouru que tant qu'elle
+/// peut monter.
 pub fn schema_after<'a>(kind: &PageKind, previous: u16, written: impl IntoIterator<Item = &'a Value>) -> u16 {
-    if can_rise(kind, previous) && written.into_iter().any(cites_attachment_image) {
-        ATTACHMENT_IMAGE_SCHEMA
-    } else {
-        previous
+    if !can_rise(kind, previous) {
+        return previous;
     }
+    let mut written = written.into_iter();
+    match kind {
+        PageKind::Notebook => written.any(has_sized_page).then_some(SIZED_PAGE_SCHEMA),
+        _ => written.any(cites_attachment_image).then_some(ATTACHMENT_IMAGE_SCHEMA),
+    }
+    .unwrap_or(previous)
 }
 
 /// Un contenu peut-il encore faire monter le schéma de cette page ? Faux : inutile de le lire.
 pub(crate) fn can_rise(kind: &PageKind, schema: u16) -> bool {
-    schema_merges(kind) && schema < ATTACHMENT_IMAGE_SCHEMA
+    match kind {
+        PageKind::Document | PageKind::Database => schema < ATTACHMENT_IMAGE_SCHEMA,
+        // Un carnet d'avant les pages (schéma 1) est converti, jamais étiqueté ; une version qui
+        // ne connaît pas le schéma 3 ne le pose pas.
+        PageKind::Notebook => schema_merges(kind, schema) && schema < SIZED_PAGE_SCHEMA.min(known_notebook_schema()),
+        _ => false,
+    }
 }
 
-/// Types dont le schéma ne redescend pas et se fusionne au plus grand entre deux versions d'une
-/// page (ADR 0020 §7) : documents et bases, dont la forme ne change pas d'un schéma à l'autre (le
-/// schéma 2 dit seulement qu'un nœud image peut porter un attribut de plus). Un carnet, lui,
-/// change de forme entre ses schémas 1 et 2 : son schéma suit toujours son contenu, et une
-/// version reçue au schéma 1 est convertie, jamais étiquetée 2.
-pub fn schema_merges(kind: &PageKind) -> bool {
-    matches!(kind, PageKind::Document | PageKind::Database)
+/// Le schéma `schema` d'une page de type `kind` se fusionne-t-il au plus grand entre deux versions
+/// de la page, sans jamais redescendre (ADR 0020 §7, ADR 0022 §4) ? Vrai tant que la forme du
+/// contenu ne fait que gagner d'un schéma à l'autre : un contenu écrit au plus petit reste juste
+/// sous l'étiquette du plus grand.
+///
+/// - **Documents et bases** : toujours. Le schéma 2 dit seulement qu'un nœud image peut porter un
+///   attribut de plus, et un schéma futur est pris tel qu'il arrive (hypothèse de l'ADR 0020 §7).
+/// - **Carnets** : entre les schémas de carnets de pages que cette version connaît (2 et 3 : le 3
+///   dit seulement qu'une page peut porter `size`). Un carnet change de forme entre ses schémas
+///   1 et 2 : une version reçue au schéma 1 est convertie, jamais étiquetée. Un schéma que cette
+///   version ne connaît pas n'est pas fusionné non plus : rien ne dit ici qu'il garde la forme,
+///   et un carnet tenu en Yjs garde alors le schéma de son contenu.
+/// - **Autres types** : jamais, leur schéma suit leur contenu.
+pub fn schema_merges(kind: &PageKind, schema: u16) -> bool {
+    match kind {
+        PageKind::Document | PageKind::Database => true,
+        PageKind::Notebook => crate::notebook_pages::is_stored_schema(schema),
+        _ => false,
+    }
 }
 
 /// Valeur par défaut de `Page.schema` (serde).
@@ -235,10 +310,51 @@ pub enum PageContent {
 pub struct ContentShapeError(pub String);
 
 /// Vérifie la forme d'un contenu sans le copier (enregistrement : chemin chaud, ADR 0007). Mêmes
-/// règles que [`PageContent::read`] pour un type et un schéma que cette version sait écrire, plus,
-/// pour une base, la forme du contenu riche de chaque ligne envoyé avec elle : la lecture ne le
-/// vérifie pas (une ligne abîmée ne doit pas rendre toute la base illisible), l'écriture si.
+/// règles que [`PageContent::read`] pour un type et un schéma que cette version sait écrire, plus
+/// ce que seule l'écriture vérifie, pour qu'un contenu abîmé ne rende pas la page illisible :
+///
+/// - pour une base, la forme du contenu riche de chaque ligne envoyé avec elle ;
+/// - pour un carnet, la taille propre de chaque page qui en porte une (`size`, ADR 0022 §1,
+///   [`validate_page_sizes`]).
 pub fn validate(kind: &PageKind, value: &Value) -> Result<(), ContentShapeError> {
+    validate_shape(kind, value)?;
+    if *kind == PageKind::Notebook {
+        validate_page_sizes(value, |_, _| false)?;
+    }
+    Ok(())
+}
+
+/// Vérifie la taille propre de chaque page d'un carnet qui en porte une
+/// ([`crate::notebook_pages::check_page_size`]) : une taille mal formée ou hors bornes est refusée,
+/// jamais corrigée. Rien n'est lu des tracés.
+///
+/// `kept(page, size)` est demandé pour une taille refusée seulement : vrai si la page l'avait déjà
+/// en base. Une taille arrivée par un chemin qui ne refuse rien (synchronisation, archive,
+/// corbeille) et que cette version n'accepterait pas ne doit pas empêcher d'enregistrer le carnet :
+/// l'interface renvoie les champs de chaque page à chaque enregistrement.
+pub(crate) fn validate_page_sizes(
+    notebook: &Value,
+    kept: impl Fn(&str, &Value) -> bool,
+) -> Result<(), ContentShapeError> {
+    let pages = notebook.get("pages").and_then(Value::as_array);
+    for (index, page) in pages.into_iter().flatten().enumerate() {
+        // `size` absent ou nul : pas de taille propre.
+        let Some(size) = page.get("size").filter(|size| !size.is_null()) else {
+            continue;
+        };
+        let Err(reason) = crate::notebook_pages::check_page_size(size) else {
+            continue;
+        };
+        let id = crate::ynotebook::page_id(page, index);
+        if !kept(&id, size) {
+            return Err(ContentShapeError(format!("page « {id} » : {reason}")));
+        }
+    }
+    Ok(())
+}
+
+/// [`validate`] sans la taille des pages d'un carnet : la forme seule.
+pub(crate) fn validate_shape(kind: &PageKind, value: &Value) -> Result<(), ContentShapeError> {
     if value.is_null() {
         return Ok(());
     }
@@ -282,7 +398,7 @@ pub fn validate(kind: &PageKind, value: &Value) -> Result<(), ContentShapeError>
                 let Some(content) = row.get("content").filter(|c| !c.is_null()) else {
                     continue;
                 };
-                validate(&PageKind::Document, content).map_err(|e| {
+                validate_shape(&PageKind::Document, content).map_err(|e| {
                     let id = row.get("id").and_then(Value::as_str).unwrap_or("?");
                     ContentShapeError(format!("ligne « {id} » : {}", e.0))
                 })?;
@@ -568,7 +684,8 @@ mod tests {
     /// ADR 0020 §7 : la règle, pour un document.
     #[test]
     fn a_document_asks_for_schema_2_when_it_cites_an_attachment_image() {
-        let after = |content: &Value| schema_after(&PageKind::Document, 1, documents(&PageKind::Document, content));
+        let after =
+            |content: &Value| schema_after(&PageKind::Document, 1, schema_sources(&PageKind::Document, content));
         let text = json!({ "type": "paragraph", "content": [{ "type": "text", "text": "attachment" }] });
         // Rien qui demande plus que le schéma 1.
         for content in [
@@ -619,8 +736,9 @@ mod tests {
     /// La règle pour une base : le contenu riche de ses lignes ; et ce qui ne bouge jamais.
     #[test]
     fn a_database_follows_its_rows_and_the_schema_never_goes_down() {
-        let after =
-            |kind: &PageKind, previous: u16, content: &Value| schema_after(kind, previous, documents(kind, content));
+        let after = |kind: &PageKind, previous: u16, content: &Value| {
+            schema_after(kind, previous, schema_sources(kind, content))
+        };
         let cited = doc_of(vec![image(json!({ "attachment": FILE }))]);
         let plain = doc_of(vec![json!({ "type": "paragraph" })]);
         let base = |rows: Value| json!({ "properties": [], "rows": rows, "views": [] });
@@ -671,12 +789,18 @@ mod tests {
     fn shared_schema_cases() {
         let fixture: Value = serde_json::from_str(include_str!("../tests/fixtures/content_schema_cases.json")).unwrap();
         let cases = fixture["cases"].as_array().unwrap();
-        assert!(cases.len() >= 15);
+        assert!(cases.len() >= 29);
+        // Les deux règles y sont : image en pièce jointe, page de carnet à taille propre.
+        for (kind, schema) in [("document", 2), ("database", 2), ("notebook", 3)] {
+            assert!(cases
+                .iter()
+                .any(|c| c["kind"] == kind && c["schema"] == schema && c["previous"] != schema));
+        }
         for case in cases {
             let kind = PageKind::parse(case["kind"].as_str().unwrap());
             let previous = case["previous"].as_u64().unwrap() as u16;
             assert_eq!(
-                u64::from(schema_after(&kind, previous, documents(&kind, &case["content"]))),
+                u64::from(schema_after(&kind, previous, schema_sources(&kind, &case["content"]))),
                 case["schema"].as_u64().unwrap(),
                 "{}",
                 case["name"]
@@ -691,7 +815,8 @@ mod tests {
             let (known, empty) = (current_schema(&kind).unwrap(), empty_schema(&kind).unwrap());
             let expected = match kind {
                 PageKind::Document | PageKind::Database => (2, 1),
-                PageKind::Notebook => (2, 2),
+                // Un carnet neuf reste au schéma 2 : le 3 vient avec une page de taille propre.
+                PageKind::Notebook => (3, 2),
                 _ => (1, 1),
             };
             assert_eq!((known, empty), expected, "{kind:?}");
@@ -705,5 +830,87 @@ mod tests {
             assert!(is_writable(&PageKind::Notebook, 2));
         });
         assert!(is_writable(&PageKind::Document, 2));
+        // Une version d'avant les pages à taille propre : carnet au schéma 3 en lecture seule.
+        as_version_knowing_notebooks(2, || {
+            assert!(is_writable(&PageKind::Notebook, 2) && !is_writable(&PageKind::Notebook, 3));
+            assert_eq!(current_schema(&PageKind::Notebook), Some(2));
+        });
+        assert!(is_writable(&PageKind::Notebook, 3) && !is_writable(&PageKind::Notebook, 4));
+    }
+
+    fn sized_notebook(size: Value) -> Value {
+        json!({ "paper": "dotted", "pages": [{ "id": "p1", "strokes": [] }, { "id": "p2", "size": size }] })
+    }
+
+    /// ADR 0022 §4 : la première page à taille propre fait passer le carnet au schéma 3, et lui
+    /// seul ; il n'en redescend pas.
+    #[test]
+    fn a_notebook_takes_schema_3_with_its_first_sized_page_and_keeps_it() {
+        let after = |previous: u16, content: &Value| {
+            schema_after(
+                &PageKind::Notebook,
+                previous,
+                schema_sources(&PageKind::Notebook, content),
+            )
+        };
+        let plain = json!({ "pages": [{ "id": "p1", "strokes": [] }] });
+        let sized = sized_notebook(json!({ "width": 841.89, "height": 595.28 }));
+        assert_eq!(after(2, &plain), 2);
+        assert_eq!(after(2, &sized), SIZED_PAGE_SCHEMA);
+        // Il ne redescend pas, taille retirée.
+        assert_eq!(after(3, &plain), 3);
+        // `size` absent ou nul : pas de taille propre.
+        assert_eq!(after(2, &sized_notebook(Value::Null)), 2);
+        // Un schéma que cette version ne range pas n'est jamais touché : carnet d'une page
+        // (converti d'abord), schéma plus récent.
+        assert_eq!(after(1, &sized), 1);
+        assert_eq!(after(4, &sized), 4);
+        assert!(!can_rise(&PageKind::Notebook, 3) && can_rise(&PageKind::Notebook, 2));
+        // Le schéma se fusionne au plus grand entre les schémas rangés, et eux seuls.
+        assert!(schema_merges(&PageKind::Notebook, 2) && schema_merges(&PageKind::Notebook, 3));
+        assert!(!schema_merges(&PageKind::Notebook, 1) && !schema_merges(&PageKind::Notebook, 4));
+        assert!(!schema_merges(&PageKind::Diagram, 1));
+        // Une version d'avant ne pose pas un schéma qu'elle ne connaît pas.
+        as_version_knowing_notebooks(2, || {
+            assert_eq!(after(2, &sized), 2);
+            assert!(!schema_merges(&PageKind::Notebook, 3));
+        });
+    }
+
+    /// ADR 0022 §1 : la forme d'un carnet comprend la taille de ses pages ; mal formée ou hors
+    /// bornes, elle est refusée, jamais corrigée.
+    #[test]
+    fn a_notebook_with_a_bad_page_size_is_refused() {
+        let check = |size: Value| validate(&PageKind::Notebook, &sized_notebook(size));
+        assert!(check(json!({ "width": 595.28, "height": 841.89 })).is_ok());
+        assert!(check(json!({ "width": 841.89, "height": 595.28 })).is_ok());
+        assert!(check(Value::Null).is_ok());
+        let refused = check(json!({ "width": 595.28, "height": 100 })).unwrap_err();
+        assert!(
+            refused.0.contains("p2") && refused.0.contains("hors bornes"),
+            "{refused:?}"
+        );
+        for bad in [
+            json!("A3"),
+            json!([595.28, 841.89]),
+            json!({ "width": 595.28 }),
+            json!({ "width": "595", "height": 841 }),
+            json!({ "width": 0, "height": 841.89 }),
+            json!({ "width": 595.28, "height": -841.89 }),
+        ] {
+            let refused = check(bad.clone()).unwrap_err();
+            assert!(refused.0.contains("p2"), "{bad} : {refused:?}");
+        }
+        // Une page sans identifiant est nommée comme le fait le rangement.
+        let unnamed = json!({ "pages": [{ "size": { "width": 1, "height": 9 } }] });
+        assert!(validate(&PageKind::Notebook, &unnamed).unwrap_err().0.contains("p1"));
+        // La même taille refusée, déjà en base pour cette page : tolérée, et elle seule.
+        let kept = json!({ "width": 595.28, "height": 100 });
+        let notebook = sized_notebook(kept.clone());
+        assert!(validate_page_sizes(&notebook, |page, size| page == "p2" && *size == kept).is_ok());
+        assert!(validate_page_sizes(&notebook, |page, _| page == "p1").is_err());
+        // Un autre type n'a pas de pages : rien n'y est lu.
+        let document = json!({ "type": "doc", "pages": [{ "size": "A3" }] });
+        assert!(validate(&PageKind::Document, &document).is_ok());
     }
 }

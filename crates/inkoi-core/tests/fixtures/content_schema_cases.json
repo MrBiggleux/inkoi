@@ -1,5 +1,5 @@
 {
-  "about": "Schéma d'une page après l'écriture d'un contenu (ADR 0020 §7) : `content::schema_after` dans le cœur, et son approximation dans le moteur de démonstration (`src/lib/backend/demoSchema.ts`). `previous` : schéma de la page avant l'écriture ; `schema` : celui d'après.",
+  "about": "Schéma d'une page après l'écriture d'un contenu (ADR 0020 §7, ADR 0022 §4) : `content::schema_after` dans le cœur, et son approximation dans le moteur de démonstration (`src/lib/backend/demoSchema.ts`). `previous` : schéma de la page avant l'écriture ; `schema` : celui d'après.",
   "cases": [
     { "name": "page vierge", "kind": "document", "previous": 1, "content": null, "schema": 1 },
     {
@@ -196,10 +196,92 @@
       "schema": 1
     },
     {
-      "name": "carnet : toujours au sien",
+      "name": "carnet sans page",
       "kind": "notebook",
       "previous": 2,
       "content": { "paper": "dotted", "pages": [] },
+      "schema": 2
+    },
+    {
+      "name": "carnet dont aucune page ne porte sa taille",
+      "kind": "notebook",
+      "previous": 2,
+      "content": { "paper": "dotted", "pages": [{ "id": "p1", "strokes": [] }, { "id": "p2", "paper": "grid" }] },
+      "schema": 2
+    },
+    {
+      "name": "carnet dont une page porte sa taille (ADR 0022)",
+      "kind": "notebook",
+      "previous": 2,
+      "content": {
+        "pages": [{ "id": "p1", "strokes": [] }, { "id": "p2", "size": { "width": 841.89, "height": 595.28 } }]
+      },
+      "schema": 3
+    },
+    {
+      "name": "carnet, page sans ses tracés (enregistrement d'une autre page) : sa taille compte",
+      "kind": "notebook",
+      "previous": 2,
+      "content": { "pages": [{ "id": "p1", "strokeCount": 4, "size": { "width": 595.28, "height": 841.89 } }] },
+      "schema": 3
+    },
+    {
+      "name": "carnet, taille nulle : pas de taille",
+      "kind": "notebook",
+      "previous": 2,
+      "content": { "pages": [{ "id": "p1", "size": null }] },
+      "schema": 2
+    },
+    {
+      "name": "carnet, taille que cette version ne sait pas lire : protégée quand même",
+      "kind": "notebook",
+      "previous": 2,
+      "content": { "pages": [{ "id": "p1", "size": "A3" }] },
+      "schema": 3
+    },
+    {
+      "name": "carnet, dernière taille retirée : le schéma ne redescend pas",
+      "kind": "notebook",
+      "previous": 3,
+      "content": { "pages": [{ "id": "p1", "strokes": [] }] },
+      "schema": 3
+    },
+    {
+      "name": "carnet d'un schéma plus récent : jamais touché",
+      "kind": "notebook",
+      "previous": 4,
+      "content": { "pages": [{ "id": "p1", "size": { "width": 841.89, "height": 595.28 } }] },
+      "schema": 4
+    },
+    {
+      "name": "carnet d'une page (schéma 1) : il ne saute pas le schéma 2",
+      "kind": "notebook",
+      "previous": 1,
+      "content": { "pages": [{ "id": "p1", "size": { "width": 841.89, "height": 595.28 } }] },
+      "schema": 1
+    },
+    {
+      "name": "« size » à la racine du carnet, pas sur une page",
+      "kind": "notebook",
+      "previous": 2,
+      "content": { "size": { "width": 841.89, "height": 595.28 }, "pages": [{ "id": "p1" }] },
+      "schema": 2
+    },
+    {
+      "name": "document qui ressemble à un carnet : la taille d'une page ne le concerne pas",
+      "kind": "document",
+      "previous": 1,
+      "content": { "type": "doc", "pages": [{ "id": "p1", "size": { "width": 841.89, "height": 595.28 } }] },
+      "schema": 1
+    },
+    {
+      "name": "carnet qui ressemble à un document : une image en pièce jointe ne le concerne pas",
+      "kind": "notebook",
+      "previous": 2,
+      "content": {
+        "pages": [],
+        "content": [{ "type": "image", "attrs": { "attachment": "0f8fad5b-d9cb-469f-a165-70867728950e.png" } }]
+      },
       "schema": 2
     }
   ]

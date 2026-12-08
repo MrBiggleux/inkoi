@@ -617,6 +617,62 @@ différé hors du fil de l'interface.
   6 à 13 s avant que les tracés ne soient insérés par blocs et que le carnet entier ne soit plus copié ni haché. Le
   reste se partage entre la lecture complète du carnet (environ 1,5 s), l'écriture des 200 états et leur validation.
 
+### Pages de carnet à taille propre : garde-fou (ADR 0022, lot 1, 8 décembre 2026)
+
+Conteneur Linux d'une session cloud (4 cœurs Xeon à 2,3 GHz, machine partagée, donc bruyante : ce ne sont pas les
+valeurs du Mac de l'auteur), build `--release`, jeu de référence généré une fois par `--generate` ; passages alternés
+de `--run`, `main` (commit `eab6c94`) puis la branche du lot, sur la même base. Le jeu de référence n'a aucune page
+à taille propre : c'est le cas courant, celui d'un carnet resté au schéma 2, pour lequel le lot ne doit rien coûter.
+
+| Opération (froid / chaud, ms), quatre passages    | Avant                     | Après                     | Cible |
+| ------------------------------------------------- | ------------------------- | ------------------------- | ----: |
+| Ouverture de la base, arborescence et métadonnées | 15,9 à 19,9 / 12,4 à 14,9 | 15,8 à 19,4 / 12,0 à 17,2 |     — |
+| Ouverture du carnet de 200 pages (page légère)    | 2,5 à 3,4 / 1,8 à 2,8     | 2,6 à 2,8 / 1,9 à 2,0     |   400 |
+| Tracés de 3 pages affichées du carnet             | 6,4 à 9,3 / 4,0 à 5,3     | 6,8 à 8,2 / 4,2 à 4,9     |     — |
+| Lecture complète du carnet (50 000 tracés)        | 777 à 978 / 507 à 523     | 833 à 857 / 463 à 529     |     — |
+| Tracé enregistré dans le carnet, sans états Yjs   | 25,9 à 28,5 / 22,3 à 25,0 | 23,1 à 28,1 / 18,9 à 24,0 |     — |
+| Amorce des états Yjs du carnet (une fois)         | 1 809 à 2 112             | 1 642 à 1 930             |     — |
+| Tracé enregistré dans le carnet, avec états Yjs   | 26,4 à 29,2 / 22,6 à 26,6 | 23,4 à 36,9 / 22,1 à 33,3 |     — |
+
+Synchronisation (`cargo run --release -p inkoi-sync --example perf`, même base, trois passages alternés) :
+
+| Passage (ms)                                        | Avant           | Après           | Cible |
+| --------------------------------------------------- | --------------- | --------------- | ----: |
+| Premier passage, coffre neuf (5 500 pages envoyées) | 16 351 à 18 386 | 16 996 à 18 658 |     — |
+| Passage sans changement                             | 36,6 à 38,2     | 32,3 à 38,5     |   300 |
+| Passage sans changement, documents en Yjs           | 30,7 à 45,0     | 33,7 à 42,7     |   300 |
+| Migration : amorce des 3 500 documents              | 1 214 à 1 585   | 1 207 à 1 467   |     — |
+| Passage qui publie les 3 500 documents amorcés      | 2 765 à 5 088   | 3 122 à 4 768   |     — |
+
+Les fourchettes se recouvrent partout. Ce que le lot ajoute sur ces chemins :
+
+- **Tracé enregistré** : la recherche d'une page qui porte `size` dans le contenu écrit, tant que le carnet est au
+  schéma 2 (une clé cherchée dans chaque page écrite, sans copie ; plus rien une fois au schéma 3, qui ne redescend
+  pas), et un regard sur le contenu en base pour savoir si ses pages y sont restées (`settle_inline_notebook`). La
+  validation de `size` ne lit la base que pour une taille refusée.
+- **Synchronisation** : le format du journal se lit dans le type et le schéma de la page, déjà lus pour chaque
+  différence à publier (ADR 0020 §7) ; un passage sans changement ne lit rien de plus.
+- **Ouverture de la base** : les carnets gardés entiers par une version d'avant sont cherchés à chaque lancement
+  (`notebooks_to_settle`). Une première version le faisait par une requête à part, donc par un second parcours de
+  `pages`, qui n'a pas d'index par type : la ligne « Ouverture de la base » passait de 16,2 à 20,3 / 13,0 à 16,5 ms
+  à 21,5 à 28,1 / 17,9 à 23,5 ms (quatre passages alternés), et la requête seule prenait 3,9 à 6,2 ms dans `sqlite3`
+  (module Python), dont 2,9 à 3,7 ms pour le seul parcours. La recherche se fait maintenant dans le parcours qui
+  trouvait déjà les carnets du schéma 1. `SqliteStore::open` chronométré seul sur une copie de la base de référence
+  (41 ouvertures par passage, quatre passages alternés) :
+
+  | Ouverture seule (ms)  | Avant       | Après       |
+  | --------------------- | ----------- | ----------- |
+  | La plus courte des 41 | 5,50 à 5,79 | 5,58 à 5,89 |
+  | Médiane des 41        | 5,60 à 7,12 | 5,75 à 7,11 |
+
+Ce que ces mesures ne couvrent pas :
+
+- un carnet au schéma 3 : le jeu de référence n'en a pas (rien n'écrit encore `size`, lot 3) ;
+- le rangement, une fois, d'un carnet gardé entier par une version d'avant (essai à blanc, sauvegarde de la base
+  par `VACUUM INTO`, transaction) : il a le profil du rangement des lignes d'une base mesuré au lot M1.6, plus
+  haut, et n'a pas été chronométré ;
+- le Mac de l'auteur.
+
 ## PDF à annoter (#108)
 
 Mesuré le 21 novembre 2026 sur le build de production (`vite preview`, Chromium sans écran), avec un PDF de 101 pages

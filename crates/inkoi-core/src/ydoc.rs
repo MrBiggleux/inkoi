@@ -1027,14 +1027,20 @@ pub const FIRST_UPDATE_FORMAT: u16 = 1;
 /// pas le nœud image, donc ne peut pas en retirer l'attribut `attachment`.
 pub const ATTACHMENT_IMAGE_UPDATE_FORMAT: u16 = 2;
 
+/// Format des mises à jour d'un carnet passé au schéma 3 (page de taille propre, ADR 0022 §4) :
+/// celui de tous ses états, le carnet et chacune de ses pages. Une version d'avant arrête la
+/// lecture du journal devant lui : elle ne reçoit ni la page, ni un ordre qui la cite, donc ne
+/// peut pas en retirer `size` ni écrire sur une page dont elle ignore la taille.
+pub const SIZED_PAGE_UPDATE_FORMAT: u16 = 3;
+
 /// Format des mises à jour Yjs d'une page, d'après son type et son schéma. Le schéma voyage avec
-/// la version de page, mais une version d'avant l'ignore pour un document qu'elle tient en Yjs :
-/// c'est le journal qui doit s'arrêter devant elle. Carnets et diagrammes restent au format 1.
+/// la version de page, mais une version d'avant l'ignore pour une page qu'elle tient en Yjs :
+/// c'est le journal qui doit s'arrêter devant elle. Les diagrammes restent au format 1.
 pub fn update_format(kind: &PageKind, schema: u16) -> u16 {
-    if *kind == PageKind::Document && schema >= crate::content::ATTACHMENT_IMAGE_SCHEMA {
-        ATTACHMENT_IMAGE_UPDATE_FORMAT
-    } else {
-        FIRST_UPDATE_FORMAT
+    match kind {
+        PageKind::Document if schema >= crate::content::ATTACHMENT_IMAGE_SCHEMA => ATTACHMENT_IMAGE_UPDATE_FORMAT,
+        PageKind::Notebook if schema >= crate::content::SIZED_PAGE_SCHEMA => SIZED_PAGE_UPDATE_FORMAT,
+        _ => FIRST_UPDATE_FORMAT,
     }
 }
 

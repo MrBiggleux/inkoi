@@ -123,12 +123,13 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
   dans `image` ce qu'elle avait dans le contenu (« Images des documents », plus bas).
   `kind` vaut `document`, `notebook`, `database`, `spreadsheet`, `diagram`, `portfolio`, `book`, `project` ou
   `folder` (dossier sans contenu). `schema` (migration n° 6, #94) : version de la forme du contenu, posée par le cœur
-  à chaque écriture ; 1, sauf un carnet (2) et un document ou une base qui cite une image en pièce jointe (2).
+  à chaque écriture ; 1, sauf un carnet (2, ou 3 dès qu'une de ses pages porte sa taille) et un document ou une base
+  qui cite une image en pièce jointe (2).
 - **Contenu typé et versionné** (#94, ADR 0003 §1) :
   - `PageKind::Unknown(nom)` garde un type écrit par une version plus récente (synchronisation, archive) au lieu de le
     lire comme un document. `crates/inkoi-core/src/content.rs` donne une vue typée du contenu par type (`PageContent` :
     document `{ type: "doc" }`, carnet, base, objets opaques pour le reste ; champs non typés gardés) et le dernier
-    schéma connu par type (`current_schema` : 2 pour un document, une base et un carnet, 1 pour le reste).
+    schéma connu par type (`current_schema` : 2 pour un document et une base, 3 pour un carnet, 1 pour le reste).
   - **Schéma posé par le cœur** (ADR 0020 §7, lot M1.6) : `content::schema_after` est la seule fonction qui décide
     du schéma d'un contenu, et aucun appelant ne le choisit. Un document passe au schéma 2 dès que son contenu
     enregistré cite une image en pièce jointe (nœud `image` dont l'attribut `attachment` est un texte non vide, où
@@ -165,13 +166,63 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
     - Aucune migration : une page existante garde son schéma jusqu'à sa prochaine écriture.
     - Tests : `schema_tests.rs` (chaque chemin, et une version qui ne connaît que le schéma 1 :
       `content::as_version_knowing`), suite partagée `tests/fixtures/content_schema_cases.json`.
+  - **Schéma 3 d'un carnet** (ADR 0022 §4, lot 1 « garde-fou ») : la même fonction fait passer un carnet du
+    schéma 2 au 3 dès que le contenu écrit porte une page avec `size` (taille propre, absente ou nulle pour un A4
+    en portrait). Rien n'écrit encore `size` à l'écran ; le garde-fou précède les lots qui le feront.
+    - **Interface, entre le lot 1 et le lot 2** (ADR 0022 §4, amendement du 8 décembre 2026) : le cœur sait
+      ranger le schéma 3, l'interface ne sait pas encore dessiner une page à sa taille et la montrerait en A4.
+      Un carnet au schéma 3 s'ouvre donc en lecture seule : `isReadOnlyPage` compare le schéma à `drawnSchema`
+      (2 pour un carnet), `PageView` rend `ReadOnlyPage` (aperçu, invitation à mettre Inkoi à jour) et n'ouvre
+      pas `NotebookEditor`, seul endroit de l'interface qui pose un tracé ou un objet dans un carnet. Le cœur
+      n'en sait rien : il écrit, fusionne et synchronise ce carnet (`isWritableByCore`, la règle que suit le
+      moteur de démonstration). Le lot 2 retire la ligne de `DRAWN_SCHEMAS`.
+    - Mêmes chemins que plus haut (`update_page`, mise à jour Yjs reçue, `import_page`, version restaurée, retour
+      de la corbeille), même règle : il ne redescend pas, et se fusionne au plus grand entre les schémas 2 et 3
+      (`content::schema_merges(type, schéma)`). Un carnet neuf naît au schéma 2 (`empty_schema`), un carnet d'une
+      page (schéma 1) reste converti d'abord, un schéma plus récent n'est jamais touché.
+    - **Validation de `size`** (`notebook_pages::check_page_size`, appelée par `content::validate`) : un objet
+      `{ width, height }`, deux nombres finis et strictement positifs, en points, dont le rapport tient la page
+      entre 354 et 2 828 unités de haut pour 1 000 de large (hauteur `1000 × height / width`, arrondie au
+      dixième). Hors de cela, l'écriture est refusée (`invalidContent`, la page et la raison en détail), jamais
+      corrigée, et rien n'est écrit. C'est une règle d'intégrité : elle n'existe que dans le cœur (ADR 0006).
+      - Elle ne vaut que pour ce qu'on demande d'écrire ici (`update_page`). Un contenu reçu n'est jamais
+        refusé : mise à jour Yjs d'un autre appareil, `import_page` (synchronisation, archive, corbeille). Le
+        refuser arrêterait chaque passage de synchronisation sur ce carnet, sans rien protéger.
+      - Une taille refusée déjà en base pour la même page est tolérée telle quelle : l'interface renvoie les
+        champs de chaque page à chaque enregistrement, et le carnet doit rester modifiable. Un carnet resté
+        entier dans son JSON (plus bas) est rangé avant cette validation, qui lit la taille dans la table ; un
+        refus annule ce rangement avec le reste de la transaction.
+    - **Rangement** : un carnet au schéma 3 est rangé page par page comme au schéma 2 (« Carnets de plusieurs
+      pages », plus bas) ; `size` est dans `meta`, avec les champs de la page.
+    - Carnet gardé entier par une version d'avant (reçu au schéma 3, qu'elle ne connaissait pas) : ses pages
+      sont rangées dans `notebook_pages` à l'ouverture (`settle_inline_notebooks`), avec les mêmes précautions
+      que les lignes d'une base : essai à blanc, sauvegarde `backups/notylus-<date>-<n°>-before-notebook-pages.db`
+      seulement s'il y a quelque chose à ranger, rien de rangé sans elle, base ouverte quoi qu'il arrive. Le JSON
+      de la page fait foi : la table peut avoir gardé les pages d'avant, que cette version d'avant ne lisait
+      plus. Ni la date ni le schéma ne changent.
+      - Ces carnets sont cherchés dans le parcours de `pages` qui trouvait déjà les carnets du schéma 1 à
+        convertir (`notebooks_to_settle`) : la table n'a pas d'index par type, et un second parcours coûtait
+        à chaque ouverture (docs/PERFORMANCE.md).
+      - Tant que ce rangement n'a pas pu se faire, le carnet reste sûr : `get_page_light` rend ses pages avec
+        tous leurs tracés (rien n'est lu à la demande dans la table), et la première écriture le range dans sa
+        transaction (`settle_inline_notebook`), comme le retour de la corbeille.
+    - Coût sur le chemin chaud : un enregistrement lit le champ `size` de chaque page envoyée, sans toucher aux
+      tracés, tant que le carnet est au schéma 2 ; au schéma 3, plus rien n'est relu pour le schéma. La
+      validation lit le même champ. Mesures dans [PERFORMANCE.md](PERFORMANCE.md).
+    - Aucune migration (ADR 0022 §3) : une base existante et un carnet sans `size` restent identiques octet pour
+      octet (`tests/migrations.rs`).
+    - Tests : `page_size_tests.rs` (bornes, chaque chemin d'écriture, corbeille, archive, versions, rangement à
+      l'ouverture, et une version qui ne connaît que le schéma 2 : `content::as_version_knowing_notebooks`), la
+      même suite partagée, et `crates/inkoi-sync/tests/sized_page_schema.rs`.
   - Règles du cœur : une page d'un type inconnu ou d'un schéma plus récent reste listée, renommable, déplaçable et
     supprimable, mais `update_page` refuse d'en réécrire le contenu (`ReadOnlyContent`, code `readOnlyContent`) ;
     `create_page` refuse un type inconnu (`unknownKind`) ; un contenu dont la forme ne correspond pas au type est refusé
     (`invalidContent`). Corbeille, archive (`schema` dans `pages.json`, 1 s'il manque) et `import_page` gardent le type et
     le schéma tels quels. Test d'acceptation : `unknown_kind_is_never_rewritten` (`store.rs`).
   - Interface : `kindInfo(kind)` (icône et nom génériques), `isReadOnlyPage` (`src/lib/pageKinds.ts`, d'après
-    `CURRENT_SCHEMAS`, généré depuis `current_schema`) ; aucun éditeur ne s'ouvre, le menu de la page n'offre ni
+    `CURRENT_SCHEMAS`, généré depuis `current_schema`, et `drawnSchema`, le dernier schéma que l'interface sait
+    dessiner quand elle est en retard sur le cœur : 2 pour un carnet jusqu'au lot 2 de l'ADR 0022, voir « Schéma
+    3 d'un carnet » plus haut) ; aucun éditeur ne s'ouvre, le menu de la page n'offre ni
     copie, ni export, ni modèle. `ReadOnlyPage` (`src/app/`) affiche un avis qui invite à mettre Inkoi à jour ;
     pour un type connu d'un schéma plus récent, la page **se lit** en dessous, rendue par l'export HTML dans un
     cadre isolé (`pagePreviewHtml`, comme l'aperçu d'une version) : une base montre son tableau, puis le contenu
@@ -2030,8 +2081,9 @@ tenu à jour à chaque changement de format.
   format plus récent n'est ni lue ni remplacée : elle est comptée dans `SyncReport.newer` (« en attente de mise à
   jour » dans les réglages). Le type et le schéma d'une page voyagent avec elle ; le schéma n'entre dans l'empreinte
   qu'au-delà de 1 (les empreintes d'avant ne changent pas). Un fichier du journal porte lui aussi son format : 1,
-  ou 2 pour les mises à jour et les instantanés d'un document au schéma 2 (ADR 0020 §7 ; `ydoc::update_format`
-  dans le cœur, `JOURNAL_FORMAT` dans `inkoi-sync`). Le format se décide à l'écriture de chaque fichier, d'après le
+  2 pour les mises à jour et les instantanés d'un document au schéma 2 (ADR 0020 §7), ou 3 pour ceux de tous les
+  états d'un carnet au schéma 3, le carnet et chacune de ses pages (ADR 0022 §4 ; `ydoc::update_format` dans le
+  cœur, `JOURNAL_FORMAT` dans `inkoi-sync`). Le format se décide à l'écriture de chaque fichier, d'après le
   schéma de la page : un appareil à jour qui a fusionné l'image d'un autre n'écrit plus ce document au format 1.
   Une version d'avant arrête la lecture de ce journal devant lui et le compte aussi dans `newer` ; elle garde du
   document une copie figée, encore modifiable, dont les saisies fusionnent chez les autres.
@@ -2414,11 +2466,14 @@ Le bouton gomme des stylets (Surface Pen, Wacom) est reconnu via `event.buttons 
 ### Carnets de plusieurs pages (#2)
 
 - **Format (schéma 2)** : `{ paper, paperColor, pages: [{ id, paper?, paperColor?, strokes, decorations? }] }` ; le
-  papier du carnet sert aux pages ajoutées. Un carnet d'une page (schéma 1, tracés à la racine) devient sa première page
+  papier du carnet sert aux pages ajoutées. **Schéma 3** (ADR 0022) : la même forme, où une page au moins porte sa
+  taille (`size: { width, height }`, en points) ; posé et validé par le cœur (« Contenu typé et versionné », plus
+  haut), rangé de la même façon, et rien ne lit encore `size` à l'écran : l'interface ouvre ce carnet en lecture seule jusqu'au lot 2. Un carnet d'une page (schéma 1, tracés à la racine) devient sa première page
   (`notebook_pages::upgrade_v1`, `lib/notebook.ts` côté interface) : à l'ouverture de la base (migration n° 13, après
   sauvegarde, en transaction), à l'import (synchronisation, archive) et au retour de la corbeille. Une version d'avant
   ouvre ces carnets en lecture seule (#94).
-- **Stockage** : `notebook_pages`, une ligne par page (`stroke_count`, `meta`, puis `strokes` en dernier) ;
+- **Stockage** (schémas 2 et 3, `notebook_pages::is_stored_schema`) : `notebook_pages`, une ligne par page
+  (`stroke_count`, `meta`, puis `strokes` en dernier) ;
   `pages.content` garde `"pages": []`. `get_page` remet tout (synchronisation, export, corbeille) ;
   `get_page_light` (commande `pages_get`) donne les pages sans leurs tracés, sauf la première ; `notebook_pages_get`
   lit ceux des pages affichées. Une page écrite sans `strokes` garde les siens : l'interface n'envoie que les pages

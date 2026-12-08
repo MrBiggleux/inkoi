@@ -493,6 +493,129 @@ fn v0_1_database_has_nothing_to_repair_and_nothing_is_written() {
     assert!(!saved);
 }
 
+/// Carnets tels qu'ils sont en base, lus sans passer par le cœur : schéma, JSON de la page, date,
+/// puis chaque ligne de `notebook_pages` (identifiant, rang, nombre de tracés, page, tracés).
+type RawNotebook = (String, u16, String, String, Vec<(String, i64, i64, String, String)>);
+
+fn raw_notebooks(path: &Path) -> Vec<RawNotebook> {
+    let conn = Connection::open(path).unwrap();
+    let mut pages = conn
+        .prepare("SELECT id, content_schema, content, updated_at FROM pages WHERE kind = 'notebook' ORDER BY id")
+        .unwrap();
+    let mut rows = conn
+        .prepare(
+            "SELECT id, position, stroke_count, meta, strokes FROM notebook_pages
+             WHERE notebook_id = ?1 ORDER BY position",
+        )
+        .unwrap();
+    let pages: Vec<(String, u16, String, String)> = pages
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+        .unwrap()
+        .map(|r| r.unwrap())
+        .collect();
+    pages
+        .into_iter()
+        .map(|(id, schema, content, updated_at)| {
+            let stored = rows
+                .query_map([&id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))
+                .unwrap()
+                .map(|r| r.unwrap())
+                .collect();
+            (id, schema, content, updated_at, stored)
+        })
+        .collect()
+}
+
+fn backup_names(dir: &Path) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(dir.join("backups"))
+        .map(|entries| {
+            entries
+                .flatten()
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .collect()
+        })
+        .unwrap_or_default();
+    names.sort();
+    names
+}
+
+/// Pages de carnet à taille propre (ADR 0022 §3, lot 1) : pas de migration. Un carnet de la v0.1
+/// est rangé comme avant ce lot, à l'octet près : schéma 2, une ligne de `notebook_pages` par page
+/// avec la page et les tracés de la v0.1, aucune taille. Les ouvertures suivantes n'y écrivent
+/// rien et ne font aucune sauvegarde ; un tracé de plus ne lui donne ni schéma 3 ni `size`.
+#[test]
+fn v0_1_notebooks_keep_their_schema_and_their_stored_pages_byte_for_byte() {
+    let (dir, path) = copy_fixture();
+    let before: Vec<RawPage> = raw_pages(&path).into_iter().filter(|p| p.kind == "notebook").collect();
+    assert!(!before.is_empty(), "la base v0.1 a un carnet");
+    drop(SqliteStore::open(&path).unwrap());
+
+    let migrated = raw_notebooks(&path);
+    assert_eq!(migrated.len(), before.len());
+    for (raw, (id, schema, content, updated_at, rows)) in before.iter().zip(&migrated) {
+        assert_eq!(*id, raw.id);
+        assert_eq!(*schema, inkoi_core::notebook_pages::NOTEBOOK_SCHEMA, "{id}");
+        assert_eq!(*updated_at, raw.updated_at, "{id}");
+        // Ce que la conversion des carnets d'une page (#2) écrivait avant ce lot, octet pour
+        // octet : la racine sans ses tracés, et une page « p1 » qui les porte tous.
+        let v0_1: Value = serde_json::from_str(&raw.content).unwrap();
+        let mut root = v0_1.as_object().unwrap().clone();
+        let strokes = root.remove("strokes").unwrap_or_else(|| json!([]));
+        let mut page = json!({ "id": "p1" });
+        if let Some(decorations) = root.remove("decorations") {
+            page["decorations"] = decorations;
+        }
+        root.insert("pages".into(), json!([]));
+        assert_eq!(*content, Value::Object(root).to_string(), "{id}");
+        let count = strokes.as_array().unwrap().len() as i64;
+        assert_eq!(
+            *rows,
+            [("p1".to_owned(), 0, count, page.to_string(), strokes.to_string())],
+            "{id}"
+        );
+        assert!(!rows[0].3.contains("size"), "aucune taille n'est posée : {}", rows[0].3);
+    }
+
+    // Les ouvertures suivantes : rien n'est réécrit, aucune sauvegarde de plus.
+    let saved = backup_names(dir.path());
+    assert!(
+        saved.iter().all(|name| !name.contains("before-notebook-pages")),
+        "{saved:?}"
+    );
+    for _ in 0..2 {
+        drop(SqliteStore::open(&path).unwrap());
+        assert_eq!(raw_notebooks(&path), migrated);
+        assert_eq!(backup_names(dir.path()), saved);
+    }
+
+    // Un tracé de plus sur ce carnet sans taille propre : toujours au schéma 2, toujours sans `size`.
+    let store = SqliteStore::open(&path).unwrap();
+    let id = &migrated[0].0;
+    let mut content = store.get_page(id).unwrap().content;
+    let strokes = content["pages"][0]["strokes"].as_array_mut().unwrap();
+    let mut added = strokes[0].clone();
+    added["id"] = json!("trait-de-plus");
+    strokes.push(added);
+    let written = store
+        .update_page(
+            id,
+            inkoi_core::PagePatch {
+                content: Some(content.clone()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(written.schema, inkoi_core::notebook_pages::NOTEBOOK_SCHEMA);
+    drop(store);
+    let after = raw_notebooks(&path);
+    let (_, schema, stored, _, rows) = &after[0];
+    assert_eq!(*schema, inkoi_core::notebook_pages::NOTEBOOK_SCHEMA);
+    assert_eq!(*stored, migrated[0].2, "le JSON de la page ne change pas");
+    assert_eq!((rows.len(), rows[0].2), (1, migrated[0].4[0].2 + 1));
+    assert_eq!(rows[0].3, migrated[0].4[0].3, "la page sans ses tracés ne change pas");
+    assert!(!rows[0].4.contains("\"size\":{"));
+}
+
 /// Historique des versions (V1.1) : sur une base v0.1 migrée, chaque page se versionne et sa
 /// version se relit identique à la page.
 #[test]

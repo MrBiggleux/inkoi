@@ -524,7 +524,7 @@ export type ManuscriptImported = { bookId: string, parts: number, chapters: numb
 export const PAGE_KINDS: readonly PageKind[] = ["document", "notebook", "database", "spreadsheet", "folder", "diagram", "portfolio", "book", "project", "dashboard"];
 
 /** Dernier schéma de contenu que cette version sait lire et écrire, par type de page. */
-export const CURRENT_SCHEMAS: Readonly<Record<PageKind, number>> = { document: 2, notebook: 2, database: 2, spreadsheet: 1, folder: 1, diagram: 1, portfolio: 1, book: 1, project: 1, dashboard: 1 };
+export const CURRENT_SCHEMAS: Readonly<Record<PageKind, number>> = { document: 2, notebook: 3, database: 2, spreadsheet: 1, folder: 1, diagram: 1, portfolio: 1, book: 1, project: 1, dashboard: 1 };
 
 /** Schéma d'une page neuve, sans contenu, par type de page. */
 export const EMPTY_SCHEMAS: Readonly<Record<PageKind, number>> = { document: 1, notebook: 2, database: 1, spreadsheet: 1, folder: 1, diagram: 1, portfolio: 1, book: 1, project: 1, dashboard: 1 };

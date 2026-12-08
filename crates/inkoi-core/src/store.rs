@@ -352,9 +352,18 @@ impl SqliteStore {
         // impossible, base que le rangement refuse) ne ferme pas la base à son utilisateur : les
         // lignes restent dans le JSON de la page, lues comme avant, et l'essai reprend au
         // lancement suivant.
-        let _ = store.settle_inline_rows(crate::db_rows::RowsBackup::before_settling(backups, saved));
+        let settled = store.settle_inline_rows(crate::db_rows::RowsBackup::before_settling(backups, saved));
+        // Carnets à reprendre, trouvés en un seul parcours de `pages`.
+        let notebooks = store.notebooks_to_settle()?;
         // Carnets d'une page (schéma 1) devenus des carnets de plusieurs pages (#2).
-        store.upgrade_notebooks()?;
+        store.upgrade_notebooks_found(&notebooks.v1)?;
+        // Carnets gardés entiers par une version d'avant (schéma 3, ADR 0022 §4) : leurs pages
+        // sont rangées, après une sauvegarde, avec la même prudence que les lignes d'une base.
+        // Une copie faite plus haut à cette ouverture (migration, rangement des lignes) est déjà
+        // celle d'avant ce rangement.
+        let saved = saved || matches!(settled, Ok(Some(_)));
+        let backup = crate::db_rows::RowsBackup::before_settling(backups, saved);
+        let _ = store.settle_inline_notebooks(&notebooks.inline, backup);
         // Index dérivés à recalculer après une migration : liens par ligne des bases existantes
         // (ADR 0021 §5), après le rangement de leurs lignes, puis les documents qui citent une
         // ligne et les relations effacées par le passé ; tâches (#98), puis celles du contenu des
@@ -461,7 +470,8 @@ impl SqliteStore {
         }
         let mut page = stored.page;
         self.assemble_rows(&mut page)?;
-        let after = content::schema_after(&kind, schema, content::documents(&kind, &page.content));
+        self.assemble_notebook(&mut page)?;
+        let after = content::schema_after(&kind, schema, content::schema_sources(&kind, &page.content));
         if after != schema {
             self.write_schema(id, after)?;
         }
@@ -471,7 +481,11 @@ impl SqliteStore {
     /// Fait monter le schéma d'une page lue si son contenu le demande, sans la relire : pour ce
     /// qui publie un contenu déjà en base sans le réécrire (amorce de l'état Yjs).
     pub(crate) fn raise_schema(&self, page: &Page) -> Result<()> {
-        let after = content::schema_after(&page.kind, page.schema, content::documents(&page.kind, &page.content));
+        let after = content::schema_after(
+            &page.kind,
+            page.schema,
+            content::schema_sources(&page.kind, &page.content),
+        );
         if after != page.schema {
             self.write_schema(&page.id, after)?;
         }
@@ -501,7 +515,7 @@ impl SqliteStore {
         if self.journal_is_sealed_id(id)? {
             return self.transaction(|s| {
                 let moved = patch.parent_id.is_some();
-                s.update_page_inner(id, patch)?;
+                s.update_page_inner(id, patch, Written::Asked)?;
                 if moved {
                     s.settle_space(id)?;
                 }
@@ -768,7 +782,7 @@ impl SqliteStore {
             if patch.content.is_some() || patch.title.is_some() || patch.icon.is_some() {
                 s.auto_version(id)?;
             }
-            let (page, previous, touched) = s.update_page_inner(id, patch)?;
+            let (page, previous, touched) = s.update_page_inner(id, patch, Written::Asked)?;
             // Document tenu en Yjs (#101) : son état suit un contenu écrit hors de l'éditeur
             // (agenda, modèles, IA…), sinon l'éditeur rechargerait l'ancien. Carnet (#109) :
             // seules ses pages touchées sont relues.
@@ -781,11 +795,14 @@ impl SqliteStore {
 
     /// [`update_page`] sans toucher à l'état Yjs : le contenu en vient (éditeur, journal).
     pub(crate) fn update_page_from_doc(&self, id: &str, patch: PagePatch) -> Result<Page> {
-        self.transaction(|s| s.update_page_inner(id, patch).map(|(page, ..)| page))
+        self.transaction(|s| {
+            s.update_page_inner(id, patch, Written::FromState)
+                .map(|(page, ..)| page)
+        })
     }
 
     /// Renvoie aussi l'ancien contenu quand le contenu change, et les pages touchées d'un carnet.
-    fn update_page_inner(&self, id: &str, patch: PagePatch) -> Result<PageWritten> {
+    fn update_page_inner(&self, id: &str, patch: PagePatch, origin: Written) -> Result<PageWritten> {
         let stored = self.load(id)?;
         if crate::journal::is_sealed_raw(&stored.content_raw) {
             return self.update_sealed_page(stored, patch);
@@ -795,10 +812,27 @@ impl SqliteStore {
             if !content::is_writable(&page.kind, page.schema) {
                 return Err(CoreError::ReadOnlyContent(id.to_owned()));
             }
-            content::validate(&page.kind, content).map_err(|e| CoreError::InvalidContent {
+            let invalid = |e: content::ContentShapeError| CoreError::InvalidContent {
                 page: id.to_owned(),
                 reason: e.0,
-            })?;
+            };
+            content::validate_shape(&page.kind, content).map_err(invalid)?;
+            // Carnet resté entier dans son JSON : rangé avant d'écrire, pour qu'une page envoyée
+            // sans ses tracés garde bien les siens. Et avant de valider les tailles : celle
+            // qu'une page porte déjà se lit dans la table. Un refus, plus bas, annule ce
+            // rangement avec le reste de la transaction.
+            self.settle_inline_notebook(&stored.page)?;
+            // Taille propre des pages d'un carnet (ADR 0022 §1) : refusée ici si elle est mal
+            // formée ou hors bornes, pour ce qu'on demande d'écrire. Un contenu tiré de l'état
+            // Yjs (fusion reçue d'un autre appareil) n'est jamais refusé : le refuser arrêterait
+            // chaque passage de synchronisation sur ce carnet, sans rien protéger.
+            if origin == Written::Asked && page.kind == PageKind::Notebook {
+                content::validate_page_sizes(
+                    content,
+                    |page_id, size| matches!(self.stored_page_size(id, page_id), Ok(Some(stored)) if stored == *size),
+                )
+                .map_err(invalid)?;
+            }
         }
         if let Some(error) = &stored.content_error {
             self.quarantine(id, &stored.content_raw, error)?;
@@ -809,7 +843,7 @@ impl SqliteStore {
             Some(content) if stored.page.kind != PageKind::Database => content::schema_after(
                 &stored.page.kind,
                 stored.page.schema,
-                content::documents(&stored.page.kind, content),
+                content::schema_sources(&stored.page.kind, content),
             ),
             _ => stored.page.schema,
         };
@@ -882,9 +916,11 @@ impl SqliteStore {
                 // le JSON (inhabituelles) sont relues ici.
                 let after = match &diff {
                     Some(diff) => diff.schema,
-                    None => {
-                        content::schema_after(&page.kind, page.schema, content::documents(&page.kind, &page.content))
-                    }
+                    None => content::schema_after(
+                        &page.kind,
+                        page.schema,
+                        content::schema_sources(&page.kind, &page.content),
+                    ),
                 };
                 if after != page.schema {
                     self.write_schema(&page.id, after)?;
@@ -944,7 +980,7 @@ impl SqliteStore {
                 reason: e.0,
             })?;
             // Le contenu en clair décide du schéma, avant d'être scellé avec lui.
-            page.schema = content::schema_after(&page.kind, page.schema, content::documents(&page.kind, &content));
+            page.schema = content::schema_after(&page.kind, page.schema, content::schema_sources(&page.kind, &content));
             page.content = content;
         }
         if let Some(title) = patch.title {
@@ -1040,16 +1076,19 @@ impl SqliteStore {
         // (gardées quand la ligne reçue n'a pas de `content`) citent encore une image.
         // Une entrée scellée du journal garde le sien, scellé avec son contenu.
         // Les autres types gardent celui de la page reçue (`content::schema_merges`).
-        let floor = if !content::schema_merges(&page.kind) || crate::journal::is_sealed(&page.content) {
+        // Un carnet n'en change qu'entre deux schémas rangés que cette version connaît.
+        let floor = if !content::schema_merges(&page.kind, page.schema) || crate::journal::is_sealed(&page.content) {
             page.schema
         } else {
             match self.kind_and_schema(&page.id) {
-                Ok((kind, stored)) if kind == page.kind => page.schema.max(stored),
+                Ok((kind, stored)) if kind == page.kind && content::schema_merges(&kind, stored) => {
+                    page.schema.max(stored)
+                }
                 Ok(_) | Err(CoreError::PageNotFound(_)) => page.schema,
                 Err(e) => return Err(e),
             }
         };
-        let schema = content::schema_after(&page.kind, floor, content::documents(&page.kind, &page.content));
+        let schema = content::schema_after(&page.kind, floor, content::schema_sources(&page.kind, &page.content));
         self.transaction(|s| {
             // Une page reçue qui retire beaucoup de contenu : version d'avant (ADR 0018 §2).
             let incoming = page.content.to_string();
@@ -1297,6 +1336,15 @@ pub struct QuarantinedContent {
     /// Raison de l'échec de lecture.
     pub error: String,
     pub quarantined_at: String,
+}
+
+/// D'où vient le contenu d'une écriture ([`SqliteStore::update_page_inner`]).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Written {
+    /// Demandé à cet appareil : interface, commande, outil, restauration d'une version.
+    Asked,
+    /// Tiré de l'état Yjs de la page : il a déjà été accepté, ici ou sur un autre appareil.
+    FromState,
 }
 
 /// Ligne de `pages` avec ses colonnes JSON brutes : une écriture garde ce qu'elle ne change pas,

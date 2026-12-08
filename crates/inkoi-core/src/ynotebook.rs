@@ -388,12 +388,15 @@ impl SqliteStore {
     pub fn unseeded_synced_notebooks(&self) -> Result<Vec<String>> {
         let mut stmt = self.conn.prepare(
             "SELECT p.id FROM pages p JOIN sync_pages s ON s.page_id = p.id
-             WHERE p.kind = 'notebook' AND p.content_schema = ?1 AND s.deleted = 0
+             WHERE p.kind = 'notebook' AND p.content_schema BETWEEN ?1 AND ?2 AND s.deleted = 0
                AND s.updated_at = p.updated_at
                AND NOT EXISTS (SELECT 1 FROM doc_states d WHERE d.page_id = p.id)",
         )?;
+        // Tout schéma rangé (`notebook_pages::is_stored_schema`) : un carnet à pages de taille
+        // propre se fusionne comme les autres.
+        let known = crate::content::current_schema(&PageKind::Notebook).unwrap_or(NOTEBOOK_SCHEMA);
         let ids = stmt
-            .query_map([NOTEBOOK_SCHEMA], |r| r.get(0))?
+            .query_map([NOTEBOOK_SCHEMA, known], |r| r.get(0))?
             .collect::<rusqlite::Result<Vec<String>>>()?;
         Ok(ids)
     }

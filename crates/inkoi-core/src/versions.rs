@@ -747,7 +747,7 @@ impl SqliteStore {
                     parts: rows.into_iter().map(|(data, rich)| Part::Pair(data, rich)).collect(),
                 })
             }
-            PageKind::Notebook if schema == crate::notebook_pages::NOTEBOOK_SCHEMA => {
+            PageKind::Notebook if crate::notebook_pages::is_stored_schema(schema) => {
                 let mut stmt = self.conn.prepare_cached(
                     "SELECT meta, strokes FROM notebook_pages WHERE notebook_id = ?1 ORDER BY position",
                 )?;

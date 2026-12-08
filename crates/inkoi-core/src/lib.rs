@@ -34,6 +34,8 @@ pub mod obsidian;
 pub mod offline;
 pub mod onenote;
 pub mod page_image;
+#[cfg(test)]
+mod page_size_tests;
 pub mod pool;
 pub mod row_image;
 #[cfg(test)]
@@ -55,7 +57,7 @@ pub mod ygaps;
 pub mod ymove;
 pub mod ynotebook;
 
-pub use content::{PageContent, ATTACHMENT_IMAGE_SCHEMA, FIRST_SCHEMA};
+pub use content::{PageContent, ATTACHMENT_IMAGE_SCHEMA, FIRST_SCHEMA, SIZED_PAGE_SCHEMA};
 pub use error::{CoreError, Result};
 pub use journal::{JournalEnvelope, JournalStatus};
 pub use model::{

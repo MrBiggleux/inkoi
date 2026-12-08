@@ -12,9 +12,18 @@ const { cases } = JSON.parse(
   ),
 ) as { cases: Case[] };
 
-describe('schéma posé par le moteur de démonstration (ADR 0020 §7)', () => {
+describe('schéma posé par le moteur de démonstration (ADR 0020 §7, ADR 0022 §4)', () => {
   it('lit la suite de cas du cœur', () => {
-    expect(cases.length).toBeGreaterThanOrEqual(15);
+    expect(cases.length).toBeGreaterThanOrEqual(29);
+    // Les deux règles y sont : image en pièce jointe, page de carnet à taille propre.
+    for (const [kind, schema] of [
+      ['document', 2],
+      ['database', 2],
+      ['notebook', 3],
+    ] as const)
+      expect(
+        cases.some((c) => c.kind === kind && c.schema === schema && c.previous !== schema),
+      ).toBe(true);
   });
 
   it.each(cases)('$name', ({ kind, previous, content, schema }) => {

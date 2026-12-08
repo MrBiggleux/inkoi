@@ -41,7 +41,7 @@ import type { ToolLogEntry, ToolOutcome } from '../ai/tools';
 import { demoToolCatalog, demoToolReply } from './demoAiTools';
 import { createDemoMcp, MCP_CONNECTOR } from './demoMcp';
 import { createDemoGitHub, GITHUB_DEMO_ACTIONS } from './demoGitHub';
-import { emptySchema, isKnownKind, isReadOnlyPage } from '../pageKinds';
+import { emptySchema, isKnownKind, isWritableByCore } from '../pageKinds';
 import { lightNotebook, mergeNotebookPages, readNotebook } from '../notebook';
 import { citingPages, linkedIssues, linkSources } from '../pageLinks';
 import { bookContentError, bookOutline, countWords } from '../book';
@@ -1741,7 +1741,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       const current = await getPage(id);
       if (patch.parentId === null && current.parentId) keepSpaceAtRoot(id);
       // Contenu d'une version plus récente : jamais réécrit (#94), comme dans le cœur.
-      if (patch.content !== undefined && isReadOnlyPage(current))
+      if (patch.content !== undefined && !isWritableByCore(current))
         throw new BackendError('readOnlyContent', id);
       // Contenu d'une ligne envoyé avec la base (copie d'une ligne) : un document, comme le cœur
       // le vérifie (`content::validate`).
@@ -1908,14 +1908,14 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
 
     async getDocState(id) {
       const page = await getPage(id);
-      if (page.kind !== 'document' || isReadOnlyPage(page))
+      if (page.kind !== 'document' || !isWritableByCore(page))
         throw new BackendError('readOnlyContent', id);
       return { updates: [...(docUpdates.get(id) ?? [])], awaiting: false };
     },
 
     async saveDoc(id, update, content) {
       const page = await getPage(id);
-      if (page.kind !== 'document' || isReadOnlyPage(page))
+      if (page.kind !== 'document' || !isWritableByCore(page))
         throw new BackendError('readOnlyContent', id);
       // Comme le cœur (#635) : une mise à jour dont il manque une dépendance n'est pas gardée.
       if (lacksDependency(docUpdates.get(id) ?? [], update))
@@ -1938,7 +1938,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
     async setRowContent(pageId, rowId, content) {
       const page = await getPage(pageId);
       // Base d'une version plus récente : aucune de ses fiches n'est réécrite, comme dans le cœur.
-      if (isReadOnlyPage(page)) throw new BackendError('readOnlyContent', pageId);
+      if (!isWritableByCore(page)) throw new BackendError('readOnlyContent', pageId);
       const row = findRow(page, rowId);
       if (!row) throw new BackendError('pageNotFound', `${pageId}/${rowId}`);
       if (content === null) delete row.content;
@@ -1960,7 +1960,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
     async moveRowImage(pageId, rowId, request) {
       const page = await getPage(pageId);
       // Mêmes refus que le cœur : base d'une version plus récente, ligne inconnue.
-      if (page.kind !== 'database' || isReadOnlyPage(page))
+      if (page.kind !== 'database' || !isWritableByCore(page))
         throw new BackendError('readOnlyContent', pageId);
       // Une base dont une ligne n'est pas un objet garde ses lignes dans son JSON : le cœur n'y
       // déplace rien (`move_row_image`), la démo non plus.
@@ -2005,7 +2005,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
     async movePageImage(id, request) {
       // Entrée du journal fermée : `getPage` la refuse (`journalLocked`), comme le cœur.
       const page = await getPage(id);
-      if (page.kind !== 'document' || isReadOnlyPage(page))
+      if (page.kind !== 'document' || !isWritableByCore(page))
         throw new BackendError('readOnlyContent', id);
       const cover = isRecord(request.cover) ? request.cover : null;
       // Entrée du journal : l'image y reste intégrée ; le bandeau doit savoir l'afficher (le cœur).
@@ -2245,7 +2245,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       if (entryDate(id) !== null) return { ...done, skipped: 'journal' as const };
       const page = structuredClone(await getPage(id));
       if (page.kind !== 'document' && page.kind !== 'database') return done;
-      if (isReadOnlyPage(page)) return { ...done, skipped: 'readOnly' as const };
+      if (!isWritableByCore(page)) return { ...done, skipped: 'readOnly' as const };
       const weight = (content: unknown) => JSON.stringify(content ?? null).length;
       const save = (data: Blob, extension: string) => {
         const file = newAttachmentId(`image.${extension}`);
@@ -2299,7 +2299,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
 
     async mergeDocUpdate(id, update) {
       const page = await getPage(id);
-      if (page.kind !== 'document' || isReadOnlyPage(page))
+      if (page.kind !== 'document' || !isWritableByCore(page))
         throw new BackendError('readOnlyContent', id);
       // Comme le cœur : sans état d'où relire le contenu, rien n'est écrit.
       const state = docUpdates.get(id);

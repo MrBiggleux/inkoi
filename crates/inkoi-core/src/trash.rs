@@ -259,6 +259,11 @@ impl SqliteStore {
             }
             // Carnet d'une page mis à la corbeille avant #2 : il devient un carnet de pages.
             s.upgrade_notebooks()?;
+            // Carnet gardé entier par une version qui ne savait pas le ranger (ADR 0022 §4) : ses
+            // pages vont dans la table.
+            for page in &payload.pages {
+                s.settle_inline_notebook_at(&page.id)?;
+            }
             // Schéma (ADR 0020 §7) : une page revient avec celui que son contenu demande, même
             // mise à la corbeille par une version qui ne le posait pas.
             for page in &payload.pages {

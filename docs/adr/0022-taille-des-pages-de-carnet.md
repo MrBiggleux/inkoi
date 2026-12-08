@@ -1,7 +1,9 @@
 # 0022. Taille et orientation des pages de carnet
 
 - Statut : **accepté** (7 décembre 2026 ; proposé le même jour). Les neuf décisions prises à l'acceptation
-  sont en fin de fichier.
+  sont en fin de fichier. **Amendement des § 1 et § 4 accepté** le 8 décembre 2026, après le lot 1 : bornes de
+  `size` validées par le cœur, carnets gardés entiers par une version d'avant rangés à l'ouverture, carnet au
+  schéma 3 en lecture seule dans l'interface jusqu'au lot 2.
 - Épique : G1 « Reprise d'une sauvegarde GoodNotes » (#557), ticket #563 (`scripts/github/backlog.mjs`,
   [ROADMAP](../ROADMAP.md)).
 - Touche : le contenu d'une page de carnet (un champ de plus), le schéma des carnets, le format des fichiers du
@@ -110,17 +112,26 @@ l'option A ne change donc l'allure d'aucun carnet existant.
   page. Quand la page a les proportions de son PDF, le PDF la remplit. Il n'y a pas de second mode de
   placement.
 - **Bornes** : une hauteur comprise entre 354 et 2 828 unités, soit le quart et le double d'un A4. Un PDF plus
-  étiré est contenu dans une page à la borne, jamais refusé. La valeur haute est à confirmer au lot 2 (voir
-  « Ce qui n'a pas été vérifié »).
+  étiré est contenu dans une page à la borne, jamais refusé : c'est l'import, dans l'interface, qui choisit une
+  taille à la borne avant d'écrire (lot 4). La valeur haute est à confirmer au lot 2 (voir « Ce qui n'a pas été
+  vérifié »).
 - **Qui reçoit une taille** : une page créée depuis un PDF dont les proportions ne sont pas celles d'un A4 en
   portrait, à 2 unités près. Une page de PDF en A4 portrait reste sans `size` : son carnet garde son schéma, et
   les versions d'avant continuent de le modifier (§ 4).
 - **Le carnet n'a pas de format à lui.** Aucun champ ne s'ajoute à sa racine. Ce que deviennent les pages
   vierges est au § 6.
-- **Le cœur valide la forme** (`content::validate`) : deux nombres finis et strictement positifs, ou pas de
-  champ. Il ne calcule aucune géométrie (ADR 0006). **L'interface lit la taille par une seule fonction**, qui
-  rend la page en unités et en points ; un test refuse l'usage direct de la hauteur fixe ailleurs, comme un
-  test refuse déjà les couleurs en dur.
+- **Le cœur valide la forme et les bornes** (`content::validate`, amendement du 8 décembre 2026) : deux nombres
+  finis et strictement positifs, une hauteur de 354 à 2 828 unités, ou pas de champ. Il refuse, il ne corrige
+  pas ; il ne calcule aucune autre géométrie (ADR 0006).
+  - La règle ne vaut que pour **ce qu'on demande d'écrire sur l'appareil** (interface, commandes, version
+    restaurée). Un contenu **reçu** n'est jamais refusé : mise à jour du journal d'un autre appareil,
+    synchronisation, archive, corbeille. Le refuser arrêterait chaque passage de synchronisation sur ce carnet,
+    sans rien protéger.
+  - Une taille refusée **que la page porte déjà** est tolérée telle quelle : l'interface renvoie les champs de
+    chaque page à chaque enregistrement, et le carnet doit rester modifiable. La changer pour une autre taille
+    refusée reste interdit.
+- **L'interface lit la taille par une seule fonction**, qui rend la page en unités et en points ; un test
+  refuse l'usage direct de la hauteur fixe ailleurs, comme un test refuse déjà les couleurs en dur.
 
 Ce que ce choix fait à l'existant :
 
@@ -216,7 +227,28 @@ Ce que cela coûte, sur un appareil resté en arrière et tant qu'Inkoi n'y est 
 - **c'est tout le carnet** qui est figé ou en lecture seule, ses pages A4 comprises : le schéma est celui du
   carnet ;
 - un tracé écrit sur la copie figée, sous le PDF d'une page ajustée ailleurs (§ 2), arrive hors de la page sur
-  les appareils à jour. Il n'est pas perdu : « Revenir à une page A4 » le remontre.
+  les appareils à jour. Il n'est pas perdu : « Revenir à une page A4 » le remontre ;
+- **le carnet reçu au schéma 3 reste entier dans le JSON de sa page** (amendement du 8 décembre 2026, relevé
+  par l'essai du lot 1) : la version d'avant ne le range pas, et la table `notebook_pages` peut garder ses
+  pages d'avant, que plus rien ne lit. Une fois Inkoi à jour, ses pages sont rangées à l'ouverture de la base,
+  après une sauvegarde, avec les précautions de l'ADR 0020 § 7 (essai à blanc, rien de rangé sans sauvegarde,
+  base ouverte quoi qu'il arrive) ; le JSON de la page fait foi, jusqu'aux tracés. Tant que ce rangement n'a
+  pas pu se faire, le carnet se lit avec tous ses tracés et sa première écriture le range.
+
+**Version publiée entre le lot 1 et le lot 2** (amendement du 8 décembre 2026). Le lot 1 apprend le schéma 3
+au cœur, et le lot 2 apprend à l'interface à dessiner une page à sa taille. Entre les deux, une interface qui
+se fierait au seul schéma du cœur ouvrirait un carnet au schéma 3 dans son éditeur, toutes ses pages dessinées
+en A4, et laisserait écrire : exactement ce que le garde-fou empêche chez une version d'avant.
+
+- L'interface garde donc, à côté du dernier schéma que le cœur sait ranger, **le dernier qu'elle sait
+  dessiner** (`drawnSchema`, `src/lib/pageKinds.ts`) : 2 pour un carnet tant que le lot 2 n'est pas là. Un
+  carnet au schéma 3 s'ouvre **en lecture seule**, par l'écran des pages d'une version plus récente (aperçu,
+  invitation à mettre Inkoi à jour) ; aucun éditeur ne s'ouvre, donc rien ne s'y écrit.
+- **Le cœur n'est pas concerné** : il reçoit, range, fusionne et synchronise ces carnets, et le schéma qu'il
+  annonce reste 3. Seul l'éditeur ne s'ouvre pas.
+- **Le lot 2 lève cette lecture seule**, quand l'interface lit `size`.
+- **Les exports** d'une version intermédiaire sortiraient une page à taille propre en A4 : une sortie fausse,
+  sans écriture. Aucune garde n'y est ajoutée ; le lot 3 les met à la taille de chaque page.
 
 Trois autres voies sont écartées. Passer le coffre au format 3 arrêterait toute synchronisation des anciens
 appareils, pour toutes leurs pages. Ne rien écrire tant que tous les appareils ne sont pas à jour demande de
@@ -301,18 +333,40 @@ d'avant écrire hors de la page ou à côté du fond.
 Une PR par lot, chacune relisible seule. Les tickets seront ajoutés à `scripts/github/backlog.mjs` et à la
 ROADMAP après l'acceptation.
 
-1. **Garde-fou** (cœur et synchronisation, rien à l'écran). Validation de `size`, schéma 3 des carnets, format
-   3 du journal, fusion du schéma, carnets au schéma 3 rangés page par page, types générés, moteur de
-   démonstration. Rien n'écrit encore `size`.
+1. **Garde-fou** (cœur et synchronisation). Validation de `size`, schéma 3 des carnets, format 3 du journal,
+   fusion du schéma, carnets au schéma 3 rangés page par page, types générés, moteur de démonstration. Rien
+   n'écrit encore `size`. À l'écran, une seule chose : un carnet au schéma 3 s'ouvre en lecture seule (§ 4,
+   « Version publiée entre le lot 1 et le lot 2 »).
    - Tests : un essai sur le code d'avant, comme aux lots M1.1 et M1.6 de l'ADR 0020, pour constater ce que
      fait une version actuelle ; trois appareils dont un resté en arrière
      (`crates/inkoi-sync/tests/`) ; le schéma ne redescend pas ; corbeille, archive et versions gardent
      `size` ; base v0.1 inchangée (§ 3).
    - Mesures (`perf --run`) : ouverture du carnet de 200 pages, enregistrement d'un tracé, passage de
      synchronisation sans changement, avant et après.
+   - **Résultat de l'essai sur le code d'avant** (8 décembre 2026, commit `eab6c94`, version 0.2.0-beta.11 ;
+     `crates/inkoi-sync/tests/fixtures/sonde_taille_avant.rs`) : la lecture du § 4 est confirmée sur chaque
+     point.
+     - Sans garde-fou, le cœur d'avant garde `size`, accepte n'importe quelle valeur, laisse le carnet au
+       schéma 2 et ses journaux au format 1 : un tracé posé à 1 200 unités sur une page en paysage arrive
+       chez l'autre appareil.
+     - Carnet nouveau pour l'appareil d'avant, reçu au schéma 3 : lecture seule, écriture refusée
+       (`readOnlyContent`), passages suivants calmes, corbeille et retour sans perte.
+     - Carnet qu'il tient en Yjs, journaux au format 3 : il garde le schéma 2 et sa copie, compte trois
+       journaux arrêtés (`newer`) à chaque passage sans rien renvoyer ; le tracé qu'il écrit ensuite (format 1)
+       fusionne chez l'appareil à jour, qui garde ses pages, ses tracés et `size`.
+     - Ordre des pages laissé au format 1, seule la page à taille propre au format 3 : l'appareil d'avant
+       reçoit l'ordre sans la page, écrit, et la page disparaît de l'ordre chez l'appareil à jour. « Tout le
+       carnet passe au format 3 » est donc nécessaire.
+     - **Ce que le § 4 ne disait pas** : le carnet reçu au schéma 3 par l'appareil d'avant reste entier dans le
+       JSON de sa page. S'il le tenait déjà sans Yjs, la table `notebook_pages` garde en plus ses pages d'avant,
+       que plus rien ne lit. Une fois Inkoi à jour, l'interface lirait les tracés dans la table, les anciens,
+       et un enregistrement les garderait. Le lot 1 range donc ces carnets à l'ouverture de la base, après une
+       sauvegarde, comme l'ADR 0020 le fait pour les lignes d'une base (`settle_inline_notebooks`), et avant
+       toute écriture s'il n'a pas pu le faire.
 2. **Géométrie à l'écran** (lecture seule de `size`). Fonction unique de taille, page, fond PDF, table des
    positions, défilement, miniatures, collage et pose d'objets, comparaison de versions, carnet d'exemple du
-   moteur de démonstration.
+   moteur de démonstration. **Lève la lecture seule du carnet au schéma 3** posée au lot 1 (`drawnSchema`,
+   `src/lib/pageKinds.ts`), une fois l'éditeur capable de dessiner chaque page à sa taille.
    - Tests : fonctions pures (taille, cadre du PDF, table et recherche) ; une page existante en paysage avec
      de l'encre rend le même SVG qu'avant le lot ; test qui refuse la hauteur fixe hors de son module.
    - Mesures : défilement rapide du carnet de 200 pages (tâches longues), latence du trait avec l'outil du
@@ -353,11 +407,29 @@ L'auteur a accepté l'ADR le 7 décembre 2026 avec les réponses proposées aux 
 9. Versions d'avant : **la copie figée d'un carnet déjà synchronisé est acceptée**, comme pour les documents de
    l'ADR 0020, plutôt que d'attendre que tous les appareils soient à jour.
 
+### Amendement des § 1 et § 4, après le lot 1
+
+Le lot 1 (PR 641) a proposé deux amendements le 8 décembre 2026, et sa relecture a soulevé un troisième point.
+L'auteur a tranché les trois le même jour (« Oui, les trois »).
+
+1. **Bornes de `size` dans le cœur : gardées.** Le § 1 disait « le cœur valide la forme » ; il valide aussi
+   les bornes, pour ce qu'on demande d'écrire sur l'appareil. Un contenu reçu n'est jamais refusé, et une
+   taille refusée que la page porte déjà est tolérée. L'import borne avant d'écrire (§ 1).
+2. **Rangement des carnets gardés entiers à l'ouverture : gardé.** L'essai sur le code d'avant a montré qu'un
+   carnet reçu au schéma 3 par une version d'avant reste entier dans le JSON de sa page ; il est rangé une
+   fois Inkoi à jour, après une sauvegarde (§ 4, « Ce que cela coûte »).
+3. **Version publiée entre le lot 1 et le lot 2 : lecture seule dans l'interface.** Un carnet au schéma 3 ne
+   s'ouvre pas dans l'éditeur tant que l'interface ne sait pas dessiner une page à sa taille (§ 4). Le lot 2
+   lève cette lecture seule.
+
 ## Ce qui n'a pas été vérifié
 
-- **Le comportement d'une version d'avant** (§ 4) est établi par lecture du code, pas par un essai. Les lots
-  M1.1 et M1.6 de l'ADR 0020 ont montré qu'un essai sur le code d'avant peut contredire la lecture : c'est le
-  premier travail du lot 1, et son résultat peut amender le § 4.
+- **Le comportement d'une version d'avant** (§ 4) était établi par lecture du code, pas par un essai. L'essai a
+  été fait au lot 1, sur le code d'avant (« Découpage », lot 1) : il confirme le § 4 et y ajoute le rangement
+  des carnets gardés entiers. La relecture du lot 1 a fait une vraie mise à jour : une base écrite par le code
+  d'avant, qui avait reçu deux carnets au schéma 3, rouverte par le code du lot. Reste non vérifié : l'arrivée
+  partielle des fichiers du coffre (un ordre des pages sans l'état d'une page ; une version de page sans son
+  journal, qui défait un renommage fait ailleurs au même moment).
 - **La taille maximale d'un canevas** dans la WebView de l'iPad (ADR 0009) et sous WebKitGTK. La borne haute
   de 2 828 unités en dépend. Au zoom maximal, une page A4 demande déjà un grand canevas ; rien dans le dépôt ne
   dit si une limite est atteinte aujourd'hui.

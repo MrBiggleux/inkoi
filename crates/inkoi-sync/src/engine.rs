@@ -264,14 +264,15 @@ impl Candidate<'_> {
 
 /// Deux corps de page qui ne justifient pas de copie : deux documents tenus en Yjs (ils
 /// fusionnent), ou le même contenu (attributs nuls et ordre des marques mis à part quand l'un
-/// des deux vient de Yjs, #101). Le schéma d'un document ou d'une base n'en fait pas partie
-/// (ADR 0020 §7) : il se fusionne au plus grand, et deux versions au même contenu ne donnent pas
-/// une copie identique. Celui des autres types compte, comme avant.
+/// des deux vient de Yjs, #101). Le schéma d'un document, d'une base ou d'un carnet rangé n'en
+/// fait pas partie (ADR 0020 §7, ADR 0022 §4) : il se fusionne au plus grand, et deux versions au
+/// même contenu ne donnent pas une copie identique. Celui des autres types compte, comme avant.
 fn same_body(a: &Page, a_yjs: bool, b: &Page, b_yjs: bool) -> bool {
     match (a_yjs, b_yjs) {
         (true, true) => a.kind == b.kind,
         (false, false) => {
-            a.kind == b.kind && a.content == b.content && (schema_merges(&a.kind) || a.schema == b.schema)
+            let merge = schema_merges(&a.kind, a.schema) && schema_merges(&b.kind, b.schema);
+            a.kind == b.kind && a.content == b.content && (merge || a.schema == b.schema)
         }
         _ => a.kind == b.kind && ydoc::normalize(&a.content) == ydoc::normalize(&b.content),
     }
@@ -793,8 +794,12 @@ fn resolve(
     // le contenu d'ici, et celui de la version reçue peut le devancer (image ajoutée ailleurs,
     // journal pas encore arrivé) ou rester en arrière (appareil sur une version d'avant, qui garde
     // le sien). Une entrée scellée du journal garde son schéma, scellé avec son contenu, et les
-    // autres types le leur : un carnet change de forme d'un schéma à l'autre.
-    let merges = |p: &Page| schema_merges(&p.kind) && !inkoi_core::journal::is_sealed(&p.content);
+    // autres types le leur.
+    //
+    // Carnet (ADR 0022 §4) : même règle entre les schémas rangés que cette version connaît (2,
+    // et 3 dès qu'une page porte sa taille). Un schéma inconnu d'ici ne se fusionne pas : le
+    // carnet peut y changer de forme.
+    let merges = |p: &Page| schema_merges(&p.kind, p.schema) && !inkoi_core::journal::is_sealed(&p.content);
     let merged_schema = |own: u16, kind: &inkoi_core::PageKind| {
         heads
             .iter()
@@ -808,8 +813,9 @@ fn resolve(
             content: l.content.clone(),
             kind: l.kind.clone(),
             // Le contenu gardé est celui d'ici : pour un type dont le schéma ne se fusionne pas
-            // (carnet, diagramme), son schéma aussi, quel que soit celui de la version retenue.
-            schema: if schema_merges(&l.kind) {
+            // (diagramme, carnet d'un schéma inconnu), son schéma aussi, quel que soit celui de
+            // la version retenue.
+            schema: if schema_merges(&l.kind, l.schema) {
                 merged_schema(l.schema, &l.kind)
             } else {
                 l.schema
@@ -1028,7 +1034,7 @@ fn apply(
                 // Le cœur a gardé un schéma plus haut que celui de la version appliquée (il ne
                 // redescend pas, ADR 0020 §7) : la page en base n'est pas cette version. Elle est
                 // réexaminée au passage suivant, qui publie ce qu'elle est vraiment.
-                if schema != page.schema && schema_merges(&page.kind) {
+                if schema != page.schema && schema_merges(&page.kind, page.schema) {
                     if let Some(row) = plan.pages.get(id).and_then(|p| p.row.as_ref()) {
                         store.put_sync_row(&SyncRow {
                             updated_at: String::new(),

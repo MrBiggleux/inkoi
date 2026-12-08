@@ -152,9 +152,10 @@ Chaque fichier `devices/<appareil>/pages/<nom>.enc` contient la dernière versio
   format plus récent n'est ni lue ni remplacée (`SyncReport.newer`).
 - **`vv`** : vecteur de versions, un compteur par appareil. Le compteur est réservé avant l'écriture.
 - **`page`** : `null` pour une page supprimée. Son `schema` est celui que le cœur a posé à l'enregistrement : 2
-  pour un document ou une base qui cite une image en pièce jointe (ADR 0020 §7), 1 sinon. Il n'entre dans
-  l'empreinte qu'au-delà de 1, et jamais pour un document tenu en Yjs (`yjs`), dont il n'est pas une modification.
-  Un appareil qui reçoit un schéma qu'il ne connaît pas garde la page en lecture seule.
+  pour un document ou une base qui cite une image en pièce jointe (ADR 0020 §7), 1 sinon ; pour un carnet, 3 dès
+  qu'une de ses pages porte sa taille (`size`, ADR 0022 §4), 2 sinon. Il n'entre dans l'empreinte qu'au-delà de 1,
+  et jamais pour un document tenu en Yjs (`yjs`), dont il n'est pas une modification. Un appareil qui reçoit un
+  schéma qu'il ne connaît pas garde la page en lecture seule.
 - **`meta`** : absent des versions écrites avant #86 ; les métadonnées locales sont alors gardées.
   Sa clé `description` (`{ "text", "hidden" }`, #287) n'est écrite que si la page en a une : les
   versions d'avant l'ignorent, et l'empreinte d'une page sans description ne change pas.
@@ -200,6 +201,28 @@ Chaque fichier `devices/<appareil>/pages/<nom>.enc` contient la dernière versio
     la page à son schéma, l'appareil à jour n'y répond pas.
   - **Entrée scellée du journal intime** : elle garde le schéma avec lequel elle a été scellée, version reçue
     comprise.
+  - **Carnet** (ADR 0022 §4, lot 1) : mêmes règles entre les schémas 2 et 3, les deux que cette version range page
+    par page (`notebook_pages::is_stored_schema`). Du 2 au 3, la forme du carnet ne fait que gagner un champ
+    (`size` sur une page) : le schéma se fusionne au plus grand entre versions concurrentes, ne redescend pas à
+    l'écriture, et deux versions au même contenu qui ne diffèrent que par lui ne donnent pas de copie. Un carnet
+    tenu en Yjs ici prend le plus grand de celui d'ici et des têtes, en gardant son contenu. Un carnet au schéma 1
+    reste converti d'abord, et un schéma que cette version ne connaît pas (4 ou plus) ne se fusionne pas : le
+    carnet tenu en Yjs garde alors le sien, comme avant.
+    - **Empreinte** : contrairement à celui d'un document, le schéma d'un carnet tenu en Yjs y entre toujours. La
+      première page à taille propre publie donc une version de page au schéma 3 : c'est elle qui met le carnet en
+      lecture seule sur un appareil d'avant qui ne le tient pas en Yjs. Dans un passage complet, elle ne défait
+      pas un renommage fait ailleurs au même moment : l'appareil qui a renommé reçoit la taille par le journal,
+      sa page devient la plus récente. Si la version arrive sans son journal (copie partielle du coffre), c'est
+      la plus récente des deux versions qui l'emporte.
+    - **Appareil resté sur une version d'avant** : il garde le schéma 2 pour un carnet qu'il tient en Yjs ; c'est
+      le format 3 du journal qui l'arrête (§ 5). Un carnet nouveau pour lui arrive au schéma 3 : lecture seule,
+      gardé entier dans le JSON de sa page. Une fois Inkoi à jour, les pages de ce carnet sont rangées à
+      l'ouverture de la base, après une sauvegarde (`settle_inline_notebooks`), sans changer ni sa date ni son
+      schéma : rien n'est à synchroniser.
+    - **Version qui connaît le schéma 3 sans savoir dessiner une page à sa taille** (entre les lots 1 et 2 de
+      l'ADR 0022) : son cœur reçoit, range, fusionne et publie ce carnet comme une version à jour, au format 3.
+      Seule son interface l'ouvre en lecture seule (`drawnSchema`, `src/lib/pageKinds.ts`), pour ne rien poser
+      sur une page qu'elle montre en A4. Rien ne change dans le coffre.
 
 ## 5. Journal des mises à jour Yjs (coffre v2)
 
@@ -268,13 +291,16 @@ refuse aussi d'ajouter une mise à jour qui ne se décode pas : elle bloquerait 
 
 ### Formats
 
-Chaque fichier porte le format que demande son document ; `JOURNAL_FORMAT` (2) est le dernier que cette version
-sait lire. La trame est la même dans les deux formats : seul le numéro change.
+Chaque fichier porte le format que demande son document ; `JOURNAL_FORMAT` (3) est le dernier que cette version
+sait lire. La trame est la même dans les trois formats : seul le numéro change.
 
-| Format | Depuis                 | Fichiers                                                                |
-| ------ | ---------------------- | ----------------------------------------------------------------------- |
-| 1      | #100                   | tout document, carnet ou diagramme dont la page ne demande rien de plus |
-| 2      | ADR 0020 §7 (lot M1.6) | mises à jour et instantanés d'un **document à blocs au schéma 2**       |
+| Format | Depuis                 | Fichiers                                                                                         |
+| ------ | ---------------------- | ------------------------------------------------------------------------------------------------ |
+| 1      | #100                   | tout document, carnet ou diagramme dont la page ne demande rien de plus                          |
+| 2      | ADR 0020 §7 (lot M1.6) | mises à jour et instantanés d'un **document à blocs au schéma 2**                                |
+| 3      | ADR 0022 §4 (lot 1)    | mises à jour et instantanés de **tous les états d'un carnet au schéma 3** : le carnet, ses pages |
+
+Le format 4 est réservé au tableau blanc (ADR 0023, lot W1.1) : rien ne l'écrit ni ne le lit ici.
 
 - **Pourquoi** : une version d'avant ne connaît pas l'attribut `attachment` du nœud image, et le retire en
   modifiant le bloc ou un bloc voisin. Le schéma de la page ne l'arrête pas pour un document qu'elle tient en Yjs
@@ -318,9 +344,9 @@ sait lire. La trame est la même dans les deux formats : seul le numéro change.
   - **Ce qui ne revient plus** : un texte écrit sur un appareil délié, jamais publié, dans une page qu'il a
     ensuite supprimée pour de bon. Si la page revient d'un coffre, c'est telle que le coffre la connaît.
   - **Tests** : `tests/deleted_page_states.rs`, et `ydoc.rs` dans le cœur.
-- **Compatibilité** : une version à jour lit les deux formats. L'en-tête du coffre ne change pas (format 2), ni
-  les versions de pages (`RECORD_FORMAT` 1). Un coffre où aucun document ne cite d'image en pièce jointe ne
-  contient que des fichiers au format 1.
+- **Compatibilité** : une version à jour lit les trois formats. L'en-tête du coffre ne change pas (format 2), ni
+  les versions de pages (`RECORD_FORMAT` 1). Un coffre où aucun document ne cite d'image en pièce jointe, et où
+  aucune page de carnet ne porte sa taille, ne contient que des fichiers au format 1.
 - **Ce que voit l'appareil resté en arrière** : une **copie figée** du document, celle d'avant la première
   image, encore modifiable. Rien ne le dit sur le document. Le compte rendu de chaque passage compte un journal
   arrêté par appareil à jour qui a écrit ce document depuis (`newer`), et les réglages de synchronisation
@@ -329,6 +355,27 @@ sait lire. La trame est la même dans les deux formats : seul le numéro change.
 - **Tests** : `journal.rs` (lecteur limité au format 1 par `Journal::reading_up_to`), et
   `tests/attachment_image_schema.rs` (trois appareils, dont un resté en arrière ; journal compacté par les
   passages eux-mêmes ; page à la corbeille ; version concurrente au schéma 1 ; première image contre renommage).
+
+#### Format 3 : carnet dont une page porte sa taille (ADR 0022 §4)
+
+- **Pourquoi** : une version d'avant garde `size` sans le lire. Elle dessinerait la page en A4 portrait et
+  laisserait écrire : un tracé posé dans la bande du bas d'une page en paysage tomberait hors de la page des
+  autres appareils. Pour un carnet qu'elle tient en Yjs, donc tout carnet déjà synchronisé, le schéma de la page
+  ne l'arrête pas (§ 4) : c'est le journal qui s'arrête devant elle.
+- **Tout le carnet** : dès que le carnet est au schéma 3, chacun de ses états est écrit au format 3, celui du
+  carnet (`<carnet>`) comme celui de chaque page (`<carnet>#<page>`), page à taille propre ou non, modifications
+  en attente d'avant comprises. Une version d'avant qui recevrait l'ordre des pages sans la page à taille propre
+  la retirerait de cet ordre à son premier enregistrement ; constaté par l'essai sur le code d'avant.
+- **Qui décide** : `ydoc::update_format`, comme pour le format 2, d'après le schéma du carnet lu au moment
+  d'écrire chaque fichier (mise à jour ou instantané). Le schéma ne redescend pas quand la dernière taille propre
+  disparaît : le journal d'un carnet passé au format 3 y reste. Un carnet au schéma 2 reste au format 1.
+- **Ce que voit l'appareil resté en arrière** : une **copie figée** du carnet, celle d'avant la première page à
+  taille propre, encore modifiable, pages A4 comprises. Ce qu'il y écrit (format 1) fusionne chez les autres :
+  rien n'est détruit ni tronqué, d'un côté comme de l'autre. Le compte rendu de chaque passage compte un journal
+  arrêté par état et par appareil à jour qui l'a écrit depuis (`newer`). Constaté par un essai avec le code
+  d'avant ce lot (commit `eab6c94`, `crates/inkoi-sync/tests/fixtures/sonde_taille_avant.rs`).
+- **Tests** : `tests/sized_page_schema.rs` (trois appareils, dont un resté en arrière ; journal compacté par les
+  passages eux-mêmes ; fusion du schéma au plus grand ; schéma inconnu ; première taille propre contre renommage).
 
 ### Écriture
 
@@ -448,10 +495,10 @@ suppression). Le comblement part dans le journal de l'appareil comme toute modif
 Depuis #109, les carnets passent aussi par le journal, un tracé par élément de `Y.Array` (ADR 0005). Pour qu'enregistrer
 un tracé ne relise que sa page, un carnet est découpé en plusieurs états, chacun avec son journal :
 
-| Identifiant d'état | Contenu                                                                                                                                      |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `<carnet>`         | carte `nbMeta` (champs du carnet : papier par défaut, champs inconnus) et tableau `nbOrder` (identifiants des pages, dans l'ordre)           |
-| `<carnet>#<page>`  | carte `pageFields` (papier, couleur, décorations, images, textes, PDF de la page) et tableau `strokes` (un tracé par élément, en texte JSON) |
+| Identifiant d'état | Contenu                                                                                                                                                            |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `<carnet>`         | carte `nbMeta` (champs du carnet : papier par défaut, champs inconnus) et tableau `nbOrder` (identifiants des pages, dans l'ordre)                                 |
+| `<carnet>#<page>`  | carte `pageFields` (papier, couleur, décorations, images, textes, PDF de la page, taille propre `size`) et tableau `strokes` (un tracé par élément, en texte JSON) |
 
 - Les champs suivent la règle « dernier écrivain », un par un ; les tracés et les pages s'ajoutent et se retirent sans
   conflit. Une page ajoutée des deux côtés n'apparaît qu'une fois ; une page retirée de `nbOrder` disparaît du carnet.
@@ -463,6 +510,10 @@ un tracé ne relise que sa page, un carnet est découpé en plusieurs états, ch
   même amorce, et elle ne duplique rien. Un second passage publie la version `yjs` et les journaux. Un carnet modifié
   ici depuis le dernier passage attend le suivant.
 - Un carnet reçu d'un appareil qui le tient en Yjs, sans état ici, attend son journal, comme un document.
+- **Taille propre d'une page** (ADR 0022) : `size` est un champ de la page comme les autres, dans `pageFields` ;
+  absent, la page est un A4 en portrait. La première page qui en porte un fait passer le carnet au schéma 3 et
+  tous ses journaux au format 3 (« Formats », plus haut). Une taille reçue par le journal n'est jamais refusée ni
+  corrigée : le cœur ne la valide qu'à l'écriture demandée sur cet appareil.
 
 ### Diagrammes (#124)
 

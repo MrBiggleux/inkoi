@@ -237,6 +237,12 @@ export interface NotebookPage {
   texts?: unknown[];
   /** Page d'un PDF importé posée en fond (#108), lue par `readPdfBackground`. */
   pdf?: unknown;
+  /**
+   * Taille propre de la page (ADR 0022) : `{ width, height }` en points ; absente : un A4 en
+   * portrait. Rien ne la lit ni ne l'écrit encore à l'écran : elle est gardée telle quelle, et
+   * c'est le cœur qui la valide.
+   */
+  size?: unknown;
 }
 
 /** Carnet (schéma 2, #2) : papier par défaut des nouvelles pages, puis les pages. */

@@ -126,3 +126,59 @@ describe("pages d'un PDF importé (#108)", () => {
     expect(next.pages[0]).toBe(start.pages[0]);
   });
 });
+
+describe('taille propre d’une page (ADR 0022, lot 1)', () => {
+  // Rien ne lit ni n'écrit encore `size` à l'écran : un carnet qui en porte (reçu d'un autre
+  // appareil, d'une archive) doit le garder tel quel à chaque enregistrement, sinon cette version
+  // l'effacerait sans le dire. Le cœur, lui, valide la taille et pose le schéma.
+  const size = { width: 841.89, height: 595.28 };
+  const received = () =>
+    readNotebook({
+      paper: 'lined',
+      pages: [
+        { id: 'a', strokes: [stroke('1')] },
+        { id: 'b', size, strokeCount: 2 },
+        { id: 'c', size, strokes: [stroke('2')] },
+      ],
+    });
+
+  it('survit à la lecture, aux opérations sur les pages et à l’enregistrement', () => {
+    let notebook = received();
+    expect(notebook.pages.map((p) => p.size)).toEqual([undefined, size, size]);
+    notebook = withLoadedStrokes(notebook, { b: [stroke('3'), stroke('4')] });
+    notebook = setPageStrokes(notebook, 'c', [stroke('2'), stroke('5')]);
+    notebook = setPagePaper(notebook, 'b', 'grid', 'white');
+    notebook = setPageObjects(notebook, 'c', { images: [{ id: 'i' }] });
+    notebook = movePage(notebook, 'c', 0);
+    [notebook] = insertPage(notebook, 'c');
+    expect(notebook.pages.find((p) => p.id === 'b')?.size).toEqual(size);
+    expect(notebook.pages.find((p) => p.id === 'c')?.size).toEqual(size);
+
+    // Page modifiée (avec ses tracés) ou non (sans eux) : la taille part avec les champs.
+    const payload = savePayload(notebook, new Set(['c']));
+    const sent = (id: string) => payload.pages.find((p) => p.id === id);
+    expect(sent('c')).toMatchObject({ size, strokes: [stroke('2'), stroke('5')] });
+    expect(sent('b')).toEqual({
+      id: 'b',
+      size,
+      paper: 'grid',
+      paperColor: 'white',
+      strokeCount: 2,
+    });
+  });
+
+  it('est gardée par la page allégée et par l’écriture du moteur de démonstration', () => {
+    const stored = {
+      paper: 'lined',
+      pages: [{ id: 'a' }, { id: 'b', size, strokes: [stroke('1')] }],
+    };
+    expect(lightNotebook(stored)).toMatchObject({ pages: [{ id: 'a' }, { size, strokeCount: 1 }] });
+    const merged = mergeNotebookPages(stored, {
+      paper: 'lined',
+      pages: [{ id: 'a' }, { id: 'b', size, strokeCount: 1 }],
+    });
+    expect(merged).toMatchObject({
+      pages: [{ id: 'a' }, { id: 'b', size, strokes: [stroke('1')] }],
+    });
+  });
+});

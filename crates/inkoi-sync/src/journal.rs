@@ -57,10 +57,14 @@ pub const DOCS_DIR: &str = "docs";
 ///   (ADR 0020 §7, `inkoi_core::ydoc::update_format`). La trame est la même ; seul le numéro
 ///   change, pour qu'une version d'avant s'arrête devant le fichier. Elle ne reçoit donc pas le
 ///   nœud image, qu'elle réécrirait sans son attribut `attachment`.
+/// - **3** : mises à jour d'un carnet au schéma 3, dont une page porte sa taille (ADR 0022 §4) :
+///   l'état du carnet et celui de chacune de ses pages. Même trame, là encore. Une version d'avant
+///   ne reçoit ni la page à taille propre, ni l'ordre qui la cite : elle garde sa copie du carnet
+///   et ce qu'elle y écrit reste fusionnable.
 ///
-/// Chaque fichier porte le format que demande son document : un document au schéma 1 reste
-/// écrit au format 1, lisible par toutes les versions.
-pub const JOURNAL_FORMAT: u16 = 2;
+/// Chaque fichier porte le format que demande son document : un document au schéma 1, un carnet
+/// au schéma 2 restent écrits au format 1, lisible par toutes les versions.
+pub const JOURNAL_FORMAT: u16 = 3;
 /// Premier format du journal, lu par toutes les versions depuis #100.
 pub const FIRST_JOURNAL_FORMAT: u16 = 1;
 /// Début du texte clair de chaque fichier, avant le format.

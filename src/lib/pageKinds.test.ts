@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { kindInfo, KIND_INFO } from '@/components/kinds';
 import { createDemoBackend } from './backend/demo';
 import { BackendError } from './backend/errors';
-import { currentSchema, emptySchema, isKnownKind, isReadOnlyPage, PAGE_KINDS } from './pageKinds';
+import {
+  currentSchema,
+  drawnSchema,
+  emptySchema,
+  isKnownKind,
+  isReadOnlyPage,
+  isWritableByCore,
+  PAGE_KINDS,
+} from './pageKinds';
 import type { PageKind } from './types';
 
 describe('types de page (#94)', () => {
@@ -23,14 +31,32 @@ describe('types de page (#94)', () => {
       expect(isReadOnlyPage({ kind, schema: 2 })).toBe(false);
       expect(isReadOnlyPage({ kind, schema: 3 })).toBe(true);
     }
-    // Carnets de plusieurs pages (#2) : schéma 2, comme `content::current_schema`.
-    expect([emptySchema('notebook'), currentSchema('notebook')]).toEqual([2, 2]);
+    // Carnets de plusieurs pages (#2) : un carnet neuf naît au schéma 2 ; le 3 vient avec une
+    // page de taille propre (ADR 0022 §4), comme `content::current_schema`.
+    expect([emptySchema('notebook'), currentSchema('notebook')]).toEqual([2, 3]);
     expect(isReadOnlyPage({ kind: 'notebook', schema: 2 })).toBe(false);
-    expect(isReadOnlyPage({ kind: 'notebook', schema: 3 })).toBe(true);
+    expect(isReadOnlyPage({ kind: 'notebook', schema: 4 })).toBe(true);
     // Les autres types n'ont qu'un schéma.
     expect(isReadOnlyPage({ kind: 'diagram', schema: 1 })).toBe(false);
     expect(isReadOnlyPage({ kind: 'diagram', schema: 2 })).toBe(true);
     expect(isReadOnlyPage({ kind: 'slides' as PageKind, schema: 1 })).toBe(true);
+  });
+
+  // ADR 0022 §4, « Version publiée entre le lot 1 et le lot 2 » : le cœur sait ranger un carnet
+  // au schéma 3, l'interface ne sait pas encore dessiner une page à sa taille.
+  it('ouvre en lecture seule un carnet au schéma 3, que le cœur sait pourtant écrire', () => {
+    expect([drawnSchema('notebook'), currentSchema('notebook')]).toEqual([2, 3]);
+    expect(isReadOnlyPage({ kind: 'notebook', schema: 2 })).toBe(false);
+    expect(isReadOnlyPage({ kind: 'notebook', schema: 3 })).toBe(true);
+    for (const schema of [2, 3]) expect(isWritableByCore({ kind: 'notebook', schema })).toBe(true);
+    expect(isWritableByCore({ kind: 'notebook', schema: 4 })).toBe(false);
+    // Les autres types : l'interface dessine tout ce que le cœur sait écrire, et rien de plus.
+    for (const kind of PAGE_KINDS.filter((kind) => kind !== 'notebook')) {
+      expect(drawnSchema(kind)).toBe(currentSchema(kind));
+      for (const schema of [1, 2, 3, 4])
+        expect(isReadOnlyPage({ kind, schema })).toBe(!isWritableByCore({ kind, schema }));
+    }
+    expect(isWritableByCore({ kind: 'slides' as PageKind, schema: 1 })).toBe(false);
   });
 
   it('donne un nom et une icône génériques à un type inconnu', () => {
@@ -110,5 +136,38 @@ describe('types de page (#94)', () => {
     expect((await demo.getPage(base.id)).schema).toBe(1);
     await demo.setRowContent(base.id, 'r1', { type: 'doc', content: [image] });
     expect((await demo.getPage(base.id)).schema).toBe(2);
+  });
+
+  it('le moteur de démo pose le schéma 3 d’un carnet à page de taille propre', async () => {
+    const demo = createDemoBackend();
+    const stroke = { id: 's1', tool: 'pen', color: '#23324d', size: 3, points: [] };
+    const size = { width: 841.89, height: 595.28 };
+    const created = await demo.createPage({ parentId: null, title: 'Carnet', kind: 'notebook' });
+    expect(created.schema).toBe(2);
+    const plain = { paper: 'dotted', pages: [{ id: 'p1', strokes: [stroke] }, { id: 'p2' }] };
+    expect((await demo.updatePage(created.id, { content: plain })).schema).toBe(2);
+    // La page arrive sans ses tracés (une autre page est enregistrée) : sa taille compte.
+    const sized = {
+      paper: 'dotted',
+      pages: [
+        { id: 'p1', strokeCount: 1 },
+        { id: 'p2', size, strokes: [stroke] },
+      ],
+    };
+    const written = await demo.updatePage(created.id, { content: sized });
+    expect(written.schema).toBe(3);
+    // Le moteur l'écrit encore, comme le cœur ; l'interface, elle, n'ouvre plus son éditeur.
+    expect([isWritableByCore(written), isReadOnlyPage(written)]).toEqual([true, true]);
+    // `size` est gardé tel quel, page allégée comprise ; les tracés de l'autre page aussi.
+    expect(written.content).toMatchObject({ pages: [{ id: 'p1' }, { id: 'p2', size }] });
+    expect((await demo.getPage(created.id)).content).toMatchObject({
+      pages: [
+        { id: 'p1', strokes: [stroke] },
+        { id: 'p2', size, strokeCount: 1 },
+      ],
+    });
+    // Taille retirée : le schéma ne redescend pas.
+    await demo.updatePage(created.id, { content: plain });
+    expect((await demo.getPage(created.id)).schema).toBe(3);
   });
 });

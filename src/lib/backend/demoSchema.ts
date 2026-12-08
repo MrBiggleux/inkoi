@@ -2,13 +2,18 @@ import type { Page } from '../types';
 
 /*
  * Schéma d'une page après l'écriture d'un contenu, pour le moteur de démonstration seulement.
- * Approximation de la règle du cœur Rust (`content::schema_after`, ADR 0006 et ADR 0020 §7),
+ * Approximation de la règle du cœur Rust (`content::schema_after`, ADR 0006, ADR 0020 §7 et
+ * ADR 0022 §4),
  * tenue par la suite de cas partagée `crates/inkoi-core/tests/fixtures/content_schema_cases.json`.
  * L'interface, elle, ne calcule jamais de schéma : elle lit celui que le moteur lui donne.
  */
 
 /** Schéma d'un document ou d'une base qui cite une image en pièce jointe. */
 const ATTACHMENT_IMAGE_SCHEMA = 2;
+/** Schéma des carnets de plusieurs pages, rangés page par page. */
+const NOTEBOOK_SCHEMA = 2;
+/** Schéma d'un carnet dont une page porte sa taille (`size`). */
+const SIZED_PAGE_SCHEMA = 3;
 
 type Node = { type?: unknown; attrs?: { attachment?: unknown } | null; content?: unknown };
 
@@ -35,8 +40,23 @@ function documents(kind: string, content: unknown): unknown[] {
     : [];
 }
 
+/** Le carnet a-t-il une page qui porte sa taille ? `size` absent ou nul : pas de taille propre. */
+function hasSizedPage(notebook: unknown): boolean {
+  if (!notebook || typeof notebook !== 'object') return false;
+  const pages = (notebook as { pages?: unknown }).pages;
+  return (
+    Array.isArray(pages) && pages.some((page) => (page as { size?: unknown } | null)?.size != null)
+  );
+}
+
 /** Schéma d'une page de type `kind`, au schéma `previous`, qui reçoit `content`. */
 export function demoSchemaAfter(kind: string, previous: number, content: unknown): number {
+  // Carnet : du schéma 2 au 3 à sa première page de taille propre. Un carnet d'une page
+  // (schéma 1) est converti d'abord, un schéma plus récent n'est jamais touché.
+  if (kind === 'notebook')
+    return previous >= NOTEBOOK_SCHEMA && previous < SIZED_PAGE_SCHEMA && hasSizedPage(content)
+      ? SIZED_PAGE_SCHEMA
+      : previous;
   const mayRise =
     (kind === 'document' || kind === 'database') && previous < ATTACHMENT_IMAGE_SCHEMA;
   return mayRise && documents(kind, content).some(citesAttachmentImage)

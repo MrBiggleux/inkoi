@@ -4,13 +4,30 @@ import type { Page, PageKind } from './types';
 export { PAGE_KINDS };
 
 /**
- * Dernier schéma de contenu que cette version sait lire et écrire, par type : généré depuis
- * `content::current_schema` (crates/inkoi-core). Un schéma plus récent : lecture seule. L'interface
- * ne décide jamais du schéma d'un contenu ; le cœur le pose à l'enregistrement (ADR 0006,
- * ADR 0020 §7).
+ * Dernier schéma de contenu que le cœur de cette version sait lire et écrire, par type : généré
+ * depuis `content::current_schema` (crates/inkoi-core). Un schéma plus récent : lecture seule.
+ * L'interface ne décide jamais du schéma d'un contenu ; le cœur le pose à l'enregistrement
+ * (ADR 0006, ADR 0020 §7). Ce que l'interface sait dessiner peut être en retard : `drawnSchema`.
  */
 export const currentSchema = (kind: string): number =>
   isKnownKind(kind) ? CURRENT_SCHEMAS[kind] : 1;
+
+/**
+ * Dernier schéma que l'interface sait dessiner, pour les types où elle est en retard sur celui que
+ * le cœur sait ranger (`CURRENT_SCHEMAS`, généré depuis le cœur). Le cœur reçoit, range, fusionne
+ * et synchronise ces contenus ; c'est l'éditeur qui ne s'ouvre pas.
+ *
+ * - **Carnet : 2.** Au schéma 3, une page porte sa taille (`size`, ADR 0022 §1), et l'interface
+ *   dessine encore toutes les pages en A4 : y écrire poserait un tracé ou un objet hors de la
+ *   page, ou à côté de son fond (ADR 0022 §4, « Version publiée entre le lot 1 et le lot 2 »).
+ *   **À lever par le lot 2 de l'ADR 0022** (« Géométrie à l'écran »), quand l'interface lit
+ *   `size` : la ligne se retire, et le carnet au schéma 3 s'ouvre dans son éditeur.
+ */
+const DRAWN_SCHEMAS: Partial<Record<PageKind, number>> = { notebook: 2 };
+
+/** Dernier schéma de contenu que l'interface sait dessiner et modifier, par type. */
+export const drawnSchema = (kind: string): number =>
+  isKnownKind(kind) ? Math.min(currentSchema(kind), DRAWN_SCHEMAS[kind] ?? Infinity) : 1;
 
 /** Schéma d'une page neuve, sans contenu (`content::empty_schema`). */
 export const emptySchema = (kind: string): number => (isKnownKind(kind) ? EMPTY_SCHEMAS[kind] : 1);
@@ -21,9 +38,21 @@ export function isKnownKind(kind: string): kind is PageKind {
 }
 
 /**
- * Le contenu de cette page ne peut pas être réécrit ici : type inconnu ou schéma plus récent. Le
- * cœur refuse de toute façon (`readOnlyContent`) ; l'interface n'ouvre donc aucun éditeur.
+ * Le cœur accepte-t-il de réécrire le contenu de cette page (`content::is_writable`) ? Faux : type
+ * inconnu ou schéma plus récent que le sien, et il répond `readOnlyContent`. Pour le moteur de
+ * démonstration, qui refuse comme le cœur ; un écran demande `isReadOnlyPage`.
+ */
+export function isWritableByCore(page: Pick<Page, 'kind' | 'schema'>): boolean {
+  return isKnownKind(page.kind) && page.schema <= currentSchema(page.kind);
+}
+
+/**
+ * Le contenu de cette page ne se modifie pas ici, et l'interface n'ouvre aucun éditeur : type
+ * inconnu, ou schéma plus récent que celui qu'elle sait dessiner (`drawnSchema`).
+ *
+ * - Le plus souvent, le cœur refuserait de toute façon (`readOnlyContent`).
+ * - Un carnet au schéma 3 fait exception : le cœur sait l'écrire, pas l'interface.
  */
 export function isReadOnlyPage(page: Pick<Page, 'kind' | 'schema'>): boolean {
-  return !isKnownKind(page.kind) || page.schema > currentSchema(page.kind);
+  return !isKnownKind(page.kind) || page.schema > drawnSchema(page.kind);
 }
