@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0-beta.11](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.10...v0.2.0-beta.11) (2026-12-08)
+
+
+### 🐛 Corrections
+
+* **core:** réparer une fois les pages touchées par [#635](https://github.com/MrBiggleux/inkoi/issues/635) (combler l'horloge 0 perdue à l'ouverture) ([#639](https://github.com/MrBiggleux/inkoi/issues/639)) ([6ffd981](https://github.com/MrBiggleux/inkoi/commit/6ffd9817d1d44c3a85b37db096f14a8fdfe7d517))
+
 ## [0.2.0-beta.10](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.9...v0.2.0-beta.10) (2026-12-08)
 
 
