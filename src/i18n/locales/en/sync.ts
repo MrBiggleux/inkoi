@@ -271,5 +271,14 @@ export const sync: Messages['sync'] = {
     upToDate: 'Already up to date.',
     migrated:
       'Vault updated: documents edited on several devices are now merged block by block. Update Inkoi on your other devices to keep syncing them.',
+    repaired: {
+      one: '{count} page repaired: changes the editor no longer showed are back. A version from before the repair is kept.',
+      other:
+        '{count} pages repaired: changes the editor no longer showed are back. A version from before each repair is kept.',
+    },
+    leftAside: {
+      one: '{count} page could not be repaired safely: it is left as it was.',
+      other: '{count} pages could not be repaired safely: they are left as they were.',
+    },
   },
 };

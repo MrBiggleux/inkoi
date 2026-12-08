@@ -3163,6 +3163,7 @@ dependencies = [
  "hex",
  "hmac",
  "inkoi-core",
+ "rusqlite",
  "serde",
  "serde_json",
  "sha2",

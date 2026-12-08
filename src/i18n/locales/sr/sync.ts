@@ -299,5 +299,16 @@ export const sync: Messages['sync'] = {
     upToDate: 'Već je ažurno.',
     migrated:
       'Sef je ažuriran: dokumenti menjani na više uređaja sada se spajaju blok po blok. Ažurirajte Inkoi na ostalim uređajima da biste nastavili sa sinhronizacijom.',
+    repaired: {
+      one: '{count} stranica popravljena: vratile su se izmene koje uređivač više nije prikazivao. Sačuvana je verzija od pre popravke.',
+      few: '{count} stranice popravljene: vratile su se izmene koje uređivač više nije prikazivao. Sačuvana je verzija od pre svake popravke.',
+      other:
+        '{count} stranica popravljeno: vratile su se izmene koje uređivač više nije prikazivao. Sačuvana je verzija od pre svake popravke.',
+    },
+    leftAside: {
+      one: '{count} stranica nije mogla bezbedno da se popravi: ostavljena je kakva je bila.',
+      few: '{count} stranice nisu mogle bezbedno da se poprave: ostavljene su kakve su bile.',
+      other: '{count} stranica nije moglo bezbedno da se popravi: ostavljene su kakve su bile.',
+    },
   },
 };

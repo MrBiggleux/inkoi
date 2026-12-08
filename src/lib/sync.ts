@@ -45,6 +45,10 @@ export interface SyncReport {
   versionsReceived?: number;
   /** Documents dont le journal de cet appareil n'a pas pu être réparé ici (nouvel essai au passage suivant). */
   journalsUnhealed?: number;
+  /** Pages touchées par #635 réparées pendant ce passage (#638), une seule fois. */
+  docsRepaired?: number;
+  /** Pages touchées par #635 laissées telles quelles (#638), dites une seule fois. */
+  docsLeftAside?: number;
   devices: SyncDevice[];
 }
 

@@ -387,6 +387,94 @@ fn registry_section(dir: &Path, heavy: &str) {
 
 /// Photo de synthèse en JPEG, `data:` comprise : 1 200 × 900 px avec du grain, pour peser ce que
 /// pèse une photo importée (≈ 0,35 Mo). `n` change le grain : cinquante photos, cinquante fichiers.
+/// Pages touchées par #635 (#638) : le repérage, fait une fois, sur une copie de la base où
+/// **chaque** document est tenu en Yjs (amorcé ici : le pire cas, la base de référence n'en amorce
+/// qu'une partie), puis ce que coûte un passage ordinaire une fois le repérage fait, puis la
+/// réparation du document de 2 000 blocs, touché (sauvegarde de la base et essai à blanc compris).
+fn gaps_section(dir: &Path, heavy: &str) {
+    use yrs::updates::decoder::Decode;
+    use yrs::{Doc, Options, Text, Transact, Update, XmlElementPrelim, XmlFragment, XmlOut};
+    let work = tempfile::tempdir().expect("dossier temporaire");
+    let path = work.path().join(DB);
+    std::fs::copy(dir.join(DB), &path).expect("copie de la base");
+    let store = SqliteStore::open(&path).expect("base");
+    let documents: Vec<String> = store
+        .list_pages()
+        .expect("pages")
+        .into_iter()
+        .filter(|p| p.kind == PageKind::Document)
+        .map(|p| p.id)
+        .collect();
+    for id in &documents {
+        let _ = store.doc_state(id);
+    }
+    // Le document de 2 000 blocs touché : le paragraphe ajouté à l'ouverture perdu, une lettre
+    // tapée dans le premier texte gardée (reçue sans contrôle, comme l'écrivait #635).
+    let state = store.doc_state(heavy).expect("état Yjs").state;
+    let doc = Doc::with_options(Options {
+        client_id: yrs::block::ClientID::new(635),
+        offset_kind: yrs::OffsetKind::Utf16,
+        ..Options::default()
+    });
+    doc.transact_mut()
+        .apply_update(Update::decode_v1(&state).expect("état"))
+        .expect("état");
+    let fragment = doc.get_or_insert_xml_fragment("default");
+    {
+        let mut txn = doc.transact_mut();
+        let len = fragment.len(&txn);
+        fragment.insert(&mut txn, len, XmlElementPrelim::empty("paragraph"));
+    }
+    let typed = {
+        let mut txn = doc.transact_mut();
+        let text = (0..fragment.len(&txn))
+            .find_map(|i| match fragment.get(&txn, i) {
+                Some(XmlOut::Element(block)) => match block.get(&txn, 0) {
+                    Some(XmlOut::Text(text)) => Some(text),
+                    _ => None,
+                },
+                _ => None,
+            })
+            .expect("texte");
+        text.insert(&mut txn, 0, "x");
+        txn.encode_update_v1()
+    };
+    store.apply_remote_doc(heavy, &typed).expect("page touchée");
+    store
+        .set_setting(inkoi_core::ygaps::SCANNED_KEY, &json!(false))
+        .expect("marqueur");
+    let ms = |start: Instant| start.elapsed().as_secs_f64() * 1e3;
+    let start = Instant::now();
+    let found = store.doc_gaps_pending().expect("repérage");
+    let scan = ms(start);
+    assert_eq!(found.pages, [heavy.to_owned()]);
+    let start = Instant::now();
+    store.doc_gaps_pending().expect("repérage");
+    let again = ms(start);
+    let others = found
+        .pages
+        .iter()
+        .map(|id| (id.clone(), std::collections::HashSet::new()))
+        .collect();
+    let start = Instant::now();
+    let done = store.repair_doc_gaps(&others).expect("réparation");
+    let repair = ms(start);
+    assert_eq!(done.repaired.len(), 1);
+    let start = Instant::now();
+    store.repair_doc_gaps(&others).expect("réparation");
+    let replay = ms(start);
+    println!("### Pages touchées par #635 (#638)\n");
+    println!("| Opération | Durée (ms) |");
+    println!("| --- | ---: |");
+    println!(
+        "| Repérage, une fois, sur les {} documents tenus en Yjs | {scan:.1} |",
+        documents.len()
+    );
+    println!("| Passage ordinaire ensuite (rien à juger) | {again:.2} |");
+    println!("| Réparation du document de 2 000 blocs (sauvegarde de la base comprise) | {repair:.1} |");
+    println!("| Réparation relancée (rien à faire) | {replay:.2} |\n");
+}
+
 fn embedded_photo(n: u32) -> String {
     use base64::Engine;
     let mut seed = 0x9e37_79b9_u32.wrapping_mul(n + 1) | 1;
@@ -1608,6 +1696,7 @@ fn run(dir: &Path) {
         total.as_secs_f64() * 1e3
     };
     registry_section(dir, &marks.heavy_document);
+    gaps_section(dir, &marks.heavy_document);
     println!("### Compactage (M2.1)\n");
     let first = compaction("Base de travail, après les mesures");
     let again = compaction("Même base, aussitôt recompactée");

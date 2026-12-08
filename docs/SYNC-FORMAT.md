@@ -408,6 +408,41 @@ d'horloges une structure dont ni les voisins ni le parent ne manquent (`Skip`), 
 (`docUpdateIncomplete`, `save_doc` et `merge_doc_update`) : elles viennent d'un `Y.Doc` qui a tout ce qu'elles
 supposent, et un trou y dit qu'une écriture s'est perdue.
 
+**Comblement des pages touchées par #635** (#638, complément de l'ADR 0005 du 8 décembre 2026). Sur l'appareil qui
+les a écrites, les pages dont un client n'a pas son horloge 0 (trou exact `[0, 1)`) sont réparées une fois, au
+premier passage après la mise à jour : l'horloge 0 du client reçoit une structure effacée (GC) de longueur 1. En
+encodage v1 : `01 01 <client en varuint> 00 00 01 00` (un client, une structure, horloge 0, GC, longueur 1, aucune
+suppression). Le comblement part dans le journal de l'appareil comme toute modification (différence entre l'état et
+`shared`) ; le format du fichier est celui du document, rien d'autre ne change dans la trame.
+
+- **Qui comble** : l'appareil dont le client est. Un client est de cet appareil s'il est dans `doc_clients`, ou si
+  aucun journal d'un **autre** appareil (identifiant précédent de cet appareil compris) n'en porte de structure pour
+  ce document (`Journal::others_clients`). Un journal qui ne se lit pas jusqu'au bout (fichier pas encore arrivé,
+  refusé, d'un format plus récent) fait attendre le passage suivant ; ces journaux sont relus à chaque passage pour
+  cette page seule, tant qu'elle attend (une page à la corbeille attend son retour sans rien relire). Un client
+  étranger n'est jamais comblé : son trou peut être une structure pas encore reçue, qu'un GC publié effacerait
+  partout.
+- **Republication d'un client troué** : la différence à publier se calcule depuis le vecteur d'état de `shared`,
+  qui ne compte pas un client dont l'horloge 0 manque. Un appareil qui tient le trou republie donc tout ce client à
+  chaque envoi de ce document. Conséquence pour la règle précédente : dès qu'un autre appareil a écrit dans une page
+  touchée, son journal porte le client, et l'appareil auteur le tient pour étranger. La page reste telle quelle sur
+  tous les appareils ; c'est dit une fois de chaque côté (essai `a_client_republished_by_another_device_is_left_aside_on_both`).
+  Un appareil seul n'est pas concerné.
+- **Réception** : le comblement reçu s'applique comme toute mise à jour. Ce qui attendait s'intègre (dans Yjs, toute
+  la suite du client ; dans yrs, ce qu'il avait laissé en attente), et le contenu de la page est relu de l'état.
+- **Convergence** : les octets ne dépendent que du client. Deux appareils qui comblent le même client chacun de leur
+  côté écrivent la même structure ; Yjs et yrs la reçoivent deux fois sans rien changer. L'ordre ne compte pas :
+  comblement reçu avant ce qui attendait, après, ou deux fois, l'état est le même. Une vraie horloge 0 arrivée
+  ensuite serait ignorée : c'est pourquoi seul l'auteur comble.
+- **Limite** : une page dont le comblement effacerait quelque chose (texte tapé dans le paragraphe perdu, bloc posé
+  contre lui) n'est pas comblée ; elle reste comme avant, sur tous les appareils, et c'est dit une fois. Un appareil
+  d'avant ce correctif qui touche une page après la réparation crée un nouveau client troué : le repérage n'est pas
+  refait, il faut le mettre à jour.
+- **Tests** : `tests/doc_gaps.rs` (auteur puis autre appareil, autre appareil d'abord, deux comblements du même
+  client, comblement reçu deux fois ou lu d'un coup par un troisième appareil, journal d'un autre appareil qui ne se
+  lit pas jusqu'au bout, client republié par un autre appareil), `ygaps.rs` dans le cœur, et
+  `src/features/editor/gapRepair.test.tsx` (Yjs et le vrai éditeur sur l'état réparé par le cœur).
+
 ### Carnets (#109)
 
 Depuis #109, les carnets passent aussi par le journal, un tracé par élément de `Y.Array` (ADR 0005). Pour qu'enregistrer

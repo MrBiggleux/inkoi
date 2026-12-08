@@ -521,6 +521,42 @@ impl<'a> Journal<'a> {
         merge(&log.updates).map(Some)
     }
 
+    /// Clients Yjs dont le journal d'un **autre** appareil porte des structures pour ce document
+    /// (#638) : ce qui est arrivé ici par le coffre. Un appareil qui n'y figure pas a écrit lui-même
+    /// ce qu'il garde de ces clients. `None` : un de ces journaux ne se lit pas d'un bout à l'autre
+    /// (fichier pas encore arrivé, refusé, ou d'un format plus récent), on ne peut rien en dire.
+    ///
+    /// Les journaux d'un ancien identifiant de cet appareil (reconnexion) comptent comme ceux d'un
+    /// autre : dans le doute, un client est tenu pour étranger.
+    pub fn others_clients(&self, doc_id: &str) -> Option<HashSet<u64>> {
+        let mut clients = HashSet::new();
+        let Ok(devices) = std::fs::read_dir(self.root.join(DEVICES_DIR)) else {
+            return Some(clients);
+        };
+        let name = self.vault.file_name("doc", doc_id);
+        for device in devices.flatten() {
+            let Some(device) = device.file_name().to_str().map(str::to_owned) else {
+                continue;
+            };
+            if !is_device_id(&device) || device == self.device {
+                continue;
+            }
+            let dir = self.device_dir(&device).join(&name);
+            if !dir.exists() {
+                continue;
+            }
+            let log = self.read_log(&device, &name, &dir, 0);
+            if log.unreadable > 0 || log.newer || log.newer_behind || log.missing {
+                return None;
+            }
+            for update in &log.updates {
+                let decoded = Update::decode_v1(update).ok()?;
+                clients.extend(decoded.insertions(true).iter().map(|(client, _)| client.get()));
+            }
+        }
+        Some(clients)
+    }
+
     /// Le journal de cet appareil pour ce document se lit-il d'un bout à l'autre, depuis le
     /// début : sans trou, sans fichier refusé qu'aucun instantané ne couvre, jusqu'à son dernier
     /// numéro ? Sinon, un lecteur s'arrête avant, et ce que l'appareil y écrit ensuite n'est lu de

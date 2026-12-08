@@ -190,7 +190,7 @@ export type SummaryColumn = { id: string, name: string, kind: string, };
 
 export type WidgetResult = { id: string, count?: number, total?: number, value?: number, groups?: Array<SummaryGroup>, rows?: Array<SummaryRow>, columns?: Array<SummaryColumn>, aggregated?: SummaryColumn, grouped?: SummaryColumn, error?: string, };
 
-export type VersionOrigin = "auto" | "manual" | "before-restore" | "before-ai" | "before-import" | "before-sync" | "before-convert";
+export type VersionOrigin = "auto" | "manual" | "before-restore" | "before-ai" | "before-import" | "before-sync" | "before-convert" | "before-repair";
 
 export type VersionSummary = { id: string, pageId: string, createdAt: string, origin: VersionOrigin, 
 /**

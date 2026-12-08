@@ -140,6 +140,19 @@ function announce(report: SyncReport, manual: boolean) {
   if (report.migrated !== null && report.migrated !== undefined) {
     push({ kind: 'info', message: t('sync.toast.migrated') }, 15000);
   }
+  // Pages touchées par #635 (#638) : la réparation n'a lieu qu'une fois, ce message aussi.
+  if (report.docsRepaired) {
+    push(
+      { kind: 'info', message: t('sync.toast.repaired', { count: report.docsRepaired }) },
+      15000,
+    );
+  }
+  if (report.docsLeftAside) {
+    push(
+      { kind: 'info', message: t('sync.toast.leftAside', { count: report.docsLeftAside }) },
+      15000,
+    );
+  }
   if (!manual) return;
   const attachments = report.attachmentsSent + report.attachmentsReceived;
   const parts = [

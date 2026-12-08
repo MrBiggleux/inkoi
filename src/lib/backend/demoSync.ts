@@ -84,6 +84,9 @@ export function createDemoSync(start: DemoSyncStart | null = null): SyncBackend 
     newer: 0,
     docsSent: 0,
     docsReceived: 0,
+    // Pages touchées par #635 (#638) : la démonstration n'en a pas, rien à réparer.
+    docsRepaired: 0,
+    docsLeftAside: 0,
     migrated: null,
     devices: [
       { id: DEVICE, name: status.deviceName, lastSync: now() },

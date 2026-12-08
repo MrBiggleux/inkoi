@@ -153,8 +153,8 @@ pub fn diff(update: &[u8], base: &[u8]) -> Result<Vec<u8>> {
 /// leurs suppressions. Rien n'est intégré : chaque mise à jour est seulement décodée.
 #[derive(Default)]
 pub(crate) struct Held {
-    insertions: IdSet,
-    deletions: IdSet,
+    pub(crate) insertions: IdSet,
+    pub(crate) deletions: IdSet,
 }
 
 impl Held {
@@ -215,7 +215,7 @@ pub(crate) fn lacks_dependency(update: &[u8], held: &Held) -> Result<bool> {
     Ok(false)
 }
 
-fn load(update: &[u8]) -> Result<Doc> {
+pub(crate) fn load(update: &[u8]) -> Result<Doc> {
     let doc = Doc::new();
     let decoded = Update::decode_v1(update).map_err(|_| invalid("mise à jour Yjs illisible"))?;
     doc.transact_mut()
@@ -1208,7 +1208,7 @@ impl SqliteStore {
     /// ([`MIGRATION_CLIENTS`]). Rien d'autre ne le dit : ce que le coffre n'a pas encore peut
     /// aussi venir d'un autre appareil (reçu, puis l'état partagé remis à zéro ou rebasé), et
     /// reporter sa frappe à sa place la doublerait.
-    fn doc_client_is_local(&self, client: u64) -> bool {
+    pub(crate) fn doc_client_is_local(&self, client: u64) -> bool {
         self.conn
             .prepare_cached("SELECT 1 FROM doc_clients WHERE client = ?1")
             .and_then(|mut stmt| stmt.exists([client as i64]))
@@ -1523,7 +1523,7 @@ impl SqliteStore {
     }
 
     /// Réécrit le contenu d'une page d'après son état Yjs s'il en diffère.
-    fn refresh_doc_content(&self, id: &str, state: &[u8]) -> Result<bool> {
+    pub(crate) fn refresh_doc_content(&self, id: &str, state: &[u8]) -> Result<bool> {
         let page = match self.get_page(id) {
             Ok(page) => page,
             Err(CoreError::PageNotFound(_)) => return Ok(false),
@@ -1711,7 +1711,7 @@ impl SqliteStore {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use serde_json::json;
 
@@ -1827,7 +1827,7 @@ mod tests {
         assert_eq!(normalize(&to_json(&all).unwrap()), normalize(&content));
     }
 
-    fn store_with_doc(content: Value) -> (SqliteStore, String) {
+    pub(crate) fn store_with_doc(content: Value) -> (SqliteStore, String) {
         let store = SqliteStore::open_in_memory().unwrap();
         let page = store
             .create_page(crate::model::NewPage {
@@ -2421,7 +2421,7 @@ mod tests {
     }
 
     /// Texte de chaque bloc de premier niveau.
-    fn texts(content: &Value) -> Vec<String> {
+    pub(crate) fn texts(content: &Value) -> Vec<String> {
         fn text_of(node: &Value, out: &mut String) {
             if let Some(text) = node.get("text").and_then(Value::as_str) {
                 out.push_str(text);
@@ -2801,7 +2801,7 @@ mod tests {
     // --- Écritures perdues à l'ouverture (#635) ------------------------------------------------
 
     /// Document qui finit par un trait : l'éditeur y ajoute un paragraphe vide en l'ouvrant.
-    fn ends_with_rule() -> Value {
+    pub(crate) fn ends_with_rule() -> Value {
         json!({ "type": "doc", "content": [
             { "type": "heading", "attrs": { "level": 2 }, "content": [{ "type": "text", "text": "Titre" }] },
             { "type": "horizontalRule" }
@@ -2810,7 +2810,7 @@ mod tests {
 
     /// Un éditeur ouvert sur `state`, client `client` : rend le `Doc`, le paragraphe vide qu'il
     /// ajoute en s'ouvrant (horloge 0 de son client) et une frappe dans ce paragraphe, ensuite.
-    fn opened(state: &[u8], client: u64) -> (Doc, Vec<u8>, Vec<u8>) {
+    pub(crate) fn opened(state: &[u8], client: u64) -> (Doc, Vec<u8>, Vec<u8>) {
         let doc = Doc::with_options(Options {
             client_id: yrs::block::ClientID::new(client),
             offset_kind: yrs::OffsetKind::Utf16,
@@ -2838,13 +2838,13 @@ mod tests {
         (doc, trailing, typed)
     }
 
-    fn json_of(doc: &Doc) -> Value {
+    pub(crate) fn json_of(doc: &Doc) -> Value {
         let state = doc.transact().encode_state_as_update_v1(&StateVector::default());
         to_json(&state).unwrap()
     }
 
     /// Ce qu'un `Doc` neuf laisse en attente après l'état et ses mises à jour.
-    fn waits(state: &[u8]) -> bool {
+    pub(crate) fn waits(state: &[u8]) -> bool {
         load(state).unwrap().transact().has_missing_updates()
     }
 

@@ -200,6 +200,10 @@ pub struct SyncReport {
     /// Documents dont le journal de cet appareil ne se lit pas d'un bout à l'autre et n'a pas pu
     /// être réparé ici (dossier en lecture seule…) : nouvel essai au passage suivant.
     pub journals_unhealed: usize,
+    /// Pages touchées par #635 réparées pendant ce passage (#638) : une seule fois.
+    pub docs_repaired: usize,
+    /// Pages touchées par #635 laissées telles quelles (#638) : dites une seule fois.
+    pub docs_left_aside: usize,
     pub devices: Vec<DeviceInfo>,
 }
 
@@ -317,6 +321,8 @@ impl SyncReport {
         self.newer = next.newer;
         self.docs_sent += next.docs_sent;
         self.docs_received += next.docs_received;
+        self.docs_repaired += next.docs_repaired;
+        self.docs_left_aside += next.docs_left_aside;
         self.spaces_changed |= next.spaces_changed;
         self.devices = next.devices;
     }
@@ -388,6 +394,10 @@ fn pass(store: &Mutex<SqliteStore>, db: Option<&Database>, options: &SyncOptions
     // échange a commencé, et ne plus retirer l'état Yjs d'une page supprimée pour de bon
     // (`SqliteStore::drop_unsynced_orphan_states`).
     pull_docs(store, options, &mut report)?;
+    // Pages touchées par #635 (#638) : réparées une fois, après ce que les autres appareils ont
+    // publié (leur propre réparation comprise), avant les versions et la publication des
+    // documents, qui emportent la réparation dans ce même passage.
+    repair_doc_gaps(store, options, &mut report)?;
     sync_journal_keys(store, options)?;
     // Espaces avant les pages (E1.5) : l'espace d'une page reçue existe quand elle s'applique.
     report.spaces_changed = sync_spaces(store, options)?;
@@ -1117,6 +1127,39 @@ fn pull_docs(store: &Mutex<SqliteStore>, options: &SyncOptions, report: &mut Syn
         store.set_setting(ydoc::CURSORS_KEY, &serde_json::to_value(&cursors)?)
     })?;
     Ok(read.missing)
+}
+
+/// Pages touchées par #635 (#638, `inkoi_core::ygaps`) : le cœur les repère une fois, et les
+/// comble là où chaque client touché est de cet appareil. Le coffre dit lesquels ne le sont pas :
+/// ceux dont le journal d'un autre appareil porte des structures ([`Journal::others_clients`]).
+/// Une page dont ces journaux ne se lisent pas jusqu'au bout attend le passage suivant.
+///
+/// Rien à faire (le cas de chaque passage une fois la réparation faite) : une requête sur une
+/// table vide. Un échec de la réparation n'arrête pas le passage : elle est retentée au suivant.
+fn repair_doc_gaps(store: &Mutex<SqliteStore>, options: &SyncOptions, report: &mut SyncReport) -> Result<()> {
+    let lock = || store.lock().map_err(|_| SyncError::Poisoned);
+    let pending = lock()?.doc_gaps_pending()?;
+    report.docs_left_aside += pending.left_aside;
+    if pending.pages.is_empty() {
+        return Ok(());
+    }
+    let journal = Journal::new(options.root, options.vault, options.device);
+    let others: HashMap<String, HashSet<u64>> = pending
+        .pages
+        .into_iter()
+        .filter_map(|id| Some((id.clone(), journal.others_clients(&id)?)))
+        .collect();
+    match lock()?.repair_doc_gaps(&others) {
+        Ok(done) => {
+            report.docs_repaired += done.repaired.len();
+            report.docs_left_aside += done.left_aside;
+            report.changed.extend(done.repaired);
+        }
+        Err(error) => {
+            eprintln!("réparation des pages touchées par #635 en échec, retentée au passage suivant : {error}")
+        }
+    }
+    Ok(())
 }
 
 /// Lit dans le journal du coffre ce que cet appareil n'en a pas encore reçu, et l'applique à ses

@@ -2131,6 +2131,34 @@ le contenu de la page : l'index, les relations, les tâches, la recherche et les
     fusion d'un autre appareil (`ymove::apply_remote`) ; le journal du coffre fusionne des mises à jour sans les
     intégrer. Une mise à jour reçue d'un autre appareil n'est jamais refusée : la dépendance qui lui manque peut
     arriver plus tard (trois appareils, journaux lus dans un autre ordre), et elle s'intègre alors partout.
+  - **Pages touchées avant ce correctif, réparées une fois** (#638, `crates/inkoi-core/src/ygaps.rs`, complément du
+    8 décembre 2026 à l'ADR 0005) : l'horloge 0 de chaque client touché est comblée par une structure effacée (GC)
+    de longueur 1, `01 01 <client> 00 00 01 00` en v1, les mêmes octets sur tout appareil.
+    - **Repérage** : une fois, au premier passage de synchronisation après la migration n° 31 (table `doc_gaps`,
+      marqueur `core.docGapsScanned` écrit ensuite). L'état et les mises à jour en attente de chaque document sont décodés sans être
+      intégrés, ceux de la corbeille compris ; seul le trou exact `[0, 1)` est la signature de #635. Une page qui a
+      un autre trou est laissée telle quelle et comptée. Les pages repérées restent dans `doc_gaps` : les passages
+      suivants n'y lisent qu'une table vide ou presque, plus aucun document. Une page à la corbeille attend son
+      retour sans qu'aucun journal soit relu pour elle ; supprimée pour de bon, elle n'a plus rien à réparer.
+    - **Clients de cet appareil seulement** : un trou d'un client étranger peut être une structure pas encore
+      reçue, qu'un GC publié effacerait partout. Un client est d'ici s'il est dans `doc_clients` ou si aucun
+      journal d'un autre appareil n'en porte de structure pour ce document (lu par `inkoi-sync`,
+      `Journal::others_clients`) : l'écriture qui attend n'est jamais arrivée par le coffre. Un journal qui ne se
+      lit pas jusqu'au bout fait attendre la page au passage suivant (ses journaux sont alors relus à chaque
+      passage, pour elle seule) ; un client étranger la fait laisser telle quelle, comptée. Sans coffre, rien n'est
+      jugé. **Limite** : un appareil qui tient le même trou republie à chaque envoi tout le client troué (le
+      vecteur d'état d'un état troué ne compte pas ce client). Dès qu'un autre appareil a écrit dans une page
+      touchée, son journal porte donc le client, et l'auteur lui-même le tient pour étranger : la page reste
+      telle quelle partout, et c'est dit.
+    - **Rien n'est effacé en silence** : ce qui dépend du paragraphe perdu (texte tapé dedans, bloc posé contre lui)
+      serait effacé par le comblement, dans Yjs comme dans yrs. Avant le comblement, yrs le garde en attente ; une
+      page où yrs garde quelque chose en attente est laissée telle quelle, et comptée. Son texte reste dans le
+      contenu de la page.
+    - **Écriture** : essai à blanc, sauvegarde de la base (`notylus-<date>-<n°>-before-gaps.db`), puis une
+      transaction : version « Avant une réparation » de la page, état comblé (à publier, il part au même passage),
+      contenu relu de l'état par le chemin d'une fusion reçue (index, tâches, relations, aperçus). Le compte rendu
+      du passage le dit une fois (`docsRepaired`, `docsLeftAside`) ; l'interface en fait un message, dans les trois
+      langues.
 - **Contenu fusionné, contenu inconnu** (`src/features/editor/sharedContent.ts`) : Yjs fusionne sans connaître le
   schéma, et deux gestes valides faits chacun de son côté peuvent laisser ce que le schéma refuse (gras ici et code
   là sur le même texte, liste ou encadré vidé par deux suppressions, élément de liste qui ne commence plus par un

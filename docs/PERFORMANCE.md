@@ -1314,6 +1314,40 @@ elles-mêmes ont bougé :
 - Lecture du schéma à l'ouverture d'une connexion : les six déclencheurs pèsent 21,7 ko au lieu de 19,9 (1,1 ko
   avant la migration), d'où la dernière ligne du tableau.
 
+### Pages touchées par #635, réparées une fois (#638, 8 décembre 2026)
+
+Un repérage, fait une fois au premier passage de synchronisation après la mise à jour, puis la réparation des pages
+touchées (`crates/inkoi-core/src/ygaps.rs`). `--run` gagne une section « Pages touchées par #635 » : sur une copie de
+la base où **chaque** document est tenu en Yjs (les 3 500 amorcés : le pire cas), le document de 2 000 blocs touché
+(horloge 0 d'un client perdue, une lettre gardée). Mac M4 Pro, build `--release`, base de référence générée une fois,
+`main` et la branche l'une après l'autre sur la même base, deux passages chacun :
+
+| Opération                                                                   | Branche (ms) |
+| --------------------------------------------------------------------------- | -----------: |
+| Repérage, une fois, sur les 3 500 documents tenus en Yjs                    |  28,3 à 30,1 |
+| Passage ordinaire ensuite (rien à juger : une requête sur `doc_gaps`)       |  0,00 à 0,01 |
+| Réparation du document de 2 000 blocs (essai à blanc et sauvegarde compris) |    432 à 450 |
+| Réparation relancée (rien à faire)                                          |         0,04 |
+
+Démarrage et ouverture d'un document, inchangés (la migration n° 31 ne crée qu'une table vide et un drapeau) :
+
+| Opération                                         |     `main`, froid / chaud |    Branche, froid / chaud |
+| ------------------------------------------------- | ------------------------: | ------------------------: |
+| Ouverture de la base, arborescence et métadonnées |   94,9 / 8,9 ; 82,9 / 8,9 |  136,0 / 8,9 ; 82,8 / 8,6 |
+| Ouverture du document de 2 000 blocs (lecture)    |     1,7 / 0,9 ; 1,7 / 0,9 |     1,6 / 0,9 ; 1,7 / 0,9 |
+| État Yjs de ce document : amorce, puis lecture    |   20,9 / 0,0 ; 22,1 / 0,0 |   20,1 / 0,0 ; 20,0 / 0,0 |
+| Saisie depuis l'éditeur (mise à jour Yjs et JSON) | 12,7 / 12,9 ; 12,9 / 15,0 | 12,4 / 16,1 ; 12,5 / 13,0 |
+
+- **Le 136 ms** de la branche est son premier passage, juste après la génération de la base (cache disque froid) ; le
+  second revient à la valeur de `main`.
+- **Après la réparation, plus aucun parcours** : le marqueur `core.docGapsScanned` est écrit au repérage, et un passage ne lit
+  plus que les pages restées à juger dans `doc_gaps` (aucune, d'ordinaire).
+- **La réparation** tient l'écrivain une fois, le temps d'un essai à blanc, d'une sauvegarde de la base (`VACUUM INTO`,
+  l'essentiel du temps sur 120 Mo) et de la transaction. Elle n'a lieu qu'une fois par appareil.
+- **Synchronisation** (`-p inkoi-sync --example perf`, trois passages chacun) : passage sans changement, 17,7 à 19,7 ms
+  sur `main`, 18,5 à 20,4 ms sur la branche ; premier passage vers un coffre neuf (repérage compris sur la branche,
+  1 199 documents tenus en Yjs), 7 914 à 7 924 ms sur `main`, 7 978 à 8 134 ms sur la branche.
+
 ### Pièces jointes et leurs citations (lot M2.2, 30 novembre 2026)
 
 `--run` ajoute à la base de travail 2 000 fichiers : 1 200 cités par des documents, 400 par des cellules de la base de

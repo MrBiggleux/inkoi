@@ -271,3 +271,38 @@ d'avant, jusqu'à sa mise à jour.
 - Le registre grossit d'une ou deux entrées par bloc réellement déplacé (le bloc, son texte et la
   provenance de ses caractères), d'un témoin par appareil qui retire un doublon, et n'est pas
   compacté.
+
+## Complément (8 décembre 2026, #638) : pages touchées par #635
+
+**Constat.** Avant #637, la première écriture de chaque ouverture d'une page par l'éditeur (le paragraphe vide
+ajouté en fin de document, horloge 0 d'un nouveau client Yjs) n'était jamais enregistrée ; les suivantes du même
+client l'étaient. Yjs (l'éditeur) n'intègre les structures d'un client que dans l'ordre de ses horloges et laisse
+toute la suite en attente ; yrs (le cœur) en intègre une partie par-dessus le trou ; le contenu JSON de la page porte
+tout. La garde de #637 empêche de nouvelles pertes, elle ne répare pas les pages déjà touchées.
+
+**Décision de l'auteur : réparation automatique, une fois, précédée d'une sauvegarde** (option D de l'analyse de
+#637). Pour chaque client touché, l'horloge 0 est comblée par une structure effacée (GC) de longueur 1 :
+`01 01 <client> 00 00 01 00` en encodage v1. Ses octets ne dépendent que du client : tout appareil qui comble le
+même client écrit les mêmes, Yjs et yrs les fusionnent sans divergence, et le comblement se publie comme une mise à
+jour ordinaire. Les appareils qui n'avaient reçu que les structures en attente sont réparés en le recevant.
+
+**Règles retenues (`crates/inkoi-core/src/ygaps.rs`, `inkoi-sync`).**
+
+- Seul le trou exact `[0, 1)` est la signature de #635 ; une page qui en a un autre est laissée telle quelle.
+- Seuls les clients de cet appareil sont comblés : ceux de `doc_clients`, et ceux dont aucun journal d'un autre
+  appareil ne porte de structure pour ce document (l'écriture qui attend n'est jamais arrivée par le coffre). Un trou
+  d'un client étranger peut être une structure pas encore reçue ; un GC publié l'effacerait partout, et un appareil
+  qui avait la vraie structure en garderait une autre sous le même identifiant. Limite : un appareil qui tient le
+  même trou republie le client à chaque envoi ; une page touchée où un autre appareil a écrit depuis reste donc
+  telle quelle partout (dit une fois). Un critère qui la répare quand même est laissé à une décision.
+- Rien n'est effacé en silence : une page où le comblement effacerait quelque chose (ce que yrs garde en attente
+  avant le comblement dépend du paragraphe perdu : texte tapé dedans, bloc posé contre lui) est laissée telle
+  quelle. Son texte reste dans le contenu JSON de la page. Le reprendre par une écriture hors de l'éditeur
+  (`replace_update`) est laissé à une décision : aucune page de la base de l'auteur n'est dans ce cas.
+- Une fois, au premier passage de synchronisation après la mise à jour (le coffre est ouvert : il faut lire les
+  journaux des autres appareils), après une sauvegarde de la base et en une transaction, avec une version
+  « Avant une réparation » de chaque page. Le nombre de pages réparées et de pages laissées est dit une fois.
+
+**Conséquences.** Les modifications qui attendaient reviennent dans l'éditeur, dans le cœur et dans le contenu de la
+page. Le paragraphe vide perdu ne revient pas (l'éditeur en rajoute un s'il le faut). Un appareil sans coffre ne
+juge rien : ses pages touchées restent telles quelles. Le format du coffre ne change pas.

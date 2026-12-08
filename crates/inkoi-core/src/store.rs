@@ -136,6 +136,8 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     crate::search::MIGRATION_FOLD,
     // Clients Yjs de cet appareil (#592) : pour reporter ses frappes dans un bloc déplacé ailleurs.
     crate::ydoc::MIGRATION_CLIENTS,
+    // Pages touchées par #635 (#638) : repérées une fois, réparées au passage de synchronisation.
+    crate::ygaps::MIGRATION,
 ];
 
 /// Requêtes préparées gardées par la connexion d'écriture (voir `init`).
@@ -252,6 +254,9 @@ pub struct SqliteStore {
     /// Versions automatiques (V1.2, ADR 0018 §2) : activées par l'application sur l'écrivain,
     /// coupées ailleurs (tests, outils, imports en lot).
     pub(crate) auto_versions: std::sync::atomic::AtomicBool,
+    /// Dossier des sauvegardes de la base (`backups/` à côté d'elle) : une réparation que personne
+    /// n'a demandée en fait une avant d'écrire (#638). Absent : base en mémoire, lecteur du pool.
+    pub(crate) backups: Option<PathBuf>,
 }
 
 /// Page écrite, ancien contenu s'il a changé, pages touchées d'un carnet (#109).
@@ -303,6 +308,7 @@ impl SqliteStore {
             read_only: true,
             journal: crate::journal::JournalVault::new(),
             auto_versions: Default::default(),
+            backups: None,
         })
     }
 
@@ -333,6 +339,7 @@ impl SqliteStore {
             read_only: false,
             journal: crate::journal::JournalVault::new(),
             auto_versions: Default::default(),
+            backups: backups.map(Path::to_path_buf),
         };
         // Journal verrouillable (#111) : une page supprimée ou réécrite est effacée du fichier.
         if store.journal_enabled()? {

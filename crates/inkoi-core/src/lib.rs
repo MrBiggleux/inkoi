@@ -51,6 +51,7 @@ pub mod versions;
 pub mod writing;
 pub mod ydiagram;
 pub mod ydoc;
+pub mod ygaps;
 pub mod ymove;
 pub mod ynotebook;
 

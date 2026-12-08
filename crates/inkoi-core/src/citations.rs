@@ -297,6 +297,7 @@ pub const IGNORED: &[(&str, &str)] = &[
     ("reminders_fired", "rappels déjà donnés"),
     ("writing_days", "compteur de mots"),
     ("doc_clients", "clients Yjs de cet appareil"),
+    ("doc_gaps", "pages touchées par #635, repérées (#638)"),
     ("sync_pages", "état de la synchronisation des pages"),
     (
         "sync_files",

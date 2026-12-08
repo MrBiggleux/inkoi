@@ -91,6 +91,8 @@ pub enum VersionOrigin {
     BeforeImport,
     BeforeSync,
     BeforeConvert,
+    /// Avant la réparation d'une page touchée par #635 (#638).
+    BeforeRepair,
 }
 
 impl VersionOrigin {
@@ -103,6 +105,7 @@ impl VersionOrigin {
             Self::BeforeImport => "before-import",
             Self::BeforeSync => "before-sync",
             Self::BeforeConvert => "before-convert",
+            Self::BeforeRepair => "before-repair",
         }
     }
 
@@ -114,6 +117,7 @@ impl VersionOrigin {
             "before-import" => Self::BeforeImport,
             "before-sync" => Self::BeforeSync,
             "before-convert" => Self::BeforeConvert,
+            "before-repair" => Self::BeforeRepair,
             _ => Self::Auto,
         }
     }

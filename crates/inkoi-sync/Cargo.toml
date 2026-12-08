@@ -25,4 +25,6 @@ yrs = "0.28"
 zeroize = "1"
 
 [dev-dependencies]
+# Essais : une page touchée par #635 s'écrit comme l'écrivait une version d'avant (#638).
+rusqlite.workspace = true
 tempfile = "3"

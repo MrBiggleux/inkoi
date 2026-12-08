@@ -285,5 +285,17 @@ export const sync = {
     /** Coffre passé au format 2 (#102). */
     migrated:
       'Coffre mis à jour : les documents modifiés sur plusieurs appareils se fusionnent désormais bloc par bloc. Mettez Inkoi à jour sur vos autres appareils pour continuer à les synchroniser.',
+    /** Pages touchées par #635, réparées une fois (#638). */
+    repaired: {
+      one: '{count} page réparée : des modifications que l’éditeur ne montrait plus sont revenues. Une version d’avant la réparation est gardée.',
+      other:
+        '{count} pages réparées : des modifications que l’éditeur ne montrait plus sont revenues. Une version d’avant chaque réparation est gardée.',
+    },
+    /** Pages touchées par #635 que la réparation laisse telles quelles (#638). */
+    leftAside: {
+      one: '{count} page n’a pas pu être réparée sans risque : elle est laissée telle quelle.',
+      other:
+        '{count} pages n’ont pas pu être réparées sans risque : elles sont laissées telles quelles.',
+    },
   },
 };

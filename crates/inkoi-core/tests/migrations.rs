@@ -453,6 +453,46 @@ fn v0_1_database_remembers_the_yjs_clients_of_this_device() {
     assert_eq!(clients(&path), [4242]);
 }
 
+/// Pages touchées par #635 (#638) : une base v0.1 migrée n'a rien à réparer. Ses documents, même
+/// amorcés en Yjs, sont repérés sans trou ; rien n'est écrit, aucune sauvegarde n'est faite.
+#[test]
+fn v0_1_database_has_nothing_to_repair_and_nothing_is_written() {
+    use std::collections::{HashMap, HashSet};
+
+    let (dir, path) = copy_fixture();
+    let store = SqliteStore::open(&path).unwrap();
+    // Le document de la v0.1 ouvert une fois : il a désormais un état Yjs, que le repérage lit.
+    store.doc_state("document").unwrap();
+    let rows = |path: &Path| -> Vec<(String, String, Vec<u8>)> {
+        let conn = Connection::open(path).unwrap();
+        let mut stmt = conn
+            .prepare(
+                "SELECT p.id, p.content || p.updated_at, coalesce(d.state, x'') FROM pages p
+                 LEFT JOIN doc_states d ON d.page_id = p.id ORDER BY p.id",
+            )
+            .unwrap();
+        let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap();
+        rows.collect::<rusqlite::Result<_>>().unwrap()
+    };
+    let before = rows(&path);
+    let pending = store.doc_gaps_pending().unwrap();
+    assert!(pending.pages.is_empty());
+    assert_eq!(pending.left_aside, 0);
+    let everyone: HashMap<String, HashSet<u64>> = before.iter().map(|(id, ..)| (id.clone(), HashSet::new())).collect();
+    let done = store.repair_doc_gaps(&everyone).unwrap();
+    assert_eq!(done, inkoi_core::ygaps::GapRepair::default());
+    assert_eq!(rows(&path), before);
+    assert_eq!(store.doc_gap_outcome("document").unwrap(), None);
+    let saved = std::fs::read_dir(dir.path().join("backups"))
+        .map(|entries| {
+            entries
+                .flatten()
+                .any(|e| e.file_name().to_string_lossy().contains("before-gaps"))
+        })
+        .unwrap_or(false);
+    assert!(!saved);
+}
+
 /// Historique des versions (V1.1) : sur une base v0.1 migrée, chaque page se versionne et sa
 /// version se relit identique à la page.
 #[test]

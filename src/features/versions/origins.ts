@@ -6,6 +6,7 @@ import {
   RotateCcw,
   Save,
   Shuffle,
+  Wrench,
   type LucideIcon,
 } from 'lucide-react';
 import type { VersionOrigin } from '@/lib/types';
@@ -19,4 +20,5 @@ export const ORIGIN_ICONS: Record<VersionOrigin, LucideIcon> = {
   'before-import': Download,
   'before-sync': RefreshCw,
   'before-convert': Shuffle,
+  'before-repair': Wrench,
 };
