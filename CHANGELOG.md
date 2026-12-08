@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.0-beta.10](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.9...v0.2.0-beta.10) (2026-12-08)
+
+
+### 🐛 Corrections
+
+* **editor:** les modifications d'un document dont l'état ne finit pas par un paragraphe sont perdues à la réouverture ([#637](https://github.com/MrBiggleux/inkoi/issues/637)) ([990877a](https://github.com/MrBiggleux/inkoi/commit/990877a99568dfa8496273c8559bb3f6b9bdb826))
+
+
+### 📚 Documentation
+
+* **adr:** amendement de l'ADR 0023 accepté, remèdes du rendu en options ([#634](https://github.com/MrBiggleux/inkoi/issues/634)) ([d2f4e29](https://github.com/MrBiggleux/inkoi/commit/d2f4e29fb023db104a0bb49f392731bf223579f4))
+
 ## [0.2.0-beta.9](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.8...v0.2.0-beta.9) (2026-12-07)
 
 
