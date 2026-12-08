@@ -74,6 +74,7 @@ import {
   editDemoDoc,
   HEAVY_PAGE_BYTES,
   heavyDemoDocument,
+  lacksDependency,
   lightenDemoContent,
   lightenDemoDoc,
   openDemoDoc,
@@ -1916,6 +1917,9 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       const page = await getPage(id);
       if (page.kind !== 'document' || isReadOnlyPage(page))
         throw new BackendError('readOnlyContent', id);
+      // Comme le cœur (#635) : une mise à jour dont il manque une dépendance n'est pas gardée.
+      if (lacksDependency(docUpdates.get(id) ?? [], update))
+        throw new BackendError('docUpdateIncomplete', id);
       docUpdates.set(id, [...(docUpdates.get(id) ?? []), update]);
       const saved = { ...page, content, updatedAt: new Date().toISOString() };
       // Mots écrits du jour (L1.8), comme le cœur : avant et après l'écriture.
@@ -2300,6 +2304,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       // Comme le cœur : sans état d'où relire le contenu, rien n'est écrit.
       const state = docUpdates.get(id);
       if (!state?.length) throw new BackendError('readOnlyContent', id);
+      if (lacksDependency(state, update)) throw new BackendError('docUpdateIncomplete', id);
       // La mise à jour rejoint l'état, et le contenu est relu de l'état.
       const updates = [...state, update];
       docUpdates.set(id, updates);

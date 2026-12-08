@@ -123,6 +123,24 @@ export function openDemoDoc(updates: string[]): Y.Doc {
   return ydoc;
 }
 
+/**
+ * Vrai si `update` ne s'intègre pas à l'état fait de `updates` : il lui manque une structure ou
+ * une suppression qu'il suppose (#635). Comme le cœur (`ydoc::lacks_dependency`), en plus
+ * simple : est refusée la mise à jour qui laisse quelque chose en attente là où rien ne l'était.
+ */
+export function lacksDependency(updates: string[], update: string): boolean {
+  // Le moteur de démonstration garde tel quel ce qu'il ne sait pas lire (essais qui ne passent
+  // pas de vraie mise à jour) : ce contrôle-ci n'en juge pas.
+  if (!update) return false;
+  const ydoc = openDemoDoc(updates.filter(Boolean));
+  const { pendingStructs, pendingDs } = ydoc.store;
+  Y.applyUpdate(ydoc, fromBase64(update));
+  return (
+    (pendingStructs === null && ydoc.store.pendingStructs !== null) ||
+    (pendingDs === null && ydoc.store.pendingDs !== null)
+  );
+}
+
 /** JSON ProseMirror d'un document Yjs : ce que le cœur écrit dans la page (`ydoc::to_json`). */
 export function demoDocJson(ydoc: Y.Doc): unknown {
   const json = yXmlFragmentToProsemirrorJSON(ydoc.getXmlFragment(FRAGMENT)) as Node;

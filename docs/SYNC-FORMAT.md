@@ -400,6 +400,14 @@ Les mises à jour lues pour un même document, tous appareils confondus, sont re
 (`DocUpdate`). L'appelant les applique à son `Y.Doc`. `Journal::own_state` rend la fusion de tout ce que cet appareil
 a publié pour un document (reconstruction locale, vérifications).
 
+Une mise à jour reçue qui suppose une structure que l'appareil n'a pas encore (trois appareils, journaux lus dans
+un autre ordre ; pages touchées par #635 avant son correctif) est **appliquée et gardée** : ce qui ne s'intègre pas
+attend, l'état réencodé le porte toujours (`encode_state_as_update_v1` y fusionne ce qui attend), et tout s'intègre
+dès que la structure manquante arrive. yrs et Yjs n'attendent pas la même chose : yrs 0.28 intègre par-dessus un trou
+d'horloges une structure dont ni les voisins ni le parent ne manquent (`Skip`), Yjs attend toute la suite du client. Seules les mises à jour de l'éditeur de cet appareil sont refusées dans ce cas
+(`docUpdateIncomplete`, `save_doc` et `merge_doc_update`) : elles viennent d'un `Y.Doc` qui a tout ce qu'elles
+supposent, et un trou y dit qu'une écriture s'est perdue.
+
 ### Carnets (#109)
 
 Depuis #109, les carnets passent aussi par le journal, un tracé par élément de `Y.Array` (ADR 0005). Pour qu'enregistrer

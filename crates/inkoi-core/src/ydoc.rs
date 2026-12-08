@@ -30,8 +30,8 @@ use yrs::types::text::YChange;
 use yrs::types::{Attrs, ToJson};
 use yrs::updates::decoder::Decode;
 use yrs::{
-    Any, Doc, GetString, Map as _, Options, Out, ReadTxn, StateVector, Text, Transact, Update, Xml, XmlElementPrelim,
-    XmlFragment, XmlOut, XmlTextPrelim, XmlTextRef,
+    Any, Doc, GetString, IdSet, Map as _, Options, Out, ReadTxn, StateVector, Text, Transact, Update, Xml,
+    XmlElementPrelim, XmlFragment, XmlOut, XmlTextPrelim, XmlTextRef,
 };
 
 use crate::error::{CoreError, Result};
@@ -147,6 +147,72 @@ pub fn apply(state: &[u8], updates: &[&[u8]]) -> Result<Vec<u8>> {
 pub fn diff(update: &[u8], base: &[u8]) -> Result<Vec<u8>> {
     let sv = yrs::encode_state_vector_from_update_v1(base).map_err(|_| invalid("mise à jour Yjs illisible"))?;
     yrs::diff_updates_v1(update, &sv).map_err(|_| invalid("mise à jour Yjs illisible"))
+}
+
+/// Ce que des mises à jour gardées apportent : leurs structures (intégrables ou en attente) et
+/// leurs suppressions. Rien n'est intégré : chaque mise à jour est seulement décodée.
+#[derive(Default)]
+pub(crate) struct Held {
+    insertions: IdSet,
+    deletions: IdSet,
+}
+
+impl Held {
+    pub(crate) fn of(parts: &[&[u8]]) -> Result<Self> {
+        let mut held = Held::default();
+        for part in parts {
+            let decoded = Update::decode_v1(part).map_err(|_| invalid("mise à jour Yjs illisible"))?;
+            held.insertions.merge_with(decoded.insertions(true));
+            held.deletions.merge_with(decoded.delete_set().clone());
+        }
+        Ok(held)
+    }
+}
+
+/// Vrai si `update` suppose une structure que ni `held` ni elle-même n'apporte (#635) : une
+/// structure nouvelle d'un client dont il manque une horloge plus petite, ou la suppression d'une
+/// structure inconnue. Yjs (l'éditeur) n'intègre les structures d'un client que dans l'ordre de
+/// ses horloges : gardée, une telle mise à jour resterait en attente à chaque ouverture, avec tout
+/// ce que ce client écrirait ensuite, et l'écriture serait perdue sans que personne ne le sache.
+///
+/// La garde est **plus stricte que yrs**, à dessein, et alignée sur Yjs : yrs 0.28 intègre une
+/// structure arrivée après un trou d'horloges si ni ses voisins ni son parent ne sont dans le trou
+/// (le trou reçoit un `Skip`). Le cœur montrerait alors une modification que l'éditeur ne montre
+/// pas. Elle ne se remplace donc pas par un essai d'intégration dans yrs
+/// (`has_missing_updates`), qui laisserait passer ce cas.
+///
+/// Seul ce qui est nouveau est jugé : ce que `held` porte déjà, même en attente (pages touchées
+/// avant ce correctif), peut revenir dans une mise à jour sans la faire refuser.
+///
+/// Les références d'une structure à celles d'autres clients (gauche, droite, parent) ne sont pas
+/// lues : une mise à jour de l'éditeur ne s'appuie que sur l'état qu'il a lu (que le cœur a) et
+/// sur les écritures de son propre client, que la continuité des horloges couvre.
+pub(crate) fn lacks_dependency(update: &[u8], held: &Held) -> Result<bool> {
+    let decoded = Update::decode_v1(update).map_err(|_| invalid("mise à jour Yjs illisible"))?;
+    let own = decoded.insertions(true);
+    let known = held.insertions.merge(&own);
+    let covered = |client: yrs::ClientID, start: u32, end: u32| {
+        let mut wanted = IdSet::new();
+        wanted.insert(yrs::ID::new(client, start), end - start);
+        match (wanted.get(&client), known.get(&client)) {
+            (Some(wanted), Some(known)) => wanted.subset_of(known),
+            _ => start == end,
+        }
+    };
+    // Structures nouvelles : leur client doit être connu de l'horloge 0 jusqu'à elles.
+    for (client, ranges) in own.diff(&held.insertions).iter() {
+        let end = ranges.iter().map(|r| r.end).max().unwrap_or(0);
+        if !covered(*client, 0, end) {
+            return Ok(true);
+        }
+    }
+    // Suppressions nouvelles : de structures connues.
+    for (client, ranges) in decoded.delete_set().diff(&held.deletions).iter() {
+        if ranges.iter().any(|r| !covered(*client, r.start, r.end)) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 fn load(update: &[u8]) -> Result<Doc> {
@@ -1077,6 +1143,27 @@ impl SqliteStore {
         Ok(())
     }
 
+    /// Refuse une mise à jour de l'éditeur à laquelle il manque une écriture que le cœur n'a pas
+    /// ([`lacks_dependency`], #635). L'état gardé et les mises à jour en attente sont décodés,
+    /// sans être intégrés.
+    fn check_doc_update(&self, id: &str, update: &[u8]) -> Result<()> {
+        let state: Option<Vec<u8>> = self
+            .conn
+            .prepare_cached("SELECT state FROM doc_states WHERE page_id = ?1")?
+            .query_row([id], |r| r.get(0))
+            .optional()?;
+        let pending = self.pending_updates(id)?;
+        let parts: Vec<&[u8]> = state
+            .iter()
+            .map(Vec::as_slice)
+            .chain(pending.iter().map(Vec::as_slice))
+            .collect();
+        if lacks_dependency(update, &Held::of(&parts)?)? {
+            return Err(CoreError::DocUpdateIncomplete(id.to_owned()));
+        }
+        Ok(())
+    }
+
     /// Remplace l'état gardé (mises à jour en attente comprises) et le marque à publier.
     pub(crate) fn write_doc_state(&self, id: &str, state: &[u8]) -> Result<()> {
         self.conn.execute(
@@ -1155,11 +1242,15 @@ impl SqliteStore {
             }
             // Type vérifié sans lire le contenu : `update_page_from_doc` le lit une fois (#audit).
             s.ensure_document_id(id)?;
+            // Entrée scellée du journal (#111) : seul le contenu, scellé, est gardé.
+            let sealed = s.journal_is_sealed_id(id)?;
+            // Une mise à jour à laquelle il manque une écriture d'avant n'est pas gardée (#635).
+            if !sealed {
+                s.check_doc_update(id, update)?;
+            }
             // Version automatique d'avant la saisie (V1.2) : au plus une toutes les 10 minutes.
             s.auto_version(id)?;
             // La mise à jour s'ajoute à la suite : l'état n'est pas relu ni réécrit à chaque saisie.
-            // Entrée scellée du journal (#111) : seul le contenu, scellé, est gardé.
-            let sealed = s.journal_is_sealed_id(id)?;
             if !sealed {
                 s.append_doc_update(id, update)?;
             }
@@ -1198,6 +1289,7 @@ impl SqliteStore {
             if s.doc_awaiting(id)? != Some(false) || s.journal_is_sealed_id(id)? {
                 return Err(CoreError::ReadOnlyContent(id.to_owned()));
             }
+            s.check_doc_update(id, update)?;
             s.auto_version(id)?;
             s.append_doc_update(id, update)?;
             let state = s
@@ -2704,5 +2796,250 @@ mod tests {
         let other = blocks(&["Même", "Autre changé", "Même", "Fin"]);
         let (_, state) = replace_update(&[&base], &other, Some(&content), 8).unwrap().unwrap();
         assert_eq!(moves_len(&state), 0);
+    }
+
+    // --- Écritures perdues à l'ouverture (#635) ------------------------------------------------
+
+    /// Document qui finit par un trait : l'éditeur y ajoute un paragraphe vide en l'ouvrant.
+    fn ends_with_rule() -> Value {
+        json!({ "type": "doc", "content": [
+            { "type": "heading", "attrs": { "level": 2 }, "content": [{ "type": "text", "text": "Titre" }] },
+            { "type": "horizontalRule" }
+        ]})
+    }
+
+    /// Un éditeur ouvert sur `state`, client `client` : rend le `Doc`, le paragraphe vide qu'il
+    /// ajoute en s'ouvrant (horloge 0 de son client) et une frappe dans ce paragraphe, ensuite.
+    fn opened(state: &[u8], client: u64) -> (Doc, Vec<u8>, Vec<u8>) {
+        let doc = Doc::with_options(Options {
+            client_id: yrs::block::ClientID::new(client),
+            offset_kind: yrs::OffsetKind::Utf16,
+            ..Options::default()
+        });
+        doc.transact_mut()
+            .apply_update(Update::decode_v1(state).unwrap())
+            .unwrap();
+        let fragment = doc.get_or_insert_xml_fragment(FRAGMENT);
+        let trailing = {
+            let mut txn = doc.transact_mut();
+            let len = fragment.len(&txn);
+            fragment.insert(&mut txn, len, XmlElementPrelim::empty("paragraph"));
+            txn.encode_update_v1()
+        };
+        let typed = {
+            let mut txn = doc.transact_mut();
+            let len = fragment.len(&txn);
+            let Some(XmlOut::Element(p)) = fragment.get(&txn, len - 1) else {
+                panic!("paragraphe")
+            };
+            p.insert(&mut txn, 0, XmlTextPrelim::new("tapé"));
+            txn.encode_update_v1()
+        };
+        (doc, trailing, typed)
+    }
+
+    fn json_of(doc: &Doc) -> Value {
+        let state = doc.transact().encode_state_as_update_v1(&StateVector::default());
+        to_json(&state).unwrap()
+    }
+
+    /// Ce qu'un `Doc` neuf laisse en attente après l'état et ses mises à jour.
+    fn waits(state: &[u8]) -> bool {
+        load(state).unwrap().transact().has_missing_updates()
+    }
+
+    #[test]
+    fn an_update_missing_an_earlier_write_is_refused_and_nothing_is_written() {
+        let (store, id) = store_with_doc(ends_with_rule());
+        let state = store.doc_state(&id).unwrap().state;
+        let page = store.get_page(&id).unwrap();
+        let (doc, _trailing, typed) = opened(&state, 635);
+        // La frappe seule, sans le paragraphe qu'elle suppose : refusée, rien n'est écrit.
+        let refused = store.save_doc(&id, &typed, json_of(&doc));
+        assert!(
+            matches!(refused, Err(CoreError::DocUpdateIncomplete(ref p)) if *p == id),
+            "{refused:?}"
+        );
+        assert!(store.pending_updates(&id).unwrap().is_empty());
+        let after = store.get_page(&id).unwrap();
+        assert_eq!(after.content, page.content);
+        assert_eq!(after.updated_at, page.updated_at);
+        assert!(store
+            .doc_pushes()
+            .unwrap()
+            .iter()
+            .all(|p| p.page_id != id || p.generation == 1));
+        // Même chose par la fusion (page réécrite hors de l'éditeur).
+        let merged = store.merge_doc_update(&id, &typed);
+        assert!(matches!(merged, Err(CoreError::DocUpdateIncomplete(_))), "{merged:?}");
+        assert!(store.pending_updates(&id).unwrap().is_empty());
+        // Ce que l'éditeur renvoie alors (tout ce qu'il a de plus que l'état lu) est gardé et
+        // s'intègre : le texte tapé est dans l'état comme dans le contenu.
+        let loaded = Update::decode_v1(&state).unwrap().state_vector();
+        let resent = doc.transact().encode_state_as_update_v1(&loaded);
+        store.save_doc(&id, &resent, json_of(&doc)).unwrap();
+        let state = store.doc_state(&id).unwrap().state;
+        assert!(!waits(&state));
+        assert_eq!(texts(&to_json(&state).unwrap()), ["Titre", "", "tapé"]);
+    }
+
+    #[test]
+    fn the_trailing_paragraph_and_the_typing_together_are_kept() {
+        let (store, id) = store_with_doc(ends_with_rule());
+        let state = store.doc_state(&id).unwrap().state;
+        let (doc, trailing, typed) = opened(&state, 635);
+        let both = merge(&[&trailing, &typed]).unwrap();
+        store.save_doc(&id, &both, json_of(&doc)).unwrap();
+        // La suivante, du même client, suit la précédente : gardée.
+        let more = {
+            let before = doc.transact().state_vector();
+            let fragment = doc.get_or_insert_xml_fragment(FRAGMENT);
+            let mut txn = doc.transact_mut();
+            let len = fragment.len(&txn);
+            fragment.insert(&mut txn, len, XmlElementPrelim::empty("paragraph"));
+            drop(txn);
+            doc.transact().encode_state_as_update_v1(&before)
+        };
+        store.merge_doc_update(&id, &more).unwrap();
+        let state = store.doc_state(&id).unwrap().state;
+        assert!(!waits(&state));
+        assert_eq!(texts(&to_json(&state).unwrap()), ["Titre", "", "tapé", ""]);
+    }
+
+    /// Page touchée avant ce correctif : une frappe gardée sans le paragraphe qu'elle suppose.
+    fn touched() -> (SqliteStore, String, Vec<u8>, Vec<u8>) {
+        let (store, id) = store_with_doc(ends_with_rule());
+        let state = store.doc_state(&id).unwrap().state;
+        let (_, trailing, typed) = opened(&state, 635);
+        // Comme le faisait `save_doc` : ajoutée sans contrôle.
+        store.append_doc_update(&id, &typed).unwrap();
+        (store, id, trailing, typed)
+    }
+
+    #[test]
+    fn a_page_touched_before_still_takes_new_writes() {
+        let (store, id, lost, typed) = touched();
+        let state = store.doc_state(&id).unwrap().state;
+        assert!(waits(&state), "la frappe d'avant attend son paragraphe");
+        // Une nouvelle ouverture, complète, est gardée.
+        let (doc, trailing, again) = opened(&state, 636);
+        let both = merge(&[&trailing, &again]).unwrap();
+        store.save_doc(&id, &both, json_of(&doc)).unwrap();
+        // Un renvoi qui reporte la frappe en attente (déjà gardée) n'est pas refusé pour elle.
+        let resent = merge(&[&typed, &both]).unwrap();
+        store.save_doc(&id, &resent, json_of(&doc)).unwrap();
+        // Une suppression nouvelle de la structure qui manque, elle, l'est : ici, le paragraphe
+        // retiré par un éditeur qui l'avait.
+        let deleting = {
+            let had = load(&merge(&[&state, &lost]).unwrap()).unwrap();
+            let fragment = had.get_or_insert_xml_fragment(FRAGMENT);
+            let mut txn = had.transact_mut();
+            let len = fragment.len(&txn);
+            fragment.remove_range(&mut txn, len - 1, 1);
+            txn.encode_update_v1()
+        };
+        assert!(matches!(
+            store.save_doc(&id, &deleting, json_of(&doc)),
+            Err(CoreError::DocUpdateIncomplete(_))
+        ));
+    }
+
+    #[test]
+    fn structures_waiting_for_their_dependency_survive_every_rewrite() {
+        let (store, id, trailing, _) = touched();
+        // Regroupement par paquets (`PENDING_MAX`) : l'état est réécrit par `apply`.
+        let state = store.doc_state(&id).unwrap().state;
+        let (doc, first, typed) = opened(&state, 640);
+        store
+            .save_doc(&id, &merge(&[&first, &typed]).unwrap(), json_of(&doc))
+            .unwrap();
+        let mut sv = doc.transact().state_vector();
+        for _ in 0..PENDING_MAX {
+            let text = doc.get_or_insert_xml_fragment(FRAGMENT);
+            {
+                let mut txn = doc.transact_mut();
+                let len = text.len(&txn);
+                text.insert(&mut txn, len, XmlElementPrelim::empty("paragraph"));
+            }
+            let update = doc.transact().encode_state_as_update_v1(&sv);
+            sv = doc.transact().state_vector();
+            store.save_doc(&id, &update, json_of(&doc)).unwrap();
+        }
+        assert!(
+            store.pending_updates(&id).unwrap().len() < PENDING_MAX as usize,
+            "regroupées"
+        );
+        // Écriture hors de l'éditeur : l'état est reconstruit par `replace_update`.
+        let mut content = store.get_page(&id).unwrap().content;
+        content["content"][0]["content"][0]["text"] = json!("Titre changé");
+        store
+            .update_page(
+                &id,
+                PagePatch {
+                    content: Some(content),
+                    ..PagePatch::default()
+                },
+            )
+            .unwrap();
+        let state = store.doc_state(&id).unwrap().state;
+        assert!(waits(&state), "la frappe en attente est toujours là");
+        // Synchronisation : publiée, puis reçue par un autre appareil, elle y attend aussi.
+        let push = store
+            .doc_pushes()
+            .unwrap()
+            .into_iter()
+            .find(|p| p.page_id == id)
+            .unwrap();
+        assert!(waits(&push.update));
+        // (L'autre appareil n'a pas encore la page : son état l'attendra.)
+        let (other, _) = store_with_doc(ends_with_rule());
+        other.apply_remote_doc(&id, &push.update).unwrap();
+        assert!(waits(&other.doc_state(&id).unwrap().state));
+        // La structure qui lui manque arrive : la frappe s'intègre, ici comme là-bas.
+        store.apply_remote_doc(&id, &trailing).unwrap();
+        other.apply_remote_doc(&id, &trailing).unwrap();
+        for state in [store.doc_state(&id).unwrap().state, other.doc_state(&id).unwrap().state] {
+            assert!(!waits(&state));
+            assert!(texts(&to_json(&state).unwrap()).contains(&"tapé".to_owned()));
+        }
+    }
+
+    /// Écriture dans un bloc déjà là (le titre), du client d'un éditeur dont le paragraphe ajouté
+    /// à l'ouverture (horloge 0) s'est perdu : elle ne s'appuie, par ses voisins et son parent,
+    /// que sur l'état lu. yrs l'intègre (l'écart d'horloges reçoit un `Skip`), Yjs la met en
+    /// attente : l'éditeur rouvert ne la montrerait pas. La garde, alignée sur Yjs, la refuse.
+    #[test]
+    fn a_write_after_a_gap_in_its_clocks_is_refused_although_yrs_integrates_it() {
+        let (store, id) = store_with_doc(ends_with_rule());
+        let state = store.doc_state(&id).unwrap().state;
+        let page = store.get_page(&id).unwrap();
+        let (doc, _trailing, _typed) = opened(&state, 635);
+        let in_title = {
+            let fragment = doc.get_or_insert_xml_fragment(FRAGMENT);
+            let mut txn = doc.transact_mut();
+            let Some(XmlOut::Element(title)) = fragment.get(&txn, 0) else {
+                panic!("titre")
+            };
+            let Some(XmlOut::Text(text)) = title.get(&txn, 0) else {
+                panic!("texte du titre")
+            };
+            text.insert(&mut txn, "Titre".len() as u32, " changé");
+            txn.encode_update_v1()
+        };
+        // yrs : intégrée, rien n'attend, le titre la montre.
+        let alone = load(&state).unwrap();
+        alone
+            .transact_mut()
+            .apply_update(Update::decode_v1(&in_title).unwrap())
+            .unwrap();
+        assert!(!alone.transact().has_missing_updates());
+        assert_eq!(texts(&json_of(&alone))[0], "Titre changé");
+        // La garde : refusée par l'enregistrement comme par la fusion, rien n'est écrit.
+        let saved = store.save_doc(&id, &in_title, json_of(&alone));
+        assert!(matches!(saved, Err(CoreError::DocUpdateIncomplete(_))), "{saved:?}");
+        let merged = store.merge_doc_update(&id, &in_title);
+        assert!(matches!(merged, Err(CoreError::DocUpdateIncomplete(_))), "{merged:?}");
+        assert!(store.pending_updates(&id).unwrap().is_empty());
+        assert_eq!(store.get_page(&id).unwrap().content, page.content);
     }
 }

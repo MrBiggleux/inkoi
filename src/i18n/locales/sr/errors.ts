@@ -12,6 +12,8 @@ export const errors: Messages['errors'] = {
     'Stranicu je napravila ili izmenila novija verzija Inkoija: ažurirajte Inkoi da biste je menjali',
   unknownKind: 'Ova verzija Inkoija ne poznaje ovaj tip stranice',
   invalidContent: 'Sadržaj odbijen: ne odgovara tipu stranice',
+  docUpdateIncomplete:
+    'Izmena nije sačuvana: nedostaje prethodni upis u ovu stranicu. Ništa nije izgubljeno, izmena čeka da bude sačuvana',
   rowImageChanged: 'Naslovna slika ili slika se u međuvremenu promenila: ništa nije premešteno',
   rowImageLost: 'Ovo premeštanje bi izgubilo sliku: ništa nije izmenjeno',
   imageNotAttachable:

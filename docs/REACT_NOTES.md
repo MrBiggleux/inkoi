@@ -261,6 +261,31 @@ Côté Angular, c'est un service hors de la zone (`NgZone.runOutsideAngular`) qu
 composant qui affiche le zoom ; côté C#, un contrôle qui dessine dans `OnRender` sans passer chaque image par le
 `DataContext`.
 
+### Un enfant agit avant les effets de son parent : écouter une ressource dès sa création (#635)
+
+Ordre de React au montage : le rendu descend du parent vers les enfants, puis les effets remontent, **ceux des
+enfants d'abord** ; `useLayoutEffect` passe avant `useEffect`, mais suit le même ordre. Tout ce qu'un enfant fait en
+se montant (son rendu, ses propres effets, une bibliothèque qu'il initialise) arrive donc avant le premier effet du
+parent.
+
+`CollaborativeEditor` (`features/editor/DocumentEditor.tsx`) s'abonnait aux mises à jour du `Y.Doc` dans un
+`useEffect`. Or l'éditeur écrit déjà dans le `Y.Doc` en se montant : sur une page qui ne finit pas par un paragraphe,
+l'extension `trailingNode` en ajoute un, et `y-tiptap` l'écrit pendant la création de la vue ProseMirror. Yjs
+n'émet `update` que s'il a un écouteur : cette écriture ne partait jamais. Yjs n'intègre les structures d'un client
+que dans l'ordre de ses horloges : à la réouverture, toutes celles qui suivaient, du même client, restaient en
+attente faute d'elle, et l'éditeur ne montrait aucune des modifications de la page.
+
+La règle : un écouteur se pose **là où la ressource naît**, pas dans le composant qui l'utilise. Le `Y.Doc` est créé
+dans l'effet de `DocumentEditor` ; l'écouteur y est posé tout de suite, et range ce qu'il reçoit dans un tampon
+(`Unsaved`). L'effet de l'éditeur ne fait plus que brancher l'enregistrement différé (`notify`) : ce qui a été écrit
+avant lui attend la première vraie modification, ce qui fait qu'ouvrir une page sans la toucher n'enregistre rien.
+Un essai qui monte le vrai composant (`openWrites.test.tsx`) tient cet ordre, qu'aucun essai de fonction isolée ne
+voit.
+
+Côté Angular, c'est la même chose qu'un `subscribe` fait dans le `ngAfterViewInit` du parent alors que l'enfant a
+déjà émis dans son `ngOnInit` : un `Subject` simple perd la valeur, il fallait s'abonner à la création ou prendre
+un `ReplaySubject`. Côté C#, s'abonner à un évènement après avoir passé l'objet à un constructeur qui le déclenche.
+
 ## Notions qui arriveront avec la refonte (phase 1 et suivantes)
 
 - **`useSyncExternalStore`** : la bonne façon de s'abonner à une source extérieure à React

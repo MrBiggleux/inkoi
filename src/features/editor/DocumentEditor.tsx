@@ -15,6 +15,7 @@ import { AiReview } from '@/features/ai/reviewPlugin';
 import { useT } from '@/i18n';
 import { describeError } from '@/i18n/errors';
 import { backend } from '@/lib/backend';
+import { isEngineError } from '@/lib/backend/errors';
 import { useDebouncedCallback } from '@/lib/hooks';
 import { openExternal } from '@/lib/links';
 import type { Page } from '@/lib/types';
@@ -66,6 +67,48 @@ import './rich.css';
 /** Origine des mises à jour lues au chargement : elles sont déjà enregistrées. */
 const LOADED = Symbol('loaded');
 
+/**
+ * Écritures du `Y.Doc` pas encore enregistrées, relevées dès sa création (#635). L'éditeur écrit
+ * dans le `Y.Doc` pendant son propre montage (paragraphe vide ajouté en fin de document par
+ * `trailingNode`, première structure de son client Yjs), avant que ses effets ne s'exécutent :
+ * un écouteur posé dans un effet la manquait, et Yjs n'émet `update` que s'il a un écouteur.
+ * Sans elle, l'éditeur rouvert laissait en attente toutes les écritures suivantes du même client
+ * (Yjs les intègre dans l'ordre de ses horloges).
+ */
+class Unsaved {
+  private updates: Uint8Array[] = [];
+  private notify: (() => void) | null = null;
+
+  /** Une écriture du `Y.Doc` ; une fois l'éditeur monté, elle lance l'enregistrement différé. */
+  push(update: Uint8Array) {
+    this.updates.push(update);
+    this.notify?.();
+  }
+
+  /** Branche l'enregistrement différé ; rend de quoi le débrancher (nettoyage d'un effet). */
+  listen(notify: () => void): () => void {
+    this.notify = notify;
+    return () => {
+      if (this.notify === notify) this.notify = null;
+    };
+  }
+
+  /** Tout ce qui reste à enregistrer, retiré du tampon. */
+  take(): Uint8Array[] {
+    return this.updates.splice(0);
+  }
+
+  /** Une écriture qui n'a pas abouti reprend sa place, en tête. */
+  putBack(update: Uint8Array) {
+    this.updates.unshift(update);
+  }
+
+  /** Remplace ce qui reste à enregistrer (renvoi de tout ce qui manque au moteur). */
+  replace(update: Uint8Array) {
+    this.updates = [update];
+  }
+}
+
 interface LoadedDoc {
   ydoc: Y.Doc;
   /** Page reçue avant son journal (#101) : lecture seule jusqu'à son arrivée. */
@@ -74,6 +117,10 @@ interface LoadedDoc {
   seed: boolean;
   /** Réécritures de la page hors de ses éditeurs, comptées avant de lire cet état (`rewritesOf`). */
   rewrites: number;
+  /** Écritures relevées depuis la lecture de l'état, pas encore enregistrées. */
+  unsaved: Unsaved;
+  /** Vecteur d'état lu : tout ce qu'il couvre, le moteur l'a (renvoi après un refus). */
+  loaded: Uint8Array;
 }
 
 /**
@@ -89,6 +136,14 @@ export function DocumentEditor({ page }: { page: Page }) {
     // Astuce React : l'effet crée sa ressource et la détruit au nettoyage ; en mode strict il
     // s'exécute deux fois, la première réponse est alors ignorée (`cancelled`).
     const ydoc = new Y.Doc();
+    // Écouté dès sa création, avant que l'éditeur n'existe : aucune écriture ne peut passer
+    // avant l'écouteur (#635). Astuce React : les effets d'un composant s'exécutent après le
+    // montage de ses enfants, et l'éditeur écrit déjà en se montant ; un écouteur posé dans un
+    // effet de `CollaborativeEditor` arrivait trop tard.
+    const unsaved = new Unsaved();
+    ydoc.on('update', (update: Uint8Array, origin: unknown) => {
+      if (origin !== LOADED) unsaved.push(update);
+    });
     let cancelled = false;
     // Page en cours de conversion (« Alléger les pages », ADR 0020 §4) : l'éditeur attend la fin
     // du gel pour lire son état, il lirait sinon celui d'avant. Le nombre de réécritures est noté
@@ -107,7 +162,14 @@ export function DocumentEditor({ page }: { page: Page }) {
             () => updates.forEach((u) => Y.applyUpdate(ydoc, fromBase64(u))),
             LOADED,
           );
-          setLoaded({ ydoc, awaiting, seed: updates.length === 0, rewrites });
+          setLoaded({
+            ydoc,
+            awaiting,
+            seed: updates.length === 0,
+            rewrites,
+            unsaved,
+            loaded: Y.encodeStateVector(ydoc),
+          });
         },
         (e: unknown) => {
           if (!cancelled) setError(e);
@@ -144,11 +206,16 @@ function CollaborativeEditor({ page, doc }: { page: Page; doc: LoadedDoc }) {
       : t(problem.kind === 'mark' ? 'editor.collab.unknownMark' : 'editor.collab.unknownNode', {
           name: problem.name,
         });
-  // Mises à jour pas encore enregistrées ; le JSON du document est lu à l'enregistrement (au plus
-  // toutes les 600 ms), plus à chaque frappe : sur 2 000 blocs, `getJSON` coûte plusieurs ms.
-  const pending = useRef<Uint8Array[]>([]);
-  // Fusions en échec de cet éditeur, et de quoi relancer son enregistrement (posé après lui).
-  const mergeFailures = useRef(0);
+  // Mises à jour pas encore enregistrées, relevées dès la création du `Y.Doc` (`Unsaved`) ; le
+  // JSON du document est lu à l'enregistrement (au plus toutes les 600 ms), plus à chaque
+  // frappe : sur 2 000 blocs, `getJSON` coûte plusieurs ms.
+  const pending = doc.unsaved;
+  // Enregistrements en échec à la suite, et de quoi relancer l'enregistrement (posé après lui).
+  const failures = useRef(0);
+  // Mises à jour refusées par le moteur faute d'une dépendance (#635) : tout ce qu'il n'a pas est
+  // renvoyé (`queued` : le renvoi attend l'enregistrement suivant ; `sent` : il est parti). Un
+  // enregistrement qui aboutit remet `none` : seul un renvoi refusé à son tour s'arrête là.
+  const resend = useRef<'none' | 'queued' | 'sent'>('none');
   const retry = useRef(() => {});
   const editorRef = useRef<Editor | null>(null);
   // Dernier JSON connu, pris à la destruction de l'éditeur : un enregistrement fait ensuite
@@ -168,30 +235,56 @@ function CollaborativeEditor({ page, doc }: { page: Page; doc: LoadedDoc }) {
     };
   }, []);
   const save = useDebouncedCallback(() => {
-    const updates = pending.current.splice(0);
+    const updates = pending.take();
+    if (resend.current === 'queued') resend.current = 'sent';
     const live = editorRef.current;
     const content = live && !live.isDestroyed ? live.getJSON() : latest.current;
     if (!updates.length || !content) return;
     const merged = Y.mergeUpdates(updates);
     const update = toBase64(merged);
+    // Le moteur refuse une mise à jour dont il n'a pas une dépendance (`docUpdateIncomplete`,
+    // #635) : une écriture d'avant s'est perdue. Rien n'est écrit, la saisie non plus n'est pas
+    // perdue : tout ce que ce `Y.Doc` a de plus que l'état lu à l'ouverture (que le moteur a)
+    // prend sa place, et l'enregistrement est relancé. Ce qu'il a déjà reçu entre-temps repart
+    // aussi : Yjs ne garde pas deux fois la même structure. Un enregistrement parti avant le refus
+    // et refusé à son tour est déjà dans ce renvoi. Si le renvoi est refusé, le refus est dit et la
+    // saisie reste à enregistrer (la modification suivante la renvoie) ; un renvoi qui aboutit
+    // rouvre le droit au suivant, pour une autre écriture perdue dans la même ouverture.
+    const incomplete = (error: unknown) => {
+      if (!isEngineError(error) || error.code !== 'docUpdateIncomplete') return false;
+      if (resend.current === 'queued') return true;
+      if (resend.current === 'sent') {
+        pending.putBack(merged);
+        toast(describeError(error), 'error');
+        return true;
+      }
+      resend.current = 'queued';
+      pending.replace(Y.encodeStateAsUpdate(ydoc, doc.loaded));
+      retry.current();
+      return true;
+    };
+    const saved = () => {
+      failures.current = 0;
+      if (resend.current === 'sent') resend.current = 'none';
+    };
+    // Enregistrement ou fusion en échec : la saisie n'est pas perdue en silence. Elle reprend sa
+    // place en tête de ce qui reste à enregistrer, l'échec est dit, et l'enregistrement est
+    // retenté une fois (à la fermeture de cet éditeur au plus tard : le démontage vide l'attente
+    // de `useDebouncedCallback`, et un appel fait après lui part tout de suite).
+    const failed = (error: unknown) => {
+      if (incomplete(error)) return;
+      pending.putBack(merged);
+      toast(describeError(error), 'error');
+      if (failures.current++ === 0) retry.current();
+    };
     const write = () => {
       // Page réécrite hors de cet éditeur depuis qu'il a lu son état (« Alléger les pages »,
       // ADR 0020 §4) : son JSON est resté à l'état d'avant et ne doit plus jamais s'écrire. Sa
       // mise à jour Yjs, elle, reste juste : le moteur la fusionne et relit le contenu de l'état.
       if (rewritesOf(page.id) !== doc.rewrites)
-        return useWorkspace
-          .getState()
-          .mergeDoc(page.id, update)
-          .catch((error: unknown) => {
-            // Fusion en échec : la saisie n'est pas perdue en silence. Elle reprend sa place en
-            // tête de ce qui reste à enregistrer, l'échec est dit, et l'enregistrement est
-            // retenté une fois (à la fermeture de cet éditeur au plus tard).
-            pending.current.unshift(merged);
-            toast(describeError(error), 'error');
-            if (mergeFailures.current++ === 0) retry.current();
-          });
+        return useWorkspace.getState().mergeDoc(page.id, update).then(saved, failed);
       useAgenda.getState().updateDocument(page.id, content);
-      return useWorkspace.getState().saveDoc(page.id, update, content);
+      return useWorkspace.getState().saveDoc(page.id, update, content).then(saved, failed);
     };
     // Garde à l'enregistrement : pendant que la page est convertie, rien ne part. Ce qui a été
     // saisi entre-temps (légende d'une image, bloc qui se rafraîchit, image en cours
@@ -204,15 +297,12 @@ function CollaborativeEditor({ page, doc }: { page: Page; doc: LoadedDoc }) {
     retry.current = save;
   });
 
+  // Les écritures relevées avant ce point (celles du montage de l'éditeur) attendent la première
+  // modification, qui les emporte : ouvrir une page sans la modifier n'enregistre rien (ni date,
+  // ni version, ni page à publier). Chaque écriture qui suit lance l'enregistrement différé.
   useEffect(() => {
-    const onUpdate = (update: Uint8Array, origin: unknown) => {
-      if (origin === LOADED) return;
-      pending.current.push(update);
-      save();
-    };
-    ydoc.on('update', onUpdate);
-    return () => ydoc.off('update', onUpdate);
-  }, [ydoc, save]);
+    return doc.unsaved.listen(save);
+  }, [doc, save]);
 
   // « Mettre en couverture », dans le menu d'une image : le geste de la page (`usePageImageMove`).
   const imageMove = usePageImageMove(page.id, page.cover ?? null);

@@ -58,6 +58,9 @@ pub enum ErrorCode {
     UnknownKind,
     /// Contenu dont la forme ne correspond pas au type de la page ; `subject` : la page, `detail`.
     InvalidContent,
+    /// Mise à jour d'un document qui suppose une écriture que le moteur n'a pas (#635) : rien
+    /// n'est écrit, l'éditeur renvoie ce qui manque ; `subject` : la page.
+    DocUpdateIncomplete,
     /// Image entre le contenu d'une ligne et sa couverture : la couverture ou l'image a changé
     /// entre-temps, rien n'est écrit ; `subject` : `<base>/<ligne>`.
     RowImageChanged,
@@ -384,6 +387,7 @@ impl From<CoreError> for Error {
             CoreError::ReadOnlyContent(id) => err!(ReadOnlyContent, id),
             CoreError::UnknownKind(kind) => err!(UnknownKind, kind),
             CoreError::InvalidContent { page, reason } => err!(InvalidContent, page).detail(reason),
+            CoreError::DocUpdateIncomplete(id) => err!(DocUpdateIncomplete, id),
             CoreError::RowImageChanged(row) => err!(RowImageChanged, row),
             CoreError::RowImageLost(row) => err!(RowImageLost, row),
             CoreError::ImageNotAttachable(subject) => err!(ImageNotAttachable, subject),

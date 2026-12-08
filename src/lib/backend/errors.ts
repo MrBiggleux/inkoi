@@ -16,6 +16,7 @@ export type ErrorCode =
   | 'readOnlyContent'
   | 'unknownKind'
   | 'invalidContent'
+  | 'docUpdateIncomplete'
   | 'rowImageChanged'
   | 'rowImageLost'
   | 'imageNotAttachable'

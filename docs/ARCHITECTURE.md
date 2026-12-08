@@ -2101,6 +2101,36 @@ le contenu de la page : l'index, les relations, les tâches, la recherche et les
   depuis sa dernière connexion ; la règle et ses raisons sont dans [SYNC-FORMAT.md](SYNC-FORMAT.md) § 5.
 - **Éditeur** (`DocumentEditor.tsx`) : l'état est chargé avant l'éditeur ; chaque mise à jour Yjs part, regroupée
   toutes les 600 ms, avec le JSON de l'éditeur (`pages_save_doc`). Annuler et rétablir passent par Yjs.
+  - **Aucune écriture n'échappe** (#635) : le `Y.Doc` est écouté dès sa création, avant que l'éditeur n'existe.
+    L'éditeur y écrit déjà en se montant (paragraphe vide ajouté en fin de document par `trailingNode` quand
+    l'état ne finit pas par un paragraphe : amorce du cœur, modèle, import), avant ses propres effets. Ces
+    écritures attendent la première modification et partent avec elle : ouvrir une page sans la modifier
+    n'enregistre rien (ni date, ni version, ni page à publier). Avant ce correctif, l'écouteur était posé dans un
+    effet de l'éditeur : la première structure de son client Yjs (horloge 0) ne partait jamais. Yjs n'intègre les
+    structures d'un client que dans l'ordre de ses horloges : à chaque réouverture, toutes les suivantes restaient
+    en attente. Le cœur (yrs 0.28) est moins strict : une structure qui ne s'appuie, par ses voisins et son parent,
+    que sur ce qu'il a (dégradé posé sur un titre existant) s'y intègre par-dessus le trou (`Skip`) ; n'y attendent
+    que celles qui dépendent du paragraphe perdu (texte tapé dedans) et celles du même client qui les suivent. Le
+    contenu de la page et ce que le cœur dérive de l'état montraient donc des modifications que l'éditeur rouvert
+    ne montrait pas.
+  - **Garde du cœur** : `save_doc` et `merge_doc_update` refusent une mise à jour qui suppose une structure ou une
+    suppression qu'ils n'ont pas (`ydoc::lacks_dependency`, erreur `docUpdateIncomplete`), sans rien écrire. Ne
+    sont jugées que les structures et suppressions nouvelles : ce que l'état garde déjà en attente (pages touchées
+    avant le correctif) peut revenir dans un renvoi. L'état et les mises à jour en attente sont décodés, pas
+    intégrés. La garde est plus stricte que yrs, à dessein, et alignée sur Yjs (continuité des horloges) : un essai
+    d'intégration dans yrs (`has_missing_updates`) ne la remplace pas, il laisserait passer une écriture que
+    l'éditeur ne montrerait pas. L'éditeur renvoie alors tout ce qu'il a de plus que l'état lu à l'ouverture
+    (`Y.encodeStateAsUpdate` depuis ce vecteur d'état) ; un renvoi refusé à son tour est dit et la saisie reste à
+    enregistrer, un enregistrement qui aboutit rouvre le droit au renvoi. Le moteur de démonstration fait le même
+    contrôle (`lacksDependency`).
+  - **Enregistrement en échec** (base occupée…) : comme une fusion en échec, la mise à jour reprend sa place en tête
+    de ce qui reste à enregistrer, l'échec est dit (`describeError`) et l'enregistrement est retenté une fois, à la
+    fermeture de l'éditeur au plus tard.
+  - **Structures en attente** : Yjs et yrs les gardent en réencodant un état (`encode_state_as_update_v1` y fusionne
+    `pending` et `pending_ds`) : regroupement par paquets (`apply`), écriture hors de l'éditeur (`replace_update`),
+    fusion d'un autre appareil (`ymove::apply_remote`) ; le journal du coffre fusionne des mises à jour sans les
+    intégrer. Une mise à jour reçue d'un autre appareil n'est jamais refusée : la dépendance qui lui manque peut
+    arriver plus tard (trois appareils, journaux lus dans un autre ordre), et elle s'intègre alors partout.
 - **Contenu fusionné, contenu inconnu** (`src/features/editor/sharedContent.ts`) : Yjs fusionne sans connaître le
   schéma, et deux gestes valides faits chacun de son côté peuvent laisser ce que le schéma refuse (gras ici et code
   là sur le même texte, liste ou encadré vidé par deux suppressions, élément de liste qui ne commence plus par un

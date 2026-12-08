@@ -41,6 +41,11 @@ pub enum CoreError {
     /// Contenu dont la forme ne correspond pas à son type (document sans nœud `doc`…).
     #[error("contenu invalide pour la page {page} : {reason}")]
     InvalidContent { page: String, reason: String },
+    /// Mise à jour Yjs d'un document qui suppose une structure ou une suppression que le cœur
+    /// n'a pas (#635) : gardée, elle resterait en attente pour toujours, avec tout ce que le même
+    /// client écrirait ensuite. Rien n'est écrit ; l'éditeur renvoie ce qui manque.
+    #[error("mise à jour Yjs incomplète pour la page {0} : une écriture précédente manque")]
+    DocUpdateIncomplete(String),
     /// Image à déplacer entre le contenu d'une ligne et sa couverture : la couverture ou l'image
     /// a changé entre-temps (`<base>/<ligne>`) ; rien n'est écrit.
     #[error("la couverture ou l'image a changé entre-temps : {0}")]
