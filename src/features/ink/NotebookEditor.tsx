@@ -36,6 +36,7 @@ import {
 import { HIGHLIGHTERS, INKS } from '@/features/theme/contentColors';
 import { toast } from '@/store/toasts';
 import { useT, type Translate } from '@/i18n';
+import { AwaitingJournalNotice } from '@/features/sync/AwaitingJournalNotice';
 import { useShortcut } from '@/lib/hooks';
 import { openExternal } from '@/lib/links';
 import { matchesShortcut, shortcutText } from '@/lib/shortcuts';
@@ -1137,9 +1138,7 @@ export function NotebookEditor({ page }: { page: Page }) {
       }}
     >
       {awaiting && (
-        <p className="ink-notice" role="status">
-          {t('ink.awaiting')}
-        </p>
+        <AwaitingJournalNotice pageId={page.id} title={page.title} message={t('ink.awaiting')} />
       )}
       {/* Astuce React : `inert` (React 19) retire la zone des clics et du clavier, sans la cacher
           ni la redessiner : le carnet se lit, la page défile, rien ne s'y écrit. */}

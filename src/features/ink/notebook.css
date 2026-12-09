@@ -466,17 +466,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Carnet reçu avant son journal (issue 646) : lecture seule, avis au-dessus de la barre. Même avis que
-   celui d'un document (editor.css). */
-.ink-notice {
-  margin: 0 0 12px;
-  padding: 10px 14px;
-  border: var(--border-line);
-  border-radius: var(--radius-sm);
-  background: var(--bg-elev);
-  color: var(--text-muted);
-  font-size: 0.875rem;
-}
+/* Carnet reçu avant son journal (issue 646) : lecture seule, avis au-dessus de la barre
+   (`.page-notice`, base.css). */
 /* Barre éteinte pendant une attente confirmée : elle se voit, et se lit comme inactive (même
    opacité que la barre du document éteinte, editor.css). Pendant la question au moteur, la barre
    est déjà inerte mais garde son allure : rien ne clignote à l'ouverture d'un carnet. */

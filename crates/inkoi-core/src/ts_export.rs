@@ -52,6 +52,7 @@ fn generated() -> String {
         crate::versions::PageVersion::decl(&cfg),
         crate::versions::VersionPolicy::decl(&cfg),
         crate::versions::VersionsUsage::decl(&cfg),
+        crate::awaiting_copy::AwaitingCopy::decl(&cfg),
         crate::lighten::LightenSkip::decl(&cfg),
         crate::lighten::LightenedPage::decl(&cfg),
         crate::lighten::LightenPlan::decl(&cfg),

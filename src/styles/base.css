@@ -707,3 +707,37 @@ input[type='range'] {
   line-height: 1;
   text-align: center;
 }
+
+/*
+ * Avis au-dessus du contenu d'une page (issues 646 et 649) : document, carnet ou diagramme en attente de
+ * son journal, document illisible, page lourde (ADR 0020 §5). Un seul modèle pour les trois
+ * éditeurs. Avec une action (`.page-notice-action`) : le texte, puis un seul `.btn.small`, qui
+ * passe dessous quand la place manque.
+ */
+.page-notice {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: var(--border-line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev);
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+.page-notice p {
+  margin: 0;
+}
+.page-notice-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.page-notice-action p {
+  flex: 1 1 16rem;
+}
+@media (pointer: coarse) {
+  /* Au doigt, l'action de l'avis garde une zone de toucher de 44 px (docs/UI.md §3). */
+  .page-notice-action .btn {
+    min-height: 44px;
+  }
+}

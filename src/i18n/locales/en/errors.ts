@@ -11,6 +11,8 @@ export const errors: Messages['errors'] = {
   readOnlyContent: 'Page created or edited by a newer version of Inkoi: update Inkoi to edit it',
   awaitingJournal:
     'Page received from another device before its latest changes: you can edit it as soon as they arrive. Nothing was written',
+  notAwaitingJournal:
+    'This page is no longer waiting for its latest changes: it can already be edited. Nothing was copied',
   unknownKind: 'Page type unknown to this version of Inkoi',
   invalidContent: 'Content rejected: it does not match the page type',
   whiteboardOutOfBounds: 'This item would be outside the limits of the board: nothing was saved',

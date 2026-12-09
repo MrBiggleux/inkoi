@@ -29,6 +29,7 @@ import {
   type MouseEvent,
 } from 'react';
 import { describeError, useT, type Translate } from '@/i18n';
+import { AwaitingJournalNotice } from '@/features/sync/AwaitingJournalNotice';
 import type { Page } from '@/lib/types';
 import { toast } from '@/store/toasts';
 import { useAwaitsJournal, usePageSaver, useWorkspace } from '@/store/workspace';
@@ -1373,9 +1374,11 @@ export function DiagramEditor({ page }: { page: Page }) {
   return (
     <>
       {awaiting && (
-        <p className="dg-notice" role="status">
-          {t('diagram.awaiting')}
-        </p>
+        <AwaitingJournalNotice
+          pageId={page.id}
+          title={page.title}
+          message={t('diagram.awaiting')}
+        />
       )}
       <ReactFlowProvider>
         <Editor initial={read.diagram} readOnly={awaiting} onSave={save} onTransform={transform} />

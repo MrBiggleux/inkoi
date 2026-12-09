@@ -241,6 +241,18 @@ export type VersionsUsage = { bytes: number, versions: number, policy: VersionPo
  */
 budgetReachedAt: string | null, };
 
+export type AwaitingCopy = { 
+/**
+ * La copie, page neuve juste après l'original.
+ */
+page: Page, 
+/**
+ * Carnet : pages que son ordre cite et qui ne sont pas sur cet appareil ; la copie ne les
+ * porte pas. Toujours 0 pour un document ou un diagramme, et pour un carnet attendu en entier
+ * (son ordre n'est pas connu ici : la copie porte les pages de la version reçue).
+ */
+missingPages: number, };
+
 export type LightenSkip = "journal" | "readOnly";
 
 export type LightenedPage = { id: string, title: string, 

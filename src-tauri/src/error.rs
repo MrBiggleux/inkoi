@@ -57,6 +57,9 @@ pub enum ErrorCode {
     /// Page, ou page d'un carnet, reçue d'un autre appareil avant son journal : elle se lit, et
     /// ne s'écrit qu'une fois le journal arrivé (#646) ; `subject` : la page.
     AwaitingJournal,
+    /// Copie modifiable demandée pour une page qui n'attend pas son journal (#649) ; `subject` :
+    /// la page.
+    NotAwaitingJournal,
     /// Type de page inconnu de cette version ; `subject` : le type.
     UnknownKind,
     /// Contenu dont la forme ne correspond pas au type de la page ; `subject` : la page, `detail`.
@@ -392,6 +395,7 @@ impl From<CoreError> for Error {
             CoreError::UnsupportedQuery(reason) => err!(InvalidInput).detail(reason),
             CoreError::ReadOnlyContent(id) => err!(ReadOnlyContent, id),
             CoreError::AwaitingJournal(id) => err!(AwaitingJournal, id),
+            CoreError::NotAwaitingJournal(id) => err!(NotAwaitingJournal, id),
             CoreError::UnknownKind(kind) => err!(UnknownKind, kind),
             CoreError::InvalidContent { page, reason } => err!(InvalidContent, page).detail(reason),
             CoreError::WhiteboardOutOfBounds(item) => err!(WhiteboardOutOfBounds, item),

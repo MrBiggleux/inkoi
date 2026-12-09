@@ -198,6 +198,14 @@ Chaque fichier `devices/<appareil>/pages/<nom>.enc` contient la dernière versio
   - **Fin de l'attente** : la synchronisation annonce la page dès que son journal arrive, même si son contenu ne
     change pas, et son éditeur repasse en écriture. La page est lue dans l'identifiant de l'état par l'aiguillage
     commun (`route_state`) : le carnet pour l'une de ses pages, le tableau blanc pour l'une de ses régions.
+  - **Copie modifiable** (#649) : l'attente peut ne jamais finir. L'avis offre « Faire une copie modifiable » :
+    une page sœur neuve (nouvel identifiant) avec le contenu présent ici, qui part aux autres appareils comme une
+    page créée ici, avec ses propres états et clients Yjs. Rien n'est partagé avec l'original, qui continue
+    d'attendre : à l'arrivée de son journal, il se met à jour, et la copie garde ce qui y a été écrit, sans rien
+    doubler. Aucun format ne change. Un carnet dont des pages ne sont pas arrivées est copié avec les pages
+    présentes ici ; l'interface dit combien manquent. Seuls le document, le carnet et le diagramme se copient :
+    un tableau blanc qui attend (son enveloppe ou une région) est refusé comme une page sans copie à offrir
+    (`notAwaitingJournal`), tant qu'il n'a pas de vue.
 - **Schéma** (ADR 0020 §7) : il ne redescend pas, par aucun chemin.
   - **Entre versions concurrentes**, il se fusionne au plus grand de ceux des têtes du même type : deux appareils
     qui résolvent les mêmes têtes gardent la même page. Deux versions au même contenu, qui ne diffèrent que par
@@ -603,7 +611,7 @@ un tracé ne relise que sa page, un carnet est découpé en plusieurs états, ch
   l'appareil qui l'a écrite, pas une amorce d'ici qui doublerait ses tracés. Une écriture demandée sur cet appareil
   qui la touche (ses tracés ou ses champs fournis) est refusée (`awaitingJournal`) ; une écriture venue d'ailleurs
   (version reçue, import) la laisse telle quelle. L'éditeur montre tout le carnet en lecture seule tant qu'une de
-  ses pages attend.
+  ses pages attend ; sa copie modifiable (#649, § 4) porte les pages présentes ici et dit combien manquent.
 - **Page dont le journal arrive avant celui du carnet** : son état est gardé ; elle apparaît quand `nbOrder` la
   cite. Une page retirée ailleurs reste ici tant que le journal du carnet qui la retire n'est pas arrivé, et
   s'écrit encore ; elle disparaît à son arrivée, et ce qui a été écrit sur les autres pages entre-temps reste.

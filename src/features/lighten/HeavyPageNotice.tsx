@@ -70,7 +70,7 @@ export function HeavyPageNotice({ pageId }: { pageId: string }) {
   };
 
   return (
-    <div className="editor-notice editor-notice-action" role="status">
+    <div className="page-notice page-notice-action" role="status">
       <p>{t('editor.heavy.message', { size: formatSize(weight.bytes) })}</p>
       {/* Pas de `disabled` pendant le passage : un bouton désactivé ne peut plus reprendre le
           focus, que la question « la place manque » doit pouvoir lui rendre. Il dit son état et

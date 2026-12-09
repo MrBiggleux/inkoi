@@ -2,6 +2,17 @@ import type { Messages } from '../../index';
 
 export const pages: Messages['pages'] = {
   copyOf: '{title} (kopija)',
+  awaiting: {
+    copy: 'Napravi kopiju za izmene',
+    copyTitle: '{title} (kopija od {date})',
+    copied: 'Kopija za izmene je napravljena: original i dalje čeka svoje poslednje izmene',
+    missing: {
+      one: 'Kopija za izmene je napravljena bez {n} stranice sveske koja još nije stigla na ovaj uređaj: original je i dalje čeka',
+      few: 'Kopija za izmene je napravljena bez {n} stranice sveske koje još nisu stigle na ovaj uređaj: original ih i dalje čeka',
+      other:
+        'Kopija za izmene je napravljena bez {n} stranica sveske koje još nisu stigle na ovaj uređaj: original ih i dalje čeka',
+    },
+  },
   kinds: {
     document: { label: 'Dokument', description: 'Tekst, naslovi, liste, zadaci, proračuni' },
     notebook: { label: 'Rukom pisana sveska', description: 'Pisanje olovkom na papiru po izboru' },

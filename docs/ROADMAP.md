@@ -447,6 +447,7 @@ parallèle, sur le modèle de Jira)
 - `fix(editor): le bloc d'un doublon réglé n'est pas perdu quand l'exemplaire gagnant est un élément de liste` (M). Limite écrite à la fusion de la PR #604 (issue #592), acceptée le 6 décembre 2026 (#607).
 - `fix(editor): une frappe entre deux blocs voisins échangés puis remis en place n'est pas perdue` (M). Limite écrite à la fusion de la PR #604 (issue #592), acceptée le 6 décembre 2026 (#608).
 - `fix(editor): un bloc supprimé exprès ne revient pas après un doublon réglé` (S). Limite écrite à la fusion de la PR #604 (issue #592), acceptée le 6 décembre 2026 (#609).
+- `feat(core): faire une copie modifiable d'une page dont le journal n'arrive pas` (M). Depuis la PR #648 (#646), une page reçue d'un autre appareil avant son journal Yjs se lit et ne s'écrit plus : document, diagramme, et carnet entier dès qu'une de ses pages attend (#649).
 
 **C4a. IA d'écriture**
 

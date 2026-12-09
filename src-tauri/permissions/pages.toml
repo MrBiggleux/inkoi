@@ -38,6 +38,7 @@ permissions = [
   "allow-versions-restore-copy",
   "allow-pages-doc-state",
   "allow-pages-awaiting",
+  "allow-pages-copy-awaiting",
   "allow-pages-save-doc",
   "allow-pages-merge-doc",
   "allow-pages-weight",

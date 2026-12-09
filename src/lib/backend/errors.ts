@@ -15,6 +15,7 @@ export type ErrorCode =
   | 'corruptContent'
   | 'readOnlyContent'
   | 'awaitingJournal'
+  | 'notAwaitingJournal'
   | 'unknownKind'
   | 'invalidContent'
   | 'whiteboardOutOfBounds'

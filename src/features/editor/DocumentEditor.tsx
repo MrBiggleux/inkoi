@@ -53,6 +53,7 @@ import { AiSlashPrompt } from '@/features/ai/AiSlashPrompt';
 import { DocumentDecorations } from '@/features/decor/DocumentDecorations';
 import { usePageImageMove } from '@/features/cover/usePageImageMove';
 import { HeavyPageNotice } from '@/features/lighten/HeavyPageNotice';
+import { AwaitingJournalNotice } from '@/features/sync/AwaitingJournalNotice';
 import { Backlinks } from './pageLinks';
 import { EditorLinkHover, LinkButton } from './LinkTools';
 import { TextCaseMenu } from './TextCaseMenu';
@@ -183,7 +184,7 @@ export function DocumentEditor({ page }: { page: Page }) {
 
   if (error) {
     return (
-      <p className="editor-notice" role="alert">
+      <p className="page-notice" role="alert">
         {describeError(error)}
       </p>
     );
@@ -487,16 +488,22 @@ function CollaborativeEditor({ page, doc }: { page: Page; doc: LoadedDoc }) {
       <TableMenu editor={editor} />
       <TableGridHost editor={editor} />
       <AiSlashPrompt editor={editor} />
-      {(doc.awaiting || invalid !== null) && (
-        <div className="editor-notice" role="status">
-          <p>{t(invalid !== null ? 'editor.collab.invalid' : 'editor.collab.awaiting')}</p>
-          {invalid !== null && (
-            <details className="editor-notice-detail">
-              <summary>{t('editor.collab.detail')}</summary>
-              <code>{invalid}</code>
-            </details>
-          )}
+      {invalid !== null ? (
+        <div className="page-notice" role="status">
+          <p>{t('editor.collab.invalid')}</p>
+          <details className="page-notice-detail">
+            <summary>{t('editor.collab.detail')}</summary>
+            <code>{invalid}</code>
+          </details>
         </div>
+      ) : (
+        doc.awaiting && (
+          <AwaitingJournalNotice
+            pageId={page.id}
+            title={page.title}
+            message={t('editor.collab.awaiting')}
+          />
+        )
       )}
       <HeavyPageNotice pageId={page.id} />
       {/* La marge gauche fait partie de la zone : la poignée de bloc y reste visible au survol. */}

@@ -3030,6 +3030,62 @@ Rejoué par un essai, deux appareils (A = client 1, B = client 2) :
 - PR #604 (issue #592), section « Quatrième relecture »`,
   },
   {
+    cle: 'B3.9',
+    numero: 649,
+    epique: 'B3',
+    titre: "feat(core): faire une copie modifiable d'une page dont le journal n'arrive pas",
+    taille: 'M',
+    dependances: [],
+    priorite: 'medium',
+    domaines: ['core', 'ui', 'storage'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{B3}} · **Phase :** 3 · **Taille :** M · **Priorité :** moyenne
+
+## Contexte
+
+Depuis la PR #648 (#646), une page reçue d'un autre appareil avant son journal Yjs se lit et ne s'écrit plus : document, diagramme, et carnet entier dès qu'une de ses pages attend. L'attente se lève à l'arrivée du journal, en principe le temps d'une copie de fichier.
+
+Elle peut ne jamais finir :
+
+- appareil d'origine perdu, ou qui ne synchronise plus ;
+- fichiers du journal jamais copiés par le client de fichiers ;
+- journal illisible ici, ou d'un format plus récent.
+
+La page reste alors en lecture seule indéfiniment, sans sortie. Une base existante peut aussi le découvrir dès la mise à jour, si une attente est restée d'un ancien passage.
+
+## Décision (9 décembre 2026)
+
+Dans l'avis de lecture seule, une action **« Faire une copie modifiable »** : elle crée une page sœur avec le contenu présent sur cet appareil, et laisse l'original attendre.
+
+- La copie est une page neuve (nouvel identifiant, états Yjs à elle) : elle se modifie tout de suite et se synchronise comme toute page créée ici.
+- L'original ne change pas : si son journal finit par arriver, il se met à jour ; la copie garde ce qui y a été écrit. Rien ne se double, rien ne se perd.
+- Aucune règle du cœur ne change, aucun format non plus.
+
+**Écarté** : « Utiliser la copie de cet appareil » sur la page elle-même, qui amorcerait son état. Si le journal arrive ensuite, l'amorce et le vrai journal ont des clients différents : le texte d'un document est doublé, les tracés d'un carnet aussi.
+
+## À faire
+
+- **Cœur** : une commande qui copie une page en attente à côté d'elle (même parent, juste après elle, titre suffixé comme une version restaurée en copie : voir \`restore_version_as_copy\`). Elle vaut pour un document, un diagramme et un carnet ; pour un carnet, elle copie les pages présentes ici, dans l'ordre connu, et dit combien manquent. Elle ne touche ni l'état ni l'attente de l'original.
+- **Interface** : l'action dans l'avis du document, du carnet et du diagramme (une seule commande \`.btn.small\`, pas de barre de plus) ; après la copie, la copie s'ouvre et le focus est dans son contenu.
+- **Depuis quand** : l'avis dit depuis quand la page attend, si le cœur le sait sans compter les passages (date de réception de la page). L'action reste offerte dès le début de l'attente.
+- Textes dans les trois langues (FR, EN, serbe latin).
+- Contrat interface ↔ moteur aligné : \`commands.rs\`, \`build.rs\`, permissions, \`backend/index.ts\`, \`tauri.ts\`, \`demo.ts\`.
+
+## Critères d'acceptation
+
+- Une page en attente copiée : la copie s'écrit tout de suite, l'original refuse toujours l'écriture (\`awaitingJournal\`).
+- Le journal de l'original arrive après la copie : l'original se met à jour et se rouvre à l'écriture ; la copie garde ses écritures ; aucun texte ni tracé doublé, sur les deux appareils, après les passages.
+- La copie rejoint l'autre appareil comme une page créée ici, modifiable des deux côtés.
+- Carnet dont une page n'est pas arrivée : la copie porte les pages présentes, et l'interface dit ce qui manque.
+- L'action est utilisable au clavier, zone de toucher d'au moins 44 px, captures à 1 280 et 390 px en clair et en sombre.
+- Essais avec de vrais passages (\`crates/inkoi-sync/tests/awaiting_journal.rs\`), chacun tenu par une ligne cassée.
+
+## Hors périmètre
+
+- Lever l'attente sur la page elle-même (écarté ci-dessus).
+- Protéger contre un appareil resté sur une version d'avant #648 : impossible sans changer le format, dit dans les notes de version.`,
+  },
+  {
     cle: 'C4a.1',
     numero: 103,
     epique: 'C4a',

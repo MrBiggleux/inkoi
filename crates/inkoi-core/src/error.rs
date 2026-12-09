@@ -40,6 +40,10 @@ pub enum CoreError {
     /// contenu qui ne l'a pas absorbé.
     #[error("page en attente de son journal : {0}")]
     AwaitingJournal(String),
+    /// Copie modifiable demandée pour une page qui n'attend pas son journal (#649) : il y a la
+    /// duplication pour elle.
+    #[error("la page n'attend pas son journal : {0}")]
+    NotAwaitingJournal(String),
     /// Création d'une page d'un type que cette version ne connaît pas.
     #[error("type de page inconnu : {0}")]
     UnknownKind(String),

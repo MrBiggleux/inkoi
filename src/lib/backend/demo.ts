@@ -921,9 +921,17 @@ const stripPage = ({
 export interface DemoOptions {
   /** Choix d'un fichier ; remplacé dans les tests. */
   pickFile?: (accept: string) => Promise<Blob | null>;
+  /**
+   * Page qui attend son journal (#646), comme reçue d'un autre appareil : aucune en
+   * démonstration, il n'y en a pas d'autre ; donnée par les tests.
+   */
+  awaiting?: (page: Page) => boolean;
 }
 
-export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {}): Backend {
+export function createDemoBackend({
+  pickFile: pick = pickFile,
+  awaiting = () => false,
+}: DemoOptions = {}): Backend {
   // Le schéma d'une page suit son contenu à chaque écriture, comme dans le cœur (ADR 0020 §7).
   const pages: Map<string, Page> = new DemoPages();
   // Espaces (E1.3), même règle que le cœur : une sous-page a l'espace de son parent. Seul
@@ -1929,13 +1937,46 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       const page = await getPage(id);
       if (page.kind !== 'document' || !isWritableByCore(page))
         throw new BackendError('readOnlyContent', id);
-      return { updates: [...(docUpdates.get(id) ?? [])], awaiting: false };
+      return { updates: [...(docUpdates.get(id) ?? [])], awaiting: awaiting(page) };
     },
 
-    // Pas d'autre appareil en démonstration : rien n'attend son journal.
+    // Pas d'autre appareil en démonstration : rien n'attend son journal, sauf une page mise en
+    // attente par un essai (`awaiting`).
     async awaitsJournal(id) {
-      await getPage(id);
-      return false;
+      return awaiting(await getPage(id));
+    },
+
+    // Comme le cœur (#649) : page sœur neuve juste après l'original, qui continue d'attendre.
+    async copyAwaitingPage(id, title?: string | null) {
+      const original = await getPage(id);
+      // Comme le cœur : seuls le document, le diagramme et le carnet se copient (#649).
+      const copied =
+        original.kind === 'document' || original.kind === 'diagram' || original.kind === 'notebook';
+      if (!awaiting(original) || !copied) throw new BackendError('notAwaitingJournal', id);
+      const created = await this.createPage(
+        {
+          parentId: original.parentId,
+          title: title ?? original.title,
+          icon: original.icon,
+          kind: original.kind,
+        },
+        spaceOf(id),
+      );
+      const after = [...pages.values()]
+        .filter((p) => p.parentId === original.parentId && p.id !== created.id)
+        .map((p) => p.position)
+        .filter((position) => position > original.position);
+      const position = after.length
+        ? (original.position + Math.min(...after)) / 2
+        : original.position + 1;
+      const page = await this.updatePage(created.id, {
+        content: original.content,
+        cover: original.cover,
+        position,
+      });
+      const { tags, appearance, description } = await getPageMeta(id);
+      await this.updatePageMeta(page.id, { tags, appearance, description });
+      return { page, missingPages: 0 };
     },
 
     async saveDoc(id, update, content) {

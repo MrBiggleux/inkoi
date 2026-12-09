@@ -16,6 +16,8 @@ export const errors = {
     'Page créée ou modifiée par une version plus récente d’Inkoi : mettez Inkoi à jour pour la modifier',
   awaitingJournal:
     'Page reçue d’un autre appareil avant ses dernières modifications : elle sera modifiable dès leur arrivée. Rien n’a été écrit',
+  notAwaitingJournal:
+    'Cette page n’attend plus ses dernières modifications : elle est déjà modifiable. Rien n’a été copié',
   unknownKind: 'Type de page inconnu de cette version d’Inkoi',
   invalidContent: 'Contenu refusé : il ne correspond pas au type de la page',
   whiteboardOutOfBounds: 'Cet objet sortirait des limites du tableau : rien n’a été enregistré',

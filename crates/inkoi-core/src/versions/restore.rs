@@ -127,7 +127,7 @@ impl SqliteStore {
     }
 
     /// Position entre `after` et la page sœur suivante (ou un cran plus loin s'il n'y en a pas).
-    fn position_after(&self, parent_id: Option<&str>, after: f64) -> Result<f64> {
+    pub(crate) fn position_after(&self, parent_id: Option<&str>, after: f64) -> Result<f64> {
         let next: Option<f64> = self
             .conn
             .query_row(

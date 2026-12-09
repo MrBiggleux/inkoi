@@ -30,6 +30,7 @@ const COMMANDS: &[&str] = &[
     "versions_restore_copy",
     "pages_doc_state",
     "pages_awaiting",
+    "pages_copy_awaiting",
     "pages_save_doc",
     "pages_merge_doc",
     "pages_weight",

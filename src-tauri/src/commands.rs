@@ -6,6 +6,7 @@
 //! `{ code, subject?, detail? }`.
 
 use inkoi_connectors::{credentials, ConnectorInfo, ConnectorUpdates};
+use inkoi_core::awaiting_copy::AwaitingCopy;
 use inkoi_core::lighten::{LightenPlan, LightenedPage, PageWeight};
 use inkoi_core::whiteboard::{RegionKey, WhiteboardRegion, WhiteboardWrite, WhiteboardWritten};
 use inkoi_core::{
@@ -772,6 +773,18 @@ pub async fn pages_doc_state(state: State<'_, AppState>, id: String) -> CmdResul
 #[tauri::command]
 pub async fn pages_awaiting(state: State<'_, AppState>, id: String) -> CmdResult<bool> {
     db::read(&state, move |s| s.awaits_journal(&id)).await
+}
+
+/// Copie modifiable d'une page qui attend son journal Yjs (#649) : page sœur neuve juste après
+/// elle, avec le contenu présent ici ; l'original continue d'attendre. Refusée (`notAwaitingJournal`)
+/// pour une page qui n'attend pas.
+#[tauri::command]
+pub async fn pages_copy_awaiting(
+    state: State<'_, AppState>,
+    id: String,
+    title: Option<String>,
+) -> CmdResult<AwaitingCopy> {
+    write(&state, move |s| s.copy_awaiting_page(&id, title.as_deref())).await
 }
 
 /// Modification de l'éditeur (#101) : mise à jour Yjs (base64) et JSON du document.

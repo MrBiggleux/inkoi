@@ -462,6 +462,28 @@ impl SqliteStore {
         Ok(false)
     }
 
+    /// Pages que l'ordre du carnet cite et que `content` (le carnet tel qu'il se lit ici) ne
+    /// porte pas : leur journal n'est pas arrivé, et il n'y en a pas de copie ici (#649). 0 pour
+    /// un carnet sans état, ou attendu en entier : son ordre n'est pas connu ici (l'état d'un
+    /// carnet qui attend est vide, `await_doc_state`, et son ordre aussi).
+    pub(crate) fn notebook_pages_absent(&self, id: &str, content: &Value) -> Result<usize> {
+        let Some((state, _)) = self.state_row(id)? else {
+            return Ok(0);
+        };
+        let present: HashSet<String> = content
+            .get("pages")
+            .and_then(Value::as_array)
+            .map_or(&[][..], Vec::as_slice)
+            .iter()
+            .enumerate()
+            .map(|(index, p)| page_id(p, index))
+            .collect();
+        Ok(notebook_order(&[&state])?
+            .into_iter()
+            .filter(|p| !present.contains(p))
+            .count())
+    }
+
     /// Carnets déjà synchronisés (inchangés depuis le dernier passage) qui n'ont pas encore leurs
     /// états Yjs : leur contenu est le même sur chaque appareil, donc leur amorce aussi.
     pub fn unseeded_synced_notebooks(&self) -> Result<Vec<String>> {

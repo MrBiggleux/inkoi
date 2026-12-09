@@ -12,6 +12,8 @@ export const errors: Messages['errors'] = {
     'Stranicu je napravila ili izmenila novija verzija Inkoija: ažurirajte Inkoi da biste je menjali',
   awaitingJournal:
     'Stranica je stigla sa drugog uređaja pre svojih poslednjih izmena: moći ćete da je menjate čim one stignu. Ništa nije upisano',
+  notAwaitingJournal:
+    'Ova stranica više ne čeka svoje poslednje izmene: već može da se menja. Ništa nije kopirano',
   unknownKind: 'Ova verzija Inkoija ne poznaje ovaj tip stranice',
   invalidContent: 'Sadržaj odbijen: ne odgovara tipu stranice',
   whiteboardOutOfBounds: 'Ovaj objekat bi izašao izvan granica table: ništa nije sačuvano',

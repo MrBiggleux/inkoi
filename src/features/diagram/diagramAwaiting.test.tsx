@@ -43,7 +43,7 @@ async function open(awaiting: boolean) {
 describe('diagramme qui attend son journal', () => {
   it('se lit, sans palette de formes, avec un avis', async () => {
     await open(true);
-    expect(host.querySelector('.dg-notice')?.textContent).toMatch(/autre appareil/);
+    expect(host.querySelector('.page-notice')?.textContent).toMatch(/autre appareil/);
     expect(host.querySelector('.react-flow')).not.toBeNull();
     expect(host.querySelector('[aria-label="Bibliothèque de formes"]')).toBeNull();
   });
@@ -57,7 +57,7 @@ describe('diagramme qui attend son journal', () => {
 
   it('sans attente, s’écrit comme avant', async () => {
     await open(false);
-    expect(host.querySelector('.dg-notice')).toBeNull();
+    expect(host.querySelector('.page-notice')).toBeNull();
     expect(host.querySelector('[aria-label="Bibliothèque de formes"]')).not.toBeNull();
   });
 });

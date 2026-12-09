@@ -136,6 +136,9 @@ une **surface de contenu** (`.main`). Tout est dans `styles/shell.css`.
   la rangée est étroite. Ce qu'elle ajoute (sa place dans la vue, ses voisines) tient dans la rangée du fil
   d'Ariane, à la hauteur de ses maillons.
 - **État vide.** Illustration, une phrase, une action principale (DESIGN §3.5).
+- **Avis au-dessus du contenu d'une page.** `.page-notice` (`base.css`) : page en attente de son journal, document
+  illisible, page lourde. Le même pour le document, le carnet et le diagramme. Une action au plus, un
+  `.btn.small` (`.page-notice-action`), 44 px au doigt ; pas de barre de plus au-dessus de la page.
 
 ## 4. Comportements attendus
 

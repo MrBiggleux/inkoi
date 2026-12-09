@@ -838,15 +838,3 @@ textarea.dg-editor {
 .dg-board-bar .segmented button {
   min-height: 28px;
 }
-
-/* Diagramme reçu avant son journal (issue 646) : lecture seule, avis au-dessus du canevas. Même avis
-   que celui d'un document (editor.css). */
-.dg-notice {
-  margin: 0 0 12px;
-  padding: 10px 14px;
-  border: var(--border-line);
-  border-radius: var(--radius-sm);
-  background: var(--bg-elev);
-  color: var(--text-muted);
-  font-size: 0.875rem;
-}

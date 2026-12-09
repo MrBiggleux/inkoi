@@ -57,6 +57,7 @@ import type {
   JournalStatus,
   LightenedPage,
   LightenPlan,
+  AwaitingCopy,
   StorageUsage,
   Compaction,
   AttachmentInventory,
@@ -300,6 +301,13 @@ export interface Backend {
    * Les éditeurs de carnet et de diagramme la montrent alors en lecture seule.
    */
   awaitsJournal(id: string): Promise<boolean>;
+  /**
+   * Copie modifiable d'une page qui attend son journal (#649) : page sœur neuve juste après
+   * elle, avec le contenu présent ici (`title` : son titre, celui de l'original sans lui).
+   * L'original continue d'attendre. Pour un carnet, `missingPages` : pages que son ordre cite et
+   * qui ne sont pas ici. Refusée (`notAwaitingJournal`) pour une page qui n'attend pas.
+   */
+  copyAwaitingPage(id: string, title?: string | null): Promise<AwaitingCopy>;
   /** Modification de l'éditeur : mise à jour Yjs (base64) et JSON du document, qui devient le contenu. */
   /** Rend le résumé : l'éditeur a déjà le contenu. */
   saveDoc(id: string, update: string, content: unknown): Promise<PageSummary>;

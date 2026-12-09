@@ -2178,6 +2178,23 @@ le contenu de la page : l'index, les relations, les tâches, la recherche et les
     enregistrement refusé le dit (`usePageSaver`) ; la transcription automatique attend le passage suivant.
   - **Synchronisation** : `pull_docs` annonce la page (le carnet pour l'une de ses pages) dès que son journal
     arrive, même si le contenu ne change pas ; l'éditeur se relit et repasse en écriture.
+  - **Copie modifiable** (#649) : l'attente peut ne jamais finir (appareil d'origine perdu, journal jamais copié
+    ou illisible). L'avis des trois éditeurs (`AwaitingJournalNotice`, `features/sync/`, classe `.page-notice`)
+    offre « Faire une copie modifiable » : `pages_copy_awaiting` (`SqliteStore::copy_awaiting_page`,
+    `awaiting_copy.rs`) crée en une transaction une page sœur neuve juste après l'original (même parent, même
+    espace, `position_after` de « Restaurer comme copie »), avec le contenu présent ici, l'icône, la couverture,
+    les étiquettes, l'apparence et la description, par le chemin d'écriture habituel (index, liens, tâches, pages
+    du carnet ; images et PDF par leur référence). La copie n'a pas d'état Yjs : elle le reçoit comme toute page
+    créée ici, avec ses propres clients ; l'original n'est pas touché (contenu, état, attente) et se rouvre à
+    l'arrivée de son journal. Pour un carnet, la copie porte les pages présentes ici, dans l'ordre connu, et
+    `missingPages` compte celles que `nbOrder` cite sans qu'elles soient ici (0 pour un carnet attendu en
+    entier : son ordre n'est pas connu). Refus : page qui n'attend pas (`notAwaitingJournal`, il y a la
+    duplication), entrée scellée du journal (même code : elle n'a jamais d'état Yjs, et sa copie sortirait du
+    journal en clair), tableau blanc qui attend (même code : la copie ne couvre que les trois types qui ont un
+    avis, et le tableau n'a pas encore de vue), contenu d'une version plus récente (`readOnlyContent`). Lever l'attente sur la page
+    elle-même est écarté : l'amorce et le vrai journal auraient des clients différents, et le texte ou les
+    tracés seraient doublés à son arrivée. Le cœur ne sait pas depuis quand une page attend (ni `doc_states` ni
+    `sync_pages` ne gardent la date de réception) : l'avis ne le dit pas.
 - **Éditeur** (`DocumentEditor.tsx`) : l'état est chargé avant l'éditeur ; chaque mise à jour Yjs part, regroupée
   toutes les 600 ms, avec le JSON de l'éditeur (`pages_save_doc`). Annuler et rétablir passent par Yjs.
   - **Aucune écriture n'échappe** (#635) : le `Y.Doc` est écouté dès sa création, avant que l'éditeur n'existe.

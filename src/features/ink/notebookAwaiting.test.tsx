@@ -63,7 +63,7 @@ async function open(awaiting: boolean) {
 
 const toolbar = () => host.querySelector('.ink-toolbar')!;
 const body = () => host.querySelector('.notebook-body')!;
-const notice = () => host.querySelector('.ink-notice');
+const notice = () => host.querySelector('.page-notice');
 
 describe('carnet qui attend son journal', () => {
   it('se lit, sans barre ni pages actives, avec un avis', async () => {

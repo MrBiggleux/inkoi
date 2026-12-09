@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-pages-copy-awaiting"
+description = "Enables the pages_copy_awaiting command without any pre-configured scope."
+commands.allow = ["pages_copy_awaiting"]
+
+[[permission]]
+identifier = "deny-pages-copy-awaiting"
+description = "Denies the pages_copy_awaiting command without any pre-configured scope."
+commands.deny = ["pages_copy_awaiting"]

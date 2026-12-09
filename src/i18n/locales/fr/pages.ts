@@ -2,6 +2,17 @@
 export const pages = {
   /** Titre d'une page dupliquée. */
   copyOf: '{title} (copie)',
+  /** Page reçue avant son journal (#646) : sa copie modifiable (#649). */
+  awaiting: {
+    copy: 'Faire une copie modifiable',
+    copyTitle: '{title} (copie du {date})',
+    copied: 'Copie modifiable créée : l’original attend toujours ses dernières modifications',
+    missing: {
+      one: 'Copie modifiable créée, sans {n} page du carnet pas encore arrivée sur cet appareil : l’original l’attend toujours',
+      other:
+        'Copie modifiable créée, sans {n} pages du carnet pas encore arrivées sur cet appareil : l’original les attend toujours',
+    },
+  },
   kinds: {
     document: { label: 'Document', description: 'Texte, titres, listes, tâches, calculs' },
     notebook: { label: 'Carnet manuscrit', description: 'Écriture au stylet sur papier au choix' },

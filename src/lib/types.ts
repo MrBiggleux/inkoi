@@ -49,6 +49,10 @@ export type WhiteboardWritten = Core.WhiteboardWritten;
 export type PageWeight = Core.PageWeight;
 export type LightenedPage = Core.LightenedPage;
 export type LightenPlan = Core.LightenPlan;
+/** Copie modifiable d'une page qui attend son journal (#649) : la page, avec sa couverture typée. */
+export interface AwaitingCopy extends Omit<Core.AwaitingCopy, 'page'> {
+  page: Page;
+}
 /** Place sur le disque et compactage de la base (M2.1). */
 export type StorageUsage = Core.StorageUsage;
 export type Compaction = Core.Compaction;

@@ -30,6 +30,8 @@ const WRITES = [
   'deleteVersion',
   'restoreVersion',
   'restoreVersionAsCopy',
+  // Copie modifiable d'une page qui attend son journal (#649)
+  'copyAwaitingPage',
   'saveDoc',
   'mergeDocUpdate',
   'lightenPage',

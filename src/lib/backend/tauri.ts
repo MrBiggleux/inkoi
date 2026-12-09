@@ -115,6 +115,7 @@ export const tauriBackend: Backend = {
     return { updates: [doc.state], awaiting: doc.awaiting };
   },
   awaitsJournal: (id) => invoke('pages_awaiting', { id }),
+  copyAwaitingPage: (id, title = null) => invoke('pages_copy_awaiting', { id, title }),
   saveDoc: (id, update, content) => invoke('pages_save_doc', { id, update, content }),
   mergeDocUpdate: (id, update) => invoke('pages_merge_doc', { id, update }),
   pageWeight: (id) => invoke('pages_weight', { id }),

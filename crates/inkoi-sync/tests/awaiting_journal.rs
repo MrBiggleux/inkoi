@@ -5,12 +5,17 @@
 //! dont le journal n'est pas arrivé attend : elle se lit, ne s'écrit pas, et rien n'est amorcé ni
 //! retiré à sa place. Un état ne s'aligne jamais sur une page qui ne l'a pas absorbé.
 //!
+//! Une page qui attend peut en sortir par une copie modifiable (#649) : une page sœur neuve, avec
+//! ses propres états, qui rejoint les autres appareils comme une page créée ici ; l'original
+//! continue d'attendre, et rien ne se double quand son journal arrive.
+//!
 //! Chaque essai fait de vrais passages de synchronisation entre deux appareils, en retenant le
 //! dossier d'un seul journal (`Held`), comme un fichier pas encore copié.
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+use inkoi_core::awaiting_copy::AwaitingCopy;
 use inkoi_core::error::CoreError;
 use inkoi_core::versions::VersionOrigin;
 use inkoi_core::{NewPage, Page, PageKind, PagePatch, SqliteStore};
@@ -138,6 +143,26 @@ impl Device {
             .collect();
         ids.sort();
         ids
+    }
+
+    /// « Faire une copie modifiable » (#649), comme l'interface l'envoie (`pages_copy_awaiting`).
+    fn copy(&self, id: &str, title: &str) -> AwaitingCopy {
+        self.store.lock().unwrap().copy_awaiting_page(id, Some(title)).unwrap()
+    }
+
+    /// Textes des paragraphes d'un document, dans l'ordre : un texte doublé s'y voit.
+    fn texts(&self, id: &str) -> Vec<String> {
+        self.content(id)["content"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|block| {
+                block["content"]
+                    .as_array()
+                    .map(|inline| inline.iter().filter_map(|t| t["text"].as_str()).collect::<String>())
+                    .unwrap_or_default()
+            })
+            .collect()
     }
 
     fn conflicts(&self) -> usize {
@@ -506,4 +531,170 @@ fn carnet_aucun_geste_local_ne_le_met_en_attente() {
     a.write(&id, content);
     check(&id, "PDF et image importés");
     assert_eq!(b.strokes(&id).len(), a.strokes(&id).len());
+}
+
+// ---------------------------------------------------------------------------------------------
+// Copie modifiable d'une page qui attend (#649)
+
+/// Document : la copie s'écrit tout de suite, l'original refuse ; le journal de l'original arrive
+/// après la copie : l'original se rouvre, la copie garde ses écritures, rien n'est doublé, et la
+/// copie se modifie des deux côtés.
+#[test]
+fn document_en_attente_copie_modifiable() {
+    let (folder, a, b) = setup();
+    let root = folder.path();
+    let id = a.create(PageKind::Document, "Notes", document(&["Intro"]));
+    a.store.lock().unwrap().doc_state(&id).unwrap();
+    a.write(&id, document(&["Intro", "Suite de A"]));
+    a.sync(root);
+    a.sync(root);
+    let held = Held::new(root, &a, &id);
+    b.sync(root);
+    assert!(b.awaits(&id));
+
+    let copy = b.copy(&id, "Notes (copie)");
+    let copy_id = copy.page.id.clone();
+    assert_eq!(copy.missing_pages, 0);
+    assert_eq!(b.texts(&copy_id), ["Intro", "Suite de A"]);
+    // La copie s'ouvre et s'écrit tout de suite ; l'original attend toujours.
+    assert!(!b.awaits(&copy_id));
+    b.store.lock().unwrap().doc_state(&copy_id).unwrap();
+    b.write(&copy_id, document(&["Intro", "Suite de A", "Écrit sur la copie"]));
+    refused(b.try_write(&id, document(&["Intro", "Refusé"])));
+    assert_eq!(b.awaiting(&id), Some(true));
+    b.sync(root);
+    refused(b.try_write(&id, document(&["Intro", "Refusé"])));
+
+    // Le journal de l'original arrive : il se rouvre à l'écriture.
+    held.release();
+    let report = b.sync(root);
+    assert!(report.changed.contains(&id), "{:?}", report.changed);
+    assert!(!b.awaits(&id));
+    b.write(&id, document(&["Intro", "Suite de A", "Ajouté par B"]));
+    settle(root, &a, &b);
+    // La copie a rejoint A comme une page créée sur B : elle s'y écrit.
+    assert!(!a.awaits(&copy_id));
+    a.store.lock().unwrap().doc_state(&copy_id).unwrap();
+    a.write(
+        &copy_id,
+        document(&["Intro", "Suite de A", "Écrit sur la copie", "Ajouté par A"]),
+    );
+    settle(root, &a, &b);
+    for device in [&a, &b] {
+        assert_eq!(device.texts(&id), ["Intro", "Suite de A", "Ajouté par B"]);
+        assert_eq!(
+            device.texts(&copy_id),
+            ["Intro", "Suite de A", "Écrit sur la copie", "Ajouté par A"]
+        );
+        assert!(!device.awaits(&id) && !device.awaits(&copy_id));
+        assert_eq!(device.conflicts(), 0);
+    }
+}
+
+/// Diagramme : mêmes règles, formes jamais doublées.
+#[test]
+fn diagramme_en_attente_copie_modifiable() {
+    let (folder, a, b) = setup();
+    let root = folder.path();
+    let id = a.create(PageKind::Diagram, "Schéma", diagram(&["n1"]));
+    a.sync(root);
+    a.sync(root);
+    let held = Held::new(root, &a, &id);
+    b.sync(root);
+    assert!(b.awaits(&id));
+
+    let copy_id = b.copy(&id, "Schéma (copie)").page.id;
+    assert_eq!(b.nodes(&copy_id), ["n1"]);
+    b.write(&copy_id, diagram(&["n1", "copie"]));
+    refused(b.try_write(&id, diagram(&["n1", "refusé"])));
+
+    held.release();
+    b.sync(root);
+    assert!(!b.awaits(&id));
+    b.write(&id, diagram(&["n1", "n2"]));
+    settle(root, &a, &b);
+    a.write(&copy_id, diagram(&["n1", "copie", "par-a"]));
+    settle(root, &a, &b);
+    for device in [&a, &b] {
+        assert_eq!(device.nodes(&id), ["n1", "n2"]);
+        assert_eq!(device.nodes(&copy_id), ["copie", "n1", "par-a"]);
+        assert_eq!(device.conflicts(), 0);
+    }
+}
+
+/// Carnet dont une page n'est pas arrivée : la copie porte les pages présentes, dans l'ordre, et
+/// dit combien manquent ; quand le journal de la page arrive, l'original la montre, la copie garde
+/// ses tracés, aucun tracé n'est doublé, et la copie se modifie des deux côtés.
+#[test]
+fn carnet_en_attente_copie_avec_les_pages_presentes() {
+    let (folder, a, b) = setup();
+    let root = folder.path();
+    let id = shared_notebook(&a, &b, root);
+    a.write(
+        &id,
+        notebook(vec![sheet("p0", &["z"]), sheet("p1", &["a"]), sheet("p2", &["x"])]),
+    );
+    a.sync(root);
+    let held = Held::new(root, &a, &format!("{id}#p2"));
+    b.sync(root);
+    assert!(b.awaits(&id));
+    assert_eq!(b.strokes(&id), pages(&[("p0", &["z"]), ("p1", &["a"])]));
+
+    let copy = b.copy(&id, "Carnet (copie)");
+    let copy_id = copy.page.id.clone();
+    assert_eq!(copy.missing_pages, 1);
+    assert_eq!(b.strokes(&copy_id), pages(&[("p0", &["z"]), ("p1", &["a"])]));
+    assert!(!b.awaits(&copy_id));
+    b.write(&copy_id, b.with_stroke(&copy_id, "p1", "c"));
+    // L'original refuse toujours une écriture qui touche la page attendue.
+    refused(b.try_write(&id, b.with_stroke(&id, "p0", "refusé").tap_page("p2")));
+    b.sync(root);
+
+    held.release();
+    settle(root, &a, &b);
+    assert!(!b.awaits(&id));
+    a.write(&copy_id, a.with_stroke(&copy_id, "p0", "d"));
+    b.write(&id, b.with_stroke(&id, "p2", "y"));
+    settle(root, &a, &b);
+    for device in [&a, &b] {
+        assert_eq!(
+            device.strokes(&id),
+            pages(&[("p0", &["z"]), ("p1", &["a"]), ("p2", &["x", "y"])])
+        );
+        assert_eq!(
+            device.strokes(&copy_id),
+            pages(&[("p0", &["d", "z"]), ("p1", &["a", "c"])])
+        );
+        assert!(!device.awaits(&id) && !device.awaits(&copy_id));
+        assert_eq!(device.conflicts(), 0);
+    }
+}
+
+/// Une page qui n'attend pas ne se copie pas par ce chemin : il y a la duplication.
+#[test]
+fn page_qui_n_attend_pas_ne_se_copie_pas() {
+    let (folder, a, b) = setup();
+    let root = folder.path();
+    let id = shared_notebook(&a, &b, root);
+    let before = b.store.lock().unwrap().list_pages().unwrap().len();
+    match b.store.lock().unwrap().copy_awaiting_page(&id, None) {
+        Err(CoreError::NotAwaitingJournal(_)) => {}
+        other => panic!("refus attendu, obtenu {other:?}"),
+    }
+    assert_eq!(b.store.lock().unwrap().list_pages().unwrap().len(), before);
+}
+
+/// Une page du carnet ajoutée au contenu, comme l'éditeur l'envoie quand on y dessine.
+trait TapPage {
+    fn tap_page(self, page: &str) -> Value;
+}
+
+impl TapPage for Value {
+    fn tap_page(mut self, page: &str) -> Value {
+        self["pages"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({ "id": page, "paper": "lined", "strokes": [stroke("refusé")] }));
+        self
+    }
 }

@@ -2,6 +2,16 @@ import type { Messages } from '../../index';
 
 export const pages: Messages['pages'] = {
   copyOf: '{title} (copy)',
+  awaiting: {
+    copy: 'Make an editable copy',
+    copyTitle: '{title} (copy of {date})',
+    copied: 'Editable copy created: the original is still waiting for its latest changes',
+    missing: {
+      one: 'Editable copy created, without {n} notebook page not yet received on this device: the original is still waiting for it',
+      other:
+        'Editable copy created, without {n} notebook pages not yet received on this device: the original is still waiting for them',
+    },
+  },
   kinds: {
     document: { label: 'Document', description: 'Text, headings, lists, tasks, calculations' },
     notebook: {
