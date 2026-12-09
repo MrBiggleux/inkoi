@@ -1,14 +1,14 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { PAPER_PALETTES } from '@/features/theme/contentColors';
 import { useT } from '@/i18n';
-import { pdfFrame, type PdfBackground } from './pdfBackground';
-import { PAGE_HEIGHT, PAGE_WIDTH } from './strokes';
+import { pdfFrame, type PageBox, type PdfBackground } from './pdfBackground';
 
 const pct = (n: number, of: number) => `${(n / of) * 100}%`;
 
 /**
- * Page PDF en fond d'une page de carnet (#108), sous l'encre. Placée en pourcentages : la même
- * vue sert à la page et à sa miniature. Le rendu (pdf.js, dans son worker) n'a lieu qu'à
+ * Page PDF en fond d'une page de carnet (#108), sous l'encre. Placée par `pdfFrame` dans la page
+ * qui la porte, à sa taille (`page`, ADR 0022 §5), et en pourcentages : la même vue sert à la
+ * page et à sa miniature. Le rendu (pdf.js, dans son worker) n'a lieu qu'à
  * l'écran : `active` pour une page du carnet (déjà virtualisée), sinon quand la miniature entre
  * dans la vue. Il suit la taille affichée (`zoom`), après un court délai pendant un zoom continu.
  *
@@ -17,10 +17,13 @@ const pct = (n: number, of: number) => `${(n / of) * 100}%`;
  */
 export const PdfLayer = memo(function PdfLayer({
   bg,
+  page,
   active,
   zoom = 1,
 }: {
   bg: PdfBackground;
+  /** Taille de la page du carnet (`pageSize`) : le même objet d'un rendu à l'autre. */
+  page: PageBox;
   /** Page à l'écran ; absent : décidé par la position de la miniature. */
   active?: boolean;
   /** Échelle d'affichage, pour redessiner à la bonne résolution. */
@@ -63,15 +66,15 @@ export const PdfLayer = memo(function PdfLayer({
     };
   }, [bg, shown, zoom]);
 
-  const frame = pdfFrame(bg);
+  const frame = pdfFrame(bg, page);
   return (
     <div
       className={`pdf-layer${failed ? ' failed' : ''}`}
       style={{
-        left: pct(frame.x, PAGE_WIDTH),
-        top: pct(frame.y, PAGE_HEIGHT),
-        width: pct(frame.width, PAGE_WIDTH),
-        height: pct(frame.height, PAGE_HEIGHT),
+        left: pct(frame.x, page.width),
+        top: pct(frame.y, page.height),
+        width: pct(frame.width, page.width),
+        height: pct(frame.height, page.height),
         // Feuille blanche (couleur de contenu) tant que la page se dessine.
         background: failed ? undefined : PAPER_PALETTES.white.background,
       }}

@@ -372,6 +372,29 @@ ROADMAP après l'acceptation.
    - Mesures : défilement rapide du carnet de 200 pages (tâches longues), latence du trait avec l'outil du
      mode développeur, construction de la table pour 2 000 pages ; taille maximale d'un canevas sur iPad.
    - Captures à 1 280 px et à 390 px, en clair et en sombre.
+   - **Résultat du lot 2** (9 décembre 2026) :
+     - Une seule fonction lit la taille (`pageSize`, `src/features/ink/pageSize.ts`), et la hauteur d'un A4
+       n'est écrite que là. L'essai `pageSize.guard.test.ts` refuse `PAGE_HEIGHT`, `1414` et `1.414` ailleurs,
+       ainsi qu'un appel de `pdfFrame` ou d'`outsideFrame` sans la taille de la page. Ses exceptions sont
+       nommées, avec leur nombre de lignes : les trois exports laissés au lot 3 (`export/svg.ts`,
+       `export/html.ts`, `export/pdf.ts`), le réexport de `strokes.ts` que `pdfBackground.test.ts` (gelé par
+       le § 2) lit encore, et les vignettes du sélecteur de papier.
+     - Écrans passés à la fonction : page et ses canevas, papier, fond PDF et liens du PDF, table des
+       positions (`pageTable.ts` : pages montées, page en cours, « aller à une page », page sous le stylet),
+       miniatures, collage et pose d'objets, comparaison de versions, carnet d'exemple de la démonstration.
+       La lecture seule du carnet au schéma 3 est levée (`drawnSchema`).
+     - Ce qui reste un A4 jusqu'au lot 3 : les feuilles des exports (PDF, SVG, HTML, impression), et avec eux
+       l'aperçu d'une version et celui d'une page en lecture seule, qui passent par l'export HTML. Le dessin
+       d'une page que les exports partagent avec l'écran (`notebookPageSvgBody`) est déjà à la taille de la
+       page : une page en paysage y est donc bien proportionnée, en haut d'une feuille A4. Une page qui
+       porte une taille ne peut venir, avant le lot 4, que d'une version plus récente sur un autre appareil,
+       d'une archive ou d'un contenu écrit à la main.
+     - Une taille hors bornes, que le cœur tolère sur un contenu reçu (§ 1), est **dessinée à la borne** :
+       la page garde `size` tel quel, rien n'est corrigé dans le contenu. Un `size` mal formé est lu comme
+       l'absence de taille. Ces deux lectures ne sont pas dans le § 1 : elles sont à confirmer ou à amender.
+     - Mesures (`docs/PERFORMANCE.md`, « Pages de carnet dessinées à leur taille ») : table de 2 000 pages
+       construite en 0,4 à 0,5 ms et jamais reconstruite par un tracé ; défilement et tracé dans les mêmes
+       plages qu'avant le lot. Plus grand canevas : voir « Ce qui n'a pas été vérifié ».
 3. **Exports et impression.** PDF à la taille de chaque page, SVG, HTML, impression.
    - Tests : tailles des pages du PDF produit, relues par pdf-lib ; un carnet sans page à taille propre donne
      la même sortie qu'avant le lot.
@@ -432,7 +455,13 @@ L'auteur a tranché les trois le même jour (« Oui, les trois »).
   journal, qui défait un renommage fait ailleurs au même moment).
 - **La taille maximale d'un canevas** dans la WebView de l'iPad (ADR 0009) et sous WebKitGTK. La borne haute
   de 2 828 unités en dépend. Au zoom maximal, une page A4 demande déjà un grand canevas ; rien dans le dépôt ne
-  dit si une limite est atteinte aujourd'hui.
+  dit si une limite est atteinte aujourd'hui. **Mesuré au lot 2 dans Chromium seulement** (Chromium 158,
+  conteneur Linux, rendu logiciel ; `docs/PERFORMANCE.md`) : dans la disposition ordinaire (zone de 1 000 px),
+  une page de 2 828 unités au zoom de 300 % se dessine aux densités 1, 2 et 3 (jusqu'à 9 000 × 25 452 px).
+  En pleine largeur (échelle 1,4), la même page à la densité 3 demanderait 12 600 × 35 633 px, plus que la
+  surface qu'un canevas de Chromium peut avoir (268 435 456 px) ; à l'échelle 1,274, l'onglet se ferme faute de
+  mémoire dès un A4 à la densité 3, avant le lot comme après. Le lot 2 ne plafonne pas la résolution des
+  canevas. Restent non mesurés : WebKit sur iPad et sur macOS, WebKitGTK, et la mémoire d'un vrai appareil.
 - **L'impression de feuilles d'orientations différentes** dans un même travail : elle repose sur les pages
   nommées de CSS, à essayer dans les trois WebView. À défaut, une page en paysage s'imprime ajustée dans une
   feuille en portrait.

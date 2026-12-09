@@ -23,6 +23,7 @@ import {
   type PdfLink,
   type PdfPages,
 } from './pdfLinks';
+import { pageSize } from './pageSize';
 import { PAGE_HEIGHT, PAGE_WIDTH } from './strokes';
 import { makePdf, plannerPdf, type TestPage } from './test-fixtures/pdfMaker';
 
@@ -34,6 +35,8 @@ async function open(data: Uint8Array): Promise<Doc> {
 }
 
 const A4 = { width: 595.28, height: 841.89 };
+/** Page de carnet sans taille propre : celle de tous ces essais, écrits avant l'ADR 0022. */
+const PLAIN = pageSize(null);
 const bg = (page: number, size = A4): PdfBackground => ({ ref: 'planner.pdf', page, ...size });
 
 /** Petit planificateur : une page d'onglets, une page couchée, une page tournée, une dernière page. */
@@ -73,7 +76,7 @@ let doc: Doc;
 let first: PdfLink[];
 beforeAll(async () => {
   doc = await open(makePdf(PAGES, { fin: 4 }));
-  first = await readPageLinks(doc, bg(1));
+  first = await readPageLinks(doc, bg(1), PLAIN);
 });
 
 const targets = () => first.map((l) => l.target);
@@ -141,7 +144,7 @@ describe('liens d’une page PDF, lus par pdf.js (#562)', () => {
 
   it('suit la place d’une page couchée : en haut de la page, sur toute la largeur', async () => {
     const slide = { width: 960, height: 540 };
-    const [link] = await readPageLinks(doc, bg(2, slide));
+    const [link] = await readPageLinks(doc, bg(2, slide), PLAIN);
     const frame = pdfFrame(slide);
     // Coin bas gauche du PDF : en bas à gauche du cadre, pas de la page du carnet.
     expect(link.rect.x).toBeCloseTo(0, 1);
@@ -150,10 +153,42 @@ describe('liens d’une page PDF, lus par pdf.js (#562)', () => {
     expect(link.rect.y + link.rect.height).toBeLessThan(PAGE_HEIGHT / 2);
   });
 
+  // ADR 0022 §5 : les liens se placent par la même fonction que le fond (`pdfFrame`), dans la
+  // page qui le porte, à sa taille.
+  it('suit la taille de la page du carnet : une page ajustée à sa diapositive', async () => {
+    const slide = { width: 960, height: 540 };
+    const page = pageSize({ size: slide });
+    const [link] = await readPageLinks(doc, bg(2, slide), page);
+    // Le PDF remplit la page (562,5 unités de haut) : le coin bas gauche du PDF est celui de la page.
+    expect(link.rect.x).toBeCloseTo(0, 1);
+    expect(link.rect.width).toBeCloseTo(PAGE_WIDTH / 10, 1);
+    expect(link.rect.height).toBeCloseTo(page.height / 10, 1);
+    expect(link.rect.y + link.rect.height).toBeCloseTo(page.height, 1);
+  });
+
+  it('un PDF en portrait dans une page en paysage : les liens suivent le cadre centré', async () => {
+    const page = pageSize({ size: { width: A4.height, height: A4.width } });
+    const frame = pdfFrame(A4, page);
+    expect(frame).toEqual({ x: 250, y: 0, width: 500, height: 707.1 });
+    const links = await readPageLinks(doc, bg(1), page);
+    expect(links).toHaveLength(first.length);
+    // Chaque zone est celle de la page sans taille, réduite et décalée avec le cadre (au dixième
+    // d'unité près : les deux cadres sont arrondis au dixième).
+    const plain = pdfFrame(A4);
+    const k = frame.width / plain.width;
+    links.forEach((link, i) => {
+      expect(link.rect.x).toBeCloseTo(frame.x + (first[i].rect.x - plain.x) * k, 1);
+      expect(link.rect.y).toBeCloseTo(frame.y + (first[i].rect.y - plain.y) * k, 1);
+      expect(link.rect.width).toBeCloseTo(first[i].rect.width * k, 1);
+      // Aucune zone ne sort de la page.
+      expect(link.rect.y + link.rect.height).toBeLessThanOrEqual(page.height + 0.01);
+    });
+  });
+
   it('suit la rotation de la page', async () => {
     // Page A4 tournée de 90° : affichée couchée (842 × 595), le coin bas gauche passe en haut à gauche.
     const turned = { width: A4.height, height: A4.width };
-    const [link] = await readPageLinks(doc, bg(3, turned));
+    const [link] = await readPageLinks(doc, bg(3, turned), PLAIN);
     const k = PAGE_WIDTH / turned.width;
     expect(link.rect.x).toBeCloseTo(0, 1);
     expect(link.rect.y).toBeCloseTo(0, 1);
@@ -162,39 +197,59 @@ describe('liens d’une page PDF, lus par pdf.js (#562)', () => {
   });
 
   it('une page sans lien, des annotations illisibles : aucun lien, aucune erreur', async () => {
-    expect(await readPageLinks(doc, bg(4))).toEqual([]);
+    expect(await readPageLinks(doc, bg(4), PLAIN)).toEqual([]);
     const view = { width: 595, height: 842 };
     const same = (x: number, y: number) => [x, y];
-    expect(readPdfLinks(null, view, same, A4)).toEqual([]);
+    expect(readPdfLinks(null, view, same, A4, PLAIN)).toEqual([]);
     const tab = { subtype: 'Link', rect: [0, 0, 50, 50], dest: 'a' };
-    expect(readPdfLinks([tab], view, same, A4)).toHaveLength(1);
+    expect(readPdfLinks([tab], view, same, A4, PLAIN)).toHaveLength(1);
     // Page sans taille (PDF abîmé) : aucune zone ne peut être placée.
-    expect(readPdfLinks([tab], { width: 0, height: 842 }, same, A4)).toEqual([]);
-    expect(readPdfLinks([tab], { width: 595, height: 0 }, same, A4)).toEqual([]);
+    expect(readPdfLinks([tab], { width: 0, height: 842 }, same, A4, PLAIN)).toEqual([]);
+    expect(readPdfLinks([tab], { width: 595, height: 0 }, same, A4, PLAIN)).toEqual([]);
     // Un champ de formulaire peut porter une adresse : ce n'est pas un lien pour autant.
     expect(
-      readPdfLinks([{ ...tab, subtype: 'Widget', url: 'https://example.org/' }], view, same, A4),
+      readPdfLinks(
+        [{ ...tab, subtype: 'Widget', url: 'https://example.org/' }],
+        view,
+        same,
+        A4,
+        PLAIN,
+      ),
     ).toEqual([]);
-    expect(readPdfLinks([null, 3, { subtype: 'Link' }], view, same, A4)).toEqual([]);
+    expect(readPdfLinks([null, 3, { subtype: 'Link' }], view, same, A4, PLAIN)).toEqual([]);
     // Un lien qui mène quelque part, mais sans zone.
-    expect(readPdfLinks([{ subtype: 'Link', dest: 'a' }], view, same, A4)).toEqual([]);
+    expect(readPdfLinks([{ subtype: 'Link', dest: 'a' }], view, same, A4, PLAIN)).toEqual([]);
     expect(
-      readPdfLinks([{ subtype: 'Link', rect: [0, 0, NaN, 10], dest: 'a' }], view, same, A4),
+      readPdfLinks([{ subtype: 'Link', rect: [0, 0, NaN, 10], dest: 'a' }], view, same, A4, PLAIN),
     ).toEqual([]);
     expect(
-      readPdfLinks([{ subtype: 'Link', rect: [0, 0, 50, 50], dest: 'a' }], view, () => [], A4),
+      readPdfLinks(
+        [{ subtype: 'Link', rect: [0, 0, 50, 50], dest: 'a' }],
+        view,
+        () => [],
+        A4,
+        PLAIN,
+      ),
     ).toEqual([]);
     // Une ligne sans hauteur, une colonne sans largeur : rien à viser.
-    expect(readPdfLinks([{ ...tab, rect: [0, 40, 50, 40] }], view, same, A4)).toEqual([]);
-    expect(readPdfLinks([{ ...tab, rect: [40, 0, 40, 50] }], view, same, A4)).toEqual([]);
+    expect(readPdfLinks([{ ...tab, rect: [0, 40, 50, 40] }], view, same, A4, PLAIN)).toEqual([]);
+    expect(readPdfLinks([{ ...tab, rect: [40, 0, 40, 50] }], view, same, A4, PLAIN)).toEqual([]);
     // Une destination vide ne mène nulle part : pas de lien à montrer.
-    expect(readPdfLinks([{ ...tab, dest: [] }], view, same, A4)).toEqual([]);
+    expect(readPdfLinks([{ ...tab, dest: [] }], view, same, A4, PLAIN)).toEqual([]);
     // Un rectangle qui n'est pas un tableau, même avec des cases numérotées.
     expect(
-      readPdfLinks([{ ...tab, rect: { 0: 0, 1: 0, 2: 50, 3: 50, length: 4 } }], view, same, A4),
+      readPdfLinks(
+        [{ ...tab, rect: { 0: 0, 1: 0, 2: 50, 3: 50, length: 4 } }],
+        view,
+        same,
+        A4,
+        PLAIN,
+      ),
     ).toEqual([]);
     // Une adresse refusée ne retombe pas sur la destination que porte aussi l'annotation.
-    expect(readPdfLinks([{ ...tab, url: 'javascript:alert(1)' }], view, same, A4)).toEqual([]);
+    expect(readPdfLinks([{ ...tab, url: 'javascript:alert(1)' }], view, same, A4, PLAIN)).toEqual(
+      [],
+    );
   });
 
   it('une annotation citée deux fois n’est qu’un lien ; les identifiants ne se heurtent pas', () => {
@@ -212,6 +267,7 @@ describe('liens d’une page PDF, lus par pdf.js (#562)', () => {
       view,
       same,
       A4,
+      PLAIN,
     );
     expect(links.map((l) => l.target)).toEqual(
       ['a', 'b', 'c'].map((dest) => ({ kind: 'dest', dest })),
@@ -226,7 +282,7 @@ describe('liens d’une page PDF, lus par pdf.js (#562)', () => {
       rect: [i % 500, 0, (i % 500) + 20, 20],
       dest: 'a',
     }));
-    const links = readPdfLinks(many, { width: 595, height: 842 }, (x, y) => [x, y], A4);
+    const links = readPdfLinks(many, { width: 595, height: 842 }, (x, y) => [x, y], A4, PLAIN);
     expect(links).toHaveLength(MAX_PAGE_LINKS);
   });
 });
@@ -295,7 +351,7 @@ describe('planificateur de 100 000 liens (#562)', () => {
   it('ne lit que les liens de la page demandée', async () => {
     const planner = await open(plannerPdf(500, 200));
     const getPage = vi.spyOn(planner, 'getPage');
-    const links = await readPageLinks(planner, bg(250));
+    const links = await readPageLinks(planner, bg(250), PLAIN);
     // Une seule page demandée à pdf.js, et ses 200 liens seulement : pas les 100 000 du fichier.
     expect(getPage.mock.calls).toEqual([[250]]);
     expect(links).toHaveLength(200);

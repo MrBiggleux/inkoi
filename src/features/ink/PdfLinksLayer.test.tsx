@@ -9,7 +9,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('./pdfDocument', () => ({ pdfPageLinks: vi.fn() }));
 
-import type { PdfBackground } from './pdfBackground';
+import { pageSize } from './pageSize';
+import type { PageBox, PdfBackground } from './pdfBackground';
 import { pdfPageLinks } from './pdfDocument';
 import type { PdfLink } from './pdfLinks';
 import { PdfLinksLayer } from './PdfLinksLayer';
@@ -27,11 +28,12 @@ let host: HTMLDivElement;
 let root: Root;
 let followed: string[];
 
-async function render(page: PdfBackground, scale = 1) {
+async function render(page: PdfBackground, scale = 1, size: PageBox = pageSize(null)) {
   await act(async () =>
     root.render(
       <PdfLinksLayer
         bg={page}
+        page={size}
         pageId="p"
         scale={scale}
         onFollow={(_id, _bg, l) => followed.push(l.id)}
@@ -64,6 +66,39 @@ afterEach(() => {
   act(() => root.unmount());
   host.remove();
   vi.mocked(pdfPageLinks).mockReset();
+});
+
+describe('les zones suivent la taille de la page (ADR 0022 §5)', () => {
+  it('lues pour cette taille, et placées en pourcentages de cette page', async () => {
+    vi.mocked(pdfPageLinks).mockResolvedValue([link('case', 250, 353.55, 100)]);
+    const landscape = pageSize({ size: { width: 841.89, height: 595.28 } });
+    await render(bg(1), 1, landscape);
+    await settle();
+    // La lecture reçoit la taille de la page : les zones sont celles de `pdfFrame` pour elle.
+    expect(vi.mocked(pdfPageLinks).mock.calls.at(-1)).toEqual([bg(1), landscape]);
+    const { left, top, width, height } = buttons()[0].style;
+    expect([left, width]).toEqual(['25%', '10%']);
+    // À mi-hauteur d'une page de 707,1 unités, pas d'un A4 (où ce serait 25 %).
+    expect(parseFloat(top)).toBeCloseTo(50);
+    expect(parseFloat(height)).toBeCloseTo((100 / 707.1) * 100);
+  });
+
+  it('la page change de taille : les liens sont relus', async () => {
+    vi.mocked(pdfPageLinks).mockResolvedValue([link('case', 100, 100)]);
+    const page = bg(1);
+    // La taille enregistrée dans la page : le même objet d'un rendu à l'autre.
+    const size = { width: 841.89, height: 595.28 };
+    await render(page);
+    await settle();
+    expect(pdfPageLinks).toHaveBeenCalledTimes(1);
+    await render(page, 1, pageSize({ size }));
+    await settle();
+    expect(pdfPageLinks).toHaveBeenCalledTimes(2);
+    // Même fond, même taille (la page a été réécrite autour d'elle) : rien n'est relu.
+    await render(page, 1, pageSize({ size, strokes: [] } as { size: unknown }));
+    await settle();
+    expect(pdfPageLinks).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe('le point visé décide, quel que soit le pointeur (#562)', () => {

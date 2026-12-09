@@ -8,9 +8,8 @@ import {
   type MouseEvent,
 } from 'react';
 import { useT } from '@/i18n';
-import type { PdfBackground } from './pdfBackground';
+import type { PageBox, PdfBackground } from './pdfBackground';
 import { linkAt, shownUrl, type PdfLink } from './pdfLinks';
-import { PAGE_HEIGHT, PAGE_WIDTH } from './strokes';
 
 /** Zone de toucher visée au doigt et au stylet, en pixels à l'écran. */
 const TOUCH_TARGET = 44;
@@ -35,11 +34,14 @@ const pct = (n: number, of: number) => `${(n / of) * 100}%`;
  */
 export const PdfLinksLayer = memo(function PdfLinksLayer({
   bg,
+  page,
   pageId,
   scale,
   onFollow,
 }: {
   bg: PdfBackground;
+  /** Taille de la page du carnet (`pageSize`) : les zones y sont placées comme le fond. */
+  page: PageBox;
   pageId: string;
   scale: number;
   /** Lien suivi : la page du carnet, son fond PDF et le lien. */
@@ -56,7 +58,7 @@ export const PdfLinksLayer = memo(function PdfLinksLayer({
     const timer = window.setTimeout(() => {
       // Import paresseux : pdf.js n'est chargé qu'au premier PDF affiché.
       void import('./pdfDocument')
-        .then(({ pdfPageLinks }) => pdfPageLinks(bg))
+        .then(({ pdfPageLinks }) => pdfPageLinks(bg, page))
         // PDF absent ou abîmé : la page n'a pas de lien, et le fond le dit déjà (`PdfLayer`).
         .catch((): PdfLink[] => [])
         .then((found) => {
@@ -67,7 +69,7 @@ export const PdfLinksLayer = memo(function PdfLinksLayer({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [bg]);
+  }, [bg, page]);
 
   const onClick = (event: MouseEvent<HTMLDivElement>) => {
     const hit = (event.target as HTMLElement).closest<HTMLElement>('[data-link]');
@@ -154,10 +156,10 @@ export const PdfLinksLayer = memo(function PdfLinksLayer({
             aria-label={label}
             title={label}
             style={{
-              left: pct(link.rect.x, PAGE_WIDTH),
-              top: pct(link.rect.y, PAGE_HEIGHT),
-              width: pct(link.rect.width, PAGE_WIDTH),
-              height: pct(link.rect.height, PAGE_HEIGHT),
+              left: pct(link.rect.x, page.width),
+              top: pct(link.rect.y, page.height),
+              width: pct(link.rect.width, page.width),
+              height: pct(link.rect.height, page.height),
             }}
           />
         );

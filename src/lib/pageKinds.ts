@@ -17,18 +17,19 @@ export const currentSchema = (kind: string): number =>
  * le cœur sait ranger (`CURRENT_SCHEMAS`, généré depuis le cœur). Le cœur reçoit, range, fusionne
  * et synchronise ces contenus ; c'est l'éditeur qui ne s'ouvre pas.
  *
- * - **Carnet : 2.** Au schéma 3, une page porte sa taille (`size`, ADR 0022 §1), et l'interface
- *   dessine encore toutes les pages en A4 : y écrire poserait un tracé ou un objet hors de la
- *   page, ou à côté de son fond (ADR 0022 §4, « Version publiée entre le lot 1 et le lot 2 »).
- *   **À lever par le lot 2 de l'ADR 0022** (« Géométrie à l'écran »), quand l'interface lit
- *   `size` : la ligne se retire, et le carnet au schéma 3 s'ouvre dans son éditeur.
+ * - **Carnet : plus de retard.** Au schéma 3, une page porte sa taille (`size`, ADR 0022 §1).
+ *   Entre les lots 1 et 2 de l'ADR, l'interface dessinait encore toutes les pages en A4 et
+ *   ouvrait ce carnet en lecture seule (§4, « Version publiée entre le lot 1 et le lot 2 »).
+ *   Depuis le lot 2, chaque écran qui dessine une page de carnet lit sa taille par `pageSize`
+ *   (`features/ink/pageSize.ts`) : la ligne est retirée, le carnet au schéma 3 s'ouvre dans son
+ *   éditeur.
  * - **Tableau blanc : 0, aucun.** Le cœur connaît le type depuis le lot W1.1 de l'ADR 0023
  *   (rangement par régions, fusion, synchronisation) ; l'interface n'en a encore aucune vue. Un
  *   tableau ne peut venir que d'un appareil plus récent ou d'une archive : il s'ouvre comme une
  *   page d'un type inconnu, sans éditeur, et rien ne propose d'en créer (`hasView`).
  *   **À lever par le lot W1.2 de l'ADR 0023**, avec la vue : la ligne se retire.
  */
-const DRAWN_SCHEMAS: Partial<Record<PageKind, number>> = { notebook: 2, whiteboard: 0 };
+const DRAWN_SCHEMAS: Partial<Record<PageKind, number>> = { whiteboard: 0 };
 
 /** Dernier schéma de contenu que l'interface sait dessiner et modifier, par type. */
 export const drawnSchema = (kind: string): number =>
@@ -66,7 +67,8 @@ export function isWritableByCore(page: Pick<Page, 'kind' | 'schema'>): boolean {
  * inconnu, ou schéma plus récent que celui qu'elle sait dessiner (`drawnSchema`).
  *
  * - Le plus souvent, le cœur refuserait de toute façon (`readOnlyContent`).
- * - Un carnet au schéma 3 fait exception : le cœur sait l'écrire, pas l'interface.
+ * - Un type que le cœur sait écrire et que l'interface ne dessine pas encore fait exception
+ *   (`DRAWN_SCHEMAS`) : aujourd'hui, le tableau blanc.
  */
 export function isReadOnlyPage(page: Pick<Page, 'kind' | 'schema'>): boolean {
   return !isKnownKind(page.kind) || page.schema > drawnSchema(page.kind);

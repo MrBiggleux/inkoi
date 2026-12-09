@@ -161,7 +161,9 @@ export function copyStrokes(
 
 /**
  * Décalage qui garde des tracés collés dans la page : au même endroit si possible, sinon
- * ramenés à l'intérieur (page de `width` × `height`).
+ * ramenés à l'intérieur (page de `width` × `height`, celle d'arrivée : `pageSize`). Un collage
+ * plus haut que la page d'arrivée se cale en haut, sans être réduit (ADR 0022 §5) : copié d'une
+ * page en portrait vers une page en paysage, son bas dépasse, son haut reste à portée.
  */
 export function keepInside(bounds: Bounds, width: number, height: number): Point {
   const dx =
@@ -171,8 +173,8 @@ export function keepInside(bounds: Bounds, width: number, height: number): Point
         ? width - bounds.x - bounds.width
         : 0;
   const dy =
-    bounds.y < 0
-      ? -bounds.y
+    bounds.y < 0 || bounds.height > height
+      ? 0 - bounds.y
       : bounds.y + bounds.height > height
         ? height - bounds.y - bounds.height
         : 0;

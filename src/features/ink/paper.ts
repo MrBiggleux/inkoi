@@ -6,6 +6,7 @@
 import { t } from '@/i18n';
 import type { PaperColor, PaperStyle } from '@/lib/types';
 import { PAPER_PALETTES, type PaperPalette } from '@/features/theme/contentColors';
+import { pageSize } from './pageSize';
 
 export type PaperCategory = 'ecriture' | 'quadrillage' | 'musique' | 'organisation' | 'dessin';
 
@@ -94,8 +95,8 @@ export function paletteOf(color: PaperColor | undefined): PaperPalette {
   return (found ?? PAPER_COLORS[1]).palette;
 }
 
-/** Taille par défaut = PAGE_WIDTH × PAGE_HEIGHT (strokes.ts), dupliquée pour rester sans dépendance. */
-const DEFAULT_SIZE = { width: 1000, height: 1414 };
+/** Taille par défaut : celle d'une page sans taille propre, un A4 en portrait (ADR 0022 §1). */
+const DEFAULT_SIZE: { width: number; height: number } = pageSize(null);
 /** Marge haute commune aux papiers lignés. */
 const TOP = 90;
 const BOTTOM = 60;

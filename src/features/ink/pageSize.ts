@@ -1,0 +1,82 @@
+// Taille d'une page de carnet (ADR 0022 §1) : la seule lecture de `size` dans l'interface, et le
+// seul endroit où la hauteur d'un A4 en portrait est écrite. Un essai (`pageSize.guard.test.ts`)
+// refuse cette hauteur partout ailleurs, comme un essai refuse les couleurs en dur.
+//
+// Module pur, sans dépendance : il se charge avec le carnet, les miniatures, la comparaison de
+// versions et les exports.
+
+/** Largeur d'une page de carnet, en unités de page : la même pour toutes. */
+export const PAGE_WIDTH = 1000;
+/**
+ * Hauteur d'une page **sans taille propre**, en unités : un A4 en portrait. Ne dit rien d'une
+ * page en particulier : sa hauteur se demande à `pageSize`.
+ */
+export const PAGE_HEIGHT = 1414;
+/** Bornes de la hauteur d'une page, en unités : le quart et le double d'un A4 en portrait. */
+export const MIN_PAGE_HEIGHT = 354;
+export const MAX_PAGE_HEIGHT = 2828;
+
+/** Taille d'une page : en unités de page pour l'écran, en points (1/72 de pouce) pour les exports. */
+export interface PageSize {
+  /** Largeur en unités : toujours `PAGE_WIDTH`. */
+  readonly width: number;
+  /** Hauteur en unités : `1000 × hauteur / largeur`, arrondie au dixième. */
+  readonly height: number;
+  /** Format réel de la page, en points. */
+  readonly points: { readonly width: number; readonly height: number };
+}
+
+/** A4 en portrait : la page sans `size`, 595,28 × 841,89 points à l'export. */
+const A4: PageSize = Object.freeze({
+  width: PAGE_WIDTH,
+  height: PAGE_HEIGHT,
+  points: Object.freeze({ width: 595.28, height: 841.89 }),
+});
+
+const positive = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n > 0;
+const round = (n: number) => Math.round(n * 10) / 10;
+
+/** Taille lue dans un champ `size` ; `null` s'il n'en décrit aucune. */
+function readSize(value: object): PageSize | null {
+  const { width, height } = value as { width?: unknown; height?: unknown };
+  if (!positive(width) || !positive(height)) return null;
+  // La même hauteur que le cœur compare à ses bornes (`notebook_pages::check_page_size`).
+  const units = round((PAGE_WIDTH * height) / width);
+  if (units >= MIN_PAGE_HEIGHT && units <= MAX_PAGE_HEIGHT)
+    return { width: PAGE_WIDTH, height: units, points: { width, height } };
+  // Taille hors bornes, que le cœur tolère sur un contenu reçu ou déjà porté par la page : la
+  // page est dessinée à la borne, où son fond PDF reste « contenu » (`pdfFrame`). Sans cela, une
+  // page de hauteur quelconque demanderait un canevas que la WebView ne sait pas allouer.
+  const bounded = Math.min(MAX_PAGE_HEIGHT, Math.max(MIN_PAGE_HEIGHT, units));
+  return {
+    width: PAGE_WIDTH,
+    height: bounded,
+    points: { width, height: (width * bounded) / PAGE_WIDTH },
+  };
+}
+
+// Une taille par champ `size` lu : la même page rend le même objet d'un rendu à l'autre, que
+// React compare par identité (`memo`, dépendances d'un effet), sans `useMemo` chez l'appelant.
+// Le champ est un objet du contenu de la page, jamais modifié sur place (état immuable).
+const sizes = new WeakMap<object, PageSize>();
+
+/**
+ * Taille d'une page de carnet. **Sans `size`, la page est un A4 en portrait** : 1000 × 1414
+ * unités, comme toutes les pages d'avant l'ADR 0022. Avec `size = { width, height }` (en points),
+ * la largeur vaut toujours 1000 unités et la hauteur `1000 × height / width`, arrondie au dixième :
+ * un A4 en paysage donne 1000 × 707,1.
+ *
+ * Un `size` mal formé (ni objet, ni deux nombres finis strictement positifs) ne décrit aucune
+ * taille : la page est lue comme un A4. Le cœur valide la forme et les bornes de ce que l'on
+ * écrit (ADR 0006) ; cette fonction ne fait que lire, et ne corrige rien dans le contenu.
+ */
+export function pageSize(page: { size?: unknown } | null | undefined): PageSize {
+  const value = page?.size;
+  if (!value || typeof value !== 'object') return A4;
+  let size = sizes.get(value);
+  if (!size) {
+    size = Object.freeze(readSize(value) ?? A4);
+    sizes.set(value, size);
+  }
+  return size;
+}

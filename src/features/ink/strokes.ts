@@ -1,9 +1,11 @@
 import { getStroke } from 'perfect-freehand';
 import type { InkPoint, InkStroke } from '@/lib/types';
 
-/** Dimensions logiques d'une page de carnet (ratio A4). */
-export const PAGE_WIDTH = 1000;
-export const PAGE_HEIGHT = 1414;
+// Largeur d'une page de carnet, et hauteur d'une page sans taille propre : définies dans
+// `pageSize.ts` (ADR 0022 §1), redonnées ici pour les essais d'avant l'ADR, que son § 2 garde tels
+// quels (`pdfBackground.test.ts`). Aucun autre code ne lit la hauteur fixe : la hauteur d'une page
+// se demande à `pageSize` (`pageSize.guard.test.ts`).
+export { PAGE_HEIGHT, PAGE_WIDTH } from './pageSize';
 
 /** Sans capteur de pression (souris, doigt), la pression est fixée à 0.5. */
 const hasRealPressure = (points: InkPoint[]) => points.some((p) => p.p !== 0.5);

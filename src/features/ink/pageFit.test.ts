@@ -12,9 +12,12 @@ import {
   type Zone,
   type ZoneMeasure,
 } from './pageFit';
+import { buildPageTable } from './pageTable';
 import { PAGE_HEIGHT, PAGE_WIDTH } from './strokes';
 
 const GAP = 24;
+/** Carnet de vingt pages sans taille propre : toutes à la hauteur d'un A4, comme avant l'ADR 0022. */
+const PLAIN = buildPageTable(Array.from({ length: 20 }, () => ({})));
 /** Mesure d'une zone : largeur, barre verticale, et ce qui décide si le carnet dépasse. */
 const zone = (width: number, scrollbar = 0, layout = 'a'): ZoneMeasure => ({
   width,
@@ -139,8 +142,8 @@ describe('point gardé à l’écran quand l’échelle change', () => {
 
   it('un point de l’écran se retrouve au même endroit à la même échelle', () => {
     for (const scale of [0.33, 0.623, 1, 1.9]) {
-      const point = pointAt(column, scale, GAP, 512, 380);
-      const back = placeOf(column, scale, GAP, point);
+      const point = pointAt(column, PLAIN, scale, GAP, 512, 380);
+      const back = placeOf(column, PLAIN, scale, GAP, point);
       expect(back.x).toBeCloseTo(512);
       expect(back.y).toBeCloseTo(380);
     }
@@ -152,13 +155,13 @@ describe('point gardé à l’écran quand l’échelle change', () => {
     // Dans la septième page, à 200 unités du bord gauche et 700 du haut.
     const x = column.left + 200 * scale;
     const y = column.top + 6 * step + 700 * scale;
-    const point = pointAt(column, scale, GAP, x, y);
+    const point = pointAt(column, PLAIN, scale, GAP, x, y);
     expect(point.index).toBe(6);
     expect(point.x).toBeCloseTo(200);
     expect(point.y).toBeCloseTo(700);
     expect(point.rest).toBeCloseTo(0);
     // À 200 %, la colonne a pris la largeur de la page.
-    const zoomed = placeOf({ ...column, width: 1246 }, scale * 2, GAP, point);
+    const zoomed = placeOf({ ...column, width: 1246 }, PLAIN, scale * 2, GAP, point);
     expect(zoomed.x).toBeCloseTo(column.left + 200 * scale * 2);
     // Les intervalles entre les pages ne grandissent pas avec le zoom : six pages et six
     // intervalles au-dessus, pas « la hauteur d'avant × 2 ».
@@ -169,9 +172,9 @@ describe('point gardé à l’écran quand l’échelle change', () => {
 
   it('une page centrée (zoom sous 100 %) puis plus large que sa zone : même point', () => {
     // À 80 %, la page de 498 px est centrée dans la colonne de 623 px.
-    const before = pointAt(column, 0.623 * 0.8, GAP, column.left + 62.3 + 100, -3000);
+    const before = pointAt(column, PLAIN, 0.623 * 0.8, GAP, column.left + 62.3 + 100, -3000);
     expect(before.x).toBeCloseTo(100 / (0.623 * 0.8));
-    const after = placeOf({ ...column, width: 934.5 }, 0.623 * 1.5, GAP, before);
+    const after = placeOf({ ...column, width: 934.5 }, PLAIN, 0.623 * 1.5, GAP, before);
     expect(after.x).toBeCloseTo(column.left + before.x * 0.623 * 1.5);
   });
 
@@ -179,13 +182,54 @@ describe('point gardé à l’écran quand l’échelle change', () => {
     const scale = 0.5;
     const step = PAGE_HEIGHT * scale + GAP;
     // Dix pixels sous la deuxième page, dans l'intervalle.
-    const between = pointAt(column, scale, GAP, 400, column.top + step + PAGE_HEIGHT * scale + 10);
+    const between = pointAt(
+      column,
+      PLAIN,
+      scale,
+      GAP,
+      400,
+      column.top + step + PAGE_HEIGHT * scale + 10,
+    );
     expect(between).toMatchObject({ index: 1, y: PAGE_HEIGHT, rest: 10 });
-    const moved = placeOf(column, 1, GAP, between);
+    const moved = placeOf(column, PLAIN, 1, GAP, between);
     expect(moved.y).toBeCloseTo(column.top + PAGE_HEIGHT + GAP + PAGE_HEIGHT + 10);
     // Le milieu de l'écran est au-dessus des pages (en-tête, barre du carnet) : 150 px plus haut.
-    const above = pointAt({ ...column, top: 500 }, scale, GAP, 400, 350);
+    const above = pointAt({ ...column, top: 500 }, PLAIN, scale, GAP, 400, 350);
     expect(above).toMatchObject({ index: 0, y: 0, rest: -150 });
-    expect(placeOf({ ...column, top: 500 }, 1, GAP, above).y).toBe(350);
+    expect(placeOf({ ...column, top: 500 }, PLAIN, 1, GAP, above).y).toBe(350);
+  });
+
+  // ADR 0022 : les pages n'ont plus toutes la même hauteur. La page d'un point de l'écran se
+  // cherche dans la table, et sa place s'y relit.
+  it('des pages de hauteurs différentes : la page et la position viennent de la table', () => {
+    const landscape = { size: { width: 841.89, height: 595.28 } };
+    // A4, paysage, paysage, A4.
+    const table = buildPageTable([{}, landscape, landscape, {}]);
+    const scale = 0.5;
+    // 100 unités sous le haut de la troisième page : un A4, un paysage et deux intervalles avant.
+    const y = column.top + (PAGE_HEIGHT + 707.1) * scale + 2 * GAP + 100 * scale;
+    const point = pointAt(column, table, scale, GAP, 400, y);
+    expect(point.index).toBe(2);
+    expect(point.y).toBeCloseTo(100);
+    expect(point.rest).toBeCloseTo(0);
+    // Avec des pages toutes en A4, le même endroit serait dans la deuxième page.
+    expect(pointAt(column, buildPageTable([{}, {}, {}, {}]), scale, GAP, 400, y).index).toBe(1);
+    // Le point revient au même endroit, et suit un zoom.
+    expect(placeOf(column, table, scale, GAP, point).y).toBeCloseTo(y);
+    expect(placeOf(column, table, 1, GAP, point).y).toBeCloseTo(
+      column.top + PAGE_HEIGHT + 707.1 + 2 * GAP + 100,
+    );
+    // Sous le bas d'une page en paysage, dans l'intervalle : le bas est celui de cette page.
+    const under = pointAt(
+      column,
+      table,
+      scale,
+      GAP,
+      400,
+      column.top + PAGE_HEIGHT * scale + GAP + 707.1 * scale + 10,
+    );
+    expect(under.index).toBe(1);
+    expect(under.y).toBeCloseTo(707.1);
+    expect(under.rest).toBeCloseTo(10);
   });
 });

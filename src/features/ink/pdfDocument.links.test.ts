@@ -11,7 +11,11 @@ vi.mock('pdfjs-dist/legacy/build/pdf.mjs', () => ({
 vi.mock('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url', () => ({ default: 'pdf.worker.mjs' }));
 vi.mock('@/lib/attachments', () => ({ attachmentUrl: async (ref: string) => `att://${ref}` }));
 
+import { pageSize } from './pageSize';
 import type { PdfBackground } from './pdfBackground';
+
+/** Page de carnet sans taille propre. */
+const PLAIN = pageSize(null);
 
 const bg = (page: number, ref = 'planner.pdf'): PdfBackground => ({
   ref,
@@ -61,53 +65,67 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('liens d’une page PDF, lus à la demande (#562)', () => {
   it('ne demande à pdf.js que la page voulue, une seule fois', async () => {
-    const first = await links.pdfPageLinks(bg(7));
+    const first = await links.pdfPageLinks(bg(7), PLAIN);
     expect(first).toHaveLength(1);
     expect(first[0].target).toEqual({ kind: 'dest', dest: 'suite' });
     // Revenir sur la page ne la relit pas.
-    expect(await links.pdfPageLinks(bg(7))).toBe(first);
+    expect(await links.pdfPageLinks(bg(7), PLAIN)).toBe(first);
     expect(doc.getPage.mock.calls).toEqual([[7]]);
     expect(doc.getAnnotations).toHaveBeenCalledTimes(1);
     // Le PDF n'est ouvert qu'une fois pour toutes ses pages.
-    await links.pdfPageLinks(bg(8));
+    await links.pdfPageLinks(bg(8), PLAIN);
     expect(pdfjs.getDocument).toHaveBeenCalledTimes(1);
     expect(doc.getPage.mock.calls).toEqual([[7], [8]]);
   });
 
   it('un échec n’est pas gardé : la page est relue quand le PDF revient', async () => {
     fetched.mockResolvedValueOnce({ ok: false });
-    await expect(links.pdfPageLinks(bg(7))).rejects.toThrow();
-    expect(await links.pdfPageLinks(bg(7))).toHaveLength(1);
+    await expect(links.pdfPageLinks(bg(7), PLAIN)).rejects.toThrow();
+    expect(await links.pdfPageLinks(bg(7), PLAIN)).toHaveLength(1);
   });
 
   it('oublie les pages lues il y a longtemps, pas les dernières', async () => {
-    for (let page = 1; page <= 33; page++) await links.pdfPageLinks(bg(page));
+    for (let page = 1; page <= 33; page++) await links.pdfPageLinks(bg(page), PLAIN);
     expect(doc.getPage).toHaveBeenCalledTimes(33);
     // La dernière est encore là ; la première, la plus ancienne, est relue.
-    await links.pdfPageLinks(bg(33));
+    await links.pdfPageLinks(bg(33), PLAIN);
     expect(doc.getPage).toHaveBeenCalledTimes(33);
-    await links.pdfPageLinks(bg(1));
+    await links.pdfPageLinks(bg(1), PLAIN);
     expect(doc.getPage).toHaveBeenCalledTimes(34);
   });
 
   it('oublie la page vue il y a le plus longtemps, pas la première lue', async () => {
-    for (let page = 1; page <= 32; page++) await links.pdfPageLinks(bg(page));
+    for (let page = 1; page <= 32; page++) await links.pdfPageLinks(bg(page), PLAIN);
     // On revient sur la page 1 : c'est la page 2 qui est maintenant la plus ancienne.
-    await links.pdfPageLinks(bg(1));
-    await links.pdfPageLinks(bg(33));
+    await links.pdfPageLinks(bg(1), PLAIN);
+    await links.pdfPageLinks(bg(33), PLAIN);
     expect(doc.getPage).toHaveBeenCalledTimes(33);
-    await links.pdfPageLinks(bg(1));
+    await links.pdfPageLinks(bg(1), PLAIN);
     expect(doc.getPage).toHaveBeenCalledTimes(33);
-    await links.pdfPageLinks(bg(2));
+    await links.pdfPageLinks(bg(2), PLAIN);
     expect(doc.getPage).toHaveBeenCalledTimes(34);
   });
 
   it('une autre taille de fond est une autre lecture : les zones en dépendent', async () => {
-    const small = await links.pdfPageLinks(bg(7));
-    const wide = await links.pdfPageLinks({ ...bg(7), width: 842, height: 595 });
+    const small = await links.pdfPageLinks(bg(7), PLAIN);
+    const wide = await links.pdfPageLinks({ ...bg(7), width: 842, height: 595 }, PLAIN);
     expect(doc.getPage).toHaveBeenCalledTimes(2);
     expect(wide).not.toBe(small);
-    expect(await links.pdfPageLinks({ ...bg(7), width: 842, height: 595 })).toBe(wide);
+    expect(await links.pdfPageLinks({ ...bg(7), width: 842, height: 595 }, PLAIN)).toBe(wide);
+    expect(doc.getPage).toHaveBeenCalledTimes(2);
+  });
+
+  // ADR 0022 : les zones se placent dans la page qui porte le fond, à sa taille. Le même fond sur
+  // une page d'une autre hauteur (la page ajustée à son PDF) ne reprend pas les zones d'avant.
+  it('une autre taille de page est une autre lecture : les zones en dépendent aussi', async () => {
+    const landscape = { ...bg(7), width: 842, height: 595 };
+    const contained = await links.pdfPageLinks(landscape, PLAIN);
+    const filled = await links.pdfPageLinks(landscape, pageSize({ size: landscape }));
+    expect(doc.getPage).toHaveBeenCalledTimes(2);
+    expect(filled).not.toBe(contained);
+    // Même place : le PDF en paysage était déjà en haut, sur toute la largeur.
+    expect(filled).toEqual(contained);
+    expect(await links.pdfPageLinks(landscape, pageSize({ size: landscape }))).not.toBe(contained);
     expect(doc.getPage).toHaveBeenCalledTimes(2);
   });
 

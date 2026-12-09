@@ -42,20 +42,25 @@ describe('types de page (#94)', () => {
     expect(isReadOnlyPage({ kind: 'slides' as PageKind, schema: 1 })).toBe(true);
   });
 
-  // ADR 0022 §4, « Version publiée entre le lot 1 et le lot 2 » : le cœur sait ranger un carnet
-  // au schéma 3, l'interface ne sait pas encore dessiner une page à sa taille.
-  it('ouvre en lecture seule un carnet au schéma 3, que le cœur sait pourtant écrire', () => {
-    expect([drawnSchema('notebook'), currentSchema('notebook')]).toEqual([2, 3]);
-    expect(isReadOnlyPage({ kind: 'notebook', schema: 2 })).toBe(false);
-    expect(isReadOnlyPage({ kind: 'notebook', schema: 3 })).toBe(true);
-    for (const schema of [2, 3]) expect(isWritableByCore({ kind: 'notebook', schema })).toBe(true);
+  // ADR 0022, lot 2 : l'interface dessine chaque page de carnet à sa taille (`pageSize`). La
+  // lecture seule posée entre les lots 1 et 2 (§4) est levée : le carnet au schéma 3 s'ouvre dans
+  // son éditeur, comme le cœur sait l'écrire.
+  it('ouvre dans son éditeur un carnet au schéma 3, dont une page porte sa taille', () => {
+    expect([drawnSchema('notebook'), currentSchema('notebook')]).toEqual([3, 3]);
+    for (const schema of [2, 3]) {
+      expect(isReadOnlyPage({ kind: 'notebook', schema })).toBe(false);
+      expect(isWritableByCore({ kind: 'notebook', schema })).toBe(true);
+    }
+    // Un schéma que ni le cœur ni l'interface ne connaissent reste en lecture seule.
+    expect(isReadOnlyPage({ kind: 'notebook', schema: 4 })).toBe(true);
     expect(isWritableByCore({ kind: 'notebook', schema: 4 })).toBe(false);
     // Tableau blanc (ADR 0023, lot W1.1) : connu du cœur, sans vue ici avant le lot W1.2.
     expect([drawnSchema('whiteboard'), currentSchema('whiteboard')]).toEqual([0, 1]);
     expect(isReadOnlyPage({ kind: 'whiteboard', schema: 1 })).toBe(true);
     expect(isWritableByCore({ kind: 'whiteboard', schema: 1 })).toBe(true);
-    // Les autres types : l'interface dessine tout ce que le cœur sait écrire, et rien de plus.
-    for (const kind of PAGE_KINDS.filter((kind) => kind !== 'notebook' && kind !== 'whiteboard')) {
+    // Les autres types, carnet compris : l'interface dessine tout ce que le cœur sait écrire, et
+    // rien de plus. Le tableau blanc est le seul type en retard.
+    for (const kind of PAGE_KINDS.filter((kind) => kind !== 'whiteboard')) {
       expect(drawnSchema(kind)).toBe(currentSchema(kind));
       for (const schema of [1, 2, 3, 4])
         expect(isReadOnlyPage({ kind, schema })).toBe(!isWritableByCore({ kind, schema }));
@@ -160,8 +165,8 @@ describe('types de page (#94)', () => {
     };
     const written = await demo.updatePage(created.id, { content: sized });
     expect(written.schema).toBe(3);
-    // Le moteur l'écrit encore, comme le cœur ; l'interface, elle, n'ouvre plus son éditeur.
-    expect([isWritableByCore(written), isReadOnlyPage(written)]).toEqual([true, true]);
+    // Le moteur l'écrit encore, comme le cœur, et l'interface ouvre son éditeur (lot 2).
+    expect([isWritableByCore(written), isReadOnlyPage(written)]).toEqual([true, false]);
     // `size` est gardé tel quel, page allégée comprise ; les tracés de l'autre page aussi.
     expect(written.content).toMatchObject({ pages: [{ id: 'p1' }, { id: 'p2', size }] });
     expect((await demo.getPage(created.id)).content).toMatchObject({

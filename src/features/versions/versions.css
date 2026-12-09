@@ -267,17 +267,24 @@
 }
 .version-thumbs {
   display: flex;
+  /* Deux pages de hauteurs différentes : chacune garde la sienne, alignées par le haut. */
+  align-items: flex-start;
   gap: 8px;
 }
+/* Même largeur pour toutes ; la hauteur vient des proportions de la page, posées par
+   `CompareView` (`pageSize`, ADR 0022). */
 .version-thumb {
+  flex: none;
+  box-sizing: content-box;
   width: 96px;
-  height: calc(96px * 1.414);
-  border: 1px solid var(--border);
+  border: var(--border-line);
   border-radius: var(--radius-sm);
   background: var(--bg);
 }
 .version-thumb.empty {
   display: block;
+  /* La classe commune `.empty` a une marge intérieure : ici, la place vide a la taille de la page. */
+  padding: 0;
   border-style: dashed;
 }
 /* Contraste élevé et couleurs forcées : le fond teinté s'efface, les traits et libellés restent. */

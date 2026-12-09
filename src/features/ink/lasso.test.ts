@@ -158,4 +158,28 @@ describe('lasso : transformations', () => {
     });
     expect(keepInside({ x: 5, y: 5, width: 20, height: 30 }, 1000, 1000)).toEqual({ x: 0, y: 0 });
   });
+
+  // ADR 0022 §5 : « Un collage plus haut que la page d'arrivée se cale en haut, sans être réduit. »
+  it('un collage plus haut que la page d’arrivée se cale en haut', () => {
+    // Copié au milieu d'une page en portrait (900 unités de haut), collé sur une page en paysage.
+    expect(keepInside({ x: 100, y: 300, width: 200, height: 900 }, 1000, 707.1)).toEqual({
+      x: 0,
+      y: -300,
+    });
+    // Déjà en haut, ou au-dessus du bord : son haut vient au bord de la page.
+    expect(keepInside({ x: 100, y: 0, width: 200, height: 900 }, 1000, 707.1)).toEqual({
+      x: 0,
+      y: 0,
+    });
+    expect(keepInside({ x: 100, y: -40, width: 200, height: 900 }, 1000, 707.1).y).toBe(40);
+    // Un collage qui tient dans la page en paysage mais dépasse son bas est remonté, pas plus.
+    const moved = keepInside({ x: 100, y: 600, width: 200, height: 300 }, 1000, 707.1);
+    expect(moved.x).toBe(0);
+    expect(moved.y).toBeCloseTo(-192.9);
+    // Le même collage, sur une page en portrait, ne bouge pas.
+    expect(keepInside({ x: 100, y: 600, width: 200, height: 300 }, 1000, 1414)).toEqual({
+      x: 0,
+      y: 0,
+    });
+  });
 });

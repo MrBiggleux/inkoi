@@ -557,6 +557,15 @@ export const samples: Messages['samples'] = {
       meetings: 'Sastanci',
     },
     folder: 'Demo',
+    /** Carnet d'exemple du moteur de démonstration : une page en paysage (ADR 0022). */
+    sizedNotebook: {
+      title: 'Planovi povrtnjaka',
+      sowing: 'Setva ove sezone',
+      plan: 'Plan povrtnjaka',
+      spring: 'Uraditi na proleće',
+      beds: 'Leje',
+      shed: 'Šupa',
+    },
     /** Tableau blanc d'exemple du moteur de démonstration (ADR 0023). */
     whiteboard: {
       title: 'Početna radionica',

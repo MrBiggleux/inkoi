@@ -169,13 +169,17 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
   - **Schéma 3 d'un carnet** (ADR 0022 §4, lot 1 « garde-fou ») : la même fonction fait passer un carnet du
     schéma 2 au 3 dès que le contenu écrit porte une page avec `size` (taille propre, absente ou nulle pour un A4
     en portrait). Rien n'écrit encore `size` à l'écran ; le garde-fou précède les lots qui le feront.
-    - **Interface, entre le lot 1 et le lot 2** (ADR 0022 §4, amendement du 8 décembre 2026) : le cœur sait
-      ranger le schéma 3, l'interface ne sait pas encore dessiner une page à sa taille et la montrerait en A4.
-      Un carnet au schéma 3 s'ouvre donc en lecture seule : `isReadOnlyPage` compare le schéma à `drawnSchema`
-      (2 pour un carnet), `PageView` rend `ReadOnlyPage` (aperçu, invitation à mettre Inkoi à jour) et n'ouvre
-      pas `NotebookEditor`, seul endroit de l'interface qui pose un tracé ou un objet dans un carnet. Le cœur
-      n'en sait rien : il écrit, fusionne et synchronise ce carnet (`isWritableByCore`, la règle que suit le
-      moteur de démonstration). Le lot 2 retire la ligne de `DRAWN_SCHEMAS`.
+    - **Interface, entre le lot 1 et le lot 2** (ADR 0022 §4, amendement du 8 décembre 2026) : le cœur savait
+      ranger le schéma 3, l'interface ne savait pas encore dessiner une page à sa taille et l'aurait montrée en
+      A4. Une version publiée dans cet intervalle ouvre donc un carnet au schéma 3 en lecture seule :
+      `isReadOnlyPage` compare le schéma à `drawnSchema`, `PageView` rend `ReadOnlyPage` (aperçu, invitation à
+      mettre Inkoi à jour) et n'ouvre pas `NotebookEditor`, seul endroit de l'interface qui pose un tracé ou un
+      objet dans un carnet.
+    - **Depuis le lot 2** (« Géométrie à l'écran ») : chaque écran qui dessine une page de carnet lit sa taille
+      par `pageSize` (« Carnets de plusieurs pages », plus bas). La ligne du carnet est retirée de
+      `DRAWN_SCHEMAS` : `drawnSchema('notebook')` vaut le schéma courant, 3, et le carnet s'ouvre dans son
+      éditeur. Le mécanisme reste, pour un type que le cœur sait écrire avant que l'interface ne le dessine (le
+      tableau blanc, aujourd'hui).
     - Mêmes chemins que plus haut (`update_page`, mise à jour Yjs reçue, `import_page`, version restaurée, retour
       de la corbeille), même règle : il ne redescend pas, et se fusionne au plus grand entre les schémas 2 et 3
       (`content::schema_merges(type, schéma)`). Un carnet neuf naît au schéma 2 (`empty_schema`), un carnet d'une
@@ -221,8 +225,8 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
     le schéma tels quels. Test d'acceptation : `unknown_kind_is_never_rewritten` (`store.rs`).
   - Interface : `kindInfo(kind)` (icône et nom génériques), `isReadOnlyPage` (`src/lib/pageKinds.ts`, d'après
     `CURRENT_SCHEMAS`, généré depuis `current_schema`, et `drawnSchema`, le dernier schéma que l'interface sait
-    dessiner quand elle est en retard sur le cœur : 2 pour un carnet jusqu'au lot 2 de l'ADR 0022, voir « Schéma
-    3 d'un carnet » plus haut) ; aucun éditeur ne s'ouvre, le menu de la page n'offre ni
+    dessiner quand elle est en retard sur le cœur : 0 pour un tableau blanc ; le carnet ne l'est plus depuis le
+    lot 2 de l'ADR 0022, voir « Schéma 3 d'un carnet » plus haut) ; aucun éditeur ne s'ouvre, le menu de la page n'offre ni
     copie, ni export, ni modèle. `ReadOnlyPage` (`src/app/`) affiche un avis qui invite à mettre Inkoi à jour ;
     pour un type connu d'un schéma plus récent, la page **se lit** en dessous, rendue par l'export HTML dans un
     cadre isolé (`pagePreviewHtml`, comme l'aperçu d'une version) : une base montre son tableau, puis le contenu
@@ -2514,7 +2518,8 @@ Le bouton gomme des stylets (Surface Pen, Wacom) est reconnu via `event.buttons 
 - **Format (schéma 2)** : `{ paper, paperColor, pages: [{ id, paper?, paperColor?, strokes, decorations? }] }` ; le
   papier du carnet sert aux pages ajoutées. **Schéma 3** (ADR 0022) : la même forme, où une page au moins porte sa
   taille (`size: { width, height }`, en points) ; posé et validé par le cœur (« Contenu typé et versionné », plus
-  haut), rangé de la même façon, et rien ne lit encore `size` à l'écran : l'interface ouvre ce carnet en lecture seule jusqu'au lot 2. Un carnet d'une page (schéma 1, tracés à la racine) devient sa première page
+  haut), rangé de la même façon. L'écran lit `size` depuis le lot 2 (« Taille des pages », plus bas) et ne l'écrit
+  pas encore (lot 4) : il la renvoie telle quelle. Un carnet d'une page (schéma 1, tracés à la racine) devient sa première page
   (`notebook_pages::upgrade_v1`, `lib/notebook.ts` côté interface) : à l'ouverture de la base (migration n° 13, après
   sauvegarde, en transaction), à l'import (synchronisation, archive) et au retour de la corbeille. Une version d'avant
   ouvre ces carnets en lecture seule (#94).
@@ -2525,9 +2530,36 @@ Le bouton gomme des stylets (Surface Pen, Wacom) est reconnu via `event.buttons 
   lit ceux des pages affichées. Une page écrite sans `strokes` garde les siens : l'interface n'envoie que les pages
   modifiées (`savePayload`).
 - **Interface** : `NotebookEditor` (défilement continu, seules les pages proches de l'écran ont leurs canevas : la
-  plage se calcule depuis le défilement, toutes les pages ont la même hauteur), `NotebookPageView` (une page : papier,
+  plage se calcule depuis le défilement et la table des positions), `NotebookPageView` (une page : papier,
   tracés, tracé en cours, décorations), `PageStrip` (miniatures, dnd-kit), opérations pures dans `notebookPages.ts`.
   Zoom : Ctrl/⌘ + molette sous le pointeur, pincer à deux doigts (un tracé commencé est abandonné), boutons.
+- **Taille des pages** (ADR 0022 §1 et §5, lot 2) : une page est dessinée à sa taille.
+  - **Une seule fonction** lit la taille : `pageSize(page)` (`features/ink/pageSize.ts`) rend la largeur (toujours
+    1000 unités), la hauteur (`1000 × height / width`, au dixième ; 1414 sans `size`) et les points pour
+    l'export. Elle rend **le même objet** pour le même champ `size` (cache par identité) : une page réécrite autour
+    de sa taille (tracé posé, objet déplacé) garde la même valeur, qui sert telle quelle de dépendance à un
+    `memo` ou à un effet. Une taille illisible se lit comme une page sans taille ; une taille hors des bornes du
+    cœur (354 à 2 828 unités, que seul un contenu fabriqué peut porter) est dessinée à la borne.
+  - **La hauteur fixe n'existe que là** : `PAGE_HEIGHT` et `1414` sont refusés ailleurs par
+    `pageSize.guard.test.ts`, qui nomme ses exceptions une à une (les trois exports, laissés au lot 3 ; le
+    réexport de `strokes.ts` pour `pdfBackground.test.ts`, que l'ADR interdit de modifier ; les vignettes du
+    sélecteur de papier). Le même essai refuse `pdfFrame` et `outsideFrame` appelées sans la taille de la page.
+  - **Table des positions** (`pageTable.ts`) : somme des hauteurs des pages qui précèdent chaque page, en unités,
+    donc indépendante du zoom et de la largeur de la zone ; le haut de la page `i` vaut
+    `before[i] × échelle + i × intervalle`. Construite une fois depuis les `size` déjà en mémoire, gardée dans
+    l'état de l'éditeur, et **reprise telle quelle** tant que les tailles ne changent pas (`nextPageTable`, une
+    passe sur des identités) : un tracé posé ne la refait pas, ni ce qui en dépend (pages montées, écoute du
+    défilement). Pages à l'écran et page en cours : recherche dichotomique (`pageAt`, `pagesBetween`) ; « aller à
+    une page » : lecture de la table (`pageTop`).
+  - **Écrans** : `NotebookPageView` (feuille, papier tracé pour cette hauteur, deux canevas à la hauteur de la
+    page), `PdfLayer` et `PdfLinksLayer` (place du PDF et des liens par `pdfFrame(bg, pageSize(page))`, toujours
+    « contenu »), `PageStrip` (même largeur, hauteur selon la page), `CompareView` (miniature à la taille de la
+    page de chaque côté, `notebookThumb.ts`), collage (`keepInside` : un collage plus haut que la page d'arrivée
+    se cale en haut, sans être réduit), pose d'une image ou d'une décoration (gardée dans la hauteur de la page).
+  - **Ce qui reste en A4** : le journal et les modèles (leurs pages n'ont pas de `size`) ; les exports et
+    l'impression (lot 3) : feuilles et cadres SVG en A4, le dessin de la page (`notebookPageSvgBody`, partagé
+    avec la comparaison) étant, lui, déjà à sa taille ; l'aperçu d'une version et celui d'une page en lecture
+    seule, qui passent par l'export HTML ; la page vierge ajoutée (lot 4).
 - **Copier ou exporter** : toujours par la page complète (`features/export/fullPage.ts` : contenu des fiches d'une
   base, #163, et tracés de toutes les pages) ; exports SVG (pages l'une sous l'autre), impression et PDF (une page
   par feuille).
@@ -2653,8 +2685,9 @@ l'écran** ; la vue arrive au lot W1.2. Format : [formats/whiteboard.md](formats
 
 - **Modèle** (`features/ink/pdfBackground.ts`, testé) : une page de carnet porte `pdf = { ref, page, width, height }`
   (pièce jointe du PDF, numéro de page, taille affichée en points). Le cœur garde ce champ tel quel (méta de
-  `notebook_pages`, opaque) ; aucune migration. Les pages gardent leur taille (A4, 1000 × 1414 unités) : la page PDF y
-  est contenue, centrée en portrait, en haut en paysage (`pdfFrame`). `insertPdfPages` ajoute une page par page du PDF,
+  `notebook_pages`, opaque) ; aucune migration. La page PDF est **contenue** dans la page du carnet, à sa taille
+  (`pdfFrame(bg, pageSize(page))` : A4 sans `size`, ADR 0022) : centrée en portrait, en haut en paysage. Une page
+  qui porte la taille de son PDF en est donc remplie, sans second mode de placement. `insertPdfPages` ajoute une page par page du PDF,
   sur papier blanc uni, et remplace la page vierge d'un carnet neuf.
 - **Import et rendu** (`pdfDocument.ts`) : pdf.js, version « legacy » (WebView plus anciennes, WebKitGTK), chargé à
   la demande (`import()`) avec son worker ; l'analyse et le décodage n'ont jamais lieu sur le fil de l'interface. Le

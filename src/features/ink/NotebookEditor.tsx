@@ -100,11 +100,19 @@ import {
   type Zone,
   type ZoneMeasure,
 } from './pageFit';
+import { pageSize, PAGE_WIDTH } from './pageSize';
 import { PageStrip } from './PageStrip';
+import {
+  buildPageTable,
+  nextPageTable,
+  pageAt,
+  pagesBetween,
+  pagesHeight,
+  pageTop,
+} from './pageTable';
 import type { SelectionAction } from './SelectionBox';
 import { PAPERS, paletteOf } from './paper';
 import { PaperPicker } from './PaperPicker';
-import { PAGE_HEIGHT, PAGE_WIDTH } from './strokes';
 import './notebook.css';
 
 /** Couleurs d'encre ; la première suit le papier (noire sur clair, claire sur ardoise). */
@@ -177,8 +185,9 @@ const snapshot = (page: NotebookContent['pages'][number]): HistoryEntry => ({
 });
 
 /**
- * Carnet de plusieurs pages (#2) : pages l'une sous l'autre, seules celles proches de l'écran ont
- * leurs canevas, et leurs tracés sont lus à leur arrivée (`getNotebookPages`) ; miniatures pour
+ * Carnet de plusieurs pages (#2) : pages l'une sous l'autre, chacune à sa taille (`pageSize`,
+ * ADR 0022) ; seules celles proches de l'écran ont leurs canevas, trouvées dans la table des
+ * positions, et leurs tracés sont lus à leur arrivée (`getNotebookPages`) ; miniatures pour
  * aller, insérer, réordonner et supprimer ; zoom (Ctrl + molette sous le pointeur, pincer à deux
  * doigts, boutons) ; papier, décorations, annuler et effacer par page.
  */
@@ -229,11 +238,28 @@ export function NotebookEditor({ page }: { page: Page }) {
   const [zoom, setZoom] = useState(1);
   const scale = base * zoom;
   const resolution = drawnBase * zoom;
+  // Table des positions (ADR 0022 §5) : construite une fois, à l'ouverture, depuis la taille des
+  // pages déjà en mémoire. Elle ne change que si une page arrive, part, change de place ou de
+  // taille : un tracé posé rend la même table (`nextPageTable`), et ni un défilement ni un zoom
+  // ne la touchent (elle est en unités de page).
+  //
+  // Astuce React : un état recalculé pendant le rendu. `useMemo` seul rendrait une table neuve à
+  // chaque carnet neuf, donc à chaque tracé ; ici, l'état garde l'ancienne tant que rien n'a
+  // changé, et `keepTable` n'est appelé que dans le cas rare où une hauteur change. React refait
+  // alors le rendu avant d'afficher quoi que ce soit.
+  const [keptTable, keepTable] = useState(() => buildPageTable(notebook.pages));
+  const table = useMemo(
+    () => nextPageTable(keptTable, notebook.pages),
+    [keptTable, notebook.pages],
+  );
+  if (table !== keptTable) keepTable(table);
   const scaleRef = useRef(scale);
   const zoomRef = useRef(zoom);
+  const tableRef = useRef(table);
   useLayoutEffect(() => {
     scaleRef.current = scale;
     zoomRef.current = zoom;
+    tableRef.current = table;
   });
   const [range, setRange] = useState<[number, number]>([0, 2]);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -313,7 +339,7 @@ export function NotebookEditor({ page }: { page: Page }) {
     const zone = zoneRef.current;
     if (!el || !column || !zone) return null;
     const { x, y } = at ?? viewCentre(el, zone);
-    return pointAt(column.getBoundingClientRect(), scaleRef.current, GAP, x, y);
+    return pointAt(column.getBoundingClientRect(), tableRef.current, scaleRef.current, GAP, x, y);
   };
   const pointOnRef = useRef(pointOn);
   // Défilement (vertical, horizontal) au moment où le milieu a été retenu.
@@ -334,9 +360,9 @@ export function NotebookEditor({ page }: { page: Page }) {
     if (!el || !column || !zone) return;
     const box = column.getBoundingClientRect();
     const centre = viewCentre(el, zone);
-    const seen = pointAt(box, scaleRef.current, GAP, centre.x, centre.y);
+    const seen = pointAt(box, tableRef.current, scaleRef.current, GAP, centre.x, centre.y);
     const was = middleAt.current;
-    const at = kept && placeOf(box, scaleRef.current, GAP, kept);
+    const at = kept && placeOf(box, tableRef.current, scaleRef.current, GAP, kept);
     const keepY = at && (el.scrollTop === was.top || Math.abs(at.y - centre.y) < 1.5);
     const keepX = at && (zone.scrollLeft === was.left || Math.abs(at.x - centre.x) < 1.5);
     middle.current = {
@@ -369,7 +395,8 @@ export function NotebookEditor({ page }: { page: Page }) {
       width: Math.floor(parseFloat(getComputedStyle(zone).width)),
       // La barre verticale du défilement prend sa place dans la zone : `nextZone` en tient compte.
       scrollbar: el ? el.offsetWidth - el.clientWidth : 0,
-      layout: `${el?.clientHeight}|${latest.current.pages.length}|${zoomRef.current}`,
+      // Nombre et hauteur des pages : deux pages en paysage ne dépassent pas comme deux A4.
+      layout: `${el?.clientHeight}|${tableRef.current.sizes.length}|${tableRef.current.before.at(-1)}|${zoomRef.current}`,
     });
     let last: Zone | null = null;
     const fit = () => {
@@ -404,10 +431,11 @@ export function NotebookEditor({ page }: { page: Page }) {
     };
   }, []);
   const pageCount = notebook.pages.length;
-  // Comme le nombre de pages et le zoom : une largeur refusée peut redevenir la bonne.
+  // Comme les pages (leur nombre, leur hauteur) et le zoom : une largeur refusée peut redevenir
+  // la bonne.
   useEffect(() => {
     refit.current();
-  }, [pageCount, zoom]);
+  }, [table, zoom]);
   // Les canevas attendent que la zone ait fini de bouger : étirés entre-temps, puis redessinés
   // une seule fois à la taille finale, et non à chaque image d'un redimensionnement (ADR 0007).
   useEffect(() => {
@@ -416,8 +444,8 @@ export function NotebookEditor({ page }: { page: Page }) {
     return () => window.clearTimeout(timer);
   }, [base, drawnBase]);
 
-  const pageStep = PAGE_HEIGHT * scale + GAP;
-  // Pages à l'écran, calculées depuis le défilement : toutes ont la même hauteur.
+  // Pages à l'écran et page en cours, cherchées dans la table depuis le défilement (recherche
+  // dichotomique : les pages n'ont pas toutes la même hauteur).
   const measure = useCallback(() => {
     const el = scroller();
     const column = columnRef.current;
@@ -425,12 +453,10 @@ export function NotebookEditor({ page }: { page: Page }) {
     const top = column.getBoundingClientRect().top - el.getBoundingClientRect().top;
     const viewTop = -top;
     const viewBottom = viewTop + el.clientHeight;
-    const first = Math.max(0, Math.floor(viewTop / pageStep) - OVERSCAN);
-    const last = Math.min(pageCount - 1, Math.floor(viewBottom / pageStep) + OVERSCAN);
+    const [first, last] = pagesBetween(table, viewTop, viewBottom, scale, GAP, OVERSCAN);
     setRange((r) => (r[0] === first && r[1] === last ? r : [first, last]));
-    const middle = Math.floor((viewTop + el.clientHeight / 2) / pageStep);
-    setCurrentIndex(Math.max(0, Math.min(pageCount - 1, middle)));
-  }, [pageStep, pageCount]);
+    setCurrentIndex(pageAt(table, viewTop + el.clientHeight / 2, scale, GAP));
+  }, [table, scale]);
   useEffect(() => {
     const el = scroller();
     if (!el) return;
@@ -518,7 +544,7 @@ export function NotebookEditor({ page }: { page: Page }) {
     anchor.current = null;
     if (!el || !column || !zone) return;
     if (a) {
-      const now = placeOf(column.getBoundingClientRect(), scale, GAP, a.point);
+      const now = placeOf(column.getBoundingClientRect(), tableRef.current, scale, GAP, a.point);
       const to = a.at ?? viewCentre(el, zone);
       el.scrollTop += now.y - to.y;
       zone.scrollLeft += now.x - to.x;
@@ -683,10 +709,12 @@ export function NotebookEditor({ page }: { page: Page }) {
       objectsBounds(clip, all, measure),
     )!;
     const shift = same ? COPY_OFFSET : 0;
+    // Ramené dans la page d'arrivée, à sa taille : elle peut être plus basse que celle d'origine.
+    const { width, height } = pageSize(target);
     const inside = keepInside(
       { ...bounds, x: bounds.x + shift, y: bounds.y + shift },
-      PAGE_WIDTH,
-      PAGE_HEIGHT,
+      width,
+      height,
     );
     const offset = { x: shift + inside.x, y: shift + inside.y };
     const copies = {
@@ -768,7 +796,10 @@ export function NotebookEditor({ page }: { page: Page }) {
 
   /* ── Pages : aller, insérer, déplacer, supprimer, papier ─────────────── */
 
-  /** Haut d'une page dans le défilement, en pixels ; `null` si elle n'est plus dans le carnet. */
+  /**
+   * Haut d'une page dans le défilement, en pixels ; `null` si elle n'est plus dans le carnet. Lu
+   * dans la table des positions : aller à une page ne multiplie pas son rang par une hauteur.
+   */
   const pagePosition = useCallback(
     (id: string) => {
       const index = latest.current.pages.findIndex((p) => p.id === id);
@@ -777,20 +808,23 @@ export function NotebookEditor({ page }: { page: Page }) {
       if (index < 0 || !el || !column) return null;
       const top =
         column.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop;
-      return { el, top: top + index * pageStep };
+      return { el, top: top + pageTop(table, index, scale, GAP) };
     },
-    [pageStep],
+    [table, scale],
   );
+  // Une page que l'on vient d'ajouter n'est dans la table qu'au rendu suivant : on y va par la
+  // dernière version de la fonction, pas par celle du rendu où l'on a cliqué.
+  const pagePositionRef = useRef(pagePosition);
+  useLayoutEffect(() => {
+    pagePositionRef.current = pagePosition;
+  });
 
-  const goTo = useCallback(
-    (id: string) => {
-      const at = pagePosition(id);
-      if (!at) return;
-      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      at.el.scrollTo({ top: at.top - PAGE_MARGIN, behavior: reduce ? 'auto' : 'smooth' });
-    },
-    [pagePosition],
-  );
+  const goTo = useCallback((id: string) => {
+    const at = pagePositionRef.current(id);
+    if (!at) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    at.el.scrollTo({ top: at.top - PAGE_MARGIN, behavior: reduce ? 'auto' : 'smooth' });
+  }, []);
 
   /* ── Liens du PDF (#562) : suivre, revenir ───────────────────────────── */
 
@@ -956,19 +990,21 @@ export function NotebookEditor({ page }: { page: Page }) {
   useEffect(() => {
     currentRef.current = current.id;
   });
-  /** Milieu de la partie visible d'une page, en unités de page (hauteur seulement). */
+  /**
+   * Milieu de la partie visible d'une page, en unités de page (hauteur seulement), gardé dans la
+   * page d'après sa hauteur : une décoration ou une image ne se pose pas sous le bas d'une page
+   * en paysage.
+   */
   const visibleMiddle = useCallback(
     (pageId: string) => {
       const paperEl = columnRef.current
         ?.querySelector(`[data-page-id="${pageId}"]`)
         ?.getBoundingClientRect();
       const view = visibleArea();
+      const { height } = pageSize(latest.current.pages.find((p) => p.id === pageId));
       return paperEl
-        ? Math.min(
-            PAGE_HEIGHT - 60,
-            Math.max(60, (view.top + view.height / 2 - paperEl.top) / scale),
-          )
-        : PAGE_HEIGHT / 3;
+        ? Math.min(height - 60, Math.max(60, (view.top + view.height / 2 - paperEl.top) / scale))
+        : height / 3;
     },
     [scale],
   );
@@ -1087,8 +1123,14 @@ export function NotebookEditor({ page }: { page: Page }) {
   };
 
   const paperLabel = PAPERS.find((p) => p.id === currentPaper)?.label ?? t('ink.paper');
-  const pagesBefore = range[0] * pageStep;
-  const pagesAfter = Math.max(0, (pageCount - 1 - range[1]) * pageStep);
+  // Place des pages qui ne sont pas montées, au-dessus et au-dessous de celles qui le sont :
+  // lue dans la table (chacune des deux valeurs compte l'intervalle qui la sépare des pages
+  // montées, que la colonne ajoute déjà).
+  const pagesBefore = pageTop(table, range[0], scale, GAP);
+  const pagesAfter = Math.max(
+    0,
+    pagesHeight(table, scale, GAP) - pageTop(table, range[1] + 1, scale, GAP) + GAP,
+  );
   const shown = useMemo(
     () => notebook.pages.slice(range[0], range[1] + 1),
     [notebook.pages, range],

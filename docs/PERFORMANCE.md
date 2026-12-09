@@ -1100,6 +1100,129 @@ graphique, les deux panneaux ouverts (zone de 623 px). Le script de mesure n'est
   défilement ne bougent pas : il perdait 1,7 unité en quatre crans dans la géométrie simulée des essais
   (`NotebookFit.test.tsx`).
 
+### Pages de carnet dessinées à leur taille (ADR 0022, lot 2, 9 décembre 2026)
+
+Chaque page d'un carnet est dessinée à sa taille (`pageSize.ts`), et sa place dans la colonne ne se trouve plus
+par une multiplication : elle se lit dans une table des positions (`pageTable.ts`), construite en un passage et
+interrogée par recherche dichotomique. Ce qui pouvait bouger : le défilement (pages à monter, page en cours), le
+tracé (page sous le stylet) et la taille des canevas, qui suit maintenant la hauteur de la page.
+
+Méthode : moteur de démonstration (`npm run dev`), Chromium 158 sans écran, rendu logiciel, fenêtre de
+1 280 × 800, densité 1 sauf mention ; `main` (`fdaf5b5`) et la branche servis côte à côte dans le même conteneur,
+passes alternées. Carnets fabriqués par le script de mesure (hors du dépôt) : 200 pages de 250 tracés (50 000
+tracés), le même avec une page sur trois en paysage, 2 000 pages sans tracé. Un défilement est fait par
+programme, 600 images par passe : « lecture » avance de 120 px par image, « survol » de 1 200 px. Une tâche
+longue dépasse 50 ms.
+
+**Table des positions, 2 000 pages dont un tiers en paysage** (branche seule : `main` n'a pas de table) :
+
+| Mesure                                                            | Résultat                           |
+| ----------------------------------------------------------------- | ---------------------------------- |
+| Première construction                                             | 0,4 à 0,5 ms                       |
+| Reconstruction (médiane / 95 % / maximum de 200)                  | 0,029 ms / 0,116 ms / 0,151 ms     |
+| `nextPageTable`, pages inchangées                                 | 0,028 ms, la même table est rendue |
+| `nextPageTable` après un tracé (un objet de page remplacé)        | 0,016 ms, la même table est rendue |
+| 1 000 recherches de la page d'un point (`pageAt`), médiane / 95 % | 0,025 ms / 0,055 ms pour les 1 000 |
+| 1 000 lectures du haut d'une page (`pageTop`)                     | 0,010 ms pour les 1 000            |
+
+La table ne garde que des unités de page : ni le zoom ni la largeur de la zone ne la reconstruisent, et un tracé
+posé rend le même objet (ce qui en dépend, l'écoute du défilement comprise, n'est pas refait :
+`NotebookSizes.test.tsx`).
+
+**Défilement, 200 pages de 250 tracés** (colonne de 184 571 px, 4 feuilles montées ; trois séries de trois
+passes avant, autant après). La première passe de chaque série lit les tracés des pages pour la première fois
+dans le moteur de démonstration (tâches de 400 à 800 ms, les mêmes avant et après) : elle est donnée à part.
+
+| Mesure                                                  | Avant (`main`)           | Après                          |
+| ------------------------------------------------------- | ------------------------ | ------------------------------ |
+| Lecture, intervalle médian entre deux images            | 16,6 à 16,7 ms           | 16,6 à 16,7 ms                 |
+| Lecture, passes 2 et 3 : tâches longues par passe       | 1, 0, 0, 0               | 1, 0, 0, 0, 0, 0               |
+| Lecture, passes 2 et 3 : intervalle à 95 %              | 20,4 à 29,2 ms           | 20,9 à 27,1 ms                 |
+| Lecture, passe 1 : tâches longues (la plus longue)      | 27, 26, 26 (609 à 749)   | 26, 28, 26 (713 à 819)         |
+| Survol, passes 2 et 3 : intervalle médian               | 41,5 à 48,1 ms           | 42,6 à 48,6 ms                 |
+| Survol, passes 2 et 3 : intervalle à 95 %               | 112,5 à 116,2 ms         | 111,9 à 118,5 ms               |
+| Survol, passes 2 et 3 : images de plus de 50 ms         | 290 à 299                | 293 à 298                      |
+| Survol, passes 2 et 3 : tâches longues (la plus longue) | 220 à 238 (201 à 373 ms) | 206 à 242 (299 à 401 ms)       |
+| Survol, passe 1 : tâches longues (la plus longue)       | 249, 252 (840 à 921 ms)  | 250, 242, 253 (854 à 1 011 ms) |
+
+Les plages se recouvrent : aucun ralentissement mesurable. Le survol à 1 200 px par image monte et démonte des
+pages de 250 tracés à chaque image ; ses tâches longues sont le dessin de ces pages, avant comme après.
+
+**Même carnet avec une page sur trois en paysage** (branche seule, colonne de 154 543 px) : en lecture, 31
+tâches longues à la première passe (la plus longue 625 ms) et aucune aux deux suivantes (95 % à 29,6–33,5 ms) ;
+en survol, 295 à 298 tâches longues par passe (médiane 42,9 à 60,4 ms, 95 % à 118 ms). Il y en a plus que sur le
+carnet tout en A4 parce que plus de pages traversent l'écran pour 1 200 px quand un tiers d'entre elles sont
+moitié moins hautes.
+
+**2 000 pages sans tracé** (un tiers en paysage sur la branche) :
+
+| Mesure                                   | Avant (`main`)           | Après                  |
+| ---------------------------------------- | ------------------------ | ---------------------- |
+| Ouverture jusqu'à la première feuille    | 501,9 ms                 | 509,9 ms               |
+| Lecture : tâches longues                 | 0                        | 0                      |
+| Lecture : intervalle à 95 %              | 19,9 à 25,3 ms           | 20,2 à 25,8 ms         |
+| Survol : intervalle médian / 95 %        | 21,1–25,9 / 37,1–48,8 ms | 19,1–25 / 38,1–49,2 ms |
+| Survol : tâches longues (la plus longue) | 3 à 9 (61 à 74 ms)       | 4 à 12 (60 à 72 ms)    |
+
+**Tracé**, sur le carnet de 50 000 tracés. Deux séries : pendant la première (celle des défilements ci-dessus),
+`main` était servi depuis un arbre de travail à part dont Vite ne servait pas les polices (texte en police de
+repli) ; la seconde a été refaite avec les polices des deux côtés, en alternant `main` et la branche.
+
+| Mesure                                                              | Avant (`main`)   | Après            |
+| ------------------------------------------------------------------- | ---------------- | ---------------- |
+| Outil du mode développeur, 240 points : médiane, série 1 (3 tracés) | 11,2 à 11,6 ms   | 11,2 à 11,5 ms   |
+| … 95 %, série 1                                                     | 14,3 à 17,4 ms   | 13,9 à 15,1 ms   |
+| … médiane, série 2 (18 tracés avant, 15 après)                      | 11,8 à 13,2 ms   | 12,4 à 13,4 ms   |
+| … 95 %, série 2                                                     | 13,4 à 17,9 ms   | 14,4 à 20,6 ms   |
+| … maximum, les deux séries                                          | 962 à 1 567 ms   | 981 à 1 461 ms   |
+| Gestionnaire par point (4 800 points, moyenne par tracé) : médiane  | 0,040 à 0,070 ms | 0,042 à 0,067 ms |
+| … 95 %                                                              | 0,065 à 0,092 ms | 0,061 à 0,138 ms |
+
+Les plages se recouvrent ; l'écart entre deux séries du même code (1 ms) dépasse celui entre avant et après
+(médiane des médianes de la série 2 : 12,35 ms avant, 12,6 ms après). Dans la série 2, le 95 % dépasse 16 ms
+pour 10 tracés sur 15 après et 7 sur 18 avant ; dans la série 1, c'était l'inverse (aucun après, un avant) : ces
+mesures ne départagent pas les deux codes. Le chemin du tracé ne change que par la hauteur effacée sur le
+canevas en cours. Le maximum de l'outil (une seconde et plus) est l'enregistrement de
+fin de tracé dans le moteur de démonstration, qui réécrit un carnet de 50 000 tracés : il est le même avant et
+après et ne dit rien de l'application. L'outil mesure ici des tracés à la souris dans un navigateur sans écran,
+pas un stylet : comme pour #628, la latence à l'écran ne se lit que sur un appareil à stylet. Un défilement de
+contrôle refait sur `main` avec ses polices donne les mêmes plages que plus haut (passes 2 et 3 : 0 et 2 tâches
+longues en lecture, 228 et 241 en survol).
+
+**Plus grand canevas.** La borne haute de 2 828 unités (ADR 0022 § 1) double la hauteur du plus grand canevas.
+Sa taille en pixels vaut `largeur de la zone × zoom × densité` sur `× hauteur / 1000` de plus. Dans la
+disposition ordinaire, la zone du carnet est plafonnée à 1 000 px (échelle 1) : le plus grand canevas est celui
+du zoom à 300 %. En pleine largeur, l'échelle monte à 1,4 (`MAX_FIT`), soit 4,2 avec le zoom.
+
+| Zoom 300 %                     | Densité 1                 | Densité 2                  | Densité 3                   |
+| ------------------------------ | ------------------------- | -------------------------- | --------------------------- |
+| A4, zone de 1 000 px (calcul)  | 3 000 × 4 242 (12,7 Mpx)  | 6 000 × 8 484 (50,9 Mpx)   | 9 000 × 12 726 (114,5 Mpx)  |
+| 2 828 unités, zone de 1 000 px | 3 000 × 8 484 (25,5 Mpx)  | 6 000 × 16 968 (101,8 Mpx) | 9 000 × 25 452 (229,1 Mpx)  |
+| A4, échelle 1,4 (calcul)       | 4 200 × 5 939 (24,9 Mpx)  | 8 400 × 11 878 (99,8 Mpx)  | 12 600 × 17 816 (224,5 Mpx) |
+| 2 828 unités, échelle 1,4      | 4 200 × 11 878 (49,9 Mpx) | 8 400 × 23 755 (199,5 Mpx) | 12 600 × 35 633 (449 Mpx)   |
+
+Ce qui a été mesuré dans Chromium 158 (conteneur Linux, rendu logiciel) :
+
+- **Limites du moteur** : un canevas de 16 384 × 16 384 se dessine, 16 385 × 16 385 non (surface limitée à
+  268 435 456 px) ; 4 096 × 65 535 oui, 4 096 × 65 536 non (côté limité à 65 535 px). 8 400 × 23 755 et
+  12 600 × 17 816 se dessinent ; **12 600 × 35 633 ne se dessine pas** (449 Mpx, au-dessus de la surface
+  permise) : une page de 2 828 unités, en pleine largeur à l'échelle 1,4, au zoom de 300 % et à la densité 3,
+  dépasse ce que Chromium alloue.
+- **Disposition ordinaire, zoom à 300 %** (zone de 1 000 px, deux feuilles montées, deux canevas d'encre par
+  feuille). A4 sur `main` : 3 000 × 4 242, 6 000 × 8 484 et 9 000 × 12 726 aux densités 1, 2 et 3. Page de
+  2 828 unités sur la branche : 3 000 × 8 484 (97 Mo par canevas), 6 000 × 16 968 (388 Mo) et 9 000 × 25 452
+  (874 Mo), dessinés jusqu'en bas, sans erreur.
+- **Pleine largeur** (fenêtre de 1 920 px, zone de 1 274 px, échelle 1,274), zoom à 300 %. Page de 2 828
+  unités : 3 822 × 10 809 (158 Mo) à la densité 1, 7 644 × 21 617 (630 Mo) à la densité 2, **onglet fermé faute
+  de mémoire à la densité 3**. A4 sur la branche : 3 822 × 5 404 et 7 644 × 10 809, **même fermeture à la
+  densité 3** ; **A4 sur `main` : même fermeture à la densité 3**. La limite atteinte là est celle de la mémoire
+  du conteneur, et elle l'était déjà avant le lot pour un A4.
+
+Ce que ces mesures ne disent pas : la limite d'un canevas dans WebKit (iPad, macOS) et WebKitGTK, plus basse
+que celle de Chromium sur les appareils à peu de mémoire, n'a pas été mesurée (aucun de ces moteurs dans le
+conteneur) ; la mémoire d'un vrai appareil à la densité 3 non plus. La résolution des canevas n'est pas
+plafonnée par ce lot (ADR 0022, « Ce qui n'a pas été vérifié »).
+
 ## Export PDF d'un livre (L1.5)
 
 Mesuré le 23 novembre 2026, build de production, 4 cœurs :

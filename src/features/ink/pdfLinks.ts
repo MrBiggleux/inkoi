@@ -1,5 +1,11 @@
 import type { NotebookPage } from '@/lib/types';
-import { pdfFrame, readPdfBackground, type PdfBackground, type Rect } from './pdfBackground';
+import {
+  pdfFrame,
+  readPdfBackground,
+  type PageBox,
+  type PdfBackground,
+  type Rect,
+} from './pdfBackground';
 
 /**
  * Liens d'un PDF posé en fond d'un carnet (#562) : les onglets et le calendrier d'un planificateur
@@ -109,16 +115,18 @@ function readingOrder(links: PdfLink[]): PdfLink[] {
  * Liens d'une page PDF, à partir de ses annotations lues par pdf.js. `toView` place un point du
  * PDF dans la page affichée à l'échelle 1 (rotation comprise, origine en haut à gauche) :
  * `convertToViewportPoint` de la vue de pdf.js. Les zones sont rendues en unités de page du
- * carnet, à la place que `pdfFrame` donne à la page PDF, et bornées à elle.
+ * carnet, à la place que `pdfFrame` donne à la page PDF dans la page qui la porte (`page` : sa
+ * taille, `pageSize`), et bornées à elle : les liens suivent le fond par la même fonction.
  */
 export function readPdfLinks(
   annotations: unknown,
   view: { width: number; height: number },
   toView: (x: number, y: number) => ArrayLike<number>,
   bg: Pick<PdfBackground, 'width' | 'height'>,
+  page: PageBox,
 ): PdfLink[] {
   if (!Array.isArray(annotations) || !(view.width > 0) || !(view.height > 0)) return [];
-  const frame = pdfFrame(bg);
+  const frame = pdfFrame(bg, page);
   const kx = frame.width / view.width;
   const ky = frame.height / view.height;
   const links: PdfLink[] = [];
@@ -172,9 +180,14 @@ export interface PdfPages {
 
 /**
  * Liens de la page PDF `bg`, et d'elle seule : pdf.js n'analyse que les annotations de la page
- * demandée (dans son worker), jamais celles du fichier entier.
+ * demandée (dans son worker), jamais celles du fichier entier. `size` : la taille de la page du
+ * carnet qui porte ce fond.
  */
-export async function readPageLinks(doc: PdfPages, bg: PdfBackground): Promise<PdfLink[]> {
+export async function readPageLinks(
+  doc: PdfPages,
+  bg: PdfBackground,
+  size: PageBox,
+): Promise<PdfLink[]> {
   const page = await doc.getPage(bg.page);
   const view = page.getViewport({ scale: 1 });
   return readPdfLinks(
@@ -182,6 +195,7 @@ export async function readPageLinks(doc: PdfPages, bg: PdfBackground): Promise<P
     view,
     (x, y) => view.convertToViewportPoint(x, y),
     bg,
+    size,
   );
 }
 

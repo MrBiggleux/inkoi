@@ -20,8 +20,9 @@ import { isMenuKey, openMenu, openMenuFrom, type MenuItem } from '@/bestiaire/co
 import { useT } from '@/i18n';
 import { pagePaper, strokeCount } from '@/lib/notebook';
 import type { NotebookContent, NotebookPage } from '@/lib/types';
+import { pageSize } from './pageSize';
 import { paperDataUri } from './paper';
-import { outlineToSvgPath, PAGE_HEIGHT, PAGE_WIDTH, paintOrder, strokeOutline } from './strokes';
+import { outlineToSvgPath, paintOrder, strokeOutline } from './strokes';
 import { readPdfBackground } from './pdfBackground';
 import { PdfLayer } from './PdfLayer';
 
@@ -39,7 +40,9 @@ interface StripProps {
 /**
  * Miniatures des pages (#2) : aller à une page, insérer après, monter, descendre, supprimer
  * (menu au clic droit ou touche Menu / Maj+F10), réordonner en glissant ou au clavier
- * (Alt+↑ / Alt+↓). Les tracés d'une miniature ne sont lus que lorsqu'elle s'affiche.
+ * (Alt+↑ / Alt+↓). Les tracés d'une miniature ne sont lus que lorsqu'elle s'affiche. Toutes les
+ * miniatures ont la même largeur, et chacune la hauteur de sa page (`pageSize`, ADR 0022 §5) ;
+ * la bande les monte encore toutes : sa virtualisation relève de #564.
  */
 export function PageStrip({
   notebook,
@@ -172,6 +175,9 @@ const Thumb = memo(function Thumb({
   });
   const { paper, paperColor } = pagePaper(notebook, page);
   const pdf = useMemo(() => readPdfBackground(page.pdf), [page.pdf]);
+  // Le même objet tant que la page garde son `size` : il sert de dépendance sans `useMemo`.
+  const size = pageSize(page);
+  const paperUri = useMemo(() => paperDataUri(paper, paperColor, size), [paper, paperColor, size]);
   const label = t('ink.pages.label', { index: index + 1, total: notebook.pages.length });
   return (
     <li
@@ -201,11 +207,15 @@ const Thumb = memo(function Thumb({
           } else listeners?.onKeyDown?.(e);
         }}
       >
-        <span className="page-thumb-paper">
-          <img src={paperDataUri(paper, paperColor)} alt="" draggable={false} />
-          {pdf && <PdfLayer bg={pdf} />}
+        <span
+          className="page-thumb-paper"
+          // Proportions de la page : la largeur est celle de la bande, la hauteur en découle.
+          style={{ aspectRatio: `${size.width} / ${size.height}` }}
+        >
+          <img src={paperUri} alt="" draggable={false} />
+          {pdf && <PdfLayer bg={pdf} page={size} />}
           {page.strokes && (
-            <svg viewBox={`0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}`} aria-hidden>
+            <svg viewBox={`0 0 ${size.width} ${size.height}`} aria-hidden>
               {paintOrder(page.strokes.slice(0, 600)).map((stroke) => (
                 <path
                   key={stroke.id}

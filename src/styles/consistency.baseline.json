@@ -209,7 +209,7 @@
     "radius": 1
   },
   "features/versions/versions.css": {
-    "border": 4,
+    "border": 3,
     "radius": 2
   },
   "features/voice/voice.css": {

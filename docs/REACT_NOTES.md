@@ -693,3 +693,19 @@ AttachmentsDialog.tsx`, M2.2). Des milliers de boutons tabulables rendraient la 
   (une table, `DRAWN_SCHEMAS`, et deux fonctions) : les composants la lisent pendant le rendu, sans état ni effet,
   et le lot suivant n'a qu'une ligne à retirer. Côté Angular, ce serait un service sans état ou un `pipe` pur ;
   le garde de type, lui, est du TypeScript ordinaire et s'emploie pareil dans un `*ngIf`.
+- **Une valeur dérivée qui garde son identité sans `useMemo`** (`features/ink/pageSize.ts`, `pageTable.ts`,
+  ADR 0022, lot 2). La taille d'une page de carnet se calcule depuis son champ `size`, et sert de dépendance
+  partout : au `memo` de `PdfLayer`, à l'effet qui lit les liens, au `useCallback` qui règle les canevas. Calculée
+  à chaque rendu, elle serait un nouvel objet à chaque fois, et tout se referait à chaque tracé posé. Deux moyens
+  ici, selon que la valeur dépend d'un objet ou d'une liste :
+  1. **Un cache par identité, hors de React** : `pageSize(page)` range son résultat dans une `WeakMap` dont la
+     clé est l'objet `size` lui-même. Une page réécrite autour de sa taille (`{ ...page, strokes }`) garde le même
+     champ, donc la même valeur rendue ; la `WeakMap` oublie l'entrée quand la page disparaît. La fonction
+     s'appelle n'importe où (une boucle, un essai, un module sans React), ce qu'un `useMemo` ne permet pas.
+  2. **Un état repris pendant le rendu** : la table des positions dépend de toutes les pages. `nextPageTable`
+     rend la table d'avant (le même objet) tant que les tailles n'ont pas changé, et l'éditeur la garde dans un
+     état qu'il ajuste pendant le rendu (`if (table !== keptTable) keepTable(table)`, le troisième cas de « Vous
+     n'avez peut-être pas besoin d'un effet », plus haut). Un `useMemo` sur `notebook.pages` l'aurait refaite à
+     chaque tracé, puisque la liste des pages change alors d'identité, et avec elle l'écoute du défilement.
+     Côté Angular : un `pipe` pur ne recalcule que si sa référence d'entrée change, ce qui revient au premier
+     moyen ; le second est un `distinctUntilChanged` avec un comparateur, posé sur le flux des pages.

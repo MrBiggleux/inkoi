@@ -46,7 +46,8 @@ import {
 import { PageObjects } from './PageObjectsLayer';
 import { SelectionBox, type SelectionAction } from './SelectionBox';
 import { recognizeShape } from './shapes';
-import { PAGE_HEIGHT, PAGE_WIDTH, drawStroke, paintOrder, strokeHit } from './strokes';
+import { pageSize, PAGE_WIDTH } from './pageSize';
+import { drawStroke, paintOrder, strokeHit } from './strokes';
 import { readPdfBackground } from './pdfBackground';
 import { PdfLayer } from './PdfLayer';
 import type { PdfBackground } from './pdfBackground';
@@ -124,6 +125,10 @@ export interface PageViewProps {
  * en cours (seul redessiné pendant l'écriture, ADR 0007). Hors de l'écran, seul le papier reste :
  * un carnet de 200 pages ne garde que quelques canevas.
  *
+ * La page se dessine à sa taille (`pageSize`, ADR 0022 §5) : sa hauteur, celle de son papier et
+ * celle de ses canevas en viennent. Sa largeur, l'échelle et la conversion du pointeur en unités
+ * sont les mêmes pour toutes les pages.
+ *
  * Astuce React : `memo` ne redessine une page que si ses props changent ; les rappels venus du
  * carnet sont stables (`useCallback` avec des mises à jour fonctionnelles), sinon chaque tracé
  * redessinerait toutes les pages.
@@ -131,10 +136,14 @@ export interface PageViewProps {
 export const NotebookPageView = memo(function NotebookPageView(props: PageViewProps) {
   const { page, paper, paperColor, scale, visible, index, total, tool, onFollowLink } = props;
   const t = useT();
-  const width = PAGE_WIDTH * scale;
-  const height = PAGE_HEIGHT * scale;
+  // Le même objet tant que la page garde son `size` : il sert de dépendance sans `useMemo`.
+  const size = pageSize(page);
+  const width = size.width * scale;
+  const height = size.height * scale;
   // Page d'un PDF importé (#108), dessinée sous l'encre.
   const pdf = useMemo(() => readPdfBackground(page.pdf), [page.pdf]);
+  // Papier à la taille de la page : étiré, son motif changerait de pas d'une page à l'autre.
+  const paperUri = useMemo(() => paperDataUri(paper, paperColor, size), [paper, paperColor, size]);
   return (
     <section
       className="notebook-page"
@@ -144,12 +153,18 @@ export const NotebookPageView = memo(function NotebookPageView(props: PageViewPr
       tabIndex={-1}
       style={{ width, height }}
     >
-      <img className="paper-bg" src={paperDataUri(paper, paperColor)} alt="" draggable={false} />
-      {pdf && <PdfLayer bg={pdf} active={visible} zoom={scale} />}
+      <img className="paper-bg" src={paperUri} alt="" draggable={false} />
+      {pdf && <PdfLayer bg={pdf} page={size} active={visible} zoom={scale} />}
       {visible && <PageInk {...props} />}
       {/* Liens du PDF (#562) : au-dessus de l'encre, et seulement quand l'outil est « Liens ». */}
       {pdf && visible && tool === 'links' && (
-        <PdfLinksLayer bg={pdf} pageId={page.id} scale={scale} onFollow={onFollowLink} />
+        <PdfLinksLayer
+          bg={pdf}
+          page={size}
+          pageId={page.id}
+          scale={scale}
+          onFollow={onFollowLink}
+        />
       )}
       {!page.strokes && visible && <span className="page-loading" aria-hidden />}
     </section>
@@ -181,6 +196,8 @@ function PageInk({
 }: PageViewProps) {
   const inkRef = useRef<HTMLCanvasElement>(null);
   const liveRef = useRef<HTMLCanvasElement>(null);
+  // Hauteur de la page, en unités : celle des deux canevas et de ce qu'on y efface.
+  const pageHeight = pageSize(page).height;
   // Gomme en cours : tracés restants, affichés avant d'être validés au relâchement.
   const [erased, setErased] = useState<InkStroke[] | null>(null);
   const strokes = erased ?? page.strokes;
@@ -232,12 +249,18 @@ function PageInk({
       if (!canvas) return null;
       const dpr = window.devicePixelRatio || 1;
       canvas.width = Math.round(PAGE_WIDTH * resolution * dpr);
-      canvas.height = Math.round(PAGE_HEIGHT * resolution * dpr);
+      canvas.height = Math.round(pageHeight * resolution * dpr);
       const ctx = canvas.getContext('2d')!;
       ctx.setTransform(resolution * dpr, 0, 0, resolution * dpr, 0, 0);
       return ctx;
     },
-    [resolution],
+    [resolution, pageHeight],
+  );
+  /** Efface un canevas de la page, en entier. */
+  const clear = useCallback(
+    (ctx: CanvasRenderingContext2D | null | undefined) =>
+      ctx?.clearRect(0, 0, PAGE_WIDTH, pageHeight),
+    [pageHeight],
   );
 
   // Redessine les tracés validés quand ils changent ou au zoom. Pendant un geste sur une
@@ -245,27 +268,27 @@ function PageInk({
   useEffect(() => {
     const ctx = setupCanvas(inkRef.current);
     if (!ctx) return;
-    ctx.clearRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT);
+    clear(ctx);
     // Le surligneur d'abord : il passe sous l'encre (#106).
     for (const stroke of paintOrder(strokes ?? []))
       if (!(moving && selection?.has(stroke.id))) drawStroke(ctx, stroke);
     setupCanvas(liveRef.current);
-  }, [strokes, setupCanvas, moving, selection]);
+  }, [strokes, setupCanvas, clear, moving, selection]);
   useEffect(() => {
     const ctx = liveRef.current?.getContext('2d');
     if (!ctx || !preview || !selection || !page.strokes) return;
-    ctx.clearRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT);
+    clear(ctx);
     const chosen = page.strokes.filter((s) => selection.has(s.id));
     for (const stroke of paintOrder(transformStrokes(chosen, selection, preview)))
       drawStroke(ctx, stroke);
-    return () => ctx.clearRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT);
-  }, [preview, selection, page.strokes]);
+    return () => void clear(ctx);
+  }, [preview, selection, page.strokes, clear]);
 
   /** Boucle du lasso, en pointillés à l'accent du thème. */
   const drawLasso = (points: Point[]) => {
     const canvas = liveRef.current!;
     const ctx = canvas.getContext('2d')!;
-    ctx.clearRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT);
+    clear(ctx);
     ctx.save();
     ctx.setLineDash([8, 6]);
     ctx.lineWidth = 1.5 / scale;
@@ -290,7 +313,7 @@ function PageInk({
   const drawEraser = (point: InkPoint) => {
     const canvas = liveRef.current!;
     const ctx = canvas.getContext('2d')!;
-    ctx.clearRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT);
+    clear(ctx);
     ctx.save();
     ctx.lineWidth = 1.5 / scale;
     ctx.strokeStyle = getComputedStyle(canvas).getPropertyValue('--text-muted').trim();
@@ -337,7 +360,7 @@ function PageInk({
         stroke.points = shape.points;
         current.shaped = true;
         const ctx = liveRef.current!.getContext('2d')!;
-        ctx.clearRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT);
+        clear(ctx);
         drawStroke(ctx, stroke);
       }, HOLD_MS),
     };
@@ -357,7 +380,7 @@ function PageInk({
     drawing.current = null;
     erasedRef.current = null;
     setErased(null);
-    liveRef.current?.getContext('2d')?.clearRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT);
+    clear(liveRef.current?.getContext('2d'));
   };
 
   const onPointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
@@ -431,7 +454,7 @@ function PageInk({
     }
     // Seul le tracé en cours est redessiné : la page entière reste intacte.
     const ctx = liveRef.current!.getContext('2d')!;
-    ctx.clearRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT);
+    clear(ctx);
     drawStroke(ctx, current.stroke, false);
     onStrokeTime?.(event.timeStamp);
     // Le maintien repart dès que le stylet bouge vraiment.
@@ -451,7 +474,7 @@ function PageInk({
     if (!current || current.pointerId !== event.pointerId) return;
     stopHold();
     drawing.current = null;
-    liveRef.current?.getContext('2d')?.clearRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT);
+    clear(liveRef.current?.getContext('2d'));
     if (current.lasso) {
       const loop = current.lasso;
       const xs = loop.map((p) => p.x);

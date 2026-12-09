@@ -1,6 +1,6 @@
-// Version publiée entre le lot 1 et le lot 2 de l'ADR 0022 (§4) : un carnet au schéma 3, dont une
-// page porte sa taille, s'ouvre en lecture seule. L'interface dessine encore toutes les pages en
-// A4 : son éditeur ne s'ouvre pas, et rien ne s'écrit.
+// ADR 0022, lot 2 : l'interface dessine chaque page de carnet à sa taille. La lecture seule posée
+// entre les lots 1 et 2 (§4) est levée : un carnet au schéma 3, dont une page porte sa taille,
+// s'ouvre dans son éditeur. Un carnet d'un schéma plus récent encore reste en lecture seule.
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -26,6 +26,14 @@ const notebooks = {
     ],
   },
   plain: { schema: 2, pages: [{ id: 'p1', strokes: [stroke] }] },
+  // Un schéma que cette version ne connaît pas, écrit par une version plus récente.
+  newer: {
+    schema: 4,
+    pages: [
+      { id: 'p1', strokes: [stroke] },
+      { id: 'p2', size: { width: 841.89, height: 595.28 }, strokes: [stroke] },
+    ],
+  },
 };
 const stored = (id: keyof typeof notebooks) => ({
   id,
@@ -97,7 +105,7 @@ async function show(id: keyof typeof notebooks) {
       updatedAt: at,
     }) as PageSummary;
   useWorkspace.setState({
-    pages: [summary('sized'), summary('plain')],
+    pages: [summary('sized'), summary('plain'), summary('newer')],
     currentId: id,
     currentRowId: null,
     revisions: {},
@@ -125,12 +133,19 @@ afterEach(() => {
   host.remove();
 });
 
-describe('carnet au schéma 3, avant que l’interface ne lise la taille des pages', () => {
-  it('s’ouvre en lecture seule, avec son aperçu, sans éditeur ni écriture', async () => {
+describe('carnet dont une page porte sa taille', () => {
+  it('s’ouvre dans son éditeur au schéma 3, sans avis de lecture seule', async () => {
     await show('sized');
+    await until(editor, 'l’éditeur de carnet');
+    expect(notice()).toBeNull();
+    expect(host.querySelector('iframe.page-readonly-frame')).toBeNull();
+  });
+
+  it('reste en lecture seule à un schéma plus récent, avec son aperçu, sans écriture', async () => {
+    await show('newer');
     await until(notice, 'l’avis de lecture seule');
     // L'aperçu se construit sans erreur pour un carnet dont une page porte `size` : le cadre
-    // montre ses deux pages (dessinées en A4, comme partout avant le lot 2).
+    // montre ses deux pages.
     await until(() => host.querySelector('iframe.page-readonly-frame'), 'le cadre de l’aperçu');
     const html = host.querySelector<HTMLIFrameElement>('iframe.page-readonly-frame')!.srcdoc;
     expect(html.match(/<svg/g)?.length).toBe(2);

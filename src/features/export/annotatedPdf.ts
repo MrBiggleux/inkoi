@@ -1,5 +1,6 @@
 import type { PDFDocument as PdfDoc, PDFPage, PageBoundingBox } from 'pdf-lib';
 import { pdfFrame, pdfPlacement, readPdfBackground } from '@/features/ink/pdfBackground';
+import { pageSize } from '@/features/ink/pageSize';
 import { PAGE_WIDTH } from '@/features/ink/strokes';
 import { readNotebook } from '@/lib/notebook';
 
@@ -63,7 +64,9 @@ export async function annotatedPdf(
       });
       // Unités de page → points, origine en bas à gauche.
       const k = width / PAGE_WIDTH;
-      const f = pdfFrame(bg);
+      // À la place que le dessin de la page lui a laissée (`notebookPageSvgBody`) : dans la page à
+      // sa taille. La feuille, elle, reste un A4 jusqu'au lot 3 de l'ADR 0022.
+      const f = pdfFrame(bg, pageSize(pages[index]));
       const at = pdfPlacement(source.getRotation().angle, {
         x: f.x * k,
         y: height - (f.y + f.height) * k,

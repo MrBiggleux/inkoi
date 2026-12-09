@@ -9,7 +9,7 @@ import type { InkStroke, NotebookContent, NotebookPage } from '@/lib/types';
  * gommer ou recolorer. Logique pure, testée (`trackerSheets.test.ts`).
  */
 
-/** Pas du papier pointillé et origine des points sur une page de 1000 × 1414 (`paper.ts`). */
+/** Pas du papier pointillé et origine des points sur une page A4 en portrait (`paper.ts`). */
 export const DOT = 30;
 const X0 = 5;
 const Y0 = 2;

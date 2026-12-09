@@ -18,6 +18,7 @@ import { COVER_COLORS } from '@/features/theme/contentColors';
 import { backend } from '@/lib/backend';
 import { demoProject, linkDemoProject } from '@/features/project/samples';
 import { whiteboardSample } from '@/features/whiteboard/samples';
+import { sizedNotebookSample } from '@/features/ink/samples';
 import { t } from '@/i18n';
 import { localizeFormula } from '@/lib/formula';
 import { uid } from '@/lib/id';
@@ -453,6 +454,9 @@ export async function seedWorkspace({ demo = false }: { demo?: boolean } = {}): 
         // Tableau blanc (ADR 0023) : en démo seulement. L'application n'en crée aucun au premier
         // lancement tant que la vue n'existe pas (lot W1.2).
         whiteboardSample(),
+        // Carnet dont une page porte sa taille (ADR 0022, lot 2) : en démo seulement. L'application
+        // n'écrit aucune taille de page avant le lot 4.
+        sizedNotebookSample(),
       ],
     });
   }

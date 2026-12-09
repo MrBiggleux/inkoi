@@ -254,8 +254,9 @@ export interface NotebookPage {
   pdf?: unknown;
   /**
    * Taille propre de la page (ADR 0022) : `{ width, height }` en points ; absente : un A4 en
-   * portrait. Rien ne la lit ni ne l'écrit encore à l'écran : elle est gardée telle quelle, et
-   * c'est le cœur qui la valide.
+   * portrait. L'écran la lit par `pageSize` (`features/ink/pageSize.ts`), seule fonction qui la
+   * lise ; rien ne l'écrit encore (lot 4) : elle est renvoyée telle quelle, et c'est le cœur qui
+   * la valide.
    */
   size?: unknown;
 }

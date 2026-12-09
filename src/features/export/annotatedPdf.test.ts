@@ -1,5 +1,5 @@
-import { PDFDocument } from 'pdf-lib';
-import { describe, expect, it } from 'vitest';
+import { PDFDocument, PDFPage } from 'pdf-lib';
+import { describe, expect, it, vi } from 'vitest';
 import { annotatedPdf } from './annotatedPdf';
 import { notebookPdfPages } from './notebookImages';
 import { notebookToSvg, pdfImageKey } from './svg';
@@ -68,6 +68,41 @@ describe('carnet annoté exporté en PDF (#108)', () => {
   it('un PDF d’origine absent laisse sa zone blanche, sans erreur', async () => {
     const bytes = await annotatedPdf(NOTEBOOK, await a4Overlay(2), new Map(), 'Cours');
     expect((await PDFDocument.load(bytes)).getPageCount()).toBe(2);
+  });
+
+  // ADR 0022, lot 2 : le dessin de la page (`notebookPageSvgBody`) place le PDF dans la page à sa
+  // taille. La page d'origine glissée dessous prend la même place, sinon l'encre ne serait plus
+  // sur ce qu'elle annote. La feuille reste un A4 jusqu'au lot 3.
+  it('la page d’origine prend la place que le dessin de la page lui laisse', async () => {
+    const drawn = vi.spyOn(PDFPage.prototype, 'drawPage');
+    const place = async (size?: { width: number; height: number }) => {
+      drawn.mockClear();
+      const notebook = { ...NOTEBOOK, pages: [{ ...NOTEBOOK.pages[0], size }, NOTEBOOK.pages[1]] };
+      await annotatedPdf(
+        notebook,
+        await a4Overlay(2),
+        new Map([['cours.pdf', await sourcePdf(3)]]),
+        'Cours',
+      );
+      // Premier dessin de la première feuille : la page d'origine, sous l'encre.
+      return drawn.mock.calls[0][1] as { x: number; y: number; width: number; height: number };
+    };
+    const k = 595.28 / 1000;
+    // Page sans taille : la diapositive en haut de la feuille, sur toute la largeur (comme avant).
+    const plain = await place();
+    expect(plain.width).toBeCloseTo(595.28, 1);
+    expect(plain.height).toBeCloseTo(562.5 * k, 1);
+    expect(plain.y).toBeCloseTo(841.89 - 562.5 * k, 1);
+    // Page en portrait étroit (500 × 1000 points : 2 000 unités) : même place, la diapositive
+    // touche toujours les deux bords.
+    expect(await place({ width: 500, height: 1000 })).toEqual(plain);
+    // Page plus basse que la diapositive (1000 × 400 points : 400 unités) : le PDF est contenu
+    // dans cette hauteur et centré en largeur, comme à l'écran.
+    const low = await place({ width: 1000, height: 400 });
+    expect(low.height).toBeCloseTo(400 * k, 1);
+    expect(low.width).toBeCloseTo(711.1 * k, 1);
+    expect(low.x).toBeCloseTo(((1000 - 711.1) / 2) * k, 1);
+    drawn.mockRestore();
   });
 
   it('SVG : image de la page PDF sous l’encre, papier autour seulement pour le PDF annoté', () => {

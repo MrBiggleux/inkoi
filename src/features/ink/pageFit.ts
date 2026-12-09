@@ -1,7 +1,8 @@
 // Largeur ajustée d'une page de carnet et point gardé à l'écran quand l'échelle change (#628).
 // Des fonctions pures : la mise en page du navigateur n'existe pas dans jsdom, le calcul s'essaie
 // donc à part (`pageFit.test.ts`), et `NotebookEditor` ne fait que lui donner ses mesures.
-import { PAGE_HEIGHT, PAGE_WIDTH } from './strokes';
+import { PAGE_WIDTH } from './pageSize';
+import { pageAt, pageHeight, pageTop, type PageTable } from './pageTable';
 
 /** Bornes de la largeur ajustée : une page ne devient ni illisible ni plus grande qu'un écran. */
 export const MIN_FIT = 0.2;
@@ -10,8 +11,8 @@ export const MAX_FIT = 1.4;
 /**
  * Mesure de la zone des pages (`.paper-viewport`) : sa largeur utile, la place que prend la barre
  * verticale du défilement de la page (0 quand elle est absente ou flottante), et ce qui décide, à
- * largeur égale, si le carnet dépasse de la fenêtre (`layout` : hauteur du défilement, nombre de
- * pages, zoom ; une clé que l'on ne fait que comparer).
+ * largeur égale, si le carnet dépasse de la fenêtre (`layout` : hauteur du défilement, nombre et
+ * hauteur des pages, zoom ; une clé que l'on ne fait que comparer).
  */
 export interface ZoneMeasure {
   width: number;
@@ -96,19 +97,22 @@ export function pageLeft(columnWidth: number, scale: number): number {
   return Math.max(0, (columnWidth - PAGE_WIDTH * scale) / 2);
 }
 
-/** Point du carnet qui se trouve à cet endroit de l'écran. */
+/**
+ * Point du carnet qui se trouve à cet endroit de l'écran. La page se cherche dans la table des
+ * positions (`pageAt`) : les pages n'ont pas toutes la même hauteur (ADR 0022).
+ */
 export function pointAt(
   column: ColumnBox,
+  table: PageTable,
   scale: number,
   gap: number,
   clientX: number,
   clientY: number,
 ): PagePoint {
-  const height = PAGE_HEIGHT * scale;
-  const step = height + gap;
   const fromTop = clientY - column.top;
-  const index = Math.max(0, Math.floor(fromTop / step));
-  const inPage = fromTop - index * step;
+  const index = pageAt(table, fromTop, scale, gap);
+  const height = pageHeight(table, index) * scale;
+  const inPage = fromTop - pageTop(table, index, scale, gap);
   const y = Math.min(height, Math.max(0, inPage));
   return {
     index,
@@ -121,12 +125,13 @@ export function pointAt(
 /** Endroit de l'écran où se trouve ce point du carnet, à cette échelle. */
 export function placeOf(
   column: ColumnBox,
+  table: PageTable,
   scale: number,
   gap: number,
   point: PagePoint,
 ): { x: number; y: number } {
   return {
     x: column.left + pageLeft(column.width, scale) + point.x * scale,
-    y: column.top + point.index * (PAGE_HEIGHT * scale + gap) + point.y * scale + point.rest,
+    y: column.top + pageTop(table, point.index, scale, gap) + point.y * scale + point.rest,
   };
 }

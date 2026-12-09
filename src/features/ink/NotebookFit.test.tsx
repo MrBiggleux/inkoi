@@ -45,6 +45,26 @@ const GAP = 24;
 /** Largeur de la barre verticale du défilement. */
 const BAR = 11;
 
+/** Tailles de page des carnets de hauteurs mêlées (ADR 0022), et leur hauteur en unités. */
+const LANDSCAPE = { width: 841.89, height: 595.28 };
+const TALL = { width: 500, height: 1000 };
+const UNITS = new Map<object, number>([
+  [LANDSCAPE, 707.1],
+  [TALL, 2000],
+]);
+/**
+ * Hauteur de chaque page du carnet monté, en unités, écrite ici à la main : la géométrie simulée
+ * ne demande rien à la table de l'éditeur. Une page sans taille, ou ajoutée ensuite, est un A4.
+ */
+let heights: number[] = [];
+const unitsOf = (index: number) => heights[index] ?? PAGE_HEIGHT;
+/** Haut de la page `index` dans la colonne, en pixels à l'échelle `s`. */
+function topOf(index: number, s: number) {
+  let y = 0;
+  for (let i = 0; i < index; i++) y += unitsOf(i) * s + GAP;
+  return y;
+}
+
 /** La fenêtre simulée : ce que le test règle. */
 const screen = {
   /** Largeur de la zone sans la barre verticale. */
@@ -76,8 +96,8 @@ const pageCount = () => Number(/sur (\d+)/.exec(pageLabel() ?? '')?.[1] ?? 1);
 
 /** Hauteur du carnet : la barre du carnet, puis les pages et leurs intervalles. */
 function contentHeight(zone: number) {
-  const height = sheets().length ? parseFloat(sheets()[0].style.height) : 0;
-  return screen.toolbar(zone) + pageCount() * (height + GAP) - GAP;
+  const s = sheets().length ? scale() : 0;
+  return screen.toolbar(zone) + topOf(pageCount(), s) - GAP;
 }
 /** Barre verticale : présente quand le carnet dépasse avec toute la largeur. */
 function scrollbar() {
@@ -135,11 +155,11 @@ async function resizeWindow(change: Partial<typeof screen>) {
 /** Point du carnet à cet endroit de l'écran : page (à partir de 1) et position en unités. */
 function pointAt(clientX: number, clientY: number) {
   const s = scale();
-  const step = PAGE_HEIGHT * s + GAP;
   const fromTop = clientY - columnTop();
-  const index = Math.floor(fromTop / step);
+  let index = 0;
+  while (index < pageCount() - 1 && topOf(index + 1, s) <= fromTop) index++;
   const left = -zone().scrollLeft + Math.max(0, (layoutWidth(zone()) - sheetWidth()) / 2);
-  return { page: index + 1, x: (clientX - left) / s, y: (fromTop - index * step) / s };
+  return { page: index + 1, x: (clientX - left) / s, y: (fromTop - topOf(index, s)) / s };
 }
 /** Point du carnet au milieu de ce que l'on voit. */
 const centre = () => pointAt(zoneWidth() / 2, screen.view / 2);
@@ -147,13 +167,15 @@ const centre = () => pointAt(zoneWidth() / 2, screen.view / 2);
 /** Fait défiler la page jusqu'à mettre ce point du carnet au milieu de l'écran. */
 async function scrollToPoint(page: number, y: number) {
   const s = scale();
-  const top = screen.toolbar(zoneWidth()) + (page - 1) * (PAGE_HEIGHT * s + GAP) + y * s;
+  const top = screen.toolbar(zoneWidth()) + topOf(page - 1, s) + y * s;
   await act(async () => void (host.scrollTop = top - screen.view / 2));
   await settle();
 }
 
-async function mount(count: number, width: number) {
+/** `sizes` : taille des premières pages (`undefined` : sans taille) ; les autres sont des A4. */
+async function mount(count: number, width: number, sizes: NotebookPage['size'][] = []) {
   screen.outer = width;
+  heights = Array.from({ length: count }, (_, i) => UNITS.get(sizes[i] ?? {}) ?? PAGE_HEIGHT);
   host = document.createElement('div');
   host.className = 'page-scroll';
   Object.defineProperty(host, 'clientHeight', { get: () => screen.view });
@@ -177,6 +199,7 @@ async function mount(count: number, width: number) {
   const pages: NotebookPage[] = Array.from({ length: count }, (_, i) => ({
     id: `p${i + 1}`,
     strokes: [],
+    ...(sizes[i] ? { size: sizes[i] } : {}),
   }));
   const content: NotebookContent = { paper: 'blank', pages };
   const page = { id: 'nb', kind: 'notebook', title: 'Croquis', content } as unknown as Page;
@@ -342,6 +365,46 @@ describe('ce que l’on regarde reste à l’écran quand l’échelle change (#
     }
   });
 
+  it('des pages de hauteurs différentes : le même point du carnet reste au milieu (ADR 0022)', async () => {
+    screen.toolbar = (zone) => (zone < 600 ? 40 : 0);
+    // Avant la page 7 : deux pages en paysage et une page haute. La chercher par une multiplication
+    // (toutes les pages à la hauteur d'un A4) la placerait ailleurs.
+    await mount(12, 1000, [undefined, LANDSCAPE, LANDSCAPE, undefined, TALL]);
+    for (const [page, y] of [
+      [7, 700],
+      [3, 400],
+      [5, 1800],
+    ]) {
+      await resizeZone(1000);
+      await scrollToPoint(page, y);
+      expect(pageLabel()).toBe(`Page ${page} sur 12`);
+      for (const width of [500, 329, 1000]) {
+        await resizeZone(width);
+        expect(centre().page).toBe(page);
+        expect(Math.abs(centre().y - y)).toBeLessThan(1 / scale() + 0.01);
+        expect(pageLabel()).toBe(`Page ${page} sur 12`);
+      }
+    }
+  });
+
+  it('une page ajoutée : le milieu se lit dans le carnet tel qu’il est devenu', async () => {
+    // Fenêtre basse : la dernière page peut rester au milieu à toutes les largeurs, sans que le
+    // défilement bute sur le bas du carnet.
+    screen.view = 300;
+    await mount(2, 1000, [LANDSCAPE, LANDSCAPE]);
+    await act(async () => $('.notebook-add-page').click());
+    await settle();
+    expect(pageCount()).toBe(3);
+    // Dans la page ajoutée, que la table du premier rendu ne connaît pas.
+    await scrollToPoint(3, 700);
+    expect(pageLabel()).toBe('Page 3 sur 3');
+    for (const width of [500, 329, 1000]) {
+      await resizeZone(width);
+      expect(centre().page).toBe(3);
+      expect(Math.abs(centre().y - 700)).toBeLessThan(1 / scale() + 0.01);
+    }
+  });
+
   it('pas à pas, le milieu ne glisse pas : chaque pas ne perd pas sa fraction de pixel', async () => {
     screen.toolbar = (zone) => (zone < 600 ? 40 : 0);
     await mount(12, 1000);
@@ -395,39 +458,46 @@ describe('ce que l’on regarde reste à l’écran quand l’échelle change (#
     expect(Math.abs(centre().y - start.y)).toBeLessThan(1.5);
   });
 
-  it('Ctrl + molette : le point sous le pointeur y reste, en largeur comme en hauteur', async () => {
-    await mount(12, 623);
-    await scrollToPoint(3, 500);
-    // Hors du milieu de l'écran, dans la page.
-    const [x, y] = [150, 260];
-    const before = pointAt(x, y);
-    const wheel = (deltaY: number) =>
-      act(async () => {
-        $('.notebook-pages').dispatchEvent(
-          new WheelEvent('wheel', {
-            deltaY,
-            ctrlKey: true,
-            clientX: x,
-            clientY: y,
-            bubbles: true,
-            cancelable: true,
-          }),
-        );
-      });
-    for (let i = 0; i < 4; i++) {
-      await wheel(-120);
-      await settle();
-      await relayout();
-    }
-    // Au-delà de 100 % : la page déborde, le point est remis en place par les deux défilements.
-    expect(sheetWidth()).toBeGreaterThan(1000);
-    expect(zone().scrollLeft).toBeGreaterThan(0);
-    const after = pointAt(x, y);
-    expect(after.page).toBe(before.page);
-    // À un pixel près à l'échelle de départ (les défilements sont tronqués).
-    expect(Math.abs(after.x - before.x)).toBeLessThan(1 / 0.623);
-    expect(Math.abs(after.y - before.y)).toBeLessThan(1 / 0.623);
-  });
+  it.each([
+    ['', [] as NotebookPage['size'][]],
+    [' (pages de hauteurs différentes)', [undefined, LANDSCAPE, LANDSCAPE, undefined, TALL]],
+  ])(
+    'Ctrl + molette%s : le point sous le pointeur y reste, en largeur comme en hauteur',
+    async (_, sizes) => {
+      await mount(12, 623, sizes);
+      // Avec des hauteurs mêlées, la page 3 (en paysage) ne commence pas à deux hauteurs d'A4.
+      await scrollToPoint(3, 500);
+      // Hors du milieu de l'écran, dans la page.
+      const [x, y] = [150, 260];
+      const before = pointAt(x, y);
+      const wheel = (deltaY: number) =>
+        act(async () => {
+          $('.notebook-pages').dispatchEvent(
+            new WheelEvent('wheel', {
+              deltaY,
+              ctrlKey: true,
+              clientX: x,
+              clientY: y,
+              bubbles: true,
+              cancelable: true,
+            }),
+          );
+        });
+      for (let i = 0; i < 4; i++) {
+        await wheel(-120);
+        await settle();
+        await relayout();
+      }
+      // Au-delà de 100 % : la page déborde, le point est remis en place par les deux défilements.
+      expect(sheetWidth()).toBeGreaterThan(1000);
+      expect(zone().scrollLeft).toBeGreaterThan(0);
+      const after = pointAt(x, y);
+      expect(after.page).toBe(before.page);
+      // À un pixel près à l'échelle de départ (les défilements sont tronqués).
+      expect(Math.abs(after.x - before.x)).toBeLessThan(1 / 0.623);
+      expect(Math.abs(after.y - before.y)).toBeLessThan(1 / 0.623);
+    },
+  );
 });
 
 describe('la barre verticale ne fait pas osciller la largeur (#628)', () => {

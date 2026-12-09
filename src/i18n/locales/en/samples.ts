@@ -559,6 +559,15 @@ export const samples: Messages['samples'] = {
       meetings: 'Meetings',
     },
     folder: 'Demo',
+    /** Carnet d'exemple du moteur de démonstration : une page en paysage (ADR 0022). */
+    sizedNotebook: {
+      title: 'Kitchen garden plans',
+      sowing: 'This season’s sowing',
+      plan: 'Kitchen garden plan',
+      spring: 'To do in spring',
+      beds: 'Beds',
+      shed: 'Shed',
+    },
     /** Tableau blanc d'exemple du moteur de démonstration (ADR 0023). */
     whiteboard: {
       title: 'Kick-off workshop',

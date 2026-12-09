@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { getFullPage } from '@/features/export/fullPage';
-import { notebookSvgBodies } from '@/features/export/svg';
-import { PAGE_HEIGHT, PAGE_WIDTH } from '@/features/ink/strokes';
+import { pageSize, type PageSize } from '@/features/ink/pageSize';
 import { useT, type MessageKey } from '@/i18n';
 import type { Page, PageVersion } from '@/lib/types';
 import {
@@ -15,6 +14,7 @@ import {
   type DocEntry,
   type TextPart,
 } from './compare';
+import { notebookPageAt, notebookThumb } from './notebookThumb';
 
 /** Au-delà, la liste des changements s'arrête (le reste est compté, pas montré). */
 const SHOWN = 500;
@@ -272,29 +272,34 @@ function DocumentChanges({ entries }: { entries: DocEntry[] }) {
   );
 }
 
-/** Miniature d'une page de carnet : SVG en image (aucun script ne s'y exécute). */
+/**
+ * Miniature d'une page de carnet : SVG en image (aucun script ne s'y exécute), à la taille de la
+ * page (ADR 0022 §5). Toutes ont la même largeur ; la hauteur suit les proportions de la page.
+ * `like` : taille de la page de l'autre côté, que prend la place vide d'une page absente.
+ */
 function Thumb({
   content,
   index,
   label,
+  like,
 }: {
   content: unknown;
   index: number | null;
   label: string;
+  like: PageSize;
 }) {
-  const src = useMemo(() => {
-    if (index === null) return null;
-    const notebook = content as { pages?: unknown[] };
-    const page = notebook.pages?.[index - 1];
-    if (!page) return null;
-    const [body] = notebookSvgBodies({ ...notebook, pages: [page] });
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}">${body}</svg>`;
-    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-  }, [content, index]);
-  return src ? (
-    <img className="version-thumb" src={src} alt={label} />
+  const thumb = useMemo(() => notebookThumb(content, index), [content, index]);
+  const { width, height } = thumb?.size ?? like;
+  const style = { aspectRatio: `${width} / ${height}` };
+  return thumb ? (
+    <img
+      className="version-thumb"
+      style={style}
+      src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(thumb.svg)}`}
+      alt={label}
+    />
   ) : (
-    <span className="version-thumb empty" aria-hidden />
+    <span className="version-thumb empty" style={style} aria-hidden />
   );
 }
 
@@ -323,11 +328,13 @@ function NotebookChanges({
                 content={before.content}
                 index={entry.before}
                 label={t('versions.compare.thumbBefore', { n: entry.before ?? 0 })}
+                like={pageSize(notebookPageAt(after.content, entry.after))}
               />
               <Thumb
                 content={after.content}
                 index={entry.after}
                 label={t('versions.compare.thumbAfter', { n: entry.after ?? 0 })}
+                like={pageSize(notebookPageAt(before.content, entry.before))}
               />
             </span>
           </Item>

@@ -1,10 +1,12 @@
-import { PAGE_HEIGHT, PAGE_WIDTH } from './strokes';
+import { pageSize, type PageSize } from './pageSize';
 
 /**
  * Fond PDF d'une page de carnet (#108) : une page d'un PDF importé, gardé en pièce jointe, posée
- * sous l'encre. Les pages du carnet gardent leur taille (A4, 1000 × 1414 unités) : la page PDF y
- * est « contenue », centrée si elle est en portrait, en haut si elle est en paysage (la place
- * libre en dessous sert aux notes, comme sous une diapositive). Logique pure, testée.
+ * sous l'encre. La page PDF est « contenue » dans la page du carnet, à la taille de celle-ci
+ * (`pageSize`, ADR 0022 §1) : centrée si elle est en portrait, en haut si elle est en paysage.
+ * Sur une page sans taille propre (un A4 en portrait), la place libre sous un PDF en paysage sert
+ * aux notes, comme sous une diapositive ; sur une page aux proportions de son PDF, le PDF remplit
+ * la page. Il n'y a pas d'autre mode de placement. Logique pure, testée.
  */
 export interface PdfBackground {
   /** Pièce jointe du PDF d'origine. */
@@ -40,36 +42,49 @@ export function readPdfBackground(value: unknown): PdfBackground | null {
   return { ref: v.ref, page: v.page as number, width: v.width, height: v.height };
 }
 
-/** Place de la page PDF sur la page du carnet, en unités de page. */
-export function pdfFrame(bg: Pick<PdfBackground, 'width' | 'height'>): Rect {
-  const scale = Math.min(PAGE_WIDTH / bg.width, PAGE_HEIGHT / bg.height);
+/** Largeur et hauteur d'une page de carnet, en unités : ce que rend `pageSize`. */
+export type PageBox = Pick<PageSize, 'width' | 'height'>;
+
+/** Page sans taille propre : la valeur par défaut des essais d'avant l'ADR 0022, gardés tels quels. */
+const PLAIN_PAGE: PageBox = pageSize(null);
+
+/**
+ * Place de la page PDF sur la page du carnet, en unités de page. `page` : la taille de la page
+ * qui la porte (`pageSize(page)`). Tout appelant la donne : un essai refuse l'appel sans elle
+ * hors des essais (`pageSize.guard.test.ts`), où l'absence vaut une page sans taille propre.
+ */
+export function pdfFrame(
+  bg: Pick<PdfBackground, 'width' | 'height'>,
+  page: PageBox = PLAIN_PAGE,
+): Rect {
+  const scale = Math.min(page.width / bg.width, page.height / bg.height);
   const round = (n: number) => Math.round(n * 10) / 10;
   const width = round(bg.width * scale);
   const height = round(bg.height * scale);
-  const x = round((PAGE_WIDTH - width) / 2);
+  const x = round((page.width - width) / 2);
   const landscape = bg.width > bg.height;
-  const y = landscape ? 0 : round((PAGE_HEIGHT - height) / 2);
+  const y = landscape ? 0 : round((page.height - height) / 2);
   return { x, y, width, height };
 }
 
 /**
  * Parties de la page hors du PDF (au plus quatre bandes) : le papier n'y est dessiné qu'à
- * l'export, la page PDF d'origine couvrant le reste.
+ * l'export, la page PDF d'origine couvrant le reste. `page` : comme pour `pdfFrame`.
  */
-export function outsideFrame(frame: Rect): Rect[] {
+export function outsideFrame(frame: Rect, page: PageBox = PLAIN_PAGE): Rect[] {
   const bands: Rect[] = [
-    { x: 0, y: 0, width: PAGE_WIDTH, height: frame.y },
+    { x: 0, y: 0, width: page.width, height: frame.y },
     {
       x: 0,
       y: frame.y + frame.height,
-      width: PAGE_WIDTH,
-      height: PAGE_HEIGHT - frame.y - frame.height,
+      width: page.width,
+      height: page.height - frame.y - frame.height,
     },
     { x: 0, y: frame.y, width: frame.x, height: frame.height },
     {
       x: frame.x + frame.width,
       y: frame.y,
-      width: PAGE_WIDTH - frame.x - frame.width,
+      width: page.width - frame.x - frame.width,
       height: frame.height,
     },
   ];

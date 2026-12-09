@@ -1,7 +1,7 @@
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { attachmentUrl } from '@/lib/attachments';
 import { backend } from '@/lib/backend';
-import { MAX_PDF_PAGES, MAX_PDF_SIZE, type PdfBackground } from './pdfBackground';
+import { MAX_PDF_PAGES, MAX_PDF_SIZE, type PageBox, type PdfBackground } from './pdfBackground';
 import { readPageLinks, resolvePdfPage, type PdfInternalTarget, type PdfLink } from './pdfLinks';
 
 /**
@@ -125,17 +125,18 @@ const MAX_LINK_PAGES = 32;
  * Liens d'une page PDF (#562), lus à la demande : pdf.js analyse les annotations de cette page
  * seule, dans son worker, et le fil de l'interface n'en reçoit que la liste. Jamais de parcours
  * des liens du fichier entier (un planificateur en a jusqu'à 100 000). Les dernières pages lues
- * restent en mémoire, les plus anciennes sont oubliées.
+ * restent en mémoire, les plus anciennes sont oubliées. `size` : la taille de la page du carnet
+ * qui porte ce fond ; les zones en dépendent, elle fait donc partie de la clé.
  */
-export function pdfPageLinks(bg: PdfBackground): Promise<PdfLink[]> {
-  const key = `${bg.ref}#${bg.page}#${bg.width}x${bg.height}`;
+export function pdfPageLinks(bg: PdfBackground, size: PageBox): Promise<PdfLink[]> {
+  const key = `${bg.ref}#${bg.page}#${bg.width}x${bg.height}@${size.width}x${size.height}`;
   let found = pageLinks.get(key);
   if (found) {
     pageLinks.delete(key);
     pageLinks.set(key, found);
     return found;
   }
-  found = pdfDocument(bg.ref).then((doc) => readPageLinks(doc, bg));
+  found = pdfDocument(bg.ref).then((doc) => readPageLinks(doc, bg, size));
   // Un échec (PDF absent ou abîmé) n'est pas gardé : la page sera relue à son retour à l'écran.
   found.catch(() => pageLinks.delete(key));
   pageLinks.set(key, found);

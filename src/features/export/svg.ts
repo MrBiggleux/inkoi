@@ -15,6 +15,7 @@ import {
   type Measure,
 } from '@/features/ink/pageObjects';
 import { paletteOf } from '@/features/ink/paper';
+import { pageSize, type PageSize } from '@/features/ink/pageSize';
 import { fontMeasure } from '@/features/ink/textMeasure';
 import { FONT_STACKS } from '@/features/theme/tokens';
 import { pagePaper, readNotebook } from '@/lib/notebook';
@@ -90,9 +91,13 @@ function textsSvg(page: NotebookPage, family: string, color: string, measure: Me
 }
 
 /**
- * Une page : fond de papier, images et textes (#107), puis tracés, en unités de page
- * (1000 × 1414). `images` : données des images, lues par `notebookImageData` (sans elles, les
- * images sont omises).
+ * Une page : fond de papier, images et textes (#107), puis tracés, en unités de page, **à la
+ * taille de la page** (`pageSize`, ADR 0022 §1) : son papier et la place de son fond PDF en
+ * viennent. C'est aussi le dessin des miniatures de la comparaison de versions. `images` :
+ * données des images, lues par `notebookImageData` (sans elles, les images sont omises).
+ *
+ * Les exports posent encore ce dessin dans une feuille A4 (`notebookToSvg`, `html.ts`, `pdf.ts`) :
+ * le lot 3 de l'ADR 0022 les met à la taille de chaque page.
  */
 export function notebookPageSvgBody(
   notebook: NotebookContent,
@@ -101,8 +106,9 @@ export function notebookPageSvgBody(
   options: NotebookSvgOptions = {},
 ): string {
   const { paper: style, paperColor } = pagePaper(notebook, page);
-  const paper = svgInner(paperSvg(style, paperColor, { width: PAGE_WIDTH, height: PAGE_HEIGHT }));
-  const background = pdfBackgroundSvg(page, paper, images, options);
+  const size = pageSize(page);
+  const paper = svgInner(paperSvg(style, paperColor, { width: size.width, height: size.height }));
+  const background = pdfBackgroundSvg(page, size, paper, images, options);
   const strokes = paintOrder(page.strokes ?? [])
     .map((stroke) => {
       const d = outlineToSvgPath(strokeOutline(stroke));
@@ -130,15 +136,16 @@ export function notebookPageSvgBody(
  */
 function pdfBackgroundSvg(
   page: NotebookPage,
+  size: PageSize,
   paper: string,
   images: ImageData,
   { pdfUnder }: NotebookSvgOptions,
 ): string {
   const bg = readPdfBackground(page.pdf);
   if (!bg) return `<g class="paper">${paper}</g>`;
-  const f = pdfFrame(bg);
+  const f = pdfFrame(bg, size);
   if (pdfUnder) {
-    const bands = outsideFrame(f);
+    const bands = outsideFrame(f, size);
     if (!bands.length) return '';
     const id = `outside-${escapeXml(page.id)}`;
     const rects = bands
@@ -176,7 +183,8 @@ const PAGE_GAP = 40;
 
 /**
  * SVG autonome au format A4 physique (210 × 297 mm par page). Plusieurs pages : l'une sous
- * l'autre, séparées d'un petit espace.
+ * l'autre, séparées d'un petit espace. Chaque page y occupe encore la hauteur d'un A4 : le lot 3
+ * de l'ADR 0022 l'empile à sa hauteur.
  */
 export function notebookToSvg(title: string, content: unknown, images?: ImageData): string {
   const bodies = notebookSvgBodies(content, images);
