@@ -5,7 +5,8 @@
   prototype W1.0 : canevas maison gardé, zoom minimum à 2 %, mémoire des tuiles bornée, remèdes du rendu sur un
   poste lent gardés comme des options. **Deux amendements du § 4 acceptés** le 8 décembre 2026, après les constats du
   lot W1.1 : les objets qui ne sont pas des tracés vivent dans l'état de l'enveloppe, et la copie figée qu'un appareil
-  resté en arrière republie n'apporte que ses métadonnées.
+  resté en arrière republie n'apporte que ses métadonnées. **Troisième amendement du § 4 accepté** le 9 décembre 2026
+  (#653) : un tableau est tenu en Yjs dès sa création, et la synchronisation ne l'amorce plus jamais.
 - Épique : aucune encore. Les lots du § 9 entreront à part dans `scripts/github/backlog.mjs` et la
   [ROADMAP](../ROADMAP.md), avec l'accord de l'auteur, sous un code libre (`W1` est proposé).
 - Révise : l'ADR [0008](0008-bibliotheques-de-diagrammes.md) pour son tableau blanc (« React Flow pour tout, encre et
@@ -574,10 +575,41 @@ v0.1) :
     arrière (titre, place) est pris, et dit une fois aux autres ;
   - « tenu en Yjs ailleurs » se lit sur **toutes** les versions de page du coffre, pas sur la seule qui l'emporte :
     la copie figée prolonge la version de l'appareil à jour, et un appareil qui rejoint attend les journaux au lieu
-    d'amorcer ses propres états depuis elle.
+    d'amorcer ses propres états depuis elle. _Remplacé par l'amendement du 9 décembre 2026, ci-dessous_ : un tableau
+    est tenu en Yjs partout où il a été créé, et plus aucune version n'est lue pour le savoir.
 
   La règle ne vaut que pour les tableaux : celle des documents, carnets et diagrammes (`docs/SYNC-FORMAT.md` § 4) ne
   change pas.
+
+- **Un tableau est tenu en Yjs dès sa création.** _Amendement du 9 décembre 2026, accepté par l'auteur ce jour-là_
+  (#653). Le texte d'origine reprenait l'amorce des carnets : « comme pour un carnet, après un passage, un tableau
+  déjà à jour reçoit ses états (l'enveloppe, plus un par région qui a des tracés), au nom d'un client dérivé de son
+  identifiant et de son contenu : deux appareils au même tableau créent la même amorce »
+  (`docs/SYNC-FORMAT.md`, « Tableaux blancs », avant ce lot). Un tableau n'avait donc d'états qu'après son premier
+  passage, et un appareil qui le recevait sans ses journaux pouvait amorcer les siens depuis une copie qui n'était
+  plus celle de l'amorce d'origine : des états rivaux (« Ce que la règle ne couvre pas », plus bas). La règle :
+  - **à la création**, la page et l'état de son enveloppe, vide, sont écrits dans la même transaction, synchronisation
+    configurée ou non. Une région reçoit son état à son premier tracé, comme avant. Créer un tableau, c'est toute
+    création faite sur cet appareil : le menu, la duplication, un modèle, la copie d'une version restaurée, la copie
+    modifiable d'un tableau qui attend ;
+  - **un tableau n'est plus jamais amorcé**, ni par la synchronisation, ni par une écriture, ni par le retour de la
+    corbeille. L'amorce tardive disparaît pour ce type ; celle des carnets, des diagrammes et des documents ne change
+    pas ;
+  - **un tableau sans état d'enveloppe n'a pas été créé ici** : il est arrivé sans ses journaux (version de page du
+    coffre, archive, corbeille ou base d'avant ce lot). Il **attend ses journaux**, en lecture seule, et n'amorce
+    rien. La règle se lit à l'absence de la ligne d'état : aucune migration ne passe sur les bases ;
+  - **toute version de page d'un tableau publiée par un appareil à jour est `yjs`**, dès la première. Une version
+    sans `yjs` est donc toujours la copie figée d'un appareil d'avant, et « tenu en Yjs » devient « c'est un
+    tableau » : la règle des métadonnées seules (amendement du 8 décembre) ne lit plus les autres versions du coffre ;
+  - **l'appareil qui rejoint en ne lisant que la copie figée** d'un appareil d'avant range cette copie, attend les
+    journaux et n'amorce rien. Quand ils arrivent, il rejoint les autres, avec le même tableau ;
+  - **quand les journaux ne viennent pas** (tableau d'une archive, appareil d'origine disparu), le tableau reste
+    lisible, son titre et sa place se changent, et l'on en sort par une copie : « Faire une copie modifiable »
+    (#649, étendue au tableau par ce lot) ou une version restaurée comme copie. La copie est un tableau créé ici.
+
+  Ce que l'amendement coûte : les états d'un tableau sont en base même sans synchronisation (leur poids s'ajoute à
+  celui des régions rangées), et chaque tracé est reporté dans l'état de sa région dès le premier. Chiffres dans
+  `docs/PERFORMANCE.md`, « Tableau blanc tenu en Yjs dès sa création (#653) ».
 
 - **Versions de la page (ADR 0018)** : un morceau par région, plus l'enveloppe, comme les pages d'un carnet. Deux
   versions qui ne diffèrent que d'un tracé ne stockent qu'une région de plus. Restaurer écrit les régions comme une
@@ -847,13 +879,18 @@ siennes. Ce que les essais avec de vrais passages tiennent (`tests/whiteboard_sy
 Ce que la règle ne couvre pas :
 
 - **renommage des deux côtés à la fois** : la règle générale décide (`Candidate::key` : la version tenue en Yjs
-  l'emporte), le titre de l'appareil d'avant est perdu et le conflit est signalé, sans copie ;
-- **copie figée lue seule** : un appareil à jour qui rejoint et ne trouve dans le coffre que la version de l'appareil
-  d'avant (ni celle de l'appareil à jour, ni aucun journal du tableau : le client de synchronisation des fichiers n'a
-  copié que ce dossier) la prend pour un tableau ordinaire et amorce ses états depuis elle. L'amorce ne dépend que du
-  contenu : si la copie figée est celle de l'amorce d'origine, les états sont les mêmes ; sinon (tableau renommé
-  après avoir été dessiné), ils sont rivaux. Le lever demande de toucher à la règle générale des versions de page
-  (une version dominée, lue plus tard, n'est plus examinée) : laissé à un lot à part, avant W1.2.
+  l'emporte), le titre de l'appareil d'avant est perdu et le conflit est signalé, sans copie. L'amendement du
+  9 décembre 2026 n'y change rien ;
+- **l'appareil d'avant republie toujours sa copie figée** après chaque version de page reçue : la règle des
+  métadonnées seules reste donc nécessaire après l'amendement du 9 décembre 2026, qui ne la remplace pas ;
+- **copie figée lue seule** : _levé par l'amendement du 9 décembre 2026_ (#653, plus bas). Le texte du 8 décembre
+  disait : « un appareil à jour qui rejoint et ne trouve dans le coffre que la version de l'appareil d'avant (ni celle
+  de l'appareil à jour, ni aucun journal du tableau : le client de synchronisation des fichiers n'a copié que ce
+  dossier) la prend pour un tableau ordinaire et amorce ses états depuis elle. L'amorce ne dépend que du contenu : si
+  la copie figée est celle de l'amorce d'origine, les états sont les mêmes ; sinon (tableau renommé après avoir été
+  dessiné), ils sont rivaux. Le lever demande de toucher à la règle générale des versions de page (une version
+  dominée, lue plus tard, n'est plus examinée) : laissé à un lot à part, avant W1.2. » La règle générale n'a pas été
+  touchée : c'est l'amorce qui a disparu.
 
 **2. Les objets à carte de champs vivent dans l'état de l'enveloppe.** L'état d'une région ne porte plus que ses
 tracés. Un changement de région devient un changement de champs de position, fusionné champ par champ :
@@ -881,6 +918,55 @@ exemplaire. Ce qui en découle :
   garde l'amendement avec ces deux lignes connues, qu'il ne corrige pas. Chiffres dans `docs/PERFORMANCE.md`,
   « Tableau blanc : cœur (lot W1.1) », « Second tour ».
 
+### Amendement du § 4, accepté le 9 décembre 2026 (#653)
+
+Le cas laissé ouvert le 8 décembre (« copie figée lue seule ») a été tranché par l'auteur le 9 décembre 2026 : **un
+tableau blanc est tenu en Yjs dès sa création**, avant toute écriture et toute publication, que la synchronisation
+soit configurée ou non. La règle est écrite dans le § 4 ; ce lot l'implémente sans toucher à la règle générale des
+versions de page ni à l'amorce des carnets, des diagrammes et des documents.
+
+Ce que les états rivaux auraient fait : `wbItems` est une carte par identifiant, deux amorces ne doublent donc pas
+les objets. Mais l'amorce de l'appareil qui rejoint aurait réécrit chaque objet de la copie figée, en retard sur le
+tableau : un objet effacé depuis serait revenu chez tous, et un champ changé depuis aurait pu reprendre sa valeur
+d'avant. Rien de cela n'arrive si l'appareil attend les journaux.
+
+Ce que les essais tiennent (`ywhiteboard/tests.rs`, `awaiting_copy.rs`, `tests/whiteboard_sync.rs`,
+`tests/awaiting_journal.rs`) :
+
+- chaque chemin qui crée un tableau le laisse tenu en Yjs, et aucun chemin qui en reçoit un ne l'amorce : création,
+  duplication et modèle (création puis écriture de la page), version restaurée sur place ou comme copie, retour de
+  la corbeille (les états reviennent avec le tableau ; un tableau mis à la corbeille sans état revient en attente),
+  archive importée (il attend), page reçue du coffre (il attend ce qui n'est pas arrivé), copie modifiable ;
+- trois appareils dont un d'avant : le tableau est dessiné puis renommé, un appareil rejoint en ne lisant que le
+  dossier de l'appareil d'avant, n'amorce rien et attend en lecture seule ; les journaux arrivent, les trois ont le
+  même tableau, et ce que l'un a effacé ne revient pas ;
+- un tableau créé puis publié dans le même passage est `yjs` dès sa première version ; un tableau sans état n'est
+  amorcé par aucun passage ;
+- les essais de l'amendement du 8 décembre passent sans modification.
+
+Ce qui change autour :
+
+- **le journal vide d'un tableau neuf est publié** : il lève l'attente de l'appareil qui a reçu la page d'un tableau
+  où rien n'a encore été écrit ;
+- **lecture d'un tableau jamais écrit ici** : son contenu en base est `null`, et il peut maintenant recevoir une
+  région par un journal avant son enveloppe. Ses objets se lisent sous l'enveloppe que sa première écriture
+  poserait, sans qu'elle soit écrite en base (`docs/formats/whiteboard.md`) ;
+- **copie modifiable** (#649) : elle accepte un tableau qui attend (enveloppe ou région). La copie est un tableau
+  créé ici, qui reprend tout ce qui est présent par le rangement en régions (le chemin de `whiteboards_write`), pas
+  par l'écriture de page, qui refuserait ce qu'un tableau reçu peut porter (un objet sans identifiant). L'original
+  continue d'attendre. `missing_pages` vaut
+  toujours 0 pour un tableau : rien ne compte ses régions, une région dont le journal n'est pas arrivé est copiée
+  telle qu'elle est rangée ici ;
+- **pièces jointes** : l'état Yjs cite une image tant que ses mises à jour ne sont pas refondues. Un tableau étant
+  toujours tenu, une image qu'on en retire reste citée jusqu'à cette fusion, comme dans un document ;
+- **tableau d'une archive** : l'archive ne porte pas les états (`archive.rs`). Un tableau importé attend donc, même
+  sur un appareil sans synchronisation, et l'on en sort par une copie. L'amorcer à l'import referait le défaut :
+  l'archive ne dit pas si un autre appareil tient ce tableau. À revoir avec la vue (#620), question laissée à
+  l'auteur dans la PR du lot ;
+- **version 0.2.0-beta.13** (cœur du tableau sans vue, amorce tardive) : aucun tableau n'y est créé par
+  l'interface. Devant un tableau d'un appareil à jour, toujours `yjs`, elle attend les journaux ; elle garde le
+  défaut si elle ne lit que la copie figée d'un appareil d'avant, jusqu'à sa mise à jour.
+
 ## Ce qui n'a pas été vérifié
 
 - **Les deux moteurs dans une vraie WebView** : le prototype W1.0 (§ 2) a été mesuré dans Chromium et WebKit sans
@@ -905,6 +991,14 @@ exemplaire. Ce qui en découle :
   de l'essai sur le code d'avant).
 - **Une vraie version publiée d'avant** devant un tableau : la sonde du lot W1.1 fait tourner le cœur du commit
   `e87132f` dans ses essais, pas l'application installée, ni sur macOS ni sur Windows.
+- **Une vraie 0.2.0-beta.13 devant un appareil tenu par l'amendement du 9 décembre 2026** : son comportement (elle
+  attend les journaux d'un tableau toujours `yjs`, elle garde l'amorce tardive devant une copie figée lue seule) est
+  lu dans son code, pas essayé avec son binaire. Dans les essais de ce lot, l'appareil d'avant est celui de la sonde
+  (`OlderDevice`), qui ne connaît pas le type.
+- **Un tableau tenu en Yjs dès sa création, écrit par une vraie vue** : la vue n'existe pas encore (#620). Le poids
+  des états sans synchronisation et le temps d'un tracé sont mesurés par l'outil, pas au stylet.
+- **Un tableau qui attend sans fin** (archive importée, appareil d'origine disparu) : le cœur le tient en lecture
+  seule et la copie modifiable en sort ; l'avis et son bouton ne sont pas écrits (#620).
 - **Les thèmes d'Excalidraw** au-delà du clair et du sombre : repris de l'ADR 0008, pas revérifiés. Le poids, la
   licence et l'origine des polices, eux, ont été vérifiés sur la version 0.18.1.
 - **Le pincement du pavé tactile** (reçu comme une molette avec Ctrl dans Chromium) dans les trois WebView :

@@ -479,6 +479,12 @@ pub(crate) fn split(content: &Value) -> Option<Split> {
     })
 }
 
+/// Enveloppe sous laquelle se lit un tableau créé et jamais écrit ici dont une région a reçu des
+/// objets : celle que sa première écriture poserait ([`SqliteStore::whiteboard_write`]).
+fn unwritten_envelope(schema: u16) -> Value {
+    serde_json::json!({ "schema": schema, "items": [] })
+}
+
 /// Le contenu (tel qu'il est en base) garde-t-il des objets qui se rangent dans une région ?
 /// C'est l'état d'un tableau reçu par une version d'Inkoi qui ne connaissait pas ce type.
 fn holds_inline_items(content: &Value) -> bool {
@@ -773,6 +779,13 @@ impl SqliteStore {
         page.kind == PageKind::Whiteboard && content::is_writable(&page.kind, page.schema)
     }
 
+    /// Le contenu en base est-il une enveloppe dont les objets sont dans les régions ? Vrai
+    /// aussi pour `null` (tableau créé, pas encore écrit ici) ; faux pour un tableau resté
+    /// entier dans son JSON.
+    fn has_region_envelope(content: &Value) -> bool {
+        content.is_null() || (content.is_object() && !holds_inline_items(content))
+    }
+
     /// Objets d'une région tels qu'ils sont rangés (JSON), `None` si elle n'existe pas.
     fn region_text(&self, board: &str, key: RegionKey) -> Result<Option<String>> {
         Ok(self
@@ -928,13 +941,21 @@ impl SqliteStore {
     /// Remet les objets des régions dans le contenu d'un tableau lu : la forme d'échange. Un
     /// tableau resté entier dans son JSON (reçu par une version d'avant, pas encore rangé) est
     /// rendu tel quel : son JSON fait foi.
+    ///
+    /// Un tableau créé et jamais écrit ici (contenu `null`) peut avoir des régions : tenu en Yjs
+    /// dès sa création (#653), il reçoit le journal d'un autre appareil avant d'avoir une
+    /// enveloppe. Ses objets se lisent quand même, sous l'enveloppe que sa première écriture
+    /// poserait.
     pub(crate) fn assemble_whiteboard(&self, page: &mut Page) -> Result<()> {
-        if !Self::is_stored_whiteboard(page) || !page.content.is_object() || holds_inline_items(&page.content) {
+        if !Self::is_stored_whiteboard(page) || !Self::has_region_envelope(&page.content) {
             return Ok(());
         }
         let regions = self.stored_whiteboard_regions(&page.id)?;
         if regions.is_empty() {
             return Ok(());
+        }
+        if page.content.is_null() {
+            page.content = unwritten_envelope(page.schema);
         }
         let mut items = match page.content.get_mut("items").map(Value::take) {
             Some(Value::Array(items)) => items,
@@ -950,11 +971,21 @@ impl SqliteStore {
     /// Tableau tel que l'interface l'ouvre : son enveloppe, et dans `regions` le résumé de chaque
     /// région. `None` pour une autre page, ou pour un tableau resté entier dans son JSON (rendu
     /// avec tous ses objets, sans `regions` : les lire à la demande ne trouverait rien).
+    ///
+    /// Un tableau créé et jamais écrit ici (contenu `null`) qui a reçu des régions par un journal
+    /// est rendu sous l'enveloppe que sa première écriture poserait ; sans région, il reste
+    /// `null`.
     pub(crate) fn light_whiteboard(&self, page: &mut Page) -> Result<bool> {
-        if !Self::is_stored_whiteboard(page) || !page.content.is_object() || holds_inline_items(&page.content) {
+        if !Self::is_stored_whiteboard(page) || !Self::has_region_envelope(&page.content) {
             return Ok(false);
         }
         let summaries = self.whiteboard_region_summaries(&page.id)?;
+        if page.content.is_null() {
+            if summaries.is_empty() {
+                return Ok(false);
+            }
+            page.content = unwritten_envelope(page.schema);
+        }
         page.content[LIGHT_KEY] = serde_json::to_value(summaries)?;
         Ok(true)
     }
@@ -1247,15 +1278,63 @@ impl SqliteStore {
     /// ([`CoreError::WhiteboardOutOfBounds`]), sauf s'il y était déjà et n'a pas bougé (objet
     /// reçu d'un autre appareil, dont on change la teinte).
     pub fn whiteboard_write(&self, board: &str, write: WhiteboardWrite) -> Result<WhiteboardWritten> {
-        self.transaction(|s| s.whiteboard_write_inner(board, write).map(|(written, _)| written))
+        self.transaction(|s| s.whiteboard_write_inner(board, write, None).map(|(written, _)| written))
+    }
+
+    /// Range dans `board`, un tableau qui vient d'être créé ici, tout ce que porte `content` (un
+    /// tableau entier, tel qu'il se lit ici) : la copie modifiable d'un tableau qui attend son
+    /// journal (#653). Par le chemin de [`Self::whiteboard_write`], pas par `update_page` : chaque
+    /// objet est rangé dans sa région, reporté dans les états de la copie (les siens, posés à sa
+    /// création) et dans le texte cherché, comme si la vue l'y avait écrit.
+    ///
+    /// Ce qui diffère d'une écriture de la vue, parce que ces objets existent déjà ici :
+    /// - les champs de l'enveloppe sont repris tels quels (fond, champs inconnus) ;
+    /// - le second objet d'un doublon reçoit l'identifiant dérivé sous lequel il est déjà rangé
+    ///   ([`stored_ids`]), et un tracé qu'une fusion a laissé dans deux régions sous le même
+    ///   identifiant, celui que la première écriture de la vue lui donnerait ; un objet sans
+    ///   identifiant en reçoit un (aucun état ne le porterait) ;
+    /// - un objet au-delà des bornes du plan est repris où il est, sans refus : il y était déjà.
+    ///
+    /// Une valeur de `items` qui n'est pas un objet JSON n'est pas reprise : rien ne la range.
+    pub(crate) fn whiteboard_take(&self, board: &str, content: &Value) -> Result<()> {
+        let Some(split) = split(content) else {
+            return Ok(());
+        };
+        let mut items = split.envelope;
+        items.extend(split.regions.into_values().flatten());
+        items.retain(Value::is_object);
+        let mut seen: HashMap<String, usize> = HashMap::new();
+        for item in &mut items {
+            let Some(id) = item_id(item).map(str::to_owned) else {
+                item["id"] = Value::String(uuid::Uuid::new_v4().to_string());
+                continue;
+            };
+            let n = seen.entry(id.clone()).or_insert(0);
+            *n += 1;
+            if *n > 1 {
+                item["id"] = Value::String(duplicate_id(&id, place(item).region, *n));
+            }
+        }
+        let write = WhiteboardWrite {
+            items,
+            ..WhiteboardWrite::default()
+        };
+        self.transaction(|s| s.whiteboard_write_inner(board, write, Some(&split.fields)).map(|_| ()))
     }
 
     /// [`Self::whiteboard_write`], et le nombre de régions relues en base (mesures, essais).
     pub fn whiteboard_write_counted(&self, board: &str, write: WhiteboardWrite) -> Result<(WhiteboardWritten, usize)> {
-        self.transaction(|s| s.whiteboard_write_inner(board, write))
+        self.transaction(|s| s.whiteboard_write_inner(board, write, None))
     }
 
-    fn whiteboard_write_inner(&self, board: &str, write: WhiteboardWrite) -> Result<(WhiteboardWritten, usize)> {
+    /// `taken` : champs de l'enveloppe d'un tableau d'ici dont `write` reprend tous les objets
+    /// ([`Self::whiteboard_take`]) ; `None` pour une écriture de la vue.
+    fn whiteboard_write_inner(
+        &self,
+        board: &str,
+        write: WhiteboardWrite,
+        taken: Option<&Map<String, Value>>,
+    ) -> Result<(WhiteboardWritten, usize)> {
         let stored = self.load_stored(board)?;
         let page = self.readable_without_assembly(stored)?;
         if page.kind != PageKind::Whiteboard {
@@ -1265,7 +1344,9 @@ impl SqliteStore {
             return Err(CoreError::ReadOnlyContent(board.to_owned()));
         }
         // Enveloppe reçue avant son journal : rien ne s'écrit, même règle que toute page (#646).
-        if self.doc_awaiting(board)? == Some(true) {
+        // Sans état d'enveloppe du tout, le tableau n'a pas été créé ici (#653) : il attend de
+        // même, et rien n'est amorcé à la place du journal d'un autre appareil.
+        if self.doc_awaiting(board)? != Some(false) {
             return Err(CoreError::AwaitingJournal(board.to_owned()));
         }
         let mut written_ids = HashSet::new();
@@ -1287,6 +1368,13 @@ impl SqliteStore {
             Value::Object(fields) => fields,
             _ => Map::from_iter([("schema".to_owned(), Value::from(page.schema))]),
         };
+        if let Some(taken) = taken {
+            // Le schéma reste celui de la page qui reçoit : il décrit ce qui est écrit ici.
+            let kept = taken
+                .iter()
+                .filter(|(key, _)| !matches!(key.as_str(), "schema" | "items"));
+            fields.extend(kept.map(|(key, value)| (key.clone(), value.clone())));
+        }
         let envelope = match fields.remove("items") {
             Some(Value::Array(items)) => items,
             _ => Vec::new(),
@@ -1403,7 +1491,7 @@ impl SqliteStore {
             };
             let mut item = item.clone();
             let placed = place(&item);
-            if outside_plane(&item) {
+            if taken.is_none() && outside_plane(&item) {
                 let kept = old.as_ref().is_some_and(|old| unmoved(old, &item));
                 if !kept {
                     return Err(CoreError::WhiteboardOutOfBounds(format!("{board}/{id}")));

@@ -2194,8 +2194,12 @@ le contenu de la page : l'index, les relations, les tâches, la recherche et les
     `missingPages` compte celles que `nbOrder` cite sans qu'elles soient ici (0 pour un carnet attendu en
     entier : son ordre n'est pas connu). Refus : page qui n'attend pas (`notAwaitingJournal`, il y a la
     duplication), entrée scellée du journal (même code : elle n'a jamais d'état Yjs, et sa copie sortirait du
-    journal en clair), tableau blanc qui attend (même code : la copie ne couvre que les trois types qui ont un
-    avis, et le tableau n'a pas encore de vue), contenu d'une version plus récente (`readOnlyContent`). Lever l'attente sur la page
+    journal en clair), contenu d'une version plus récente (`readOnlyContent`). **Tableau blanc** (#653) : il se
+    copie aussi, qu'il attende son enveloppe ou une région. La copie est un tableau créé ici, tenu en Yjs dès sa
+    création, qui reprend ce qui est présent par le rangement en régions (`whiteboard_take`, le chemin de
+    `whiteboards_write`) et non par `update_page`, qui refuserait ce qu'un tableau reçu peut porter (un objet
+    sans identifiant) ; elle revient en page légère, et `missingPages` vaut toujours 0 (rien ne compte les
+    régions d'un tableau). Son avis et son bouton viennent avec la vue (#620). Lever l'attente sur la page
     elle-même est écarté : l'amorce et le vrai journal auraient des clients différents, et le texte ou les
     tracés seraient doublés à son arrivée. Le cœur ne sait pas depuis quand une page attend (ni `doc_states` ni
     `sync_pages` ne gardent la date de réception) : l'avis ne le dit pas.
@@ -2601,6 +2605,10 @@ l'écran** ; la vue arrive au lot W1.2. Format : [formats/whiteboard.md](formats
   - un tableau qui attend un journal d'un autre appareil est en lecture seule (`AwaitingJournal`, comme toute page
     qui attend, #646) : en entier tant que son enveloppe l'attend, puis pour les tracés d'une région en attente
     (`SqliteStore::whiteboard_awaiting` dit s'il en reste) ;
+  - un tableau est **tenu en Yjs dès sa création** (#653, ADR 0023 § 4, amendement du 9 décembre 2026) :
+    `create_page` écrit sa page et l'état vide de son enveloppe dans la même transaction
+    (`hold_new_whiteboard`). Un tableau sans état d'enveloppe n'a pas été créé ici : il attend ses journaux, et
+    rien ne l'amorce (`whiteboard_awaiting`, `await_unheld_whiteboard`) ;
   - une écriture sans effet ne change pas la date du tableau.
 - **Ce qui suit** : la corbeille garde les régions telles qu'elles sont rangées et les rend à l'identique, puis
   au niveau de leurs états Yjs si des journaux sont arrivés entre-temps ;
@@ -2608,7 +2616,7 @@ l'écran** ; la vue arrive au lot W1.2. Format : [formats/whiteboard.md](formats
   `Layout::Regions`, enregistrement au format 2 d'un appareil à l'autre) ; la recherche indexe les textes, pas
   l'encre (blocs `w:<identifiant>`, réindexés objet par objet à l'écriture) ; les images comptent comme des
   citations de pièces jointes, dans l'enveloppe comme dans les régions.
-- **Synchronisation** (`ywhiteboard.rs` ; ADR 0023 § 4 et ses amendements du 8 décembre 2026) : un état Yjs
+- **Synchronisation** (`ywhiteboard.rs` ; ADR 0023 § 4 et ses amendements des 8 et 9 décembre 2026) : un état Yjs
   pour l'enveloppe, qui porte tous les objets qui ne sont pas des tracés (une carte de champs par objet, un
   `Y.Text` par texte), et un état par région (`<tableau>@<rx>,<ry>`) pour ses seuls tracés (une valeur chacun) ;
   journal du coffre au format 4. Les tables, elles, restent rangées par régions : une écriture d'objet amende
@@ -2618,10 +2626,13 @@ l'écran** ; la vue arrive au lot W1.2. Format : [formats/whiteboard.md](formats
   de tableau). Une page reçue s'écrit par `import_whiteboard_received` : pour un tableau tenu en Yjs ici, ses
   métadonnées seulement (`import_page_metadata`, aucune région relue, schéma en base gardé, espace du nouveau
   parent) ; une version d'un schéma plus récent est gardée telle quelle ; sinon chaque partie est celle de son
-  état s'il est déjà ici, ou celle de la copie reçue, qui attend son journal. Un état ne s'aligne jamais sur une
-  table qui ne l'a pas absorbé (`docs/SYNC-FORMAT.md`). Devant la copie figée qu'un appareil d'avant republie,
-  `engine::resolve` ne prend que les métadonnées, ne crée pas de copie en conflit et ne répond pas si elles sont
-  déjà celles d'ici.
+  état s'il est déjà ici, ou celle de la copie reçue, qui attend son journal, toujours. Un état ne s'aligne jamais
+  sur une table qui ne l'a pas absorbé (`docs/SYNC-FORMAT.md`). Devant la copie figée qu'un appareil d'avant
+  republie, `engine::resolve` ne prend que les métadonnées, ne crée pas de copie en conflit et ne répond pas si
+  elles sont déjà celles d'ici. La synchronisation n'amorce plus aucun tableau (#653) : elle publie tout tableau
+  `yjs` dès sa première version (`engine::snapshot`), et « tenu en Yjs » se lit au type de la page
+  (`engine::resolve`), sans relire les autres versions du passage. Un appareil qui ne lit que la copie figée
+  d'un appareil d'avant attend donc les journaux au lieu d'amorcer des états rivaux.
 - **Tableau gardé entier par une version d'avant** (reçu d'un appareil à jour, type inconnu pour elle) : rangé
   à l'ouverture de la base (`settle_inline_whiteboards`), avec les précautions des carnets : rien à ranger, rien
   de fait ; sauvegarde `backups/notylus-<date>-<n°>-before-whiteboard-regions.db` d'abord, rien de rangé sans

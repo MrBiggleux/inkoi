@@ -120,7 +120,10 @@ légère »).
   que le cœur vérifie d'un objet : ni son type ni ses champs.
 - **Rien de perdu** : un objet d'un type inconnu et un champ inconnu (d'un objet ou du tableau) sont gardés tels
   quels, à l'enregistrement comme à la synchronisation.
-- **Tableau neuf** : contenu `null`. La première écriture pose `{ "schema": 1, "items": [] }`.
+- **Tableau neuf** : contenu `null`. La première écriture pose `{ "schema": 1, "items": [] }`. Tenu en Yjs dès
+  sa création (§ 4 de l'ADR, amendement du 9 décembre 2026), il peut recevoir le journal d'un autre appareil avant
+  d'avoir été écrit ici : ses régions se lisent alors sous cette même enveloppe (lecture entière et page légère),
+  sans qu'elle soit écrite en base ; sans région, il reste `null`.
 - **Dernière vue** (position et zoom) : hors du contenu, propre à chaque appareil.
 - **Évolution** : un champ facultatif ou un type d'objet nouveau garde le schéma 1. Un changement de sens d'un
   champ passe au schéma 2, qu'une version d'avant ouvre en lecture seule (`content::is_writable`).
@@ -225,6 +228,13 @@ bounds }`, sans ses objets. `bounds` (`minX`, `minY`, `maxX`, `maxY`) est absent
   (`awaitingJournal`, comme toute page qui attend) : tant que son enveloppe l'attend rien ne s'écrit, puis seuls les tracés écrits ou retirés dans une région en attente
   sont refusés ; `pages_update` avec un contenu l'est tant qu'une partie attend (`docs/SYNC-FORMAT.md`, « Page et
   journaux dans le désordre »).
+- **Tenu en Yjs dès sa création** (ADR 0023 § 4, amendement du 9 décembre 2026, #653) : créer un tableau écrit sa
+  page et l'état Yjs de son enveloppe, vide, dans la même transaction, synchronisation configurée ou non. Un
+  tableau **sans état d'enveloppe** n'a pas été créé sur cet appareil (page reçue du coffre, archive importée,
+  base ou corbeille d'avant ce lot) : il attend ses journaux, donc se lit sans s'écrire (`awaitingJournal`), et
+  rien ne l'amorce. Son titre, son icône et sa place se changent toujours. On en sort par l'arrivée des journaux,
+  ou par une copie, qui est un tableau créé ici : « Faire une copie modifiable » (`pages_copy_awaiting`) ou une
+  version restaurée comme copie.
 
 ## Ce qui suit le tableau
 

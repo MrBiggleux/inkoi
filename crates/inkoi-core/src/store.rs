@@ -463,6 +463,15 @@ impl SqliteStore {
             .ok_or_else(|| CoreError::PageNotFound(id.to_owned()))
     }
 
+    /// La page `id` est-elle un tableau blanc présent ici ? Sans lire son contenu.
+    pub(crate) fn is_whiteboard(&self, id: &str) -> Result<bool> {
+        match self.kind_and_schema(id) {
+            Ok((kind, _)) => Ok(kind == PageKind::Whiteboard),
+            Err(CoreError::PageNotFound(_)) => Ok(false),
+            Err(e) => Err(e),
+        }
+    }
+
     /// Repose le schéma d'une page d'après le contenu qu'elle a en base (ADR 0020 §7), pour une
     /// écriture qui ne passe ni par `update_page` ni par `import_page` : le retour de la
     /// corbeille. Une entrée scellée du journal garde le sien, scellé avec son contenu.
@@ -756,25 +765,39 @@ impl SqliteStore {
             created_at: now,
             updated_at: now,
         };
-        self.conn
-            .prepare_cached(
-                "INSERT INTO pages (id, parent_id, title, icon, kind, content, position, created_at, updated_at,
-                                content_schema, space_id)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
-            )?
-            .execute(params![
-                page.id,
-                page.parent_id,
-                page.title,
-                page.icon,
-                page.kind.as_str(),
-                page.content.to_string(),
-                page.position,
-                page.created_at.to_rfc3339(),
-                page.updated_at.to_rfc3339(),
-                page.schema,
-                space,
-            ])?;
+        let insert = |s: &Self| -> Result<()> {
+            s.conn
+                .prepare_cached(
+                    "INSERT INTO pages (id, parent_id, title, icon, kind, content, position, created_at, updated_at,
+                                    content_schema, space_id)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+                )?
+                .execute(params![
+                    page.id,
+                    page.parent_id,
+                    page.title,
+                    page.icon,
+                    page.kind.as_str(),
+                    page.content.to_string(),
+                    page.position,
+                    page.created_at.to_rfc3339(),
+                    page.updated_at.to_rfc3339(),
+                    page.schema,
+                    space,
+                ])?;
+            Ok(())
+        };
+        if page.kind == PageKind::Whiteboard {
+            // Tableau blanc : tenu en Yjs dès sa création (ADR 0023 §4, amendement du 9 décembre
+            // 2026). Dans la transaction de la page : un tableau créé ici n'existe jamais sans
+            // l'état de son enveloppe, et un tableau sans cet état n'a pas été créé ici.
+            self.transaction(|s| {
+                insert(s)?;
+                s.hold_new_whiteboard(&page.id)
+            })?;
+        } else {
+            insert(self)?;
+        }
         Ok(page)
     }
 
@@ -846,7 +869,8 @@ impl SqliteStore {
             self.settle_inline_whiteboard(&stored.page)?;
             if origin == Written::Asked && page.kind == PageKind::Whiteboard {
                 // Tableau dont une région attend son journal (l'enveloppe, plus haut) : rien ne s'y
-                // écrit, l'état reçu remplacerait ce qui vient d'être écrit (#646).
+                // écrit, l'état reçu remplacerait ce qui vient d'être écrit (#646). De même pour
+                // un tableau sans état d'enveloppe, qui n'a pas été créé ici (#653).
                 if self.whiteboard_awaiting(id)? {
                     return Err(CoreError::AwaitingJournal(id.to_owned()));
                 }

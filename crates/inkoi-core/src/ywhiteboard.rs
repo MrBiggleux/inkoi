@@ -43,7 +43,7 @@ use crate::error::{CoreError, Result};
 use crate::model::{Page, PageKind, PagePatch};
 use crate::store::SqliteStore;
 use crate::whiteboard::{self, is_stroke, item_id, item_type, RegionKey, LIGHT_KEY};
-use crate::ydoc::{empty_update, random_client, seed_client, StatePart};
+use crate::ydoc::{empty_update, random_client, StatePart};
 use crate::ynotebook::{encode_state, load_into, new_doc};
 
 #[cfg(test)]
@@ -275,7 +275,10 @@ fn read_items<T: ReadTxn>(map: &MapRef, txn: &T) -> Vec<Value> {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Amorces
+// États initiaux
+//
+// Un tableau n'est jamais amorcé depuis un contenu déjà là (#653) : l'état de son enveloppe est posé
+// vide à sa création, celui d'une région à son premier tracé.
 
 /// État initial d'une région (ses tracés) au nom de `client`.
 pub fn seed_region(items: &[Value], client: u64) -> Vec<u8> {
@@ -288,7 +291,8 @@ pub fn seed_region(items: &[Value], client: u64) -> Vec<u8> {
     encode_state(&doc)
 }
 
-/// État initial de l'enveloppe (champs, et tous les objets sauf les tracés) au nom de `client`.
+/// État d'une enveloppe (champs, et tous les objets sauf les tracés) au nom de `client` : ce
+/// qu'un autre appareil publierait. Ne sert plus qu'aux essais, qui fabriquent ainsi un journal.
 pub fn seed_envelope(fields: &Map<String, Value>, items: &[Value], client: u64) -> Vec<u8> {
     let doc = new_doc(client);
     let meta = doc.get_or_insert_map(WB_META);
@@ -476,27 +480,17 @@ impl SqliteStore {
             .collect())
     }
 
-    /// Diagrammes, puis tableaux blancs, déjà synchronisés (inchangés depuis le dernier passage)
-    /// qui n'ont pas encore leurs états Yjs : leur contenu est le même sur chaque appareil, donc
-    /// leur amorce aussi. Un tableau neuf (sans contenu) ou d'un schéma plus récent attend.
+    /// Tient en Yjs un tableau qui vient d'être créé ici : l'état de son enveloppe, vide comme
+    /// lui, à publier. Posé avec la page, dans la même transaction, avant toute écriture et
+    /// toute publication, synchronisation configurée ou non (ADR 0023 §4, amendement du
+    /// 9 décembre 2026). Les états de ses régions viennent chacun avec le premier tracé de la
+    /// région ([`Self::reconcile_whiteboard_region`]).
     ///
-    /// Les deux listes en un seul parcours de `pages`, qui n'a pas d'index par type : chaque
-    /// passage de synchronisation le fait.
-    pub fn unseeded_synced_drawings(&self) -> Result<(Vec<String>, Vec<String>)> {
-        let known = crate::content::current_schema(&PageKind::Whiteboard).unwrap_or(crate::content::FIRST_SCHEMA);
-        let mut stmt = self.conn.prepare(
-            "SELECT p.id, p.kind FROM pages p JOIN sync_pages s ON s.page_id = p.id
-             WHERE (p.kind = 'diagram'
-                    OR (p.kind = 'whiteboard' AND p.content_schema <= ?1 AND p.content <> 'null'))
-               AND s.deleted = 0 AND s.updated_at = p.updated_at
-               AND NOT EXISTS (SELECT 1 FROM doc_states d WHERE d.page_id = p.id)",
-        )?;
-        let rows = stmt
-            .query_map([known], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?
-            .collect::<rusqlite::Result<Vec<_>>>()?;
-        let (boards, diagrams): (Vec<_>, Vec<_>) = rows.into_iter().partition(|(_, kind)| kind == "whiteboard");
-        let ids = |rows: Vec<(String, String)>| rows.into_iter().map(|(id, _)| id).collect();
-        Ok((ids(diagrams), ids(boards)))
+    /// Seule la création passe ici. Un tableau venu d'ailleurs (coffre, archive, corbeille d'une
+    /// version d'avant) n'est jamais amorcé : sans état d'enveloppe, il attend son journal
+    /// ([`Self::whiteboard_awaiting`]).
+    pub(crate) fn hold_new_whiteboard(&self, board: &str) -> Result<()> {
+        self.insert_whiteboard_state(board, &empty_update())
     }
 
     /// État d'un tableau (enveloppe ou région) et ses mises à jour en attente, sans les fusionner :
@@ -515,71 +509,19 @@ impl SqliteStore {
         Ok(Some(parts))
     }
 
-    /// Amorce les états Yjs d'un tableau depuis ce qui est rangé : l'enveloppe (champs, et tous
-    /// les objets sauf les tracés), puis les tracés de chaque région qui en a. Vrai s'ils ont été
-    /// créés. L'amorce ne dépend que du contenu : deux appareils au même tableau créent la même.
-    pub fn seed_whiteboard_states(&self, id: &str) -> Result<bool> {
-        self.transaction(|s| {
-            if s.whiteboard_state_row(id)?.is_some() {
-                return Ok(false);
-            }
-            let stored = match s.load_stored(id) {
-                Ok(stored) => stored,
-                Err(CoreError::PageNotFound(_)) => return Ok(false),
-                Err(e) => return Err(e),
-            };
-            let page = stored.page;
-            if stored.content_error.is_some()
-                || page.kind != PageKind::Whiteboard
-                || !crate::content::is_writable(&page.kind, page.schema)
-                // Tableau neuf, sans contenu : il sera amorcé quand il en aura un, comme un
-                // diagramme.
-                || !page.content.is_object()
-            {
-                return Ok(false);
-            }
-            // Tableau resté entier dans son JSON : rangé d'abord, l'amorce lit les régions.
-            s.settle_inline_whiteboard(&page)?;
-            let envelope = s.load_stored(id)?.page.content;
-            let (fields, mut objects) = envelope_parts(&envelope);
-            let mut regions: Vec<(RegionKey, Vec<Value>)> = Vec::new();
-            for region in s.stored_whiteboard_regions(id)? {
-                let key = RegionKey {
-                    rx: region.rx,
-                    ry: region.ry,
-                };
-                let items: Vec<Value> = serde_json::from_str(&region.items)?;
-                let (strokes, others): (Vec<Value>, Vec<Value>) = items.into_iter().partition(is_stroke);
-                objects.extend(others);
-                if !strokes.is_empty() {
-                    regions.push((key, strokes));
-                }
-            }
-            whiteboard::sort_items(&mut objects);
-            let client = seed_client(id, &envelope_value(fields.clone(), objects.clone()));
-            s.insert_whiteboard_state(id, &seed_envelope(&fields, &objects, client))?;
-            for (key, strokes) in regions {
-                let doc_id = region_doc_id(id, key);
-                let client = seed_client(&doc_id, &Value::Array(strokes.clone()));
-                s.insert_whiteboard_state(&doc_id, &seed_region(&strokes, client))?;
-            }
-            s.resync_page(id)?;
-            Ok(true)
-        })
-    }
-
-    /// Reporte les tracés d'une région (`items` : tous ses objets) dans son état, si le tableau
-    /// est tenu en Yjs. Une région qui reçoit son premier tracé reçoit son état ; une écriture
-    /// s'ajoute à la suite de l'état, sans le réécrire.
+    /// Reporte les tracés d'une région (`items` : tous ses objets) dans son état. Une région qui
+    /// reçoit son premier tracé reçoit son état ; une écriture s'ajoute à la suite de l'état, sans
+    /// le réécrire.
     ///
     /// Faux pour une région dont les tracés attendent encore leur journal (reçus avec la page,
     /// avant lui) : rien n'y est reporté. L'état d'une région ne s'aligne jamais sur une table qui
     /// ne l'a pas absorbé : il en retirerait, chez tous, les tracés que la table n'a pas encore.
+    /// Faux de même pour un tableau sans état d'enveloppe : il n'a pas été créé ici, il attend, et
+    /// aucun état de région n'est amorcé à la place de celui qui voyage (les deux appelants
+    /// l'ont déjà écarté).
     pub(crate) fn reconcile_whiteboard_region(&self, board: &str, key: RegionKey, items: &[Value]) -> Result<bool> {
-        // Sans état d'enveloppe, le tableau n'est pas tenu en Yjs ici. Les deux appelants ont
-        // déjà écarté celui qui attend son enveloppe.
-        if self.whiteboard_state_row(board)?.is_none() {
-            return Ok(true);
+        if self.whiteboard_state_row(board)? != Some(false) {
+            return Ok(false);
         }
         let doc_id = region_doc_id(board, key);
         let strokes: Vec<Value> = items.iter().filter(|item| is_stroke(item)).cloned().collect();
@@ -599,8 +541,8 @@ impl SqliteStore {
 
     /// Reporte dans l'état de l'enveloppe ce qu'une écriture change : les champs du tableau s'ils
     /// sont donnés, et les objets écrits ou retirés. Rien d'autre n'y est comparé : le coût ne
-    /// dépend pas de ce que l'écriture ne touche pas. Sans effet si le tableau n'est pas tenu en
-    /// Yjs ici.
+    /// dépend pas de ce que l'écriture ne touche pas. Sans effet si l'enveloppe attend son journal
+    /// (les appelants l'ont déjà écartée).
     pub(crate) fn amend_whiteboard_envelope(
         &self,
         board: &str,
@@ -668,18 +610,66 @@ impl SqliteStore {
         Ok(())
     }
 
-    /// Le tableau attend-il encore un journal : celui de son enveloppe, ou celui d'une région
-    /// reçue avec sa page ? Ce qui attend se lit, et ne s'écrit pas.
+    /// Le tableau `board` attend-il encore un journal : celui de son enveloppe, ou celui d'une
+    /// région reçue avec sa page ? Ce qui attend se lit, et ne s'écrit pas.
+    ///
+    /// Un tableau **sans état d'enveloppe** attend aussi (ADR 0023 §4, amendement du 9 décembre
+    /// 2026). Un tableau créé ici a son état dès sa création : celui qui n'en a pas vient
+    /// d'ailleurs (archive, corbeille ou base d'une version d'avant, copie figée gardée par un
+    /// appareil qui vient d'être mis à jour), et un autre appareil a pu le tenir en Yjs. L'amorcer
+    /// ici ferait un état rival de celui qui voyage. Rien n'est écrit pour le dire : la règle se
+    /// lit à l'absence de la ligne, sans migration de données.
+    ///
+    /// À n'appeler que pour un tableau : une page d'un autre type sans état n'attend rien
+    /// ([`Self::whiteboard_part_awaiting`] ne regarde que les lignes d'attente).
     pub fn whiteboard_awaiting(&self, board: &str) -> Result<bool> {
-        let low = format!("{board}{REGION_SEPARATOR}");
-        let high = format!("{board}{}", (REGION_SEPARATOR as u8 + 1) as char);
+        Ok(self.whiteboard_state_row(board)?.is_none() || self.whiteboard_part_awaiting(board)?)
+    }
+
+    /// Une ligne d'attente existe-t-elle pour `id` ou pour une région `<id>@<rx>,<ry>` ? Lu dans
+    /// les lignes d'attente seules : vaut pour n'importe quelle page, faux si ce n'est pas un
+    /// tableau qui attend.
+    pub(crate) fn whiteboard_part_awaiting(&self, id: &str) -> Result<bool> {
+        let low = format!("{id}{REGION_SEPARATOR}");
+        let high = format!("{id}{}", (REGION_SEPARATOR as u8 + 1) as char);
         Ok(self
             .conn
             .prepare_cached(
                 "SELECT EXISTS (SELECT 1 FROM doc_states
                                 WHERE awaiting = 1 AND (page_id = ?1 OR (page_id >= ?2 AND page_id < ?3)))",
             )?
-            .query_row(params![board, low, high], |r| r.get(0))?)
+            .query_row(params![id, low, high], |r| r.get(0))?)
+    }
+
+    /// Premier journal reçu pour un tableau présent ici sans état d'enveloppe (venu d'une archive,
+    /// d'une corbeille ou d'une base d'avant) : son attente, jusque-là lue à l'absence de la
+    /// ligne, est écrite, pour l'enveloppe et pour chaque région qui a des tracés. Sans cela,
+    /// l'enveloppe arrivée, la première écriture dans une de ces régions amorcerait son état
+    /// depuis des tracés qui ne l'ont pas absorbé. Sans effet pour un tableau qui a déjà son
+    /// état d'enveloppe, attendu ou non, ou dont la page n'est pas ici (elle posera ses attentes
+    /// en arrivant, [`Self::import_whiteboard_received`]).
+    pub(crate) fn await_unheld_whiteboard(&self, board: &str) -> Result<()> {
+        if self.whiteboard_state_row(board)?.is_some() {
+            return Ok(());
+        }
+        if !self.is_whiteboard(board)? {
+            return Ok(());
+        }
+        // Tableau resté entier dans son JSON (reçu par une version d'avant) : rangé d'abord, ses
+        // régions se lisent dans la table.
+        self.settle_inline_whiteboard_at(board)?;
+        self.await_doc_state(board)?;
+        for region in self.stored_whiteboard_regions(board)? {
+            let items: Vec<Value> = serde_json::from_str(&region.items)?;
+            if items.iter().any(is_stroke) {
+                let key = RegionKey {
+                    rx: region.rx,
+                    ry: region.ry,
+                };
+                self.await_doc_state(&region_doc_id(board, key))?;
+            }
+        }
+        Ok(())
     }
 
     /// Écrit un tableau reçu (version de page publiée par un autre appareil).
@@ -691,9 +681,13 @@ impl SqliteStore {
     /// **Sinon** : ses états voyagent chacun dans son journal, et le client de synchronisation des
     /// fichiers les copie dans n'importe quel ordre, avant ou après la page. Chaque partie rangée
     /// est donc celle de son état s'il est déjà ici, sinon celle de la copie reçue avec la page ;
-    /// cette partie-là attend alors son journal, en lecture seule, si le tableau est tenu en Yjs
-    /// ailleurs (`held_elsewhere`, ou un état de ce tableau déjà reçu). Les parties : les tracés
-    /// de chaque région (l'état de la région), et tout le reste (l'état de l'enveloppe).
+    /// cette partie-là attend alors son journal, en lecture seule. Les parties : les tracés de
+    /// chaque région (l'état de la région), et tout le reste (l'état de l'enveloppe).
+    ///
+    /// Un tableau reçu est **toujours** tenu en Yjs ailleurs (amendement du 9 décembre 2026) : il
+    /// l'est dès sa création, sur l'appareil qui l'a créé. Une version reçue sans `yjs` est donc
+    /// la copie figée d'un appareil resté sur une version d'avant, jamais un tableau que personne
+    /// ne tient : rien n'est amorcé ici, quelle que soit la version lue.
     ///
     /// C'est ici que se tient la règle : un état ne s'aligne jamais sur une table qui ne l'a pas
     /// absorbé. La copie reçue avec la page peut dater d'avant ce que les journaux ont apporté :
@@ -701,7 +695,7 @@ impl SqliteStore {
     /// que la copie n'a pas. Tenue ici plutôt qu'à l'arrivée d'un journal ou qu'au report d'une
     /// écriture : c'est le seul moment où la table recule, le tableau se lit juste dès sa
     /// réception, et une écriture ne relit rien de plus.
-    pub fn import_whiteboard_received(&self, page: &Page, held_elsewhere: bool) -> Result<u16> {
+    pub fn import_whiteboard_received(&self, page: &Page) -> Result<u16> {
         self.transaction(|s| {
             let board = page.id.as_str();
             let envelope_row = s.whiteboard_state_row(board)?;
@@ -714,15 +708,12 @@ impl SqliteStore {
                 }
             }
             let region_states = s.whiteboard_region_states(board)?;
-            let held = held_elsewhere || envelope_row.is_some() || !region_states.is_empty();
             // Version d'un schéma plus récent, ou tableau sans contenu : la page telle quelle.
             let frozen = match page.content.as_object() {
                 Some(frozen) if writable => frozen,
                 _ => {
                     let schema = s.import_page_stored(page)?;
-                    if held {
-                        s.await_doc_state(board)?;
-                    }
+                    s.await_doc_state(board)?;
                     return Ok(schema);
                 }
             };
@@ -753,11 +744,9 @@ impl SqliteStore {
                     _ => {}
                 }
             }
-            if held {
-                s.await_doc_state(board)?;
-                for key in awaited {
-                    s.await_doc_state(&region_doc_id(board, key))?;
-                }
+            s.await_doc_state(board)?;
+            for key in awaited {
+                s.await_doc_state(&region_doc_id(board, key))?;
             }
             let (fields, objects) = match envelope {
                 Some(envelope) => envelope,

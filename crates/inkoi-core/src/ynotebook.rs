@@ -436,14 +436,17 @@ impl SqliteStore {
     /// ordre l'attend encore, pour un tableau blanc si son enveloppe ou l'une de ses régions
     /// l'attend (#646, ADR 0023 §4) : l'éditeur la montre alors en lecture seule. Ne lit que
     /// l'état du carnet et une ligne par page, jamais les tracés.
+    ///
+    /// Un tableau blanc sans état d'enveloppe attend aussi (#653) : il n'a pas été créé ici
+    /// ([`Self::whiteboard_awaiting`]). Le type n'est lu que pour une page sans état.
     pub fn awaits_journal(&self, id: &str) -> Result<bool> {
         // La page elle-même, ou une région de tableau (`<tableau>@<rx>,<ry>`) : lu dans les lignes
         // d'attente, pas dans l'état de l'enveloppe, vide pour un tableau sans champ ni cadre.
-        if self.whiteboard_awaiting(id)? {
+        if self.whiteboard_part_awaiting(id)? {
             return Ok(true);
         }
         let Some((state, awaiting)) = self.state_row(id)? else {
-            return Ok(false);
+            return self.is_whiteboard(id);
         };
         if awaiting {
             return Ok(true);

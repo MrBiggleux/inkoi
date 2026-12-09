@@ -1584,6 +1584,9 @@ impl SqliteStore {
                     (merged.state, apply(&shared, &[update])?, merged.rescued)
                 }
                 None => {
+                    // Tableau blanc présent ici sans état d'enveloppe (#653) : son attente s'écrit
+                    // avant son premier journal, pour ses autres parties.
+                    s.await_unheld_whiteboard(route_state(id).owner)?;
                     s.resync_page(id)?;
                     let state = apply(&empty_update(), &[update])?;
                     (state.clone(), state, false)
@@ -1612,10 +1615,10 @@ impl SqliteStore {
             if crate::ydiagram::is_diagram_state(&state) {
                 return s.refresh_diagram(id, &state);
             }
-            // L'enveloppe d'un tableau blanc, reconnue à son état. Celui d'une enveloppe sans
-            // champ ni cadre ne porte rien à quoi la reconnaître, et rien à ranger non plus : la
-            // suite, faite pour un document, ne touche pas à un tableau.
-            if crate::ywhiteboard::is_whiteboard_state(&state) {
+            // L'enveloppe d'un tableau blanc, reconnue à son état, ou au type de sa page : l'état
+            // d'un tableau qui vient d'être créé est vide (#653), et ne porte rien à quoi le
+            // reconnaître. Le chemin des documents n'est jamais pris pour un tableau.
+            if crate::ywhiteboard::is_whiteboard_state(&state) || s.is_whiteboard(id)? {
                 return s.refresh_whiteboard_envelope(id, previous.as_deref());
             }
             s.refresh_doc_from_others(id, &state)

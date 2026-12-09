@@ -375,14 +375,11 @@ fn sync_inner(store: &Mutex<SqliteStore>, db: Option<&Database>, options: &SyncO
     }
     // Diagrammes (#124) : même principe, un état par diagramme.
     // (Liste lue d'abord : le verrou n'est pas tenu pendant la boucle.)
-    // Tableaux blancs (ADR 0023 §4) : cherchés dans le même parcours des pages.
-    let (diagrams, whiteboards) = lock()?.unseeded_synced_drawings()?;
+    // Un tableau blanc n'est jamais amorcé ici (ADR 0023 §4, amendement du 9 décembre 2026) : il
+    // est tenu en Yjs dès sa création, et celui qui n'a pas d'état attend le journal d'un autre.
+    let diagrams = lock()?.unseeded_synced_diagrams()?;
     for id in diagrams {
         seeded += usize::from(lock()?.seed_diagram_state(&id)?);
-    }
-    // Même principe pour un tableau : un état pour l'enveloppe et un par région.
-    for id in whiteboards {
-        seeded += usize::from(lock()?.seed_whiteboard_states(&id)?);
     }
     if seeded > 0 {
         report.absorb(pass(store, db, options)?);
@@ -586,7 +583,11 @@ fn snapshot(
             Err(e) => return Err(e.into()),
         };
         let meta = metas.remove(&summary.id);
-        let yjs = yjs_ids.contains(&summary.id);
+        // Un tableau blanc est toujours publié comme tenu en Yjs (ADR 0023 §4, amendement du
+        // 9 décembre 2026) : il l'est dès sa création, et celui qui n'a pas d'état ici (archive,
+        // base d'avant) attend celui d'un autre appareil. Une version de tableau sans `yjs` ne
+        // vient donc jamais d'un appareil à jour.
+        let yjs = yjs_ids.contains(&summary.id) || page.kind == inkoi_core::PageKind::Whiteboard;
         let space = published_space(Some(&page), &summary.space_id);
         let hash = content_hash_in(Some(&page), meta.as_ref(), yjs, space.as_deref());
         let dirty = row.is_none_or(|r| r.deleted || r.hash != hash);
@@ -833,15 +834,13 @@ fn resolve(
         }),
         (page, _) => page.cloned(),
     };
-    // Tableau blanc tenu en Yjs ailleurs (ADR 0023 §4, amendement du 8 décembre 2026) : dit par
-    // n'importe quelle version lue, pas seulement par celle qui l'emporte. Un appareil resté sur
-    // une version d'avant republie sa copie figée sans `yjs`, et sa version prolonge celle de
-    // l'appareil à jour : un appareil qui rejoint et la rangerait comme un tableau ordinaire
-    // amorcerait ses propres états depuis cette copie, rivaux de ceux qui voyagent déjà.
+    // Tableau blanc reçu : toujours tenu en Yjs ailleurs (ADR 0023 §4, amendement du 9 décembre
+    // 2026). Il l'est dès sa création : « tenu » se lit au type de la page, sans lire les autres
+    // versions. Une version sans `yjs` est la copie figée d'un appareil resté sur une version
+    // d'avant ; l'appareil qui rejoint, même s'il ne lit qu'elle, attend les journaux au lieu
+    // d'amorcer ses propres états depuis cette copie, rivaux de ceux qui voyagent déjà.
     let is_board = |p: Option<&Page>| p.is_some_and(|p| p.kind == inkoi_core::PageKind::Whiteboard);
-    let held = !keep_local
-        && is_board(winner.page)
-        && remotes.iter().any(|r| r.record.yjs && is_board(r.record.page.as_ref()));
+    let held = !keep_local && is_board(winner.page);
     // La page gardée n'est pas la version retenue telle quelle : contenu d'ici, contenu attendu
     // d'un journal, ou schéma fusionné.
     let kept_differs =
@@ -1108,7 +1107,7 @@ fn import_with_doc_state(store: &SqliteStore, page: &Page, yjs: bool) -> inkoi_c
     // Tableau blanc (ADR 0023 §4) : un état par partie, reçus dans n'importe quel ordre. Chaque
     // partie rangée est celle de son état s'il est ici, sinon celle de cette page, qui l'attend.
     if page.kind == inkoi_core::PageKind::Whiteboard {
-        return store.import_whiteboard_received(page, yjs);
+        return store.import_whiteboard_received(page);
     }
     match store.doc_awaiting(&page.id)? {
         Some(false) => {

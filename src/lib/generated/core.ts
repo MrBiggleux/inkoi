@@ -243,13 +243,20 @@ budgetReachedAt: string | null, };
 
 export type AwaitingCopy = { 
 /**
- * La copie, page neuve juste après l'original.
+ * La copie, page neuve juste après l'original. Pour un tableau blanc, sa page légère
+ * (enveloppe et résumé des régions), comme la vue l'ouvre.
  */
 page: Page, 
 /**
  * Carnet : pages que son ordre cite et qui ne sont pas sur cet appareil ; la copie ne les
  * porte pas. Toujours 0 pour un document ou un diagramme, et pour un carnet attendu en entier
  * (son ordre n'est pas connu ici : la copie porte les pages de la version reçue).
+ *
+ * Toujours 0 pour un tableau blanc : rien, ici, ne cite ses régions. L'ordre d'un carnet est
+ * dans son état, qui nomme les pages à venir ; un tableau n'a pas de liste de ses régions,
+ * chacune n'existe que par son propre état. Une région dont ni la page reçue ni un journal
+ * n'a rien apporté n'est donc pas connue de cet appareil, et aucun compte honnête ne peut
+ * en être donné. La copie porte tout ce qui est présent ici.
  */
 missingPages: number, };
 

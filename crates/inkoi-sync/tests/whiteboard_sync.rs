@@ -7,6 +7,11 @@
 //! fabriqués. Ce que fait le vrai code d'avant devant ces fichiers a été relevé à part, sur ce
 //! code (`fixtures/sonde_tableau_avant.rs`) ; le dernier essai de ce fichier montre ce que fait
 //! un appareil à jour devant ce que cet appareil d'avant publie.
+//!
+//! Un tableau est tenu en Yjs dès sa création (#653, amendement du 9 décembre 2026) : aucun passage
+//! n'amorce plus ses états, et un appareil qui le reçoit sans ses journaux attend. Les essais de
+//! la fin du fichier le tiennent, dont celui de l'appareil qui ne lit que le dossier d'un appareil
+//! d'avant.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -889,6 +894,10 @@ fn a_rename_made_by_an_older_device_reaches_the_others_and_nothing_drawn_is_lost
 /// dossier `docs` de A : la version retenue est celle de V, sans `yjs`, mais celle de A est dans
 /// le coffre et dit que le tableau est tenu en Yjs. C attend donc les journaux, en lecture seule,
 /// au lieu d'amorcer ses propres états depuis la copie figée.
+///
+/// Depuis #653, C attendrait même sans lire la version de A (un tableau n'est plus jamais amorcé) :
+/// c'est `a_device_that_only_reads_the_frozen_copy_of_an_older_one_seeds_nothing_and_waits`. Cet
+/// essai reste tel qu'il était.
 #[test]
 fn a_device_that_joins_after_an_older_one_published_back_waits_for_the_journals() {
     let (folder, devices) = setup(2);
@@ -952,6 +961,268 @@ fn a_device_that_joins_after_an_older_one_published_back_waits_for_the_journals(
     assert_eq!(c.found("loin"), ["w:n2"]);
     // L'appareil d'avant n'a rien reçu de plus de A, et ne relance rien.
     assert!(!older.pass(root, &a.vault, a, &id));
+}
+
+// ---------------------------------------------------------------------------------------------
+// Tenu en Yjs dès sa création (ADR 0023 § 4, amendement du 9 décembre 2026, #653)
+
+/// La version de page que `device` a publiée pour `id`, telle qu'elle est dans le coffre.
+fn published(root: &Path, device: &Device, id: &str) -> PageRecord {
+    let name = format!("{}.enc", device.vault.file_name("page", id));
+    let path = root.join("devices").join(&device.id).join("pages").join(name);
+    open_json(&device.vault, "page", &std::fs::read(path).unwrap()).unwrap()
+}
+
+/// Les dossiers entiers de ces appareils (versions de page et journaux) ne sont pas encore
+/// copiés par le client de synchronisation des fichiers : mis de côté, puis rendus.
+fn hold_devices(root: &Path, devices: &[&Device]) -> Held {
+    let aside = root.join("en-route");
+    std::fs::create_dir_all(&aside).unwrap();
+    let moved = devices
+        .iter()
+        .map(|device| {
+            let folder = root.join("devices").join(&device.id);
+            let kept = aside.join(&device.id);
+            std::fs::rename(&folder, &kept).unwrap_or_else(|e| panic!("dossier de {} : {e}", device.id));
+            (folder, kept)
+        })
+        .collect();
+    Held(moved)
+}
+
+/// Attente de chaque état du tableau sur cet appareil.
+fn awaited(device: &Device, id: &str) -> Vec<Option<bool>> {
+    // Lus d'abord : `states` prend le même verrou.
+    let states = device.states(id);
+    let store = device.store.lock().unwrap();
+    states.iter().map(|state| store.doc_awaiting(state).unwrap()).collect()
+}
+
+/// **Le cas de l'issue #653.** Trois appareils, dont un resté sur une version d'avant. A crée le
+/// tableau, y dessine, le renomme ; V, d'avant, reçoit cette version et republie sa copie figée,
+/// sans `yjs` ; A dessine encore et efface un tracé, ce qui ne part que par les journaux. C
+/// rejoint alors que le client de synchronisation des fichiers n'a copié que le dossier de V :
+/// **la seule version qu'il lit est la copie figée**, et rien dans ce qu'il lit ne dit que le
+/// tableau est tenu en Yjs.
+///
+/// Avant ce lot, C rangeait cette copie comme un tableau ordinaire et amorçait ses propres états,
+/// rivaux de ceux de A : le tracé effacé revenait chez tous. Un tableau est tenu en Yjs dès sa
+/// création : une version sans `yjs` est toujours une copie figée. C n'amorce rien, attend les
+/// journaux en lecture seule, et à leur arrivée les trois ont le même tableau.
+#[test]
+fn a_device_that_only_reads_the_frozen_copy_of_an_older_one_seeds_nothing_and_waits() {
+    let (folder, devices) = setup(2);
+    let (a, c) = (&devices[0], &devices[1]);
+    let root = folder.path();
+    // Tenu en Yjs dès sa création : un seul passage publie la page, dite `yjs`, et ses états.
+    let id = a.create(board_content());
+    assert_eq!(told(&[a.sync(root)]), (1, 4, 0));
+    assert!(published(root, a, &id).yjs);
+    // Dessiné, puis renommé.
+    a.write(&id, vec![stroke("sa", 150.0, 150.0)], &[]);
+    a.rename(&id, "Atelier du mardi");
+    assert_eq!(told(&[a.sync(root)]), (1, 1, 0));
+    // L'appareil d'avant reçoit cette version et republie sa copie figée.
+    let mut older = OlderDevice::new(7);
+    assert!(older.pass(root, &a.vault, a, &id));
+    assert_eq!(told(&[a.sync(root)]), (0, 0, 0));
+    // A continue : la copie figée n'aura ni ce tracé, ni ce mot, et garde le tracé effacé.
+    let n2 = a.item(&id, "n2").unwrap();
+    a.write(
+        &id,
+        vec![stroke("sb", 160.0, 160.0), with(n2, "text", json!("Bien plus loin"))],
+        &["s1"],
+    );
+    assert_eq!(told(&[a.sync(root)]), (0, 2, 0));
+
+    // C rejoint : seul le dossier de l'appareil d'avant est copié.
+    let held = hold_devices(root, &[a]);
+    let reports = [c.sync(root), c.sync(root)];
+    assert_eq!(c.page(&id).kind, PageKind::Whiteboard);
+    assert_eq!(c.page(&id).title, "Atelier du mardi");
+    assert!(waits(c, &id), "une version sans `yjs` est une copie figée : C attend");
+    assert_eq!(c.states(&id), region_states(&id));
+    assert_eq!(awaited(c, &id), [Some(true); 4], "des états attendus, aucun amorcé ici");
+    // La copie figée se lit en attendant, et ne s'écrit pas.
+    assert!(c.item(&id, "s1").is_some() && c.item(&id, "sa").is_some());
+    assert_eq!(c.item(&id, "sb"), None);
+    assert_eq!(c.item(&id, "n2").unwrap()["text"], "Plus loin");
+    assert!(
+        !c.try_write(&id, vec![stroke("sc", 170.0, 170.0)], &[]),
+        "lecture seule"
+    );
+    assert_eq!(told(&reports), (0, 0, 0), "C ne publie ni version ni état rival");
+    let own = root.join("devices").join(&c.id);
+    for kind in ["docs", "pages"] {
+        let dir = own.join(kind);
+        assert!(
+            !dir.exists() || std::fs::read_dir(&dir).unwrap().next().is_none(),
+            "{kind}"
+        );
+    }
+
+    // Le dossier de A arrive : C a tout ce que A a fait, le tracé effacé l'est aussi, et il écrit.
+    held.release();
+    settle(root, &[a, c]);
+    assert!(!waits(c, &id));
+    assert_eq!(awaited(c, &id), [Some(false); 4]);
+    for device in [a, c] {
+        assert_eq!(device.item(&id, "s1"), None, "le tracé effacé par A ne revient pas");
+        assert!(device.item(&id, "sa").is_some() && device.item(&id, "sb").is_some());
+        assert_eq!(device.item(&id, "n2").unwrap()["text"], "Bien plus loin");
+    }
+    assert_eq!(a.board(&id), c.board(&id));
+    assert!(c.try_write(&id, vec![stroke("sc", 170.0, 170.0)], &[]));
+    settle(root, &[a, c]);
+    assert!(a.item(&id, "sc").is_some());
+    assert_eq!(a.board(&id), c.board(&id));
+    assert_eq!(a.states(&id), c.states(&id));
+    // Les trois ont le même tableau : même titre partout, aucune copie, aucun conflit, et
+    // l'appareil d'avant, qui garde sa copie figée, n'a plus rien à republier.
+    assert!(!older.pass(root, &a.vault, a, &id));
+    assert_eq!(told(&settle(root, &[a, c])), (0, 0, 0));
+    let frozen = older.frozen.as_ref().and_then(|record| record.page.as_ref()).unwrap();
+    for device in [a, c] {
+        assert_eq!(device.page(&id).title, frozen.title);
+        assert_eq!(device.conflicts(), 0);
+        assert_eq!(device.store.lock().unwrap().list_pages().unwrap().len(), 1);
+    }
+    assert_eq!(c.found("loin"), ["w:n2"]);
+}
+
+/// Le même cas avec deux appareils à jour qui dessinent, et l'appareil d'avant qui renomme
+/// vraiment le tableau : C, qui ne lit que lui, prend son titre, attend, puis rejoint les deux
+/// autres sans que rien de dessiné ne soit perdu ni doublé.
+#[test]
+fn a_device_that_joins_through_an_older_one_that_renamed_the_board_joins_the_two_others() {
+    let (folder, devices) = setup(3);
+    let (a, b, c) = (&devices[0], &devices[1], &devices[2]);
+    let root = folder.path();
+    let id = a.create(board_content());
+    settle(root, &[a, b]);
+    let mut older = OlderDevice::new(7);
+    assert!(older.pass(root, &a.vault, a, &id));
+    assert_eq!(told(&settle(root, &[a, b])), (0, 0, 0));
+    a.write(&id, vec![stroke("sa", 150.0, 150.0)], &[]);
+    b.write(&id, vec![stroke("sb", 5200.0, -2800.0)], &["s3"]);
+    settle(root, &[a, b]);
+    older.rename(root, &a.vault, "Renommé sur l'ancien");
+    // C ne lit que le dossier de l'appareil d'avant.
+    let held = hold_devices(root, &[a, b]);
+    let reports = [c.sync(root), c.sync(root)];
+    assert_eq!(c.page(&id).title, "Renommé sur l'ancien");
+    assert!(waits(c, &id));
+    assert_eq!(awaited(c, &id), [Some(true); 4]);
+    assert!(
+        c.item(&id, "s3").is_some(),
+        "la copie figée garde le tracé effacé depuis"
+    );
+    assert_eq!(told(&reports), (0, 0, 0));
+    held.release();
+    settle(root, &[a, b, c]);
+    for device in [a, b, c] {
+        assert!(!waits(device, &id));
+        assert_eq!(device.page(&id).title, "Renommé sur l'ancien");
+        assert!(device.item(&id, "sa").is_some() && device.item(&id, "sb").is_some());
+        assert_eq!(device.item(&id, "s3"), None, "le tracé effacé par B ne revient pas");
+        assert_eq!(device.conflicts(), 0);
+        assert_eq!(device.board(&id), a.board(&id));
+    }
+    // L'appareil d'avant republie la réponse reçue, puis tout se tait.
+    older.pass(root, &a.vault, a, &id);
+    assert_eq!(told(&settle(root, &[a, b, c])), (0, 0, 0));
+    assert!(!older.pass(root, &a.vault, a, &id));
+}
+
+/// Création ordinaire : un tableau créé et jamais écrit est déjà tenu en Yjs. Sa page part dite
+/// `yjs`, avec le journal (vide) de son enveloppe ; l'appareil qui reçoit la page avant ce journal
+/// attend, puis écrit, sans qu'aucun des deux n'amorce quoi que ce soit.
+#[test]
+fn a_board_just_created_is_held_and_published_as_such_in_a_single_pass() {
+    let (folder, devices) = setup(2);
+    let (a, b) = (&devices[0], &devices[1]);
+    let root = folder.path();
+    let id = a
+        .store
+        .lock()
+        .unwrap()
+        .create_page(NewPage {
+            parent_id: None,
+            title: "Atelier".into(),
+            icon: None,
+            kind: PageKind::Whiteboard,
+        })
+        .unwrap()
+        .id;
+    assert_eq!(
+        a.states(&id),
+        std::slice::from_ref(&id),
+        "son enveloppe, avant toute écriture"
+    );
+    assert_eq!(told(&[a.sync(root)]), (1, 1, 0));
+    assert!(published(root, a, &id).yjs);
+    assert_eq!(told(&[a.sync(root)]), (0, 0, 0), "rien à amorcer au passage suivant");
+    // B reçoit la page avant le journal : il attend.
+    let held = hold(root, a, std::slice::from_ref(&id));
+    b.sync(root);
+    assert!(waits(b, &id));
+    assert!(!b.try_write(&id, vec![stroke("sb", 160.0, 160.0)], &[]));
+    held.release();
+    b.sync(root);
+    assert!(!waits(b, &id));
+    assert_eq!(b.board(&id), Value::Null, "rien n'a été rangé : le tableau est neuf");
+    // B y dessine le premier, A aussi sans l'avoir reçu : un seul tableau, les deux tracés.
+    assert!(b.try_write(&id, vec![stroke("sb", 160.0, 160.0)], &[]));
+    a.write(&id, vec![stroke("sa", 150.0, 150.0)], &[]);
+    settle(root, &[a, b]);
+    for device in [a, b] {
+        assert!(device.item(&id, "sa").is_some() && device.item(&id, "sb").is_some());
+        assert_eq!(device.states(&id), [id.clone(), format!("{id}@0,0")]);
+        assert_eq!(device.conflicts(), 0);
+    }
+    assert_eq!(a.board(&id), b.board(&id));
+}
+
+/// Un tableau présent sur un appareil à jour **sans état** (venu d'une archive, ou d'une base
+/// d'avant ce lot) n'est pas amorcé par la synchronisation : il attend. Sa version de page part
+/// dite `yjs`, comme toute version de tableau d'un appareil à jour, et il rejoint les états de
+/// l'appareil qui le tient quand ils arrivent.
+#[test]
+fn a_board_without_a_state_is_never_seeded_by_a_pass_and_joins_the_journals() {
+    let (folder, devices) = setup(2);
+    let (a, c) = (&devices[0], &devices[1]);
+    let root = folder.path();
+    let id = a.create(board_content());
+    a.sync(root);
+    // C a ce tableau par une archive : la page, sans aucun état. Le dossier de A n'est pas copié.
+    c.store.lock().unwrap().import_page(&a.page(&id)).unwrap();
+    assert_eq!(c.states(&id), Vec::<String>::new());
+    a.write(&id, vec![stroke("sa", 150.0, 150.0)], &["s1"]);
+    a.sync(root);
+    let held = hold_devices(root, &[a]);
+    let reports = [c.sync(root), c.sync(root), c.sync(root)];
+    assert_eq!(told(&reports), (1, 0, 0), "sa page, une fois ; aucun état");
+    assert!(published(root, c, &id).yjs, "jamais de version de tableau sans `yjs`");
+    assert_eq!(
+        c.states(&id),
+        Vec::<String>::new(),
+        "aucun état amorcé par les passages"
+    );
+    assert!(waits(c, &id));
+    assert!(!c.try_write(&id, vec![stroke("sc", 170.0, 170.0)], &[]));
+    // Le dossier de A arrive : C rejoint ses états, et ce que A a effacé l'est ici aussi.
+    held.release();
+    settle(root, &[a, c]);
+    assert!(!waits(c, &id));
+    assert_eq!(c.item(&id, "s1"), None);
+    assert!(c.item(&id, "sa").is_some());
+    assert_eq!(a.board(&id), c.board(&id));
+    assert!(c.try_write(&id, vec![stroke("sc", 170.0, 170.0)], &[]));
+    settle(root, &[a, c]);
+    assert_eq!(a.board(&id), c.board(&id));
+    assert!(a.item(&id, "sc").is_some());
+    assert_eq!(a.conflicts() + c.conflicts(), 0);
+    assert_eq!(a.store.lock().unwrap().list_pages().unwrap().len(), 1);
 }
 
 // ---------------------------------------------------------------------------------------------

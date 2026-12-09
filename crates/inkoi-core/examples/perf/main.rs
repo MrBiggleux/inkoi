@@ -1959,6 +1959,24 @@ fn run(dir: &Path) {
         use inkoi_core::versions::VersionOrigin;
         use inkoi_core::whiteboard::{RegionKey, WhiteboardWrite};
         let note = |text: String| -> &'static str { Box::leak(text.into_boxed_str()) };
+        // Un tableau neuf (#653) : sa page et l'état vide de son enveloppe, dans la même
+        // transaction.
+        let (cold, warm, _) = twice(|| {
+            store
+                .create_page(inkoi_core::NewPage {
+                    parent_id: None,
+                    title: "Tableau de mesure".into(),
+                    icon: None,
+                    kind: inkoi_core::PageKind::Whiteboard,
+                })
+                .expect("tableau créé")
+        });
+        add(
+            "Création d'un tableau blanc",
+            (cold, warm),
+            Some(50.0),
+            "la page et l'état Yjs vide de son enveloppe : tenu en Yjs dès sa création",
+        );
         let (cold, warm, light) = twice(|| store.get_page_light(board).expect("tableau"));
         let regions = light.content["regions"].as_array().cloned().unwrap_or_default();
         add(
@@ -2025,12 +2043,16 @@ fn run(dir: &Path) {
             };
             store.whiteboard_write_counted(board, write).expect("tracé").1
         };
+        // Avec ses états Yjs, toujours (#653) : un tableau est tenu en Yjs dès sa création,
+        // synchronisation configurée ou non. Avant ce lot, deux lignes : sans états, puis avec.
         let (cold, warm, reread) = twice(&mut save_stroke);
         add(
-            "Tracé enregistré dans le tableau, sans états Yjs",
+            "Tracé enregistré dans le tableau",
             (cold, warm),
             Some(50.0),
-            note(format!("{reread} région relue et réécrite, hors du fil de l'interface")),
+            note(format!(
+                "{reread} région relue et réécrite, hors du fil de l'interface ; seul l'état de sa région est relu et complété"
+            )),
         );
         // Version automatique d'avant l'écriture (ADR 0018) : l'application en prend une quand la
         // page n'en a pas depuis dix minutes. Elle relit tout le tableau, une fois ; les mesures
@@ -2049,9 +2071,6 @@ fn run(dir: &Path) {
                 "une fois toutes les dix minutes : tout le tableau relu pour la version, {reread} région pour l'écriture"
             )),
         );
-        let start = Instant::now();
-        store.seed_whiteboard_states(board).expect("amorce");
-        let seeded = start.elapsed().as_secs_f64() * 1e3;
         let mut state_sizes: Vec<(String, usize)> = store
             .doc_state_ids()
             .expect("états")
@@ -2076,24 +2095,6 @@ fn run(dir: &Path) {
             .collect();
         let heaviest = region_sizes.last().copied().unwrap_or(0);
         let median = region_sizes.get(region_sizes.len() / 2).copied().unwrap_or(0);
-        add(
-            "Amorce des états Yjs du tableau (une fois, à la synchronisation)",
-            (seeded, seeded),
-            None,
-            note(format!(
-                "{} états : l'enveloppe (tous les objets sauf les tracés) et un par région qui a des tracés",
-                state_sizes.len()
-            )),
-        );
-        let (cold, warm, reread) = twice(&mut save_stroke);
-        add(
-            "Tracé enregistré dans le tableau, avec états Yjs",
-            (cold, warm),
-            Some(50.0),
-            note(format!(
-                "{reread} région relue ; seul l'état de sa région est relu et complété"
-            )),
-        );
         // Un post-it de l'écran : une frappe dans son texte, puis un déplacement dans la région
         // voisine (deux régions et leurs deux états).
         let sticky = read
@@ -2118,7 +2119,7 @@ fn run(dir: &Path) {
             store.whiteboard_write_counted(board, write).expect("frappe").1
         });
         add(
-            "Frappe dans un post-it du tableau, avec états Yjs",
+            "Frappe dans un post-it du tableau",
             (cold, warm),
             Some(50.0),
             note(format!(
@@ -2163,7 +2164,7 @@ fn run(dir: &Path) {
             store.whiteboard_write_counted(board, write).expect("déplacement").1
         });
         add(
-            "Post-it déplacé dans la région voisine, avec états Yjs",
+            "Post-it déplacé dans la région voisine",
             (cold, warm),
             Some(50.0),
             note(format!(
@@ -2202,7 +2203,7 @@ fn run(dir: &Path) {
             note(format!("{} états gardés, rien de rangé", states.len())),
         );
         let start = Instant::now();
-        receiver.import_whiteboard_received(&page, true).expect("page reçue");
+        receiver.import_whiteboard_received(&page).expect("page reçue");
         let received = start.elapsed().as_secs_f64() * 1e3;
         add(
             "Tableau reçu : sa page rangée d'après ses états",
@@ -2216,7 +2217,7 @@ fn run(dir: &Path) {
         };
         let start = Instant::now();
         receiver
-            .import_whiteboard_received(&renamed, true)
+            .import_whiteboard_received(&renamed)
             .expect("page reçue à nouveau");
         let again = start.elapsed().as_secs_f64() * 1e3;
         add(
@@ -2301,7 +2302,7 @@ fn run(dir: &Path) {
         let (cold, reread, (cold_received, sent, bytes)) = drag();
         let (warm, _, (warm_received, ..)) = drag();
         add(
-            "Sélection de 200 objets déplacée, avec états Yjs",
+            "Sélection de 200 objets déplacée",
             (cold, warm),
             Some(50.0),
             note(format!("{selected} objets, {reread} régions relues et réécrites")),

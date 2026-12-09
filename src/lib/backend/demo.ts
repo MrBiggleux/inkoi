@@ -1949,9 +1949,12 @@ export function createDemoBackend({
     // Comme le cœur (#649) : page sœur neuve juste après l'original, qui continue d'attendre.
     async copyAwaitingPage(id, title?: string | null) {
       const original = await getPage(id);
-      // Comme le cœur : seuls le document, le diagramme et le carnet se copient (#649).
+      // Comme le cœur : le document, le diagramme, le carnet (#649) et le tableau blanc (#653).
       const copied =
-        original.kind === 'document' || original.kind === 'diagram' || original.kind === 'notebook';
+        original.kind === 'document' ||
+        original.kind === 'diagram' ||
+        original.kind === 'notebook' ||
+        original.kind === 'whiteboard';
       if (!awaiting(original) || !copied) throw new BackendError('notAwaitingJournal', id);
       const created = await this.createPage(
         {
@@ -1969,6 +1972,9 @@ export function createDemoBackend({
       const position = after.length
         ? (original.position + Math.min(...after)) / 2
         : original.position + 1;
+      // Tableau blanc : le cœur reprend ses objets par le rangement en régions de
+      // `whiteboards_write`. La démo n'a ni régions ni états : son `updatePage` donne le même
+      // tableau, rendu en page légère comme `pages_get_light`.
       const page = await this.updatePage(created.id, {
         content: original.content,
         cover: original.cover,

@@ -47,18 +47,22 @@ fn remove(store: &SqliteStore, id: &str, item: &str) {
         .unwrap();
 }
 
-/// Le même tableau sur deux appareils, tenu en Yjs des deux côtés : même contenu, donc même
-/// amorce.
-fn twins(content: Value) -> (SqliteStore, SqliteStore, String) {
-    let (a, b) = (
-        SqliteStore::open_in_memory().unwrap(),
-        SqliteStore::open_in_memory().unwrap(),
-    );
+/// Un tableau créé puis écrit sur un appareil : tenu en Yjs dès sa création, rien de publié.
+fn held(content: Value) -> (SqliteStore, String) {
+    let a = SqliteStore::open_in_memory().unwrap();
     let id = board(&a);
     set(&a, &id, content);
-    b.import_page(&a.get_page(&id).unwrap()).unwrap();
-    assert!(a.seed_whiteboard_states(&id).unwrap());
-    assert!(b.seed_whiteboard_states(&id).unwrap());
+    (a, id)
+}
+
+/// Le même tableau sur deux appareils : créé sur A, reçu par B comme par le coffre (ses
+/// journaux, puis sa page). Tout ce que A a écrit est publié.
+fn twins(content: Value) -> (SqliteStore, SqliteStore, String) {
+    let (a, id) = held(content);
+    let b = SqliteStore::open_in_memory().unwrap();
+    send(&a, &b);
+    b.import_whiteboard_received(&a.get_page(&id).unwrap()).unwrap();
+    assert!(!b.whiteboard_awaiting(&id).unwrap());
     (a, b, id)
 }
 
@@ -117,35 +121,283 @@ fn with(mut item: Value, field: &str, value: Value) -> Value {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Amorce
+// Tenu en Yjs dès sa création (ADR 0023 §4, amendement du 9 décembre 2026)
+
+/// Mises à jour en attente d'un état, fusionnées avec lui : ce que le tableau tient.
+fn held_state(store: &SqliteStore, state: &str) -> Vec<u8> {
+    store.read_doc_state(state).unwrap().unwrap().state
+}
 
 #[test]
-fn two_devices_with_the_same_board_seed_the_same_states() {
-    let (a, b, id) = twins(sample());
+fn a_board_is_held_in_yjs_from_its_creation() {
+    let a = SqliteStore::open_in_memory().unwrap();
+    let id = board(&a);
+    // Créé, pas encore écrit : l'état de son enveloppe est là, vide comme lui, et à publier.
+    assert_eq!(a.doc_awaiting(&id).unwrap(), Some(false));
+    assert_eq!(a.doc_state_ids().unwrap().len(), 1);
+    assert_eq!(held_state(&a, &id), empty_update());
+    assert_eq!(a.get_page(&id).unwrap().content, Value::Null);
+    assert!(!a.whiteboard_awaiting(&id).unwrap() && !a.awaits_journal(&id).unwrap());
+    let pushes = a.doc_pushes().unwrap();
+    assert_eq!(pushes.len(), 1);
+    assert_eq!(
+        (pushes[0].page_id.as_str(), pushes[0].format),
+        (id.as_str(), WHITEBOARD_UPDATE_FORMAT)
+    );
+    // Sa première écriture va dans ses états : l'enveloppe, puis un état par région qui a des
+    // tracés (`<tableau>@<rx>,<ry>`). Les trois autres régions n'ont que des objets, qui sont
+    // dans l'état de l'enveloppe.
+    set(&a, &id, sample());
     let mut states: Vec<String> = a.doc_state_ids().unwrap().into_iter().collect();
     states.sort();
-    // L'enveloppe, puis un état par région qui a des tracés : `<tableau>@<rx>,<ry>`. Les trois
-    // autres régions n'ont que des objets, qui sont dans l'état de l'enveloppe.
     assert_eq!(states, vec![id.clone(), format!("{id}@0,0")]);
     assert_eq!(state_ids(&a, &states[1]), ["s1"]);
     assert_eq!(envelope_ids(&a, &id), ["c1", "f1", "i1", "k1", "n1", "n2", "t1", "x1"]);
-    for state in &states {
-        assert_eq!(
-            a.read_doc_state(state).unwrap().unwrap().state,
-            b.read_doc_state(state).unwrap().unwrap().state,
-            "{state}"
-        );
-    }
     // Les états redonnent le contenu, objet inconnu et champ inconnu compris.
     assert_eq!(a.doc_content(&id).unwrap().unwrap(), content(&a, &id));
-    // Une seconde amorce ne fait rien ; un tableau neuf, sans contenu, n'est pas amorcé.
-    assert!(!a.seed_whiteboard_states(&id).unwrap());
-    let empty = board(&a);
-    assert!(!a.seed_whiteboard_states(&empty).unwrap());
-    assert_eq!(a.doc_awaiting(&empty).unwrap(), None);
-    // Tous ces états partent au format 4, l'enveloppe comme les régions.
+    // Tous ces états partent au format 4, l'enveloppe comme les régions, et un autre appareil
+    // qui les reçoit puis reçoit la page a le même tableau, sans rien attendre.
+    let b = SqliteStore::open_in_memory().unwrap();
     assert_eq!(send(&a, &b), states);
+    b.import_whiteboard_received(&a.get_page(&id).unwrap()).unwrap();
     assert_eq!(content(&b, &id), content(&a, &id));
+    assert!(!b.whiteboard_awaiting(&id).unwrap());
+}
+
+/// Écrit par objets dès sa création (le chemin de la vue) : même règle, sans passer par
+/// `update_page`.
+#[test]
+fn a_new_board_written_by_objects_holds_them_in_its_states() {
+    let a = SqliteStore::open_in_memory().unwrap();
+    let id = board(&a);
+    write(
+        &a,
+        &id,
+        vec![stroke("s1", 100.0, 100.0), note("n1", 300.0, 300.0, "Idée")],
+    );
+    assert_eq!(state_ids(&a, &format!("{id}@0,0")), ["s1"]);
+    assert_eq!(envelope_ids(&a, &id), ["n1"]);
+    let (fields, _) = envelope_from_state(&held_state(&a, &id)).unwrap();
+    assert_eq!(fields.get("schema"), Some(&json!(1)));
+    assert_eq!(a.doc_content(&id).unwrap().unwrap(), content(&a, &id));
+}
+
+/// Le journal d'un tableau créé et jamais écrit est vide : il lève l'attente de l'appareil qui a
+/// reçu la page, sans rien ranger, et ne prend pas le chemin des documents.
+#[test]
+fn the_empty_journal_of_a_new_board_ends_the_wait_of_the_device_that_received_it() {
+    let a = SqliteStore::open_in_memory().unwrap();
+    let id = board(&a);
+    let b = SqliteStore::open_in_memory().unwrap();
+    b.set_auto_versions(true);
+    b.import_whiteboard_received(&a.get_page(&id).unwrap()).unwrap();
+    assert_eq!(b.doc_awaiting(&id).unwrap(), Some(true));
+    assert!(refused(&b, &id, vec![stroke("sb", 10.0, 10.0)]));
+    let before = raw_page(&b, &id);
+    assert_eq!(send(&a, &b), std::slice::from_ref(&id));
+    assert_eq!(b.doc_awaiting(&id).unwrap(), Some(false));
+    assert_eq!(
+        raw_page(&b, &id),
+        before,
+        "rien à ranger : ni contenu ni date ne bougent"
+    );
+    assert!(b.list_versions(&id).unwrap().is_empty());
+    // B y écrit, A le reçoit : un seul tableau, sans état rival.
+    write(&b, &id, vec![stroke("sb", 10.0, 10.0)]);
+    send(&b, &a);
+    assert_eq!(content(&a, &id), content(&b, &id));
+    assert!(item(&a, &id, "sb").is_some());
+}
+
+/// Un tableau sans état d'enveloppe n'a pas été créé ici (archive, corbeille ou base d'une
+/// version d'avant) : il attend, se lit, ne s'écrit par aucun chemin, et rien n'est amorcé à la
+/// place du journal d'un autre appareil. Le premier journal qui arrive pose ses attentes, puis
+/// chaque partie rejoint son état.
+#[test]
+fn a_board_without_an_envelope_state_awaits_and_is_never_seeded() {
+    let (a, id) = held(one_note("Idée"));
+    // La copie qu'une archive apporte : la page, sans aucun état.
+    let b = SqliteStore::open_in_memory().unwrap();
+    b.import_page(&a.get_page(&id).unwrap()).unwrap();
+    assert!(b.doc_state_ids().unwrap().is_empty());
+    assert!(b.whiteboard_awaiting(&id).unwrap() && b.awaits_journal(&id).unwrap());
+    assert_eq!(content(&b, &id), content(&a, &id), "il se lit");
+    // Aucune écriture : par objets (un tracé, mais aussi un post-it, un retrait ou le fond, qui
+    // ne passent par l'état d'aucune région), par la page entière, par la page légère.
+    assert!(refused(&b, &id, vec![stroke("sb", 160.0, 160.0)]));
+    assert!(refused(&b, &id, vec![note("nb", 40.0, 40.0, "Ici")]));
+    for write in [
+        WhiteboardWrite {
+            removed: vec!["n1".into()],
+            ..WhiteboardWrite::default()
+        },
+        WhiteboardWrite {
+            background: Some("grid".into()),
+            ..WhiteboardWrite::default()
+        },
+    ] {
+        assert!(matches!(
+            b.whiteboard_write(&id, write),
+            Err(CoreError::AwaitingJournal(_))
+        ));
+    }
+    assert_eq!(content(&b, &id), content(&a, &id), "rien n'a été écrit");
+    for content in [one_note("Autre"), b.get_page_light(&id).unwrap().content] {
+        let patch = PagePatch {
+            content: Some(content),
+            ..PagePatch::default()
+        };
+        assert!(matches!(b.update_page(&id, patch), Err(CoreError::AwaitingJournal(_))));
+    }
+    assert!(b.doc_state_ids().unwrap().is_empty(), "rien n'est amorcé");
+    assert!(b.doc_pushes().unwrap().is_empty());
+    // Son titre, lui, se change : il n'est dans aucun état.
+    let rename = PagePatch {
+        title: Some("Renommé".into()),
+        ..PagePatch::default()
+    };
+    b.update_page(&id, rename).unwrap();
+    assert!(b.doc_state_ids().unwrap().is_empty());
+
+    // A continue ; le journal de l'enveloppe arrive seul : l'attente est écrite pour la région
+    // qui a des tracés, et ses tracés restent ceux de la copie.
+    let n1 = item(&a, &id, "n1").unwrap();
+    write(
+        &a,
+        &id,
+        vec![with(n1, "text", json!("Idée de A")), stroke("sa", 320.0, 320.0)],
+    );
+    remove(&a, &id, "s1");
+    let near = format!("{id}@0,0");
+    let pushes = a.doc_pushes().unwrap();
+    let update = |state: &str| pushes.iter().find(|p| p.page_id == state).unwrap().update.clone();
+    assert!(b.apply_remote_doc(&id, &update(&id)).unwrap());
+    assert_eq!(awaiting(&b, &[&id, &near]), [Some(false), Some(true)]);
+    assert_eq!(item(&b, &id, "n1").unwrap()["text"], "Idée de A");
+    assert!(item(&b, &id, "s1").is_some() && item(&b, &id, "sa").is_none());
+    assert!(b.whiteboard_awaiting(&id).unwrap());
+    // Un tracé dans la région attendue est refusé, un objet s'écrit.
+    assert!(refused(&b, &id, vec![stroke("sb", 160.0, 160.0)]));
+    // Le journal de la région arrive : le tableau est celui de A, le tracé effacé là-bas aussi.
+    assert!(b.apply_remote_doc(&near, &update(&near)).unwrap());
+    assert!(!b.whiteboard_awaiting(&id).unwrap());
+    assert_eq!(content(&b, &id)["items"], content(&a, &id)["items"]);
+    assert_eq!(item(&b, &id, "s1"), None);
+    // B écrit enfin : rien de A n'est retiré, aucun état n'a été amorcé ici.
+    write(&b, &id, vec![stroke("sb", 160.0, 160.0)]);
+    for push in &pushes {
+        a.doc_published(push).unwrap();
+    }
+    send(&b, &a);
+    assert_eq!(content(&a, &id)["items"], content(&b, &id)["items"]);
+    assert!(item(&a, &id, "sa").is_some() && item(&a, &id, "sb").is_some());
+}
+
+/// La garde est aussi dans le report d'une région, pas seulement chez ses appelants : pour un
+/// tableau sans état d'enveloppe, aucun état de région n'est amorcé depuis les tracés d'ici.
+#[test]
+fn the_region_of_a_board_without_an_envelope_state_is_never_seeded() {
+    let (a, id) = held(one_note("Idée"));
+    let b = SqliteStore::open_in_memory().unwrap();
+    b.import_page(&a.get_page(&id).unwrap()).unwrap();
+    let strokes = [item(&b, &id, "s1").unwrap()];
+    let reported = b
+        .reconcile_whiteboard_region(&id, RegionKey { rx: 0, ry: 0 }, &strokes)
+        .unwrap();
+    assert!(!reported, "rien n'est reporté");
+    assert!(b.doc_state_ids().unwrap().is_empty(), "aucun état amorcé");
+    assert!(b.doc_pushes().unwrap().is_empty());
+}
+
+/// Le journal d'une région arrive avant celui de l'enveloppe, pour un tableau sans état :
+/// l'attente de l'enveloppe est écrite à ce moment-là, et le tableau reste en lecture seule
+/// jusqu'à elle.
+#[test]
+fn a_region_journal_received_first_writes_the_wait_of_the_envelope() {
+    let (a, id) = held(one_note("Idée"));
+    let b = SqliteStore::open_in_memory().unwrap();
+    b.import_page(&a.get_page(&id).unwrap()).unwrap();
+    write(&a, &id, vec![stroke("sa", 320.0, 320.0)]);
+    let near = format!("{id}@0,0");
+    let pushes = a.doc_pushes().unwrap();
+    let update = |state: &str| pushes.iter().find(|p| p.page_id == state).unwrap().update.clone();
+    assert!(b.apply_remote_doc(&near, &update(&near)).unwrap());
+    assert_eq!(awaiting(&b, &[&id, &near]), [Some(true), Some(false)]);
+    assert!(item(&b, &id, "sa").is_some(), "le tracé reçu se lit");
+    assert!(b.whiteboard_awaiting(&id).unwrap());
+    assert!(refused(&b, &id, vec![note("nb", 40.0, 40.0, "Ici")]));
+    assert!(refused(&b, &id, vec![stroke("sb", 160.0, 160.0)]));
+    // L'enveloppe arrive : plus rien n'attend, le tableau est celui de A.
+    b.apply_remote_doc(&id, &update(&id)).unwrap();
+    assert_eq!(awaiting(&b, &[&id, &near]), [Some(false), Some(false)]);
+    assert_eq!(content(&b, &id)["items"], content(&a, &id)["items"]);
+}
+
+/// Un tableau sans état qui porte un objet reçoit le journal vide d'un tableau créé ailleurs et
+/// jamais écrit (l'objet vient d'un appareil d'avant, qui ne tient aucun état). L'état vide ne
+/// porte rien à quoi reconnaître un tableau : il l'est au type de sa page, et la table suit
+/// l'état, comme pour tout tableau tenu ici. Le chemin des documents n'est pas pris : il
+/// laisserait dans la table un objet qu'aucun état ne porte.
+#[test]
+fn an_empty_envelope_journal_is_stored_as_a_board_s_and_the_table_follows_it() {
+    let a = SqliteStore::open_in_memory().unwrap();
+    let id = board(&a);
+    let b = SqliteStore::open_in_memory().unwrap();
+    b.set_auto_versions(true);
+    let page = Page {
+        content: json!({ "schema": 1, "items": [note("n1", 0.0, 0.0, "D'avant")] }),
+        ..a.get_page(&id).unwrap()
+    };
+    b.import_page(&page).unwrap();
+    assert!(b.doc_state_ids().unwrap().is_empty());
+    assert!(item(&b, &id, "n1").is_some());
+    assert_eq!(send(&a, &b), std::slice::from_ref(&id));
+    assert_eq!(b.doc_awaiting(&id).unwrap(), Some(false));
+    assert_eq!(item(&b, &id, "n1"), None, "la table suit l'état");
+    // B y écrit, A le reçoit : les deux tableaux sont les mêmes. Celui de A, jamais écrit, n'a
+    // pas d'enveloppe en base : l'objet reçu se lit quand même, par les deux lectures.
+    write(&b, &id, vec![note("nb", 40.0, 40.0, "Ici")]);
+    send(&b, &a);
+    assert_eq!(content(&a, &id)["items"], content(&b, &id)["items"]);
+    assert!(item(&a, &id, "nb").is_some());
+    let light = a.get_page_light(&id).unwrap().content;
+    assert_eq!(light["regions"].as_array().unwrap().len(), 1);
+}
+
+/// Un tableau créé et jamais écrit ici reçoit le journal d'une région avant celui de
+/// l'enveloppe : son contenu est encore `null` en base, et le tracé reçu se lit quand même, par
+/// la lecture entière comme par la page légère. L'enveloppe arrive ensuite, et sa première
+/// écriture d'ici ne retire rien.
+#[test]
+fn a_region_received_by_a_board_never_written_here_is_read() {
+    let a = SqliteStore::open_in_memory().unwrap();
+    let id = board(&a);
+    let b = SqliteStore::open_in_memory().unwrap();
+    send(&a, &b);
+    b.import_whiteboard_received(&a.get_page(&id).unwrap()).unwrap();
+    assert_eq!(b.get_page_light(&id).unwrap().content, Value::Null);
+    write(&a, &id, vec![stroke("sa", 100.0, 100.0)]);
+    let near = format!("{id}@0,0");
+    let pushes = a.doc_pushes().unwrap();
+    let update = |state: &str| pushes.iter().find(|p| p.page_id == state).unwrap().update.clone();
+    assert!(b.apply_remote_doc(&near, &update(&near)).unwrap());
+    assert_eq!(raw_page(&b, &id).0, "null");
+    assert_eq!(
+        content(&b, &id),
+        json!({ "schema": 1, "items": [item(&a, &id, "sa").unwrap()] })
+    );
+    let light = b.get_page_light(&id).unwrap().content;
+    assert_eq!(light["items"], json!([]));
+    assert_eq!(light["regions"].as_array().unwrap().len(), 1);
+    // B y écrit avant l'enveloppe de A, puis elle arrive : rien n'est perdu, des deux côtés.
+    write(&b, &id, vec![note("nb", 40.0, 40.0, "Ici")]);
+    b.apply_remote_doc(&id, &update(&id)).unwrap();
+    for push in &pushes {
+        a.doc_published(push).unwrap();
+    }
+    send(&b, &a);
+    assert_eq!(content(&a, &id), content(&b, &id));
+    assert!(item(&a, &id, "sa").is_some() && item(&a, &id, "nb").is_some());
 }
 
 #[test]
@@ -580,10 +832,11 @@ fn a_restored_version_reaches_the_other_device_as_an_ordinary_change() {
 
 #[test]
 fn a_board_that_waits_for_its_journal_is_read_only() {
+    // Reçu d'un autre appareil, avant ses journaux.
+    let (source, id) = held(one_note("Idée"));
     let a = SqliteStore::open_in_memory().unwrap();
-    let id = board(&a);
-    set(&a, &id, one_note("Idée"));
-    a.await_doc_state(&id).unwrap();
+    a.import_whiteboard_received(&source.get_page(&id).unwrap()).unwrap();
+    assert_eq!(a.doc_awaiting(&id).unwrap(), Some(true));
     let refused = a.whiteboard_write(
         &id,
         WhiteboardWrite {
@@ -769,7 +1022,6 @@ fn the_states_of_a_present_board_are_not_orphans() {
     assert_eq!(before.len(), 2);
     let other = board(&a);
     set(&a, &other, one_note("Ailleurs"));
-    assert!(a.seed_whiteboard_states(&other).unwrap());
     assert_eq!(states().len(), 4);
     // L'autre tableau est supprimé pour de bon : ses états partent, enveloppe et région.
     a.delete_page(&other).unwrap();
@@ -781,10 +1033,9 @@ fn the_states_of_a_present_board_are_not_orphans() {
 // impossible faute de sauvegarde) : chaque chemin qui lit ou écrit ses régions le range d'abord
 
 /// Le tableau de [`sample`] tel qu'une version d'avant le garde : tout dans le JSON de la page.
-fn kept_whole(store: &SqliteStore) -> String {
-    let source = SqliteStore::open_in_memory().unwrap();
-    let id = board(&source);
-    set(&source, &id, sample());
+/// Rend l'appareil qui l'a créé, où il est rangé et tenu en Yjs, et son identifiant.
+fn kept_whole(store: &SqliteStore) -> (SqliteStore, String) {
+    let (source, id) = held(sample());
     let page = Page {
         kind: PageKind::Unknown("whiteboard".into()),
         ..source.get_page(&id).unwrap()
@@ -798,50 +1049,57 @@ fn kept_whole(store: &SqliteStore) -> String {
         ),
         0
     );
-    id
+    (source, id)
 }
 
-/// Le même tableau, rangé et tenu en Yjs sur un autre appareil.
-fn stored_twin(of: &SqliteStore, id: &str) -> SqliteStore {
-    let twin = SqliteStore::open_in_memory().unwrap();
-    let page = Page {
-        kind: PageKind::Whiteboard,
-        ..of.get_page(id).unwrap()
-    };
-    twin.import_page(&page).unwrap();
-    assert!(twin.seed_whiteboard_states(id).unwrap());
-    twin
-}
-
+/// L'appareil qui vient d'être mis à jour : son tableau gardé entier n'a pas d'état. Il attend
+/// les journaux de l'appareil qui le tient, et n'amorce rien depuis sa copie.
 #[test]
-fn a_board_kept_whole_is_stored_before_its_states_are_seeded() {
+fn a_board_kept_whole_awaits_its_journals_and_is_never_seeded() {
     let b = SqliteStore::open_in_memory().unwrap();
-    let id = kept_whole(&b);
-    let a = stored_twin(&b, &id);
-    assert!(b.seed_whiteboard_states(&id).unwrap());
-    // Même contenu, donc mêmes états que l'appareil où il était rangé : l'enveloppe, et les
-    // tracés de la seule région qui en a.
+    let (a, id) = kept_whole(&b);
+    assert!(b.awaits_journal(&id).unwrap());
+    assert!(refused(&b, &id, vec![stroke("sb", 160.0, 160.0)]));
+    assert!(b.doc_state_ids().unwrap().is_empty());
+    // Les journaux arrivent : mêmes états que l'appareil où il était rangé, l'enveloppe et les
+    // tracés de la seule région qui en a ; le tableau est rangé.
     let states = a.doc_state_ids().unwrap();
     assert_eq!(states.len(), 2);
+    send(&a, &b);
     assert_eq!(b.doc_state_ids().unwrap(), states);
-    for state in &states {
-        assert_eq!(
-            a.read_doc_state(state).unwrap().unwrap().state,
-            b.read_doc_state(state).unwrap().unwrap().state,
-            "{state}"
-        );
-    }
+    assert!(!b.awaits_journal(&id).unwrap());
+    assert_eq!(content(&b, &id), content(&a, &id));
     assert_eq!(
         count(&b, "SELECT count(*) FROM whiteboard_regions WHERE board_id = ?1", &id),
         4
     );
 }
 
+/// Le journal de l'enveloppe arrive seul pour un tableau gardé entier que rien n'a encore
+/// rangé : il l'est avant que ses attentes soient posées, sans quoi la région qui a des tracés
+/// n'attendrait pas, et son premier tracé amorcerait un état rival de celui qui voyage.
+#[test]
+fn an_envelope_received_first_for_a_board_kept_whole_makes_its_strokes_wait() {
+    let b = SqliteStore::open_in_memory().unwrap();
+    let (a, id) = kept_whole(&b);
+    let near = format!("{id}@0,0");
+    let pushes = a.doc_pushes().unwrap();
+    let update = |state: &str| pushes.iter().find(|p| p.page_id == state).unwrap().update.clone();
+    b.apply_remote_doc(&id, &update(&id)).unwrap();
+    assert_eq!(awaiting(&b, &[&id, &near]), [Some(false), Some(true)]);
+    assert!(refused(&b, &id, vec![stroke("sb", 160.0, 160.0)]));
+    assert!(b.doc_pushes().unwrap().is_empty(), "aucun état amorcé ici");
+    // Le journal de la région arrive : mêmes états et même tableau que sur A.
+    b.apply_remote_doc(&near, &update(&near)).unwrap();
+    assert!(!b.awaits_journal(&id).unwrap());
+    assert_eq!(b.doc_state_ids().unwrap(), a.doc_state_ids().unwrap());
+    assert_eq!(content(&b, &id), content(&a, &id));
+}
+
 #[test]
 fn a_region_received_for_a_board_kept_whole_stores_it_first() {
     let b = SqliteStore::open_in_memory().unwrap();
-    let id = kept_whole(&b);
-    let a = stored_twin(&b, &id);
+    let (a, id) = kept_whole(&b);
     write(&a, &id, vec![stroke("sa", 150.0, 150.0)]);
     let near = format!("{id}@0,0");
     let push = a.doc_pushes().unwrap().into_iter().find(|p| p.page_id == near).unwrap();
@@ -857,8 +1115,7 @@ fn a_region_received_for_a_board_kept_whole_stores_it_first() {
 #[test]
 fn an_envelope_received_for_a_board_kept_whole_stores_it_without_a_change() {
     let b = SqliteStore::open_in_memory().unwrap();
-    let id = kept_whole(&b);
-    let a = stored_twin(&b, &id);
+    let (a, id) = kept_whole(&b);
     let before = raw_page(&b, &id).1;
     std::thread::sleep(std::time::Duration::from_millis(5));
     // La même enveloppe que celle d'ici : rien ne change, ni le tableau ni sa date.
@@ -955,7 +1212,6 @@ fn a_region_state_never_reaches_the_notebook_path_and_the_reverse() {
     let source = SqliteStore::open_in_memory().unwrap();
     let source_board = board(&source);
     set(&source, &source_board, sample());
-    source.seed_whiteboard_states(&source_board).unwrap();
     let region_state = source
         .read_doc_state(&format!("{source_board}@0,0"))
         .unwrap()
@@ -1004,7 +1260,6 @@ fn a_region_state_never_reaches_the_notebook_path_and_the_reverse() {
     // 2. Un état de page de carnet adressé à un tableau : gardé, le tableau n'est pas réécrit.
     let tableau = board(&a);
     set(&a, &tableau, sample());
-    a.seed_whiteboard_states(&tableau).unwrap();
     let before = (raw_page(&a, &tableau), a.get_page(&tableau).unwrap().content);
     let regions = count(
         &a,
@@ -1060,21 +1315,16 @@ fn a_region_state_never_reaches_the_notebook_path_and_the_reverse() {
     assert_eq!(raw_page(&a, &healthy), before);
 }
 
-/// La liste que lit chaque passage de synchronisation : un tableau à jour partout et sans états,
-/// pas un tableau neuf, ni un tableau d'un schéma plus récent ; les diagrammes à part.
+/// La liste que lit chaque passage de synchronisation pour amorcer ne cite plus aucun tableau :
+/// ni celui qui est tenu en Yjs depuis sa création, ni celui qui n'a pas d'état (il attend).
 #[test]
-fn a_synced_board_is_listed_for_seeding_not_a_new_one_nor_a_newer_schema() {
+fn no_board_is_ever_listed_for_seeding() {
     use crate::model::SyncRow;
     let store = SqliteStore::open_in_memory().unwrap();
-    let ready = board(&store);
-    set(&store, &ready, sample());
-    let new = board(&store);
-    let newer = board(&store);
-    set(&store, &newer, sample());
-    store
-        .conn
-        .execute("UPDATE pages SET content_schema = 2 WHERE id = ?1", [&newer])
-        .unwrap();
+    let held_here = board(&store);
+    set(&store, &held_here, sample());
+    let (source, from_elsewhere) = held(sample());
+    store.import_page(&source.get_page(&from_elsewhere).unwrap()).unwrap();
     let diagram = store
         .create_page(NewPage {
             parent_id: None,
@@ -1084,9 +1334,7 @@ fn a_synced_board_is_listed_for_seeding_not_a_new_one_nor_a_newer_schema() {
         })
         .unwrap()
         .id;
-    let unsynced = board(&store);
-    set(&store, &unsynced, sample());
-    for id in [&ready, &new, &newer, &diagram] {
+    for id in [&held_here, &from_elsewhere, &diagram] {
         let updated_at: String = store
             .conn
             .query_row("SELECT updated_at FROM pages WHERE id = ?1", [id], |r| r.get(0))
@@ -1101,17 +1349,8 @@ fn a_synced_board_is_listed_for_seeding_not_a_new_one_nor_a_newer_schema() {
             })
             .unwrap();
     }
-    let (diagrams, boards) = store.unseeded_synced_drawings().unwrap();
-    assert_eq!(diagrams, std::slice::from_ref(&diagram));
-    assert_eq!(boards, std::slice::from_ref(&ready));
-    assert_eq!(
-        diagrams,
-        store.unseeded_synced_diagrams().unwrap(),
-        "la liste des diagrammes n'a pas changé"
-    );
-    // Une fois amorcé, le tableau n'est plus cherché.
-    assert!(store.seed_whiteboard_states(&ready).unwrap());
-    assert_eq!(store.unseeded_synced_drawings().unwrap(), (vec![diagram], vec![]));
+    assert_eq!(store.unseeded_synced_diagrams().unwrap(), [diagram]);
+    assert_eq!(store.doc_awaiting(&from_elsewhere).unwrap(), None);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1173,7 +1412,8 @@ impl Published {
         let mut west = stroke("s3", -1000.0, 100.0);
         west["z"] = json!("aA");
         board["items"].as_array_mut().unwrap().extend([far, west]);
-        let (a, _, id) = twins(board);
+        // Rien de publié encore : chaque journal porte tout son état.
+        let (a, id) = held(board);
         let frozen = a.get_page(&id).unwrap();
         let (n2, c1) = (item(&a, &id, "n2").unwrap(), item(&a, &id, "c1").unwrap());
         write(
@@ -1227,7 +1467,7 @@ fn a_board_received_after_all_its_journals_is_the_one_they_hold() {
     }
     assert!(b.get_page(&p.id).is_err());
     // La page arrive : chaque partie est celle de son état, pas celle de la copie.
-    b.import_whiteboard_received(&p.frozen, true).unwrap();
+    b.import_whiteboard_received(&p.frozen).unwrap();
     assert_eq!(content(&b, &p.id), content(&p.a, &p.id));
     assert_ne!(content(&b, &p.id), p.frozen.content);
     assert!(!b.whiteboard_awaiting(&p.id).unwrap());
@@ -1243,7 +1483,7 @@ fn a_received_board_takes_the_parts_already_here_from_their_states_and_awaits_th
     // 1. Le journal de la région (0,0), puis la page : les tracés de la région sont ceux de son
     //    état, le reste celui de la copie, qui attend ses journaux.
     assert!(!p.arrives(&b, &near));
-    b.import_whiteboard_received(&p.frozen, true).unwrap();
+    b.import_whiteboard_received(&p.frozen).unwrap();
     assert!(
         item(&b, id, "sa").is_some(),
         "la région reçue avant la page est rangée avec elle"
@@ -1318,7 +1558,7 @@ fn a_received_board_takes_the_parts_already_here_from_their_states_and_awaits_th
         title: "Renommé".into(),
         ..p.frozen.clone()
     };
-    b.import_whiteboard_received(&renamed, true).unwrap();
+    b.import_whiteboard_received(&renamed).unwrap();
     assert_eq!(b.get_page(id).unwrap().title, "Renommé");
     assert!(item(&b, id, "sa").is_some() && item(&b, id, "sb").is_some());
     assert_eq!(item(&b, id, "n2").unwrap()["hue"], "pink");
@@ -1343,7 +1583,7 @@ fn a_copy_received_again_never_takes_a_region_back_behind_its_state() {
     let (id, near) = (p.id.as_str(), p.near());
     let b = SqliteStore::open_in_memory().unwrap();
     // La page d'abord, seule : tout attend, et se lit.
-    b.import_whiteboard_received(&p.frozen, true).unwrap();
+    b.import_whiteboard_received(&p.frozen).unwrap();
     assert_eq!(content(&b, id), p.frozen.content);
     let states = p.states();
     let all: Vec<&str> = states.iter().map(String::as_str).collect();
@@ -1355,12 +1595,12 @@ fn a_copy_received_again_never_takes_a_region_back_behind_its_state() {
     // Une région arrive, puis la copie d'un troisième appareil, qui n'a pas ce tracé : la région
     // reste celle de son état.
     assert!(p.arrives(&b, &near));
-    b.import_whiteboard_received(&p.frozen, true).unwrap();
+    b.import_whiteboard_received(&p.frozen).unwrap();
     assert!(item(&b, id, "sa").is_some());
     assert_eq!(b.doc_awaiting(id).unwrap(), Some(true));
     // L'enveloppe arrive, puis la même copie : les objets restent ceux de l'état de l'enveloppe.
     assert!(p.arrives(&b, id));
-    b.import_whiteboard_received(&p.frozen, true).unwrap();
+    b.import_whiteboard_received(&p.frozen).unwrap();
     assert_eq!(item(&b, id, "n2").unwrap()["text"], "Bien plus loin");
     assert_eq!(item(&b, id, "c1").unwrap()["title"], "Atelier du mardi");
     // Le reste arrive : B écrit, et rien de ce que A a écrit ne quitte les états.
@@ -1432,12 +1672,9 @@ fn a_page_version_received_for_a_board_held_here_only_brings_its_metadata() {
         .unwrap();
     a.conn.execute("UPDATE doc_states SET state = x'ff'", []).unwrap();
     assert!(a.get_page(&id).is_err() && a.read_doc_state(&id).is_err());
-    // Que la version dise ou non que le tableau est tenu en Yjs ailleurs.
-    for held_elsewhere in [false, true] {
-        assert_eq!(
-            a.import_whiteboard_received(&stale, held_elsewhere).unwrap(),
-            stale.schema
-        );
+    // Reçue deux fois (un appareil d'avant la republie à chaque réception).
+    for _ in 0..2 {
+        assert_eq!(a.import_whiteboard_received(&stale).unwrap(), stale.schema);
     }
     // Rien n'a été réécrit : ce qui était illisible l'est toujours, et se remet tel quel.
     assert_eq!(
@@ -1484,29 +1721,23 @@ fn a_page_version_received_for_a_board_held_here_only_brings_its_metadata() {
     assert_eq!(a.doc_pushes().unwrap().len(), pending);
     // Un parent qui n'existe pas ici (pas encore reçu) : la racine, comme pour toute page reçue.
     stale.parent_id = Some("pas-encore-là".into());
-    a.import_whiteboard_received(&stale, true).unwrap();
+    a.import_whiteboard_received(&stale).unwrap();
     assert_eq!(a.get_page(&id).unwrap().parent_id, None);
     assert_eq!(content(&a, &id), here);
 }
 
-/// Sans état ici, ou tant que l'enveloppe est attendue, la version reçue apporte son contenu :
-/// le raccourci ne vaut que pour un tableau dont les états ont fait le contenu d'ici.
+/// Tant que l'enveloppe est attendue, la version reçue apporte son contenu : le raccourci ne
+/// vaut que pour un tableau dont les états ont fait le contenu d'ici.
 #[test]
 fn a_page_version_brings_its_content_while_the_board_is_not_held_here() {
     let p = Published::new();
     let id = p.id.as_str();
-    // Sans aucun état : un tableau ordinaire, la copie reçue remplace celle d'avant.
-    let plain = SqliteStore::open_in_memory().unwrap();
-    plain.import_whiteboard_received(&p.frozen, false).unwrap();
     let mut later = p.a.get_page(id).unwrap();
     later.title = "Plus tard".into();
-    plain.import_whiteboard_received(&later, false).unwrap();
-    assert_eq!(content(&plain, id), later.content);
-    assert_eq!(plain.get_page(id).unwrap().title, "Plus tard");
     // Enveloppe attendue : la copie plus récente est prise, et attend toujours.
     let waiting = SqliteStore::open_in_memory().unwrap();
-    waiting.import_whiteboard_received(&p.frozen, true).unwrap();
-    waiting.import_whiteboard_received(&later, true).unwrap();
+    waiting.import_whiteboard_received(&p.frozen).unwrap();
+    waiting.import_whiteboard_received(&later).unwrap();
     assert_eq!(content(&waiting, id), later.content);
     assert_eq!(waiting.doc_awaiting(id).unwrap(), Some(true));
     // Contenu d'ici illisible, états présents : il part en quarantaine et les états le refont.
@@ -1515,7 +1746,7 @@ fn a_page_version_brings_its_content_while_the_board_is_not_held_here() {
     a.conn
         .execute("UPDATE pages SET content = '{\"items\": [' WHERE id = ?1", [&twin])
         .unwrap();
-    a.import_whiteboard_received(&b.get_page(&twin).unwrap(), true).unwrap();
+    a.import_whiteboard_received(&b.get_page(&twin).unwrap()).unwrap();
     assert_eq!(content(&a, &twin), content(&b, &twin));
 }
 
@@ -1523,17 +1754,22 @@ fn a_page_version_brings_its_content_while_the_board_is_not_held_here() {
 fn what_makes_a_received_board_wait() {
     let p = Published::new();
     let (id, near, far) = (p.id.as_str(), p.near(), p.far());
-    // Rien d'arrivé, et la page ne dit pas que le tableau est tenu en Yjs : un tableau ordinaire.
+    // Rien d'arrivé : un tableau reçu est toujours tenu en Yjs ailleurs, quelle que soit la
+    // version lue (celle d'un appareil à jour ou la copie figée d'un appareil d'avant). Tout
+    // attend, rien n'est amorcé.
     let plain = SqliteStore::open_in_memory().unwrap();
-    plain.import_whiteboard_received(&p.frozen, false).unwrap();
-    assert_eq!(awaiting(&plain, &[id, &near, &far]), [None, None, None]);
-    assert!(!plain.whiteboard_awaiting(id).unwrap());
-    write(&plain, id, vec![stroke("sb", 160.0, 160.0)]);
-    // Une page publiée juste avant que son auteur n'amorce ses états, et l'un d'eux déjà ici : le
-    // tableau est tenu en Yjs ailleurs, ce qui manque attend.
+    plain.import_whiteboard_received(&p.frozen).unwrap();
+    assert_eq!(
+        awaiting(&plain, &[id, &near, &far]),
+        [Some(true), Some(true), Some(true)]
+    );
+    assert!(plain.whiteboard_awaiting(id).unwrap());
+    assert!(refused(&plain, id, vec![stroke("sb", 160.0, 160.0)]));
+    assert!(plain.doc_pushes().unwrap().is_empty());
+    // Un état déjà ici : ce qui manque attend.
     let early = SqliteStore::open_in_memory().unwrap();
     assert!(!p.arrives(&early, &near));
-    early.import_whiteboard_received(&p.frozen, false).unwrap();
+    early.import_whiteboard_received(&p.frozen).unwrap();
     assert_eq!(
         awaiting(&early, &[id, &near, &far]),
         [Some(true), Some(false), Some(true)]
@@ -1543,7 +1779,7 @@ fn what_makes_a_received_board_wait() {
     // Pareil quand c'est l'enveloppe qui est déjà ici : les régions attendent.
     let enveloped = SqliteStore::open_in_memory().unwrap();
     assert!(!p.arrives(&enveloped, id));
-    enveloped.import_whiteboard_received(&p.frozen, false).unwrap();
+    enveloped.import_whiteboard_received(&p.frozen).unwrap();
     assert_eq!(
         awaiting(&enveloped, &[id, &near, &far]),
         [Some(false), Some(true), Some(true)]
@@ -1557,7 +1793,7 @@ fn what_makes_a_received_board_wait() {
         schema: 99,
         ..p.frozen.clone()
     };
-    newer.import_whiteboard_received(&from_the_future, true).unwrap();
+    newer.import_whiteboard_received(&from_the_future).unwrap();
     assert_eq!(content(&newer, id), p.frozen.content);
     assert_eq!(awaiting(&newer, &[id, &far]), [Some(true), None]);
     // Tableau neuf, sans contenu, tenu ailleurs : il attend son enveloppe.
@@ -1566,7 +1802,7 @@ fn what_makes_a_received_board_wait() {
         content: Value::Null,
         ..p.frozen.clone()
     };
-    empty.import_whiteboard_received(&blank, true).unwrap();
+    empty.import_whiteboard_received(&blank).unwrap();
     assert_eq!(empty.doc_awaiting(id).unwrap(), Some(true));
 }
 
@@ -1614,7 +1850,7 @@ fn a_board_back_from_the_trash_before_its_envelope_takes_the_strokes_arrived_mea
     let (id, near) = (p.id.as_str(), p.near());
     let b = SqliteStore::open_in_memory().unwrap();
     // La page arrive avant tous ses journaux, puis part à la corbeille.
-    b.import_whiteboard_received(&p.frozen, true).unwrap();
+    b.import_whiteboard_received(&p.frozen).unwrap();
     assert_eq!(b.doc_awaiting(id).unwrap(), Some(true));
     b.trash_page(id).unwrap();
     // Le journal de la région (0,0) arrive pendant ce temps : gardé, sans page où le ranger.
@@ -1670,7 +1906,7 @@ fn a_light_page_written_keeps_the_objects_of_the_regions_in_the_envelope_state()
 
 #[test]
 fn an_object_of_the_received_copy_that_the_envelope_no_longer_holds_goes_with_its_journal() {
-    let (a, _, id) = twins(sample());
+    let (a, id) = held(sample());
     // La copie publiée avec la page a encore le post-it ; A le retire ensuite, par le journal.
     let frozen = a.get_page(&id).unwrap();
     remove(&a, &id, "n2");
@@ -1681,7 +1917,7 @@ fn an_object_of_the_received_copy_that_the_envelope_no_longer_holds_goes_with_it
         .find(|push| push.page_id == id)
         .unwrap();
     let b = SqliteStore::open_in_memory().unwrap();
-    b.import_whiteboard_received(&frozen, true).unwrap();
+    b.import_whiteboard_received(&frozen).unwrap();
     assert_eq!(b.doc_awaiting(&id).unwrap(), Some(true));
     assert!(item(&b, &id, "n2").is_some());
     // Le journal de l'enveloppe arrive : l'état qui l'attendait n'est pas un état que la table
@@ -1765,7 +2001,7 @@ fn a_board_held_here_moved_under_a_parent_of_another_space_takes_that_space() {
     moved.parent_id = Some(parent.clone());
     moved.updated_at += chrono::Duration::seconds(60);
     let here = content(&a, &id);
-    a.import_whiteboard_received(&moved, true).unwrap();
+    a.import_whiteboard_received(&moved).unwrap();
     assert_eq!(a.get_page(&id).unwrap().parent_id, Some(parent));
     assert_eq!(a.page_space(&id).unwrap(), space.id);
     assert_eq!(content(&a, &id), here);
@@ -1783,7 +2019,7 @@ fn a_page_version_never_lowers_the_schema_of_a_board_held_here() {
     let mut older = b.get_page(&id).unwrap();
     older.schema = current - 1;
     older.title = "Renommé ailleurs".into();
-    assert_eq!(a.import_whiteboard_received(&older, true).unwrap(), current);
+    assert_eq!(a.import_whiteboard_received(&older).unwrap(), current);
     let page = a.get_page(&id).unwrap();
     assert_eq!((page.schema, page.title.as_str()), (current, "Renommé ailleurs"));
     assert_eq!(page.content, here);
@@ -1792,7 +2028,7 @@ fn a_page_version_never_lowers_the_schema_of_a_board_held_here() {
     let mut newer = b.get_page(&id).unwrap();
     newer.schema = current + 1;
     newer.title = "Plus récent".into();
-    assert_eq!(a.import_whiteboard_received(&newer, true).unwrap(), current + 1);
+    assert_eq!(a.import_whiteboard_received(&newer).unwrap(), current + 1);
     let page = a.get_page(&id).unwrap();
     assert_eq!((page.schema, page.title.as_str()), (current + 1, "Plus récent"));
 }
@@ -1880,4 +2116,152 @@ fn a_board_back_by_sync_while_its_parent_was_in_the_trash_keeps_its_regions() {
     store.trash_restore(&parent, None).unwrap();
     assert_eq!(content(&store, &id), here);
     assert!(item(&store, &id, "sb").is_some());
+}
+
+// ---------------------------------------------------------------------------------------------
+// Chaque chemin qui fait naître ou revenir un tableau (#653) : seule la création amorce
+
+/// Tous les états d'un tableau, dans l'ordre : identifiant, attente, contenu.
+fn all_states(store: &SqliteStore, id: &str) -> Vec<(String, Option<bool>, Vec<u8>)> {
+    let mut ids: Vec<String> = store
+        .doc_state_ids()
+        .unwrap()
+        .into_iter()
+        .filter(|state| route_state(state).owner == id)
+        .collect();
+    ids.sort();
+    ids.into_iter()
+        .map(|state| {
+            let bytes = held_state(store, &state);
+            (state.clone(), store.doc_awaiting(&state).unwrap(), bytes)
+        })
+        .collect()
+}
+
+/// Duplication et modèle : l'interface crée une page, puis lui donne son contenu entier
+/// (`pages_create`, `pages_update`). Le tableau obtenu est un tableau créé ici : ses états à lui,
+/// posés à sa création, qui portent tout son contenu ; rien de l'original.
+#[test]
+fn a_board_duplicated_or_made_from_a_template_is_a_new_board_held_from_its_creation() {
+    let (a, original) = held(sample());
+    let before = all_states(&a, &original);
+    let copy = board(&a);
+    assert_eq!(a.doc_awaiting(&copy).unwrap(), Some(false), "tenu avant tout contenu");
+    set(&a, &copy, content(&a, &original));
+    assert_eq!(content(&a, &copy), content(&a, &original));
+    let states: Vec<(String, Option<bool>)> = all_states(&a, &copy)
+        .into_iter()
+        .map(|(state, awaiting, _)| (state, awaiting))
+        .collect();
+    assert_eq!(
+        states,
+        [(copy.clone(), Some(false)), (format!("{copy}@0,0"), Some(false))]
+    );
+    assert_eq!(a.doc_content(&copy).unwrap().unwrap(), content(&a, &copy));
+    assert!(!a.awaits_journal(&copy).unwrap());
+    assert_eq!(all_states(&a, &original), before);
+    // Un autre appareil reçoit les deux : deux tableaux, que rien ne mêle.
+    let b = SqliteStore::open_in_memory().unwrap();
+    send(&a, &b);
+    for id in [&original, &copy] {
+        b.import_whiteboard_received(&a.get_page(id).unwrap()).unwrap();
+        assert!(!b.awaits_journal(id).unwrap());
+        assert_eq!(content(&b, id), content(&a, id));
+    }
+}
+
+/// Import d'archive : la page arrive sans ses états. Le tableau n'est pas amorcé à la place du
+/// journal de l'appareil qui le tient : il attend, et rejoint ses états quand ils arrivent.
+#[test]
+fn a_board_brought_by_an_archive_awaits_and_is_never_seeded() {
+    let (a, id) = held(one_note("Idée"));
+    let files = tempfile::tempdir().unwrap();
+    let mut archive = std::io::Cursor::new(Vec::new());
+    crate::archive::export(&a, &[], files.path(), "Inkoi test", &mut archive).unwrap();
+    let b = SqliteStore::open_in_memory().unwrap();
+    let report = crate::archive::import(&b, files.path(), &|_| true, "Données importées", None, archive).unwrap();
+    assert_eq!(report.pages, 1);
+    assert_eq!(b.get_page(&id).unwrap().kind, PageKind::Whiteboard);
+    assert_eq!(content(&b, &id), content(&a, &id), "il se lit");
+    assert!(all_states(&b, &id).is_empty(), "aucun état n'est amorcé");
+    assert!(b.awaits_journal(&id).unwrap());
+    assert!(refused(&b, &id, vec![stroke("sb", 160.0, 160.0)]));
+    assert!(b.doc_pushes().unwrap().is_empty());
+    // L'appareil qui le tient a continué : ses journaux arrivent, le tableau est le sien.
+    write(&a, &id, vec![stroke("sa", 320.0, 320.0)]);
+    send(&a, &b);
+    assert!(!b.awaits_journal(&id).unwrap());
+    assert_eq!(content(&b, &id)["items"], content(&a, &id)["items"]);
+    write(&b, &id, vec![stroke("sb", 160.0, 160.0)]);
+    send(&b, &a);
+    assert_eq!(content(&a, &id)["items"], content(&b, &id)["items"]);
+    assert_eq!(items_named(&a, &id, "s1").len(), 1, "rien n'est doublé");
+}
+
+/// Retour de la corbeille d'un tableau créé ici : ses états l'ont attendu, aucun n'est amorcé
+/// ni remplacé, et il s'écrit aussitôt.
+#[test]
+fn a_board_created_here_back_from_the_trash_keeps_its_states() {
+    let (a, id) = held(sample());
+    let before = all_states(&a, &id);
+    assert_eq!(before.len(), 2);
+    a.trash_page(&id).unwrap();
+    assert_eq!(all_states(&a, &id), before, "ses états restent pendant la corbeille");
+    a.trash_restore(&id, None).unwrap();
+    assert_eq!(all_states(&a, &id), before);
+    assert!(!a.awaits_journal(&id).unwrap());
+    write(&a, &id, vec![stroke("sa", 150.0, 150.0)]);
+    assert_eq!(state_ids(&a, &format!("{id}@0,0")), ["s1", "sa"]);
+    // Créé, jamais écrit, mis à la corbeille puis restauré : toujours tenu.
+    let blank = board(&a);
+    a.trash_page(&blank).unwrap();
+    a.trash_restore(&blank, None).unwrap();
+    assert_eq!(a.doc_awaiting(&blank).unwrap(), Some(false));
+    write(&a, &blank, vec![stroke("s1", 10.0, 10.0)]);
+}
+
+/// Retour de la corbeille d'un tableau qui n'a pas d'état (mis à la corbeille par une version
+/// d'avant ce lot, ou venu d'une archive) : il revient comme il est parti, et il attend.
+#[test]
+fn a_board_trashed_without_a_state_comes_back_awaiting() {
+    let (source, id) = held(sample());
+    let b = SqliteStore::open_in_memory().unwrap();
+    b.import_page(&source.get_page(&id).unwrap()).unwrap();
+    b.trash_page(&id).unwrap();
+    b.trash_restore(&id, None).unwrap();
+    assert_eq!(content(&b, &id), content(&source, &id));
+    assert!(all_states(&b, &id).is_empty(), "rien n'est amorcé au retour");
+    assert!(b.awaits_journal(&id).unwrap());
+    assert!(refused(&b, &id, vec![stroke("sb", 160.0, 160.0)]));
+}
+
+/// Version restaurée sur place : une écriture ordinaire dans les états du tableau. Restaurée
+/// comme copie : un tableau créé ici, tenu dès sa création.
+#[test]
+fn a_version_restored_in_place_or_as_a_copy_never_leaves_a_board_without_its_states() {
+    let (a, id) = held(one_note("Idée"));
+    let version = a.create_version(&id, VersionOrigin::Manual, Some("avant")).unwrap().id;
+    write(&a, &id, vec![stroke("sa", 150.0, 150.0)]);
+    remove(&a, &id, "n1");
+    let before: Vec<String> = all_states(&a, &id).into_iter().map(|(state, ..)| state).collect();
+    a.restore_version(&version).unwrap();
+    let after: Vec<String> = all_states(&a, &id).into_iter().map(|(state, ..)| state).collect();
+    assert_eq!(after, before, "les mêmes états, aucun amorcé");
+    assert!(item(&a, &id, "n1").is_some() && item(&a, &id, "sa").is_none());
+    assert_eq!(a.doc_content(&id).unwrap().unwrap(), content(&a, &id));
+    // La copie : un autre tableau, avec ses propres états.
+    let copy = a.restore_version_as_copy(&version, None).unwrap().id;
+    assert_ne!(copy, id);
+    assert_eq!(a.doc_awaiting(&copy).unwrap(), Some(false));
+    assert_eq!(a.doc_content(&copy).unwrap().unwrap(), content(&a, &copy));
+    assert_eq!(content(&a, &copy)["items"], content(&a, &id)["items"]);
+    // Un tableau qui attend ne se restaure pas sur place (aucune écriture), mais sa version se
+    // restaure comme copie : c'est une autre sortie de l'attente.
+    let b = SqliteStore::open_in_memory().unwrap();
+    b.import_page(&a.get_page(&id).unwrap()).unwrap();
+    let kept = b.create_version(&id, VersionOrigin::Manual, None).unwrap().id;
+    assert!(matches!(b.restore_version(&kept), Err(CoreError::AwaitingJournal(_))));
+    let sister = b.restore_version_as_copy(&kept, None).unwrap().id;
+    assert_eq!(b.doc_awaiting(&sister).unwrap(), Some(false));
+    assert!(b.awaits_journal(&id).unwrap() && !b.awaits_journal(&sister).unwrap());
 }

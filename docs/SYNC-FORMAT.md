@@ -177,11 +177,12 @@ Chaque fichier `devices/<appareil>/pages/<nom>.enc` contient la dernière versio
   ne font jamais de copie (leurs corps fusionnent par le journal). Une version sans `yjs` qui l'emporterait sur un
   document tenu en Yjs ici (appareil pas encore à jour) n'apporte que ses métadonnées ; son contenu, s'il diffère
   (attributs nuls et ordre des marques mis à part), devient une copie, et une version `yjs` qui la prolonge est publiée.
-- **Tableaux blancs en Yjs** (ADR 0023 §4, amendement du 8 décembre 2026) : la règle précédente, moins la copie et
-  moins la réponse inutile. Une version sans `yjs` reçue pour un tableau tenu en Yjs n'apporte que ses métadonnées
-  et ne devient jamais une copie ; si ces métadonnées sont déjà celles d'ici, aucune version qui la prolonge n'est
-  publiée. Et un tableau est « tenu en Yjs ailleurs » dès qu'une des versions lues dans le passage est `yjs`, pas
-  seulement celle qui l'emporte (« Format 4 », § 5).
+- **Tableaux blancs en Yjs** (ADR 0023 §4, amendements des 8 et 9 décembre 2026) : la règle précédente, moins la
+  copie et moins la réponse inutile. Un tableau est tenu en Yjs dès sa création (#653) : sa version de page est
+  `yjs` dès la première, et une version sans `yjs` est toujours la copie figée d'un appareil d'avant. Reçue, elle
+  n'apporte que ses métadonnées et ne devient jamais une copie ; si ces métadonnées sont déjà celles d'ici, aucune
+  version qui la prolonge n'est publiée. « Tenu en Yjs » se lit au type de la page, plus aux autres versions du
+  passage (« Format 4 », § 5).
 - **Page reçue avant son journal** : un document, un carnet ou un diagramme dont la version est `yjs` et qui n'a pas
   encore d'état ici reste en lecture seule (aperçu de la version) jusqu'à l'arrivée du journal ; l'amorcer
   dupliquerait son texte. Un état ne s'aligne jamais sur une page qui ne l'a pas absorbé (#646) :
@@ -203,9 +204,15 @@ Chaque fichier `devices/<appareil>/pages/<nom>.enc` contient la dernière versio
     page créée ici, avec ses propres états et clients Yjs. Rien n'est partagé avec l'original, qui continue
     d'attendre : à l'arrivée de son journal, il se met à jour, et la copie garde ce qui y a été écrit, sans rien
     doubler. Aucun format ne change. Un carnet dont des pages ne sont pas arrivées est copié avec les pages
-    présentes ici ; l'interface dit combien manquent. Seuls le document, le carnet et le diagramme se copient :
-    un tableau blanc qui attend (son enveloppe ou une région) est refusé comme une page sans copie à offrir
-    (`notAwaitingJournal`), tant qu'il n'a pas de vue.
+    présentes ici ; l'interface dit combien manquent. Le document, le carnet, le diagramme et le tableau blanc se
+    copient. **Tableau blanc** (#653) : qu'il attende son enveloppe ou une seule région, la copie est un tableau
+    créé ici, donc tenu en Yjs dès sa création, qui reprend le fond, les champs et tous les objets présents ici
+    par le rangement en régions (le chemin de `whiteboards_write`, `whiteboard_take`), jamais par `update_page`,
+    qui refuserait ce qu'un tableau reçu peut porter. Un objet sans identifiant en reçoit un, un identifiant en
+    double est renommé comme à la réception, un objet hors du plan est gardé où il est ; une valeur de `items`
+    qui n'est pas un objet n'est pas reprise. La copie revient en page légère et
+    `missing_pages` vaut toujours 0 : rien ne compte les régions d'un tableau, une région dont le journal n'est
+    pas arrivé est copiée telle qu'elle est rangée ici. L'avis et son bouton viennent avec la vue (#620).
 - **Schéma** (ADR 0020 §7) : il ne redescend pas, par aucun chemin.
   - **Entre versions concurrentes**, il se fusionne au plus grand de ceux des têtes du même type : deux appareils
     qui résolvent les mêmes têtes gardent la même page. Deux versions au même contenu, qui ne diffèrent que par
@@ -454,22 +461,26 @@ sait lire. La trame est la même dans les quatre formats : seul le numéro chang
   - si ses métadonnées sont déjà celles d'ici (l'empreinte de la fusion est celle de la page d'ici), l'appareil à
     jour **ne publie rien** : il note le vecteur reçu, et l'appareil d'avant n'a plus rien à republier. Sinon (un
     vrai renommage sur l'appareil d'avant), il les prend et publie une version `yjs` qui la prolonge, une fois ;
-  - un appareil qui **rejoint** lit la version de l'appareil à jour (`yjs`) et la copie figée qui la prolonge :
-    la seconde l'emporte, mais la première suffit à dire que le tableau est tenu en Yjs. Il range la copie figée,
-    attend les journaux en lecture seule et n'amorce rien (« Page et journaux dans le désordre », plus bas) ;
+  - un appareil qui **rejoint** range la copie figée, attend les journaux en lecture seule et n'amorce rien
+    (« Page et journaux dans le désordre », plus bas), qu'il ait lu ou non la version de l'appareil à jour : un
+    tableau n'est jamais amorcé (amendement du 9 décembre 2026, #653). Avant lui, il fallait qu'une des versions
+    lues dans le passage soit `yjs` ;
   - deux versions rivales (l'appareil à jour renomme pendant que la copie figée est en route) se départagent par
     la règle du § 4 : la version `yjs` l'emporte, une version de fusion clôt le conflit, sans copie ;
-  - **non couvert** : un appareil à jour qui rejoint et ne trouve dans le coffre que la copie figée (ni la version
-    de l'appareil à jour, ni un journal du tableau) la range comme un tableau ordinaire et l'amorce. Si cette copie
-    n'est pas celle de l'amorce d'origine, ses états sont rivaux de ceux qui arriveront.
+  - **levé par l'amendement du 9 décembre 2026** : un appareil à jour qui rejoint et ne trouve dans le coffre
+    que la copie figée (ni la version de l'appareil à jour, ni un journal du tableau) l'amorçait comme un tableau
+    ordinaire, avec des états rivaux de ceux qui arriveraient. Il attend maintenant, comme ci-dessus ;
+  - **non couvert** : un renommage fait des deux côtés à la fois (le titre de l'appareil d'avant est perdu, le
+    conflit est signalé), et un appareil en 0.2.0-beta.13, qui garde l'amorce tardive jusqu'à sa mise à jour.
 - **Une fois à jour** : la base range le tableau gardé entier (`settle_inline_whiteboards`, après une
   sauvegarde), les journaux se lisent après les curseurs, le tableau rejoint les autres.
 - Constaté par un essai avec le code d'avant ce lot (commit `e87132f`,
   `crates/inkoi-sync/tests/fixtures/sonde_tableau_avant.rs`).
 - **Tests** : `tests/whiteboard_sync.rs` (deux et trois appareils, dont un resté en arrière ; appareil qui
   rejoint plus tard ; passage sans changement ; lecteur limité aux formats 1 à 3 ; version nommée ; copie figée
-  renvoyée par un appareil d'avant, renommage fait sur lui, appareil qui rejoint après elle), et
-  `ywhiteboard/tests.rs` dans le cœur.
+  renvoyée par un appareil d'avant, renommage fait sur lui, appareil qui rejoint après elle ; appareil qui ne lit
+  que le dossier de l'appareil d'avant, tableau dessiné puis renommé ; tableau publié `yjs` dès son premier
+  passage ; tableau sans état jamais amorcé), et `ywhiteboard/tests.rs` dans le cœur.
 
 ### Écriture
 
@@ -686,10 +697,24 @@ sans `@` ni `#`.
   régions où un objet est apparu, a changé ou a disparu (les deux régions d'un objet déplacé), avec leur texte
   cherché ; les tracés de ces régions restent ceux de la table (`refresh_whiteboard_envelope`). Un état reçu avant
   la page de son tableau attend la page : il est gardé, et c'est lui qui est rangé quand la page arrive.
-- **Amorce** : comme pour un carnet, après un passage, un tableau déjà à jour reçoit ses états (l'enveloppe, plus
-  un par région qui a des tracés), au nom d'un client dérivé de son identifiant et de son contenu : deux appareils au même
-  tableau créent la même amorce. Un tableau neuf (contenu `null`) n'est amorcé qu'une fois son enveloppe posée
-  par sa première écriture.
+- **Tenu en Yjs dès sa création** (ADR 0023 §4, amendement du 9 décembre 2026, #653). Créer un tableau écrit sa
+  page et l'état de son enveloppe, vide, dans la même transaction (`create_page`, `hold_new_whiteboard`),
+  synchronisation configurée ou non. Il n'y a **pas d'amorce** : ni un passage, ni une écriture, ni le retour de
+  la corbeille ne crée l'état d'enveloppe d'un tableau qui n'en a pas.
+  - **Un tableau sans état d'enveloppe n'a pas été créé ici** (page du coffre, archive, base ou corbeille d'avant
+    ce lot) : il attend ses journaux (`whiteboard_awaiting`, `awaits_journal`), en lecture seule, et rejoint ses
+    états au premier journal reçu (`await_unheld_whiteboard` pose alors l'attente de ce qui n'est pas arrivé).
+    Aucune migration : la règle se lit à l'absence de la ligne.
+  - **Publié `yjs` dès sa première version** : l'instantané d'un passage tient tout tableau pour `yjs`, qu'il ait
+    un état ou non, et le journal de son enveloppe part au même passage, même vide. Ce journal vide lève l'attente
+    de l'appareil qui a reçu la page d'un tableau où rien n'a été écrit.
+  - **Chemins** : création, duplication et modèle (création puis `update_page`), version restaurée comme copie
+    et copie modifiable créent un tableau ici ; l'import d'une archive et la page reçue du coffre n'en créent
+    pas, et n'amorcent rien à la place du journal attendu. Le retour de la corbeille rend au tableau ses états ;
+    sans état, il revient en attente.
+  - Avant ce lot : « comme pour un carnet, après un passage, un tableau déjà à jour reçoit ses états », au nom
+    d'un client dérivé de son identifiant et de son contenu. Un appareil qui ne lisait que la copie figée d'un
+    appareil d'avant amorçait ainsi des états rivaux.
 - **Page et journaux dans le désordre.** Un tableau a un journal par état, et le client de synchronisation des
   fichiers les copie dans n'importe quel ordre, avant ou après la version de la page. La règle :
   **un état (les tracés d'une région, l'enveloppe et ses objets) ne s'aligne jamais sur une table qui ne l'a pas
@@ -698,14 +723,14 @@ sans `@` ni `#`.
   - chaque partie du tableau (l'enveloppe et tous les objets ; les tracés d'une région) dont l'état est déjà ici
     est rangée d'après cet état, pas d'après la copie reçue avec la page, qui peut dater d'avant ;
   - chaque partie dont l'état n'est pas arrivé est celle de la copie, et **attend son journal** (état marqué
-    `awaiting`), dès que le tableau est tenu en Yjs ailleurs : une des versions de page lues le dit (`yjs`), ou
-    un de ses états est déjà ici ;
+    `awaiting`), toujours : un tableau reçu est tenu en Yjs là où il a été créé (#653). Avant, il fallait qu'une
+    des versions de page lues le dise (`yjs`) ou qu'un de ses états soit déjà ici ;
   - ce qui attend se lit et ne s'écrit pas : `whiteboards_write` est refusé (`awaitingJournal`, comme toute page
     qui attend, #646) tant que l'enveloppe attend, puis pour tout tracé écrit ou retiré dans une région en attente
     (ses objets, eux, s'écrivent : ils sont dans l'enveloppe) ; `update_page` avec un contenu, tant qu'une partie
     attend (`whiteboard_awaiting`). Le reste du tableau s'écrit. `awaits_journal` (commande `pages_awaiting`) est
-    vrai tant que l'enveloppe ou une région attend, lu dans les lignes d'attente et non dans l'état de
-    l'enveloppe, vide pour un tableau sans champ ni cadre. Les écritures tirées des états (journal de l'enveloppe
+    vrai tant que l'enveloppe ou une région attend, ou que le tableau n'a pas d'état d'enveloppe : il se lit dans
+    les lignes d'état et non dans le contenu de l'état de l'enveloppe, vide pour un tableau sans champ ni cadre. Les écritures tirées des états (journal de l'enveloppe
     ou d'une région, retour de la corbeille) ne passent pas par ce refus : elles rangent la table d'après l'état
     reçu, et un journal attendu lève l'attente avant d'écrire. Aucun état n'est
     amorcé ici à la place de celui qu'on attend : deux états rivaux d'une même région feraient perdre, à la

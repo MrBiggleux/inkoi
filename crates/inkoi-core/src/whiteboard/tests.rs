@@ -1351,8 +1351,28 @@ fn without_a_backup_nothing_is_stored_and_the_board_still_reads_whole() {
     let light = store.get_page_light("tableau").unwrap().content;
     assert_eq!(light.get("regions"), None);
     assert_eq!(by_id(&light), by_id(&sample()));
-    // La première écriture demandée le range, dans sa transaction.
-    write(&store, "tableau", vec![stroke("s2", 0.0, 0.0)]);
+    // Sans état d'enveloppe, il n'a pas été créé ici : il attend son journal (#653). L'écriture
+    // est refusée, et son refus ne range rien.
+    let refused = store.whiteboard_write(
+        "tableau",
+        WhiteboardWrite {
+            items: vec![stroke("s2", 0.0, 0.0)],
+            ..WhiteboardWrite::default()
+        },
+    );
+    assert!(matches!(refused, Err(CoreError::AwaitingJournal(_))));
+    assert!(region_rows(&store, "tableau").is_empty());
+    // Le premier journal reçu (ici celui de la région du tracé, un tracé de plus) le range,
+    // dans sa transaction.
+    let s1 = sample()["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["id"] == "s1")
+        .cloned()
+        .unwrap();
+    let state = crate::ywhiteboard::seed_region(&[s1, stroke("s2", 0.0, 0.0)], 7);
+    assert!(store.apply_remote_doc("tableau@0,0", &state).unwrap());
     assert_eq!(region_rows(&store, "tableau").len(), 4);
     assert_eq!(
         store.get_page("tableau").unwrap().content["items"]

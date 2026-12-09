@@ -882,6 +882,116 @@ tableau (même temps que `main` sur la base sans lui). Sur cette machine, toutes
 Ce que ces mesures ne couvrent pas : un tableau de plus de 2 000 objets (le coût d'une écriture d'objet suit ce
 nombre) ; deux appareils réels ; macOS et Windows.
 
+### Tableau blanc tenu en Yjs dès sa création (#653, 9 décembre 2026)
+
+Amendement du 9 décembre 2026 de l'ADR 0023 § 4 : un tableau a l'état de son enveloppe dès sa création, que la
+synchronisation soit configurée ou non, et la synchronisation ne l'amorce plus. Ce que cela change aux mesures : il
+n'y a plus de tableau « sans états », plus d'amorce, et les états pèsent dans la base dès le premier tracé.
+
+Conteneur Linux d'une session cloud (4 cœurs, machine partagée, bruyante), build `--release`. **Trois passages
+alternés** de `--run`, avant (`main`, commit `fdaf5b5`, avec la seule ligne « Création d'un tableau blanc » ajoutée à
+l'outil) puis la branche, chacun sur une copie neuve de sa base. Les deux bases sont générées par leur propre binaire :
+le tableau de référence y a le même contenu (22 000 objets dont 20 000 tracés, 320 régions, 19,2 Mo de JSON), posé tel
+quel avant (`import_page`), créé puis rempli après (`create_page`, `update_page`) : posé tel quel, il serait
+maintenant un tableau reçu sans ses états, en lecture seule.
+
+**Poids de la base sans synchronisation** : 142 241 792 octets avant, 162 922 496 après, soit 20,7 Mo de plus pour ce
+tableau (ses 321 états : 20,5 Mo, enveloppe 716 ko, région médiane 64 ko, la plus lourde 92 ko). Avant, ces 20,5 Mo
+n'existaient qu'après le premier passage de synchronisation. Génération de la base : 13,4 s avant, 13,2 s après (une
+mesure chacune ; l'état est construit avec le contenu, là où l'amorce le construisait au premier passage).
+
+| Opération (froid / chaud, ms)                                | Avant (`main`)                     | Après                     | Cible |
+| ------------------------------------------------------------ | ---------------------------------- | ------------------------- | ----: |
+| Création d'un tableau blanc                                  | 3,5 à 3,9 / 0,5 à 3,4              | 2,7 à 4,9 / 0,7 à 0,8     |    50 |
+| Ouverture du tableau de référence (page légère)              | 1,5 à 1,7 / 0,9 à 1,3              | 1,4 à 2,0 / 1,0 à 1,3     |   400 |
+| Objets de 9 régions (l'écran et sa couronne)                 | 9,6 à 13,0 / 5,3 à 6,9             | 8,4 à 11,9 / 4,2 à 6,6    |     — |
+| Lecture complète (forme d'échange)                           | 350 à 474 / 176 à 266              | 349 à 406 / 164 à 235     |     — |
+| Tracé enregistré, sans états Yjs (sans synchronisation)      | 5,4 à 7,0 / 4,3 à 5,8              | n'existe plus             |    50 |
+| Tracé enregistré, avec états Yjs                             | 7,3 à 10,3 / 7,2 à 9,4             | 8,8 à 11,0 / 6,7 à 7,8    |    50 |
+| Tracé quand une version automatique est due, puis le suivant | 146 à 165 / 3,8 à 5,6 (sans états) | 153 à 168 / 6,4 à 6,8     |     — |
+| Amorce des états (une fois, au premier passage)              | 986 à 1 322                        | n'existe plus             |     — |
+| Frappe dans un post-it                                       | 22,9 à 29,0 / 15,2 à 19,5          | 18,9 à 22,2 / 18,0 à 21,2 |    50 |
+| Quatre-vingts frappes de suite : la médiane / la plus lente  | 18,6 à 25,7 / 39,0 à 50,1          | 18,1 à 18,5 / 37,2 à 52,6 |    50 |
+| Post-it déplacé dans la région voisine                       | 30,1 à 31,7 / 27,7 à 29,2          | 17,5 à 25,6 / 18,3 à 21,9 |    50 |
+| Sélection de 200 objets déplacée                             | 102 à 118 / 99,4 à 131             | 95,9 à 137 / 74,4 à 118   |    50 |
+| Version nommée                                               | 20,2 à 21,4                        | 14,9 à 21,5               |     — |
+| Tableau reçu : ses journaux lus avant sa page                | 304 à 416                          | 323 à 400                 |     — |
+| Tableau reçu : sa page rangée d'après ses états              | 3 473 à 3 956                      | 3 322 à 3 759             |     — |
+| Page du tableau reçue à nouveau (renommée ailleurs)          | 3,1 à 5,0                          | 2,5 à 2,8                 |     — |
+| Post-it modifié ailleurs, reçu ici                           | 145 à 197 / 152 à 165              | 145 à 231 / 149 à 175     |     — |
+| Sélection de 200 objets déplacée ailleurs, reçue ici         | 207 à 247 / 186 à 271              | 243 à 338 / 191 à 265     |     — |
+| Corbeille / restauration                                     | 189 à 210 / 2 076 à 2 380          | 164 à 230 / 2 065 à 2 354 |     — |
+
+- **Création d'un tableau** : la page et une ligne d'état vide dans la même transaction. Fourchettes qui se
+  recouvrent ; à chaud, 0,7 à 0,8 ms.
+- **Tracé enregistré** : c'est le prix de la décision pour qui ne synchronise pas. Avant, un tracé coûtait 4,3 à
+  7,0 ms sans états, et 7,2 à 10,3 ms une fois le tableau amorcé par un premier passage ; il coûte maintenant 6,7 à
+  11,0 ms pour tous, dès le premier tracé (l'état de sa région est relu et complété). Loin de la cible de 50 ms. Même
+  ordre que la mesure du lot W1.1 citée dans l'issue (5,2 à 9,5 ms avec états, 4,2 à 5,9 ms sans).
+- **Écriture d'un objet** (frappe, déplacement, sélection) : elle passait déjà par l'état de l'enveloppe une fois le
+  tableau amorcé, et les lignes d'avant sont mesurées ainsi. Rien ne change pour qui synchronisait ; pour qui ne
+  synchronise pas, c'est ce coût-là dès la création (l'outil ne mesurait pas ces lignes sans états, il n'y a donc pas
+  de chiffre d'avant pour ce cas). La sélection de 200 objets reste au-dessus de la cible, avant comme après : le temps
+  est celui des 38 régions rangées réécrites (« Second tour », plus haut).
+- **Post-it déplacé** : 27,7 à 31,7 ms avant, 17,5 à 25,6 ms après, fourchettes qui ne se recouvrent pas. Le lot ne
+  touche pas à ce chemin. Seule différence connue : l'état de l'enveloppe du tableau de référence, construit par
+  l'écriture de la page (716 ko) au lieu de l'amorce (786 ko). Non expliqué au-delà.
+- **Le tracé suivant une version automatique** : 3,8 à 5,6 ms avant, 6,4 à 6,8 ms après. Avant, cette ligne était
+  mesurée sans états ; c'est le même écart que celui du tracé.
+- **Amorce** : elle disparaît. Son travail (986 à 1 322 ms pour ce tableau, une fois) n'a plus lieu : l'état se
+  construit au fil des écritures.
+- **Hors du tableau** : sur les 90 lignes communes aux deux binaires, six autres ont des fourchettes qui ne se
+  recouvrent pas, dont « Ouverture de la base de 20 000 lignes (lecture) » (83,2 à 98,1 ms avant, 105 à 129 ms après)
+  et l'enregistrement de la fiche d'une ligne (1,3 à 1,7 ms, puis 2,2 à 2,3 ms). Le lot ne touche à aucun de ces
+  chemins. Deux passages croisés, le binaire d'avant sur la base d'après, donnent 116 puis 89,6 ms pour la première
+  et 2,3 puis 1,8 ms pour la seconde : le bruit de la machine, d'un passage à l'autre.
+
+Synchronisation (`-p inkoi-sync --example perf`), trois passages alternés, mêmes binaires et mêmes bases :
+
+| Passage (ms)                                                         | Avant (`main`)  | Après           | Envoyé (avant → après)                  |
+| -------------------------------------------------------------------- | --------------- | --------------- | --------------------------------------- |
+| Premier passage, coffre neuf                                         | 29 821 à 31 126 | 23 702 à 25 406 | 5 502 p., 1 520 j. → 5 501 p., 1 520 j. |
+| Passage sans changement                                              | 47,6 à 61,7     | 33,9 à 50,5     | rien                                    |
+| Passage sans changement, documents en Yjs                            | 44,5 à 63,8     | 52,9 à 55,4     | rien                                    |
+| Revue des journaux de l'appareil, rien de changé                     | 98,5 à 110      | 79,9 à 86,1     | rien                                    |
+| Passage qui publie un tracé du carnet de 200 pages                   | 853 à 990       | 894 à 1 065     | 0 p., 1 j.                              |
+| Passage qui publie un tracé du tableau blanc                         | 360 à 509       | 302 à 470       | 0 p., 1 j.                              |
+| Passage qui publie un post-it modifié du tableau blanc               | 356 à 557       | 387 à 548       | 0 p., 1 j.                              |
+| Passage qui reçoit la copie figée, republiée par un appareil d'avant | 2 241 à 2 570   | 2 350 à 2 526   | rien                                    |
+| Passage qui reçoit le titre changé par un appareil d'avant           | 3 991 à 4 772   | 4 340 à 4 957   | 1 p., 0 j.                              |
+
+- **Premier passage** : 6 s de moins. Avant, la page du tableau partait une première fois sans `yjs` (19 Mo), le
+  tableau était amorcé, puis un second passage publiait sa version `yjs` et ses 321 journaux. Maintenant une seule
+  version, dite `yjs`, part avec les journaux : une page de moins dans le compte.
+- **Passage sans changement** : loin de la cible de 300 ms, fourchettes qui se recouvrent. Le parcours qui cherchait
+  les tableaux à amorcer n'existe plus ; celui des diagrammes reste (`unseeded_synced_diagrams`).
+- **Revue des journaux, rien de changé** : fourchettes qui ne se recouvrent pas (98,5 à 110 ms, puis 79,9 à 86,1 ms),
+  sur un chemin que le lot ne touche pas ; cette ligne allait de 69,8 à 103 ms pour `main` au lot W1.1.
+- Les autres lignes se recouvrent.
+
+**Passes de contrôle après la correction de lecture.** Les mesures ci-dessus ont été prises avant une correction
+ajoutée en fin de lot : un tableau jamais écrit ici (contenu `null`) qui a reçu une région se lit avec ses objets
+(`assemble_whiteboard`, `light_whiteboard` : un test de plus à la lecture, aucune écriture touchée). Cinq passages
+alternés de plus du cœur, sur la même base, trois avec la correction et deux sans, froid / chaud en ms :
+
+| Ligne                                         | Sans la correction (2 passages) | Avec la correction (3 passages) |
+| --------------------------------------------- | ------------------------------- | ------------------------------- |
+| Création d'un tableau blanc                   | 3,6 à 5,0 / 0,9 à 1,0           | 3,7 à 4,8 / 0,6 à 1,1           |
+| Ouverture du tableau de référence             | 1,9 à 2,5 / 1,1 à 1,8           | 1,7 à 2,0 / 1,1 à 1,2           |
+| Tracé enregistré dans le tableau              | 7,5 à 9,6 / 5,7 à 7,6           | 7,2 à 8,6 / 5,6 à 7,1           |
+| Frappe dans un post-it du tableau             | 21,9 / 20,6 à 21,5              | 16,9 à 23,7 / 16,2 à 23,5       |
+| Post-it déplacé dans la région voisine        | 21,4 à 28,0 / 21,7 à 27,9       | 18,5 à 27,0 / 17,9 à 27,0       |
+| Sélection de 200 objets déplacée (cible : 50) | 85,5 à 111 / 89,4 à 106         | 112 à 156 / 115 à 163           |
+
+L'ouverture, seule ligne qui passe par le code corrigé, ne bouge pas. La sélection de 200 objets va de 85,5 à
+163 ms d'un passage à l'autre, plus haut avec la correction dans cette série, alors que l'écriture mesurée
+(`whiteboard_write`) n'appelle aucune des deux fonctions corrigées, et que les trois passages « après » du tableau
+ci-dessus, sans la correction, allaient déjà de 95,9 à 137 ms : je le lis comme le bruit de cette machine, sans
+l'avoir prouvé autrement. Elle reste au-dessus de sa cible dans tous les cas, comme avant le lot.
+
+Ce que ces mesures ne couvrent pas : la vue (#620), donc aucune latence de trait ; un tableau de plus de 2 000
+objets ; l'écriture d'un objet dans un tableau sans états, que l'outil ne mesurait pas avant ; macOS et Windows.
+
 ## Carnets synchronisés tracé par tracé (#109)
 
 Mesuré le 22 novembre 2026 (même machine, `--release`, deux passages) sur le carnet de 200 pages et 50 000 tracés.

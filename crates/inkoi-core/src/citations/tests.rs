@@ -324,6 +324,14 @@ fn a_whiteboard_image_is_cited_then_kept_by_a_version_and_by_the_trash() {
             },
         )
         .unwrap();
+    // Le tableau est tenu en Yjs dès sa création (#653) : comme pour un document, l'état de son
+    // enveloppe cite encore l'image retirée, jusqu'à ce que ses mises à jour y soient fusionnées.
+    assert_eq!(
+        b.places(&far),
+        (CITED, vec![CitationPlace::Page, CitationPlace::Version])
+    );
+    let merged = b.store.read_doc_state(&board).unwrap().unwrap().state;
+    b.store.write_doc_state(&board, &merged).unwrap();
     assert_eq!(b.places(&far), (AttachmentStatus::Kept, vec![CitationPlace::Version]));
     assert_eq!(b.of(&photo).status, CITED);
     // À la corbeille : les régions partent avec le tableau, l'image reste gardée.
@@ -348,8 +356,9 @@ fn the_state_of_a_region_cites_for_its_board() {
           "ratio": 0.75, "rotate": 0 },
         { "id": "s1", "type": "stroke", "z": "a1", "tool": "pen", "color": "currentColor", "size": 4,
           "points": [{ "x": 10, "y": 10, "p": 0.5 }, { "x": 20, "y": 20, "p": 0.6 }], "tampon": stamp }] });
+    // Tenu en Yjs dès sa création : son enveloppe et la région de son tracé ont leur état.
     let board = b.page(PageKind::Whiteboard, "Atelier", content);
-    assert!(b.store.seed_whiteboard_states(&board).unwrap());
+    assert_eq!(b.store.doc_awaiting(&format!("{board}@0,0")).unwrap(), Some(false));
     for file in [&photo, &stamp] {
         assert_eq!(b.places(file), (CITED, vec![CitationPlace::Page]));
         let found = b.of(file);

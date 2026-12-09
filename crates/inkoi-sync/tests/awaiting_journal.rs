@@ -7,7 +7,8 @@
 //!
 //! Une page qui attend peut en sortir par une copie modifiable (#649) : une page sœur neuve, avec
 //! ses propres états, qui rejoint les autres appareils comme une page créée ici ; l'original
-//! continue d'attendre, et rien ne se double quand son journal arrive.
+//! continue d'attendre, et rien ne se double quand son journal arrive. Un tableau blanc en sort de
+//! même (#653) : sa copie est un tableau créé ici, tenu en Yjs dès sa création.
 //!
 //! Chaque essai fait de vrais passages de synchronisation entre deux appareils, en retenant le
 //! dossier d'un seul journal (`Held`), comme un fichier pas encore copié.
@@ -18,6 +19,7 @@ use std::sync::Mutex;
 use inkoi_core::awaiting_copy::AwaitingCopy;
 use inkoi_core::error::CoreError;
 use inkoi_core::versions::VersionOrigin;
+use inkoi_core::whiteboard::WhiteboardWrite;
 use inkoi_core::{NewPage, Page, PageKind, PagePatch, SqliteStore};
 use inkoi_sync::{create_vault, read_header, sync, SyncOptions, SyncReport, Vault, CONFLICT_SUFFIX};
 use serde_json::{json, Value};
@@ -140,6 +142,29 @@ impl Device {
             .unwrap()
             .iter()
             .map(|n| n["id"].as_str().unwrap().to_owned())
+            .collect();
+        ids.sort();
+        ids
+    }
+
+    /// Tableau blanc : des objets écrits ou retirés, comme la vue les enverra (`whiteboards_write`).
+    fn draw(&self, id: &str, items: Vec<Value>, removed: &[&str]) -> Result<(), CoreError> {
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        let write = WhiteboardWrite {
+            items,
+            removed: removed.iter().map(|id| (*id).to_owned()).collect(),
+            ..WhiteboardWrite::default()
+        };
+        self.store.lock().unwrap().whiteboard_write(id, write).map(|_| ())
+    }
+
+    /// Identifiants des objets d'un tableau, triés : un objet doublé s'y voit.
+    fn items(&self, id: &str) -> Vec<String> {
+        let mut ids: Vec<String> = self.content(id)["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|item| item["id"].as_str().unwrap().to_owned())
             .collect();
         ids.sort();
         ids
@@ -671,6 +696,97 @@ fn carnet_en_attente_copie_avec_les_pages_presentes() {
 }
 
 /// Une page qui n'attend pas ne se copie pas par ce chemin : il y a la duplication.
+fn board_stroke(id: &str, x: f64, y: f64) -> Value {
+    json!({ "id": id, "type": "stroke", "tool": "pen", "color": "currentColor", "size": 4,
+            "points": [{ "x": x, "y": y, "p": 0.5 }, { "x": x + 10.0, "y": y + 10.0, "p": 0.6 }] })
+}
+
+/// Un cadre, un post-it et un tracé dans la région (0,0), un post-it et un tracé dans la région
+/// (2,-2).
+fn board() -> Value {
+    let note = |id: &str, x: f64, y: f64, text: &str| {
+        json!({ "id": id, "type": "note", "x": x, "y": y, "width": 200, "height": 200, "rotate": 0,
+                "hue": "yellow", "text": text, "fontSize": 20, "bold": false })
+    };
+    json!({ "schema": 1, "background": "dots", "items": [
+        { "id": "c1", "type": "frame", "x": -40, "y": -40, "width": 1600, "height": 900,
+          "title": "Atelier du lundi", "hue": null },
+        note("n1", 0.0, 0.0, "Idée lumineuse"),
+        board_stroke("s1", 120.0, 80.0),
+        note("n2", 5000.0, -3000.0, "Plus loin"),
+        board_stroke("s2", 5100.0, -2900.0),
+    ] })
+}
+
+/// Tableau blanc (#653) : il attend le journal de son enveloppe et celui d'une région, qui ne
+/// viennent pas. La copie est un tableau neuf, tenu en Yjs dès sa création, avec tout ce qui est
+/// présent ici, rangé par régions : elle s'écrit tout de suite et rejoint l'autre appareil comme
+/// un tableau créé ici. L'original refuse ; ses journaux arrivent après la copie : il se met à
+/// jour et se rouvre, sans rien doubler, et la copie garde ce qui y a été écrit.
+#[test]
+fn tableau_en_attente_copie_modifiable() {
+    let (folder, a, b) = setup();
+    let root = folder.path();
+    let id = a.create(PageKind::Whiteboard, "Atelier", board());
+    a.sync(root);
+    // Ce que A écrit ensuite ne part que par les journaux.
+    a.draw(&id, vec![board_stroke("sa", 150.0, 150.0)], &["n1"]).unwrap();
+    a.sync(root);
+    let near = format!("{id}@0,0");
+    let held = [Held::new(root, &a, &id), Held::new(root, &a, &near)];
+    b.sync(root);
+    assert!(b.awaits(&id));
+    assert_eq!((b.awaiting(&id), b.awaiting(&near)), (Some(true), Some(true)));
+    // La copie de la page reçue se lit : elle a encore le post-it que A a retiré, pas son tracé.
+    assert_eq!(b.items(&id), ["c1", "n1", "n2", "s1", "s2"]);
+    refused(b.draw(&id, vec![board_stroke("refusé", 160.0, 160.0)], &[]));
+
+    let copy = b.copy(&id, "Atelier (copie)");
+    let copy_id = copy.page.id.clone();
+    assert_eq!(copy.missing_pages, 0);
+    assert_eq!(copy.page.kind, PageKind::Whiteboard);
+    assert_eq!(b.items(&copy_id), b.items(&id), "tout ce qui est présent ici");
+    assert_eq!(b.content(&copy_id)["background"], "dots");
+    // La copie s'écrit tout de suite ; l'original attend toujours, avant et après un passage.
+    assert!(!b.awaits(&copy_id));
+    assert_eq!(b.awaiting(&copy_id), Some(false));
+    b.draw(&copy_id, vec![board_stroke("sc", 160.0, 160.0)], &[]).unwrap();
+    refused(b.draw(&id, vec![board_stroke("refusé", 160.0, 160.0)], &[]));
+    let report = b.sync(root);
+    assert_eq!(report.conflicts, []);
+    refused(b.draw(&id, vec![board_stroke("refusé", 160.0, 160.0)], &[]));
+    assert_eq!((b.awaiting(&id), b.awaiting(&near)), (Some(true), Some(true)));
+
+    // Les journaux de l'original arrivent : il se met à jour et se rouvre à l'écriture.
+    for journal in held {
+        journal.release();
+    }
+    let report = b.sync(root);
+    assert!(report.changed.contains(&id), "{:?}", report.changed);
+    assert!(!b.awaits(&id));
+    assert_eq!(b.items(&id), ["c1", "n2", "s1", "s2", "sa"]);
+    b.draw(&id, vec![board_stroke("sb", 170.0, 170.0)], &[]).unwrap();
+    settle(root, &a, &b);
+    // La copie a rejoint A comme un tableau créé sur B : elle n'y attend rien, et s'y écrit.
+    assert!(!a.awaits(&copy_id));
+    assert_eq!(
+        a.store.lock().unwrap().get_page(&copy_id).unwrap().title,
+        "Atelier (copie)"
+    );
+    a.draw(&copy_id, vec![board_stroke("sd", 180.0, 180.0)], &[]).unwrap();
+    settle(root, &a, &b);
+    for device in [&a, &b] {
+        // Rien de doublé dans l'original, rien de la copie dedans ; la copie garde ses écritures
+        // et le post-it que l'original a perdu.
+        assert_eq!(device.items(&id), ["c1", "n2", "s1", "s2", "sa", "sb"]);
+        assert_eq!(device.items(&copy_id), ["c1", "n1", "n2", "s1", "s2", "sc", "sd"]);
+        assert!(!device.awaits(&id) && !device.awaits(&copy_id));
+        assert_eq!(device.conflicts(), 0);
+    }
+    assert_eq!(a.content(&id), b.content(&id));
+    assert_eq!(a.content(&copy_id), b.content(&copy_id));
+}
+
 #[test]
 fn page_qui_n_attend_pas_ne_se_copie_pas() {
     let (folder, a, b) = setup();

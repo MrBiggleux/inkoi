@@ -2,7 +2,7 @@
 //! identifiants et dates dérivés de la graine), ouverte telle quelle par l'application.
 
 use chrono::{DateTime, Duration, TimeZone, Utc};
-use inkoi_core::{Page, PageKind, PageMeta, SqliteStore};
+use inkoi_core::{NewPage, Page, PageKind, PageMeta, PagePatch, SqliteStore};
 use serde_json::{json, Value};
 
 /// Générateur pseudo-aléatoire (xorshift64*) : la même graine donne toujours la même base.
@@ -516,21 +516,28 @@ pub fn generate(store: &SqliteStore) -> inkoi_core::Result<Landmarks> {
     })?;
     // Tableau blanc de référence (ADR 0023), après les 5 000 pages et d'une autre graine : le
     // reste de la base est le même, à l'octet près, qu'avant lui.
+    //
+    // Il est créé ici, comme l'application le crée (#653) : tenu en Yjs dès sa création, puis
+    // rempli. Une page posée telle quelle (`import_page`) serait un tableau reçu sans ses états :
+    // il attendrait ses journaux, en lecture seule, et aucune écriture ne s'y mesurerait.
     let mut rng = Rng::new(SEED ^ 0x0B0A_4D00);
-    let heavy_whiteboard = rng.id();
-    store.import_page(&Page {
-        id: heavy_whiteboard.clone(),
-        parent_id: Some(pages[0].0.clone()),
-        title: "Atelier de référence".into(),
-        icon: None,
-        cover: None,
-        kind: PageKind::Whiteboard,
-        content: whiteboard(&mut rng),
-        schema: 1,
-        position: TOTAL as f64,
-        created_at: now - Duration::days(30),
-        updated_at: now - Duration::minutes(1),
-    })?;
+    // Tirage gardé : le contenu du tableau reste celui d'avant, au tirage près de son identifiant.
+    let _ = rng.id();
+    let heavy_whiteboard = store
+        .create_page(NewPage {
+            parent_id: Some(pages[0].0.clone()),
+            title: "Atelier de référence".into(),
+            icon: None,
+            kind: PageKind::Whiteboard,
+        })?
+        .id;
+    store.update_page(
+        &heavy_whiteboard,
+        PagePatch {
+            content: Some(whiteboard(&mut rng)),
+            ..Default::default()
+        },
+    )?;
     Ok(Landmarks {
         heavy_document,
         heavy_notebook,
