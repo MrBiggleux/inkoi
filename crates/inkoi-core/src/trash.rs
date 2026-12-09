@@ -3,6 +3,8 @@
 //! quel). Elle se restaure à l'identique, ou part pour de bon : à la main, ou après le délai de
 //! conservation (`trash.retentionDays`, 30 jours par défaut, 0 : jamais).
 
+use std::collections::HashSet;
+
 use chrono::{DateTime, Duration, Utc};
 use rusqlite::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
@@ -187,7 +189,9 @@ impl SqliteStore {
     /// Restaure une page et ses sous-pages à l'identique. Si son parent n'existe plus, elle
     /// revient à la racine de son espace (E1.3), ou de `fallback_space` (l'espace courant de
     /// l'interface) si le sien n'existe plus. Une sous-page revenue entre-temps
-    /// (synchronisation) garde sa version actuelle. Renvoie l'identifiant de la page restaurée.
+    /// (synchronisation) garde sa version actuelle, lignes d'une base et pages d'un carnet
+    /// comprises. Une page tenue en Yjs revient au niveau de ses états, jamais derrière
+    /// (`catch_up_with_states`). Renvoie l'identifiant de la page restaurée.
     pub fn trash_restore(&self, id: &str, fallback_space: Option<&str>) -> Result<String> {
         self.transaction(|s| {
             let (payload, space): (String, Option<String>) = s
@@ -201,12 +205,14 @@ impl SqliteStore {
             if s.page_exists(id)? {
                 return Err(CoreError::AlreadyExists(id.to_owned()));
             }
+            // Pages que cette restauration remet : une sous-page revenue entre-temps n'en est pas.
+            let mut returned: HashSet<&str> = HashSet::new();
             for (index, page) in payload.pages.iter().enumerate() {
                 let parent = match &page.parent_id {
                     Some(parent) if index == 0 && !s.page_exists(parent)? => None,
                     other => other.clone(),
                 };
-                s.conn
+                let inserted = s.conn
 .prepare_cached("INSERT INTO pages (id, parent_id, title, icon, kind, content, position, created_at, updated_at, cover,
                                         content_schema)
                      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
@@ -224,6 +230,9 @@ impl SqliteStore {
                         page.cover,
                         page.content_schema,
                     ])?;
+                if inserted > 0 {
+                    returned.insert(&page.id);
+                }
             }
             // Espace (E1.3) : sous un parent existant, la branche prend le sien ; à la racine,
             // celui d'où elle vient s'il existe encore, sinon celui demandé, sinon le premier.
@@ -253,7 +262,9 @@ impl SqliteStore {
                     params![meta.page_id, meta.pinned, meta.tags, meta.appearance, meta.description],
                 )?;
             }
-            for page in &payload.pages {
+            // Lignes d'une base et pages d'un carnet : celles des pages remises seulement. Une
+            // sous-page revenue entre-temps garde les siennes, comme le reste de sa version.
+            for page in payload.pages.iter().filter(|page| returned.contains(page.id.as_str())) {
                 s.restore_rows(&page.id, &page.rows)?;
                 s.restore_notebook_pages(&page.id, &page.notebook_pages)?;
             }
@@ -277,6 +288,9 @@ impl SqliteStore {
                         s.journal_refresh_head(&page.id, page.content_schema, &content)?;
                     }
                 }
+                // Page tenue en Yjs : elle revient au niveau de ses états, qui ont pu avancer
+                // pendant qu'elle était ici (journal des autres appareils).
+                s.catch_up_with_states(&page.id)?;
                 s.reindex_links(&page.id)?;
                 s.reindex_tasks(&page.id)?;
                 s.reindex_search(&page.id)?;
@@ -408,6 +422,115 @@ mod tests {
         // Le contenu illisible revient tel quel, toujours refusé à la lecture.
         assert!(matches!(store.get_page(&grandchild), Err(CoreError::CorruptContent(_))));
         assert_eq!(store.get_page(&page).unwrap().parent_id.as_deref(), Some(root.as_str()));
+    }
+
+    fn paragraphs(texts: &[&str]) -> serde_json::Value {
+        let blocks: Vec<_> = texts
+            .iter()
+            .map(|text| json!({ "type": "paragraph", "content": [{ "type": "text", "text": text }] }))
+            .collect();
+        json!({ "type": "doc", "content": blocks })
+    }
+
+    /// Ce qu'une page garde : contenu tel qu'enregistré, date d'écriture.
+    fn kept(store: &SqliteStore, id: &str) -> (String, String) {
+        store
+            .conn
+            .query_row("SELECT content, updated_at FROM pages WHERE id = ?1", [id], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
+            .unwrap()
+    }
+
+    // Page tenue en Yjs : son retour au niveau de ses états est essayé par de vrais passages de
+    // synchronisation (`inkoi-sync`, `tests/trash_restore_states.rs`). Ici, ce que la
+    // restauration ne doit pas toucher.
+
+    #[test]
+    fn a_document_returns_with_what_its_state_received_while_it_was_away() {
+        let (store, id) = crate::ydoc::tests::store_with_doc(paragraphs(&["Intro"]));
+        let state = store.doc_state(&id).unwrap().state;
+        store.trash_page(&id).unwrap();
+        let (update, _) = crate::ydoc::replace_update(&[&state], &paragraphs(&["Intro", "Ajouté ailleurs"]), None, 77)
+            .unwrap()
+            .unwrap();
+        // Journal d'un autre appareil : l'état avance, sans page où ranger le résultat.
+        assert!(!store.apply_remote_doc(&id, &update).unwrap());
+        store.trash_restore(&id, None).unwrap();
+        assert_eq!(
+            store.get_page(&id).unwrap().content,
+            paragraphs(&["Intro", "Ajouté ailleurs"])
+        );
+        assert_eq!(store.search("Ajouté", 10).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_document_that_loses_much_on_its_return_keeps_a_version_of_before() {
+        let long = "Une phrase assez longue pour peser. ".repeat(100);
+        let (store, id) = crate::ydoc::tests::store_with_doc(paragraphs(&[&long, "Fin"]));
+        store.set_auto_versions(true);
+        let state = store.doc_state(&id).unwrap().state;
+        store.trash_page(&id).unwrap();
+        let (update, _) = crate::ydoc::replace_update(&[&state], &paragraphs(&["Fin"]), None, 77)
+            .unwrap()
+            .unwrap();
+        store.apply_remote_doc(&id, &update).unwrap();
+        store.trash_restore(&id, None).unwrap();
+        assert_eq!(store.get_page(&id).unwrap().content, paragraphs(&["Fin"]));
+        let versions = store.list_versions(&id).unwrap();
+        assert_eq!(versions.len(), 1);
+        assert_eq!(versions[0].origin, crate::versions::VersionOrigin::BeforeSync);
+        assert_eq!(
+            store.get_version(&versions[0].id).unwrap().page.content,
+            paragraphs(&[&long, "Fin"])
+        );
+    }
+
+    #[test]
+    fn a_page_awaiting_its_journal_returns_as_it_left() {
+        let (store, id) = crate::ydoc::tests::store_with_doc(paragraphs(&["Reçue sans son journal"]));
+        store.await_doc_state(&id).unwrap();
+        let before = kept(&store, &id);
+        store.trash_page(&id).unwrap();
+        store.trash_restore(&id, None).unwrap();
+        // Son état est encore vide : la page ne le rejoint qu'à l'arrivée du journal.
+        assert_eq!(kept(&store, &id), before);
+        assert_eq!(store.doc_awaiting(&id).unwrap(), Some(true));
+    }
+
+    #[test]
+    fn a_sealed_journal_entry_returns_sealed_even_with_a_state_received_meanwhile() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        store.journal_enable("phrase secrète du journal", "fr").unwrap();
+        let id = create(&store, None, "Jeudi");
+        store
+            .update_page(
+                &id,
+                PagePatch {
+                    content: Some(paragraphs(&["Cher journal"])),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        store
+            .update_page_meta(
+                &id,
+                PageMetaPatch {
+                    appearance: Some(Some(json!({ "journal": { "date": "2026-11-29" } }))),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert!(store.journal_is_sealed_id(&id).unwrap());
+        let before = kept(&store, &id);
+        store.trash_page(&id).unwrap();
+        // Un journal Yjs reçu pour elle (appareil d'avant #111) : une entrée scellée n'en suit aucun.
+        let update = crate::ydoc::seed(&paragraphs(&["Texte en clair venu d'ailleurs"]), 77);
+        store.apply_remote_doc(&id, &update).unwrap();
+        store.journal_lock().unwrap();
+        store.trash_restore(&id, None).unwrap();
+        assert_eq!(kept(&store, &id), before);
+        assert!(store.journal_is_sealed_id(&id).unwrap());
     }
 
     #[test]

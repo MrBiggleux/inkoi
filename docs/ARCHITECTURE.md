@@ -1423,7 +1423,8 @@ recopiées) : pièce jointe d'abord, `src` en secours, identifiant invalide jama
     transaction de lecture.
   - **États Yjs sans page** : celui d'une page présente cite pour elle (son JSON peut être en retard sur lui). Celui
     d'une page à la corbeille cite pour sa branche : une modification reçue d'un autre appareil pendant qu'elle y est
-    va dans l'état, pas dans le JSON de la corbeille, et la restauration la rend telle quelle. Celui d'une page ni
+    va dans l'état, pas dans le JSON de la corbeille, et la page la retrouve à son retour (elle revient au niveau de
+    ses états, voir « Corbeille »). Celui d'une page ni
     présente ni à la corbeille est « détaché » (`detached`) : journal reçu avant sa page (`apply_remote_doc`), ou
     reste d'une page supprimée. Tous deux gardent le fichier.
   - **Brouillon de la note rapide** : il vit dans le stockage local de sa fenêtre, et ses enregistrements sont écrits
@@ -1534,7 +1535,15 @@ recopiées) : pièce jointe d'abord, `src` en secours, identifiant invalide jama
   - `trash` (`trash.rs`) : `pages_delete` met la page et toute sa branche (requête récursive, parents d'abord) dans une
     seule ligne, colonnes brutes comprises (un contenu illisible y reste tel quel), avec ses métadonnées. La restauration
     remet tout à l'identique, à la racine si le parent a disparu ; elle est refusée (`pageExists`) si la page est
-    revenue entre-temps. Vidage après `trash.retentionDays` jours (30 par défaut, 0 : jamais) au démarrage et à
+    revenue entre-temps. Une sous-page revenue entre-temps (synchronisation) garde sa version actuelle, lignes d'une
+    base et pages d'un carnet comprises : la restauration ne range que ce qu'elle remet. Seule exception à
+    « l'identique », **une page tenue en Yjs revient au niveau de ses états, jamais derrière** : ils ont pu avancer
+    pendant qu'elle était à la corbeille (journal des autres appareils), et un état ne s'aligne jamais sur une page
+    qui ne l'a pas absorbé. Son contenu est donc relu de l'état s'il en diffère, dans la transaction de la
+    restauration (`catch_up_with_states`, `ydoc.rs`), par le chemin d'une mise à jour reçue : index, tâches,
+    relations, et version d'avant si un document y perd beaucoup. Restent comme ils sont partis : une page sans
+    état ou dont l'état attend son journal, une entrée scellée du journal intime, un document laissé tel quel par
+    #638 (son contenu porte un texte que l'état ne montre pas). Vidage après `trash.retentionDays` jours (30 par défaut, 0 : jamais) au démarrage et à
     l'ouverture de la corbeille. « Remplacer les pages locales » de la synchronisation passe aussi par la corbeille.
     Pour la synchronisation, une page à la corbeille est une page supprimée ; restaurée, elle repart comme une
     nouvelle version.
@@ -2255,7 +2264,9 @@ le contenu de la page : l'index, les relations, les tâches, la recherche et les
     objet : Yjs compare les attributs par `===`. `readGradient` (`theme/gradients.ts`) valide tout ce qui est lu.
 - **Écritures hors de l'éditeur** (agenda, modèles, IA, archive, corbeille) : `update_page` et `import_page` amènent
   l'état Yjs au nouveau contenu en ne remplaçant que les blocs changés (comparés sur le JSON d'avant, sans dériver tout
-  le document) ; une modification faite ailleurs dans un autre bloc est gardée à la fusion.
+  le document) ; une modification faite ailleurs dans un autre bloc est gardée à la fusion. Cet alignement suppose
+  que la page écrite a absorbé son état : c'est pourquoi une page qui revient de la corbeille le rejoint d'abord
+  (voir « Corbeille »), sans quoi sa première écriture retirerait chez tous ce qu'il a reçu entre-temps.
 - **Blocs déplacés** (#592, complément de l'ADR 0005) : déplacer un bloc, pour Yjs, c'est le supprimer et le réécrire
   ailleurs ; ce qu'un autre appareil y tape au même moment resterait dans l'élément supprimé. Deux moitiés, la même
   règle des deux côtés, tenue par une suite de cas rejouée par l'éditeur et par le cœur

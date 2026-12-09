@@ -323,6 +323,25 @@ Le format 4 est réservé au tableau blanc (ADR 0023, lot W1.1) : rien ne l'écr
   on ne saurait plus dire son format, et il partirait au format 1 avec ses images. Il garde ses modifications à
   publier ; elles partent au retour de la page, au bon format. Même règle pour les états des pages d'un carnet
   dont le carnet est absent.
+- **Page à la corbeille** : pour le coffre, c'est une page supprimée, mais son journal continue d'être lu. Une
+  mise à jour reçue pour elle (ou pour une page de son carnet) est appliquée à son état, qui avance sans page où
+  ranger le résultat ; la copie que garde la corbeille reste celle du jour où la page y est partie.
+  - **Retour** : restaurée, la page revient **au niveau de ses états**, jamais derrière. Dans la transaction de la
+    restauration, son contenu est relu de l'état s'il en diffère (`SqliteStore::catch_up_with_states`), comme à la
+    réception d'une mise à jour : un carnet est réassemblé depuis l'état du carnet et ceux de ses pages (une page
+    ajoutée ou supprimée ailleurs entre-temps suit), un diagramme et un document depuis le leur, avec leurs index,
+    tâches et relations, et une version d'avant si un document y perd beaucoup. Une page déjà à leur niveau n'est
+    pas réécrite : rien de plus n'est publié.
+  - **Pourquoi** : une écriture aligne l'état sur le contenu écrit (`reconcile_doc`). Une page revenue en retard
+    alignerait, à sa première écriture, l'état sur un contenu qui ne l'a pas absorbé : ce que les autres appareils
+    ont ajouté serait retiré, et le retrait publié chez tous. Un état ne s'aligne jamais sur une page qui ne l'a
+    pas absorbé.
+  - **Ne sont pas touchés** : une page dont l'état attend encore son journal (elle le rejoint à son arrivée), une
+    entrée scellée du journal intime (§ 7, jamais d'état), et un document laissé tel quel par le comblement de
+    #638 (« Limite », plus bas) : son contenu porte un texte que l'état ne montre pas.
+  - **Branche** : chaque page de la branche est traitée ainsi. Une sous-page revenue entre-temps par une version
+    reçue garde sa version actuelle, lignes d'une base et pages d'un carnet comprises.
+  - **Tests** : `tests/trash_restore_states.rs`, `trash.rs` et `ygaps.rs` dans le cœur.
 - **Page supprimée pour de bon** : son état Yjs reste en base dès que l'appareil a commencé un passage. Rien
   dans le coffre ne dit qu'une suppression est définitive pour tous : la tombe est la même à la mise à la
   corbeille, et la page peut revenir (restaurée sur l'appareil qui l'a supprimée, version concurrente d'un

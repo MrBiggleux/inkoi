@@ -1004,6 +1004,23 @@ fn run(dir: &Path) {
         None,
         "seule sa page est réécrite (#2), en différé hors du fil de l'interface",
     );
+    // Retour de la corbeille : seule la restauration est mesurée. Sans états Yjs d'abord.
+    // `received` : mise à jour d'un autre appareil, arrivée pendant que le carnet est à la corbeille.
+    let restore = |received: Option<(String, Vec<u8>)>| {
+        store.trash_page(&marks.heavy_notebook).expect("corbeille");
+        if let Some((doc_id, update)) = received {
+            store.apply_remote_doc(&doc_id, &update).expect("journal reçu");
+        }
+        let start = Instant::now();
+        store.trash_restore(&marks.heavy_notebook, None).expect("restauration");
+        start.elapsed().as_secs_f64() * 1e3
+    };
+    add(
+        "Restauration du carnet de 200 pages depuis la corbeille, sans états Yjs",
+        (restore(None), restore(None)),
+        None,
+        "pages rangées et index refaits",
+    );
     let start = Instant::now();
     store.seed_notebook_states(&marks.heavy_notebook).expect("amorce");
     let seeded = start.elapsed().as_secs_f64() * 1e3;
@@ -1019,6 +1036,42 @@ fn run(dir: &Path) {
         (cold, warm),
         None,
         "seul l'état de sa page est relu et complété (#109)",
+    );
+    // Carnet synchronisé : au retour, il rejoint ses états (ils ont pu avancer pendant la
+    // corbeille). Rien reçu entre-temps, puis un tracé reçu d'un autre appareil sur une page.
+    add(
+        "Restauration du carnet depuis la corbeille, avec états Yjs, rien reçu entre-temps",
+        (restore(None), restore(None)),
+        None,
+        "carnet et états relus une fois pour les comparer, rien n'est réécrit",
+    );
+    let mut received = 0;
+    let mut stroke_from_elsewhere = || {
+        received += 1;
+        let state = store
+            .doc_content(&marks.heavy_notebook)
+            .expect("états")
+            .expect("carnet tenu en Yjs");
+        let mut page = state["pages"][2].clone();
+        let doc_id = inkoi_core::ynotebook::page_doc_id(&marks.heavy_notebook, page["id"].as_str().expect("page"));
+        page["strokes"].as_array_mut().expect("tracés").push(serde_json::json!({
+            "id": format!("recu-{received}"), "tool": "pen", "color": "#23324d", "size": 3,
+            "points": [{ "x": 10, "y": 10, "p": 0.5 }, { "x": 80, "y": 40, "p": 0.5 }]
+        }));
+        let (current, _) = store
+            .doc_snapshot_source(&doc_id)
+            .expect("état")
+            .expect("page tenue en Yjs");
+        let (update, _) = inkoi_core::ynotebook::reconcile_page(&[&current], &page, 9)
+            .expect("mise à jour")
+            .expect("un tracé de plus");
+        Some((doc_id, update))
+    };
+    add(
+        "Restauration du carnet depuis la corbeille, avec états Yjs, un tracé reçu entre-temps",
+        (restore(stroke_from_elsewhere()), restore(stroke_from_elsewhere())),
+        None,
+        "le carnet rejoint ses états, par le chemin d'une mise à jour reçue",
     );
 
     // Comme l'interface l'ouvre (#163) : lignes réassemblées, contenu riche remplacé par un aperçu.

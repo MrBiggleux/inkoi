@@ -489,18 +489,25 @@ impl SqliteStore {
             _ => return Ok(None),
         };
         let (mut fields, order) = notebook_from_state(&state)?;
-        let local: std::collections::HashMap<String, Value> = self
-            .stored_notebook_pages(id)?
-            .into_iter()
-            .enumerate()
-            .map(|(i, p)| (page_id(&p, i), p))
-            .collect();
+        // Pages d'ici : lues seulement si un état manque. Un carnet dont tous les états sont là
+        // (le cas courant) n'est pas relu en entier une fois de plus.
+        let mut local: Option<std::collections::HashMap<String, Value>> = None;
         let mut pages = Vec::with_capacity(order.len());
         for pid in order {
             match self.read_doc_state(&page_doc_id(id, &pid))? {
                 Some(page) if !page.awaiting => pages.push(page_from_state(&page.state, &pid)?),
                 _ => {
-                    if let Some(p) = local.get(&pid) {
+                    if local.is_none() {
+                        let stored = self.stored_notebook_pages(id)?;
+                        local = Some(
+                            stored
+                                .into_iter()
+                                .enumerate()
+                                .map(|(i, p)| (page_id(&p, i), p))
+                                .collect(),
+                        );
+                    }
+                    if let Some(p) = local.as_ref().and_then(|local| local.get(&pid)) {
                         pages.push(p.clone());
                     }
                 }
@@ -701,5 +708,45 @@ mod tests {
         assert_eq!(derived["pages"][1]["paper"], "grid");
         assert_eq!(derived["pages"][1]["strokes"][0]["id"], "b");
         assert_eq!(derived["pages"][0]["strokes"].as_array().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn a_page_whose_state_has_not_arrived_is_the_one_stored_here() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let id = store
+            .create_page(crate::model::NewPage {
+                parent_id: None,
+                title: "Carnet".into(),
+                icon: None,
+                kind: PageKind::Notebook,
+            })
+            .unwrap()
+            .id;
+        store
+            .update_page(
+                &id,
+                PagePatch {
+                    content: Some(
+                        json!({ "pages": [page("p1", vec![stroke("a", 1)]), page("p2", vec![stroke("b", 2)])] }),
+                    ),
+                    ..PagePatch::default()
+                },
+            )
+            .unwrap();
+        assert!(store.seed_notebook_states(&id).unwrap());
+        // L'ordre du carnet cite p2, mais son état n'est pas là (journal pas encore arrivé).
+        store
+            .conn
+            .execute("DELETE FROM doc_states WHERE page_id = ?1", [page_doc_id(&id, "p2")])
+            .unwrap();
+        let derived = store.notebook_content_from_states(&id).unwrap().unwrap();
+        let ids: Vec<&str> = derived["pages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| p["id"].as_str().unwrap())
+            .collect();
+        assert_eq!(ids, ["p1", "p2"]);
+        assert_eq!(derived["pages"][1]["strokes"][0]["id"], "b");
     }
 }

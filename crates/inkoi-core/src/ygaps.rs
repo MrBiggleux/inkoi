@@ -881,6 +881,20 @@ mod tests {
     }
 
     #[test]
+    fn a_page_left_as_it_is_returns_from_the_trash_as_it_left() {
+        let (store, id) = store_with_doc(ends_with_rule());
+        let doc = open_editor(&store, &id, 635);
+        let typed = type_in_trailing(&doc, "tapé");
+        saved_before_637(&store, &id, &typed, &doc);
+        let before = snapshot(&store, &id);
+        store.trash_page(&id).unwrap();
+        store.trash_restore(&id, None).unwrap();
+        // Le texte n'est que dans le contenu : la page ne rejoint pas un état qui ne le montre pas.
+        assert_eq!(snapshot(&store, &id), before);
+        assert!(texts(&store.get_page(&id).unwrap().content).contains(&"tapé".to_owned()));
+    }
+
+    #[test]
     fn a_page_deleted_for_good_has_nothing_left_to_repair() {
         let (store, id) = touched_once();
         store.trash_page(&id).unwrap();

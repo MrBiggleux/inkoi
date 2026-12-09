@@ -1519,13 +1519,58 @@ impl SqliteStore {
             if crate::ydiagram::is_diagram_state(&state) {
                 return s.refresh_diagram(id, &state);
             }
-            // Document qui perd beaucoup de contenu d'un autre appareil : version d'avant (V1.2).
-            if s.auto_versions_on() {
-                let incoming = to_json(&state)?.to_string();
-                s.version_before_shrink(id, &incoming, crate::versions::VersionOrigin::BeforeSync)?;
-            }
-            s.refresh_doc_content(id, &state)
+            s.refresh_doc_from_others(id, &state)
         })
+    }
+
+    /// Range dans un document ce que contient son état `state`, quand ce contenu vient d'autres
+    /// appareils : s'il y perd beaucoup, une version d'avant est gardée (V1.2).
+    fn refresh_doc_from_others(&self, id: &str, state: &[u8]) -> Result<bool> {
+        if self.auto_versions_on() {
+            let incoming = to_json(state)?.to_string();
+            self.version_before_shrink(id, &incoming, crate::versions::VersionOrigin::BeforeSync)?;
+        }
+        self.refresh_doc_content(id, state)
+    }
+
+    /// Retour de la corbeille d'une page tenue en Yjs : elle revient **au niveau de ses états**,
+    /// jamais derrière. Vrai si son contenu a été réécrit (index, tâches et relations compris).
+    ///
+    /// Pendant qu'une page est à la corbeille, le journal des autres appareils continue
+    /// d'arriver ([`Self::apply_remote_doc`]) : son état avance, sans page où ranger le résultat.
+    /// La restauration remet la page telle qu'elle est partie, donc en retard sur lui. Laissée
+    /// ainsi, sa première écriture alignerait l'état sur un contenu qui ne l'a pas absorbé
+    /// ([`Self::reconcile_doc`]) : ce que les autres ont ajouté entre-temps serait retiré, et le
+    /// retrait publié chez tous. Un état ne s'aligne jamais sur une page qui ne l'a pas absorbé :
+    /// c'est donc la page qui le rejoint ici, dans la transaction de la restauration, par le
+    /// chemin d'une mise à jour reçue.
+    ///
+    /// Ne sont pas touchés :
+    /// - une page sans état, ou dont l'état attend encore son journal (elle le rejoindra à son
+    ///   arrivée) ;
+    /// - une entrée scellée du journal intime (#111) : elle ne suit aucun état, même reçu d'un
+    ///   autre appareil pendant qu'elle était à la corbeille ;
+    /// - un document dont l'état garde des structures en attente d'une écriture manquante (page
+    ///   touchée par #635 et laissée telle quelle, `ygaps`) : son contenu porte alors un texte
+    ///   que l'état ne montre pas, et le relire de l'état l'effacerait. Elle revient comme avant.
+    pub(crate) fn catch_up_with_states(&self, id: &str) -> Result<bool> {
+        if self.journal_is_sealed_id(id)? {
+            return Ok(false);
+        }
+        let state = match self.read_doc_state(id)? {
+            Some(state) if !state.awaiting => state.state,
+            _ => return Ok(false),
+        };
+        if crate::ynotebook::is_notebook_state(&state) {
+            return self.refresh_notebook(id);
+        }
+        if crate::ydiagram::is_diagram_state(&state) {
+            return self.refresh_diagram(id, &state);
+        }
+        if load(&state)?.transact().has_missing_updates() {
+            return Ok(false);
+        }
+        self.refresh_doc_from_others(id, &state)
     }
 
     /// Réécrit le contenu d'une page d'après son état Yjs s'il en diffère.

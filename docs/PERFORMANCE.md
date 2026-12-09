@@ -617,6 +617,42 @@ différé hors du fil de l'interface.
   6 à 13 s avant que les tracés ne soient insérés par blocs et que le carnet entier ne soit plus copié ni haché. Le
   reste se partage entre la lecture complète du carnet (environ 1,5 s), l'écriture des 200 états et leur validation.
 
+### Retour de la corbeille d'un carnet tenu en Yjs (#644, 8 décembre 2026)
+
+Un carnet qui revient de la corbeille rejoint ses états Yjs, qui ont pu avancer pendant qu'il y était (#644). Pour
+savoir s'il est en retard, il faut le comparer à eux : c'est ce que le correctif ajoute à la restauration.
+
+Conteneur Linux d'une session cloud (4 cœurs, machine partagée, bruyante), build `--release`, jeu de référence généré
+une fois ; trois passages alternés de `--run`, `main` (commit `e87132f`, avec les mêmes lignes de mesure) puis la
+branche, chacun sur une copie neuve de la base. Les deux colonnes de chaque côté sont la première restauration puis
+la deuxième. Seule la restauration est chronométrée, pas la mise à la corbeille.
+
+| Restauration du carnet de 200 pages et 50 000 tracés (ms) | Avant, 1re    | Avant, 2e     | Après, 1re    | Après, 2e     |
+| --------------------------------------------------------- | ------------- | ------------- | ------------- | ------------- |
+| Sans états Yjs (carnet jamais synchronisé)                | 4 070 à 5 807 | 3 677 à 4 417 | 4 479 à 4 727 | 3 460 à 5 351 |
+| Avec états Yjs, rien reçu entre-temps                     | 3 843 à 4 121 | 4 024 à 4 303 | 4 923 à 6 749 | 4 765 à 7 750 |
+| Avec états Yjs, un tracé reçu d'un autre appareil         | 3 582 à 4 328 | 4 184 à 4 403 | 5 744 à 6 263 | 5 671 à 7 071 |
+
+- **Sans états** : rien ne change, le rattrapage s'arrête à l'absence d'état (une requête).
+- **Rien reçu** : environ une seconde de plus sur quatre. Chronométré à part : une lecture complète du carnet
+  (300 à 360 ms), le décodage de ses 201 états (335 à 780 ms) et leur comparaison (environ 235 ms). Rien n'est
+  réécrit. Sans repère de ce qui a été reçu pendant la corbeille, cette comparaison est le prix de la règle.
+- **Un tracé reçu** : sur `main`, la restauration ne le rangeait pas (c'est le défaut) ; ici elle le range par le
+  chemin d'une mise à jour reçue (`refresh_notebook`), qui réécrit le carnet depuis ses états : 0,8 à 1 s de plus.
+  C'est le prix que paie déjà chaque journal reçu pour ce carnet quand il est ouvert.
+- **Ce qui a été retiré** : `notebook_content_from_states` relisait toutes les pages rangées pour le seul cas où
+  un état manque. Elles ne sont plus lues que dans ce cas : une lecture complète du carnet en moins au retour de la
+  corbeille, et à chaque journal reçu pour un carnet.
+- **Ce qui reste, déjà sur `main`** : après la restauration, `reindex_tasks` et `reindex_search` relisent chacun le
+  carnet en entier, alors qu'un carnet n'a ni tâche ni texte indexé. Non touché ici.
+- **Pour revenir au temps de `main` quand rien n'a été reçu**, il faudrait un repère : par exemple une empreinte
+  des états gardée dans la corbeille au moment d'y mettre la page. C'est un champ de plus dans une donnée gardée
+  en base ; ce lot ne change aucun format, la décision revient à l'auteur.
+
+Les autres lignes du carnet ne bougent pas (mêmes trois passages) : lecture complète 785 à 911 / 522 à 562 ms avant,
+757 à 984 / 472 à 565 ms après ; tracé enregistré avec états Yjs 27,6 à 34,3 / 24,8 à 29,5 ms avant, 24,2 à 37,3 /
+20,8 à 31,1 ms après.
+
 ### Pages de carnet à taille propre : garde-fou (ADR 0022, lot 1, 8 décembre 2026)
 
 Conteneur Linux d'une session cloud (4 cœurs Xeon à 2,3 GHz, machine partagée, donc bruyante : ce ne sont pas les
