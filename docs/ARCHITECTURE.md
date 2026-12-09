@@ -2160,6 +2160,22 @@ le contenu de la page : l'index, les relations, les tâches, la recherche et les
   comme après une suppression reçue, pour le cas où elle revient. Il ne part avec une page supprimée pour de bon
   (`drop_deleted_pages_data`, à côté de ses versions) que sur un appareil qui n'a rien échangé avec un coffre
   depuis sa dernière connexion ; la règle et ses raisons sont dans [SYNC-FORMAT.md](SYNC-FORMAT.md) § 5.
+- **Page reçue avant son journal** (#646, [SYNC-FORMAT.md](SYNC-FORMAT.md) § 4 et § 5 « Carnets ») : document,
+  carnet ou diagramme dont la version est `yjs` et qui n'a pas d'état ici (`doc_states.awaiting`), ou page d'un
+  carnet que `nbOrder` cite sans état. Elle se lit et ne s'écrit qu'à l'arrivée du journal : un état ne s'aligne
+  jamais sur une page qui ne l'a pas absorbé.
+  - **Cœur** : `update_page_inner` refuse toute écriture de son contenu (`CoreError::AwaitingJournal`, code
+    `awaitingJournal`), demandée ou tirée de l'état : aucun chemin n'en tire une d'un état qui attend, vide, et
+    elle effacerait la page. Pour un carnet, `reconcile_notebook_states` garde dans l'ordre les pages qui attendent
+    (`keep_waiting`), n'amorce rien à leur place, refuse une écriture demandée qui les touche et laisse telle
+    quelle une écriture venue d'ailleurs (`asked`). Seules les pages touchées sont lues : l'ordre du carnet n'est
+    décodé que si l'une d'elles n'a pas d'état. Réimports Notion et Craft : la page est passée, gardée.
+  - **Interface** : `pages_awaiting` (`SqliteStore::awaits_journal` : la page, ou une page de son carnet, attend ;
+    une ligne par page de l'ordre, jamais les tracés) met les éditeurs de carnet et de diagramme en lecture seule
+    avec un avis, relu à chaque révision de la page. `DocumentEditor` le lit dans `pages_doc_state`. Un
+    enregistrement refusé le dit (`usePageSaver`) ; la transcription automatique attend le passage suivant.
+  - **Synchronisation** : `pull_docs` annonce la page (le carnet pour l'une de ses pages) dès que son journal
+    arrive, même si le contenu ne change pas ; l'éditeur se relit et repasse en écriture.
 - **Éditeur** (`DocumentEditor.tsx`) : l'état est chargé avant l'éditeur ; chaque mise à jour Yjs part, regroupée
   toutes les 600 ms, avec le JSON de l'éditeur (`pages_save_doc`). Annuler et rétablir passent par Yjs.
   - **Aucune écriture n'échappe** (#635) : le `Y.Doc` est écouté dès sa création, avant que l'éditeur n'existe.

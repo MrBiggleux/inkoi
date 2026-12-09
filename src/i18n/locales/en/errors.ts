@@ -9,6 +9,8 @@ export const errors: Messages['errors'] = {
   pageExists: 'This page already exists: it came back in the meantime (sync or import)',
   corruptContent: 'Unreadable page content, set aside without being changed',
   readOnlyContent: 'Page created or edited by a newer version of Inkoi: update Inkoi to edit it',
+  awaitingJournal:
+    'Page received from another device before its latest changes: you can edit it as soon as they arrive. Nothing was written',
   unknownKind: 'Page type unknown to this version of Inkoi',
   invalidContent: 'Content rejected: it does not match the page type',
   docUpdateIncomplete:

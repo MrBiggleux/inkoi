@@ -242,7 +242,11 @@ async function transcribe(job: TranscribeJob, run: Run, writer: Writer): Promise
   try {
     await writer.insertTranscript(job, transcript);
   } catch (error) {
-    const readOnly = isEngineError(error) && error.code === 'readOnlyContent';
+    // Page en lecture seule, ou qui attend son journal (#646) : le texte reconnu est gardé pour
+    // la reprise.
+    const readOnly =
+      isEngineError(error) &&
+      (error.code === 'readOnlyContent' || error.code === 'awaitingJournal');
     if (readOnly && jobOf(attachmentId) && run.locks === journalLocks())
       recognized.set(attachmentId, { transcript, with: key });
     throw error;
@@ -258,8 +262,12 @@ function settleFailure(job: TranscribeJob, run: Run, writer: Writer | undefined,
     : { code: 'transcribeFailed' as const, subject: undefined, detail: undefined };
   // Page ou son supprimés entre-temps : plus personne à qui le dire.
   if (code === 'pageNotFound' || code === 'invalidAttachment') return removeJob(attachmentId);
-  // Page refermée à l'écriture pendant la transcription : la note attend qu'elle se rouvre.
-  if (writer && (code === 'journalLocked' || code === 'readOnlyContent')) {
+  // Page refermée à l'écriture pendant la transcription, ou qui attend son journal (#646) : la
+  // note attend qu'elle se rouvre (une synchronisation la relance).
+  if (
+    writer &&
+    (code === 'journalLocked' || code === 'readOnlyContent' || code === 'awaitingJournal')
+  ) {
     patchJob(attachmentId, { state: 'waiting', percent: null, starts: run.starts });
     return block(job, run, writer.whenWritable);
   }

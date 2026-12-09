@@ -286,6 +286,23 @@ Côté Angular, c'est la même chose qu'un `subscribe` fait dans le `ngAfterView
 déjà émis dans son `ngOnInit` : un `Subject` simple perd la valeur, il fallait s'abonner à la création ou prendre
 un `ReplaySubject`. Côté C#, s'abonner à un évènement après avoir passé l'objet à un constructeur qui le déclenche.
 
+### Une réponse asynchrone porte l'identifiant de ce qu'elle concerne (#646)
+
+`useAwaitsJournal` (`store/workspace.ts`) demande au cœur si une page attend son journal, à l'ouverture et à
+chaque révision de la page. La réponse est rangée avec l'identifiant de sa page (`{ id, awaiting }`), et le hook
+rend `null` tant que celle de la page affichée n'est pas venue : passer d'une page à une autre ne montre jamais la
+réponse de la précédente, sans remise à zéro dans l'effet (qui ferait un rendu de trop). Un `cancelled` posé par
+le nettoyage de l'effet écarte une réponse arrivée après coup.
+
+Le `null` compte : l'éditeur de carnet reste éteint (`inert`) sans avis tant que la réponse n'est pas là, et le
+diagramme attend pour ne pas monter sa palette puis la retirer. `inert` (React 19, attribut booléen) retire une
+zone des clics et du clavier sans la démonter : le carnet garde son défilement et ses pages dessinées, la barre se
+grise par une règle `[inert]`. Un dépôt de fichier ou un collage écoutés plus haut (sur la racine ou le document)
+ne passent pas par la zone éteinte : ils se gardent à part, par une ref lue à l'évènement.
+
+Côté Angular : un `switchMap` sur l'identifiant de la page annule la requête précédente ; ici, c'est le
+nettoyage de l'effet qui joue ce rôle.
+
 ## Notions qui arriveront avec la refonte (phase 1 et suivantes)
 
 - **`useSyncExternalStore`** : la bonne façon de s'abonner à une source extérieure à React

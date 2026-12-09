@@ -709,6 +709,26 @@ Ce que ces mesures ne couvrent pas :
   haut, et n'a pas été chronométré ;
 - le Mac de l'auteur.
 
+### Écriture pendant qu'un journal manque (#646, 9 décembre 2026)
+
+Le report d'une écriture dans les états du carnet garde maintenant les pages qui attendent leur journal. Seules les
+pages touchées sont lues : la page sans état demande une ligne de `doc_states` (une requête par page absente de
+l'écriture, au plus), et l'ordre du carnet n'est décodé que si une page touchée n'a pas d'état. Le tracé enregistré
+sur une page qui a le sien ne lit rien de plus.
+
+Conteneur Linux d'une session cloud (4 cœurs, machine partagée, bruyante), build `--release`, jeu de référence généré
+une fois ; trois passages alternés de `--run`, avant (`main`, commit `9c40a7e`, #645) puis la branche, chacun sur une copie
+neuve de la base.
+
+| Carnet de 200 pages et 50 000 tracés (ms) | Avant, froid | Avant, chaud | Après, froid | Après, chaud |
+| ----------------------------------------- | -----------: | -----------: | -----------: | -----------: |
+| Tracé enregistré, avec états Yjs          |  23,5 à 33,4 |  20,0 à 30,0 |  27,5 à 30,4 |  24,9 à 27,8 |
+| Tracé enregistré, sans états Yjs          |  23,5 à 30,9 |  18,2 à 26,7 |  22,4 à 25,1 |  17,6 à 19,4 |
+| Ouverture du carnet (page légère)         |    2,5 à 2,9 |    1,7 à 2,1 |    2,3 à 2,6 |    1,6 à 1,7 |
+
+Aucun écart au-delà du bruit de la machine. `pages_awaiting`, lu par l'éditeur de carnet à l'ouverture et à chaque
+révision, lit l'état du carnet et une ligne par page de son ordre, jamais les tracés.
+
 ## PDF à annoter (#108)
 
 Mesuré le 21 novembre 2026 sur le build de production (`vite preview`, Chromium sans écran), avec un PDF de 101 pages

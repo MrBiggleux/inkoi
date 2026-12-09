@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-pages-awaiting"
+description = "Enables the pages_awaiting command without any pre-configured scope."
+commands.allow = ["pages_awaiting"]
+
+[[permission]]
+identifier = "deny-pages-awaiting"
+description = "Denies the pages_awaiting command without any pre-configured scope."
+commands.deny = ["pages_awaiting"]

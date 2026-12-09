@@ -1,6 +1,8 @@
 /** Éditeur de diagrammes (page Diagramme). */
 export const diagram = {
   canvas: 'Canevas du diagramme',
+  awaiting:
+    'Ce diagramme arrive d’un autre appareil : il sera modifiable dès que ses dernières modifications auront été reçues.',
   empty:
     'Choisissez une forme dans la barre, ou double-cliquez sur le canevas. Tirez d’un point d’accroche à un autre pour relier deux formes.',
   newer:

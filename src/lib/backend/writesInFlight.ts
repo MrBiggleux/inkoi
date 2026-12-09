@@ -92,6 +92,7 @@ const NOT_AWAITED = [
   'getVersion',
   'versionsUsage',
   'getDocState',
+  'awaitsJournal',
   'pageWeight',
   'lightenPlan',
   'getRowContent',

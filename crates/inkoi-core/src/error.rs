@@ -35,6 +35,11 @@ pub enum CoreError {
     /// Contenu d'un type ou d'un schéma inconnu de cette version : lisible, jamais réécrit (#94).
     #[error("contenu en lecture seule pour cette version : {0}")]
     ReadOnlyContent(String),
+    /// Page, ou partie d'un carnet, reçue d'un autre appareil avant son journal Yjs : elle se
+    /// lit, et ne s'écrit qu'une fois le journal arrivé (#646). L'écrire alignerait l'état sur un
+    /// contenu qui ne l'a pas absorbé.
+    #[error("page en attente de son journal : {0}")]
+    AwaitingJournal(String),
     /// Création d'une page d'un type que cette version ne connaît pas.
     #[error("type de page inconnu : {0}")]
     UnknownKind(String),

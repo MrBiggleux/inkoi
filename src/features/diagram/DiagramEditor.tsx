@@ -31,7 +31,7 @@ import {
 import { describeError, useT, type Translate } from '@/i18n';
 import type { Page } from '@/lib/types';
 import { toast } from '@/store/toasts';
-import { usePageSaver, useWorkspace } from '@/store/workspace';
+import { useAwaitsJournal, usePageSaver, useWorkspace } from '@/store/workspace';
 import { Modal } from '@/bestiaire/Modal';
 import { Select } from '@/bestiaire/Select';
 import { FileInput, Network, PenTool, Sparkles } from 'lucide-react';
@@ -1343,6 +1343,9 @@ export function DiagramEditor({ page }: { page: Page }) {
   const t = useT();
   const read = useMemo(() => readDiagram(page.content), [page.content]);
   const save = usePageSaver<DiagramContent>(page, 400);
+  // Diagramme reçu d'un autre appareil avant son journal (#646) : il se lit, et ne s'écrit qu'à
+  // son arrivée. Le canevas attend la réponse (une ligne lue) pour ne pas changer d'allure.
+  const awaiting = useAwaitsJournal(page.id);
   // Plan ou tâches (#125) : une nouvelle page document, sous le diagramme dans l'arbre.
   const transform = useCallback(
     (kind: TransformKind, content: JSONContent) => {
@@ -1366,10 +1369,18 @@ export function DiagramEditor({ page }: { page: Page }) {
         {t(read.reason === 'invalid' ? 'diagram.invalid' : 'diagram.newer')}
       </p>
     );
+  if (awaiting === null) return null;
   return (
-    <ReactFlowProvider>
-      <Editor initial={read.diagram} readOnly={false} onSave={save} onTransform={transform} />
-    </ReactFlowProvider>
+    <>
+      {awaiting && (
+        <p className="dg-notice" role="status">
+          {t('diagram.awaiting')}
+        </p>
+      )}
+      <ReactFlowProvider>
+        <Editor initial={read.diagram} readOnly={awaiting} onSave={save} onTransform={transform} />
+      </ReactFlowProvider>
+    </>
   );
 }
 

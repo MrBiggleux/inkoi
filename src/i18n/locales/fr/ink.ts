@@ -1,6 +1,8 @@
 /** Carnets manuscrits : outils, encres, papiers et barre d'outils. */
 export const ink = {
   toolbar: "Outils d'écriture",
+  awaiting:
+    'Ce carnet arrive d’un autre appareil : il sera modifiable dès que ses dernières modifications auront été reçues.',
   tools: {
     pen: 'Stylo',
     highlighter: 'Surligneur',

@@ -31,7 +31,7 @@ use std::time::UNIX_EPOCH;
 use chrono::{DateTime, Utc};
 use inkoi_core::content::schema_merges;
 pub use inkoi_core::is_attachment_id;
-use inkoi_core::{ydoc, Database, JournalEnvelope, Page, PageMeta, SpaceState, SqliteStore, SyncRow};
+use inkoi_core::{ydoc, ynotebook, Database, JournalEnvelope, Page, PageMeta, SpaceState, SqliteStore, SyncRow};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
@@ -1125,8 +1125,13 @@ fn pull_docs(store: &Mutex<SqliteStore>, options: &SyncOptions, report: &mut Syn
     let store = lock()?;
     store.transaction(|store| {
         for doc in &read.docs {
-            if store.apply_remote_doc(&doc.doc_id, &doc.update)? {
-                report.changed.push(doc.doc_id.clone());
+            // Page que l'état touche : le carnet, pour l'une de ses pages (#109). Une page qui
+            // attendait ce journal (#646) est annoncée même si son contenu ne change pas : son
+            // éditeur repasse en écriture.
+            let page = ynotebook::split_doc_id(&doc.doc_id).map_or(doc.doc_id.as_str(), |(notebook, _)| notebook);
+            let waited = store.doc_awaiting(&doc.doc_id)? != Some(false);
+            if store.apply_remote_doc(&doc.doc_id, &doc.update)? || waited {
+                report.changed.push(page.to_owned());
             }
             report.docs_received += 1;
         }

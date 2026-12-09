@@ -370,8 +370,9 @@ fn decide_page(store: &SqliteStore, page: &ImportedPage, incoming: &Fingerprint,
         dropped,
     };
     // Entrée du journal (#111), page devenue d'un autre type, contenu illisible ou d'un schéma
-    // inconnu : jamais touchée.
-    if store.journal_is_sealed_id(&page.id)? || summary.kind != page.kind {
+    // inconnu, page reçue d'un autre appareil qui attend son journal (#646) : jamais touchée.
+    if store.journal_is_sealed_id(&page.id)? || summary.kind != page.kind || store.doc_awaiting(&page.id)? == Some(true)
+    {
         return Ok(existing(Action::Keep, Vec::new()));
     }
     let current = match store.get_page(&page.id) {

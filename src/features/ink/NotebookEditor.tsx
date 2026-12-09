@@ -45,7 +45,7 @@ import { pagePaper, readNotebook, strokeCount } from '@/lib/notebook';
 import type { InkStroke, NotebookContent, Page, PaperColor, PaperStyle } from '@/lib/types';
 import { useDecor, type DecorChoice } from '@/store/decor';
 import { useDevTools } from '@/store/devtools';
-import { usePageSaver } from '@/store/workspace';
+import { useAwaitsJournal, usePageSaver } from '@/store/workspace';
 import type { EraserMode } from './eraser';
 import { LATENCY_TARGET, useInkLatency } from './inkLatency';
 import { copyStrokes, keepInside, removeStrokes, restyleStrokes, selectionBounds } from './lasso';
@@ -260,6 +260,16 @@ export function NotebookEditor({ page }: { page: Page }) {
   // Angular, ce serait un `ngOnChanges` qui remet le champ à jour.
   if (tool === 'links' && !hasPdf) setTool('pen');
   const tools = hasPdf ? [...TOOLS, LINKS_TOOL] : TOOLS;
+
+  // Carnet, ou l'une de ses pages, reçu d'un autre appareil avant son journal (#646) : il se lit,
+  // et ne s'écrit qu'à son arrivée. Tant que la réponse n'est pas venue (`null`), rien ne s'écrit
+  // non plus, sans avis (elle arrive avant le premier geste).
+  const awaiting = useAwaitsJournal(page.id);
+  const locked = awaiting !== false;
+  const lockedRef = useRef(locked);
+  useLayoutEffect(() => {
+    lockedRef.current = locked;
+  });
 
   const save = usePageSaver<NotebookContent>(page, 800);
   // Pages modifiées depuis l'ouverture : seules leurs tracés repartent au cœur.
@@ -1050,6 +1060,7 @@ export function NotebookEditor({ page }: { page: Page }) {
   });
   useEffect(() => {
     const onPaste = (event: ClipboardEvent) => {
+      if (lockedRef.current) return;
       const target = event.target as HTMLElement | null;
       if (target?.closest?.('input, textarea, [contenteditable="true"]')) return;
       // Une autre vue (dialogue, autre panneau) a le focus : le carnet ne prend rien.
@@ -1105,7 +1116,8 @@ export function NotebookEditor({ page }: { page: Page }) {
         // Un glisser parti de la fenêtre n'est pas un import : WebKit y met l'image tirée (une
         // vignette de papier, dans sa fenêtre en portail mais dans l'arbre React du carnet) en
         // type `Files`. Le dépôt est pris, pour que le moteur n'en fasse rien d'autre.
-        if (draggedFromApp()) {
+        // Lecture seule (#646) : le fichier n'est ni ajouté ni laissé au moteur.
+        if (draggedFromApp() || lockedRef.current) {
           e.preventDefault();
           return;
         }
@@ -1124,7 +1136,22 @@ export function NotebookEditor({ page }: { page: Page }) {
         void addImages(files, pageId);
       }}
     >
-      <div ref={toolbarRef} className="ink-toolbar" role="toolbar" aria-label={t('ink.toolbar')}>
+      {awaiting && (
+        <p className="ink-notice" role="status">
+          {t('ink.awaiting')}
+        </p>
+      )}
+      {/* Astuce React : `inert` (React 19) retire la zone des clics et du clavier, sans la cacher
+          ni la redessiner : le carnet se lit, la page défile, rien ne s'y écrit. */}
+      <div
+        ref={toolbarRef}
+        // Grisée seulement quand l'attente est confirmée : pendant la question au moteur
+        // (`null`), elle est déjà éteinte mais garde son allure, sans clignoter à l'ouverture.
+        className={`ink-toolbar${awaiting ? ' awaiting' : ''}`}
+        role="toolbar"
+        aria-label={t('ink.toolbar')}
+        inert={locked}
+      >
         <button
           className={`icon-btn${stripOpen ? ' active' : ''}`}
           title={t('ink.pages.toggle')}
@@ -1421,7 +1448,7 @@ export function NotebookEditor({ page }: { page: Page }) {
           {latency.stats.p95 > LATENCY_TARGET && <strong> · {t('ink.latencySlow')}</strong>}
         </p>
       )}
-      <div className={`notebook-body${stripOpen ? ' with-strip' : ''}`}>
+      <div className={`notebook-body${stripOpen ? ' with-strip' : ''}`} inert={locked}>
         {stripOpen && (
           <PageStrip
             notebook={notebook}

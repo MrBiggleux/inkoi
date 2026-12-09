@@ -156,11 +156,13 @@ pub(crate) fn write_pages_inner(
 
 /// Met à jour des pages déjà présentes (réimport **confirmé** par l'utilisateur) : titre, icône et
 /// contenu seulement ; la page garde sa place dans l'arborescence. À appeler dans une transaction.
-/// Renvoie le nombre de pages mises à jour (une page disparue entre-temps est ignorée).
+/// Renvoie le nombre de pages mises à jour. Une page disparue entre-temps est ignorée, comme une
+/// page reçue d'un autre appareil qui attend encore son journal (#646) : elle ne s'écrit pas
+/// avant son arrivée, et le réimport continue sans elle.
 pub fn update_pages(store: &SqliteStore, pages: Vec<ImportedPage>) -> Result<usize> {
     let mut updated = 0;
     for page in pages {
-        if !store.page_exists(&page.id)? {
+        if !store.page_exists(&page.id)? || store.doc_awaiting(&page.id)? == Some(true) {
             continue;
         }
         // Import par-dessus une page : version d'avant (ADR 0018 §2).
@@ -362,6 +364,28 @@ mod tests {
             ("Nouveau titre", &json!({ "type": "doc" }))
         );
         assert_eq!(after.parent_id, before.parent_id);
+    }
+
+    #[test]
+    fn mise_a_jour_confirmee_passe_une_page_qui_attend_son_journal() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        store
+            .transaction(|s| write_pages(s, vec![page("a", None), page("b", None)], FOLDER))
+            .unwrap();
+        // Page reçue d'un autre appareil avant son journal (#646) : elle ne s'écrit pas encore.
+        store.await_doc_state("a").unwrap();
+        let before = store.get_page("a").unwrap();
+        let next = |id: &str| {
+            let mut next = page(id, None);
+            next.title = "Nouveau titre".into();
+            next
+        };
+        let updated = store
+            .transaction(|s| update_pages(s, vec![next("a"), next("b")]))
+            .unwrap();
+        assert_eq!(updated, 1);
+        assert_eq!(store.get_page("a").unwrap().title, before.title);
+        assert_eq!(store.get_page("b").unwrap().title, "Nouveau titre");
     }
 
     #[test]

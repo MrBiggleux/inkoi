@@ -14,6 +14,7 @@ export type ErrorCode =
   | 'invalidData'
   | 'corruptContent'
   | 'readOnlyContent'
+  | 'awaitingJournal'
   | 'unknownKind'
   | 'invalidContent'
   | 'docUpdateIncomplete'

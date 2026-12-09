@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getFullPage } from '@/features/export/fullPage';
 import { create } from 'zustand';
 import { flushPendingSaves, heldUntilWritten, useDebouncedCallback } from '@/lib/hooks';
@@ -8,6 +8,8 @@ import { isReadOnlyPage } from '@/lib/pageKinds';
 import { readActiveRow } from '@/features/tabs/model';
 import type { Page, PageCover, PageKind, PagePatch, PageSummary } from '@/lib/types';
 import { t } from '@/i18n';
+import { describeError } from '@/i18n/errors';
+import { isEngineError } from '@/lib/backend/errors';
 import { currentSpace, useSpaces } from './spaces';
 import { useToasts } from './toasts';
 import { useUiStore } from './ui';
@@ -369,6 +371,13 @@ export function usePageSaver<T>(
   const revision = useRef(useWorkspace.getState().revisions[page.id] ?? 0);
   const send = (content: T) => {
     const written = update(page.id, { content }, { revision: revision.current, page });
+    // Page arrivée d'un autre appareil avant son journal (#646) : l'éditeur est en lecture seule,
+    // mais une attente commencée pendant l'édition refuse encore l'écriture. Le refus se dit,
+    // au lieu de passer inaperçu.
+    written.catch((error: unknown) => {
+      if (isEngineError(error) && error.code === 'awaitingJournal')
+        useToasts.getState().push({ kind: 'error', message: describeError(error) });
+    });
     after?.(content);
     return written;
   };
@@ -427,4 +436,28 @@ export function ancestorsOf(pages: PageSummary[], id: string): PageSummary[] {
 /** Vrai si `candidate` est `id` ou l'une de ses descendantes (déplacement interdit). */
 export function isSelfOrDescendant(pages: PageSummary[], id: string, candidate: string): boolean {
   return ancestorsOf(pages, candidate).some((p) => p.id === id);
+}
+
+/**
+ * Vrai si la page, ou une page de son carnet, attend encore son journal Yjs (#646) : l'éditeur
+ * la montre en lecture seule. `null` tant que la réponse n'est pas venue. Relu à chaque
+ * synchronisation qui touche la page (sa révision change).
+ */
+export function useAwaitsJournal(id: string): boolean | null {
+  const revision = useWorkspace((s) => s.revisions[id] ?? 0);
+  const [known, setKnown] = useState<{ id: string; awaiting: boolean } | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    // Une lecture qui échoue ne bloque rien : le cœur refuse de toute façon une écriture.
+    backend.awaitsJournal(id).then(
+      (awaiting) => !cancelled && setKnown({ id, awaiting }),
+      () => !cancelled && setKnown({ id, awaiting: false }),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [id, revision]);
+  // Astuce React : la réponse garde l'identifiant de sa page ; celle d'une autre page est
+  // ignorée au rendu, sans remise à zéro dans l'effet.
+  return known?.id === id ? known.awaiting : null;
 }

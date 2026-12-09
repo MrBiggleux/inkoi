@@ -2,6 +2,8 @@ import type { Messages } from '../../index';
 
 export const diagram: Messages['diagram'] = {
   canvas: 'Platno dijagrama',
+  awaiting:
+    'Ovaj dijagram stiže sa drugog uređaja: moći ćete da ga menjate čim stignu njegove poslednje izmene.',
   empty:
     'Izaberite oblik na traci ili dvaput kliknite na platno. Prevucite od jedne tačke spajanja do druge da biste povezali dva oblika.',
   newer:

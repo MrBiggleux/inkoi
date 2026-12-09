@@ -1913,6 +1913,12 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       return { updates: [...(docUpdates.get(id) ?? [])], awaiting: false };
     },
 
+    // Pas d'autre appareil en démonstration : rien n'attend son journal.
+    async awaitsJournal(id) {
+      await getPage(id);
+      return false;
+    },
+
     async saveDoc(id, update, content) {
       const page = await getPage(id);
       if (page.kind !== 'document' || !isWritableByCore(page))

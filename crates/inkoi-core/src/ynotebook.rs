@@ -279,13 +279,23 @@ pub(crate) fn read_order<T: ReadTxn>(array: &ArrayRef, txn: &T) -> Vec<String> {
 
 /// Amène l'état du carnet (`parts` : état puis mises à jour en attente) aux champs et à l'ordre
 /// de `content`. Renvoie la mise à jour et le nouvel état, `None` si rien ne change.
-pub fn reconcile_notebook(parts: &[&[u8]], content: &Value, client: u64) -> Result<Option<(Vec<u8>, Vec<u8>)>> {
+///
+/// `waiting` est demandé pour chaque page que l'ordre cite et que `content` n'a pas : vrai si
+/// elle attend son journal (#646). Elle reste alors à sa place dans l'ordre : `content` ne l'a
+/// pas parce que cet appareil ne peut pas encore la montrer, pas parce qu'elle a été retirée.
+pub fn reconcile_notebook(
+    parts: &[&[u8]],
+    content: &Value,
+    client: u64,
+    waiting: &mut dyn FnMut(&str) -> Result<bool>,
+) -> Result<Option<(Vec<u8>, Vec<u8>)>> {
     let doc = new_doc(client);
     load_into(&doc, parts)?;
     let meta = doc.get_or_insert_map(NB_META);
     let order = doc.get_or_insert_array(NB_ORDER);
     let (fields, ids) = split_notebook(content);
     let mut txn = doc.transact_mut();
+    let ids = keep_waiting(&read_order(&order, &txn), ids, waiting)?;
     let changed = write_fields(&meta, &mut txn, &fields) | align(&order, &mut txn, &ids);
     if !changed {
         return Ok(None);
@@ -293,6 +303,31 @@ pub fn reconcile_notebook(parts: &[&[u8]], content: &Value, client: u64) -> Resu
     let update = txn.encode_update_v1();
     drop(txn);
     Ok(Some((update, encode_state(&doc))))
+}
+
+/// Ordre `ids` d'un contenu écrit, où reviennent les pages de l'ordre d'avant (`old`) qui
+/// attendent leur journal (`waiting`) : chacune juste après celle qui la précédait, ou en tête.
+/// Seules les pages absentes de `ids` sont demandées à `waiting`.
+fn keep_waiting(
+    old: &[String],
+    mut ids: Vec<String>,
+    waiting: &mut dyn FnMut(&str) -> Result<bool>,
+) -> Result<Vec<String>> {
+    let written: HashSet<&str> = ids.iter().map(String::as_str).collect();
+    let mut kept = Vec::new();
+    for (at, id) in old.iter().enumerate() {
+        if !written.contains(id.as_str()) && waiting(id)? {
+            kept.push(at);
+        }
+    }
+    for at in kept {
+        let after = old[..at]
+            .iter()
+            .rev()
+            .find_map(|before| ids.iter().position(|id| id == before));
+        ids.insert(after.map_or(0, |i| i + 1), old[at].clone());
+    }
+    Ok(ids)
 }
 
 /// Amène l'état d'une page à `page` : ses champs, et ses tracés s'ils sont fournis (une page
@@ -318,6 +353,15 @@ pub fn reconcile_page(parts: &[&[u8]], page: &Value, client: u64) -> Result<Opti
 
 // ---------------------------------------------------------------------------------------------
 // Lecture
+
+/// Ordre des pages d'un carnet, d'après son état et les mises à jour qui le suivent.
+fn notebook_order(parts: &[&[u8]]) -> Result<Vec<String>> {
+    let doc = Doc::new();
+    load_into(&doc, parts)?;
+    let order = doc.get_or_insert_array(NB_ORDER);
+    let txn = doc.transact();
+    Ok(read_order(&order, &txn))
+}
 
 /// Champs du carnet et ordre de ses pages, d'après son état.
 pub fn notebook_from_state(state: &[u8]) -> Result<(Map<String, Value>, Vec<String>)> {
@@ -383,6 +427,30 @@ impl SqliteStore {
             .optional()?)
     }
 
+    /// Vrai si la page attend son journal Yjs, ou, pour un carnet, si l'une des pages que cite
+    /// son ordre l'attend encore (#646) : l'éditeur la montre alors en lecture seule. Ne lit que
+    /// l'état du carnet et une ligne par page, jamais les tracés.
+    pub fn awaits_journal(&self, id: &str) -> Result<bool> {
+        let Some((state, awaiting)) = self.state_row(id)? else {
+            return Ok(false);
+        };
+        if awaiting {
+            return Ok(true);
+        }
+        if !is_notebook_state(&state) {
+            return Ok(false);
+        }
+        // L'ordre est tout entier dans l'état : celui d'un carnet n'a jamais de mises à jour à la
+        // suite (`save_doc` et `merge_doc_update` ne prennent que des documents, et chaque
+        // écriture de l'état vide `doc_pending`).
+        for page in notebook_order(&[&state])? {
+            if self.doc_awaiting(&page_doc_id(id, &page))? != Some(false) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     /// Carnets déjà synchronisés (inchangés depuis le dernier passage) qui n'ont pas encore leurs
     /// états Yjs : leur contenu est le même sur chaque appareil, donc leur amorce aussi.
     pub fn unseeded_synced_notebooks(&self) -> Result<Vec<String>> {
@@ -438,11 +506,17 @@ impl SqliteStore {
     /// d'un autre appareil) : champs et ordre du carnet, puis chaque page fournie. Une page
     /// nouvelle reçoit son état ; une page sans `strokes` garde ses tracés. Avec `touched`, seules
     /// ces pages sont relues : un tracé enregistré ne décode pas l'état des 199 autres.
+    ///
+    /// Une page que l'ordre cite et dont l'état n'est pas arrivé attend son journal (#646) : elle
+    /// garde sa place dans l'ordre, et rien n'est amorcé à sa place. Écrite par cet appareil
+    /// (`asked`), elle est refusée (`AwaitingJournal`) ; venue d'ailleurs (version reçue,
+    /// import), elle est laissée telle quelle.
     pub(crate) fn reconcile_notebook_states(
         &self,
         id: &str,
         content: &Value,
         touched: Option<&HashSet<String>>,
+        asked: bool,
     ) -> Result<()> {
         let Some((state, awaiting)) = self.state_row(id)? else {
             return Ok(());
@@ -454,7 +528,12 @@ impl SqliteStore {
         let parts: Vec<&[u8]> = std::iter::once(state.as_slice())
             .chain(pending.iter().map(Vec::as_slice))
             .collect();
-        if let Some((_, state)) = reconcile_notebook(&parts, content, random_client())? {
+        // Pages que l'ordre cite, lues seulement si une page fournie n'a pas d'état : page
+        // nouvelle, ou page qui attend son journal.
+        let mut cited: Option<HashSet<String>> = None;
+        let mut waiting =
+            |page: &str| -> Result<bool> { Ok(self.doc_awaiting(&page_doc_id(id, page))? != Some(false)) };
+        if let Some((_, state)) = reconcile_notebook(&parts, content, random_client(), &mut waiting)? {
             self.write_doc_state(id, &state)?;
         }
         let pages = content
@@ -467,15 +546,27 @@ impl SqliteStore {
                 continue;
             }
             let doc_id = page_doc_id(id, &page);
-            match self.read_doc_state(&doc_id)? {
-                Some(page_state) if !page_state.awaiting => {
-                    // Une écriture ne touche que sa page : la mise à jour s'ajoute à la suite.
-                    if let Some((update, _)) = reconcile_page(&[&page_state.state], p, random_client())? {
-                        self.append_doc_update(&doc_id, &update)?;
+            let page_state = match self.read_doc_state(&doc_id)? {
+                Some(page_state) if !page_state.awaiting => page_state,
+                // Pas d'état. Une ligne d'état en attente n'existe pas pour une page de carnet :
+                // seule une page reçue (son identifiant, jamais `<carnet>#<page>`) est mise en
+                // attente par la synchronisation. La page attend donc si l'ordre la cite.
+                _ => {
+                    if cited.is_none() {
+                        cited = Some(notebook_order(&parts)?.into_iter().collect());
                     }
+                    let waits = cited.as_ref().is_some_and(|c| c.contains(&page));
+                    match (waits, asked) {
+                        (true, true) => return Err(CoreError::AwaitingJournal(doc_id)),
+                        (true, false) => {}
+                        (false, _) => self.insert_state(&doc_id, &seed_page(p, random_client()))?,
+                    }
+                    continue;
                 }
-                Some(_) => {}
-                None => self.insert_state(&doc_id, &seed_page(p, random_client()))?,
+            };
+            // Une écriture ne touche que sa page : la mise à jour s'ajoute à la suite.
+            if let Some((update, _)) = reconcile_page(&[&page_state.state], p, random_client())? {
+                self.append_doc_update(&doc_id, &update)?;
             }
         }
         Ok(())
@@ -644,6 +735,28 @@ mod tests {
     }
 
     #[test]
+    fn a_page_waiting_for_its_journal_keeps_its_place_in_the_order() {
+        let owned = |ids: &[&str]| ids.iter().map(|id| (*id).to_owned()).collect::<Vec<_>>();
+        let old = owned(&["p1", "p2", "p3", "p4"]);
+        let waiting = |ids: &'static [&'static str]| move |id: &str| -> Result<bool> { Ok(ids.contains(&id)) };
+        // p2 et p3 attendent leur journal : l'écriture ne les a pas, elles restent après p1.
+        let ids = keep_waiting(&old, owned(&["p1", "p4"]), &mut waiting(&["p2", "p3"])).unwrap();
+        assert_eq!(ids, owned(&["p1", "p2", "p3", "p4"]));
+        // p1 retirée ici, p2 en attente : p2 passe en tête ; p4 déplacée devant p3 reste devant.
+        let ids = keep_waiting(&old, owned(&["p4", "p3"]), &mut waiting(&["p2"])).unwrap();
+        assert_eq!(ids, owned(&["p2", "p4", "p3"]));
+        // Une page retirée qui n'attend rien part ; seules les pages absentes sont demandées.
+        let mut asked = Vec::new();
+        let ids = keep_waiting(&old, owned(&["p1", "p3", "p4"]), &mut |id: &str| {
+            asked.push(id.to_owned());
+            Ok(false)
+        })
+        .unwrap();
+        assert_eq!(ids, owned(&["p1", "p3", "p4"]));
+        assert_eq!(asked, ["p2"]);
+    }
+
+    #[test]
     fn pages_added_on_two_devices_are_both_kept() {
         let content = json!({ "paper": "lined", "pages": [{ "id": "p1" }] });
         let base = seed_notebook(&content, 1);
@@ -651,6 +764,7 @@ mod tests {
             &[&base],
             &json!({ "paper": "lined", "pages": [{ "id": "p1" }, { "id": "p2" }] }),
             2,
+            &mut |_| Ok(false),
         )
         .unwrap()
         .unwrap();
@@ -658,6 +772,7 @@ mod tests {
             &[&base],
             &json!({ "paper": "grid", "pages": [{ "id": "p1" }, { "id": "p3" }] }),
             3,
+            &mut |_| Ok(false),
         )
         .unwrap()
         .unwrap();
@@ -748,5 +863,60 @@ mod tests {
             .collect();
         assert_eq!(ids, ["p1", "p2"]);
         assert_eq!(derived["pages"][1]["strokes"][0]["id"], "b");
+    }
+
+    /// Une écriture venue d'ailleurs (version reçue, import : `asked` faux) qui touche une page
+    /// qui attend son journal la laisse telle quelle, sans erreur : un passage de synchronisation
+    /// ne s'arrête pas pour elle (#646). Demandée ici, elle est refusée.
+    #[test]
+    fn a_page_waiting_for_its_journal_is_left_alone_by_a_received_write() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let id = store
+            .create_page(crate::model::NewPage {
+                parent_id: None,
+                title: "Carnet".into(),
+                icon: None,
+                kind: PageKind::Notebook,
+            })
+            .unwrap()
+            .id;
+        store
+            .update_page(
+                &id,
+                PagePatch {
+                    content: Some(
+                        json!({ "pages": [page("p1", vec![stroke("a", 1)]), page("p2", vec![stroke("b", 2)])] }),
+                    ),
+                    ..PagePatch::default()
+                },
+            )
+            .unwrap();
+        assert!(store.seed_notebook_states(&id).unwrap());
+        let p2 = page_doc_id(&id, "p2");
+        store
+            .conn
+            .execute("DELETE FROM doc_states WHERE page_id = ?1", [&p2])
+            .unwrap();
+        let written = json!({ "pages": [
+            page("p1", vec![stroke("a", 1)]),
+            page("p2", vec![stroke("b", 2), stroke("c", 3)]),
+            page("p3", vec![stroke("d", 4)]),
+        ] });
+
+        // Dans une transaction, comme `update_page` : le refus annule aussi l'ordre déjà écrit.
+        let refused = store.transaction(|s| s.reconcile_notebook_states(&id, &written, None, true));
+        assert!(
+            matches!(refused, Err(CoreError::AwaitingJournal(ref doc)) if *doc == p2),
+            "{refused:?}"
+        );
+
+        store.reconcile_notebook_states(&id, &written, None, false).unwrap();
+        assert_eq!(store.doc_awaiting(&p2).unwrap(), None, "rien n'est amorcé à sa place");
+        assert_eq!(
+            store.doc_awaiting(&page_doc_id(&id, "p3")).unwrap(),
+            Some(false),
+            "page nouvelle amorcée"
+        );
+        assert!(store.awaits_journal(&id).unwrap());
     }
 }

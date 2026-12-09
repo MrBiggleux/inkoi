@@ -259,6 +259,7 @@ pub fn run() {
             commands::versions_restore,
             commands::versions_restore_copy,
             commands::pages_doc_state,
+            commands::pages_awaiting,
             commands::pages_save_doc,
             commands::pages_merge_doc,
             commands::pages_weight,

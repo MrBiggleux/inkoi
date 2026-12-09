@@ -1319,16 +1319,19 @@ impl SqliteStore {
     /// Yjs du document, s'il en a un : seuls les blocs qui ont changé sont remplacés, pour qu'une
     /// modification faite ailleurs en même temps dans un autre bloc soit gardée à la fusion.
     ///
-    /// Carnet : seules les pages de `touched` sont relues (toutes sans elle).
+    /// Carnet : seules les pages de `touched` sont relues (toutes sans elle). `asked` : écriture
+    /// demandée à cet appareil, refusée si elle touche une page du carnet qui attend son journal
+    /// (sinon cette page est laissée telle quelle, #646).
     pub(crate) fn reconcile_doc(
         &self,
         page: &Page,
         previous: Option<&Value>,
         touched: Option<&HashSet<String>>,
+        asked: bool,
     ) -> Result<()> {
         // Carnet tenu en Yjs (#109) : ses états de carnet et de pages suivent l'écriture.
         if page.kind == PageKind::Notebook {
-            return self.reconcile_notebook_states(&page.id, &page.content, touched);
+            return self.reconcile_notebook_states(&page.id, &page.content, touched, asked);
         }
         // Diagramme tenu en Yjs (#124) : formes, connecteurs et encre suivent l'écriture.
         if page.kind == PageKind::Diagram {
@@ -2302,6 +2305,37 @@ pub(crate) mod tests {
         for id in [&first, &second, &third] {
             assert_eq!(rows(&store, id), (0, 0));
         }
+    }
+
+    /// Page qui attend son journal (#646) : aucune écriture de son contenu, demandée ou tirée de
+    /// l'état. L'état attendu est vide : ce qu'on en tirerait effacerait la page.
+    #[test]
+    fn a_page_waiting_for_its_journal_takes_no_content_write() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        // Reçue sans état, comme la synchronisation la range (`import_with_doc_state`).
+        let id = store
+            .create_page(crate::model::NewPage {
+                parent_id: None,
+                title: "Reçue".into(),
+                kind: PageKind::Document,
+                icon: None,
+            })
+            .unwrap()
+            .id;
+        store.await_doc_state(&id).unwrap();
+        assert_eq!(store.doc_awaiting(&id).unwrap(), Some(true));
+        let content = json!({ "type": "doc", "content": [{ "type": "paragraph" }] });
+        let patch = || PagePatch {
+            content: Some(content.clone()),
+            ..PagePatch::default()
+        };
+        for written in [
+            store.update_page(&id, patch()),
+            store.update_page_from_doc(&id, patch()),
+        ] {
+            assert!(matches!(written, Err(CoreError::AwaitingJournal(_))), "{written:?}");
+        }
+        assert_ne!(store.get_page(&id).unwrap().content, content);
     }
 
     #[test]

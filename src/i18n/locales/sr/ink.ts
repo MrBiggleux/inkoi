@@ -2,6 +2,8 @@ import type { Messages } from '../../index';
 
 export const ink: Messages['ink'] = {
   toolbar: 'Alatke za pisanje',
+  awaiting:
+    'Ova sveska stiže sa drugog uređaja: moći ćete da je menjate čim stignu njene poslednje izmene.',
   tools: {
     pen: 'Olovka',
     highlighter: 'Marker',

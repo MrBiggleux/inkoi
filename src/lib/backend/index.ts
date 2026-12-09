@@ -290,6 +290,12 @@ export interface Backend {
    * journal, en lecture seule jusqu'à son arrivée.
    */
   getDocState(id: string): Promise<DocState>;
+  /**
+   * Vrai si la page, ou l'une des pages de son carnet, est reçue d'un autre appareil avant son
+   * journal Yjs (#646) : elle se lit, et ne s'écrit qu'à son arrivée (refus `awaitingJournal`).
+   * Les éditeurs de carnet et de diagramme la montrent alors en lecture seule.
+   */
+  awaitsJournal(id: string): Promise<boolean>;
   /** Modification de l'éditeur : mise à jour Yjs (base64) et JSON du document, qui devient le contenu. */
   /** Rend le résumé : l'éditeur a déjà le contenu. */
   saveDoc(id: string, update: string, content: unknown): Promise<PageSummary>;

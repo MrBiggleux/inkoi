@@ -191,6 +191,22 @@ describe('page qui ne peut pas être écrite : la note attend, sans être transc
     await backend.journalDisable();
   });
 
+  it('page qui attend son journal (#646) : la note attend, et part à la synchronisation', async () => {
+    const id = await page(sound('a'));
+    vi.spyOn(backend, 'updatePage').mockRejectedValueOnce(new BackendError('awaitingJournal', id));
+    auto.autoTranscribe([{ pageId: id, attachmentId: 'a' }]);
+    await started(1);
+    runs[0].finish(said('Bonjour'));
+    await until(() => jobs()[0]?.state === 'waiting');
+    expect(await types(id)).toEqual(['attachment']);
+    // La synchronisation qui apporte le journal relit la page : la note part, sans être
+    // reconnue une seconde fois.
+    await useWorkspace.getState().refresh([id]);
+    await until(() => !jobs().length);
+    expect(runs).toHaveLength(1);
+    expect(await types(id)).toEqual(['attachment', 'transcript']);
+  });
+
   it('déverrouillage pendant la lecture de la page : la note n’est pas oubliée', async () => {
     const id = await page(sound('a'));
     let refuse = (_: unknown) => {};

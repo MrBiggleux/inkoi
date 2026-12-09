@@ -2,6 +2,8 @@ import type { Messages } from '../../index';
 
 export const ink: Messages['ink'] = {
   toolbar: 'Writing tools',
+  awaiting:
+    'This notebook comes from another device: you can edit it as soon as its latest changes have been received.',
   tools: {
     pen: 'Pen',
     highlighter: 'Highlighter',

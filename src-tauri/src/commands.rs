@@ -734,6 +734,13 @@ pub async fn pages_doc_state(state: State<'_, AppState>, id: String) -> CmdResul
     .await
 }
 
+/// Vrai si la page, ou une page de son carnet, attend son journal Yjs (#646) : l'éditeur de
+/// carnet ou de diagramme la montre en lecture seule jusqu'à son arrivée.
+#[tauri::command]
+pub async fn pages_awaiting(state: State<'_, AppState>, id: String) -> CmdResult<bool> {
+    db::read(&state, move |s| s.awaits_journal(&id)).await
+}
+
 /// Modification de l'éditeur (#101) : mise à jour Yjs (base64) et JSON du document.
 #[tauri::command]
 pub async fn pages_save_doc(

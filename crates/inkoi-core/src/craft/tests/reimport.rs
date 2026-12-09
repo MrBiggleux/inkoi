@@ -439,6 +439,22 @@ fn page_devenue_autre_chose_jamais_touchee() {
 }
 
 #[test]
+fn page_qui_attend_son_journal_passee_et_le_reimport_continue() {
+    let store = SqliteStore::open_in_memory().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    import(&store, dir.path(), first_export());
+    let (lancement, budget) = (by_title(&store, "Lancement"), by_title(&store, "Budget"));
+    // Comme une page reçue d'un appareil qui la tient en Yjs, avant son journal (#646).
+    store.await_doc_state(&lancement.id).unwrap();
+    let report = reimport(&store, dir.path(), second_export(), Reimport::Replace);
+    // Gardée telle quelle, même avec « Remplacer » ; les autres pages sont mises à jour.
+    assert!(issues(&report, IssueCode::KeptModified).contains(&("Lancement".into(), String::new())));
+    assert_eq!(store.get_page(&lancement.id).unwrap().content, lancement.content);
+    assert!(before_import(&store, &lancement.id).is_empty());
+    assert_eq!(text_of(&store.get_page(&budget.id).unwrap().content), "Devis signé.");
+}
+
+#[test]
 fn reimport_par_l_api_craft_connect() {
     use connect::ConnectDocument;
     let documents = |lancement: &str, budget: &str, last: &str| {

@@ -787,7 +787,7 @@ impl SqliteStore {
             // (agenda, modèles, IA…), sinon l'éditeur rechargerait l'ancien. Carnet (#109) :
             // seules ses pages touchées sont relues.
             if let Some(previous) = previous {
-                s.reconcile_doc(&page, Some(&previous), touched.as_ref())?;
+                s.reconcile_doc(&page, Some(&previous), touched.as_ref(), true)?;
             }
             Ok(page)
         })
@@ -811,6 +811,16 @@ impl SqliteStore {
             let page = &stored.page;
             if !content::is_writable(&page.kind, page.schema) {
                 return Err(CoreError::ReadOnlyContent(id.to_owned()));
+            }
+            // Page reçue d'un autre appareil avant son journal Yjs (#646) : elle se lit, et ne
+            // s'écrit qu'une fois le journal arrivé. Écrite maintenant, l'écriture serait
+            // remplacée à son arrivée, ou alignerait l'état sur un contenu qui ne l'a pas absorbé.
+            // Une écriture tirée de l'état (`Written::FromState`) est refusée de même : aucun
+            // chemin n'en fait sur une page qui attend (la réception lève l'attente d'abord ;
+            // corbeille, « Alléger », déplacement d'image et éditeur la gardent), et l'état
+            // attendu est vide : le contenu qu'on en tirerait effacerait la page.
+            if self.doc_awaiting(id)? == Some(true) {
+                return Err(CoreError::AwaitingJournal(id.to_owned()));
             }
             let invalid = |e: content::ContentShapeError| CoreError::InvalidContent {
                 page: id.to_owned(),
@@ -1104,7 +1114,7 @@ impl SqliteStore {
             }
             s.store_notebook_pages(&page.id, &page.kind, schema, &page.content)?;
             // Archive, corbeille : l'état Yjs d'un document suit le contenu importé (#101).
-            s.reconcile_doc(page, None, None)?;
+            s.reconcile_doc(page, None, None, false)?;
             // Base : ses lignes reçoivent leur contenu riche (#163), lu ensuite par les index.
             let content = if page.kind == PageKind::Database {
                 let mut content = page.content.clone();

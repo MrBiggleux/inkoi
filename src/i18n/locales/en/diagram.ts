@@ -2,6 +2,8 @@ import type { Messages } from '../../index';
 
 export const diagram: Messages['diagram'] = {
   canvas: 'Diagram canvas',
+  awaiting:
+    'This diagram comes from another device: you can edit it as soon as its latest changes have been received.',
   empty:
     'Pick a shape in the bar, or double-click the canvas. Drag from one connection point to another to link two shapes.',
   newer:

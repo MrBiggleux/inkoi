@@ -177,8 +177,21 @@ Chaque fichier `devices/<appareil>/pages/<nom>.enc` contient la dernière versio
   ne font jamais de copie (leurs corps fusionnent par le journal). Une version sans `yjs` qui l'emporterait sur un
   document tenu en Yjs ici (appareil pas encore à jour) n'apporte que ses métadonnées ; son contenu, s'il diffère
   (attributs nuls et ordre des marques mis à part), devient une copie, et une version `yjs` qui la prolonge est publiée.
-- **Page reçue avant son journal** : un document dont la version est `yjs` et qui n'a pas encore d'état ici reste en
-  lecture seule (aperçu de la version) jusqu'à l'arrivée du journal ; l'amorcer dupliquerait son texte.
+- **Page reçue avant son journal** : un document, un carnet ou un diagramme dont la version est `yjs` et qui n'a pas
+  encore d'état ici reste en lecture seule (aperçu de la version) jusqu'à l'arrivée du journal ; l'amorcer
+  dupliquerait son texte. Un état ne s'aligne jamais sur une page qui ne l'a pas absorbé (#646) :
+  - **Le cœur refuse** toute écriture de son contenu demandée sur cet appareil (`update_page`, et ce qui passe par
+    lui : restauration d'une version, coche d'une tâche depuis l'agenda, texte déplacé, liste de courses, bloc cité,
+    transcription d'une note vocale), avec le code `awaitingJournal`, distinct de `readOnlyContent`. Écrite
+    pendant l'attente, l'écriture serait remplacée à l'arrivée du journal, ou alignerait l'état sur un contenu qui
+    ne l'a pas absorbé (ce qu'un autre appareil y a ajouté serait retiré pour tous). Une écriture tirée de l'état
+    est refusée de même : l'état attendu est vide.
+  - **L'interface la montre en lecture seule** : l'éditeur de documents, de carnets et de diagrammes, avec un avis
+    (`pages_awaiting` pour le carnet et le diagramme) ; un autre chemin affiche le refus au lieu de le perdre en
+    silence ; la transcription d'une note vocale attend le passage suivant.
+  - **Les réimports** (Notion, Craft) passent la page, la nomment parmi celles gardées et continuent.
+  - **Fin de l'attente** : la synchronisation annonce la page dès que son journal arrive, même si son contenu ne
+    change pas, et son éditeur repasse en écriture.
 - **Schéma** (ADR 0020 §7) : il ne redescend pas, par aucun chemin.
   - **Entre versions concurrentes**, il se fusionne au plus grand de ceux des têtes du même type : deux appareils
     qui résolvent les mêmes têtes gardent la même page. Deux versions au même contenu, qui ne diffèrent que par
@@ -529,6 +542,18 @@ un tracé ne relise que sa page, un carnet est découpé en plusieurs états, ch
   même amorce, et elle ne duplique rien. Un second passage publie la version `yjs` et les journaux. Un carnet modifié
   ici depuis le dernier passage attend le suivant.
 - Un carnet reçu d'un appareil qui le tient en Yjs, sans état ici, attend son journal, comme un document.
+- **Page du carnet qui attend son journal** (#646) : une page que `nbOrder` cite et dont l'état `<carnet>#<page>`
+  n'est pas arrivé (le client de fichiers copie les journaux dans n'importe quel ordre). Elle se lit depuis la copie
+  d'ici s'il y en a une, sinon elle n'apparaît pas encore. Une écriture du carnet la garde à sa place dans
+  `nbOrder` (après la page qui la précédait, sinon en tête) et n'amorce rien à sa place : son état est celui de
+  l'appareil qui l'a écrite, pas une amorce d'ici qui doublerait ses tracés. Une écriture demandée sur cet appareil
+  qui la touche (ses tracés ou ses champs fournis) est refusée (`awaitingJournal`) ; une écriture venue d'ailleurs
+  (version reçue, import) la laisse telle quelle. L'éditeur montre tout le carnet en lecture seule tant qu'une de
+  ses pages attend.
+- **Page dont le journal arrive avant celui du carnet** : son état est gardé ; elle apparaît quand `nbOrder` la
+  cite. Une page retirée ailleurs reste ici tant que le journal du carnet qui la retire n'est pas arrivé, et
+  s'écrit encore ; elle disparaît à son arrivée, et ce qui a été écrit sur les autres pages entre-temps reste.
+- Une mise à jour d'une page du carnet est annoncée sous l'identifiant du carnet, celui que suit son éditeur.
 - **Taille propre d'une page** (ADR 0022) : `size` est un champ de la page comme les autres, dans `pageFields` ;
   absent, la page est un A4 en portrait. La première page qui en porte un fait passer le carnet au schéma 3 et
   tous ses journaux au format 3 (« Formats », plus haut). Une taille reçue par le journal n'est jamais refusée ni

@@ -10,6 +10,8 @@ export const errors: Messages['errors'] = {
   corruptContent: 'Nečitljiv sadržaj stranice, sklonjen bez izmena',
   readOnlyContent:
     'Stranicu je napravila ili izmenila novija verzija Inkoija: ažurirajte Inkoi da biste je menjali',
+  awaitingJournal:
+    'Stranica je stigla sa drugog uređaja pre svojih poslednjih izmena: moći ćete da je menjate čim one stignu. Ništa nije upisano',
   unknownKind: 'Ova verzija Inkoija ne poznaje ovaj tip stranice',
   invalidContent: 'Sadržaj odbijen: ne odgovara tipu stranice',
   docUpdateIncomplete:
