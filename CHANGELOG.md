@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.2.0-beta.12](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.11...v0.2.0-beta.12) (2026-12-09)
+
+
+### ✨ Nouveautés
+
+* **core:** garde-fou des pages de carnet à taille propre (ADR 0022, lot 1) ([#641](https://github.com/MrBiggleux/inkoi/issues/641)) ([e87132f](https://github.com/MrBiggleux/inkoi/commit/e87132f21e6d92a7ddd7f0f2c1cbfa1d736efded))
+
+
+### 🐛 Corrections
+
+* **core:** une écriture pendant qu'un journal manque ne retire plus l'ajout d'un autre appareil ([#648](https://github.com/MrBiggleux/inkoi/issues/648)) ([7436c59](https://github.com/MrBiggleux/inkoi/commit/7436c5994957ccfc9885620a753bd38767e51fd7))
+* **core:** une page tenue en Yjs revient de la corbeille au niveau de ses états ([#645](https://github.com/MrBiggleux/inkoi/issues/645)) ([9c40a7e](https://github.com/MrBiggleux/inkoi/commit/9c40a7e318b60fe8fafb4f9b7e5cb84fae1ad9f5)), closes [#644](https://github.com/MrBiggleux/inkoi/issues/644)
+
 ## [0.2.0-beta.11](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.10...v0.2.0-beta.11) (2026-12-08)
 
 
