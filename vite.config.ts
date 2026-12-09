@@ -98,6 +98,12 @@ export default defineConfig({
     css: { include: /themes\.css/ },
     // Interface en français pendant les tests, quelle que soit la langue de la machine.
     setupFiles: ['./src/test/setup.ts'],
+    // La machine de GitHub est trois à huit fois plus lente que le poste (variable `CI`, posée
+    // par GitHub Actions) : un essai d'une seconde ici y a pris de 3 à 9 s selon les jours, et le
+    // délai de 5 s a fait échouer la publication de la 0.2.0-beta.12 sur un essai juste. Le délai
+    // n'est pas une mesure : un essai bloqué échoue toujours, quatre fois plus tard. Sur le poste
+    // il reste à 5 s ; un essai lourd garde son propre délai en dernier argument.
+    testTimeout: process.env.CI ? 20_000 : 5_000,
     // Le kit a ses propres tests, lancés dans son dépôt. Les dossiers de travail des sessions
     // Claude Code sont des copies du dépôt : leurs tests se lancent depuis chacun d'eux.
     exclude: [...configDefaults.exclude, 'vendor/**', '.claude/worktrees/**'],
