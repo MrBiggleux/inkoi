@@ -87,11 +87,12 @@ fn generate_into(dir: &Path) {
         "heavyNotebook": landmarks.heavy_notebook,
         "heavyDatabase": landmarks.heavy_database,
         "mostLinked": landmarks.most_linked,
+        "heavyWhiteboard": landmarks.heavy_whiteboard,
     });
     std::fs::write(dir.join(LANDMARKS), landmarks.to_string()).expect("repères");
     let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
     println!(
-        "Base générée : {} ({} pages, {:.0} Mo) en {:.1} s",
+        "Base générée : {} ({} pages et un tableau blanc, {:.0} Mo) en {:.1} s",
         path.display(),
         generate::TOTAL,
         size as f64 / 1e6,
@@ -110,6 +111,8 @@ fn landmarks(dir: &Path) -> Landmarks {
         heavy_notebook: get("heavyNotebook"),
         heavy_database: get("heavyDatabase"),
         most_linked: get("mostLinked"),
+        // Absent d'une base générée avant l'ADR 0023 : ses mesures sont alors passées.
+        heavy_whiteboard: raw["heavyWhiteboard"].as_str().map(str::to_owned),
     }
 }
 
@@ -1949,6 +1952,395 @@ fn run(dir: &Path) {
         "une mesure ; entretien de fond, sur l'écrivain",
     );
 
+    // Tableau blanc de référence (ADR 0023 §7), en dernier : les lignes d'avant lui se mesurent
+    // sur la même base qu'avant ce lot.
+    let mut board_summary = String::new();
+    if let Some(board) = marks.heavy_whiteboard.as_deref() {
+        use inkoi_core::versions::VersionOrigin;
+        use inkoi_core::whiteboard::{RegionKey, WhiteboardWrite};
+        let note = |text: String| -> &'static str { Box::leak(text.into_boxed_str()) };
+        let (cold, warm, light) = twice(|| store.get_page_light(board).expect("tableau"));
+        let regions = light.content["regions"].as_array().cloned().unwrap_or_default();
+        add(
+            "Ouverture du tableau blanc de référence (page légère)",
+            (cold, warm),
+            Some(400.0),
+            note(format!(
+                "enveloppe et bornes de {} régions, aucun objet de région lu ; la cible est celle de l'ouverture jusqu'au premier rendu",
+                regions.len()
+            )),
+        );
+        // L'écran et sa couronne : la région la plus chargée et ses huit voisines.
+        let busiest = regions
+            .iter()
+            .max_by_key(|region| region["count"].as_u64())
+            .expect("régions");
+        let (rx, ry) = (
+            busiest["rx"].as_i64().unwrap_or(0) as i32,
+            busiest["ry"].as_i64().unwrap_or(0) as i32,
+        );
+        let shown: Vec<RegionKey> = (-1..=1)
+            .flat_map(|dx| {
+                (-1..=1).map(move |dy| RegionKey {
+                    rx: rx + dx,
+                    ry: ry + dy,
+                })
+            })
+            .collect();
+        let (cold, warm, read) = twice(|| store.whiteboard_regions(board, &shown).expect("régions"));
+        let shown_items: usize = read.iter().map(|region| region.items.len()).sum();
+        add(
+            "Objets de 9 régions du tableau (l'écran et sa couronne)",
+            (cold, warm),
+            None,
+            note(format!("{shown_items} objets")),
+        );
+        let (cold, warm, whole) = twice(|| store.get_page(board).expect("tableau"));
+        add(
+            "Lecture complète du tableau (forme d'échange)",
+            (cold, warm),
+            None,
+            "synchronisation, archive, corbeille",
+        );
+        let items = whole.content["items"].as_array().cloned().unwrap_or_default();
+        let strokes = items.iter().filter(|item| item["type"] == "stroke").count();
+        let json_bytes = serde_json::to_string(&whole.content).map_or(0, |text| text.len());
+
+        // Un tracé enregistré dans la région la plus chargée, comme la vue l'enverra : rend le
+        // nombre de régions relues en base.
+        let mut drawn = 0;
+        let mut save_stroke = || {
+            drawn += 1;
+            let (x, y) = (
+                f64::from(rx) * 2048.0 + 600.0,
+                f64::from(ry) * 2048.0 + 600.0 + f64::from(drawn),
+            );
+            let points: Vec<Value> = (0..24)
+                .map(|i| json!({ "x": x + f64::from(i) * 4.0, "y": y, "p": 0.5 }))
+                .collect();
+            let write = WhiteboardWrite {
+                items: vec![json!({ "id": format!("perf-{drawn}"), "type": "stroke", "tool": "pen",
+                                    "color": "currentColor", "size": 3, "points": points })],
+                ..Default::default()
+            };
+            store.whiteboard_write_counted(board, write).expect("tracé").1
+        };
+        let (cold, warm, reread) = twice(&mut save_stroke);
+        add(
+            "Tracé enregistré dans le tableau, sans états Yjs",
+            (cold, warm),
+            Some(50.0),
+            note(format!("{reread} région relue et réécrite, hors du fil de l'interface")),
+        );
+        // Version automatique d'avant l'écriture (ADR 0018) : l'application en prend une quand la
+        // page n'en a pas depuis dix minutes. Elle relit tout le tableau, une fois ; les mesures
+        // d'à côté sont faites sans elle, comme celles du carnet.
+        store.set_auto_versions(true);
+        let start = Instant::now();
+        let reread = save_stroke();
+        let with_version = start.elapsed().as_secs_f64() * 1e3;
+        let (_, after_version, _) = twice(&mut save_stroke);
+        store.set_auto_versions(false);
+        add(
+            "Tracé enregistré quand une version automatique est due, puis le suivant",
+            (with_version, after_version),
+            None,
+            note(format!(
+                "une fois toutes les dix minutes : tout le tableau relu pour la version, {reread} région pour l'écriture"
+            )),
+        );
+        let start = Instant::now();
+        store.seed_whiteboard_states(board).expect("amorce");
+        let seeded = start.elapsed().as_secs_f64() * 1e3;
+        let mut state_sizes: Vec<(String, usize)> = store
+            .doc_state_ids()
+            .expect("états")
+            .into_iter()
+            .filter(|id| inkoi_core::ydoc::route_state(id).owner == board)
+            .map(|id| {
+                let size = store.doc_state(&id).expect("état").state.len();
+                (id, size)
+            })
+            .collect();
+        state_sizes.sort_by_key(|(_, size)| *size);
+        let states_bytes: usize = state_sizes.iter().map(|(_, size)| size).sum();
+        let envelope_bytes = state_sizes
+            .iter()
+            .find(|(id, _)| id == board)
+            .map_or(0, |(_, size)| *size);
+        // Régions seules : l'enveloppe, qui porte tous les objets, est dite à part.
+        let region_sizes: Vec<usize> = state_sizes
+            .iter()
+            .filter(|(id, _)| id != board)
+            .map(|(_, size)| *size)
+            .collect();
+        let heaviest = region_sizes.last().copied().unwrap_or(0);
+        let median = region_sizes.get(region_sizes.len() / 2).copied().unwrap_or(0);
+        add(
+            "Amorce des états Yjs du tableau (une fois, à la synchronisation)",
+            (seeded, seeded),
+            None,
+            note(format!(
+                "{} états : l'enveloppe (tous les objets sauf les tracés) et un par région qui a des tracés",
+                state_sizes.len()
+            )),
+        );
+        let (cold, warm, reread) = twice(&mut save_stroke);
+        add(
+            "Tracé enregistré dans le tableau, avec états Yjs",
+            (cold, warm),
+            Some(50.0),
+            note(format!(
+                "{reread} région relue ; seul l'état de sa région est relu et complété"
+            )),
+        );
+        // Un post-it de l'écran : une frappe dans son texte, puis un déplacement dans la région
+        // voisine (deux régions et leurs deux états).
+        let sticky = read
+            .iter()
+            .flat_map(|region| region.items.iter())
+            .find(|item| item["type"] == "note")
+            .cloned()
+            .expect("un post-it à l'écran");
+        let mut typed = sticky.clone();
+        let mut letters = ["a", "b"].into_iter();
+        let (cold, warm, reread) = twice(|| {
+            let text = format!(
+                "{} {}",
+                typed["text"].as_str().unwrap_or_default(),
+                letters.next().unwrap_or("c")
+            );
+            typed["text"] = json!(text);
+            let write = WhiteboardWrite {
+                items: vec![typed.clone()],
+                ..Default::default()
+            };
+            store.whiteboard_write_counted(board, write).expect("frappe").1
+        });
+        add(
+            "Frappe dans un post-it du tableau, avec états Yjs",
+            (cold, warm),
+            Some(50.0),
+            note(format!(
+                "{reread} région relue ; l'état de l'enveloppe complété, son texte est un `Y.Text`, le texte cherché suit"
+            )),
+        );
+        // Quatre-vingts frappes de suite : l'état de l'enveloppe reçoit une mise à jour à chacune, et
+        // se réécrit en entier de temps en temps.
+        let mut series: Vec<f64> = (0..80)
+            .map(|i| {
+                typed["text"] = json!(format!("{} {i}", typed["text"].as_str().unwrap_or_default()));
+                let write = WhiteboardWrite {
+                    items: vec![typed.clone()],
+                    ..Default::default()
+                };
+                let start = Instant::now();
+                store.whiteboard_write_counted(board, write).expect("frappe");
+                start.elapsed().as_secs_f64() * 1e3
+            })
+            .collect();
+        series.sort_by(f64::total_cmp);
+        add(
+            "Quatre-vingts frappes de suite dans ce post-it : la médiane, la plus lente",
+            (series[series.len() / 2], series[series.len() - 1]),
+            Some(50.0),
+            "la plus lente réécrit l'état de l'enveloppe en entier (ses mises à jour en attente fusionnées)",
+        );
+        let mut moved = typed.clone();
+        let (cold, warm, reread) = twice(|| {
+            let x = moved["x"].as_f64().unwrap_or(0.0);
+            // Aller, puis retour : chaque mesure change vraiment de région.
+            let step = if x == sticky["x"].as_f64().unwrap_or(0.0) {
+                2048.0
+            } else {
+                -2048.0
+            };
+            moved["x"] = json!(x + step);
+            let write = WhiteboardWrite {
+                items: vec![moved.clone()],
+                ..Default::default()
+            };
+            store.whiteboard_write_counted(board, write).expect("déplacement").1
+        });
+        add(
+            "Post-it déplacé dans la région voisine, avec états Yjs",
+            (cold, warm),
+            Some(50.0),
+            note(format!(
+                "{reread} régions relues et réécrites dans la même transaction ; en Yjs, deux champs de position"
+            )),
+        );
+        let start = Instant::now();
+        store
+            .create_version(board, VersionOrigin::Manual, Some("mesure"))
+            .expect("version");
+        let versioned = start.elapsed().as_secs_f64() * 1e3;
+        add(
+            "Version nommée du tableau",
+            (versioned, versioned),
+            None,
+            "un morceau par région : après la version automatique, seuls ceux des régions changées sont écrits",
+        );
+        // Le même tableau reçu par un autre appareil (ADR 0023 §4) : ses journaux d'abord, comme
+        // dans un passage, puis sa page ; puis la page reçue à nouveau (renommée ailleurs).
+        let page = store.get_page(board).expect("tableau");
+        let states: Vec<(String, Vec<u8>)> = state_sizes
+            .iter()
+            .map(|(id, _)| (id.clone(), store.doc_state(id).expect("état").state))
+            .collect();
+        let reception = tempfile::tempdir().expect("dossier temporaire");
+        let receiver = SqliteStore::open(reception.path().join(DB)).expect("base de réception");
+        let start = Instant::now();
+        for (id, state) in &states {
+            receiver.apply_remote_doc(id, state).expect("journal");
+        }
+        let journals = start.elapsed().as_secs_f64() * 1e3;
+        add(
+            "Tableau reçu : ses journaux lus avant sa page",
+            (journals, journals),
+            None,
+            note(format!("{} états gardés, rien de rangé", states.len())),
+        );
+        let start = Instant::now();
+        receiver.import_whiteboard_received(&page, true).expect("page reçue");
+        let received = start.elapsed().as_secs_f64() * 1e3;
+        add(
+            "Tableau reçu : sa page rangée d'après ses états",
+            (received, received),
+            None,
+            "une fois par appareil : tous les états lus, toutes les régions écrites",
+        );
+        let renamed = inkoi_core::Page {
+            title: format!("{} (renommé)", page.title),
+            ..page.clone()
+        };
+        let start = Instant::now();
+        receiver
+            .import_whiteboard_received(&renamed, true)
+            .expect("page reçue à nouveau");
+        let again = start.elapsed().as_secs_f64() * 1e3;
+        add(
+            "Page du tableau reçue à nouveau (renommée ailleurs)",
+            (again, again),
+            None,
+            "le tableau rangé ici reste : seules ses métadonnées sont écrites, ni région ni état n'est relu",
+        );
+        // Ce que l'appareil d'origine écrit ensuite arrive ici par les journaux : un post-it
+        // recoloré, puis une sélection de 200 objets déplacée (ADR 0023 §4, amendement du
+        // 8 décembre 2026 : ces objets sont dans l'état de l'enveloppe).
+        let publish = |store: &SqliteStore| {
+            for push in store.doc_pushes().expect("journaux") {
+                store.doc_published(&push).expect("publié");
+            }
+        };
+        let receive = |store: &SqliteStore| {
+            let pushes = store.doc_pushes().expect("journaux");
+            let bytes: usize = pushes.iter().map(|push| push.update.len()).sum();
+            let start = Instant::now();
+            for push in &pushes {
+                receiver.apply_remote_doc(&push.page_id, &push.update).expect("journal");
+            }
+            let elapsed = start.elapsed().as_secs_f64() * 1e3;
+            for push in &pushes {
+                store.doc_published(push).expect("publié");
+            }
+            (elapsed, pushes.len(), bytes)
+        };
+        publish(&store);
+        let mut tinted = moved.clone();
+        let mut hues = ["pink", "green", "blue"].into_iter();
+        let mut tint = || {
+            tinted["hue"] = json!(hues.next().unwrap_or("yellow"));
+            let write = WhiteboardWrite {
+                items: vec![tinted.clone()],
+                ..Default::default()
+            };
+            store.whiteboard_write_counted(board, write).expect("teinte");
+            receive(&store)
+        };
+        let (cold, sent, bytes) = tint();
+        let (warm, ..) = tint();
+        add(
+            "Post-it modifié ailleurs, reçu ici",
+            (cold, warm),
+            None,
+            note(format!(
+                "{sent} journal de {bytes} octets ; seule la région du post-it est relue et réécrite"
+            )),
+        );
+        // Les 200 objets (hors tracés) les plus proches du centre de l'écran : une sélection au
+        // lasso, sur plusieurs régions.
+        let center = (f64::from(rx) * 2048.0 + 1024.0, f64::from(ry) * 2048.0 + 1024.0);
+        let distance = |item: &Value| {
+            let (x, y) = (item["x"].as_f64().unwrap_or(0.0), item["y"].as_f64().unwrap_or(0.0));
+            ((x - center.0).powi(2) + (y - center.1).powi(2)) as i64
+        };
+        let mut selection: Vec<Value> = store.get_page(board).expect("tableau").content["items"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|item| item["type"] != "stroke" && item["x"].is_number() && item["id"] != sticky["id"])
+            .collect();
+        selection.sort_by_key(distance);
+        selection.truncate(200);
+        let selected = selection.len();
+        let mut dragged = selection;
+        let mut drag = || {
+            for item in &mut dragged {
+                item["x"] = json!(item["x"].as_f64().unwrap_or(0.0) + 96.0);
+            }
+            let write = WhiteboardWrite {
+                items: dragged.clone(),
+                ..Default::default()
+            };
+            let start = Instant::now();
+            let reread = store.whiteboard_write_counted(board, write).expect("sélection").1;
+            (start.elapsed().as_secs_f64() * 1e3, reread, receive(&store))
+        };
+        let (cold, reread, (cold_received, sent, bytes)) = drag();
+        let (warm, _, (warm_received, ..)) = drag();
+        add(
+            "Sélection de 200 objets déplacée, avec états Yjs",
+            (cold, warm),
+            Some(50.0),
+            note(format!("{selected} objets, {reread} régions relues et réécrites")),
+        );
+        add(
+            "Sélection de 200 objets déplacée ailleurs, reçue ici",
+            (cold_received, warm_received),
+            None,
+            note(format!(
+                "{sent} journaux, {bytes} octets ; seules les régions de ces objets sont relues et réécrites"
+            )),
+        );
+        // Corbeille puis retour, sur l'appareil qui l'a reçu (états Yjs présents).
+        let start = Instant::now();
+        receiver.trash_page(board).expect("corbeille");
+        let trashed = start.elapsed().as_secs_f64() * 1e3;
+        let start = Instant::now();
+        receiver.trash_restore(board, None).expect("retour de la corbeille");
+        let restored = start.elapsed().as_secs_f64() * 1e3;
+        add(
+            "Tableau mis à la corbeille, puis restauré",
+            (trashed, restored),
+            None,
+            "les régions reviennent, puis chaque partie suit son état : tous les états relus, rien de réécrit",
+        );
+        board_summary = format!(
+            "Tableau blanc de référence : {} objets dont {strokes} tracés, sur {} régions ; contenu JSON {:.1} Mo ; \
+             états Yjs {:.1} Mo en {} états (enveloppe {:.0} ko, région médiane {:.0} ko, la plus lourde {:.0} ko).\n",
+            items.len(),
+            regions.len(),
+            json_bytes as f64 / 1e6,
+            states_bytes as f64 / 1e6,
+            state_sizes.len(),
+            envelope_bytes as f64 / 1e3,
+            median as f64 / 1e3,
+            heaviest as f64 / 1e3,
+        );
+    }
+
     // Volumes réels de la base mesurée.
     let mut links = 0;
     for id in &documents {
@@ -1969,6 +2361,9 @@ fn run(dir: &Path) {
          {links} liens, {tasks} tâches datées ; {sources} pages citent la page la plus liée ; {hits} pages contiennent \
          le mot cherché.\n"
     );
+    if !board_summary.is_empty() {
+        println!("{board_summary}");
+    }
     println!("| Opération | Froid (ms) | Chaud (ms) | Cible (ms) | Écart | Remarque |");
     println!("| --- | ---: | ---: | ---: | --- | --- |");
     for row in &rows {

@@ -1,0 +1,802 @@
+{
+  "between": [
+    {
+      "above": null,
+      "below": null,
+      "key": "a0"
+    },
+    {
+      "above": null,
+      "below": "a0",
+      "key": "a1"
+    },
+    {
+      "above": null,
+      "below": "az",
+      "key": "b00"
+    },
+    {
+      "above": null,
+      "below": "bzz",
+      "key": "c000"
+    },
+    {
+      "above": null,
+      "below": "Zz",
+      "key": "a0"
+    },
+    {
+      "above": null,
+      "below": "zzzzzzzzzzzzzzzzzzzzzzzzzzz",
+      "key": "zzzzzzzzzzzzzzzzzzzzzzzzzzzV"
+    },
+    {
+      "above": null,
+      "below": "a0V",
+      "key": "a1"
+    },
+    {
+      "above": "a0",
+      "below": null,
+      "key": "Zz"
+    },
+    {
+      "above": "Zz",
+      "below": null,
+      "key": "Zy"
+    },
+    {
+      "above": "b00",
+      "below": null,
+      "key": "az"
+    },
+    {
+      "above": "a0V",
+      "below": null,
+      "key": "a0"
+    },
+    {
+      "above": "A00000000000000000000000000V",
+      "below": null,
+      "key": "A00000000000000000000000000G"
+    },
+    {
+      "above": "a1",
+      "below": "a0",
+      "key": "a0V"
+    },
+    {
+      "above": "a0V",
+      "below": "a0",
+      "key": "a0G"
+    },
+    {
+      "above": "a1",
+      "below": "a0V",
+      "key": "a0l"
+    },
+    {
+      "above": "a0",
+      "below": "Zz",
+      "key": "ZzV"
+    },
+    {
+      "above": "b00",
+      "below": "az",
+      "key": "azV"
+    },
+    {
+      "above": "c000",
+      "below": "a0",
+      "key": "a1"
+    },
+    {
+      "above": "a5V",
+      "below": "Xzzz",
+      "key": "Y00"
+    },
+    {
+      "above": "a0",
+      "below": "a1",
+      "key": "a2"
+    },
+    {
+      "above": "a0",
+      "below": "pas une clé",
+      "key": "Zz"
+    },
+    {
+      "above": "a0",
+      "below": "a0",
+      "key": "a1"
+    }
+  ],
+  "place": [
+    {
+      "bounds": {
+        "maxX": 132.0,
+        "maxY": 92.0,
+        "minX": 118.0,
+        "minY": 78.0
+      },
+      "item": {
+        "color": "currentColor",
+        "id": "s",
+        "points": [
+          {
+            "p": 0.5,
+            "x": 120.0,
+            "y": 80.0
+          },
+          {
+            "p": 0.6,
+            "x": 130.0,
+            "y": 90.0
+          }
+        ],
+        "size": 4,
+        "tool": "pen",
+        "type": "stroke"
+      },
+      "outsidePlane": false,
+      "region": {
+        "rx": 0,
+        "ry": 0
+      }
+    },
+    {
+      "bounds": {
+        "maxX": 2059.0,
+        "maxY": -2037.0,
+        "minX": 2045.0,
+        "minY": -2051.0
+      },
+      "item": {
+        "color": "currentColor",
+        "id": "s-bord",
+        "points": [
+          {
+            "p": 0.5,
+            "x": 2047.0,
+            "y": -2049.0
+          },
+          {
+            "p": 0.6,
+            "x": 2057.0,
+            "y": -2039.0
+          }
+        ],
+        "size": 4,
+        "tool": "pen",
+        "type": "stroke"
+      },
+      "outsidePlane": false,
+      "region": {
+        "rx": 1,
+        "ry": -1
+      }
+    },
+    {
+      "bounds": null,
+      "item": {
+        "id": "s-vide",
+        "points": [],
+        "size": 4,
+        "type": "stroke"
+      },
+      "outsidePlane": false,
+      "region": {
+        "rx": 0,
+        "ry": 0
+      }
+    },
+    {
+      "bounds": {
+        "maxX": 19.0,
+        "maxY": 19.0,
+        "minX": -21.0,
+        "minY": -21.0
+      },
+      "item": {
+        "id": "s-épais",
+        "points": [
+          {
+            "x": -1,
+            "y": -1
+          },
+          {
+            "x": 1,
+            "y": "?"
+          }
+        ],
+        "size": 40,
+        "type": "stroke"
+      },
+      "outsidePlane": false,
+      "region": {
+        "rx": -1,
+        "ry": -1
+      }
+    },
+    {
+      "bounds": {
+        "maxX": 200.0,
+        "maxY": 200.0,
+        "minX": 0.0,
+        "minY": 0.0
+      },
+      "item": {
+        "bold": false,
+        "fontSize": 20,
+        "height": 200,
+        "hue": "yellow",
+        "id": "n",
+        "rotate": 0,
+        "text": "Idée",
+        "type": "note",
+        "width": 200,
+        "x": 0.0,
+        "y": 0.0
+      },
+      "outsidePlane": false,
+      "region": {
+        "rx": 0,
+        "ry": 0
+      }
+    },
+    {
+      "bounds": {
+        "maxX": -1848.0,
+        "maxY": 199.5,
+        "minX": -2048.0,
+        "minY": -0.5
+      },
+      "item": {
+        "bold": false,
+        "fontSize": 20,
+        "height": 200,
+        "hue": "yellow",
+        "id": "n-neg",
+        "rotate": 0,
+        "text": "À cheval",
+        "type": "note",
+        "width": 200,
+        "x": -2048.0,
+        "y": -0.5
+      },
+      "outsidePlane": false,
+      "region": {
+        "rx": -1,
+        "ry": 0
+      }
+    },
+    {
+      "bounds": {
+        "maxX": 2141.4213562373097,
+        "maxY": 2141.4213562373097,
+        "minX": 1858.5786437626905,
+        "minY": 1858.5786437626905
+      },
+      "item": {
+        "bold": false,
+        "fontSize": 20,
+        "height": 200,
+        "hue": "yellow",
+        "id": "n-tourné",
+        "rotate": 45.0,
+        "text": "Tourné",
+        "type": "note",
+        "width": 200,
+        "x": 1900.0,
+        "y": 1900.0
+      },
+      "outsidePlane": false,
+      "region": {
+        "rx": 0,
+        "ry": 0
+      }
+    },
+    {
+      "bounds": {
+        "maxX": 300.0,
+        "maxY": 300.0,
+        "minX": 100.0,
+        "minY": 100.0
+      },
+      "item": {
+        "bold": false,
+        "fontSize": 20,
+        "height": 200,
+        "hue": "yellow",
+        "id": "n-quart",
+        "rotate": -90.0,
+        "text": "Quart",
+        "type": "note",
+        "width": 200,
+        "x": 100.0,
+        "y": 100.0
+      },
+      "outsidePlane": false,
+      "region": {
+        "rx": 0,
+        "ry": 0
+      }
+    },
+    {
+      "bounds": {
+        "maxX": 4171.782032302755,
+        "maxY": 133.97114317029974,
+        "minX": 3988.217967697245,
+        "minY": -23.97114317029974
+      },
+      "item": {
+        "height": 90,
+        "id": "f",
+        "rotate": 30,
+        "shape": "rounded",
+        "type": "shape",
+        "width": 160,
+        "x": 4000,
+        "y": 10
+      },
+      "outsidePlane": false,
+      "region": {
+        "rx": 1,
+        "ry": 0
+      }
+    },
+    {
+      "bounds": null,
+      "item": {
+        "id": "f-sans-boîte",
+        "type": "shape",
+        "x": 4000,
+        "y": 10
+      },
+      "outsidePlane": false,
+      "region": {
+        "rx": 0,
+        "ry": 0
+      }
+    },
+    {
+      "bounds": {
+        "maxX": 840.0,
+        "maxY": 270.0,
+        "minX": 440.0,
+        "minY": -30.0
+      },
+      "item": {
+        "id": "i",
+        "ratio": 0.75,
+        "ref": "a.jpg",
+        "rotate": 0,
+        "type": "image",
+        "width": 400,
+        "x": 640,
+        "y": 120
+      },
+      "outsidePlane": false,
+      "region": {
+        "rx": 0,
+        "ry": 0
+      }
+    },
+    {
+      "bounds": {
+        "maxX": -373.57917833078625,
+        "maxY": 2476.652736738269,
+        "minX": -906.4208216692138,
+        "minY": 1619.3472632617309
+      },
+      "item": {
+        "id": "i-tournée",
+        "ratio": 2,
+        "ref": "a.jpg",
+        "rotate": 10,
+        "type": "image",
+        "width": 400,
+        "x": -640,
+        "y": 2048
+      },
+      "outsidePlane": false,
+      "region": {
+        "rx": -1,
+        "ry": 1
+      }
+    },
+    {
+      "bounds": null,
+      "item": {
+        "id": "i-sans-ratio",
+        "ref": "a.jpg",
+        "type": "image",
+        "width": 400,
+        "x": 640,
+        "y": 120
+      },
+      "outsidePlane": false,
+      "region": {
+        "rx": 0,
+        "ry": 0
+      }
+    },
+    {
+      "bounds": {
+        "maxX": 1040.0,
+        "maxY": 130.0,
+        "minX": 640.0,
+        "minY": 120.0
+      },
+      "item": {
+        "height": 10,
+        "id": "i-avec-boîte",
+        "ref": "a.jpg",
+        "type": "image",
+        "width": 400,
+        "x": 640,
+        "y": 120
+      },
+      "outsidePlane": false,
+      "region": {
+        "rx": 0,
+        "ry": 0
+      }
+    },
+    {
+      "bounds": {
+        "maxX": 2460.0,
+        "maxY": 291.2,
+        "minX": 2040.0,
+        "minY": 260.0
+      },
+      "item": {
+        "fontSize": 24,
+        "id": "t",
+        "text": "Titre",
+        "type": "text",
+        "width": 420,
+        "x": 2040,
+        "y": 260
+      },
+      "outsidePlane": false,
+      "region": {
+        "rx": 0,
+        "ry": 0
+      }
+    },
+    {
+      "bounds": {
+        "maxX": -1.0,
+        "maxY": 19.8,
+        "minX": -1.0,
+        "minY": -1.0
+      },
+      "item": {
+        "id": "t-défaut",
+        "text": "Sans taille",
+        "type": "text",
+        "x": -1,
+        "y": -1
+      },
+      "outsidePlane": false,
+      "region": {
+        "rx": -1,
+        "ry": -1
+      }
+    },
+    {
+      "bounds": null,
+      "item": {
+        "id": "t-sans-coin",
+        "text": "Nulle part",
+        "type": "text"
+      },
+      "outsidePlane": false,
+      "region": {
+        "rx": 0,
+        "ry": 0
+      }
+    },
+    {
+      "bounds": {
+        "maxX": 1560.0,
+        "maxY": 860.0,
+        "minX": -40.0,
+        "minY": -40.0
+      },
+      "item": {
+        "height": 900,
+        "hue": null,
+        "id": "c",
+        "title": "Atelier",
+        "type": "frame",
+        "width": 1600,
+        "x": -40,
+        "y": -40
+      },
+      "outsidePlane": false,
+      "region": null
+    },
+    {
+      "bounds": {
+        "maxX": 1000010.0,
+        "maxY": 20.0,
+        "minX": 999990.0,
+        "minY": 0.0
+      },
+      "item": {
+        "height": 20,
+        "id": "c-loin",
+        "type": "frame",
+        "width": 20,
+        "x": 999990,
+        "y": 0
+      },
+      "outsidePlane": true,
+      "region": null
+    },
+    {
+      "bounds": null,
+      "item": {
+        "arrow": "end",
+        "dashed": false,
+        "from": {
+          "item": "n",
+          "point": {
+            "x": 200,
+            "y": 100
+          },
+          "side": "right"
+        },
+        "hue": null,
+        "id": "k",
+        "label": "mène à",
+        "path": "curve",
+        "to": {
+          "item": "f",
+          "point": {
+            "x": 5000,
+            "y": -2900
+          }
+        },
+        "type": "connector"
+      },
+      "outsidePlane": false,
+      "region": null
+    },
+    {
+      "bounds": null,
+      "item": {
+        "from": {
+          "item": "n",
+          "point": {
+            "x": 0,
+            "y": -1000001
+          }
+        },
+        "id": "k-loin",
+        "to": {
+          "item": "f",
+          "point": {
+            "x": 0,
+            "y": 0
+          }
+        },
+        "type": "connector"
+      },
+      "outsidePlane": true,
+      "region": null
+    },
+    {
+      "bounds": {
+        "maxX": 4110.0,
+        "maxY": 20.0,
+        "minX": 4100.0,
+        "minY": 10.0
+      },
+      "item": {
+        "height": 10,
+        "id": "x",
+        "type": "hologramme",
+        "width": 10,
+        "x": 4100,
+        "y": 10
+      },
+      "outsidePlane": false,
+      "region": {
+        "rx": 2,
+        "ry": 0
+      }
+    },
+    {
+      "bounds": null,
+      "item": {
+        "id": "x-sans-boîte",
+        "intensité": 3,
+        "type": "hologramme"
+      },
+      "outsidePlane": false,
+      "region": {
+        "rx": 0,
+        "ry": 0
+      }
+    },
+    {
+      "bounds": {
+        "maxX": -4998.0,
+        "maxY": 5002.0,
+        "minX": -5000.0,
+        "minY": 5000.0
+      },
+      "item": {
+        "height": 2,
+        "id": "sans-type",
+        "width": 2,
+        "x": -5000,
+        "y": 5000
+      },
+      "outsidePlane": false,
+      "region": {
+        "rx": -3,
+        "ry": 2
+      }
+    },
+    {
+      "bounds": {
+        "maxX": 1000000.0,
+        "maxY": 1000000.0,
+        "minX": 999800.0,
+        "minY": 999800.0
+      },
+      "item": {
+        "bold": false,
+        "fontSize": 20,
+        "height": 200,
+        "hue": "yellow",
+        "id": "bord",
+        "rotate": 0,
+        "text": "Au bord",
+        "type": "note",
+        "width": 200,
+        "x": 999800.0,
+        "y": 999800.0
+      },
+      "outsidePlane": false,
+      "region": {
+        "rx": 488,
+        "ry": 488
+      }
+    },
+    {
+      "bounds": {
+        "maxX": 1000100.0,
+        "maxY": 200.0,
+        "minX": 999900.0,
+        "minY": 0.0
+      },
+      "item": {
+        "bold": false,
+        "fontSize": 20,
+        "height": 200,
+        "hue": "yellow",
+        "id": "dehors",
+        "rotate": 0,
+        "text": "Dépasse",
+        "type": "note",
+        "width": 200,
+        "x": 999900.0,
+        "y": 0.0
+      },
+      "outsidePlane": true,
+      "region": {
+        "rx": 488,
+        "ry": 0
+      }
+    },
+    {
+      "bounds": {
+        "maxX": 5000200.0,
+        "maxY": -4999800.0,
+        "minX": 5000000.0,
+        "minY": -5000000.0
+      },
+      "item": {
+        "bold": false,
+        "fontSize": 20,
+        "height": 200,
+        "hue": "yellow",
+        "id": "très-dehors",
+        "rotate": 0,
+        "text": "Très loin",
+        "type": "note",
+        "width": 200,
+        "x": 5000000.0,
+        "y": -5000000.0
+      },
+      "outsidePlane": true,
+      "region": {
+        "rx": 488,
+        "ry": -489
+      }
+    },
+    {
+      "bounds": null,
+      "item": {
+        "height": 10,
+        "id": "infini",
+        "type": "note",
+        "width": 1e+308,
+        "x": 1e+308,
+        "y": 0
+      },
+      "outsidePlane": true,
+      "region": {
+        "rx": 0,
+        "ry": 0
+      }
+    },
+    {
+      "bounds": null,
+      "item": "pas un objet",
+      "outsidePlane": false,
+      "region": null
+    }
+  ],
+  "planeLimit": 1000000.0,
+  "regionSize": 2048.0,
+  "valid": [
+    {
+      "key": "",
+      "valid": false
+    },
+    {
+      "key": "0",
+      "valid": false
+    },
+    {
+      "key": "a",
+      "valid": false
+    },
+    {
+      "key": "b0",
+      "valid": false
+    },
+    {
+      "key": "a00",
+      "valid": false
+    },
+    {
+      "key": "a0-",
+      "valid": false
+    },
+    {
+      "key": "é1",
+      "valid": false
+    },
+    {
+      "key": "A00000000000000000000000000",
+      "valid": false
+    },
+    {
+      "key": "a0",
+      "valid": true
+    },
+    {
+      "key": "a0V",
+      "valid": true
+    },
+    {
+      "key": "Zz",
+      "valid": true
+    },
+    {
+      "key": "b00",
+      "valid": true
+    },
+    {
+      "key": "a01",
+      "valid": true
+    }
+  ]
+}

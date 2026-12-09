@@ -11,7 +11,7 @@ import { useWorkspace } from '@/store/workspace';
 import { CATEGORIES, TEMPLATES, type TemplateCategory } from './catalog';
 import { instantiate } from './instantiate';
 import { TemplatePreview } from './TemplatePreview';
-import { deleteUserTemplate, listUserTemplates, type UserTemplate } from './userTemplates';
+import { deleteUserTemplate, listUsableTemplates, type UserTemplate } from './userTemplates';
 import './templates.css';
 import { foldedIncludes, foldQuery, foldText } from '@/lib/fold';
 
@@ -29,7 +29,7 @@ export function TemplateBrowser() {
   const [query, setQuery] = useState('');
   const [mine, setMine] = useState<UserTemplate[]>([]);
 
-  useEffect(() => void listUserTemplates().then(setMine), []);
+  useEffect(() => void listUsableTemplates().then(setMine), []);
 
   // Le modèle est créé dans le dossier ouvert, sinon à la racine.
   const current = pages.find((p) => p.id === currentId);
@@ -181,7 +181,7 @@ export function TemplateBrowser() {
                         onClick={async (e) => {
                           e.stopPropagation();
                           await deleteUserTemplate(t.id);
-                          setMine(await listUserTemplates());
+                          setMine(await listUsableTemplates());
                         }}
                       >
                         <Trash2 size={13} />

@@ -1,5 +1,5 @@
 {
-  "description": "Suite de cas partagée du texte indexé pour la recherche (#5). Lue par src/lib/searchText.test.ts (moteur de démonstration) et crates/inkoi-core/src/search.rs (index FTS5) : mêmes blocs, même texte. Bloc « bN » : N-ième bloc de premier niveau d'un document ; « r:id » : ligne d'une base ; « d » et « m:id » : description et jalons d'un projet.",
+  "description": "Suite de cas partagée du texte indexé pour la recherche (#5). Lue par src/lib/searchText.test.ts (moteur de démonstration) et crates/inkoi-core/src/search.rs (index FTS5) : mêmes blocs, même texte. Bloc « bN » : N-ième bloc de premier niveau d'un document ; « r:id » : ligne d'une base ; « d » et « m:id » : description et jalons d'un projet ; « w:id » : objet d'un tableau blanc (texte d'un post-it, d'une forme ou d'un texte, titre d'un cadre, étiquette d'un connecteur ; jamais l'encre).",
   "document": {
     "content": {
       "type": "doc",
@@ -98,6 +98,37 @@
     "expected": [
       { "block": "d", "text": "Refonte du site vitrine" },
       { "block": "m:m1", "text": "Maquettes validées" }
+    ]
+  },
+  "whiteboard": {
+    "content": {
+      "schema": 1,
+      "background": "dots",
+      "items": [
+        { "id": "c1", "type": "frame", "z": "a0", "x": -40, "y": -40, "width": 1600, "height": 900, "title": "Atelier  du lundi" },
+        {
+          "id": "k1",
+          "type": "connector",
+          "z": "a1",
+          "from": { "item": "n1", "point": { "x": 200, "y": 100 } },
+          "to": { "item": "f1", "point": { "x": 300, "y": 45 } },
+          "label": "mène à"
+        },
+        { "id": "s1", "type": "stroke", "z": "a2", "tool": "pen", "size": 4, "text": "encre", "points": [{ "x": 120, "y": 80 }] },
+        { "id": "n1", "type": "note", "z": "a3", "x": 0, "y": 0, "width": 200, "height": 200, "text": "Idée\nlumineuse" },
+        { "id": "f1", "type": "shape", "z": "a4", "shape": "rounded", "x": 300, "y": 0, "width": 160, "height": 90, "text": "" },
+        { "id": "t1", "type": "text", "z": "a5", "x": 0, "y": 260, "width": 420, "text": "Titre libre" },
+        { "id": "i1", "type": "image", "z": "a6", "ref": "a.jpg", "x": 640, "y": 120, "width": 400, "ratio": 0.75, "text": "image" },
+        { "id": "x1", "type": "hologramme", "z": "a7", "text": "inconnu" },
+        { "id": "n2", "type": "note", "z": "a8", "x": 9000, "y": 0, "width": 200, "height": 200, "text": 12 },
+        { "type": "note", "text": "Sans identifiant" }
+      ]
+    },
+    "expected": [
+      { "block": "w:c1", "text": "Atelier du lundi" },
+      { "block": "w:k1", "text": "mène à" },
+      { "block": "w:n1", "text": "Idée lumineuse" },
+      { "block": "w:t1", "text": "Titre libre" }
     ]
   }
 }

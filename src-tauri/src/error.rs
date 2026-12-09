@@ -61,6 +61,9 @@ pub enum ErrorCode {
     UnknownKind,
     /// Contenu dont la forme ne correspond pas au type de la page ; `subject` : la page, `detail`.
     InvalidContent,
+    /// Objet d'un tableau blanc écrit au-delà des bornes du plan (ADR 0023 §3) : rien n'est
+    /// écrit ; `subject` : `<tableau>/<objet>`.
+    WhiteboardOutOfBounds,
     /// Mise à jour d'un document qui suppose une écriture que le moteur n'a pas (#635) : rien
     /// n'est écrit, l'éditeur renvoie ce qui manque ; `subject` : la page.
     DocUpdateIncomplete,
@@ -391,6 +394,7 @@ impl From<CoreError> for Error {
             CoreError::AwaitingJournal(id) => err!(AwaitingJournal, id),
             CoreError::UnknownKind(kind) => err!(UnknownKind, kind),
             CoreError::InvalidContent { page, reason } => err!(InvalidContent, page).detail(reason),
+            CoreError::WhiteboardOutOfBounds(item) => err!(WhiteboardOutOfBounds, item),
             CoreError::DocUpdateIncomplete(id) => err!(DocUpdateIncomplete, id),
             CoreError::RowImageChanged(row) => err!(RowImageChanged, row),
             CoreError::RowImageLost(row) => err!(RowImageLost, row),

@@ -19,6 +19,10 @@ export const pages = {
     },
     portfolio: { label: 'Portfolio', description: 'Images, vidéos, liens et fichiers rassemblés' },
     book: { label: 'Livre', description: 'Un livre : couverture, chapitres, index, mis en page' },
+    whiteboard: {
+      label: 'Tableau blanc',
+      description: 'Un plan sans bord : encre, post-its, formes, cadres et connecteurs',
+    },
   },
   /** Type écrit par une version plus récente d'Inkoi (#94). */
   /** Page Livre (L1.2, ADR 0016). */

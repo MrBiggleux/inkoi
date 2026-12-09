@@ -22,8 +22,13 @@ export const currentSchema = (kind: string): number =>
  *   page, ou à côté de son fond (ADR 0022 §4, « Version publiée entre le lot 1 et le lot 2 »).
  *   **À lever par le lot 2 de l'ADR 0022** (« Géométrie à l'écran »), quand l'interface lit
  *   `size` : la ligne se retire, et le carnet au schéma 3 s'ouvre dans son éditeur.
+ * - **Tableau blanc : 0, aucun.** Le cœur connaît le type depuis le lot W1.1 de l'ADR 0023
+ *   (rangement par régions, fusion, synchronisation) ; l'interface n'en a encore aucune vue. Un
+ *   tableau ne peut venir que d'un appareil plus récent ou d'une archive : il s'ouvre comme une
+ *   page d'un type inconnu, sans éditeur, et rien ne propose d'en créer (`hasView`).
+ *   **À lever par le lot W1.2 de l'ADR 0023**, avec la vue : la ligne se retire.
  */
-const DRAWN_SCHEMAS: Partial<Record<PageKind, number>> = { notebook: 2 };
+const DRAWN_SCHEMAS: Partial<Record<PageKind, number>> = { notebook: 2, whiteboard: 0 };
 
 /** Dernier schéma de contenu que l'interface sait dessiner et modifier, par type. */
 export const drawnSchema = (kind: string): number =>
@@ -35,6 +40,16 @@ export const emptySchema = (kind: string): number => (isKnownKind(kind) ? EMPTY_
 /** Type de page connu de cette version (sinon : page écrite par une version plus récente, #94). */
 export function isKnownKind(kind: string): kind is PageKind {
   return (PAGE_KINDS as readonly string[]).includes(kind);
+}
+
+/**
+ * L'interface a-t-elle une vue pour ce type ? Faux pour un type inconnu (#94), et pour un type que
+ * seul le cœur connaît encore (`DRAWN_SCHEMAS` à 0). Une page d'un type sans vue se renomme, se
+ * déplace et se met à la corbeille ; elle ne s'ouvre dans aucun éditeur, ne se copie pas, ne
+ * s'exporte pas, ne devient pas un modèle, et rien ne propose d'en créer.
+ */
+export function hasView(kind: string): kind is PageKind {
+  return isKnownKind(kind) && drawnSchema(kind) >= 1;
 }
 
 /**

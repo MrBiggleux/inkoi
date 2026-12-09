@@ -1033,11 +1033,87 @@ pub const ATTACHMENT_IMAGE_UPDATE_FORMAT: u16 = 2;
 /// peut pas en retirer `size` ni écrire sur une page dont elle ignore la taille.
 pub const SIZED_PAGE_UPDATE_FORMAT: u16 = 3;
 
+/// Format du journal des états d'un tableau blanc (ADR 0023 §4) : une version d'avant, qui ne
+/// connaît pas ce type de page, arrête la lecture de ces journaux et ne tient donc aucun état
+/// d'un tableau. Il suit le format 3 des carnets : une version qui lit le 4 lit aussi le 3.
+pub const WHITEBOARD_UPDATE_FORMAT: u16 = 4;
+
+/// Ce que tient un état Yjs, d'après son identifiant.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StatePart<'a> {
+    /// Une page entière : document, diagramme, champs et ordre d'un carnet, enveloppe d'un
+    /// tableau blanc. L'identifiant est celui de la page.
+    Whole,
+    /// Une page d'un carnet : `<carnet>#<page>`.
+    NotebookPage(&'a str),
+    /// Une région d'un tableau blanc : `<tableau>@<rx>,<ry>`.
+    WhiteboardRegion(crate::whiteboard::RegionKey),
+    /// Ce qui suit un `@` sans être `<rx>,<ry>` : une partie que cette version ne connaît pas.
+    /// L'état est gardé pour sa page, jamais relu comme une page de carnet, une région ou une
+    /// page entière.
+    Other(&'a str),
+}
+
+/// Page propriétaire d'un état Yjs et nature de cet état.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StateRoute<'a> {
+    pub owner: &'a str,
+    pub part: StatePart<'a>,
+}
+
+/// **Le seul aiguillage des états Yjs** (ADR 0023 §4) : tout ce qui doit trouver la page d'un
+/// état, le format de son journal ou la façon de le relire passe par ici.
+///
+/// Les identifiants de page sont des UUID, sans `#` ni `@` : le premier séparateur rencontré dit
+/// la nature de l'état. Une page de carnet dont l'identifiant contient un `@` reste une page de
+/// carnet ; un `@` qui n'est pas suivi de `<rx>,<ry>` ne fait pas une région : l'état appartient
+/// toujours à la page d'avant le `@`, mais il ne rejoint aucun chemin ([`StatePart::Other`]).
+pub fn route_state(doc_id: &str) -> StateRoute<'_> {
+    let Some(at) = doc_id.find([crate::ynotebook::PAGE_SEPARATOR, crate::ywhiteboard::REGION_SEPARATOR]) else {
+        return StateRoute {
+            owner: doc_id,
+            part: StatePart::Whole,
+        };
+    };
+    let (owner, rest) = (&doc_id[..at], &doc_id[at + 1..]);
+    if doc_id[at..].starts_with(crate::ynotebook::PAGE_SEPARATOR) {
+        return StateRoute {
+            owner,
+            part: StatePart::NotebookPage(rest),
+        };
+    }
+    match crate::whiteboard::RegionKey::parse(rest) {
+        Some(key) => StateRoute {
+            owner,
+            part: StatePart::WhiteboardRegion(key),
+        },
+        None => StateRoute {
+            owner,
+            part: StatePart::Other(rest),
+        },
+    }
+}
+
+/// [`route_state`] en SQL : la page propriétaire de l'état dont l'identifiant est dans `column`
+/// (ce qui précède le premier séparateur). Un essai tient les deux d'accord.
+pub(crate) fn state_owner_sql(column: &str) -> String {
+    let (page, region) = (crate::ynotebook::PAGE_SEPARATOR, crate::ywhiteboard::REGION_SEPARATOR);
+    format!(
+        "CASE WHEN instr({column}, '{page}') > 0
+                   AND (instr({column}, '{region}') = 0 OR instr({column}, '{page}') < instr({column}, '{region}'))
+              THEN substr({column}, 1, instr({column}, '{page}') - 1)
+              WHEN instr({column}, '{region}') > 0 THEN substr({column}, 1, instr({column}, '{region}') - 1)
+              ELSE {column} END"
+    )
+}
+
 /// Format des mises à jour Yjs d'une page, d'après son type et son schéma. Le schéma voyage avec
 /// la version de page, mais une version d'avant l'ignore pour une page qu'elle tient en Yjs :
 /// c'est le journal qui doit s'arrêter devant elle. Les diagrammes restent au format 1.
 pub fn update_format(kind: &PageKind, schema: u16) -> u16 {
     match kind {
+        // Tous les états d'un tableau, enveloppe et régions, quel que soit son schéma.
+        PageKind::Whiteboard => WHITEBOARD_UPDATE_FORMAT,
         PageKind::Document if schema >= crate::content::ATTACHMENT_IMAGE_SCHEMA => ATTACHMENT_IMAGE_UPDATE_FORMAT,
         PageKind::Notebook if schema >= crate::content::SIZED_PAGE_SCHEMA => SIZED_PAGE_UPDATE_FORMAT,
         _ => FIRST_UPDATE_FORMAT,
@@ -1333,6 +1409,10 @@ impl SqliteStore {
         if page.kind == PageKind::Notebook {
             return self.reconcile_notebook_states(&page.id, &page.content, touched, asked);
         }
+        // Tableau blanc tenu en Yjs (ADR 0023 §4) : enveloppe et régions touchées.
+        if page.kind == PageKind::Whiteboard {
+            return self.reconcile_whiteboard_states(&page.id, &page.content, touched);
+        }
         // Diagramme tenu en Yjs (#124) : formes, connecteurs et encre suivent l'écriture.
         if page.kind == PageKind::Diagram {
             if previous == Some(&page.content) {
@@ -1414,7 +1494,7 @@ impl SqliteStore {
             // `carnet#page`). Sans elle (corbeille, suppression reçue, coffre remplacé), l'état
             // n'est pas publié : on ne saurait plus dire son format, et il partirait au format 1
             // avec ses images. Il garde ses modifications à publier, pour le retour de la page.
-            let owner = crate::ynotebook::split_doc_id(&page_id).map_or(page_id.as_str(), |(notebook, _)| notebook);
+            let owner = route_state(&page_id).owner;
             let format = match self.kind_and_schema(owner) {
                 Ok((kind, schema)) => update_format(&kind, schema),
                 Err(CoreError::PageNotFound(_)) => continue,
@@ -1448,7 +1528,7 @@ impl SqliteStore {
         if state.awaiting {
             return Ok(None);
         }
-        let owner = crate::ynotebook::split_doc_id(id).map_or(id, |(notebook, _)| notebook);
+        let owner = route_state(id).owner;
         match self.kind_and_schema(owner) {
             Ok((kind, schema)) => Ok(Some((state.state, update_format(&kind, schema)))),
             Err(CoreError::PageNotFound(_)) => Ok(None),
@@ -1484,11 +1564,14 @@ impl SqliteStore {
                 .query_row("SELECT shared FROM doc_states WHERE page_id = ?1", [id], |r| r.get(0))
                 .optional()?;
             let row = match (s.read_doc_state(id)?, shared) {
-                (Some(state), Some(shared)) => Some((state.state, shared)),
+                (Some(state), Some(shared)) => Some((state, shared)),
                 _ => None,
             };
+            // L'état d'avant, s'il y en avait un et qu'il n'attendait pas son journal : ce que la
+            // page avait déjà absorbé (un tableau blanc ne relit que ce qui change depuis).
+            let mut previous: Option<Vec<u8>> = None;
             let (state, shared, rescued) = match row {
-                Some((state, shared)) => {
+                Some((DocState { state, awaiting }, shared)) => {
                     // Un bloc que cette mise à jour déplace garde ce qui a été écrit ici dedans
                     // (#592) : le report est une modification de cet appareil, à publier.
                     let client = random_client();
@@ -1497,6 +1580,7 @@ impl SqliteStore {
                     if merged.rescued {
                         s.note_doc_clients(&[client])?;
                     }
+                    previous = (!awaiting).then_some(state);
                     (merged.state, apply(&shared, &[update])?, merged.rescued)
                 }
                 None => {
@@ -1512,15 +1596,27 @@ impl SqliteStore {
                 params![id, state, shared, i64::from(rescued)],
             )?;
             s.conn.execute("DELETE FROM doc_pending WHERE page_id = ?1", [id])?;
-            // Page d'un carnet (#109) : le carnet est réassemblé depuis ses états.
-            if let Some((notebook, _)) = crate::ynotebook::split_doc_id(id) {
-                return s.refresh_notebook(notebook);
+            let route = route_state(id);
+            match route.part {
+                // Page d'un carnet (#109) : le carnet est réassemblé depuis ses états.
+                StatePart::NotebookPage(_) => return s.refresh_notebook(route.owner),
+                // Région d'un tableau blanc (ADR 0023 §4) : seule cette région est relue.
+                StatePart::WhiteboardRegion(key) => return s.refresh_whiteboard_region(route.owner, key),
+                // Partie inconnue : l'état est gardé, rien n'est relu.
+                StatePart::Other(_) => return Ok(false),
+                StatePart::Whole => {}
             }
             if crate::ynotebook::is_notebook_state(&state) {
                 return s.refresh_notebook(id);
             }
             if crate::ydiagram::is_diagram_state(&state) {
                 return s.refresh_diagram(id, &state);
+            }
+            // L'enveloppe d'un tableau blanc, reconnue à son état. Celui d'une enveloppe sans
+            // champ ni cadre ne porte rien à quoi la reconnaître, et rien à ranger non plus : la
+            // suite, faite pour un document, ne touche pas à un tableau.
+            if crate::ywhiteboard::is_whiteboard_state(&state) {
+                return s.refresh_whiteboard_envelope(id, previous.as_deref());
             }
             s.refresh_doc_from_others(id, &state)
         })
@@ -1557,6 +1653,13 @@ impl SqliteStore {
     ///   touchée par #635 et laissée telle quelle, `ygaps`) : son contenu porte alors un texte
     ///   que l'état ne montre pas, et le relire de l'état l'effacerait. Elle revient comme avant.
     pub(crate) fn catch_up_with_states(&self, id: &str) -> Result<bool> {
+        // Tableau blanc (ADR 0023 §4), reconnu au type de sa page, pas à son état : l'état de
+        // l'enveloppe d'un tableau sans champ, ni cadre, ni objet autre qu'un tracé est vide, et
+        // ses tracés sont dans les états de ses régions. Chaque partie rejoint son état ; le
+        // chemin des documents n'est jamais pris (il garderait une version d'avant à tort).
+        if self.kind_and_schema(id)?.0 == PageKind::Whiteboard {
+            return self.absorb_whiteboard_states(id);
+        }
         if self.journal_is_sealed_id(id)? {
             return Ok(false);
         }
@@ -1637,6 +1740,9 @@ impl SqliteStore {
             }
             Some(state) if !state.awaiting && crate::ydiagram::is_diagram_state(&state.state) => {
                 crate::ydiagram::diagram_from_state(&state.state).map(Some)
+            }
+            Some(state) if !state.awaiting && crate::ywhiteboard::is_whiteboard_state(&state.state) => {
+                self.whiteboard_content_from_states(id)
             }
             Some(state) if !state.awaiting => to_json(&state.state).map(Some),
             _ => Ok(None),
@@ -1723,8 +1829,8 @@ impl SqliteStore {
     ///
     /// Par prudence, un état en attente de son journal reste (quelques octets, et il empêche
     /// d'amorcer un document qu'un autre appareil tient déjà), comme un état dont le coffre a
-    /// reçu ou donné quelque chose. Les états d'un carnet (`carnet#page`) partent ensemble, ou
-    /// pas du tout.
+    /// reçu ou donné quelque chose. Les états d'un carnet (`carnet#page`) ou d'un tableau blanc
+    /// (`tableau@région`) partent ensemble, ou pas du tout.
     pub(crate) fn drop_unsynced_orphan_states(&self) -> Result<usize> {
         if !self.no_sync_pass_started()? {
             return Ok(0);
@@ -1734,8 +1840,7 @@ impl SqliteStore {
         let mut stmt = self.conn.prepare(&format!(
             "WITH states AS (
                  SELECT page_id,
-                        CASE WHEN instr(page_id, '{sep}') > 0
-                             THEN substr(page_id, 1, instr(page_id, '{sep}') - 1) ELSE page_id END AS owner,
+                        {owner} AS owner,
                         CASE WHEN awaiting = 0 AND length(shared) = length(?1) THEN shared = ?1 ELSE 0 END AS unseen
                  FROM doc_states
              )
@@ -1751,7 +1856,7 @@ impl SqliteStore {
                  GROUP BY owner
                  HAVING min(unseen) = 1
              )",
-            sep = crate::ynotebook::PAGE_SEPARATOR,
+            owner = state_owner_sql("page_id"),
         ))?;
         let ids = stmt
             .query_map([empty_update()], |r| r.get(0))?

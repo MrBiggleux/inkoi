@@ -22,6 +22,10 @@ export const pages: Messages['pages'] = {
       description: 'Slike, video snimci, linkovi i datoteke na jednom mestu',
     },
     book: { label: 'Knjiga', description: 'Knjiga: korice, poglavlja, indeks, prelomljena' },
+    whiteboard: {
+      label: 'Tabla',
+      description: 'Platno bez ivica: mastilo, samolepljive beleške, oblici, okviri i spojnice',
+    },
   },
   /** Page Livre (L1.2, ADR 0016). */
   book: {

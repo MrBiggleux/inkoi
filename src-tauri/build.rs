@@ -43,6 +43,9 @@ const COMMANDS: &[&str] = &[
     "rows_labels",
     "rows_search",
     "notebook_pages_get",
+    // Tableau blanc (ADR 0023)
+    "whiteboards_regions",
+    "whiteboards_write",
     "pages_meta_get",
     "pages_meta_list",
     "pages_meta_update",

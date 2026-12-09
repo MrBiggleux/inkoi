@@ -6,7 +6,7 @@ import { Select } from '@/bestiaire/Select';
 import { kindInfo } from '@/components/kinds';
 import { PageIcon } from '@/components/PageIcon';
 import { useLocale, useT } from '@/i18n';
-import { PAGE_KINDS } from '@/lib/pageKinds';
+import { hasView, PAGE_KINDS } from '@/lib/pageKinds';
 import type { PageKind } from '@/lib/types';
 import { useLibrary } from '@/store/library';
 import { useSmartFolderPages, useSmartFolders } from '@/store/smartFolders';
@@ -102,7 +102,8 @@ function Editor({ initial, onDone }: { initial: SmartFolder | null; onDone: () =
       <fieldset className="field">
         <legend>{t('smartFolders.kinds')}</legend>
         <div className="smart-chips" role="group" aria-label={t('smartFolders.kinds')}>
-          {PAGE_KINDS.map((kind: PageKind) => (
+          {/* Un type sans vue dans cette version (`hasView`) ne se propose pas. */}
+          {PAGE_KINDS.filter(hasView).map((kind: PageKind) => (
             <button
               key={kind}
               type="button"

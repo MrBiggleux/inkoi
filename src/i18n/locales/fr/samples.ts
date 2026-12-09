@@ -563,6 +563,18 @@ export const samples = {
       meetings: 'Réunions',
     },
     folder: 'Démo',
+    /** Tableau blanc d'exemple du moteur de démonstration (ADR 0023). */
+    whiteboard: {
+      title: 'Atelier de lancement',
+      frame: 'Idées de la semaine',
+      idea: 'Une page d’accueil plus simple',
+      question: 'Qui relit la maquette ?',
+      decision: 'Décision : on commence par le mobile',
+      step: 'Prototype',
+      heading: 'Ce que l’on retient',
+      leadsTo: 'mène à',
+      later: 'Plus tard : la version tablette',
+    },
     /** Vue Tableau regroupée de la base « Contacts » de la démo. */
     byStatus: 'Par statut',
     /** Base « Carnet de notes » de la démo : des lignes avec icône et couverture (ADR 0021). */

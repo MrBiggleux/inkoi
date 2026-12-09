@@ -50,12 +50,14 @@ pub mod tree;
 #[cfg(test)]
 mod ts_export;
 pub mod versions;
+pub mod whiteboard;
 pub mod writing;
 pub mod ydiagram;
 pub mod ydoc;
 pub mod ygaps;
 pub mod ymove;
 pub mod ynotebook;
+pub mod ywhiteboard;
 
 pub use content::{PageContent, ATTACHMENT_IMAGE_SCHEMA, FIRST_SCHEMA, SIZED_PAGE_SCHEMA};
 pub use error::{CoreError, Result};

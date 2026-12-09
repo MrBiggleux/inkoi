@@ -126,6 +126,8 @@ export const tauriBackend: Backend = {
   moveRowImage: (pageId, rowId, request) => invoke('rows_image_move', { pageId, rowId, request }),
   movePageImage: (id, request) => invoke('pages_image_move', { id, request }),
   getNotebookPages: (pageId, ids) => invoke('notebook_pages_get', { pageId, ids }),
+  getWhiteboardRegions: (pageId, regions) => invoke('whiteboards_regions', { pageId, regions }),
+  writeWhiteboard: (pageId, write) => invoke('whiteboards_write', { pageId, write }),
 
   getPageMeta: (id) => invoke('pages_meta_get', { id }),
   listPageMeta: () => invoke('pages_meta_list'),

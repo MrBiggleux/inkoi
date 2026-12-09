@@ -285,6 +285,79 @@ fn a_notebook_image_and_pdf_background_are_cited() {
     }
 }
 
+/// Tableau blanc (ADR 0023) : ses images sont dans les lignes de ses régions, plus dans
+/// `pages.content`. Une image y est citée par la page, puis gardée par une version (un morceau
+/// par région) et par la corbeille.
+#[test]
+fn a_whiteboard_image_is_cited_then_kept_by_a_version_and_by_the_trash() {
+    let b = Bench::new();
+    let photo = b.file(&uuid("jpg"));
+    let far = b.file(&uuid("png"));
+    let image = |id: &str, file: &str, x: i64| {
+        json!({ "id": id, "type": "image", "z": id, "ref": file, "x": x, "y": 120, "width": 400,
+                "ratio": 0.75, "rotate": 0 })
+    };
+    let content = json!({ "schema": 1, "items": [image("i1", &photo, 640), image("i2", &far, 90_000)] });
+    let board = b.page(PageKind::Whiteboard, "Atelier", content);
+    // Rien dans `pages.content` : les deux images sont dans deux régions.
+    let stored: String = b
+        .store
+        .conn
+        .query_row("SELECT content FROM pages WHERE id = ?1", [&board], |row| row.get(0))
+        .unwrap();
+    assert!(!stored.contains(&photo) && !stored.contains(&far));
+    for id in [&photo, &far] {
+        let found = b.of(id);
+        assert_eq!((found.status, found.cited), (CITED, 1), "une citation par tableau");
+        assert_eq!(found.citations[0].page_id.as_deref(), Some(board.as_str()));
+        assert_eq!(found.citations[0].page_kind, Some(PageKind::Whiteboard));
+        assert_eq!(found.citations[0].title, "Atelier");
+    }
+    // Une version, puis l'image de loin est retirée : la version la garde.
+    b.store.create_version(&board, VersionOrigin::Manual, None).unwrap();
+    b.store
+        .whiteboard_write(
+            &board,
+            crate::whiteboard::WhiteboardWrite {
+                removed: vec!["i2".into()],
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(b.places(&far), (AttachmentStatus::Kept, vec![CitationPlace::Version]));
+    assert_eq!(b.of(&photo).status, CITED);
+    // À la corbeille : les régions partent avec le tableau, l'image reste gardée.
+    b.store.trash_page(&board).unwrap();
+    let found = b.of(&photo);
+    assert_eq!(found.status, AttachmentStatus::Kept);
+    assert!(found.citations.iter().any(|c| c.place == CitationPlace::Trash));
+    assert_eq!(b.of(&far).status, AttachmentStatus::Kept);
+}
+
+/// Tableau tenu en Yjs : l'état d'une région (`<tableau>@<rx>,<ry>`) cite pour son tableau,
+/// pas comme l'état d'une page absente.
+#[test]
+fn the_state_of_a_region_cites_for_its_board() {
+    let b = Bench::new();
+    let (photo, stamp) = (b.file(&uuid("jpg")), b.file(&uuid("png")));
+    // L'image est un objet : elle vit dans l'état de l'enveloppe. L'état d'une région ne porte
+    // que des tracés, qui ne citent rien aujourd'hui ; un champ inconnu d'un tracé est gardé, et
+    // ce qu'il cite compte pour le tableau, pas pour une page « <tableau>@0,0 » qui n'existe pas.
+    let content = json!({ "schema": 1, "items": [
+        { "id": "i1", "type": "image", "z": "a0", "ref": photo, "x": 640, "y": 120, "width": 400,
+          "ratio": 0.75, "rotate": 0 },
+        { "id": "s1", "type": "stroke", "z": "a1", "tool": "pen", "color": "currentColor", "size": 4,
+          "points": [{ "x": 10, "y": 10, "p": 0.5 }, { "x": 20, "y": 20, "p": 0.6 }], "tampon": stamp }] });
+    let board = b.page(PageKind::Whiteboard, "Atelier", content);
+    assert!(b.store.seed_whiteboard_states(&board).unwrap());
+    for file in [&photo, &stamp] {
+        assert_eq!(b.places(file), (CITED, vec![CitationPlace::Page]));
+        let found = b.of(file);
+        assert_eq!(found.citations.len(), 1, "{:?}", found.citations);
+        assert_eq!(found.citations[0].page_id.as_deref(), Some(board.as_str()));
+    }
+}
+
 #[test]
 fn a_portfolio_item_and_its_thumbnail_are_cited() {
     let b = Bench::new();

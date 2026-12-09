@@ -7,6 +7,7 @@
 
 use inkoi_connectors::{credentials, ConnectorInfo, ConnectorUpdates};
 use inkoi_core::lighten::{LightenPlan, LightenedPage, PageWeight};
+use inkoi_core::whiteboard::{RegionKey, WhiteboardRegion, WhiteboardWrite, WhiteboardWritten};
 use inkoi_core::{
     JournalStatus, NewPage, NewSpace, Page, PageMeta, PageMetaPatch, PagePatch, PageSummary, Space, SpacePatch,
     SqliteStore, TrashEntry,
@@ -77,6 +78,29 @@ pub async fn notebook_pages_get(
     db::read(&state, move |s| s.notebook_pages(&page_id, &ids)).await
 }
 
+/// Objets des régions d'un tableau blanc (ADR 0023 §3), lus quand elles approchent de l'écran.
+/// Une région sans objet est omise.
+#[tauri::command]
+pub async fn whiteboards_regions(
+    state: State<'_, AppState>,
+    page_id: String,
+    regions: Vec<RegionKey>,
+) -> CmdResult<Vec<WhiteboardRegion>> {
+    db::read(&state, move |s| s.whiteboard_regions(&page_id, &regions)).await
+}
+
+/// Écrit des objets dans un tableau blanc : le cœur les range par régions, calcule l'empilement
+/// et ne réécrit que les régions touchées. Renvoie où chaque objet est rangé et les bornes des
+/// régions réécrites.
+#[tauri::command]
+pub async fn whiteboards_write(
+    state: State<'_, AppState>,
+    page_id: String,
+    write: WhiteboardWrite,
+) -> CmdResult<WhiteboardWritten> {
+    self::write(&state, move |s| s.whiteboard_write(&page_id, write)).await
+}
+
 #[tauri::command]
 pub async fn pages_create(
     state: State<'_, AppState>,
@@ -138,7 +162,16 @@ pub async fn pages_move_to_space(state: State<'_, AppState>, id: String, space_i
 
 #[tauri::command]
 pub async fn pages_update(state: State<'_, AppState>, id: String, patch: PagePatch) -> CmdResult<Page> {
-    write(&state, move |s| s.update_page(&id, patch).map(light)).await
+    write(&state, move |s| {
+        let page = s.update_page(&id, patch)?;
+        // Un tableau blanc rangé par régions se relit léger : `light` n'a pas les bornes de
+        // ses régions, tenues en base.
+        if page.kind == inkoi_core::PageKind::Whiteboard {
+            return s.get_page_light(&id);
+        }
+        Ok(light(page))
+    })
+    .await
 }
 
 /// Titre, icône, couverture, parent ou position, sans le contenu : ni lu, ni renvoyé (une base

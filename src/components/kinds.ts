@@ -8,6 +8,7 @@ import {
   GalleryVerticalEnd,
   LayoutDashboard,
   PenLine,
+  Presentation,
   Sheet,
   Workflow,
   type LucideIcon,
@@ -32,6 +33,7 @@ const ICONS: Record<PageKind, LucideIcon> = {
   book: BookOpen,
   project: FolderKanban,
   dashboard: LayoutDashboard,
+  whiteboard: Presentation,
 };
 
 /**

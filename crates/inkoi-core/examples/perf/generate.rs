@@ -60,6 +60,19 @@ pub const HEAVY_ROWS: usize = 20_000;
 pub const LINKS: usize = 30_000;
 pub const TASKS: usize = 2_000;
 
+/// Tableau blanc de référence (ADR 0023 §7), une page de plus que les 5 000 : 20 000 tracés et
+/// 2 000 objets (1 000 post-its, 400 formes, 300 textes, 100 images, 50 cadres, 150 connecteurs)
+/// sur une grille de 20 × 15 régions.
+pub const BOARD_STROKES: usize = 20_000;
+pub const BOARD_NOTES: usize = 1_000;
+pub const BOARD_SHAPES: usize = 400;
+pub const BOARD_TEXTS: usize = 300;
+pub const BOARD_IMAGES: usize = 100;
+pub const BOARD_FRAMES: usize = 50;
+pub const BOARD_CONNECTORS: usize = 150;
+const BOARD_COLUMNS: usize = 20;
+const BOARD_ROWS: usize = 15;
+
 /// Pages remarquables, retrouvées par la mesure.
 pub struct Landmarks {
     pub heavy_document: String,
@@ -67,6 +80,8 @@ pub struct Landmarks {
     pub heavy_database: String,
     /// Page la plus citée (rétroliens).
     pub most_linked: String,
+    /// Tableau blanc de référence (ADR 0023) ; absent d'une base générée avant lui.
+    pub heavy_whiteboard: Option<String>,
 }
 
 const WORDS: &[&str] = &[
@@ -301,6 +316,96 @@ fn database(rng: &mut Rng, rows: usize, dated: usize, now: DateTime<Utc>) -> Val
     })
 }
 
+/// Tableau blanc de référence (ADR 0023 §7). Les tracés sont des « mots » de 16 à 32 points,
+/// comme ceux du prototype mesuré (lot W1.0) ; chaque objet est tiré dans une région de la
+/// grille, puis placé dedans.
+fn whiteboard(rng: &mut Rng) -> Value {
+    const REGION: f64 = 2048.0;
+    let (columns, rows) = (BOARD_COLUMNS as f64, BOARD_ROWS as f64);
+    // Un point dans une région tirée au sort, à 300 unités au moins de son bord droit et bas :
+    // un objet de taille courante y reste.
+    let spot = |rng: &mut Rng| {
+        let (column, row) = (rng.below(BOARD_COLUMNS) as f64, rng.below(BOARD_ROWS) as f64);
+        let round = |v: f64| (v * 10.0).round() / 10.0;
+        (
+            round((column - columns / 2.0) * REGION + rng.float() * (REGION - 300.0)),
+            round((row - rows / 2.0) * REGION + rng.float() * (REGION - 300.0)),
+        )
+    };
+    let hues = ["yellow", "blue", "green", "pink", "orange", "purple"];
+    let mut items: Vec<Value> = Vec::new();
+    for _ in 0..BOARD_FRAMES {
+        let (x, y) = spot(rng);
+        items.push(
+            json!({ "id": rng.id(), "type": "frame", "x": x, "y": y, "width": 1600, "height": 900,
+                           "title": sentence(rng, 3), "hue": null }),
+        );
+    }
+    let mut anchors: Vec<(String, f64, f64)> = Vec::new();
+    for _ in 0..BOARD_NOTES {
+        let (x, y) = spot(rng);
+        let id = rng.id();
+        anchors.push((id.clone(), x, y));
+        items.push(
+            json!({ "id": id, "type": "note", "x": x, "y": y, "width": 200, "height": 200, "rotate": 0,
+                           "hue": *rng.pick(&hues), "text": sentence(rng, 8), "fontSize": 20, "bold": false }),
+        );
+    }
+    for _ in 0..BOARD_SHAPES {
+        let (x, y) = spot(rng);
+        let id = rng.id();
+        anchors.push((id.clone(), x, y));
+        items.push(
+            json!({ "id": id, "type": "shape", "shape": "rounded", "x": x, "y": y, "width": 160,
+                           "height": 90, "rotate": 0, "hue": *rng.pick(&hues), "fill": true,
+                           "text": sentence(rng, 3), "bold": false }),
+        );
+    }
+    for _ in 0..BOARD_TEXTS {
+        let (x, y) = spot(rng);
+        items.push(
+            json!({ "id": rng.id(), "type": "text", "x": x, "y": y, "width": 420, "text": sentence(rng, 12),
+                           "fontSize": 24, "font": "inter", "hue": null, "rotate": 0, "bold": false }),
+        );
+    }
+    for _ in 0..BOARD_IMAGES {
+        let (x, y) = spot(rng);
+        items.push(
+            json!({ "id": rng.id(), "type": "image", "ref": format!("{}.jpg", rng.id()), "x": x, "y": y,
+                           "width": 400, "ratio": 0.75, "rotate": 0 }),
+        );
+    }
+    for _ in 0..BOARD_CONNECTORS {
+        let (from, to) = (rng.pick(&anchors).clone(), rng.pick(&anchors).clone());
+        items.push(json!({ "id": rng.id(), "type": "connector",
+                           "from": { "item": from.0, "side": "right", "point": { "x": from.1 + 200.0, "y": from.2 + 100.0 } },
+                           "to": { "item": to.0, "point": { "x": to.1, "y": to.2 + 45.0 } },
+                           "path": "curve", "arrow": "end", "dashed": false, "hue": null, "label": sentence(rng, 2) }));
+    }
+    for _ in 0..BOARD_STROKES {
+        let (mut x, mut y) = spot(rng);
+        let points: Vec<Value> = (0..16 + rng.below(17))
+            .map(|_| {
+                x += rng.float() * 8.0;
+                y += rng.float() * 4.0 - 2.0;
+                json!({ "x": (x * 10.0).round() / 10.0, "y": (y * 10.0).round() / 10.0, "p": 0.5 })
+            })
+            .collect();
+        items.push(
+            json!({ "id": rng.id(), "type": "stroke", "tool": "pen", "color": "currentColor", "size": 3,
+                           "points": points }),
+        );
+    }
+    // Empilement : l'ordre de création, par des clés à partie entière fixe (`b00`, `b01`…,
+    // `c000`…), valides pour le cœur.
+    const DIGITS: &[u8] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+    for (n, item) in items.iter_mut().enumerate() {
+        let digit = |power: u32| DIGITS[(n / 62usize.pow(power)) % 62] as char;
+        item["z"] = json!(format!("c{}{}{}", digit(2), digit(1), digit(0)));
+    }
+    json!({ "schema": 1, "background": "dots", "items": items })
+}
+
 /// Crée la base de référence dans `store` (vide) ; renvoie les pages remarquables.
 pub fn generate(store: &SqliteStore) -> inkoi_core::Result<Landmarks> {
     let mut rng = Rng::new(SEED);
@@ -409,10 +514,28 @@ pub fn generate(store: &SqliteStore) -> inkoi_core::Result<Landmarks> {
         }
         Ok(())
     })?;
+    // Tableau blanc de référence (ADR 0023), après les 5 000 pages et d'une autre graine : le
+    // reste de la base est le même, à l'octet près, qu'avant lui.
+    let mut rng = Rng::new(SEED ^ 0x0B0A_4D00);
+    let heavy_whiteboard = rng.id();
+    store.import_page(&Page {
+        id: heavy_whiteboard.clone(),
+        parent_id: Some(pages[0].0.clone()),
+        title: "Atelier de référence".into(),
+        icon: None,
+        cover: None,
+        kind: PageKind::Whiteboard,
+        content: whiteboard(&mut rng),
+        schema: 1,
+        position: TOTAL as f64,
+        created_at: now - Duration::days(30),
+        updated_at: now - Duration::minutes(1),
+    })?;
     Ok(Landmarks {
         heavy_document,
         heavy_notebook,
         heavy_database,
         most_linked: hub.0,
+        heavy_whiteboard: Some(heavy_whiteboard),
     })
 }

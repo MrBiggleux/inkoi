@@ -17,6 +17,9 @@ pub enum PageKind {
     Folder,
     /// Contenu `DiagramContent` versionné (`docs/formats/diagram.md`).
     Diagram,
+    /// Tableau blanc infini (ADR 0023) : contenu `WhiteboardContent` (`docs/formats/whiteboard.md`),
+    /// rangé par régions (`whiteboard.rs`).
+    Whiteboard,
     /// Contenu `PortfolioContent` versionné (`docs/formats/portfolio.md`).
     Portfolio,
     /// Projet Livre (ADR 0016) : contenu `BookContent`, la mise en page (`docs/formats/book.md`) ;
@@ -34,13 +37,14 @@ pub enum PageKind {
 
 impl PageKind {
     /// Types connus de cette version, dans l'ordre du menu « Nouveau ».
-    pub const KNOWN: [PageKind; 10] = [
+    pub const KNOWN: [PageKind; 11] = [
         PageKind::Document,
         PageKind::Notebook,
         PageKind::Database,
         PageKind::Spreadsheet,
         PageKind::Folder,
         PageKind::Diagram,
+        PageKind::Whiteboard,
         PageKind::Portfolio,
         PageKind::Book,
         PageKind::Project,
@@ -55,6 +59,7 @@ impl PageKind {
             PageKind::Spreadsheet => "spreadsheet",
             PageKind::Folder => "folder",
             PageKind::Diagram => "diagram",
+            PageKind::Whiteboard => "whiteboard",
             PageKind::Portfolio => "portfolio",
             PageKind::Book => "book",
             PageKind::Project => "project",
@@ -73,6 +78,7 @@ impl PageKind {
             "spreadsheet" => PageKind::Spreadsheet,
             "folder" => PageKind::Folder,
             "diagram" => PageKind::Diagram,
+            "whiteboard" => PageKind::Whiteboard,
             "portfolio" => PageKind::Portfolio,
             "book" => PageKind::Book,
             "project" => PageKind::Project,

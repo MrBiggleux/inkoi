@@ -3,7 +3,9 @@
 - Statut : **accepté** (7 décembre 2026 ; proposé le même jour), avec les onze réponses proposées : voir
   « Décisions prises à l'acceptation », en fin de fichier. **Amendement du § 2 accepté** en décembre 2026, après le
   prototype W1.0 : canevas maison gardé, zoom minimum à 2 %, mémoire des tuiles bornée, remèdes du rendu sur un
-  poste lent gardés comme des options.
+  poste lent gardés comme des options. **Deux amendements du § 4 acceptés** le 8 décembre 2026, après les constats du
+  lot W1.1 : les objets qui ne sont pas des tracés vivent dans l'état de l'enveloppe, et la copie figée qu'un appareil
+  resté en arrière republie n'apporte que ses métadonnées.
 - Épique : aucune encore. Les lots du § 9 entreront à part dans `scripts/github/backlog.mjs` et la
   [ROADMAP](../ROADMAP.md), avec l'accord de l'auteur, sous un code libre (`W1` est proposé).
 - Révise : l'ADR [0008](0008-bibliotheques-de-diagrammes.md) pour son tableau blanc (« React Flow pour tout, encre et
@@ -450,6 +452,15 @@ d'échange : celle de `get_page`, de l'archive, de la corbeille, des versions et
   positions et largeurs à une page : seules les transformations de `pageObjects.ts` et de `lasso.ts` se reprennent.
 - **Évolution** : un champ facultatif ou un type d'objet nouveau garde le schéma 1. Un changement de sens d'un champ
   passe au schéma 2, que les versions d'avant ouvrent en lecture seule.
+- **Ce que demandera un schéma 2** (relevé au second tour du lot W1.1) : tant qu'une version ne sait pas écrire le
+  schéma d'un tableau, ses états avancent avec les journaux reçus et sa table ne bouge pas (`whiteboard_absorbs`
+  est faux). Après la mise à jour, la table est donc en retard sur des états qu'elle n'a jamais absorbés, alors que
+  la réception d'un journal de l'enveloppe ne réécrit que les régions de la différence entre l'état d'avant et
+  celui d'après (`refresh_whiteboard_envelope`), en supposant que la table avait absorbé l'état d'avant. Le lot qui
+  ajoutera le schéma 2 devra remettre la table au niveau de **tous** ses états la première fois que la version
+  sait l'écrire (à l'ouverture de la base, avant toute écriture et avant le premier journal reçu), comme au retour
+  de la corbeille (`absorb_whiteboard_states`, sans état d'avant : chaque région comparée à ses états). Aucun
+  chemin n'y mène dans ce lot : il n'existe qu'un schéma.
 
 **Rangement dans la base** (migration d'ajout seul, en transaction, précédée d'une sauvegarde, essayée sur la base
 v0.1) :
@@ -493,21 +504,29 @@ v0.1) :
 
 ### 4. Synchronisation, fusion et versions
 
-- **Un état Yjs par région**, plus un état du tableau pour l'enveloppe (cadres et connecteurs compris).
+- **Un état Yjs du tableau pour l'enveloppe, et un état par région pour ses seuls tracés.** L'état de l'enveloppe
+  porte les champs du tableau et **tous les objets qui ne sont pas des tracés** (cadres, connecteurs, post-its,
+  formes, textes, images, objets inconnus) ; une région sans tracé n'a pas d'état. _Amendement du 8 décembre 2026,
+  accepté par l'auteur ce jour-là_ : le texte d'origine disait « un état Yjs par région, plus un état du tableau pour
+  l'enveloppe (cadres et connecteurs compris) », et tenait les post-its, formes, textes et images dans l'état de leur
+  région. Le rangement en base ne change pas : une région rangée porte ses tracés et ses objets, la page légère et la
+  lecture par régions restent celles du § 3.
 - **Identifiant d'un état de région : `<tableau>@<rx>,<ry>`**, pas `#`. Le `#` est le séparateur des pages de carnet
   (`ynotebook.rs`, `PAGE_SEPARATOR`) : `apply_remote_doc` envoie tout identifiant qui en contient vers
   `refresh_notebook`, et `split_doc_id` sert aussi à trouver la page propriétaire d'un état et le format de son
   journal (quatre appels, tous dans `ydoc.rs`). Ces appels passent par une seule fonction, qui rend la page
   propriétaire et la nature de l'état (page de carnet, région de tableau, page entière) ; un essai vérifie qu'un état
   de région n'atteint jamais le chemin des carnets, et l'inverse. Les identifiants de page sont des UUID, sans `@`.
-- **Fusion, une nouveauté** : dans une région, une carte `wbItems`, une entrée par objet, **elle-même une carte de
-  champs** (texte JSON). Ni les carnets ni les diagrammes ne font cela : dans un carnet, `images` et `texts` sont
+- **Fusion, une nouveauté** : dans l'état de l'enveloppe, une carte `wbItems`, une entrée par objet, **elle-même une
+  carte de champs** (texte JSON). Ni les carnets ni les diagrammes ne font cela : dans un carnet, `images` et `texts` sont
   chacun un seul champ de la page, et un tracé modifié est retiré puis réinséré ; dans un diagramme, une forme est une
   seule valeur JSON. La carte de champs permet de déplacer un post-it sur un appareil et de changer sa teinte sur
   l'autre en gardant les deux.
   - **Coût** : une carte Yjs et ses métadonnées par objet, et un élément par champ écrit. **Les tracés n'en ont pas** :
-    un tracé reste une seule valeur, comme dans un carnet, ce qui limite le surcoût aux quelque 2 000 objets du
-    tableau de référence. Poids de l'état et temps d'amorce mesurés au lot W1.1.
+    un tracé reste une seule valeur, comme dans un carnet, dans la carte `wbItems` de l'état de sa région, ce qui
+    limite le surcoût aux quelque 2 000 objets du tableau de référence. Poids de l'état et temps d'amorce mesurés au
+    lot W1.1. Depuis l'amendement, écrire un objet relit l'état de l'enveloppe, donc tous les objets du tableau : le
+    coût d'une écriture suit leur nombre, pas celui de la région (« Constats du lot W1.1 », plus bas).
   - **Ce qui l'emporte** : un même champ changé des deux côtés suit le dernier écrivain. Un objet supprimé d'un côté
     et modifié de l'autre est supprimé (la carte retirée emporte ses champs).
   - **Texte d'un post-it, d'une forme ou d'un texte** : modifié sur deux appareils hors ligne, le dernier écrivain
@@ -518,9 +537,17 @@ v0.1) :
     dans le tableau de référence), mesuré au lot W1.1.
   - **Essais du lot W1.1** : déplacement contre teinte, suppression contre modification, deux frappes dans le même
     post-it, changement de région contre modification, trois appareils dont un resté en arrière.
-- **Objet qui change de région pendant qu'un autre appareil le modifie** : il peut se retrouver dans les deux
-  régions, avec le même identifiant. Le cœur garde les deux, et donne un nouvel identifiant au second à sa prochaine
-  écriture : un doublon visible, rien de perdu (même parti que l'ADR 0005 pour les blocs déplacés).
+- **Objet qui change de région pendant qu'un autre appareil le modifie.** _Amendement du 8 décembre 2026, accepté
+  par l'auteur ce jour-là._
+  - **Objet à carte de champs** (tout sauf un tracé) : il n'a qu'une entrée, dans l'état de l'enveloppe. Changer de
+    région, c'est changer ses champs de position, fusionnés champ par champ comme les autres : déplacé d'un côté et
+    modifié de l'autre (teinte, texte), il garde les deux changements, en un seul exemplaire ; déplacé vers deux
+    régions par deux appareils, il n'est que dans une, celle du dernier écrivain de chaque champ de position.
+  - **Tracé** : il peut se retrouver dans les deux régions, avec le même identifiant. Le cœur garde les deux, et
+    donne un nouvel identifiant au second à sa prochaine écriture : un doublon visible, rien de perdu (même parti que
+    l'ADR 0005 pour les blocs déplacés). C'était, dans le texte d'origine, la règle de tous les objets ; l'essai du
+    lot W1.1 a montré qu'elle ne tenait pas pour un objet à carte de champs (la carte retirée de l'ancienne région
+    emportait le changement de l'autre appareil).
 - **Journal du coffre : format 4** pour tous les états d'un tableau (région et enveloppe), décidé par
   `ydoc::update_format` selon le type de la page. L'ADR 0022 a pris le format 3 pour les carnets : le format 4 ne
   s'écrit qu'après lui. Une version lit tous les formats jusqu'au plus grand qu'elle connaît ; une version qui
@@ -536,6 +563,22 @@ v0.1) :
   (« Créée par une version plus récente d'Inkoi »), et s'ouvre sur cet avertissement, sans aperçu
   (`ReadOnlyPage.tsx`). Elle n'est jamais réécrite ; une archive faite sur cet appareil emporte la copie figée. Les
   réglages de synchronisation comptent les journaux arrêtés, comme pour l'ADR 0020. Tout revient à la mise à jour.
+- **Ce que l'appareil à jour fait de cette copie figée.** _Amendement du 8 décembre 2026, accepté par l'auteur ce
+  jour-là._ L'appareil resté en arrière ne réécrit pas sa copie, mais il la **republie**, sans `yjs`, après chaque
+  version de page reçue (point 5 des constats). Pour un tableau tenu en Yjs :
+  - une version de page reçue sans `yjs` **n'apporte que ses métadonnées** (titre, icône, place, apparence,
+    corbeille, archive). Le contenu de l'appareil à jour ne bouge pas, et la copie figée ne devient **jamais** une
+    page « (version en conflit) », même si l'appareil à jour a dessiné entre-temps ;
+  - si ces métadonnées sont déjà celles de l'appareil, il **ne répond pas** par une version de page : sans cela, les
+    deux appareils se renverraient le tableau à chaque passage. Un vrai changement fait sur l'appareil resté en
+    arrière (titre, place) est pris, et dit une fois aux autres ;
+  - « tenu en Yjs ailleurs » se lit sur **toutes** les versions de page du coffre, pas sur la seule qui l'emporte :
+    la copie figée prolonge la version de l'appareil à jour, et un appareil qui rejoint attend les journaux au lieu
+    d'amorcer ses propres états depuis elle.
+
+  La règle ne vaut que pour les tableaux : celle des documents, carnets et diagrammes (`docs/SYNC-FORMAT.md` § 4) ne
+  change pas.
+
 - **Versions de la page (ADR 0018)** : un morceau par région, plus l'enveloppe, comme les pages d'un carnet. Deux
   versions qui ne diffèrent que d'un tracé ne stockent qu'une région de plus. Restaurer écrit les régions comme une
   modification ordinaire (transaction Yjs par région).
@@ -728,14 +771,124 @@ points 1, 2, 3 et 5 sont acceptés tels que proposés : canevas maison gardé, z
 bornée selon la plateforme et la densité, latence et fluidité jugées dans l'application avant de déclarer les cibles
 tenues.
 
+## Constats du lot W1.1 (8 décembre 2026)
+
+Le lot W1.1 (#619) a posé le cœur du tableau. Ce qu'il a essayé et mesuré, et ce que cela change à ce texte.
+
+### L'essai sur le code d'avant
+
+Sonde exécutée sur le commit `e87132f` (version 0.2.0-beta.11, avant tout code du tableau), gardée dans
+`crates/inkoi-sync/tests/fixtures/sonde_tableau_avant.rs`. Un appareil à jour y est joué par ce qu'il écrit dans le
+coffre : une version de page de type `whiteboard`, des journaux au format 4, une version nommée.
+
+1. **La page reçue est gardée telle quelle** : type `Unknown("whiteboard")`, schéma 1, contenu entier dans
+   `pages.content`. Écrire son contenu est refusé (`ReadOnlyContent`), en créer une aussi (`UnknownKind`). La
+   recherche la trouve par son titre, pas par le texte d'un post-it. Corbeille puis retour, version nommée, archive :
+   type et contenu gardés. Renommer et déplacer la page sont permis, et publient la copie figée.
+2. **Le format 4 arrête le journal** : trois journaux comptés « d'une version plus récente » à chaque passage, aucun
+   illisible, **aucun état en base**. Le garde-fou du § 4 tient.
+3. **Au format 1, il n'aurait pas tenu** : la même sonde avec des journaux au format 1 laisse deux états en base
+   (l'enveloppe et `<tableau>@0,0`) que le code d'avant ne relit jamais, sans toucher à la page. La question laissée
+   ouverte plus bas (« ce qu'une version d'avant fait d'un état Yjs reçu pour une page de type inconnu ») a donc sa
+   réponse : elle le range sans le comprendre ; le format 4 l'évite.
+4. **Une version nommée au rangement inconnu** est comptée illisible à chaque passage si son enregistrement est au
+   format 1, « plus récente » s'il est au format 2. Le lot écrit donc au format 2 les versions nommées d'un tableau
+   découpé par régions, et au format 1 toutes les autres.
+5. **Ce que le § 4 ne disait pas : l'appareil d'avant republie sa copie figée.** Après chaque version de page reçue
+   pour le tableau, il publie la sienne, sans `yjs` (pour lui la page n'a pas d'état, et son contenu entre dans
+   l'empreinte). L'appareil à jour applique la règle des documents (`docs/SYNC-FORMAT.md` § 4) : il ne prend que les
+   métadonnées, garde son contenu, publie une version qui la prolonge, et range la copie figée dans une page
+   « (version en conflit) » quand elle diffère de son contenu. D'où un aller-retour d'une version de page à chaque
+   passage tant que l'appareil d'avant n'est pas à jour, et une copie par copie figée différente. Rien n'est perdu ni
+   écrasé. **Décision du 8 décembre 2026** (premier amendement, plus bas) : pour un tableau, ni copie ni réponse.
+
+### Les fusions et le poids des états
+
+- **Déplacement contre teinte, suppression contre modification, deux frappes dans le même post-it, trois appareils
+  dont un resté en arrière** : essayés, conformes au § 4 (`ywhiteboard/tests.rs`, `tests/whiteboard_sync.rs`).
+- **Changement de région contre modification : le § 4 d'origine ne tenait qu'en partie.** Un tracé retouché sur
+  place pendant qu'un autre appareil le déplace se retrouve bien dans les deux régions, et le second reçoit un
+  identifiant à sa prochaine écriture. Un objet à carte de champs déplacé vers deux régions différentes aussi. Mais
+  un objet à carte de champs **déplacé d'un côté et modifié sur place de l'autre** (teinte, texte) n'était qu'à sa
+  nouvelle place : la carte retirée de l'ancienne région emportait le champ changé, comme pour une suppression. Pas
+  de doublon, et le changement de l'autre appareil perdu : la conséquence de deux choix du même § 4 (un état par
+  région, une carte par objet). **Décision du 8 décembre 2026** (second amendement, plus bas) : ces objets quittent
+  l'état de leur région pour celui de l'enveloppe.
+- **Page et journaux dans le désordre : ce que le § 4 ne disait pas.** Un tableau a un journal par état, et rien ne
+  garantit l'ordre dans lequel la page et ses journaux arrivent. La relecture du lot a montré qu'un tracé d'un autre
+  appareil était effacé quand le journal de l'enveloppe arrivait après ceux des régions : la page s'écrivait d'après
+  sa copie figée, en retard sur les états déjà reçus, et l'écriture suivante alignait l'état de la région sur cette
+  table. La règle retenue : **l'état d'une région ne s'aligne jamais sur une table qui ne l'a pas absorbé**. Elle se
+  tient à l'écriture de la page reçue : une partie dont l'état est ici est rangée d'après lui, une partie dont l'état
+  n'est pas arrivé attend son journal et ne s'écrit pas. Le retour de la corbeille fait suivre de même à chaque partie
+  l'état reçu entre-temps. Détail dans `docs/SYNC-FORMAT.md` (« Page et journaux dans le désordre ») ; essais avec de
+  vrais passages dans `tests/whiteboard_sync.rs`.
+- **Poids et temps** sur le tableau de référence (20 000 tracés, 2 000 objets, 320 régions) : voir
+  `docs/PERFORMANCE.md`, « Tableau blanc : cœur (lot W1.1) ».
+
+### Amendements du § 4, acceptés le 8 décembre 2026
+
+Les deux écarts (point 5 de l'essai, changement de région) ont été soumis à l'auteur avec la PR du lot. Il a accepté
+les deux amendements le 8 décembre 2026 ; ils sont écrits dans le § 4 et implémentés dans ce lot.
+
+**1. La copie figée qu'un appareil d'avant republie n'apporte que ses métadonnées.** Pour un tableau tenu en Yjs,
+une version de page sans `yjs` ne donne que titre, icône, place, apparence, corbeille et archive ; elle ne crée
+jamais de page « (version en conflit) » ; l'appareil à jour n'y répond pas quand ces métadonnées sont déjà les
+siennes. Ce que les essais avec de vrais passages tiennent (`tests/whiteboard_sync.rs`) :
+
+- la copie figée revient, l'appareil à jour n'écrit rien dans le coffre, et l'appareil d'avant n'a plus rien à
+  republier : l'aller-retour s'arrête ;
+- l'appareil à jour dessine entre deux passages : aucune copie, aucun conflit signalé ;
+- l'appareil d'avant renomme vraiment : le titre arrive sur les appareils à jour, qui gardent leurs dessins ; un seul
+  d'entre eux le redit, une fois ;
+- un appareil rejoint alors que la copie figée l'emporte et que les journaux ne sont pas encore copiés : il attend,
+  en lecture seule, et n'amorce rien.
+
+Ce que la règle ne couvre pas :
+
+- **renommage des deux côtés à la fois** : la règle générale décide (`Candidate::key` : la version tenue en Yjs
+  l'emporte), le titre de l'appareil d'avant est perdu et le conflit est signalé, sans copie ;
+- **copie figée lue seule** : un appareil à jour qui rejoint et ne trouve dans le coffre que la version de l'appareil
+  d'avant (ni celle de l'appareil à jour, ni aucun journal du tableau : le client de synchronisation des fichiers n'a
+  copié que ce dossier) la prend pour un tableau ordinaire et amorce ses états depuis elle. L'amorce ne dépend que du
+  contenu : si la copie figée est celle de l'amorce d'origine, les états sont les mêmes ; sinon (tableau renommé
+  après avoir été dessiné), ils sont rivaux. Le lever demande de toucher à la règle générale des versions de page
+  (une version dominée, lue plus tard, n'est plus examinée) : laissé à un lot à part, avant W1.2.
+
+**2. Les objets à carte de champs vivent dans l'état de l'enveloppe.** L'état d'une région ne porte plus que ses
+tracés. Un changement de région devient un changement de champs de position, fusionné champ par champ :
+`a_region_change_against_a_change` tient que la teinte, le texte, ou les deux, sont gardés avec le déplacement, et
+`two_moves_to_two_regions_leave_a_single_item` qu'un objet déplacé vers deux régions par deux appareils n'a qu'un
+exemplaire. Ce qui en découle :
+
+- **forme des états** : changée sans format 5 du journal (aucun tableau n'existe avant le lot W1.2, et le format 4
+  n'a été écrit par aucune version publiée) ;
+- **règle des états et des tables** : « un état ne s'aligne jamais sur une table qui ne l'a pas absorbé » vaut pour
+  les tracés d'une région et, maintenant, pour l'enveloppe. Une écriture d'objet ne touche dans l'état de l'enveloppe
+  que les objets écrits ou retirés ; à la réception d'un journal de l'enveloppe, seules les régions dont les objets
+  ont changé sont réécrites (différence avant et après) ;
+- **identifiants** : un objet a un identifiant unique sur tout le tableau, un tracé un identifiant unique dans sa
+  région ; le doublon reçoit un nouvel identifiant à sa prochaine écriture, comme avant ;
+- **coût** : écrire un objet relit l'état de l'enveloppe, donc les quelque 2 000 objets du tableau de référence, au
+  lieu de ceux d'une région. Sur le tableau de référence, dans le conteneur de mesure : 16 à 30 ms pour une frappe
+  dans un post-it ou un déplacement (5 à 9 ms avant), et 28 à 44 ms pour la plus lente de quatre-vingts frappes de
+  suite, quand l'état est réécrit en entier. La cible de 50 ms par écriture tient donc pour un objet, de peu pour
+  cette frappe-là, avec une marge qui se réduit quand le nombre d'objets grandit. Elle n'est pas tenue pour une
+  sélection de 200 objets répartis sur 38 régions, ni avant ni après l'amendement (87 à 165 ms, puis 71 à 104 ms : le
+  temps est celui de la réécriture des régions rangées, que l'amendement ne change pas). Recevoir une modification
+  d'objet faite ailleurs coûte plus qu'avant (4 à 7 ms, puis 128 à 141 ms : l'état de l'enveloppe passe par le chemin
+  commun à tous les états, puis est lu deux fois pour la différence), hors du fil de l'interface. Le lot W1.1
+  garde l'amendement avec ces deux lignes connues, qu'il ne corrige pas. Chiffres dans `docs/PERFORMANCE.md`,
+  « Tableau blanc : cœur (lot W1.1) », « Second tour ».
+
 ## Ce qui n'a pas été vérifié
 
 - **Les deux moteurs dans une vraie WebView** : le prototype W1.0 (§ 2) a été mesuré dans Chromium et WebKit sans
   interface, sur un conteneur Linux lent sans GPU et sur un Mac rapide (Chromium avec et sans GPU ; WebKit de macOS,
   GPU non vérifié). Restent à mesurer dans WKWebView, WebView2 et WebKitGTK de Tauri, au stylet : la latence, les
   images réellement présentées et la mémoire de la WebView, canevas compris. La méthode est prête
-  (`spikes/whiteboard/README.md`). Le coût d'un état Yjs de 20 000 tracés reste estimé, le prototype n'enregistrant
-  rien.
+  (`spikes/whiteboard/README.md`). Le coût d'un état Yjs de 20 000 tracés, que le prototype n'enregistrait pas,
+  est mesuré au lot W1.1 (`docs/PERFORMANCE.md`, « Tableau blanc : cœur (lot W1.1) »).
 - **Un poste modeste avec GPU**, par exemple un portable Windows et sa WebView2 : ni le conteneur (lent, sans GPU) ni
   le M4 Pro (rapide) ne lui ressemblent, et l'écart entre les deux n'est attribué ni au processeur, ni au GPU, ni au
   portage de WebKit.
@@ -745,11 +898,13 @@ tenues.
   options, ne sont pas essayés ;
   seule la cause du zoom lent dans WebKit sans GPU l'est, en cachant la couche des objets ou ses ombres.
 - **Le coût d'un retour sur une zone dont les tuiles ont été oubliées**, une fois le plafond de mémoire atteint.
-- **La carte de champs par objet et le `Y.Text` des post-its** : poids de l'état, temps d'amorce et comportement des
-  fusions décrits au § 4 sont lus dans le fonctionnement de Yjs, pas essayés ; ils le seront au lot W1.1.
-- **Ce qu'une version d'avant fait d'un état Yjs reçu pour une page de type inconnu** : `apply_remote_doc` ne
-  regarde pas le type de la page (`ydoc.rs:1378-1418`), mais la suite n'a pas été suivie jusqu'au bout. Le format 4
-  propre aux tableaux rend la question sans objet ; un essai sur le code d'avant le confirmera au lot W1.1.
+- **La carte de champs par objet et le `Y.Text` des post-its** : essayés et mesurés au lot W1.1 (« Constats du lot
+  W1.1 », plus haut). Reste non vérifié : leur comportement avec une vraie interface qui envoie le texte à chaque
+  frappe (lot W1.3).
+- **Ce qu'une version d'avant fait d'un état Yjs reçu pour une page de type inconnu** : essayé au lot W1.1 (point 3
+  de l'essai sur le code d'avant).
+- **Une vraie version publiée d'avant** devant un tableau : la sonde du lot W1.1 fait tourner le cœur du commit
+  `e87132f` dans ses essais, pas l'application installée, ni sur macOS ni sur Windows.
 - **Les thèmes d'Excalidraw** au-delà du clair et du sombre : repris de l'ADR 0008, pas revérifiés. Le poids, la
   licence et l'origine des polices, eux, ont été vérifiés sur la version 0.18.1.
 - **Le pincement du pavé tactile** (reçu comme une molette avec Ctrl dans Chromium) dans les trois WebView :

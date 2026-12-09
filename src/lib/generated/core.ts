@@ -1,7 +1,7 @@
 // Généré depuis `crates/inkoi-core/src/model.rs` par `ts_export.rs` : ne pas modifier.
 // Régénérer : INKOI_BLESS=1 cargo test -p inkoi-core ts_export
 
-export type PageKind = "document" | "notebook" | "database" | "spreadsheet" | "folder" | "diagram" | "portfolio" | "book" | "project" | "dashboard";
+export type PageKind = "document" | "notebook" | "database" | "spreadsheet" | "folder" | "diagram" | "whiteboard" | "portfolio" | "book" | "project" | "dashboard";
 
 export type PageSummary = { id: string, parentId: string | null, 
 /**
@@ -520,11 +520,63 @@ parentId?: string, };
 
 export type ManuscriptImported = { bookId: string, parts: number, chapters: number, };
 
+export type RegionKey = { rx: number, ry: number, };
+
+export type Bounds = { minX: number, minY: number, maxX: number, maxY: number, };
+
+export type WhiteboardRegionSummary = { rx: number, ry: number, 
+/**
+ * Nombre d'objets ; 0 : la région vient d'être vidée.
+ */
+count: number, 
+/**
+ * Bornes de ce qu'elle contient ; absentes si aucun de ses objets n'a de boîte.
+ */
+bounds: Bounds | null, };
+
+export type WhiteboardRegion = { rx: number, ry: number, items: unknown[], };
+
+export type WhiteboardPlaceAt = "front" | "back" | "above";
+
+export type WhiteboardPlace = { 
+/**
+ * L'objet à placer : un de ceux de `items`, ou un objet déjà dans le tableau.
+ */
+id: string, at: WhiteboardPlaceAt, 
+/**
+ * Pour `above` : l'objet de référence.
+ */
+item: string | null, };
+
+export type WhiteboardWrite = { items: unknown[], removed: Array<string>, places: Array<WhiteboardPlace>, 
+/**
+ * Fond du tableau (`none`, `dots`, `grid`, `lines`) ; absent : inchangé.
+ */
+background: string | null, };
+
+export type WhiteboardItemWritten = { id: string, 
+/**
+ * Clé d'empilement écrite.
+ */
+z: string, 
+/**
+ * Région où il est rangé ; absente : dans l'enveloppe (cadre, connecteur).
+ */
+region: RegionKey | null, };
+
+export type WhiteboardRenamed = { from: string, to: string, region: RegionKey, };
+
+export type WhiteboardWritten = { items: Array<WhiteboardItemWritten>, 
+/**
+ * Régions réécrites, avec leur nombre d'objets et leurs bornes d'après l'écriture.
+ */
+regions: Array<WhiteboardRegionSummary>, renamed: Array<WhiteboardRenamed>, updatedAt: string, };
+
 /** Types de page connus de cette version, dans l'ordre du menu « Nouveau ». */
-export const PAGE_KINDS: readonly PageKind[] = ["document", "notebook", "database", "spreadsheet", "folder", "diagram", "portfolio", "book", "project", "dashboard"];
+export const PAGE_KINDS: readonly PageKind[] = ["document", "notebook", "database", "spreadsheet", "folder", "diagram", "whiteboard", "portfolio", "book", "project", "dashboard"];
 
 /** Dernier schéma de contenu que cette version sait lire et écrire, par type de page. */
-export const CURRENT_SCHEMAS: Readonly<Record<PageKind, number>> = { document: 2, notebook: 3, database: 2, spreadsheet: 1, folder: 1, diagram: 1, portfolio: 1, book: 1, project: 1, dashboard: 1 };
+export const CURRENT_SCHEMAS: Readonly<Record<PageKind, number>> = { document: 2, notebook: 3, database: 2, spreadsheet: 1, folder: 1, diagram: 1, whiteboard: 1, portfolio: 1, book: 1, project: 1, dashboard: 1 };
 
 /** Schéma d'une page neuve, sans contenu, par type de page. */
-export const EMPTY_SCHEMAS: Readonly<Record<PageKind, number>> = { document: 1, notebook: 2, database: 1, spreadsheet: 1, folder: 1, diagram: 1, portfolio: 1, book: 1, project: 1, dashboard: 1 };
+export const EMPTY_SCHEMAS: Readonly<Record<PageKind, number>> = { document: 1, notebook: 2, database: 1, spreadsheet: 1, folder: 1, diagram: 1, whiteboard: 1, portfolio: 1, book: 1, project: 1, dashboard: 1 };

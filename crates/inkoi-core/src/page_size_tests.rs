@@ -743,6 +743,57 @@ fn raw(store: &SqliteStore) -> (String, String, u16) {
         .unwrap()
 }
 
+/// Un carnet et un tableau blanc gardés entiers dans la même base : la sauvegarde faite avant de
+/// ranger les pages du carnet est aussi celle d'avant le rangement du tableau. Une seule copie de
+/// la base par ouverture.
+#[test]
+fn one_backup_covers_the_notebooks_and_the_boards_stored_at_the_same_opening() {
+    let dir = tempfile::TempDir::new().unwrap();
+    let path = file_with_a_notebook_kept_whole(dir.path());
+    content::as_version_knowing_notebooks(NOTEBOOK_SCHEMA, || {
+        let store = SqliteStore::open(&path).unwrap();
+        let board = Page {
+            kind: PageKind::Unknown("whiteboard".into()),
+            ..received(
+                "tableau",
+                1,
+                json!({ "schema": 1, "items": [{ "id": "n1", "type": "note", "x": 0, "y": 0, "width": 200,
+                                                  "height": 200, "text": "Idée", "z": "a0" }] }),
+            )
+        };
+        store.import_page(&board).unwrap();
+    });
+    assert!(backups(dir.path()).is_empty(), "rien de rangé jusque-là");
+    let regions = |store: &SqliteStore| -> i64 {
+        store
+            .conn
+            .query_row(
+                "SELECT count(*) FROM whiteboard_regions WHERE board_id = 'tableau'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap()
+    };
+
+    let store = SqliteStore::open(&path).unwrap();
+    assert_eq!(rows(&store, "carnet").len(), 2, "pages du carnet rangées");
+    assert_eq!(regions(&store), 1, "objets du tableau rangés");
+    let saved = backups(dir.path());
+    assert_eq!(saved.len(), 1, "{saved:?}");
+    assert!(saved[0].ends_with("-before-notebook-pages.db"), "{saved:?}");
+    // La copie est bien celle d'avant les deux rangements.
+    let copy = rusqlite::Connection::open(dir.path().join("backups").join(&saved[0])).unwrap();
+    let (pages, boards): (i64, i64) = copy
+        .query_row(
+            "SELECT (SELECT count(*) FROM notebook_pages WHERE notebook_id = 'carnet'),
+                    (SELECT count(*) FROM whiteboard_regions)",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!((pages, boards), (1, 0));
+}
+
 /// Écart relevé par l'essai sur le code d'avant : un carnet reçu au schéma 3 par une version qui
 /// ne connaissait que le schéma 2 reste entier dans son JSON, et la table peut garder ses pages
 /// d'avant. Une fois Inkoi à jour, ses pages sont rangées à l'ouverture, après une sauvegarde,

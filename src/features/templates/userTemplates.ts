@@ -1,5 +1,6 @@
 import { uid } from '@/lib/id';
 import { backend } from '@/lib/backend';
+import { hasView } from '@/lib/pageKinds';
 import type { PageKind } from '@/lib/types';
 
 const KEY = 'templates.user';
@@ -17,6 +18,14 @@ export interface UserTemplate {
 
 export async function listUserTemplates(): Promise<UserTemplate[]> {
   return (await backend.getSetting<UserTemplate[]>(KEY)) ?? [];
+}
+
+/**
+ * Modèles que cette version sait créer : un modèle d'un type inconnu ou sans vue ici (enregistré
+ * par une version plus récente, arrivé avec les réglages) reste gardé, mais n'est pas proposé.
+ */
+export async function listUsableTemplates(): Promise<UserTemplate[]> {
+  return (await listUserTemplates()).filter((template) => hasView(template.kind));
 }
 
 export async function saveUserTemplate(

@@ -50,8 +50,12 @@ describe('types de page (#94)', () => {
     expect(isReadOnlyPage({ kind: 'notebook', schema: 3 })).toBe(true);
     for (const schema of [2, 3]) expect(isWritableByCore({ kind: 'notebook', schema })).toBe(true);
     expect(isWritableByCore({ kind: 'notebook', schema: 4 })).toBe(false);
+    // Tableau blanc (ADR 0023, lot W1.1) : connu du cœur, sans vue ici avant le lot W1.2.
+    expect([drawnSchema('whiteboard'), currentSchema('whiteboard')]).toEqual([0, 1]);
+    expect(isReadOnlyPage({ kind: 'whiteboard', schema: 1 })).toBe(true);
+    expect(isWritableByCore({ kind: 'whiteboard', schema: 1 })).toBe(true);
     // Les autres types : l'interface dessine tout ce que le cœur sait écrire, et rien de plus.
-    for (const kind of PAGE_KINDS.filter((kind) => kind !== 'notebook')) {
+    for (const kind of PAGE_KINDS.filter((kind) => kind !== 'notebook' && kind !== 'whiteboard')) {
       expect(drawnSchema(kind)).toBe(currentSchema(kind));
       for (const schema of [1, 2, 3, 4])
         expect(isReadOnlyPage({ kind, schema })).toBe(!isWritableByCore({ kind, schema }));

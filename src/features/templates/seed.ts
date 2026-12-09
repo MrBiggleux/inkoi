@@ -17,6 +17,7 @@ import { VIEW_KEYS } from '@/features/database/ops';
 import { COVER_COLORS } from '@/features/theme/contentColors';
 import { backend } from '@/lib/backend';
 import { demoProject, linkDemoProject } from '@/features/project/samples';
+import { whiteboardSample } from '@/features/whiteboard/samples';
 import { t } from '@/i18n';
 import { localizeFormula } from '@/lib/formula';
 import { uid } from '@/lib/id';
@@ -449,6 +450,9 @@ export async function seedWorkspace({ demo = false }: { demo?: boolean } = {}): 
         await attachedImagesSample(),
         linkLayoutsSample(),
         await attachmentsSample(),
+        // Tableau blanc (ADR 0023) : en démo seulement. L'application n'en crée aucun au premier
+        // lancement tant que la vue n'existe pas (lot W1.2).
+        whiteboardSample(),
       ],
     });
   }

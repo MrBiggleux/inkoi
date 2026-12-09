@@ -231,6 +231,23 @@ pub const SCANNED: &[(&str, &[&str])] = &[
         "notebook_pages",
         &["notebook_id", "id", "position", "stroke_count", "meta", "strokes"],
     ),
+    // Lue : items (les images d'un tableau blanc, ADR 0023).
+    (
+        "whiteboard_regions",
+        &[
+            "board_id",
+            "rx",
+            "ry",
+            "item_count",
+            "min_x",
+            "min_y",
+            "max_x",
+            "max_y",
+            "z_min",
+            "z_max",
+            "items",
+        ],
+    ),
     // Lue : value.
     ("settings", &["key", "value"]),
     // Lue : icon.
@@ -298,6 +315,10 @@ pub const IGNORED: &[(&str, &str)] = &[
     ("writing_days", "compteur de mots"),
     ("doc_clients", "clients Yjs de cet appareil"),
     ("doc_gaps", "pages touchées par #635, repérées (#638)"),
+    (
+        "whiteboard_items",
+        "région de chaque objet d'un tableau blanc, tirée de `whiteboard_regions`",
+    ),
     ("sync_pages", "état de la synchronisation des pages"),
     (
         "sync_files",
@@ -671,6 +692,7 @@ impl SqliteStore {
         let detached = self.scan_yjs(finder, found, &pages)?;
         self.scan_rows(finder, found, &pages)?;
         self.scan_notebooks(finder, found, &pages)?;
+        self.scan_whiteboards(finder, found, &pages)?;
         self.scan_settings(finder, found)?;
         self.scan_spaces(finder, found)?;
         let latest = self.scan_versions(finder, found, &pages)?;
@@ -753,7 +775,7 @@ impl SqliteStore {
             let mut rows = stmt.query([])?;
             while let Some(row) = rows.next()? {
                 let key: String = row.get(0)?;
-                let id = key.split_once('#').map_or(key.as_str(), |(page, _)| page).to_owned();
+                let id = crate::ydoc::route_state(&key).owner.to_owned();
                 let data: Vec<u8> = row.get(1)?;
                 match pages.get(&id) {
                     Some(info) => {
@@ -880,6 +902,20 @@ impl SqliteStore {
             let detail = pages.get(&notebook).map(PageInfo::detail).unwrap_or_default();
             let source = Source::new(CitationPlace::Page, Some(notebook), None);
             found.scan(finder, &source, || detail, &[meta.as_bytes(), strokes.as_bytes()]);
+        }
+        Ok(())
+    }
+
+    /// Régions des tableaux blancs (ADR 0023) : leurs images.
+    fn scan_whiteboards(&self, finder: &Finder, found: &mut Found, pages: &HashMap<String, PageInfo>) -> Result<()> {
+        let mut stmt = self.conn.prepare("SELECT board_id, items FROM whiteboard_regions")?;
+        let mut rows = stmt.query([])?;
+        while let Some(row) = rows.next()? {
+            let board: String = row.get(0)?;
+            let items: String = row.get(1)?;
+            let detail = pages.get(&board).map(PageInfo::detail).unwrap_or_default();
+            let source = Source::new(CitationPlace::Page, Some(board), None);
+            found.scan(finder, &source, || detail, &[items.as_bytes()]);
         }
         Ok(())
     }

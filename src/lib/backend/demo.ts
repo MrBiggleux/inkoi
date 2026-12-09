@@ -86,6 +86,14 @@ import {
   type DemoAttachmentSources,
 } from './demoAttachments';
 import { DemoPages } from './demoSchema';
+import {
+  lightOutsidePlane,
+  lightWhiteboard,
+  mergeWhiteboard,
+  whiteboardContentError,
+  whiteboardRegions,
+  writeWhiteboard,
+} from './demoWhiteboard';
 import { createDemoSync, DEMO_SYNC_STARTS } from './demoSync';
 import { BackendError } from './errors';
 import type { DatabaseContent } from '@/features/database/model';
@@ -1396,7 +1404,9 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       ? { ...page, content: lightRows(page.content) }
       : page.kind === 'notebook'
         ? { ...page, content: lightNotebook(page.content) }
-        : page;
+        : page.kind === 'whiteboard'
+          ? { ...page, content: lightWhiteboard(page.content) }
+          : page;
   const findRow = (page: Page, rowId: string) => {
     const rows =
       isRecord(page.content) && Array.isArray(page.content.rows) ? page.content.rows : [];
@@ -1754,6 +1764,13 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
         const reason = bookContentError(patch.content);
         if (reason) throw new BackendError('invalidContent', id, reason);
       }
+      // Tableau blanc : chaque objet a un identifiant, et une page légère n'écrit que l'enveloppe.
+      if (patch.content !== undefined && current.kind === 'whiteboard') {
+        const reason = whiteboardContentError(patch.content);
+        if (reason) throw new BackendError('invalidContent', id, reason);
+        const outside = lightOutsidePlane(current.content, patch.content);
+        if (outside !== null) throw new BackendError('whiteboardOutOfBounds', `${id}/${outside}`);
+      }
       const content =
         patch.content === undefined
           ? undefined
@@ -1761,7 +1778,9 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
             ? mergeRowContents(current.content, patch.content)
             : current.kind === 'notebook'
               ? mergeNotebookPages(current.content, patch.content)
-              : patch.content;
+              : current.kind === 'whiteboard'
+                ? mergeWhiteboard(current.content, patch.content)
+                : patch.content;
       const page = {
         ...current,
         ...patch,
@@ -1961,6 +1980,32 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
           .filter((p) => wanted.has(p.id))
           .map((p) => [p.id, p.strokes ?? []]),
       );
+    },
+
+    async getWhiteboardRegions(pageId, regions) {
+      const page = await getPage(pageId);
+      return page.kind === 'whiteboard' ? whiteboardRegions(page.content, regions) : [];
+    },
+
+    async writeWhiteboard(pageId, write) {
+      const page = await getPage(pageId);
+      // Mêmes refus que le cœur : une autre page, un tableau d'une version plus récente.
+      if (page.kind !== 'whiteboard')
+        throw new BackendError('invalidContent', pageId, 'cette page n’est pas un tableau blanc');
+      if (!isWritableByCore(page)) throw new BackendError('readOnlyContent', pageId);
+      const { content, written } = writeWhiteboard(
+        page.content,
+        { items: [], removed: [], places: [], background: null, ...write },
+        pageId,
+        page.schema,
+        page.updatedAt,
+      );
+      pages.set(pageId, {
+        ...page,
+        content: content as Page['content'],
+        updatedAt: written.updatedAt,
+      });
+      return written;
     },
 
     async moveRowImage(pageId, rowId, request) {

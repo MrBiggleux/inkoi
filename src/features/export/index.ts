@@ -68,6 +68,8 @@ const FORMATS: Record<PageKind, ExportFormat[]> = {
   dashboard: [],
   // Livre : PDF et EPUB du livre assemblé (L1.5, L1.6).
   book: [],
+  // Tableau blanc (ADR 0023) : ses exports viennent avec sa vue, dans un lot suivant.
+  whiteboard: [],
 };
 
 export function exportFormatsFor(kind: PageKind): ExportFormat[] {

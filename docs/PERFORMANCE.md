@@ -16,13 +16,15 @@ cargo run --release -p inkoi-sync --example perf -- <dossier>
 cargo run --release -p inkoi-sync --example journal
 ```
 
-La base (`<dossier>/notylus.db`, 76 Mo) contient :
+La base (`<dossier>/notylus.db`, 142 Mo) contient :
 
 - **5 000 pages** :
   - 3 500 documents, 500 carnets, 350 bases, 250 tableurs, 300 dossiers et 100 diagrammes ;
   - les projets et les tableaux de bord de l'ADR comptent comme bases et tableurs, en attendant leurs types de page ;
 - un **document de 2 000 blocs** : titres, paragraphes, listes, tableaux, images et 300 mentions ;
 - un **carnet de 200 pages et 50 000 tracés** (#2) ;
+- un **tableau blanc de 20 000 tracés et 2 000 objets** sur 320 régions (ADR 0023), en plus des 5 000 pages, avec
+  une graine à part : il ne change rien aux autres pages ;
 - une **base de 20 000 lignes** et 15 propriétés, dont 2 formules ;
 - **30 000 liens** (mentions de pages) et **2 000 tâches datées**, réparties à moitié entre la grande base et des documents ;
 - quelques pages épinglées.
@@ -598,6 +600,287 @@ instruments 4,8 Ko gzip, générateur 1,3 Ko gzip, tous deux hors du produit.
   poste rapide, le conteneur un pire cas —, le stylet, un écran à 120 Hz, WKWebView, WebView2, WebKitGTK de Tauri, et
   la mémoire de la WebView entière (canevas compris, au Moniteur d'activité). Depuis ces mesures, `measure.mjs` écrit
   pour chaque passage le rendu annoncé par WebGL, pour qu'une mesure dise elle-même si elle a eu le GPU.
+
+## Tableau blanc : cœur (lot W1.1, 8 décembre 2026)
+
+Le cœur du type de page « Tableau blanc » (ADR 0023, lot W1.1), sans rien à l'écran. Conteneur Linux d'une session
+cloud (4 cœurs, machine partagée, donc bruyante : ce ne sont pas les valeurs du Mac de l'auteur), build `--release`.
+`main` est le commit `e87132f`. Chaque tableau donne la fourchette de **trois passages alternés** (`main`, la
+branche sur la même base, la branche sur sa propre base).
+
+Le générateur ajoute le **tableau de référence** de l'ADR 0023 comme une 5 001ᵉ page, avec une graine à part :
+20 000 tracés et 2 000 objets (post-its, formes, textes, cadres, connecteurs) sur 320 régions, 19,2 Mo de JSON. Les
+5 000 autres pages sont les mêmes qu'avant (comparées une à une ; seule diffère la date de modification de 30
+dossiers, que le générateur pose à l'heure de la génération, sur `main` aussi). La base passe de 120 à 142 Mo.
+
+### Ce que l'ADR demandait de mesurer
+
+Branche, base avec le tableau. Les lignes d'un objet (frappe dans un post-it, post-it déplacé), le poids de l'état de
+l'enveloppe et l'amorce ont changé au second tour, quand les objets ont rejoint l'état de l'enveloppe : leurs valeurs
+d'aujourd'hui sont dans « Second tour », plus bas. Ce tableau reste celui de la première pointe :
+
+| Opération                                                               |  Froid (ms) | Chaud (ms) | Cible | Remarque                                               |
+| ----------------------------------------------------------------------- | ----------: | ---------: | ----: | ------------------------------------------------------ |
+| Ouverture du tableau (page légère)                                      |   3,4 à 3,9 |  0,9 à 1,3 |   400 | enveloppe et bornes de 320 régions, aucun objet lu     |
+| Objets de 9 régions (l'écran et sa couronne)                            |   8,6 à 9,5 |  4,6 à 5,4 |     — | 677 objets                                             |
+| Lecture complète (forme d'échange)                                      |   337 à 378 |  161 à 204 |     — | synchronisation, archive, corbeille                    |
+| Tracé enregistré, sans états Yjs                                        |   5,1 à 7,2 |  4,2 à 4,8 |    50 | 1 région relue et réécrite                             |
+| Tracé enregistré quand une version automatique est due, puis le suivant |   118 à 130 |  4,2 à 4,5 |     — | une fois toutes les dix minutes : tout le tableau relu |
+| Amorce des états Yjs (une fois, à la synchronisation)                   | 935 à 1 078 |          — |     — | 321 états, lecture du tableau comprise                 |
+| Tracé enregistré, avec états Yjs                                        |   5,7 à 6,8 |  5,3 à 6,0 |    50 | 1 région relue, 1 état complété                        |
+| Frappe dans un post-it, avec états Yjs                                  |   6,0 à 6,7 |  4,1 à 5,2 |    50 | 1 région relue ; le texte cherché suit                 |
+| Post-it déplacé dans la région voisine, avec états Yjs                  |   6,2 à 8,1 |  6,4 à 9,0 |    50 | 2 régions, même transaction                            |
+| Version nommée, après la version automatique                            | 14,9 à 19,2 |          — |     — | seuls les morceaux des régions changées sont écrits    |
+
+- **Un tracé, une région** : le cœur compte les régions qu'une écriture relit (`whiteboard_write_counted`) ; l'essai
+  `saving_a_stroke_rereads_a_single_region` tient le compte à 1, et à 2 pour un objet qui change de région. Toute
+  commande passe par `db::write`, hors du fil de l'interface.
+- **Version automatique** (ADR 0018) : `whiteboards_write` en prend une comme `update_page`, quand la page n'en a
+  pas depuis dix minutes. Cette écriture-là relit tout le tableau (118 à 130 ms ici), la suivante retrouve ses 4 ms.
+  Les mesures du cœur se font sans versions automatiques, comme pour les autres types ; cette ligne les active pour
+  le dire.
+- **Poids des états Yjs** : 20,5 Mo pour 19,2 Mo de JSON, en 321 états (enveloppe 80 ko, région médiane 66 ko, la
+  plus lourde 95 ko). Le même tableau avec chaque objet en une seule valeur, comme un tracé (variante de mesure,
+  non livrée) : 20,3 Mo, enveloppe 70 ko. Les cartes de champs et les `Y.Text` des 2 000 objets coûtent donc 0,2 Mo,
+  1 % du total ; les tracés, 91 % des objets, sont une seule valeur dans les deux cas. Deux passages alternés des
+  deux variantes : amorce 1 011 à 1 157 ms contre 816 à 1 033 ms, tracé avec états 5,6 à 7,4 ms contre 9,6 à
+  10,6 ms, frappe dans un post-it 5,1 à 6,1 ms contre 7,2 à 8,2 ms (la carte de champs ne réécrit que le champ
+  changé, et le `Y.Text` que les caractères changés).
+- **Ouverture** : la page légère lit l'enveloppe et une ligne de résumé par région (`items` est la dernière colonne
+  de `whiteboard_regions` : lire les bornes ne parcourt pas les objets).
+
+### Ce qui ne devait pas bouger : cœur
+
+| Opération (froid / chaud, ms)                                           | Avant (`main`)                | Après, même base              | Après, base avec le tableau   |
+| ----------------------------------------------------------------------- | ----------------------------- | ----------------------------- | ----------------------------- |
+| Ouverture de la base, arborescence et métadonnées                       | 18,3 à 26,6 / 13,1 à 17,8     | 263 à 433 / 15,3 à 19,2       | 18,3 à 27,4 / 13,7 à 16,7     |
+| Ouverture du document de 2 000 blocs (lecture)                          | 5,3 à 7,0 / 2,1 à 2,9         | 4,8 à 6,3 / 2,1 à 2,5         | 5,3 à 9,8 / 1,9 à 2,2         |
+| Enregistrement de ce document                                           | 24,4 à 37,2 / 14,9 à 36,6     | 24,7 à 31,3 / 14,4 à 16,2     | 24,1 à 34,3 / 16,6 à 19,7     |
+| Saisie depuis l'éditeur (mise à jour Yjs et JSON)                       | 26,8 à 27,8 / 56,0 à 64,4     | 24,3 à 30,4 / 17,7 à 22,9     | 21,3 à 27,7 / 51,6 à 70,3     |
+| Fusion d'une frappe venue d'un autre appareil (document de 2 000 blocs) | 62,3 à 69,2 / 44,7 à 60,2     | 50,8 à 69,9 / 55,5 à 70,2     | 65,3 à 70,0 / 49,5 à 58,1     |
+| Recherche dans le contenu (FTS5, 50 résultats avec extrait)             | 14,7 à 19,2 / 14,5 à 18,5     | 18,0 à 19,3 / 17,4 à 18,5     | 15,7 à 41,0 / 15,1 à 18,5     |
+| Ouverture du carnet de 200 pages (page légère)                          | 2,5 à 2,9 / 1,7 à 2,3         | 2,9 à 3,2 / 2,2 à 2,3         | 2,6 à 4,2 / 1,7 à 3,2         |
+| Lecture complète du carnet (50 000 tracés)                              | 848 à 911 / 565 à 607         | 915 à 996 / 488 à 667         | 884 à 979 / 565 à 645         |
+| Tracé enregistré dans le carnet, sans états Yjs                         | 28,4 à 35,9 / 22,7 à 28,0     | 23,7 à 34,6 / 20,0 à 27,6     | 23,9 à 30,5 / 19,9 à 24,4     |
+| Amorce des états Yjs du carnet (une fois, à la synchronisation)         | 1 968 à 2 213                 | 1 973 à 2 224                 | 2 169 à 2 247                 |
+| Tracé enregistré dans le carnet, avec états Yjs                         | 28,9 à 37,8 / 24,0 à 36,7     | 24,1 à 27,2 / 22,5 à 24,3     | 30,8 à 39,1 / 27,4 à 36,0     |
+| Ouverture de la base de 20 000 lignes (lecture)                         | 80,5 à 126 / 39,5 à 49,5      | 74,6 à 82,3 / 37,6 à 42,2     | 93,2 à 134 / 45,8 à 64,3      |
+| Enregistrement d'une cellule de la base de 20 000 lignes                | 117 à 156 / 73,7 à 101        | 121 à 129 / 83,0 à 86,8       | 111 à 115 / 83,4 à 94,7       |
+| Version d'un document de 2 000 blocs (cœur), puis la suivante           | 44,8 à 45,1 / 7,7 à 8,4       | 31,5 à 51,1 / 6,8 à 8,6       | 26,2 à 71,3 / 8,0 à 10,5      |
+| Version de la base de 20 000 lignes (cœur), puis la suivante            | 181 à 224 / 23,5 à 30,6       | 176 à 229 / 24,6 à 27,5       | 207 à 216 / 28,5 à 28,8       |
+| Agenda (méthode actuelle : lire bases et documents)                     | 201 à 284 / 196 à 242         | 211 à 274 / 238 à 281         | 207 à 250 / 206 à 272         |
+| Recherche en relisant toutes les pages (avant #5)                       | 1 550 à 1 885 / 1 500 à 1 761 | 1 781 à 1 990 / 1 708 à 1 861 | 2 311 à 2 323 / 1 886 à 2 336 |
+| Pièces jointes et leurs citations : 2 050 fichiers, toute la base lue   | 464 à 670 / 454 à 563         | 465 à 595 / 527 à 567         | 551 à 890 / 558 à 843         |
+| Compactage de la base de travail, puis aussitôt de nouveau              | 2 126 à 2 446 / 2 030 à 2 220 | 2 097 à 2 318 / 1 938 à 2 065 | 2 286 à 2 547 / 2 117 à 2 880 |
+
+Les fourchettes se recouvrent, à deux lignes près, qui ne tiennent pas au code du lot :
+
+- **Ouverture de la base, sur la base de `main`** : la première ouverture par la branche fait la migration n° 32
+  (deux tables vides) et, avant elle, la sauvegarde automatique de la base de 120 Mo (263 à 433 ms, une fois). Sur
+  une copie déjà migrée de la même base, trois passages alternés donnent 21,5 à 25,2 / 20,6 à 26,8 ms pour la
+  branche contre 20,2 à 28,2 / 16,2 à 23,1 ms pour `main`. Les tableaux gardés entiers par une version d'avant sont
+  cherchés dans le parcours qui trouvait déjà les carnets à ranger (`notebooks_to_settle`), sans requête de plus.
+- **Saisie depuis l'éditeur, à chaud** : 18 à 23 ms sur la copie que la branche vient de migrer, 52 à 70 ms sur sa
+  propre base, 56 à 64 ms pour `main`. L'écart suit la copie migrée (base tout juste sauvegardée), pas le binaire.
+
+Sur la base avec le tableau, les lignes qui lisent **toute la base** grossissent de sa page (19 Mo de plus) :
+recherche par l'ancienne méthode, inventaire des pièces jointes, compactage. Aucune n'est un chemin courant.
+
+### Ce qui ne devait pas bouger : synchronisation
+
+| Passage (ms)                                                   | Avant (`main`)  | Après, même base | Après, base avec le tableau | Cible |
+| -------------------------------------------------------------- | --------------- | ---------------- | --------------------------- | ----: |
+| Premier passage, coffre neuf                                   | 17 076 à 19 108 | 17 013 à 19 610  | 23 686 à 25 632             |     — |
+| Passage sans changement                                        | 32,9 à 39,4     | 38,3 à 45,9      | 36,2 à 45,5                 |   300 |
+| Migration : amorce des 3 500 documents                         | 1 088 à 1 139   | 1 067 à 1 427    | 942 à 1 129                 |     — |
+| Passage qui publie les 3 500 documents amorcés                 | 2 423 à 4 468   | 2 710 à 4 985    | 3 081 à 4 508               |     — |
+| Passage sans changement, documents en Yjs                      | 36,2 à 54,1     | 39,7 à 42,9      | 48,1 à 54,4                 |   300 |
+| Passage qui publie une modification                            | 37,5 à 48,8     | 40,1 à 45,2      | 47,7 à 53,9                 |     — |
+| Passage qui publie une modification du document de 2 000 blocs | 61,0 à 66,8     | 63,3 à 85,2      | 56,4 à 71,3                 |     — |
+| Revue des journaux de l'appareil, après la migration           | 376 à 502       | 403 à 493        | 580 à 601                   |     — |
+| Revue des journaux de l'appareil, rien de changé               | 69,8 à 87,1     | 87,5 à 99,9      | 93,5 à 104                  |     — |
+| Passage qui publie un tracé du carnet de 200 pages             | —               | 832 à 882        | 660 à 882                   |     — |
+| Le même, une seconde fois                                      | —               | 836 à 893        | 773 à 945                   |     — |
+| Passage qui publie un tracé du tableau blanc                   | —               | —                | 345 à 370                   |     — |
+| Le même, une seconde fois                                      | —               | —                | 293 à 393                   |     — |
+
+- **Passage sans changement** : loin de la cible, avec ou sans le tableau. Les tableaux à amorcer sont cherchés dans
+  le parcours de `pages` qui cherchait déjà les diagrammes (`unseeded_synced_drawings`). Un premier jet les
+  cherchait par une requête à part, donc par un parcours de plus de `pages`, qui n'a pas d'index par type : 3,3 à
+  4,6 ms dans `sqlite3` (module Python) sur la base de référence, et un passage sans changement mesuré à 44,6 à
+  47,8 ms contre 36,1 à 41,0 ms pour `main` (deux passages alternés).
+- **Revue des journaux, rien de changé** : la seule ligne dont les fourchettes ne se recouvrent pas sur ces trois
+  passages (de 0,4 ms). Le lot ne touche pas ce chemin (liste des états, puis liste des fichiers de chaque journal
+  dans le coffre) ; sur les sept passages de `main` faits pendant le lot, elle va de 69,8 à 103 ms.
+- **Premier passage, base avec le tableau** : 6 s de plus pour cette seule page. Un coffre qui ne contient qu'un
+  tableau de 29 Mo (essai jetable, même machine) prend 8,3 s : la page lue et hachée (2,3 s), sa version scellée
+  et écrite (1,4 s), l'amorce (1,3 s), puis le second passage, qui écrit la version `yjs` avec sa copie figée
+  (1,4 s) et les 321 journaux (0,5 s). Tout y est proportionnel au contenu ; le passage suivant prend 1 ms.
+- **Passage qui publie un tracé** : 293 à 393 ms pour le tableau, 660 à 945 ms pour le carnet de 200 pages (même
+  binaire, lignes ajoutées par ce lot). Ce n'est pas le journal : le moteur relit en entier toute page dont la date
+  a changé, pour comparer son empreinte (`snapshot`, `get_page_stored`), alors que le contenu d'une page tenue en
+  Yjs n'entre pas dans l'empreinte. Coût d'avant ce lot, que le tableau hérite du carnet ; le lot ne le corrige pas.
+
+Ce que ces mesures ne couvrent pas :
+
+- la vue (lot W1.2) : rien n'est dessiné, aucune latence de trait ;
+- le rangement, une fois, d'un tableau gardé entier par une version d'avant (essai à blanc, sauvegarde de la base,
+  transaction) : il a le profil du rangement des lignes d'une base mesuré au lot M1.6, et n'a pas été chronométré ;
+- un tableau reçu d'un autre appareil région par région (la réception relit et réécrit la région touchée, comme
+  l'écriture locale mesurée ici) ;
+- macOS, Windows et l'application elle-même : seuls les exemples `perf` du cœur et de la synchronisation ont tourné.
+
+### Après la relecture : réception, corbeille, écriture sans effet (8 décembre 2026)
+
+La relecture du lot a corrigé la réception d'un tableau dont la page et les journaux arrivent dans le désordre
+(`import_whiteboard_received`), le retour de la corbeille, et l'écriture sans effet. Même conteneur, même base (celle
+du générateur, avec le tableau de référence), **trois passages alternés** de la pointe relue (`9e6ebbc`) et du code
+corrigé. Les lignes de réception et de corbeille sont nouvelles : l'exemple de mesure de la synchronisation n'a
+qu'un appareil, qui publie ; elles sont mesurées dans le cœur, sur une base neuve qui reçoit le tableau. Pour la
+pointe relue, la même suite d'appels que son moteur faisait (`doc_content_as`, puis `import_page_stored`).
+
+| Opération (froid / chaud, ms)                          | Pointe relue (`9e6ebbc`) | Après la relecture    |
+| ------------------------------------------------------ | ------------------------ | --------------------- |
+| Tracé enregistré, sans états Yjs                       | 4,7 à 5,7 / 3,4 à 4,4    | 5,0 à 7,0 / 3,5 à 5,9 |
+| Tracé enregistré, avec états Yjs                       | 5,5 à 5,9 / 5,0 à 6,4    | 6,1 à 7,3 / 5,6 à 9,4 |
+| Frappe dans un post-it, avec états Yjs                 | 5,1 à 5,7 / 4,2 à 4,7    | 5,8 à 7,8 / 4,8 à 5,5 |
+| Post-it déplacé dans la région voisine, avec états Yjs | 6,6 à 7,9 / 6,4 à 8,9    | 7,4 à 8,4 / 7,2 à 8,3 |
+| Tableau reçu : ses 321 journaux lus avant sa page      | 223 à 303                | 246 à 318             |
+| Tableau reçu : sa page rangée d'après ses états        | 2 669 à 2 949            | 2 908 à 3 325         |
+| Page du tableau reçue à nouveau (renommée ailleurs)    | 1 978 à 2 332            | 2 168 à 2 941         |
+| Tableau mis à la corbeille                             | 172 à 223                | 178 à 266             |
+| Tableau restauré de la corbeille                       | 1 294 à 1 336            | 1 966 à 2 446         |
+
+- **Écritures** (`whiteboards_write`) : une région réécrite à l'identique n'est plus rangée ni reportée, et la
+  date ne bouge pas. Le texte rangé de la région est gardé le temps de l'écriture pour la comparaison ; les
+  fourchettes se recouvrent, loin de la cible de 50 ms.
+- **Tableau reçu, journaux d'abord** : la page est rangée d'après ses 321 états au lieu de la copie reçue. Les
+  états sont lus une fois de plus qu'avant (à l'import, puis au report) : les fourchettes se touchent (2 669 à
+  2 949 ms contre 2 908 à 3 325 ms), une fois par appareil.
+- **Page reçue à nouveau** : chaque version de page reçue pour un tableau tenu en Yjs ici le relit en entier et le
+  compare à ses états, sans rien réécrire. Ce coût est celui d'avant la relecture (c'est le chemin « métadonnées
+  seules » des documents et des carnets, qui passe par un import entier), et il se paie à chaque passage qui
+  reçoit une version de page du tableau (titre, place, corbeille : un tracé n'en publie pas). Corrigé au second
+  tour, plus bas. La ligne de `import_whiteboard_received` qui garde le contenu d'ici dans ce cas est un
+  raccourci : sans elle, la page est recomposée d'après ses états et donne le même tableau, en 2 556, 2 582 et
+  2 592 ms contre 2 168, 2 176 et 2 941 ms avec elle (mêmes trois passages).
+- **Retour de la corbeille** : 0,7 à 1,1 s de plus sur le tableau de référence. Chaque partie suit maintenant son
+  état (321 états lus et comparés), parce que des journaux ont pu arriver pendant que le tableau n'avait pas de
+  page ; sans cela un tracé d'un autre appareil disparaissait à l'écriture suivante.
+
+Synchronisation, un appareil qui publie (aucune réception : le chemin corrigé n'y est pas appelé) :
+
+| Passage (ms)                                       | Pointe relue (`9e6ebbc`) | Après la relecture |
+| -------------------------------------------------- | ------------------------ | ------------------ |
+| Premier passage, coffre neuf                       | 22 613 à 27 079          | 23 887 à 25 194    |
+| Passage sans changement                            | 45,3 à 58,5              | 38,3 à 45,8        |
+| Passage sans changement, documents en Yjs          | 38,7 à 50,8              | 41,7 à 51,8        |
+| Passage qui publie un tracé du carnet de 200 pages | 678 à 972                | 844 à 944          |
+| Passage qui publie un tracé du tableau blanc       | 329 à 407                | 380 à 489          |
+| Le même, une seconde fois                          | 354 à 456                | 340 à 393          |
+
+Les fourchettes se recouvrent toutes.
+
+### Second tour : les amendements du § 4 (8 décembre 2026)
+
+Les deux amendements de l'ADR 0023 § 4 acceptés le 8 décembre 2026 : les objets qui ne sont pas des tracés vivent dans
+l'état de l'enveloppe (un état de région ne porte plus que ses tracés), et une version de page reçue pour un tableau
+tenu en Yjs n'apporte que ses métadonnées. Même conteneur, même base, **trois passages alternés** de la pointe d'après
+la relecture (`c0578e3`) et du code du second tour, avec les mêmes lignes de mesure (celles que ce tour ajoute sont
+compilées aussi contre `c0578e3`), l'ordre des deux étant inversé au deuxième passage.
+
+**Poids des états** : 20,5 Mo en 321 états, avant comme après. L'état de l'enveloppe passe de 80 à 786 ko (les 2 000
+objets du tableau, au lieu des cadres et des connecteurs) ; la région médiane de 66 à 64 ko, la plus lourde de 95 à 92
+ko.
+
+| Opération (froid / chaud, ms)                               | Après la relecture (`c0578e3`) | Second tour               | Cible |
+| ----------------------------------------------------------- | ------------------------------ | ------------------------- | ----: |
+| Tracé enregistré, avec états Yjs                            | 6,1 à 7,4 / 5,2 à 6,8          | 5,6 à 9,5 / 5,2 à 8,7     |    50 |
+| Frappe dans un post-it                                      | 5,2 à 7,5 / 4,9 à 6,1          | 18,6 à 29,8 / 18,0 à 28,4 |    50 |
+| Quatre-vingts frappes de suite : la médiane / la plus lente | 5,1 à 5,4 / 6,3 à 8,1          | 17,6 à 18,1 / 28,0 à 44,1 |    50 |
+| Post-it déplacé dans la région voisine                      | 7,8 à 8,3 / 8,0 à 8,5          | 15,6 à 22,0 / 17,7 à 21,9 |    50 |
+| Sélection de 200 objets déplacée                            | 87,4 à 125 / 108 à 165         | 86,4 à 104 / 70,7 à 89,9  |    50 |
+| Post-it modifié ailleurs, reçu ici                          | 4,5 à 6,5 / 3,9 à 5,3          | 130 à 141 / 128 à 134     |     — |
+| Sélection de 200 objets déplacée ailleurs, reçue ici        | 144 à 175 / 166 à 188          | 210 à 221 / 168 à 217     |     — |
+| Page du tableau reçue à nouveau (renommée ailleurs)         | 2 086 à 2 144                  | 2,4 à 3,1                 |     — |
+| Amorce des états (une fois)                                 | 851 à 1 001                    | 1 222 à 1 235             |     — |
+| Version nommée                                              | 18,0 à 18,5                    | 14,3 à 17,2               |     — |
+| Tableau reçu : ses journaux lus avant sa page               | 254 à 257                      | 280 à 632                 |     — |
+| Tableau reçu : sa page rangée d'après ses états             | 2 556 à 2 791                  | 2 942 à 3 380             |     — |
+| Corbeille / restauration                                    | 165 à 176 / 1 934 à 1 976      | 160 à 180 / 1 974 à 2 177 |     — |
+
+- **Écriture d'un objet** (frappe dans un post-it, déplacement) : de 4,9 à 8,5 ms, elle passe à 15,6 à 29,8 ms. Elle
+  relit l'état de l'enveloppe, donc les 2 000 objets du tableau, au lieu de l'état d'une région ; seuls les objets
+  écrits y sont comparés, et seule la modification est ajoutée à la suite (`amend_envelope`). Sous la cible de 50 ms,
+  avec une marge qui dépend du nombre d'objets : le coût suit ce nombre, pas la taille du tableau en tracés.
+- **Quatre-vingts frappes de suite** : médiane 17,6 à 18,1 ms, la plus lente 28,0 à 44,1 ms (6,3 à 8,1 ms avant).
+  Toutes les 64 écritures, les mises à jour en attente sont fusionnées dans l'état, réécrit en entier (`PENDING_MAX`,
+  règle commune à tous les états) : 786 ko au lieu de 66. Sous la cible, de peu sur cette machine : un tableau de plus
+  de 2 000 objets, ou une machine plus lente, la dépasse.
+- **Tracé** : fourchettes qui se recouvrent (5,2 à 7,4 ms, puis 5,2 à 9,5 ms) ; il ne relit que l'état de sa région.
+- **Sélection de 200 objets déplacée** (les 200 objets les plus proches du centre de l'écran, sur 38 régions) : 87,4 à
+  165 ms, puis 70,7 à 104 ms, **au-dessus de la cible de 50 ms avant comme après**. Le temps n'est pas celui de Yjs :
+  les 38 régions rangées sont relues et réécrites en entier (2,3 Mo de JSON : lecture et analyse 37 à 47 ms,
+  réécriture 30 ms, relevé une fois au profileur). Avant l'amendement s'y ajoutait un état relu par région ; après, le
+  seul état de l'enveloppe.
+- **Amorce** : de 851 à 1 001 ms à 1 222 à 1 235 ms, une fois par tableau (l'état de l'enveloppe est plus gros à
+  construire).
+- **Page du tableau reçue à nouveau** : de 2 086 à 2 144 ms à 2,4 à 3,1 ms. Pour un tableau tenu en Yjs ici, la
+  version de page reçue n'écrit que la ligne de la page (`import_page_metadata`) : ni région ni état n'est relu.
+- **Post-it modifié ailleurs, reçu ici** : de 3,9 à 6,5 ms à 128 à 141 ms. C'est le prix de l'amendement à la
+  réception : l'état de l'enveloppe (786 ko) passe par le chemin commun à tous les états (`apply_remote_doc` : fusion,
+  état partagé), puis il est lu avant et après pour ne réécrire que les régions dont un objet a changé (une ici). Hors
+  du fil de l'interface, pendant un passage ; une écriture locale attend ce temps-là.
+- **Tableau reçu, page rangée d'après ses états** : de 2 556 à 2 791 ms à 2 942 à 3 380 ms, une fois par appareil.
+- **Tableau reçu, journaux lus avant sa page** : 280, 331 et 632 ms contre 254 à 257 ms ; l'état de l'enveloppe, dix
+  fois plus gros, est fusionné et rangé comme les autres. Une fois par appareil.
+- **Sélection de 200 objets déplacée ailleurs, reçue ici** : 144 à 188 ms, puis 168 à 221 ms (38 régions réécrites
+  dans les deux cas).
+- **Version nommée, corbeille** : fourchettes qui se recouvrent ou se touchent.
+
+Synchronisation, un appareil qui publie ; l'appareil resté sur une version d'avant est joué par les versions de page
+qu'il écrirait dans le coffre :
+
+| Passage (ms)                                                                    | Après la relecture (`c0578e3`) | Second tour   | Envoyé (avant → après)    |
+| ------------------------------------------------------------------------------- | ------------------------------ | ------------- | ------------------------- |
+| Passage qui publie un tracé du tableau                                          | 289 à 369                      | 333 à 378     | 0 p., 1 j. → 0 p., 1 j.   |
+| Le même, une seconde fois                                                       | 299 à 359                      | 320 à 356     | 0 p., 1 j. → 0 p., 1 j.   |
+| Passage qui publie un post-it modifié du tableau                                | 292 à 374                      | 363 à 408     | 0 p., 1 j. → 0 p., 1 j.   |
+| Le même, une seconde fois                                                       | 326 à 382                      | 380 à 407     | 0 p., 1 j. → 0 p., 1 j.   |
+| Passage qui reçoit la copie figée du tableau, republiée par un appareil d'avant | 11 109 à 13 104                | 2 132 à 2 187 | 3 p., 321 j. → 0 p., 0 j. |
+| Passage qui reçoit le titre du tableau changé par un appareil d'avant           | 11 442 à 12 341                | 3 708 à 4 043 | 3 p., 321 j. → 1 p., 0 j. |
+| Passage sans changement, juste après                                            | 1 505 à 1 635                  | 1 562 à 1 708 | 0 p., 0 j. → 0 p., 0 j.   |
+
+- **Passage qui publie un tracé, un post-it** : le journal est petit dans les deux cas (la modification seule) ; le
+  temps est celui de la lecture du tableau entier par le moteur, pour son empreinte (`snapshot`), comme avant.
+- **Copie figée republiée par un appareil d'avant** : avant, l'appareil à jour comparait le tableau entier à ses
+  états, publiait une version de page en réponse et, dans cette mesure, gardait la copie figée comme une page «
+  (version en conflit) » de 19 Mo, amorcée à son tour (321 journaux). Après, il n'écrit rien dans le coffre. Ce qui
+  reste du temps est la version reçue (19 Mo) déchiffrée et, là encore, la lecture du tableau entier par le moteur
+  pour une page qu'une version reçue concerne.
+- **Titre changé par l'appareil d'avant** : une version de page publiée en réponse, une fois.
+- **Passage sans changement, juste après** : 1,5 à 1,7 s avant comme après, alors qu'il prend 34,7 à 46,3 ms ailleurs
+  dans la même mesure. Le fichier de l'appareil d'avant vient d'être écrit, et le moteur relit tout fichier du coffre
+  vieux de moins de 120 s, même inchangé (`RECENT`, règle générale du moteur) : la version de 19 Mo est déchiffrée à
+  nouveau. Ce lot n'y touche pas.
+- Les autres lignes, du cœur comme de la synchronisation : deux séries de trois passages ont été faites ce jour-là
+  (celle-ci, et une première avant le retrait d'un encodage inutile de l'état de l'enveloppe). Dans chacune, quelques
+  lignes sans rapport avec le tableau ont des fourchettes qui ne se recouvrent pas, de 5 à 20 %, mais aucune dans les
+  deux : ici la lecture complète du carnet (776 à 910 ms, puis 921 à 941 ms) et son tracé sans états (23,7 à 25,4 ms,
+  puis 27,6 à 31,9 ms), dans l'autre l'écriture hors de l'éditeur d'un document en Yjs et le passage sans changement.
+  Aucun de ces chemins n'est touché par ce tour.
+
+**Relecture sur un Mac M4 Pro** (relevé par la session de relecture, trois passages de la pointe `b83bfd5` alternés
+avec `main` ; non refait ici) : tracé avec états 2,4 à 2,8 ms ; frappe dans un post-it 6,9 à 8,4 ms ; la plus lente
+de quatre-vingts frappes 14,2 à 15,7 ms ; post-it déplacé 7,8 à 9,4 ms ; sélection de 200 objets 34,9 à 37,7 ms ;
+post-it modifié ailleurs, reçu ici, 56 à 59 ms ; sélection de 200 objets reçue 86 à 97 ms ; page reçue à nouveau 1,3
+à 1,7 ms ; amorce 455 à 459 ms ; passage qui reçoit la copie figée 853 à 876 ms. Hors du tableau, aucune ligne du
+cœur ni de la synchronisation ne bouge, sauf « Recherche en relisant toutes les pages », qui lit aussi la page du
+tableau (même temps que `main` sur la base sans lui). Sur cette machine, toutes les écritures tiennent la cible de
+50 ms, sélection de 200 objets comprise.
+
+Ce que ces mesures ne couvrent pas : un tableau de plus de 2 000 objets (le coût d'une écriture d'objet suit ce
+nombre) ; deux appareils réels ; macOS et Windows.
 
 ## Carnets synchronisés tracé par tracé (#109)
 

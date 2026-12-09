@@ -1148,6 +1148,10 @@ pub(crate) fn content_to_store(kind: &PageKind, schema: u16, content: &Value) ->
     if let Some(notebook) = crate::notebook_pages::content_to_store(kind, schema, content) {
         return notebook;
     }
+    // Tableaux blancs (ADR 0023) : leurs objets vont dans `whiteboard_regions`.
+    if let Some(envelope) = crate::whiteboard::content_to_store(kind, schema, content) {
+        return envelope;
+    }
     if splittable(kind, schema, content).is_none() {
         // Lignes laissées dans le contenu (inhabituelles) : sans l'aperçu que l'interface renvoie
         // avec chaque ligne, calculé à la lecture. Une base d'un schéma inconnu reste telle quelle.

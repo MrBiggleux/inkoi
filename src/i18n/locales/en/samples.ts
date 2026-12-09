@@ -559,6 +559,18 @@ export const samples: Messages['samples'] = {
       meetings: 'Meetings',
     },
     folder: 'Demo',
+    /** Tableau blanc d'exemple du moteur de démonstration (ADR 0023). */
+    whiteboard: {
+      title: 'Kick-off workshop',
+      frame: 'Ideas of the week',
+      idea: 'A simpler home page',
+      question: 'Who reviews the mock-up?',
+      decision: 'Decision: we start with mobile',
+      step: 'Prototype',
+      heading: 'What we keep',
+      leadsTo: 'leads to',
+      later: 'Later: the tablet version',
+    },
     byStatus: 'By status',
     notes: {
       title: 'Notebook',

@@ -34,6 +34,17 @@ export type VersionSummary = Core.VersionSummary;
 export type PageVersion = Core.PageVersion;
 export type VersionPolicy = Core.VersionPolicy;
 export type VersionsUsage = Core.VersionsUsage;
+/**
+ * Tableau blanc (ADR 0023 §3) : régions lues à la demande et écriture par objets. La forme des
+ * objets est décrite dans `docs/formats/whiteboard.md` ; le cœur les garde tels quels.
+ */
+export type RegionKey = Core.RegionKey;
+export type WhiteboardBounds = Core.Bounds;
+export type WhiteboardRegionSummary = Core.WhiteboardRegionSummary;
+export type WhiteboardRegion = Core.WhiteboardRegion;
+export type WhiteboardPlace = Core.WhiteboardPlace;
+export type WhiteboardWrite = Core.WhiteboardWrite;
+export type WhiteboardWritten = Core.WhiteboardWritten;
 /** « Alléger les pages » (ADR 0020 §4 et §5) : poids d'une page et compte rendu d'une page allégée. */
 export type PageWeight = Core.PageWeight;
 export type LightenedPage = Core.LightenedPage;

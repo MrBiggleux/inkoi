@@ -12,6 +12,7 @@
 //! | Document (`content` en liste)        | contenu sans ses blocs        | un bloc de premier niveau chacun |
 //! | Base aux lignes rangées (`db_rows`)  | contenu (`rows: []`)          | une ligne et son contenu riche   |
 //! | Carnet de schéma 2                   | contenu (`pages: []`)         | une page et ses tracés           |
+//! | Tableau blanc rangé par régions      | enveloppe (cadres, connecteurs) | les objets d'une région chacun |
 //! | Entrée scellée du journal, le reste  | contenu entier                | aucun                            |
 //!
 //! **Journal** : on versionne la forme stockée. Une entrée scellée l'est donc dans sa version
@@ -170,6 +171,8 @@ enum Layout {
     Blocks,
     Rows,
     Pages,
+    /// Tableau blanc (ADR 0023 §4) : un morceau par région, la liste de ses objets.
+    Regions,
 }
 
 /// Empreinte d'un morceau : BLAKE3 tronqué à 16 octets.
@@ -193,6 +196,7 @@ impl Manifest {
             Layout::Blocks => 1,
             Layout::Rows => 2,
             Layout::Pages => 3,
+            Layout::Regions => 4,
         });
         bytes.extend_from_slice(&self.shell);
         for part in &self.parts {
@@ -211,6 +215,7 @@ impl Manifest {
             1 => Layout::Blocks,
             2 => Layout::Rows,
             3 => Layout::Pages,
+            4 => Layout::Regions,
             _ => return Err(corrupt()),
         };
         let mut hashes = bytes[2..].as_chunks::<16>().0.iter().copied();
@@ -224,6 +229,18 @@ impl Manifest {
 
     fn hashes(&self) -> impl Iterator<Item = &Hash> {
         std::iter::once(&self.shell).chain(&self.parts)
+    }
+
+    /// Format de l'enregistrement qui porte ce manifeste d'un appareil à l'autre
+    /// ([`VersionRecord`]). Le découpage par régions est le format 2 : une version d'Inkoi qui ne
+    /// le connaît pas le laisse de côté comme « plus récent », au lieu de le compter illisible à
+    /// chaque passage (essai sur le code d'avant, ADR 0023). Les autres découpages gardent le
+    /// format 1, qu'elle lit.
+    fn record_format(&self) -> u8 {
+        match self.layout {
+            Layout::Regions => 2,
+            _ => 1,
+        }
     }
 }
 
@@ -414,7 +431,7 @@ fn version_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Row> {
 /// Nombre de morceaux d'un manifeste, lu sans le décoder (format 1 : 2 octets, coquille, morceaux).
 fn parts_of(manifest: &[u8]) -> u32 {
     match manifest {
-        [1, 1..=3, ..] if manifest.len() >= 18 => ((manifest.len() - 18) / 16) as u32,
+        [1, 1..=4, ..] if manifest.len() >= 18 => ((manifest.len() - 18) / 16) as u32,
         _ => 0,
     }
 }
@@ -763,6 +780,23 @@ impl SqliteStore {
                     parts,
                 })
             }
+            PageKind::Whiteboard if crate::content::is_writable(kind, schema) => {
+                // Un tableau resté entier dans son JSON (pas encore rangé) n'a pas de région :
+                // il est gardé entier.
+                let parts: Vec<Part> = self
+                    .stored_whiteboard_regions(page_id)?
+                    .into_iter()
+                    .map(|region| Part::Text(region.items))
+                    .collect();
+                if parts.is_empty() {
+                    return Ok(whole(content));
+                }
+                Ok(Snapshot {
+                    layout: Layout::Regions,
+                    shell: content,
+                    parts,
+                })
+            }
             _ => Ok(whole(content)),
         }
     }
@@ -846,6 +880,20 @@ impl SqliteStore {
                         })
                         .collect(),
                 )
+            }
+            Layout::Regions => {
+                // La forme d'échange : les objets de l'enveloppe, puis ceux de chaque région.
+                let mut items = match content.get_mut("items").map(Value::take) {
+                    Some(Value::Array(items)) => items,
+                    _ => Vec::new(),
+                };
+                for part in parts {
+                    match part {
+                        Value::Array(region) => items.extend(region),
+                        other => items.push(other),
+                    }
+                }
+                content["items"] = Value::Array(items);
             }
         }
         let meta: Value = serde_json::from_str(&row.meta).unwrap_or(Value::Null);

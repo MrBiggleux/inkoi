@@ -177,6 +177,11 @@ Chaque fichier `devices/<appareil>/pages/<nom>.enc` contient la dernière versio
   ne font jamais de copie (leurs corps fusionnent par le journal). Une version sans `yjs` qui l'emporterait sur un
   document tenu en Yjs ici (appareil pas encore à jour) n'apporte que ses métadonnées ; son contenu, s'il diffère
   (attributs nuls et ordre des marques mis à part), devient une copie, et une version `yjs` qui la prolonge est publiée.
+- **Tableaux blancs en Yjs** (ADR 0023 §4, amendement du 8 décembre 2026) : la règle précédente, moins la copie et
+  moins la réponse inutile. Une version sans `yjs` reçue pour un tableau tenu en Yjs n'apporte que ses métadonnées
+  et ne devient jamais une copie ; si ces métadonnées sont déjà celles d'ici, aucune version qui la prolonge n'est
+  publiée. Et un tableau est « tenu en Yjs ailleurs » dès qu'une des versions lues dans le passage est `yjs`, pas
+  seulement celle qui l'emporte (« Format 4 », § 5).
 - **Page reçue avant son journal** : un document, un carnet ou un diagramme dont la version est `yjs` et qui n'a pas
   encore d'état ici reste en lecture seule (aperçu de la version) jusqu'à l'arrivée du journal ; l'amorcer
   dupliquerait son texte. Un état ne s'aligne jamais sur une page qui ne l'a pas absorbé (#646) :
@@ -191,7 +196,8 @@ Chaque fichier `devices/<appareil>/pages/<nom>.enc` contient la dernière versio
     silence ; la transcription d'une note vocale attend le passage suivant.
   - **Les réimports** (Notion, Craft) passent la page, la nomment parmi celles gardées et continuent.
   - **Fin de l'attente** : la synchronisation annonce la page dès que son journal arrive, même si son contenu ne
-    change pas, et son éditeur repasse en écriture.
+    change pas, et son éditeur repasse en écriture. La page est lue dans l'identifiant de l'état par l'aiguillage
+    commun (`route_state`) : le carnet pour l'une de ses pages, le tableau blanc pour l'une de ses régions.
 - **Schéma** (ADR 0020 §7) : il ne redescend pas, par aucun chemin.
   - **Entre versions concurrentes**, il se fusionne au plus grand de ceux des têtes du même type : deux appareils
     qui résolvent les mêmes têtes gardent la même page. Deux versions au même contenu, qui ne diffèrent que par
@@ -304,16 +310,15 @@ refuse aussi d'ajouter une mise à jour qui ne se décode pas : elle bloquerait 
 
 ### Formats
 
-Chaque fichier porte le format que demande son document ; `JOURNAL_FORMAT` (3) est le dernier que cette version
-sait lire. La trame est la même dans les trois formats : seul le numéro change.
+Chaque fichier porte le format que demande son document ; `JOURNAL_FORMAT` (4) est le dernier que cette version
+sait lire. La trame est la même dans les quatre formats : seul le numéro change.
 
 | Format | Depuis                 | Fichiers                                                                                         |
 | ------ | ---------------------- | ------------------------------------------------------------------------------------------------ |
 | 1      | #100                   | tout document, carnet ou diagramme dont la page ne demande rien de plus                          |
 | 2      | ADR 0020 §7 (lot M1.6) | mises à jour et instantanés d'un **document à blocs au schéma 2**                                |
 | 3      | ADR 0022 §4 (lot 1)    | mises à jour et instantanés de **tous les états d'un carnet au schéma 3** : le carnet, ses pages |
-
-Le format 4 est réservé au tableau blanc (ADR 0023, lot W1.1) : rien ne l'écrit ni ne le lit ici.
+| 4      | ADR 0023 §4 (lot W1.1) | mises à jour et instantanés de **tous les états d'un tableau blanc** : l'enveloppe, ses régions  |
 
 - **Pourquoi** : une version d'avant ne connaît pas l'attribut `attachment` du nœud image, et le retire en
   modifiant le bloc ou un bloc voisin. Le schéma de la page ne l'arrête pas pour un document qu'elle tient en Yjs
@@ -343,7 +348,9 @@ Le format 4 est réservé au tableau blanc (ADR 0023, lot W1.1) : rien ne l'écr
     restauration, son contenu est relu de l'état s'il en diffère (`SqliteStore::catch_up_with_states`), comme à la
     réception d'une mise à jour : un carnet est réassemblé depuis l'état du carnet et ceux de ses pages (une page
     ajoutée ou supprimée ailleurs entre-temps suit), un diagramme et un document depuis le leur, avec leurs index,
-    tâches et relations, et une version d'avant si un document y perd beaucoup. Une page déjà à leur niveau n'est
+    tâches et relations, et une version d'avant si un document y perd beaucoup. Un tableau blanc est reconnu au type
+    de sa page, pas à son état, et rejoint les états de son enveloppe et de ses régions (voir « Retour de la
+    corbeille » plus bas). Une page déjà à leur niveau n'est
     pas réécrite : rien de plus n'est publié.
   - **Pourquoi** : une écriture aligne l'état sur le contenu écrit (`reconcile_doc`). Une page revenue en retard
     alignerait, à sa première écriture, l'état sur un contenu qui ne l'a pas absorbé : ce que les autres appareils
@@ -376,9 +383,9 @@ Le format 4 est réservé au tableau blanc (ADR 0023, lot W1.1) : rien ne l'écr
   - **Ce qui ne revient plus** : un texte écrit sur un appareil délié, jamais publié, dans une page qu'il a
     ensuite supprimée pour de bon. Si la page revient d'un coffre, c'est telle que le coffre la connaît.
   - **Tests** : `tests/deleted_page_states.rs`, et `ydoc.rs` dans le cœur.
-- **Compatibilité** : une version à jour lit les trois formats. L'en-tête du coffre ne change pas (format 2), ni
+- **Compatibilité** : une version à jour lit les quatre formats. L'en-tête du coffre ne change pas (format 2), ni
   les versions de pages (`RECORD_FORMAT` 1). Un coffre où aucun document ne cite d'image en pièce jointe, et où
-  aucune page de carnet ne porte sa taille, ne contient que des fichiers au format 1.
+  aucune page de carnet ne porte sa taille, et sans tableau blanc, ne contient que des fichiers au format 1.
 - **Ce que voit l'appareil resté en arrière** : une **copie figée** du document, celle d'avant la première
   image, encore modifiable. Rien ne le dit sur le document. Le compte rendu de chaque passage compte un journal
   arrêté par appareil à jour qui a écrit ce document depuis (`newer`), et les réglages de synchronisation
@@ -408,6 +415,53 @@ Le format 4 est réservé au tableau blanc (ADR 0023, lot W1.1) : rien ne l'écr
   d'avant ce lot (commit `eab6c94`, `crates/inkoi-sync/tests/fixtures/sonde_taille_avant.rs`).
 - **Tests** : `tests/sized_page_schema.rs` (trois appareils, dont un resté en arrière ; journal compacté par les
   passages eux-mêmes ; fusion du schéma au plus grand ; schéma inconnu ; première taille propre contre renommage).
+
+#### Format 4 : tableau blanc (ADR 0023 §4)
+
+- **Pourquoi** : une version d'avant ne connaît pas le type `whiteboard`. Elle garde la page telle quelle
+  (`PageKind::Unknown`), mais `apply_remote_doc` ne regarde pas le type : au format 1, elle rangerait les états
+  d'un tableau sans rien en comprendre (deux états gardés en base, jamais relus, constaté par l'essai sur le code
+  d'avant). Devant le format 4, elle arrête la lecture du journal (`newer`) et ne tient **aucun** état du tableau.
+- **Tout le tableau, dès le premier jour** : l'état de l'enveloppe (`<tableau>`) comme celui de chaque région
+  (`<tableau>@<rx>,<ry>`), mises à jour et instantanés. Il n'y a pas de tableau au format 1.
+- **Qui décide** : `ydoc::update_format`, d'après le type de la page propriétaire de l'état, trouvée par
+  `ydoc::route_state` (« Tableaux blancs », plus bas).
+- **Ordre des formats** : une version lit tous les formats jusqu'au plus grand qu'elle connaît. Le 4 ne s'écrit
+  donc que par une version qui connaît le 3 (carnet au schéma 3, ADR 0022).
+- **Ce que voit l'appareil resté en arrière** : la page, de type inconnu, avec la **copie figée** de la dernière
+  version de page publiée (celle de la création, puis de chaque changement de titre, d'icône, de place ou
+  d'apparence : pour une page tenue en Yjs, une modification du contenu seul ne publie pas de version). Elle
+  s'ouvre sur l'avertissement « Créée par une version plus récente d'Inkoi », n'est jamais réécrite, ne se
+  cherche que par son titre ; corbeille, archive et renommage la gardent telle quelle. Le compte rendu de chaque
+  passage compte un journal arrêté par état et par appareil à jour (`newer`).
+- **Ce que cet appareil renvoie** : après chaque version de page reçue pour ce tableau, il publie à son tour sa
+  copie figée, sans `yjs` (pour lui, la page n'a pas d'état et son contenu entre dans l'empreinte), sous un
+  vecteur qui prolonge celui qu'il a reçu. Renommer ou déplacer la page lui est permis, et publie la copie de même.
+- **Ce qu'en fait l'appareil à jour** (ADR 0023 §4, amendement du 8 décembre 2026 ; `engine::resolve`) :
+  - cette version n'apporte que ses **métadonnées** (titre, icône, place, apparence, corbeille, archive) ; le
+    contenu du tableau, tenu en Yjs, ne bouge pas, et le cœur ne relit ni région ni état pour l'appliquer
+    (`import_whiteboard_received`) ;
+  - elle ne devient **jamais** une page « (version en conflit) », même si l'appareil à jour a dessiné entre deux
+    passages et que la copie figée diffère de son tableau ;
+  - si ses métadonnées sont déjà celles d'ici (l'empreinte de la fusion est celle de la page d'ici), l'appareil à
+    jour **ne publie rien** : il note le vecteur reçu, et l'appareil d'avant n'a plus rien à republier. Sinon (un
+    vrai renommage sur l'appareil d'avant), il les prend et publie une version `yjs` qui la prolonge, une fois ;
+  - un appareil qui **rejoint** lit la version de l'appareil à jour (`yjs`) et la copie figée qui la prolonge :
+    la seconde l'emporte, mais la première suffit à dire que le tableau est tenu en Yjs. Il range la copie figée,
+    attend les journaux en lecture seule et n'amorce rien (« Page et journaux dans le désordre », plus bas) ;
+  - deux versions rivales (l'appareil à jour renomme pendant que la copie figée est en route) se départagent par
+    la règle du § 4 : la version `yjs` l'emporte, une version de fusion clôt le conflit, sans copie ;
+  - **non couvert** : un appareil à jour qui rejoint et ne trouve dans le coffre que la copie figée (ni la version
+    de l'appareil à jour, ni un journal du tableau) la range comme un tableau ordinaire et l'amorce. Si cette copie
+    n'est pas celle de l'amorce d'origine, ses états sont rivaux de ceux qui arriveront.
+- **Une fois à jour** : la base range le tableau gardé entier (`settle_inline_whiteboards`, après une
+  sauvegarde), les journaux se lisent après les curseurs, le tableau rejoint les autres.
+- Constaté par un essai avec le code d'avant ce lot (commit `e87132f`,
+  `crates/inkoi-sync/tests/fixtures/sonde_tableau_avant.rs`).
+- **Tests** : `tests/whiteboard_sync.rs` (deux et trois appareils, dont un resté en arrière ; appareil qui
+  rejoint plus tard ; passage sans changement ; lecteur limité aux formats 1 à 3 ; version nommée ; copie figée
+  renvoyée par un appareil d'avant, renommage fait sur lui, appareil qui rejoint après elle), et
+  `ywhiteboard/tests.rs` dans le cœur.
 
 ### Écriture
 
@@ -577,6 +631,111 @@ Depuis #124, les pages Diagramme passent aussi par le journal, en un seul état 
   diagramme doit donner les mêmes octets sur chaque appareil.
 - Amorce, report des écritures et attente d'un état reçu : comme pour les carnets.
 
+### Tableaux blancs (ADR 0023 §4, lot W1.1)
+
+Les tracés d'un tableau blanc sont découpés comme il est rangé en base (`docs/formats/whiteboard.md`), pour
+qu'enregistrer un tracé ne relise et n'envoie que sa région ; tous ses autres objets sont dans l'état de
+l'enveloppe, pour qu'un objet n'ait qu'une entrée où qu'il soit sur le plan :
+
+| Identifiant d'état    | Contenu                                                                                                                                                      |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `<tableau>`           | l'enveloppe : carte `wbMeta` (`schema`, `background`, champs inconnus, chacun en texte JSON) et carte `wbItems` (tous les objets qui ne sont pas des tracés) |
+| `<tableau>@<rx>,<ry>` | une région : carte `wbItems` (ses tracés). Une région sans tracé n'a pas d'état                                                                              |
+
+Cette forme date de l'amendement du 8 décembre 2026 à l'ADR 0023 § 4 : avant lui, l'état d'une région portait tous
+ses objets, et celui de l'enveloppe les seuls cadres et connecteurs. Elle a changé **sans format 5** du journal :
+aucun tableau n'existe avant le lot W1.2 et aucune version publiée n'a écrit le format 4.
+
+Dans `wbItems`, une entrée par objet, sous son identifiant :
+
+- un **tracé** (ou ce qui n'est pas un objet JSON) est une seule valeur, l'objet en texte JSON, comme dans un
+  carnet : modifié, il est remplacé en entier ;
+- tout autre objet est une **carte de champs** (`Y.Map`), chaque champ en texte JSON : un post-it déplacé sur un
+  appareil et recoloré sur l'autre garde les deux changements ; un même champ changé des deux côtés suit le
+  dernier écrivain ;
+- le champ `text` d'un post-it, d'une forme ou d'un texte est un **`Y.Text`** : le cœur reçoit le texte entier,
+  en déduit la différence (préfixe et suffixe communs, coupés entre deux caractères) et l'applique. Deux frappes
+  à deux endroits du même post-it se gardent toutes les deux ;
+- un objet supprimé d'un côté et modifié de l'autre est supprimé : la carte retirée emporte ses champs.
+
+**Identifiants d'état.** Le séparateur d'une région est `@`, pas le `#` des pages de carnet. Tout ce qui lit un
+identifiant d'état passe par **une seule fonction**, `ydoc::route_state`, qui rend la page propriétaire et la
+nature de l'état : page entière, page de carnet (`#`), région de tableau (`@` suivi de `<rx>,<ry>` sous sa
+forme canonique), ou « autre » (un `@` suivi d'autre chose : rattaché à sa page pour le format et la
+suppression, appliqué nulle part). Un état de région n'atteint jamais le chemin des carnets, et l'inverse
+(`a_region_state_never_reaches_the_notebook_path_and_the_reverse`). Les identifiants de page sont des UUID,
+sans `@` ni `#`.
+
+- **Report des écritures** (`crates/inkoi-core/src/ywhiteboard.rs`) : les tracés écrits ou retirés sont reportés
+  dans l'état de leur région, comparé à ses tracés rangés ; les autres objets écrits ou retirés, dans l'état de
+  l'enveloppe, champ par champ, **eux seuls** (l'écriture n'aligne pas tout l'état sur la table : `amend_envelope`).
+  Les champs du tableau n'y sont reportés que s'ils changent. Une région reçoit son état à son premier tracé, une
+  région vidée de ses tracés garde le sien, vide. L'interface n'en sait rien. Une écriture sans effet (objet
+  renvoyé tel quel, retrait d'un objet absent, écriture vide) ne reporte rien et ne change pas la date du tableau :
+  le passage suivant n'a rien à relire.
+- **Réception** : la mise à jour d'une région ne relit et ne réécrit que cette région (ses tracés remplacés, ses
+  objets gardés, bornes, index). Celle de l'enveloppe compare ses objets avant et après, et ne réécrit que les
+  régions où un objet est apparu, a changé ou a disparu (les deux régions d'un objet déplacé), avec leur texte
+  cherché ; les tracés de ces régions restent ceux de la table (`refresh_whiteboard_envelope`). Un état reçu avant
+  la page de son tableau attend la page : il est gardé, et c'est lui qui est rangé quand la page arrive.
+- **Amorce** : comme pour un carnet, après un passage, un tableau déjà à jour reçoit ses états (l'enveloppe, plus
+  un par région qui a des tracés), au nom d'un client dérivé de son identifiant et de son contenu : deux appareils au même
+  tableau créent la même amorce. Un tableau neuf (contenu `null`) n'est amorcé qu'une fois son enveloppe posée
+  par sa première écriture.
+- **Page et journaux dans le désordre.** Un tableau a un journal par état, et le client de synchronisation des
+  fichiers les copie dans n'importe quel ordre, avant ou après la version de la page. La règle :
+  **un état (les tracés d'une région, l'enveloppe et ses objets) ne s'aligne jamais sur une table qui ne l'a pas
+  absorbé** (sinon la première écriture d'ici retire de l'état, donc chez tous, ce que la table n'a pas). Elle se tient là où la table peut reculer,
+  à l'écriture d'une page reçue (`import_whiteboard_received`) :
+  - chaque partie du tableau (l'enveloppe et tous les objets ; les tracés d'une région) dont l'état est déjà ici
+    est rangée d'après cet état, pas d'après la copie reçue avec la page, qui peut dater d'avant ;
+  - chaque partie dont l'état n'est pas arrivé est celle de la copie, et **attend son journal** (état marqué
+    `awaiting`), dès que le tableau est tenu en Yjs ailleurs : une des versions de page lues le dit (`yjs`), ou
+    un de ses états est déjà ici ;
+  - ce qui attend se lit et ne s'écrit pas : `whiteboards_write` est refusé (`awaitingJournal`, comme toute page
+    qui attend, #646) tant que l'enveloppe attend, puis pour tout tracé écrit ou retiré dans une région en attente
+    (ses objets, eux, s'écrivent : ils sont dans l'enveloppe) ; `update_page` avec un contenu, tant qu'une partie
+    attend (`whiteboard_awaiting`). Le reste du tableau s'écrit. `awaits_journal` (commande `pages_awaiting`) est
+    vrai tant que l'enveloppe ou une région attend, lu dans les lignes d'attente et non dans l'état de
+    l'enveloppe, vide pour un tableau sans champ ni cadre. Les écritures tirées des états (journal de l'enveloppe
+    ou d'une région, retour de la corbeille) ne passent pas par ce refus : elles rangent la table d'après l'état
+    reçu, et un journal attendu lève l'attente avant d'écrire. Aucun état n'est
+    amorcé ici à la place de celui qu'on attend : deux états rivaux d'une même région feraient perdre, à la
+    fusion, ce que l'un des deux appareils a écrit dans chaque objet ;
+  - la version de la page reçue à nouveau pendant qu'il est tenu en Yjs ici ne change que ses métadonnées (§ 4) :
+    le cœur n'écrit que la ligne de la page, sans relire une région ni un état (`import_page_metadata`). Le
+    schéma en base ne change pas : il décrit le contenu, que ce chemin ne réécrit pas, et il ne redescend jamais
+    (une copie figée d'un schéma plus ancien ne le baisse pas). Une version d'un schéma plus récent ne prend pas
+    ce chemin : elle est gardée telle quelle, comme partout ;
+  - essais : `crates/inkoi-sync/tests/whiteboard_sync.rs`, par de vrais passages où l'on retient le dossier d'un
+    journal (celui de l'enveloppe, celui d'une région, tous sauf un), page reçue avant ou après.
+- **Retour de la corbeille.** Les journaux reçus pendant qu'un tableau est à la corbeille sont gardés dans ses
+  états, sans page où les ranger. À son retour, l'enveloppe, les objets et les tracés de chaque région sont remis
+  au niveau de leurs états (`absorb_whiteboard_states`, appelé par `catch_up_with_states` comme pour toute page
+  tenue en Yjs), jamais tels qu'au jour de son départ : même règle. Le chemin des documents n'est jamais pris (il
+  garderait une version d'avant à tort), et une région n'est rangée que si la restauration remet son tableau : un
+  tableau revenu entre-temps par la synchronisation garde les siennes.
+- **Forme des états.** Un objet dont un champ n'est pas du texte JSON lisible est ignoré à la lecture d'un
+  état, et un champ d'un type Yjs que cette version ne connaît pas est sauté, donc retiré de l'état à la
+  prochaine écriture de l'objet. **Toute nouvelle forme d'état** (un autre type partagé pour un champ, une
+  autre carte) **demande donc un nouveau format du journal**, devant lequel les versions d'avant s'arrêtent ;
+  la changer au format 4 ferait perdre des données sans bruit sur un appareil pas encore à jour.
+- **Changement de région** (amendement du 8 décembre 2026).
+  - Un **objet à carte de champs** n'a qu'une entrée, dans l'état de l'enveloppe : changer de région, c'est
+    changer ses champs de position. Déplacé d'un côté et modifié sur place de l'autre (teinte, texte, ou les
+    deux), il garde tout, en un seul exemplaire (`a_region_change_against_a_change`) ; déplacé vers deux régions
+    par deux appareils, il n'est que dans une, celle du dernier écrivain de chaque champ
+    (`two_moves_to_two_regions_leave_a_single_item`).
+  - Un **tracé** déplacé dans une autre région est retiré de l'état de l'une et écrit dans l'état de l'autre.
+    Retouché ailleurs pendant ce temps (une valeur réécrite), il se retrouve dans les deux régions, sous le même
+    identifiant : les deux sont gardés, et le second reçoit l'identifiant `<id>~<rx>,<ry>~<n>` à la prochaine
+    écriture qui le nomme, le même sur chaque appareil.
+  - Un identifiant sert donc une fois par état : un objet, une fois sur tout le tableau ; un tracé, une fois dans
+    sa région. Un tableau reçu qui porte deux objets au même identifiant (archive, version d'avant) est rangé
+    avec le second renommé de la même façon.
+- **Versions de la page** : restaurer une version écrit les régions comme une modification ordinaire, que les
+  autres appareils reçoivent par le journal.
+
 ### Évolutions prévues
 
 - Un instantané ne couvre que les mises à jour de son auteur. Le journal d'un appareil retiré du coffre reste donc
@@ -696,7 +855,7 @@ du tableau de bord (`sync_check_folder`, lecture seule ; rien n'est supprimé).
 ## 11. Versions nommées (V1.6, ADR 0018 §6)
 
 `devices/<appareil>/versions/<page>/<nom>.enc` (nature `version`) : une version nommée de la page, telle qu'elle est
-rangée dans la base (`VersionRecord`, `format` 1) : identifiant, page, date, origine, nom, type, schéma, titre,
+rangée dans la base (`VersionRecord`, `format` 1, ou 2 pour un tableau blanc découpé par régions) : identifiant, page, date, origine, nom, type, schéma, titre,
 icône, métadonnées (couverture, espace, `page_meta`), manifeste binaire (base64), empreinte, taille, et ses morceaux
 déjà compressés (empreinte BLAKE3 en hexadécimal, données en base64). `<page>` = `file_name("page", id)`, `<nom>` =
 `file_name("version", id)`.
@@ -710,6 +869,9 @@ déjà compressés (empreinte BLAKE3 en hexadécimal, données en base64). `<pag
   Une version déjà là n'est pas dupliquée (même identifiant), son nom suit. Une version dont la page n'est pas
   encore arrivée est relue au passage suivant. Retirée du coffre par son auteur, elle reste sur l'appareil qui l'a
   reçue. Un `format` plus récent est laissé de côté (compté dans `newer`).
+- **Format 2** (ADR 0023 §4) : la version d'un tableau blanc, un morceau par région (rangement 4 du manifeste).
+  Toute autre version part encore au format 1. Au format 1, une version d'avant aurait compté ce manifeste
+  illisible à chaque passage (essai sur le code d'avant) ; au format 2, elle le laisse de côté comme plus récent.
 - **Format du coffre** : inchangé (2). Un appareil resté sur une version d'avant n'ouvre ni ne lit ces fichiers ;
   il signale seulement le dossier `versions` dans ses « fichiers étrangers » (§ 10, lecture seule), jusqu'à sa mise
   à jour. Passer au format 3 l'aurait obligé à refuser tout le coffre.

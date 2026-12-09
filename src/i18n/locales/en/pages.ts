@@ -25,6 +25,10 @@ export const pages: Messages['pages'] = {
       description: 'Images, videos, links and files gathered together',
     },
     book: { label: 'Book', description: 'A book: cover, chapters, index, laid out' },
+    whiteboard: {
+      label: 'Whiteboard',
+      description: 'An endless canvas: ink, sticky notes, shapes, frames and connectors',
+    },
   },
   /** Page Livre (L1.2, ADR 0016). */
   book: {

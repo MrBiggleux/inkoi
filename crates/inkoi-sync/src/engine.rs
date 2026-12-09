@@ -31,7 +31,7 @@ use std::time::UNIX_EPOCH;
 use chrono::{DateTime, Utc};
 use inkoi_core::content::schema_merges;
 pub use inkoi_core::is_attachment_id;
-use inkoi_core::{ydoc, ynotebook, Database, JournalEnvelope, Page, PageMeta, SpaceState, SqliteStore, SyncRow};
+use inkoi_core::{ydoc, Database, JournalEnvelope, Page, PageMeta, SpaceState, SqliteStore, SyncRow};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
@@ -375,9 +375,14 @@ fn sync_inner(store: &Mutex<SqliteStore>, db: Option<&Database>, options: &SyncO
     }
     // Diagrammes (#124) : même principe, un état par diagramme.
     // (Liste lue d'abord : le verrou n'est pas tenu pendant la boucle.)
-    let diagrams = lock()?.unseeded_synced_diagrams()?;
+    // Tableaux blancs (ADR 0023 §4) : cherchés dans le même parcours des pages.
+    let (diagrams, whiteboards) = lock()?.unseeded_synced_drawings()?;
     for id in diagrams {
         seeded += usize::from(lock()?.seed_diagram_state(&id)?);
+    }
+    // Même principe pour un tableau : un état pour l'enveloppe et un par région.
+    for id in whiteboards {
+        seeded += usize::from(lock()?.seed_whiteboard_states(&id)?);
     }
     if seeded > 0 {
         report.absorb(pass(store, db, options)?);
@@ -828,16 +833,42 @@ fn resolve(
         }),
         (page, _) => page.cloned(),
     };
-    // La page gardée n'est pas la version retenue telle quelle : contenu d'ici, ou schéma fusionné.
-    let kept_differs = keep_local || kept.as_ref().map(|p| p.schema) != winner.page.map(|p| p.schema);
-    let yjs = winner.yjs || keep_local;
+    // Tableau blanc tenu en Yjs ailleurs (ADR 0023 §4, amendement du 8 décembre 2026) : dit par
+    // n'importe quelle version lue, pas seulement par celle qui l'emporte. Un appareil resté sur
+    // une version d'avant republie sa copie figée sans `yjs`, et sa version prolonge celle de
+    // l'appareil à jour : un appareil qui rejoint et la rangerait comme un tableau ordinaire
+    // amorcerait ses propres états depuis cette copie, rivaux de ceux qui voyagent déjà.
+    let is_board = |p: Option<&Page>| p.is_some_and(|p| p.kind == inkoi_core::PageKind::Whiteboard);
+    let held = !keep_local
+        && is_board(winner.page)
+        && remotes.iter().any(|r| r.record.yjs && is_board(r.record.page.as_ref()));
+    // La page gardée n'est pas la version retenue telle quelle : contenu d'ici, contenu attendu
+    // d'un journal, ou schéma fusionné.
+    let kept_differs =
+        keep_local || (held && !winner.yjs) || kept.as_ref().map(|p| p.schema) != winner.page.map(|p| p.schema);
+    let yjs = winner.yjs || keep_local || held;
     let body = kept.as_ref();
     let differs = |h: &Candidate| match (body, h.page) {
         (Some(b), Some(p)) => !same_body(b, yjs, p, h.yjs),
         _ => false,
     };
+    // Page gardée ici qui diffère de la version retenue (contenu d'une version non Yjs, type ou
+    // schéma d'un appareil resté en arrière) : empreinte de la fusion, celle de la page qui sera
+    // en base. Avec l'empreinte reçue, la page paraîtrait modifiée au passage suivant et les deux
+    // appareils se la renverraient sans fin.
+    let hash = if kept_differs {
+        content_hash_in(kept.as_ref(), winner.meta, yjs, winner.space)
+    } else {
+        winner.hash.clone()
+    };
+    // Tableau tenu en Yjs : une version sans `yjs` n'apporte que ses métadonnées, jamais son
+    // contenu. Si ce sont déjà celles d'ici (la copie figée qu'un appareil d'avant republie à
+    // chaque réception), rien n'est à dire à personne : y répondre par une version de fusion la
+    // lui ferait republier, sans fin.
+    let board_yjs = yjs && is_board(body);
+    let echo = board_yjs && hash == local.hash;
 
-    let conflict = heads.iter().any(|h| h.hash != winner.hash) || (keep_local && !winner.yjs);
+    let conflict = heads.iter().any(|h| h.hash != winner.hash) || (keep_local && !winner.yjs && !echo);
     if conflict {
         // Version de fusion publiée : elle prolonge toutes les têtes, le conflit est clos partout.
         plan.counter += 1;
@@ -856,6 +887,10 @@ fn resolve(
         let mut copied = HashSet::new();
         for loser in heads.iter().filter(|h| differs(h)) {
             let Some(page) = loser.page else { continue };
+            // Copie figée d'un tableau tenu en Yjs : son contenu n'est pas une version rivale.
+            if board_yjs && !loser.yjs {
+                continue;
+            }
             if !copied.insert(loser.hash.clone()) {
                 continue;
             }
@@ -901,15 +936,6 @@ fn resolve(
         }
     }
 
-    // Page gardée ici qui diffère de la version retenue (contenu d'une version non Yjs, type ou
-    // schéma d'un appareil resté en arrière) : empreinte de la fusion, celle de la page qui sera
-    // en base. Avec l'empreinte reçue, la page paraîtrait modifiée au passage suivant et les deux
-    // appareils se la renverraient sans fin.
-    let hash = if kept_differs {
-        content_hash_in(kept.as_ref(), winner.meta, yjs, winner.space)
-    } else {
-        winner.hash.clone()
-    };
     if hash != local.hash {
         out.apply = Some(kept.clone());
         out.meta = kept.as_ref().and(winner.meta).cloned();
@@ -1079,6 +1105,11 @@ fn import_with_doc_state(store: &SqliteStore, page: &Page, yjs: bool) -> inkoi_c
     if inkoi_core::journal::is_sealed(&page.content) {
         return store.import_page_stored(page);
     }
+    // Tableau blanc (ADR 0023 §4) : un état par partie, reçus dans n'importe quel ordre. Chaque
+    // partie rangée est celle de son état s'il est ici, sinon celle de cette page, qui l'attend.
+    if page.kind == inkoi_core::PageKind::Whiteboard {
+        return store.import_whiteboard_received(page, yjs);
+    }
     match store.doc_awaiting(&page.id)? {
         Some(false) => {
             let content = match store.get_page(&page.id) {
@@ -1125,10 +1156,11 @@ fn pull_docs(store: &Mutex<SqliteStore>, options: &SyncOptions, report: &mut Syn
     let store = lock()?;
     store.transaction(|store| {
         for doc in &read.docs {
-            // Page que l'état touche : le carnet, pour l'une de ses pages (#109). Une page qui
-            // attendait ce journal (#646) est annoncée même si son contenu ne change pas : son
-            // éditeur repasse en écriture.
-            let page = ynotebook::split_doc_id(&doc.doc_id).map_or(doc.doc_id.as_str(), |(notebook, _)| notebook);
+            // Page que l'état touche : le carnet pour l'une de ses pages (#109), le tableau pour
+            // l'une de ses régions (ADR 0023 §4), par l'aiguillage commun. Une page qui attendait
+            // ce journal (#646) est annoncée même si son contenu ne change pas : son éditeur
+            // repasse en écriture.
+            let page = ydoc::route_state(&doc.doc_id).owner;
             let waited = store.doc_awaiting(&doc.doc_id)? != Some(false);
             if store.apply_remote_doc(&doc.doc_id, &doc.update)? || waited {
                 report.changed.push(page.to_owned());

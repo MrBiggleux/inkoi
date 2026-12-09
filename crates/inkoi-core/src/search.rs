@@ -93,6 +93,7 @@ pub fn extract(kind: &PageKind, content: &Value) -> Vec<Block> {
         PageKind::Document => document_blocks(content),
         PageKind::Database => database_blocks(content),
         PageKind::Project => project_blocks(content),
+        PageKind::Whiteboard => whiteboard_blocks(content),
         _ => Vec::new(),
     }
 }
@@ -248,6 +249,41 @@ fn project_blocks(content: &Value) -> Vec<Block> {
         }
     }
     blocks
+}
+
+/// Texte cherché d'un objet de tableau blanc (ADR 0023 §1) : celui d'un post-it, d'une forme ou
+/// d'un texte, le titre d'un cadre, l'étiquette d'un connecteur. Jamais l'encre, ni un objet d'un
+/// type inconnu.
+fn whiteboard_item_block(item: &Value) -> Option<Block> {
+    let id = crate::whiteboard::item_id(item)?;
+    let field = match crate::whiteboard::item_type(item) {
+        "note" | "shape" | "text" => "text",
+        "frame" => "title",
+        "connector" => "label",
+        _ => return None,
+    };
+    let text = collapse(item.get(field).and_then(Value::as_str)?);
+    (!text.is_empty()).then(|| Block {
+        block: format!("w:{id}"),
+        text,
+    })
+}
+
+/// Tableau blanc : un passage par objet qui porte du texte (`w:<id>`), sous l'identifiant où il
+/// est rangé (le second d'un doublon en reçoit un autre).
+fn whiteboard_blocks(content: &Value) -> Vec<Block> {
+    let Some(items) = content.get("items").and_then(Value::as_array) else {
+        return Vec::new();
+    };
+    let ids = crate::whiteboard::stored_ids(items);
+    let blocks = items.iter().zip(ids).filter_map(|(item, id)| {
+        let block = whiteboard_item_block(item)?;
+        Some(Block {
+            block: format!("w:{}", id?),
+            ..block
+        })
+    });
+    blocks.collect()
 }
 
 fn database_blocks(content: &Value) -> Vec<Block> {
@@ -748,6 +784,79 @@ impl SqliteStore {
         Ok(())
     }
 
+    /// Objets d'un tableau blanc écrits (`changed`, entiers) ou retirés (`gone`, leurs
+    /// identifiants) : seuls leurs passages sont réindexés, pas les 22 000 objets du tableau.
+    pub(crate) fn index_search_items(&self, page_id: &str, changed: &[Value], gone: &[String]) -> Result<()> {
+        if changed.is_empty() && gone.is_empty() {
+            return Ok(());
+        }
+        let mut delete = self
+            .conn
+            .prepare_cached("DELETE FROM search_text WHERE page_id = ?1 AND block = ?2")?;
+        for id in gone {
+            delete.execute(params![page_id, format!("w:{id}")])?;
+        }
+        let mut current = self
+            .conn
+            .prepare_cached("SELECT text FROM search_text WHERE page_id = ?1 AND block = ?2")?;
+        let mut update = self
+            .conn
+            .prepare_cached("UPDATE search_text SET text = ?3 WHERE page_id = ?1 AND block = ?2")?;
+        let mut insert = self
+            .conn
+            .prepare_cached("INSERT INTO search_text (page_id, block, text) VALUES (?1, ?2, ?3)")?;
+        for item in changed {
+            let Some(id) = crate::whiteboard::item_id(item) else {
+                continue;
+            };
+            let key = format!("w:{id}");
+            let before: Option<String> = current.query_row(params![page_id, key], |r| r.get(0)).optional()?;
+            match (whiteboard_item_block(item), before) {
+                // Un post-it déplacé garde son texte : rien à réindexer.
+                (Some(block), Some(before)) if block.text == before => {}
+                (Some(block), Some(_)) => {
+                    update.execute(params![page_id, key, block.text])?;
+                }
+                (Some(block), None) => {
+                    insert.execute(params![page_id, key, block.text])?;
+                }
+                (None, Some(_)) => {
+                    delete.execute(params![page_id, key])?;
+                }
+                (None, None) => {}
+            }
+        }
+        Ok(())
+    }
+
+    /// Page légère d'un tableau blanc écrite (`update_page`, contenu avec `regions`) : seuls les
+    /// objets de l'enveloppe (cadres, connecteurs) sont dans ce contenu, le texte cherché des
+    /// régions reste.
+    pub(crate) fn index_search_envelope(&self, page_id: &str, previous: Option<&Value>, content: &Value) -> Result<()> {
+        // Les seuls objets de l'enveloppe : l'ancien contenu d'un tableau qui vient d'être rangé
+        // tient encore tous ses objets, dont le texte doit rester cherché.
+        let items = |content: &Value| -> Vec<Value> {
+            content
+                .get("items")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter(|item| crate::whiteboard::in_envelope(item))
+                .cloned()
+                .collect()
+        };
+        let now = items(content);
+        let kept: HashSet<&str> = now.iter().filter_map(crate::whiteboard::item_id).collect();
+        let before = previous.map(items).unwrap_or_default();
+        let gone: Vec<String> = before
+            .iter()
+            .filter_map(crate::whiteboard::item_id)
+            .filter(|id| !kept.contains(id))
+            .map(str::to_owned)
+            .collect();
+        self.index_search_items(page_id, &now, &gone)
+    }
+
     /// Titres des lignes d'une base (`row_titles`), remplacés par ceux de `content` : seuls les
     /// titres changés sont réécrits.
     fn index_row_titles(&self, page_id: &str, content: &Value) -> Result<()> {
@@ -1145,6 +1254,10 @@ mod tests {
         assert_eq!(
             extract(&PageKind::Project, &suite["project"]["content"]),
             blocks(&suite["project"])
+        );
+        assert_eq!(
+            extract(&PageKind::Whiteboard, &suite["whiteboard"]["content"]),
+            blocks(&suite["whiteboard"])
         );
     }
 

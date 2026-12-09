@@ -37,6 +37,8 @@ const WRITES = [
   // Image déplacée entre le contenu d'une ligne et sa couverture : une transaction du cœur.
   'moveRowImage',
   'movePageImage',
+  // Tableau blanc (ADR 0023) : objets écrits dans leurs régions.
+  'writeWhiteboard',
   'updatePageMeta',
   'renameTag',
   // Corbeille
@@ -98,6 +100,7 @@ const NOT_AWAITED = [
   'getRowContent',
   'getRowContents',
   'getNotebookPages',
+  'getWhiteboardRegions',
   'getPageMeta',
   'listPageMeta',
   'journalStatus',

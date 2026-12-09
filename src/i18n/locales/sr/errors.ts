@@ -14,6 +14,7 @@ export const errors: Messages['errors'] = {
     'Stranica je stigla sa drugog uređaja pre svojih poslednjih izmena: moći ćete da je menjate čim one stignu. Ništa nije upisano',
   unknownKind: 'Ova verzija Inkoija ne poznaje ovaj tip stranice',
   invalidContent: 'Sadržaj odbijen: ne odgovara tipu stranice',
+  whiteboardOutOfBounds: 'Ovaj objekat bi izašao izvan granica table: ništa nije sačuvano',
   docUpdateIncomplete:
     'Izmena nije sačuvana: nedostaje prethodni upis u ovu stranicu. Ništa nije izgubljeno, izmena čeka da bude sačuvana',
   rowImageChanged: 'Naslovna slika ili slika se u međuvremenu promenila: ništa nije premešteno',

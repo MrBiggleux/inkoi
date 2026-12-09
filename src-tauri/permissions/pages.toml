@@ -51,6 +51,8 @@ permissions = [
   "allow-rows-labels",
   "allow-rows-search",
   "allow-notebook-pages-get",
+  "allow-whiteboards-regions",
+  "allow-whiteboards-write",
   "allow-pages-meta-get",
   "allow-pages-meta-list",
   "allow-pages-meta-update",

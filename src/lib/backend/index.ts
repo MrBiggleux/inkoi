@@ -80,6 +80,10 @@ import type {
   VersionSummary,
   VersionsUsage,
   WidgetResult,
+  RegionKey,
+  WhiteboardRegion,
+  WhiteboardWrite,
+  WhiteboardWritten,
 } from '../types';
 
 export * from './errors';
@@ -356,6 +360,21 @@ export interface Backend {
    * ceux de sa première page. Identifiant de page → tracés ; les inconnus sont omis.
    */
   getNotebookPages(pageId: string, ids: string[]): Promise<Record<string, InkStroke[]>>;
+  /**
+   * Objets des régions d'un tableau blanc (ADR 0023 §3), lus quand elles approchent de l'écran :
+   * la page ouverte (`getPage`) n'a que l'enveloppe (fond, cadres, connecteurs) et, dans
+   * `regions`, le nombre d'objets et les bornes de chaque région. Une région sans objet est omise.
+   */
+  getWhiteboardRegions(pageId: string, regions: RegionKey[]): Promise<WhiteboardRegion[]>;
+  /**
+   * Écrit des objets dans un tableau blanc : ajoutés ou changés (entiers), retirés, replacés dans
+   * l'empilement. Le cœur range chaque objet dans sa région, calcule les clés `z`, ne réécrit que
+   * les régions touchées et tient leurs bornes ; il rend où chaque objet est rangé. Refusé sans
+   * rien écrire : un objet au-delà des bornes du plan (`whiteboardOutOfBounds`, sujet
+   * `<tableau>/<objet>`), un objet sans identifiant (`invalidContent`), un tableau d'une version
+   * plus récente ou en attente de son journal (`readOnlyContent`).
+   */
+  writeWhiteboard(pageId: string, write: Partial<WhiteboardWrite>): Promise<WhiteboardWritten>;
 
   /* Métadonnées de page (épinglée, étiquettes, apparence) */
   getPageMeta(id: string): Promise<PageMeta>;

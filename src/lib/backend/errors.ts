@@ -17,6 +17,7 @@ export type ErrorCode =
   | 'awaitingJournal'
   | 'unknownKind'
   | 'invalidContent'
+  | 'whiteboardOutOfBounds'
   | 'docUpdateIncomplete'
   | 'rowImageChanged'
   | 'rowImageLost'

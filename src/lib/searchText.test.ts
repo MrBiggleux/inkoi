@@ -10,13 +10,17 @@ const suite = JSON.parse(
     resolve(process.cwd(), 'crates/inkoi-core/tests/fixtures/search_cases.json'),
     'utf8',
   ),
-) as Record<'document' | 'database' | 'project', { content: unknown; expected: SearchBlock[] }>;
+) as Record<
+  'document' | 'database' | 'project' | 'whiteboard',
+  { content: unknown; expected: SearchBlock[] }
+>;
 
 describe('recherche plein texte (#5)', () => {
   it('découpe les documents et les bases comme le cœur', () => {
     expect(searchBlocks('document', suite.document.content)).toEqual(suite.document.expected);
     expect(searchBlocks('database', suite.database.content)).toEqual(suite.database.expected);
     expect(searchBlocks('project', suite.project.content)).toEqual(suite.project.expected);
+    expect(searchBlocks('whiteboard', suite.whiteboard.content)).toEqual(suite.whiteboard.expected);
     expect(searchBlocks('notebook', suite.document.content)).toEqual([]);
   });
 

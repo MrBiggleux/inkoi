@@ -114,6 +114,8 @@ pub(crate) struct NotebooksToSettle {
     pub(crate) v1: Vec<String>,
     /// Carnets dont les pages sont restées dans le JSON de la page, avec leur schéma.
     pub(crate) inline: Vec<(String, u16)>,
+    /// Tableaux blancs dont les objets sont restés dans le JSON de la page (ADR 0023 §4).
+    pub(crate) whiteboards: Vec<String>,
 }
 
 /// Carnet de schéma 1 → 2, en mémoire : tracés et décorations de la racine deviennent la
@@ -218,6 +220,13 @@ impl SqliteStore {
     /// place), sauf la première ; base : contenu riche des lignes remplacé par un aperçu (#163).
     pub fn get_page_light(&self, id: &str) -> Result<Page> {
         let stored = self.load_stored(id)?;
+        // Tableau blanc (ADR 0023 §3) : son enveloppe et le résumé de ses régions, sans leurs
+        // objets. Resté entier dans son JSON, il est rendu en entier, comme les autres pages.
+        if stored.page.kind == PageKind::Whiteboard {
+            let mut page = self.readable_without_assembly(stored)?;
+            self.light_whiteboard(&mut page)?;
+            return Ok(page);
+        }
         if stored.page.kind != PageKind::Notebook || !is_stored_schema(stored.page.schema) {
             let mut page = self.get_page(id)?;
             if page.kind == PageKind::Database {
@@ -429,7 +438,8 @@ impl SqliteStore {
     /// - `v1` : carnets du schéma 1, à convertir ([`Self::upgrade_notebooks`]) ;
     /// - `inline` : carnets à ranger par [`Self::settle_inline_notebooks`], avec leur schéma. Pages
     ///   dans le JSON de la page, toutes des objets, schéma que cette version range
-    ///   ([`is_stored_schema`]).
+    ///   ([`is_stored_schema`]) ;
+    /// - `whiteboards` : tableaux blancs à ranger par [`Self::settle_inline_whiteboards`].
     ///
     /// Chaque condition est une branche d'un `CASE`, seule forme dont SQLite garantit l'ordre
     /// d'évaluation. Le schéma est donc filtré avant toute lecture du JSON : un carnet d'un schéma
@@ -439,24 +449,43 @@ impl SqliteStore {
     /// rangé ne garde que `"pages": []`.
     pub(crate) fn notebooks_to_settle(&self) -> Result<NotebooksToSettle> {
         let known = crate::content::current_schema(&PageKind::Notebook).unwrap_or(NOTEBOOK_SCHEMA);
+        let boards = crate::content::current_schema(&PageKind::Whiteboard).unwrap_or(crate::content::FIRST_SCHEMA);
+        // Les tableaux blancs sont cherchés dans le même parcours (ADR 0023 §4) : ceux dont le
+        // JSON garde un objet qui se range dans une région (tout sauf un cadre ou un connecteur,
+        // comme `whiteboard::holds_inline_items`). Un tableau rangé ne garde que son enveloppe.
         let mut stmt = self.conn.prepare(
-            "SELECT p.id, p.content_schema FROM pages p
-             WHERE p.kind = 'notebook'
-               AND CASE WHEN p.content_schema = 1 THEN 1
-                        WHEN p.content_schema NOT BETWEEN ?1 AND ?2 THEN 0
-                        WHEN NOT json_valid(p.content) THEN 0
-                        WHEN json_type(p.content, '$.pages') IS NOT 'array' THEN 0
-                        WHEN json_array_length(p.content, '$.pages') = 0 THEN 0
-                        ELSE NOT EXISTS (SELECT 1 FROM json_each(p.content, '$.pages') e WHERE e.type <> 'object')
-                   END",
+            "SELECT p.id, p.content_schema, p.kind FROM pages p
+             WHERE CASE
+                 WHEN p.kind = 'notebook' THEN
+                     CASE WHEN p.content_schema = 1 THEN 1
+                          WHEN p.content_schema NOT BETWEEN ?1 AND ?2 THEN 0
+                          WHEN NOT json_valid(p.content) THEN 0
+                          WHEN json_type(p.content, '$.pages') IS NOT 'array' THEN 0
+                          WHEN json_array_length(p.content, '$.pages') = 0 THEN 0
+                          ELSE NOT EXISTS (SELECT 1 FROM json_each(p.content, '$.pages') e WHERE e.type <> 'object')
+                     END
+                 WHEN p.kind = 'whiteboard' THEN
+                     CASE WHEN p.content_schema > ?3 THEN 0
+                          WHEN NOT json_valid(p.content) THEN 0
+                          WHEN json_type(p.content, '$.items') IS NOT 'array' THEN 0
+                          ELSE EXISTS (
+                              SELECT 1 FROM json_each(p.content, '$.items') e
+                              WHERE e.type = 'object'
+                                AND (json_type(e.value, '$.type') IS NOT 'text'
+                                     OR json_extract(e.value, '$.type') NOT IN ('frame', 'connector')))
+                     END
+                 ELSE 0
+             END",
         )?;
-        let rows = stmt.query_map([NOTEBOOK_SCHEMA, known], |r| {
-            Ok((r.get::<_, String>(0)?, r.get::<_, u16>(1)?))
+        let rows = stmt.query_map([NOTEBOOK_SCHEMA, known, boards], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, u16>(1)?, r.get::<_, String>(2)?))
         })?;
         let mut found = NotebooksToSettle::default();
         for row in rows {
-            let (id, schema) = row?;
-            if schema == 1 {
+            let (id, schema, kind) = row?;
+            if kind == "whiteboard" {
+                found.whiteboards.push(id);
+            } else if schema == 1 {
                 found.v1.push(id);
             } else {
                 found.inline.push((id, schema));

@@ -273,6 +273,8 @@ pub fn run() {
             commands::rows_labels,
             commands::rows_search,
             commands::notebook_pages_get,
+            commands::whiteboards_regions,
+            commands::whiteboards_write,
             commands::pages_meta_get,
             commands::pages_meta_list,
             commands::pages_meta_update,

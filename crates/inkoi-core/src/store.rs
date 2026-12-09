@@ -138,6 +138,8 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     crate::ydoc::MIGRATION_CLIENTS,
     // Pages touchées par #635 (#638) : repérées une fois, réparées au passage de synchronisation.
     crate::ygaps::MIGRATION,
+    // Tableaux blancs (ADR 0023) : régions et index des objets.
+    crate::whiteboard::MIGRATION,
 ];
 
 /// Requêtes préparées gardées par la connexion d'écriture (voir `init`).
@@ -363,7 +365,12 @@ impl SqliteStore {
         // celle d'avant ce rangement.
         let saved = saved || matches!(settled, Ok(Some(_)));
         let backup = crate::db_rows::RowsBackup::before_settling(backups, saved);
-        let _ = store.settle_inline_notebooks(&notebooks.inline, backup);
+        let settled = store.settle_inline_notebooks(&notebooks.inline, backup);
+        // Tableaux blancs gardés entiers par une version qui ne connaissait pas ce type
+        // (ADR 0023 §4) : leurs objets sont rangés par régions, avec la même prudence.
+        let saved = saved || matches!(settled, Ok(Some(_)));
+        let backup = crate::db_rows::RowsBackup::before_settling(backups, saved);
+        let _ = store.settle_inline_whiteboards(&notebooks.whiteboards, backup);
         // Index dérivés à recalculer après une migration : liens par ligne des bases existantes
         // (ADR 0021 §5), après le rangement de leurs lignes, puis les documents qui citent une
         // ligne et les relations effacées par le passé ; tâches (#98), puis celles du contenu des
@@ -627,6 +634,7 @@ impl SqliteStore {
         let mut page = self.readable_without_assembly(stored)?;
         self.assemble_rows(&mut page)?;
         self.assemble_notebook(&mut page)?;
+        self.assemble_whiteboard(&mut page)?;
         Ok(page)
     }
 
@@ -635,6 +643,7 @@ impl SqliteStore {
         let mut page = self.checked(stored)?;
         self.assemble_rows(&mut page)?;
         self.assemble_notebook(&mut page)?;
+        self.assemble_whiteboard(&mut page)?;
         Ok(page)
     }
 
@@ -832,6 +841,18 @@ impl SqliteStore {
             // qu'une page porte déjà se lit dans la table. Un refus, plus bas, annule ce
             // rangement avec le reste de la transaction.
             self.settle_inline_notebook(&stored.page)?;
+            // Tableau blanc resté entier dans son JSON : rangé avant d'écrire, pour qu'une page
+            // légère (enveloppe seule) ne laisse pas ses objets sans région.
+            self.settle_inline_whiteboard(&stored.page)?;
+            if origin == Written::Asked && page.kind == PageKind::Whiteboard {
+                // Tableau dont une région attend son journal (l'enveloppe, plus haut) : rien ne s'y
+                // écrit, l'état reçu remplacerait ce qui vient d'être écrit (#646).
+                if self.whiteboard_awaiting(id)? {
+                    return Err(CoreError::AwaitingJournal(id.to_owned()));
+                }
+                crate::whiteboard::validate_light(content).map_err(invalid)?;
+                crate::whiteboard::check_light_bounds(id, &stored.page.content, content)?;
+            }
             // Taille propre des pages d'un carnet (ADR 0022 §1) : refusée ici si elle est mal
             // formée ou hors bornes, pour ce qu'on demande d'écrire. Un contenu tiré de l'état
             // Yjs (fusion reçue d'un autre appareil) n'est jamais refusé : le refuser arrêterait
@@ -920,6 +941,10 @@ impl SqliteStore {
         if content_changed {
             // Carnets (#2) : chaque page dans `notebook_pages`, tracés seulement s'ils sont fournis.
             touched = self.store_notebook_pages(&page.id, &page.kind, page.schema, &page.content)?;
+            // Tableaux blancs (ADR 0023) : chaque objet dans sa région, sauf pour une page légère.
+            if let Some(regions) = self.store_whiteboard(&page.id, &page.kind, page.schema, &page.content)? {
+                touched = Some(regions);
+            }
             let diff = self.store_rows(&page.id, &page.kind, page.schema, &mut page.content)?;
             if page.kind == PageKind::Database {
                 // Schéma que demandent les contenus de lignes écrits ; des lignes laissées dans
@@ -943,6 +968,11 @@ impl SqliteStore {
             match diff {
                 Some(diff) if !diff.full && previous_properties.as_ref() == page.content.get("properties") => {
                     self.index_search_rows(&page.id, &page.content, &diff)?
+                }
+                // Page légère d'un tableau blanc : seuls les objets de l'enveloppe sont écrits,
+                // le texte cherché des régions reste.
+                _ if page.kind == PageKind::Whiteboard && page.content.get(crate::whiteboard::LIGHT_KEY).is_some() => {
+                    self.index_search_envelope(&page.id, previous.as_ref(), &page.content)?
                 }
                 _ => self.index_search(&page.id, &page.kind, &page.content)?,
             }
@@ -1113,6 +1143,7 @@ impl SqliteStore {
                 s.journal_refresh_head(&page.id, schema, &page.content)?;
             }
             s.store_notebook_pages(&page.id, &page.kind, schema, &page.content)?;
+            s.store_whiteboard(&page.id, &page.kind, schema, &page.content)?;
             // Archive, corbeille : l'état Yjs d'un document suit le contenu importé (#101).
             s.reconcile_doc(page, None, None, false)?;
             // Base : ses lignes reçoivent leur contenu riche (#163), lu ensuite par les index.
@@ -1177,6 +1208,51 @@ impl SqliteStore {
         // sien (une nouvelle va dans l'espace par défaut).
         self.settle_space(&page.id)?;
         Ok(())
+    }
+
+    /// Écrit les seules métadonnées d'une page reçue (titre, icône, place, apparence, dates) :
+    /// son contenu, ses tables et ses états ne sont ni relus ni réécrits. Rend le schéma du
+    /// contenu en base, que ce chemin ne change pas : le schéma décrit le contenu, et il ne
+    /// redescend par aucun chemin (ADR 0020 § 7). `None`, sans rien écrire, si la page n'est pas
+    /// ici ou si son contenu est illisible (il doit alors être remplacé).
+    ///
+    /// Le type n'est pas comparé : le seul appelant (`import_whiteboard_received`) reçoit un
+    /// tableau, et une page garde le type sous lequel elle a été créée (aucune commande ne le
+    /// change ; seul l'import d'une page reçue écrit `kind`, et il porte ce même type). Une page
+    /// d'un autre type sous le même identifiant demanderait deux pages créées avec le même UUID.
+    pub(crate) fn import_page_metadata(&self, page: &Page) -> Result<Option<u16>> {
+        let stored: Option<(String, u16)> = self
+            .conn
+            .prepare_cached("SELECT content, content_schema FROM pages WHERE id = ?1")?
+            .query_row([&page.id], |r| Ok((r.get(0)?, r.get(1)?)))
+            .optional()?;
+        let schema = match stored {
+            Some((raw, schema)) if serde_json::from_str::<serde_json::Value>(&raw).is_ok() => schema,
+            _ => return Ok(None),
+        };
+        let parent_id = page
+            .parent_id
+            .as_deref()
+            .filter(|parent| self.ensure_not_descendant(&page.id, parent).is_ok());
+        self.conn
+            .prepare_cached(
+                "UPDATE pages SET parent_id = ?2, title = ?3, icon = ?4, position = ?5, created_at = ?6,
+                                  updated_at = ?7, cover = ?8
+                 WHERE id = ?1",
+            )?
+            .execute(params![
+                page.id,
+                parent_id,
+                page.title,
+                page.icon,
+                page.position,
+                page.created_at.to_rfc3339(),
+                page.updated_at.to_rfc3339(),
+                page.cover.as_ref().map(|c| c.to_string()),
+            ])?;
+        // Espace (E1.3) : celui du nouveau parent, comme pour toute page reçue.
+        self.settle_space(&page.id)?;
+        Ok(Some(schema))
     }
 
     /// Supprime une page sans ses sous-pages, remontées d'un niveau (suppression reçue d'un
@@ -1363,7 +1439,7 @@ pub(crate) struct StoredPage {
     /// Contenu `null` et couverture absente s'ils sont illisibles.
     pub(crate) page: Page,
     content_raw: String,
-    content_error: Option<String>,
+    pub(crate) content_error: Option<String>,
     cover_raw: Option<String>,
 }
 

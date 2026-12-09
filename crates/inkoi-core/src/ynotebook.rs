@@ -44,7 +44,12 @@ pub fn page_doc_id(notebook_id: &str, page_id: &str) -> String {
 
 /// Carnet et page d'un identifiant d'état de page ; `None` pour un état de page entière.
 pub fn split_doc_id(doc_id: &str) -> Option<(&str, &str)> {
-    doc_id.split_once(PAGE_SEPARATOR)
+    // Par l'aiguillage commun : l'état d'une région de tableau blanc n'est pas une page de carnet.
+    let route = crate::ydoc::route_state(doc_id);
+    match route.part {
+        crate::ydoc::StatePart::NotebookPage(page) => Some((route.owner, page)),
+        _ => None,
+    }
 }
 
 fn invalid(reason: impl Into<String>) -> CoreError {
@@ -427,10 +432,16 @@ impl SqliteStore {
             .optional()?)
     }
 
-    /// Vrai si la page attend son journal Yjs, ou, pour un carnet, si l'une des pages que cite
-    /// son ordre l'attend encore (#646) : l'éditeur la montre alors en lecture seule. Ne lit que
+    /// Vrai si la page attend son journal Yjs, pour un carnet si l'une des pages que cite son
+    /// ordre l'attend encore, pour un tableau blanc si son enveloppe ou l'une de ses régions
+    /// l'attend (#646, ADR 0023 §4) : l'éditeur la montre alors en lecture seule. Ne lit que
     /// l'état du carnet et une ligne par page, jamais les tracés.
     pub fn awaits_journal(&self, id: &str) -> Result<bool> {
+        // La page elle-même, ou une région de tableau (`<tableau>@<rx>,<ry>`) : lu dans les lignes
+        // d'attente, pas dans l'état de l'enveloppe, vide pour un tableau sans champ ni cadre.
+        if self.whiteboard_awaiting(id)? {
+            return Ok(true);
+        }
         let Some((state, awaiting)) = self.state_row(id)? else {
             return Ok(false);
         };
@@ -614,6 +625,11 @@ impl SqliteStore {
             Ok(page) => page,
             Err(CoreError::PageNotFound(_)) => return Ok(false),
             Err(CoreError::CorruptContent(_)) => {
+                // Seul un carnet est refait depuis des états de carnet : un état `page#…` reçu
+                // pour une page d'un autre type n'y écrit rien.
+                if !matches!(self.kind_and_schema(id), Ok((PageKind::Notebook, _))) {
+                    return Ok(false);
+                }
                 let Some(content) = self.notebook_content_from_states(id)? else {
                     return Ok(false);
                 };

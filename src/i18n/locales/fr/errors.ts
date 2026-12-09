@@ -18,6 +18,7 @@ export const errors = {
     'Page reçue d’un autre appareil avant ses dernières modifications : elle sera modifiable dès leur arrivée. Rien n’a été écrit',
   unknownKind: 'Type de page inconnu de cette version d’Inkoi',
   invalidContent: 'Contenu refusé : il ne correspond pas au type de la page',
+  whiteboardOutOfBounds: 'Cet objet sortirait des limites du tableau : rien n’a été enregistré',
   docUpdateIncomplete:
     'Modification non enregistrée : il manque une écriture précédente de cette page. Rien n’est perdu, la modification reste à enregistrer',
   rowImageChanged: 'La couverture ou l’image a changé entre-temps : rien n’a été déplacé',

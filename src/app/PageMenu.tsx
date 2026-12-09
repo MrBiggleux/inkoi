@@ -48,7 +48,7 @@ import { useLibrary } from '@/store/library';
 import { useAiEnabled } from '@/store/ai';
 import { useTabs } from '@/store/tabs';
 import { useUiStore } from '@/store/ui';
-import { isKnownKind } from '@/lib/pageKinds';
+import { hasView } from '@/lib/pageKinds';
 import { useWorkspace } from '@/store/workspace';
 import { copyPageLink } from './pageLink';
 import { addBookPart } from '@/features/book/actions';
@@ -88,8 +88,9 @@ export function PageMenu({ page, anchor, onClose, onRename, tree, onAddCover }: 
     onClose();
     action();
   };
-  // Type d'une version plus récente (#94) : ni copie, ni export, ni modèle de son contenu.
-  const known = isKnownKind(page.kind);
+  // Type d'une version plus récente (#94), ou sans vue dans celle-ci (tableau blanc avant le lot
+  // W1.2 de l'ADR 0023) : ni copie, ni export, ni modèle de son contenu.
+  const known = hasView(page.kind);
   const exportable = known && page.kind !== 'folder';
   // Épinglée dans la bibliothèque (#84) ; métadonnées lues à la première ouverture du menu.
   const pinned = useLibrary((s) => !!s.metas.get(page.id)?.pinned);

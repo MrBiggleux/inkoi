@@ -30,3 +30,11 @@ le moteur de démonstration (`src/lib/backend/demoRowImage.test.ts`, `applyPageI
 `content_schema_cases.json` : schéma d'une page après l'écriture d'un contenu (ADR 0020 §7), suite
 partagée entre le cœur (`content::schema_after`) et le moteur de démonstration
 (`src/lib/backend/demoSchema.ts`).
+
+`whiteboard_rules.json` : règles du tableau blanc que le cœur tient (ADR 0023 §3) : région et bornes de chaque
+sorte d'objet, bornes du plan, clés d'empilement. **Écrit par le cœur** (`INKOI_BLESS=1 cargo test -p inkoi-core
+--lib -- the_rules_shared_with_the_demo_engine_are_up_to_date`), qui refuse ensuite tout écart ; le moteur de
+démonstration doit donner les mêmes réponses (`src/lib/backend/demoWhiteboard.test.ts`).
+
+`search_cases.json` : texte cherché d'une page selon son type, suite partagée entre le cœur (`search.rs`) et le
+moteur de démonstration (`src/lib/searchText.test.ts`) ; le cas `whiteboard` y tient que l'encre ne se cherche pas.

@@ -685,3 +685,11 @@ AttachmentsDialog.tsx`, M2.2). Des milliers de boutons tabulables rendraient la 
   `pointOn`) sont publiées dans des refs à chaque rendu, pour que l'écouteur posé une seule fois appelle toujours
   la dernière version. Côté Angular, c'est un champ de la classe que modifie un `@HostListener('scroll')`, hors
   du cycle de détection des changements.
+- **Un garde de type pour filtrer une liste** (`src/lib/pageKinds.ts`, `hasView`, lot W1.1 de l'ADR 0023). Le
+  tableau blanc est connu du cœur avant d'avoir une vue : l'interface doit le traiter comme un type qu'elle ne
+  sait pas afficher, sans lui inventer un cas à chaque écran. `hasView(kind: string): kind is PageKind` répond à
+  la question et, parce que c'est un garde de type, `PAGE_KINDS.filter(hasView)` rend un `PageKind[]` et un
+  `if (hasView(page.kind))` donne au bloc un type précis, sans conversion. La règle vit dans un module sans React
+  (une table, `DRAWN_SCHEMAS`, et deux fonctions) : les composants la lisent pendant le rendu, sans état ni effet,
+  et le lot suivant n'a qu'une ligne à retirer. Côté Angular, ce serait un service sans état ou un `pipe` pur ;
+  le garde de type, lui, est du TypeScript ordinaire et s'emploie pareil dans un `*ngIf`.

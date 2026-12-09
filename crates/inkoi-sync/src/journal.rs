@@ -61,10 +61,14 @@ pub const DOCS_DIR: &str = "docs";
 ///   l'état du carnet et celui de chacune de ses pages. Même trame, là encore. Une version d'avant
 ///   ne reçoit ni la page à taille propre, ni l'ordre qui la cite : elle garde sa copie du carnet
 ///   et ce qu'elle y écrit reste fusionnable.
+/// - **4** : tous les états d'un tableau blanc (ADR 0023 §4), celui de son enveloppe et celui de
+///   chacune de ses régions (`<tableau>@<rx>,<ry>`), quel que soit son schéma. Même trame. Une
+///   version d'avant ne tient donc aucun état d'un tableau : elle garde la copie de la page
+///   qu'elle a reçue, sous un type qu'elle ne connaît pas.
 ///
 /// Chaque fichier porte le format que demande son document : un document au schéma 1, un carnet
 /// au schéma 2 restent écrits au format 1, lisible par toutes les versions.
-pub const JOURNAL_FORMAT: u16 = 3;
+pub const JOURNAL_FORMAT: u16 = 4;
 /// Premier format du journal, lu par toutes les versions depuis #100.
 pub const FIRST_JOURNAL_FORMAT: u16 = 1;
 /// Début du texte clair de chaque fichier, avant le format.

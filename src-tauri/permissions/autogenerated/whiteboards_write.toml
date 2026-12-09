@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-whiteboards-write"
+description = "Enables the whiteboards_write command without any pre-configured scope."
+commands.allow = ["whiteboards_write"]
+
+[[permission]]
+identifier = "deny-whiteboards-write"
+description = "Denies the whiteboards_write command without any pre-configured scope."
+commands.deny = ["whiteboards_write"]

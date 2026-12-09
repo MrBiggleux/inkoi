@@ -26,8 +26,10 @@ pub const VERSIONS_SYNC_KEY: &str = "sync.versions";
 /// synchronisation.
 pub const VERSIONS_DELETED_KEY: &str = "sync.versionsDeleted";
 
-/// Format de [`VersionRecord`] ; un appareil plus ancien laisse de côté un format plus récent.
-pub const VERSION_RECORD_FORMAT: u8 = 1;
+/// Plus grand format de [`VersionRecord`] que cette version lit ; un appareil plus ancien laisse
+/// de côté un format plus récent. Le format 2 porte une version de tableau blanc découpée par
+/// régions (ADR 0023 §4) ; toute autre version part encore au format 1.
+pub const VERSION_RECORD_FORMAT: u8 = 2;
 
 /// Une version nommée prête à partir (scellée par le coffre, nature `version`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -114,7 +116,7 @@ impl SqliteStore {
         }
         let summary = row.summary;
         Ok(VersionRecord {
-            format: VERSION_RECORD_FORMAT,
+            format: manifest.record_format(),
             id: summary.id,
             page_id: summary.page_id,
             created_at: summary.created_at,

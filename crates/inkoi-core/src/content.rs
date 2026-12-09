@@ -260,6 +260,18 @@ pub struct NotebookContent {
     pub rest: Map<String, Value>,
 }
 
+/// Tableau blanc infini (ADR 0023 §3, `docs/formats/whiteboard.md`) : la forme d'échange, tous
+/// les objets dans `items`. Un objet d'un type inconnu et un champ inconnu sont gardés tels quels.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct WhiteboardContent {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub background: Option<String>,
+    #[serde(default)]
+    pub items: Vec<Value>,
+    #[serde(flatten)]
+    pub rest: Map<String, Value>,
+}
+
 /// Base de données : propriétés, lignes et vues (les lignes sortiront dans `db_rows`, B2).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DatabaseContent {
@@ -289,6 +301,8 @@ pub enum PageContent {
     Spreadsheet(OpaqueContent),
     Folder(OpaqueContent),
     Diagram(OpaqueContent),
+    /// Tableau blanc (ADR 0023) : enveloppe et objets, forme vérifiée par [`validate`].
+    Whiteboard(WhiteboardContent),
     Portfolio(OpaqueContent),
     /// Projet (C2.1) : forme vérifiée par [`validate`], liens indexés (`links.rs`).
     Project(OpaqueContent),
@@ -414,6 +428,19 @@ pub(crate) fn validate_shape(kind: &PageKind, value: &Value) -> Result<(), Conte
             array("milestones")?;
             array("links")
         }
+        PageKind::Whiteboard => {
+            text("background")?;
+            array("items")?;
+            // Chaque objet : un objet JSON avec un identifiant. Son type et ses champs ne sont
+            // pas vérifiés : un objet d'un type inconnu est gardé tel quel (ADR 0023 §3).
+            for item in object.get("items").and_then(Value::as_array).into_iter().flatten() {
+                match item.get("id") {
+                    Some(Value::String(id)) if !id.is_empty() => {}
+                    _ => return Err(ContentShapeError("objet du tableau sans identifiant".into())),
+                }
+            }
+            Ok(())
+        }
         PageKind::Dashboard => {
             array("widgets")?;
             // Chaque widget : un objet avec un identifiant ; ses champs inconnus sont gardés.
@@ -465,6 +492,10 @@ impl PageContent {
             PageKind::Spreadsheet => PageContent::Spreadsheet(OpaqueContent(object()?)),
             PageKind::Folder => PageContent::Folder(OpaqueContent(object()?)),
             PageKind::Diagram => PageContent::Diagram(OpaqueContent(object()?)),
+            PageKind::Whiteboard => {
+                validate(kind, value)?;
+                PageContent::Whiteboard(serde_json::from_value(value.clone()).map_err(shape)?)
+            }
             PageKind::Portfolio => PageContent::Portfolio(OpaqueContent(object()?)),
             PageKind::Project => {
                 validate(kind, value)?;
@@ -493,6 +524,7 @@ impl PageContent {
             PageContent::Document(c) => to(serde_json::to_value(c)),
             PageContent::Notebook(c) => to(serde_json::to_value(c)),
             PageContent::Database(c) => to(serde_json::to_value(c)),
+            PageContent::Whiteboard(c) => to(serde_json::to_value(c)),
             PageContent::Book(c) => to(serde_json::to_value(c)),
             PageContent::Spreadsheet(c)
             | PageContent::Folder(c)

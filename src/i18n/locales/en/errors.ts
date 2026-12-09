@@ -13,6 +13,7 @@ export const errors: Messages['errors'] = {
     'Page received from another device before its latest changes: you can edit it as soon as they arrive. Nothing was written',
   unknownKind: 'Page type unknown to this version of Inkoi',
   invalidContent: 'Content rejected: it does not match the page type',
+  whiteboardOutOfBounds: 'This item would be outside the limits of the board: nothing was saved',
   docUpdateIncomplete:
     'Change not saved: an earlier write to this page is missing. Nothing is lost, the change is kept to be saved',
   rowImageChanged: 'The cover or the image changed in the meantime: nothing was moved',

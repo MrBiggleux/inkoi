@@ -11,7 +11,7 @@ import { foldText } from './fold';
 export interface SearchBlock {
   /**
    * `bN` : N-ième bloc de premier niveau d'un document ; `r:<id>` : ligne d'une base ; `d` et
-   * `m:<id>` : description et jalons d'un projet.
+   * `m:<id>` : description et jalons d'un projet ; `w:<id>` : objet d'un tableau blanc.
    */
   block: string;
   text: string;
@@ -173,6 +173,25 @@ export function searchBlocks(kind: string, content: unknown): SearchBlock[] {
       return typeof m.id === 'string' && text ? [{ block: `m:${m.id}`, text }] : [];
     });
     return [...(description ? [{ block: 'd', text: description }] : []), ...milestones];
+  }
+  if (kind === 'whiteboard') {
+    // Tableau blanc (ADR 0023) : un passage par objet qui porte du texte (`w:<id>`), jamais
+    // l'encre ni un objet d'un type inconnu.
+    const field: Record<string, string> = {
+      note: 'text',
+      shape: 'text',
+      text: 'text',
+      frame: 'title',
+      connector: 'label',
+    };
+    return list(obj(content).items).flatMap((value) => {
+      const item = obj(value);
+      const found = Object.hasOwn(field, String(item.type)) ? item[field[String(item.type)]] : null;
+      const text = typeof found === 'string' ? collapse(found) : '';
+      return typeof item.id === 'string' && item.id && text
+        ? [{ block: `w:${item.id}`, text }]
+        : [];
+    });
   }
   return [];
 }

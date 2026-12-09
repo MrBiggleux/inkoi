@@ -121,8 +121,8 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
   réduites (1800 px, JPEG) et stockées en `data:` avec la page, les liens doivent être en `https:`. Une image
   venue du contenu de la page (« Mettre en couverture ») y est citée par l'identifiant de sa pièce jointe, avec
   dans `image` ce qu'elle avait dans le contenu (« Images des documents », plus bas).
-  `kind` vaut `document`, `notebook`, `database`, `spreadsheet`, `diagram`, `portfolio`, `book`, `project` ou
-  `folder` (dossier sans contenu). `schema` (migration n° 6, #94) : version de la forme du contenu, posée par le cœur
+  `kind` vaut `document`, `notebook`, `database`, `spreadsheet`, `diagram`, `whiteboard`, `portfolio`, `book`,
+  `project`, `dashboard` ou `folder` (dossier sans contenu). `schema` (migration n° 6, #94) : version de la forme du contenu, posée par le cœur
   à chaque écriture ; 1, sauf un carnet (2, ou 3 dès qu'une de ses pages porte sa taille) et un document ou une base
   qui cite une image en pièce jointe (2).
 - **Contenu typé et versionné** (#94, ADR 0003 §1) :
@@ -1536,12 +1536,14 @@ recopiées) : pièce jointe d'abord, `src` en secours, identifiant invalide jama
     seule ligne, colonnes brutes comprises (un contenu illisible y reste tel quel), avec ses métadonnées. La restauration
     remet tout à l'identique, à la racine si le parent a disparu ; elle est refusée (`pageExists`) si la page est
     revenue entre-temps. Une sous-page revenue entre-temps (synchronisation) garde sa version actuelle, lignes d'une
-    base et pages d'un carnet comprises : la restauration ne range que ce qu'elle remet. Seule exception à
+    base, pages d'un carnet et régions d'un tableau blanc comprises : la restauration ne range que ce qu'elle remet. Seule exception à
     « l'identique », **une page tenue en Yjs revient au niveau de ses états, jamais derrière** : ils ont pu avancer
     pendant qu'elle était à la corbeille (journal des autres appareils), et un état ne s'aligne jamais sur une page
     qui ne l'a pas absorbé. Son contenu est donc relu de l'état s'il en diffère, dans la transaction de la
     restauration (`catch_up_with_states`, `ydoc.rs`), par le chemin d'une mise à jour reçue : index, tâches,
-    relations, et version d'avant si un document y perd beaucoup. Restent comme ils sont partis : une page sans
+    relations, et version d'avant si un document y perd beaucoup. Un tableau blanc, reconnu au type de sa page (l'état
+    de l'enveloppe d'un tableau sans champ ni cadre est vide), rejoint ses états partie par partie
+    (`absorb_whiteboard_states`) et ne prend jamais le chemin des documents : aucune version de plus. Restent comme ils sont partis : une page sans
     état ou dont l'état attend son journal, une entrée scellée du journal intime, un document laissé tel quel par
     #638 (son contenu porte un texte que l'état ne montre pas). Vidage après `trash.retentionDays` jours (30 par défaut, 0 : jamais) au démarrage et à
     l'ouverture de la corbeille. « Remplacer les pages locales » de la synchronisation passe aussi par la corbeille.
@@ -2512,6 +2514,86 @@ Le bouton gomme des stylets (Surface Pen, Wacom) est reconnu via `event.buttons 
 - **Copier ou exporter** : toujours par la page complète (`features/export/fullPage.ts` : contenu des fiches d'une
   base, #163, et tracés de toutes les pages) ; exports SVG (pages l'une sous l'autre), impression et PDF (une page
   par feuille).
+
+### Tableau blanc infini (ADR 0023, lot W1.1)
+
+Type de page `whiteboard` (`PageKind::Whiteboard`) : un plan sans pages. Ce lot pose **tout le cœur et rien à
+l'écran** ; la vue arrive au lot W1.2. Format : [formats/whiteboard.md](formats/whiteboard.md) ; synchronisation :
+[SYNC-FORMAT.md](SYNC-FORMAT.md) § 5, « Tableaux blancs ».
+
+- **Contenu** (`WhiteboardContent`, schéma 1, `content.rs`) : `background` et `items`. Le cœur ne vérifie d'un
+  objet que son identifiant ; un type ou un champ inconnu est gardé tel quel.
+- **Rangement** (`crates/inkoi-core/src/whiteboard.rs`, migration n° 32, d'ajout seul) : `pages.content` garde
+  l'enveloppe (champs du tableau, cadres et connecteurs) ; `whiteboard_regions` garde les autres objets par carré
+  de 2 048 unités, avec leur nombre, leurs bornes et leurs clés d'empilement extrêmes (`items` en dernière
+  colonne : lire les bornes ne parcourt pas les objets) ; `whiteboard_items` dit dans quelle région est un objet.
+  Les deux tables partent avec la page (`ON DELETE CASCADE`).
+- **Règles tenues par le cœur** (ADR 0006), jamais réécrites dans l'interface :
+  - la région d'un objet et ses bornes (`whiteboard::place`), sur ses champs enregistrés, sans mesurer de texte ;
+  - les clés d'empilement `z` (`whiteboard/zkey.rs`, indexation fractionnaire en base 62) : l'interface demande
+    une place (devant, derrière, au-dessus de tel objet), le cœur écrit la clé ;
+  - les bornes du plan (±1 000 000) : une écriture de l'interface au-delà est refusée, par `whiteboards_write`
+    comme par la page légère de `pages_update` (`CoreError::WhiteboardOutOfBounds`, code
+    `whiteboardOutOfBounds`, traduit dans les trois langues) ; un objet reçu au-delà est gardé et rangé dans la
+    région du bord ;
+  - un identifiant ne sert qu'une fois par état Yjs (un objet : une fois sur tout le tableau ; un tracé : une
+    fois dans sa région) : le second d'un doublon reçoit un identifiant dérivé (`whiteboard::stored_ids`, que la
+    recherche suit).
+- **Lire et écrire** :
+  - `get_page` assemble la forme d'échange (enveloppe, puis objets de chaque région) : synchronisation, archive,
+    corbeille, export ;
+  - `get_page_light` (commande `pages_get`) rend l'enveloppe et, dans `regions`, le nombre d'objets et les bornes
+    de chaque région, sans leurs objets ;
+  - `whiteboards_regions` lit les objets des régions demandées ; `whiteboards_write` écrit des objets, en retire,
+    les replace dans l'empilement et change le fond, en une transaction qui ne relit et ne réécrit que les régions
+    touchées (une seule pour un tracé). Les deux commandes sont `async` et passent par `db::read` / `db::write` ;
+  - `update_page` avec la forme d'échange remplace tout le tableau (version restaurée, import) ; avec la page
+    légère (`regions` présent), il n'écrit que l'enveloppe, et refuse un objet de région qui y serait perdu ;
+  - un tableau qui attend un journal d'un autre appareil est en lecture seule (`AwaitingJournal`, comme toute page
+    qui attend, #646) : en entier tant que son enveloppe l'attend, puis pour les tracés d'une région en attente
+    (`SqliteStore::whiteboard_awaiting` dit s'il en reste) ;
+  - une écriture sans effet ne change pas la date du tableau.
+- **Ce qui suit** : la corbeille garde les régions telles qu'elles sont rangées et les rend à l'identique, puis
+  au niveau de leurs états Yjs si des journaux sont arrivés entre-temps ;
+  l'archive passe par la forme d'échange ; les versions (ADR 0018) stockent un morceau par région (rangement
+  `Layout::Regions`, enregistrement au format 2 d'un appareil à l'autre) ; la recherche indexe les textes, pas
+  l'encre (blocs `w:<identifiant>`, réindexés objet par objet à l'écriture) ; les images comptent comme des
+  citations de pièces jointes, dans l'enveloppe comme dans les régions.
+- **Synchronisation** (`ywhiteboard.rs` ; ADR 0023 § 4 et ses amendements du 8 décembre 2026) : un état Yjs
+  pour l'enveloppe, qui porte tous les objets qui ne sont pas des tracés (une carte de champs par objet, un
+  `Y.Text` par texte), et un état par région (`<tableau>@<rx>,<ry>`) pour ses seuls tracés (une valeur chacun) ;
+  journal du coffre au format 4. Les tables, elles, restent rangées par régions : une écriture d'objet amende
+  l'état de l'enveloppe (`amend_whiteboard_envelope`, les objets écrits et retirés seulement), une mise à jour
+  reçue de l'enveloppe ne réécrit que les régions dont les objets ont changé (`refresh_whiteboard_envelope`).
+  `ydoc::route_state` est la seule fonction qui lit un identifiant d'état (page entière, page de carnet, région
+  de tableau). Une page reçue s'écrit par `import_whiteboard_received` : pour un tableau tenu en Yjs ici, ses
+  métadonnées seulement (`import_page_metadata`, aucune région relue, schéma en base gardé, espace du nouveau
+  parent) ; une version d'un schéma plus récent est gardée telle quelle ; sinon chaque partie est celle de son
+  état s'il est déjà ici, ou celle de la copie reçue, qui attend son journal. Un état ne s'aligne jamais sur une
+  table qui ne l'a pas absorbé (`docs/SYNC-FORMAT.md`). Devant la copie figée qu'un appareil d'avant republie,
+  `engine::resolve` ne prend que les métadonnées, ne crée pas de copie en conflit et ne répond pas si elles sont
+  déjà celles d'ici.
+- **Tableau gardé entier par une version d'avant** (reçu d'un appareil à jour, type inconnu pour elle) : rangé
+  à l'ouverture de la base (`settle_inline_whiteboards`), avec les précautions des carnets : rien à ranger, rien
+  de fait ; sauvegarde `backups/notylus-<date>-<n°>-before-whiteboard-regions.db` d'abord, rien de rangé sans
+  elle ; base ouverte quoi qu'il arrive ; ni la date ni le contenu ne changent. Ces tableaux sont cherchés dans
+  le parcours de `pages` qui trouvait déjà les carnets à ranger (`notebooks_to_settle`), sans second parcours.
+- **Interface, entre le lot W1.1 et le lot W1.2** : le cœur connaît le type, l'interface n'a pas de vue.
+  `DRAWN_SCHEMAS` (`src/lib/pageKinds.ts`) donne 0 au tableau, et `hasView(type)` le dit sans vue. Un type sans
+  vue est traité comme une page d'une version plus récente : `ReadOnlyPage` (avertissement, pas d'éditeur, aucun
+  contenu lu), menu de page réduit (ni dupliquer, ni exporter, ni imprimer, ni modèle, ni couverture), absent des
+  filtres par type des dossiers intelligents et des modèles proposés. Il garde en revanche son nom et son icône
+  (`Presentation`). **Rien ne propose d'en créer** : les listes de création nomment leurs types une à une, et
+  `src/app/whiteboardWithoutView.test.tsx` refuse tout fichier qui nommerait `whiteboard` hors d'une liste
+  connue. Le lot W1.2 retire la ligne de `DRAWN_SCHEMAS` et ajoute la création.
+- **Moteur de démonstration** (`src/lib/backend/demoWhiteboard.ts`) : page légère, lecture par régions,
+  `writeWhiteboard`, bornes du plan et clés d'empilement, sur les mêmes cas que le cœur
+  (`crates/inkoi-core/tests/fixtures/whiteboard_rules.json`, écrit par le cœur avec `INKOI_BLESS=1`). Un tableau
+  d'exemple (`src/features/whiteboard/samples.ts`) n'est semé que par le moteur de démonstration, jamais dans
+  l'application.
+- **Tests** : `whiteboard/tests.rs`, `ywhiteboard/tests.rs`, `citations/tests.rs`, `search.rs` (cœur) ;
+  `tests/whiteboard_sync.rs` (synchronisation) ; `demoWhiteboard.test.ts`, `whiteboardWithoutView.test.tsx`,
+  `seedWhiteboard.test.ts` (interface).
 
 ## IA
 

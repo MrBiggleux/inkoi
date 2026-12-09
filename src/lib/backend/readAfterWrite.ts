@@ -55,13 +55,14 @@ const WRITES = [
   'setRowContent',
   'moveRowImage',
   'movePageImage',
+  'writeWhiteboard',
   'lightenPage',
   'movePage',
   'movePages',
   'movePageToSpace',
 ] as const;
 /** Lectures qui rendent ce que ces écritures changent. */
-const READS = ['getPage', 'getRowContent', 'getRowContents'] as const;
+const READS = ['getPage', 'getRowContent', 'getRowContents', 'getWhiteboardRegions'] as const;
 
 /**
  * Lectures des index du cœur (ADR 0021 §5) : ce qui cite une page ou une ligne, le titre d'une

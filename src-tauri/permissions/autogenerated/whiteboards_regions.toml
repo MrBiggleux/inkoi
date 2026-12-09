@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-whiteboards-regions"
+description = "Enables the whiteboards_regions command without any pre-configured scope."
+commands.allow = ["whiteboards_regions"]
+
+[[permission]]
+identifier = "deny-whiteboards-regions"
+description = "Denies the whiteboards_regions command without any pre-configured scope."
+commands.deny = ["whiteboards_regions"]

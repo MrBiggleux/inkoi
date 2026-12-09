@@ -152,6 +152,115 @@ fn main() {
             pass("Passage qui publie le document de 2 000 blocs, journal réparé (39 fichiers sous l'instantané)");
         }
     }
+    let marks = std::fs::read(std::path::Path::new(&dir).join("perf-landmarks.json"))
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
+        .unwrap_or_default();
+    // Un tracé dans le carnet de 200 pages : le repère des lignes du tableau blanc. Une page
+    // dont la date a changé est relue en entier par le passage, pour comparer son empreinte.
+    if let Some(notebook) = marks["heavyNotebook"].as_str() {
+        for n in 0..2 {
+            {
+                let store = store.lock().expect("base");
+                let mut content = store.get_page(notebook).expect("carnet").content;
+                content["pages"][1]["strokes"]
+                    .as_array_mut()
+                    .expect("tracés")
+                    .push(serde_json::json!({
+                        "id": format!("perf-sync-{n}"), "tool": "pen", "color": "currentColor", "size": 3,
+                        "points": [{ "x": 10, "y": 10 + n, "p": 0.5 }, { "x": 80, "y": 40, "p": 0.5 }]
+                    }));
+                let patch = inkoi_core::PagePatch {
+                    content: Some(content),
+                    ..Default::default()
+                };
+                store.update_page(notebook, patch).expect("tracé");
+            }
+            pass("Passage qui publie un tracé du carnet de 200 pages");
+        }
+    }
+    // Tableau blanc de référence (ADR 0023), si la base en porte un : ses états (l'enveloppe et
+    // un par région) sont amorcés et publiés par le premier passage, comptés dans tous les
+    // passages sans changement ; un tracé ne publie que l'état de sa région.
+    let board = marks["heavyWhiteboard"].as_str().map(str::to_owned);
+    if let Some(board) = &board {
+        let states = {
+            let store = store.lock().expect("base");
+            let ids = store.doc_state_ids().expect("états");
+            ids.iter()
+                .filter(|id| inkoi_core::ydoc::route_state(id).owner == *board)
+                .count()
+        };
+        for n in 0..2 {
+            let write = inkoi_core::whiteboard::WhiteboardWrite {
+                items: vec![serde_json::json!({
+                    "id": format!("perf-sync-{n}"), "type": "stroke", "tool": "pen", "color": "currentColor",
+                    "size": 3, "points": [{ "x": 600, "y": 600 + n, "p": 0.5 }, { "x": 680, "y": 640, "p": 0.5 }]
+                })],
+                ..Default::default()
+            };
+            store
+                .lock()
+                .expect("base")
+                .whiteboard_write(board, write)
+                .expect("tracé");
+            pass(&format!(
+                "Passage qui publie un tracé du tableau blanc ({states} états)"
+            ));
+        }
+        // Un post-it modifié : il vit dans l'état de l'enveloppe, avec tous les objets qui ne sont
+        // pas des tracés (amendement du 8 décembre 2026) ; seule la modification part au journal.
+        let note = {
+            let store = store.lock().expect("base");
+            let content = store.get_page(board).expect("tableau").content;
+            let items = content["items"].as_array().cloned().unwrap_or_default();
+            items.into_iter().find(|item| item["type"] == "note")
+        };
+        if let Some(mut note) = note {
+            for n in 0..2 {
+                note["text"] = serde_json::json!(format!("mesure {n}"));
+                let write = inkoi_core::whiteboard::WhiteboardWrite {
+                    items: vec![note.clone()],
+                    ..Default::default()
+                };
+                store
+                    .lock()
+                    .expect("base")
+                    .whiteboard_write(board, write)
+                    .expect("post-it");
+                pass("Passage qui publie un post-it modifié du tableau blanc");
+            }
+        }
+        // Un appareil resté sur une version d'avant republie la version de page du tableau, sans
+        // `yjs` (sa copie figée), puis renomme le tableau : pour ce tableau tenu en Yjs ici, ces
+        // versions n'apportent que leurs métadonnées. Le passage lit quand même le tableau entier
+        // une fois, pour son empreinte et la version qu'il pourrait avoir à publier.
+        let name = format!("{}.enc", vault.file_name("page", board));
+        let published = vault_dir.join("devices").join(options.device).join("pages").join(&name);
+        let record = std::fs::read(&published).ok().and_then(|bytes| {
+            inkoi_sync::record::open_json::<inkoi_sync::record::PageRecord>(&vault, "page", &bytes).ok()
+        });
+        if let Some(mut record) = record {
+            let older = "fedcba9876543210fedcba9876543210";
+            let dir = vault_dir.join("devices").join(older).join("pages");
+            std::fs::create_dir_all(&dir).expect("dossier de l'appareil d'avant");
+            record.device = older.to_owned();
+            record.yjs = false;
+            let publish = |record: &mut inkoi_sync::record::PageRecord, n: u64| {
+                record.vv.insert(older.to_owned(), n);
+                let sealed = inkoi_sync::record::seal_json(&vault, "page", record).expect("version");
+                std::fs::write(dir.join(&name), sealed).expect("version de l'appareil d'avant");
+            };
+            publish(&mut record, 1);
+            pass("Passage qui reçoit la copie figée du tableau blanc, republiée par un appareil d'avant");
+            if let Some(page) = record.page.as_mut() {
+                page.title = format!("{} (renommé)", page.title);
+                page.updated_at += std::time::Duration::from_secs(1);
+            }
+            publish(&mut record, 2);
+            pass("Passage qui reçoit le titre du tableau blanc changé par un appareil d'avant");
+        }
+    }
     let idle = pass("Passage sans changement, documents en Yjs");
     println!(
         "\nCible du passage sans changement : 300 ms → {}",

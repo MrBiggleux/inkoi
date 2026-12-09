@@ -74,6 +74,16 @@ fn generated() -> String {
         crate::manuscript::ManuscriptOutline::decl(&cfg),
         crate::manuscript::ManuscriptPlan::decl(&cfg),
         crate::manuscript::ManuscriptImported::decl(&cfg),
+        crate::whiteboard::RegionKey::decl(&cfg),
+        crate::whiteboard::Bounds::decl(&cfg),
+        crate::whiteboard::WhiteboardRegionSummary::decl(&cfg),
+        crate::whiteboard::WhiteboardRegion::decl(&cfg),
+        crate::whiteboard::WhiteboardPlaceAt::decl(&cfg),
+        crate::whiteboard::WhiteboardPlace::decl(&cfg),
+        crate::whiteboard::WhiteboardWrite::decl(&cfg),
+        crate::whiteboard::WhiteboardItemWritten::decl(&cfg),
+        crate::whiteboard::WhiteboardRenamed::decl(&cfg),
+        crate::whiteboard::WhiteboardWritten::decl(&cfg),
     ] {
         out.push_str("\nexport ");
         out.push_str(&decl);

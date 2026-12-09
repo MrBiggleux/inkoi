@@ -40,6 +40,9 @@ struct RawPage {
     /// Pages d'un carnet rangées dans `notebook_pages` (#2), tracés compris ; absentes avant.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     notebook_pages: Vec<serde_json::Value>,
+    /// Régions d'un tableau blanc rangées dans `whiteboard_regions` (ADR 0023) ; absentes avant.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    whiteboard_regions: Vec<crate::whiteboard::RawRegion>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -98,6 +101,7 @@ impl SqliteStore {
                     content_schema: r.get(10)?,
                     rows: Vec::new(),
                     notebook_pages: Vec::new(),
+                    whiteboard_regions: Vec::new(),
                 })
             })?
             .collect::<std::result::Result<_, _>>()?;
@@ -105,6 +109,7 @@ impl SqliteStore {
         for page in &mut pages {
             page.rows = self.stored_rows_full(&page.id)?;
             page.notebook_pages = self.stored_notebook_pages(&page.id)?;
+            page.whiteboard_regions = self.stored_whiteboard_regions(&page.id)?;
         }
         let Some(root) = pages.first() else {
             return Err(CoreError::PageNotFound(id.to_owned()));
@@ -262,11 +267,13 @@ impl SqliteStore {
                     params![meta.page_id, meta.pinned, meta.tags, meta.appearance, meta.description],
                 )?;
             }
-            // Lignes d'une base et pages d'un carnet : celles des pages remises seulement. Une
-            // sous-page revenue entre-temps garde les siennes, comme le reste de sa version.
+            // Lignes d'une base, pages d'un carnet et régions d'un tableau blanc : celles des pages
+            // remises seulement. Une sous-page revenue entre-temps garde les siennes, comme le
+            // reste de sa version.
             for page in payload.pages.iter().filter(|page| returned.contains(page.id.as_str())) {
                 s.restore_rows(&page.id, &page.rows)?;
                 s.restore_notebook_pages(&page.id, &page.notebook_pages)?;
+                s.restore_whiteboard_regions(&page.id, &page.whiteboard_regions)?;
             }
             // Carnet d'une page mis à la corbeille avant #2 : il devient un carnet de pages.
             s.upgrade_notebooks()?;
@@ -274,6 +281,11 @@ impl SqliteStore {
             // pages vont dans la table.
             for page in &payload.pages {
                 s.settle_inline_notebook_at(&page.id)?;
+            }
+            // Tableau blanc mis à la corbeille par une version qui ne connaissait pas ce type
+            // (ADR 0023 §4) : ses objets vont dans la table des régions.
+            for page in &payload.pages {
+                s.settle_inline_whiteboard_at(&page.id)?;
             }
             // Schéma (ADR 0020 §7) : une page revient avec celui que son contenu demande, même
             // mise à la corbeille par une version qui ne le posait pas.
