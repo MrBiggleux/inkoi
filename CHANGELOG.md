@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.0-beta.13](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.12...v0.2.0-beta.13) (2026-12-09)
+
+
+### ✨ Nouveautés
+
+* **core:** faire une copie modifiable d'une page dont le journal n'arrive pas ([#650](https://github.com/MrBiggleux/inkoi/issues/650)) ([6f8c18b](https://github.com/MrBiggleux/inkoi/commit/6f8c18bd1da195e8ec0930d37c1163ddd1ceb72d))
+* **core:** tableau blanc, type de page, rangement par régions et synchronisation ([#643](https://github.com/MrBiggleux/inkoi/issues/643)) ([2233552](https://github.com/MrBiggleux/inkoi/commit/2233552ef8cc38bbb0348a3df490a8d1d0c7ceb6))
+
 ## [0.2.0-beta.12](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.11...v0.2.0-beta.12) (2026-12-09)
 
 
