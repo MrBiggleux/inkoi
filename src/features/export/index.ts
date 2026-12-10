@@ -169,16 +169,17 @@ async function render(
       }
       if (page.kind === 'notebook' && notebookPdfPages(page.content).length)
         return annotatedNotebookPdf(heading, page, pdf);
-      const definition =
-        page.kind === 'notebook'
-          ? pdf.notebookToPdfDefinition(
-              heading,
-              page.content,
-              await pdf.notebookPdfImages(await notebookImageData(page.content)),
-            )
-          : tabular
-            ? pdf.tableToPdfDefinition(heading, pageTables(page))
-            : null;
+      // Carnet : chaque page à sa taille en points (ADR 0022 §5).
+      if (page.kind === 'notebook')
+        return pdf.notebookPdf(
+          pdf.notebookToPdfDefinition(
+            heading,
+            page.content,
+            await pdf.notebookPdfImages(await notebookImageData(page.content), page.content),
+          ),
+          page.content,
+        );
+      const definition = tabular ? pdf.tableToPdfDefinition(heading, pageTables(page)) : null;
       // Document : notes de bas de page mises en place en plusieurs passes (L1.1).
       return definition ? pdf.pdfBlob(definition) : pdf.docToPdfBlob(heading, page.content, look);
     }
@@ -187,7 +188,7 @@ async function render(
 
 /**
  * Carnet portant des pages PDF (#108) : l'export habituel (zone du PDF laissée vide), puis les
- * pages d'origine glissées dessous par pdf-lib.
+ * pages d'origine glissées dessous par pdf-lib, chaque page à sa taille (ADR 0022 §5).
  */
 async function annotatedNotebookPdf(
   heading: string,
@@ -197,7 +198,7 @@ async function annotatedNotebookPdf(
   const definition = pdf.notebookToPdfDefinition(
     heading,
     page.content,
-    await pdf.notebookPdfImages(await notebookImageData(page.content)),
+    await pdf.notebookPdfImages(await notebookImageData(page.content), page.content),
     { pdfUnder: true },
   );
   const overlay = new Uint8Array(await (await pdf.pdfBlob(definition)).arrayBuffer());

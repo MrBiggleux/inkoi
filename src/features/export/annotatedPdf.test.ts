@@ -52,7 +52,7 @@ describe('carnet annoté exporté en PDF (#108)', () => {
     expect(notebookPdfPages(NOTEBOOK).map(pdfImageKey)).toEqual(['pdf:cours.pdf#2']);
   });
 
-  it('une page A4 par page du carnet, la page d’origine glissée dessous', async () => {
+  it('une page A4 par page du carnet sans taille propre, la page d’origine dessous', async () => {
     const bytes = await annotatedPdf(
       NOTEBOOK,
       await a4Overlay(2),
@@ -70,38 +70,57 @@ describe('carnet annoté exporté en PDF (#108)', () => {
     expect((await PDFDocument.load(bytes)).getPageCount()).toBe(2);
   });
 
-  // ADR 0022, lot 2 : le dessin de la page (`notebookPageSvgBody`) place le PDF dans la page à sa
-  // taille. La page d'origine glissée dessous prend la même place, sinon l'encre ne serait plus
-  // sur ce qu'elle annote. La feuille reste un A4 jusqu'au lot 3.
+  // ADR 0022 : le dessin de la page (`notebookPageSvgBody`) place le PDF dans la page à sa taille
+  // (lot 2). La page d'origine glissée dessous prend la même place, sinon l'encre ne serait plus
+  // sur ce qu'elle annote ; depuis le lot 3, la page du PDF produit est elle aussi à sa taille.
   it('la page d’origine prend la place que le dessin de la page lui laisse', async () => {
     const drawn = vi.spyOn(PDFPage.prototype, 'drawPage');
     const place = async (size?: { width: number; height: number }) => {
       drawn.mockClear();
       const notebook = { ...NOTEBOOK, pages: [{ ...NOTEBOOK.pages[0], size }, NOTEBOOK.pages[1]] };
-      await annotatedPdf(
+      const bytes = await annotatedPdf(
         notebook,
         await a4Overlay(2),
         new Map([['cours.pdf', await sourcePdf(3)]]),
         'Cours',
       );
-      // Premier dessin de la première feuille : la page d'origine, sous l'encre.
-      return drawn.mock.calls[0][1] as { x: number; y: number; width: number; height: number };
+      const sheet = (await PDFDocument.load(bytes)).getPage(0).getSize();
+      // Premier dessin de la première feuille : la page d'origine, sous l'encre. Ramenée en
+      // unités de page, origine en haut à gauche, pour comparer des pages de tailles diverses.
+      const at = drawn.mock.calls[0][1] as { x: number; y: number; width: number; height: number };
+      const k = sheet.width / 1000;
+      return {
+        x: at.x / k,
+        top: (sheet.height - at.y - at.height) / k,
+        width: at.width / k,
+        height: at.height / k,
+        sheet,
+      };
     };
-    const k = 595.28 / 1000;
-    // Page sans taille : la diapositive en haut de la feuille, sur toute la largeur (comme avant).
+    // Page sans taille : la diapositive en haut d'une feuille A4, sur toute la largeur (comme avant).
     const plain = await place();
-    expect(plain.width).toBeCloseTo(595.28, 1);
-    expect(plain.height).toBeCloseTo(562.5 * k, 1);
-    expect(plain.y).toBeCloseTo(841.89 - 562.5 * k, 1);
-    // Page en portrait étroit (500 × 1000 points : 2 000 unités) : même place, la diapositive
-    // touche toujours les deux bords.
-    expect(await place({ width: 500, height: 1000 })).toEqual(plain);
+    expect(plain.sheet.width).toBeCloseTo(595.28, 2);
+    expect(plain.sheet.height).toBeCloseTo(841.89, 2);
+    expect(plain.x).toBeCloseTo(0, 1);
+    expect(plain.top).toBeCloseTo(0, 1);
+    expect(plain.width).toBeCloseTo(1000, 1);
+    expect(plain.height).toBeCloseTo(562.5, 1);
+    // Page en portrait étroit (500 × 1000 points : 2 000 unités) : une feuille à sa taille, la
+    // diapositive à la même place, qui touche toujours les deux bords.
+    const narrow = await place({ width: 500, height: 1000 });
+    expect(narrow.sheet).toEqual({ width: 500, height: 1000 });
+    expect(narrow.x).toBeCloseTo(0, 1);
+    expect(narrow.top).toBeCloseTo(0, 1);
+    expect(narrow.width).toBeCloseTo(1000, 1);
+    expect(narrow.height).toBeCloseTo(562.5, 1);
     // Page plus basse que la diapositive (1000 × 400 points : 400 unités) : le PDF est contenu
     // dans cette hauteur et centré en largeur, comme à l'écran.
     const low = await place({ width: 1000, height: 400 });
-    expect(low.height).toBeCloseTo(400 * k, 1);
-    expect(low.width).toBeCloseTo(711.1 * k, 1);
-    expect(low.x).toBeCloseTo(((1000 - 711.1) / 2) * k, 1);
+    expect(low.sheet).toEqual({ width: 1000, height: 400 });
+    expect(low.height).toBeCloseTo(400, 1);
+    expect(low.width).toBeCloseTo(711.1, 1);
+    expect(low.x).toBeCloseTo((1000 - 711.1) / 2, 0);
+    expect(low.top).toBeCloseTo(0, 1);
     drawn.mockRestore();
   });
 

@@ -1333,6 +1333,66 @@ que celle de Chromium sur les appareils à peu de mémoire, n'a pas été mesur�
 conteneur) ; la mémoire d'un vrai appareil à la densité 3 non plus. La résolution des canevas n'est pas
 plafonnée par ce lot (ADR 0022, « Ce qui n'a pas été vérifié »).
 
+### Exports d'un carnet à la taille de chaque page (ADR 0022, lot 3, 10 décembre 2026)
+
+Chaque page d'un carnet sort à sa taille dans les exports. Pour le PDF, pdfmake ne donne qu'une taille de feuille
+à tout le document : il dessine chaque page en haut à gauche d'une feuille qui les contient toutes, puis pdf-lib
+ramène chaque feuille à sa page (`export/pdfSheets.ts` : translation du dessin à l'origine, boîte
+`[0 0 largeur hauteur]`). C'est l'assemblage que l'ADR 0022 demandait
+de mesurer (« Ce qui n'a pas été vérifié »). Un carnet sans page à taille propre n'y passe pas.
+
+Méthode : moteur de démonstration (`npm run dev`), Chromium 153 sans écran (`chrome-headless-shell`, Playwright),
+Mac à puce Apple M4 Pro (14 cœurs, 48 Go), macOS 27.3. Export par `exportPage(page, 'pdf')`, le chemin du menu.
+Carnet de référence de l'ADR 0007 fabriqué dans la page comme `perf --generate` le fait : 200 pages de 250 tracés
+de 20 points (50 000 tracés). Quatre cas : pages A4 sans taille ; pages en paysage (`size` d'un A4 en paysage) ;
+les deux avec un fond PDF par page (un PDF de 200 pages fabriqué par pdf-lib, en pièce jointe). `main` (`bbd9014`)
+puis la branche, trois passes chacun. Mémoire : somme de la mémoire résidente des processus du navigateur,
+relevée toutes les 50 ms ; elle ne redescend pas d'une passe à l'autre, seul le maximum est comparable.
+
+| Cas (200 pages)               | Durée avant (`main`) | Durée après   | Poids avant  | Poids après  | Mémoire max. avant / après |
+| ----------------------------- | -------------------- | ------------- | ------------ | ------------ | -------------------------- |
+| A4 sans taille, sans fond PDF | 17,3 à 17,8 s        | 17,2 à 17,5 s | 70 610 234 o | 70 610 234 o | 2,2 à 2,7 / 2,1 à 2,7 Go   |
+| Paysage, sans fond PDF        | 17,2 à 17,3 s        | 17,4 à 18,1 s | 70 111 048 o | 70 112 071 o | 2,2 à 2,6 / 2,5 à 2,8 Go   |
+| A4 sans taille, fond PDF      | 33,1 à 33,8 s        | 33,1 à 33,9 s | 138,1 Mo     | 138,1 Mo     | 2,5 à 2,7 / 2,6 à 2,7 Go   |
+| Paysage, fond PDF             | 33,1 à 33,8 s        | 33,0 à 33,6 s | 137,3 Mo     | 137,3 Mo     | 2,7 à 2,8 / 2,6 à 2,8 Go   |
+
+- **Avant**, les pages en paysage sortaient sur des feuilles A4 en portrait (595,28 × 841,89 points), la page en
+  haut, du blanc dessous ; **après**, sur des feuilles de 841,89 × 595,28 points. Le poids est celui du dessin,
+  1 ko de plus que le PDF de pdfmake (une translation autour du flux de chaque page).
+- **L'étape pdf-lib seule**, mesurée à part sur le PDF de pdfmake du carnet en paysage (70,1 Mo), sept fois :
+  296, 251, 260, 252, 255, 257 et 236 ms, soit 1,5 % environ de l'export, que pdfmake occupe (16,6 à 18,1 s).
+  Elle ne redessine rien : une translation posée autour du flux de chaque feuille descend le dessin à l'origine,
+  la boîte devient `[0 0 largeur hauteur]`, et pdf-lib réécrit le fichier. Une première version, qui laissait la
+  boîte en place (`[0 246.61 841.89 841.89]`) sans translation, faisait 125 à 173 ms ; PDFKit, pdf.js et pdf-lib
+  la lisaient juste, mais `sips`, l'outil de conversion de macOS, rendait la page blanche.
+- **Carnet sans page à taille propre** : même PDF qu'avant, au même nombre d'octets ; pdf-lib n'est pas chargé.
+- **Carnet annoté** : pdf-lib l'assemblait déjà ; chaque page y est créée à sa taille au lieu d'un A4, pour le même
+  coût.
+- Les écarts entre passes du même code (0,5 s) dépassent les écarts entre avant et après : ces mesures ne
+  départagent pas les deux codes, hors l'étape pdf-lib mesurée seule.
+
+Ligne « Paysage, sans fond PDF » après : mesurée avec la boîte à l'origine (trois passes) ; les autres lignes
+« après » sont celles de la première version, que la translation ne touche pas (carnet sans taille propre, carnet
+annoté).
+
+**Impression de feuilles d'orientations différentes** (« Ce qui n'a pas été vérifié » de l'ADR). Un carnet de
+quatre pages (A4, A4 en paysage, page de 2 000 unités, diapositive 16:9) imprimé par :
+
+| Moteur                                                        | Feuilles imprimées                                      | Page en paysage                                   |
+| ------------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------- |
+| Chromium 153 (`page.pdf`, format de feuille pris dans le CSS) | portrait, paysage, portrait, paysage                    | pleine feuille en paysage                         |
+| WebKit de macOS 27.3 (`WKWebView.printOperation` vers un PDF) | toutes en portrait, et une blanche après chaque page A4 | ajustée dans la largeur de la feuille en portrait |
+| WebKit de Playwright (Safari 27.2), mise en page d'impression | non imprimable sans écran : `CSS.supports` seulement    | `page` compris par `CSS.supports`, pas appliqué   |
+
+- WebKit répond oui à `CSS.supports('page', 'landscape')` sans appliquer l'orientation. Avec la seule règle
+  `@supports`, la page en paysage (297 mm) débordait d'une feuille de 210 mm, et WebKit réduisait **tout** le
+  document à 70,7 %, pages A4 comprises. D'où `max-width: 100%` : la page reste dans la largeur de la feuille et
+  s'y ajuste (la solution de repli de l'ADR), les pages A4 la remplissent.
+- La feuille blanche après chaque page A4 dans le WebKit de macOS se voit aussi sur `main` (6 feuilles pour les
+  3 pages du carnet d'exemple) : elle n'est pas du lot ; à regarder dans l'application, l'essai passant par
+  une impression programmée plutôt que par `window.print()`.
+- Non essayés : WebKitGTK, WebView2, une vraie imprimante.
+
 ## Export PDF d'un livre (L1.5)
 
 Mesuré le 23 novembre 2026, build de production, 4 cœurs :

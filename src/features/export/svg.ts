@@ -1,11 +1,5 @@
 import { paperSvg } from '@/features/ink/paper';
-import {
-  outlineToSvgPath,
-  PAGE_HEIGHT,
-  PAGE_WIDTH,
-  paintOrder,
-  strokeOutline,
-} from '@/features/ink/strokes';
+import { outlineToSvgPath, PAGE_WIDTH, paintOrder, strokeOutline } from '@/features/ink/strokes';
 import {
   LINE_HEIGHT,
   notebookFont,
@@ -96,8 +90,8 @@ function textsSvg(page: NotebookPage, family: string, color: string, measure: Me
  * viennent. C'est aussi le dessin des miniatures de la comparaison de versions. `images` :
  * données des images, lues par `notebookImageData` (sans elles, les images sont omises).
  *
- * Les exports posent encore ce dessin dans une feuille A4 (`notebookToSvg`, `html.ts`, `pdf.ts`) :
- * le lot 3 de l'ADR 0022 les met à la taille de chaque page.
+ * Les exports posent ce dessin sur une feuille à la taille de la page (`notebookSheets`, ADR 0022
+ * §5, lot 3).
  */
 export function notebookPageSvgBody(
   notebook: NotebookContent,
@@ -165,42 +159,84 @@ function pdfBackgroundSvg(
   );
 }
 
+/** Une page d'un carnet prête pour un export : son dessin, et sa taille (`pageSize`). */
+export interface NotebookSheet {
+  readonly body: string;
+  readonly size: PageSize;
+}
+
 /**
- * Corps SVG de chaque page d'un carnet (#2), dans l'ordre. La page doit être complète
+ * Pages d'un carnet (#2), dans l'ordre, chacune avec sa taille (ADR 0022 §5) : les exports SVG,
+ * HTML et PDF posent chaque dessin sur une feuille à cette taille. La page doit être complète
  * (`fullPage`) : une page dont les tracés n'ont pas été lus sortirait vide.
  */
+export function notebookSheets(
+  content: unknown,
+  images?: ImageData,
+  options?: NotebookSvgOptions,
+): NotebookSheet[] {
+  const notebook = readNotebook(content);
+  return notebook.pages.map((page) => ({
+    body: notebookPageSvgBody(notebook, page, images, options),
+    size: pageSize(page),
+  }));
+}
+
+/** Corps SVG de chaque page d'un carnet, dans l'ordre (comparaison de versions, essais). */
 export function notebookSvgBodies(
   content: unknown,
   images?: ImageData,
   options?: NotebookSvgOptions,
 ): string[] {
-  const notebook = readNotebook(content);
-  return notebook.pages.map((page) => notebookPageSvgBody(notebook, page, images, options));
+  return notebookSheets(content, images, options).map((sheet) => sheet.body);
 }
 
 /** Espace entre deux pages d'un SVG de plusieurs pages, en unités de page. */
 const PAGE_GAP = 40;
 
+/** Millimètres d'une longueur en points (1/72 de pouce). */
+const toMm = (points: number) => (points * 25.4) / 72;
+
 /**
- * SVG autonome au format A4 physique (210 × 297 mm par page). Plusieurs pages : l'une sous
- * l'autre, séparées d'un petit espace. Chaque page y occupe encore la hauteur d'un A4 : le lot 3
- * de l'ADR 0022 l'empile à sa hauteur.
+ * Dimensions physiques d'un SVG de carnet, en millimètres entiers : la largeur de sa page la plus
+ * large, et la hauteur `height` (en unités) à la même échelle. L'échelle est celle d'avant le
+ * lot 3, tirée d'un A4 en portrait (210 mm de large, 297 mm pour sa hauteur en unités), puis
+ * portée à la largeur du SVG : un carnet sans page à taille propre garde ses dimensions d'avant,
+ * au millimètre près.
+ */
+function physicalSize(sizes: readonly PageSize[], height: number) {
+  const a4 = pageSize(null);
+  const a4Width = Math.round(toMm(a4.points.width));
+  const a4Height = Math.round(toMm(a4.points.height));
+  const width = Math.round(toMm(Math.max(...sizes.map((size) => size.points.width))));
+  return { width, height: Math.round(((a4Height * height) / a4.height) * (width / a4Width)) };
+}
+
+/**
+ * SVG autonome d'un carnet (ADR 0022 §5) : les pages l'une sous l'autre, à la même largeur,
+ * chacune à sa hauteur, séparées d'un petit espace. Dimensions physiques : `physicalSize`.
  */
 export function notebookToSvg(title: string, content: unknown, images?: ImageData): string {
-  const bodies = notebookSvgBodies(content, images);
-  const height = bodies.length * PAGE_HEIGHT + (bodies.length - 1) * PAGE_GAP;
+  const sheets = notebookSheets(content, images);
+  let height = 0;
+  const tops = sheets.map(({ size }, i) => {
+    const top = i ? height + PAGE_GAP : 0;
+    height = top + size.height;
+    return top;
+  });
   const pages =
-    bodies.length === 1
-      ? bodies[0]
-      : bodies
-          .map(
-            (body, i) => `<g transform="translate(0 ${i * (PAGE_HEIGHT + PAGE_GAP)})">${body}</g>`,
-          )
+    sheets.length === 1
+      ? sheets[0].body
+      : sheets
+          .map(({ body }, i) => `<g transform="translate(0 ${num(tops[i])})">${body}</g>`)
           .join('');
-  const mm = Math.round((297 * height) / PAGE_HEIGHT);
+  const mm = physicalSize(
+    sheets.map((sheet) => sheet.size),
+    height,
+  );
   return (
     '<?xml version="1.0" encoding="UTF-8"?>\n' +
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PAGE_WIDTH} ${height}" width="210mm" height="${mm}mm">` +
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PAGE_WIDTH} ${num(height)}" width="${mm.width}mm" height="${mm.height}mm">` +
     `<title>${escapeXml(title)}</title>${pages}</svg>\n`
   );
 }

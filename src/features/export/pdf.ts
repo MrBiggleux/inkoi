@@ -11,7 +11,9 @@ import type {
   TableCell,
   TFontContainer,
 } from 'pdfmake/interfaces';
-import { PAGE_HEIGHT, PAGE_WIDTH } from '@/features/ink/strokes';
+import { hasOwnSize, pageSize, type PageSize } from '@/features/ink/pageSize';
+import { PAGE_WIDTH } from '@/features/ink/strokes';
+import { readNotebook } from '@/lib/notebook';
 import {
   blockAlign,
   blockIndent,
@@ -46,7 +48,7 @@ import {
   preparePdfImages,
   printPixels,
 } from './pdfImages';
-import { notebookSvgBodies, type ImageData, type NotebookSvgOptions } from './svg';
+import { notebookSheets, type ImageData, type NotebookSvgOptions } from './svg';
 import { sectionsOf, type TableData, type Tables } from './table';
 import { solidOf, type PrintLook } from './printLook';
 import { PRINT } from '@/features/theme/contentColors';
@@ -847,9 +849,30 @@ export function tableToPdfDefinition(heading: string, tables: Tables): TDocument
   );
 }
 
+/** Le carnet a-t-il une page à taille propre (ADR 0022 §1) ? Sans, toutes ses pages sont des A4. */
+const hasOwnSizes = (content: unknown) => readNotebook(content).pages.some(hasOwnSize);
+
 /**
- * Carnet : chaque page dessinée occupe une feuille A4 (même ratio que les unités de page), une
- * page du carnet par page du PDF (#2).
+ * Feuille du PDF d'un carnet. Sans page à taille propre : un A4, comme avant le lot 3 de
+ * l'ADR 0022. Sinon, la plus petite feuille qui contient chacune de ses pages : pdfmake (0.3) ne
+ * donne qu'une taille de feuille à tout le document, et chaque feuille est ensuite ramenée à la
+ * taille de sa page par pdf-lib (`notebookPdf`, `annotatedPdf`).
+ */
+function notebookSheet(
+  content: unknown,
+  sizes: readonly PageSize[],
+): TDocumentDefinitions['pageSize'] {
+  if (!hasOwnSizes(content)) return 'A4';
+  return {
+    width: Math.max(...sizes.map((size) => size.points.width)),
+    height: Math.max(...sizes.map((size) => size.points.height)),
+  };
+}
+
+/**
+ * Carnet : une page du carnet par page du PDF (#2), chacune dessinée à sa taille en points, en
+ * haut à gauche de sa feuille (ADR 0022 §5). Le PDF se produit par `notebookPdf` (ou
+ * `annotatedPdf` pour un carnet annoté), qui met chaque feuille à la taille de sa page.
  */
 export function notebookToPdfDefinition(
   heading: string,
@@ -857,20 +880,39 @@ export function notebookToPdfDefinition(
   images?: ImageData,
   options?: NotebookSvgOptions,
 ): TDocumentDefinitions {
-  const pages = notebookSvgBodies(content, images, options);
+  const sheets = notebookSheets(content, images, options);
   return {
-    pageSize: 'A4',
+    pageSize: notebookSheet(
+      content,
+      sheets.map((sheet) => sheet.size),
+    ),
     pageMargins: [0, 0, 0, 0],
     info: { title: heading, creator: 'Inkoi', producer: 'Inkoi' },
     // Les textes SVG (ex. « TAB ») passent par une police standard : pdfmake ne sait pas y charger Roboto.
-    content: pages.map((body, i) => ({
-      svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}">${body}</svg>`,
-      width: A4.width,
-      height: A4.height,
+    content: sheets.map(({ body, size }, i) => ({
+      svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PAGE_WIDTH} ${size.height}">${body}</svg>`,
+      width: size.points.width,
+      height: size.points.height,
       font: 'Helvetica',
-      ...(i < pages.length - 1 && { pageBreak: 'after' as const }),
+      ...(i < sheets.length - 1 && { pageBreak: 'after' as const }),
     })),
   };
+}
+
+/**
+ * PDF d'un carnet sans fond PDF (ADR 0022 §5, lot 3) : pdfmake, puis, si une page porte sa
+ * taille, chaque feuille ramenée à la taille de sa page par pdf-lib, chargé à ce moment-là. Un
+ * carnet sans page à taille propre en sort tel que pdfmake l'écrit, comme avant le lot.
+ */
+export async function notebookPdf(
+  definition: TDocumentDefinitions,
+  content: unknown,
+): Promise<Blob> {
+  const blob = await pdfBlob(definition);
+  if (!hasOwnSizes(content)) return blob;
+  const { fitSheets } = await import('./pdfSheets');
+  const bytes = await fitSheets(content, new Uint8Array(await blob.arrayBuffer()));
+  return new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/pdf' });
 }
 
 /**
@@ -932,9 +974,18 @@ function loadPdfMake(): Promise<PdfMake> {
   return pdfMakeLoader;
 }
 
-/** Images d'un carnet prêtes pour pdfmake (pleine largeur de page au plus, `pdfImages.ts`). */
-export const notebookPdfImages = (images: ImageData) =>
-  preparePdfImageMap(images, printPixels(A4.width), PRINT.paper);
+/**
+ * Images d'un carnet prêtes pour pdfmake (`pdfImages.ts`) : à la résolution d'impression de la
+ * pleine largeur de la page la plus large (ADR 0022 : 841,89 points pour un A4 en paysage), au plus.
+ */
+export const notebookPdfImages = (images: ImageData, content: unknown) =>
+  preparePdfImageMap(
+    images,
+    printPixels(
+      Math.max(...readNotebook(content).pages.map((page) => pageSize(page).points.width)),
+    ),
+    PRINT.paper,
+  );
 
 export async function pdfBlob(definition: TDocumentDefinitions): Promise<Blob> {
   const pdfMake = await loadPdfMake();

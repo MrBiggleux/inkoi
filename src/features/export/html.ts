@@ -1,7 +1,8 @@
 import katex from 'katex';
 import { t } from '@/i18n';
 import { highlightHtml } from '@/lib/highlight';
-import { PAGE_HEIGHT, PAGE_WIDTH } from '@/features/ink/strokes';
+import type { PageSize } from '@/features/ink/pageSize';
+import { PAGE_WIDTH } from '@/features/ink/strokes';
 import type { Page } from '@/lib/types';
 import { bulletPrefix, readBullet } from '@/features/journal/bullets';
 import { escapeHtml } from './escape';
@@ -35,7 +36,7 @@ import {
 } from './prosemirror';
 import { isDividerVariant } from '@/features/editor/pageLayout';
 import { dividerCss, lookCss, type PrintLook } from './printLook';
-import { notebookSvgBodies, type ImageData } from './svg';
+import { notebookSheets, type ImageData } from './svg';
 import { databaseDocument, pageTables, sectionsOf, type TableData, type Tables } from './table';
 import { PRINT, translucent } from '@/features/theme/contentColors';
 import { EMOJI, gradientCss, readGradient } from '@/features/theme/gradients';
@@ -390,6 +391,23 @@ svg + svg { margin-top: 8px; }
 @media print { svg { width: 210mm; height: 297mm; break-after: page; } svg + svg { margin-top: 0; } }
 `;
 
+/**
+ * Pages plus larges que hautes (ADR 0022 §5) : une feuille A4 en paysage, par une page nommée de
+ * CSS. Ajoutées au seul carnet qui en a une.
+ *
+ * Là où les pages nommées ne changent pas l'orientation de la feuille (WebKit, essayé dans la
+ * WebView de macOS 27, alors que `CSS.supports('page', 'landscape')` y répond oui), `max-width`
+ * garde la page dans la largeur d'une feuille en portrait : elle s'y ajuste, comme le prévoit
+ * l'ADR à défaut de pages nommées. Sans cela, ses 297 mm débordaient, et WebKit réduisait tout
+ * le document pour les faire tenir, pages A4 comprises.
+ */
+const LANDSCAPE_STYLES = `@page landscape { size: A4 landscape; margin: 0; }
+@media print { svg.landscape { page: landscape; width: 297mm; height: 210mm; max-width: 100%; } }
+`;
+
+/** Une page plus large que haute s'imprime sur une feuille en paysage. */
+const isLandscape = (size: PageSize) => size.width > size.height;
+
 function htmlDocument(title: string, body: string, styles = STYLES): string {
   return (
     `<!DOCTYPE html>\n<html lang="${escapeHtml(t('exporting.htmlLang'))}">\n<head>\n<meta charset="utf-8">\n` +
@@ -430,17 +448,29 @@ export function tablePageToHtml(heading: string, tables: Tables): string {
   return htmlDocument(heading, `<h1>${escapeHtml(heading)}</h1>\n${body}`);
 }
 
-/** Carnet : chaque page dessinée occupe une feuille A4 (pas de titre, comme à l'écran). */
+/**
+ * Carnet : une page par feuille, sans titre, comme à l'écran (ADR 0022 §5). Chaque dessin a le
+ * `viewBox` de sa page : à l'écran, il prend la largeur de la fenêtre et la hauteur de la page ;
+ * à l'impression, il occupe sa feuille A4 entière et s'y ajuste, centré, sans être coupé. Une page
+ * plus large que haute prend une feuille en paysage (`LANDSCAPE_STYLES`). Sans page à taille
+ * propre, la sortie est celle d'avant le lot 3, au caractère près.
+ */
 export function notebookToHtml(heading: string, content: unknown, images?: ImageData): string {
-  const pages = notebookSvgBodies(content, images);
-  const svg = pages
+  const sheets = notebookSheets(content, images);
+  const svg = sheets
     .map(
-      (body, i) =>
-        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}" role="img" ` +
-        `aria-label="${escapeHtml(pages.length > 1 ? `${heading} (${i + 1}/${pages.length})` : heading)}">${body}</svg>`,
+      ({ body, size }, i) =>
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PAGE_WIDTH} ${size.height}"` +
+        `${isLandscape(size) ? ' class="landscape"' : ''} role="img" ` +
+        `aria-label="${escapeHtml(sheets.length > 1 ? `${heading} (${i + 1}/${sheets.length})` : heading)}">${body}</svg>`,
     )
     .join('\n');
-  return htmlDocument(heading, svg, NOTEBOOK_STYLES);
+  const landscape = sheets.some(({ size }) => isLandscape(size));
+  return htmlDocument(
+    heading,
+    svg,
+    landscape ? NOTEBOOK_STYLES + LANDSCAPE_STYLES : NOTEBOOK_STYLES,
+  );
 }
 
 /** HTML autonome de n'importe quelle page exportable. */

@@ -2545,9 +2545,10 @@ Le bouton gomme des stylets (Surface Pen, Wacom) est reconnu via `event.buttons 
     `memo` ou à un effet. Une taille illisible se lit comme une page sans taille ; une taille hors des bornes du
     cœur (354 à 2 828 unités, que seul un contenu fabriqué peut porter) est dessinée à la borne.
   - **La hauteur fixe n'existe que là** : `PAGE_HEIGHT` et `1414` sont refusés ailleurs par
-    `pageSize.guard.test.ts`, qui nomme ses exceptions une à une (les trois exports, laissés au lot 3 ; le
-    réexport de `strokes.ts` pour `pdfBackground.test.ts`, que l'ADR interdit de modifier ; les vignettes du
-    sélecteur de papier). Le même essai refuse `pdfFrame` et `outsideFrame` appelées sans la taille de la page.
+    `pageSize.guard.test.ts`, qui nomme ses exceptions une à une (le réexport de `strokes.ts` pour
+    `pdfBackground.test.ts`, que l'ADR interdit de modifier ; les vignettes du sélecteur de papier) et n'en laisse
+    aucune aux exports depuis le lot 3. Le même essai refuse `pdfFrame` et `outsideFrame` appelées sans la taille
+    de la page. `hasOwnSize(page)` dit si la page porte une taille lisible : sans, elle est un A4.
   - **Table des positions** (`pageTable.ts`) : somme des hauteurs des pages qui précèdent chaque page, en unités,
     donc indépendante du zoom et de la largeur de la zone ; le haut de la page `i` vaut
     `before[i] × échelle + i × intervalle`. Construite une fois depuis les `size` déjà en mémoire, gardée dans
@@ -2560,13 +2561,32 @@ Le bouton gomme des stylets (Surface Pen, Wacom) est reconnu via `event.buttons 
     « contenu »), `PageStrip` (même largeur, hauteur selon la page), `CompareView` (miniature à la taille de la
     page de chaque côté, `notebookThumb.ts`), collage (`keepInside` : un collage plus haut que la page d'arrivée
     se cale en haut, sans être réduit), pose d'une image ou d'une décoration (gardée dans la hauteur de la page).
-  - **Ce qui reste en A4** : le journal et les modèles (leurs pages n'ont pas de `size`) ; les exports et
-    l'impression (lot 3) : feuilles et cadres SVG en A4, le dessin de la page (`notebookPageSvgBody`, partagé
-    avec la comparaison) étant, lui, déjà à sa taille ; l'aperçu d'une version et celui d'une page en lecture
-    seule, qui passent par l'export HTML ; la page vierge ajoutée (lot 4).
+  - **Ce qui reste en A4** : le journal et les modèles (leurs pages n'ont pas de `size`) ; la page vierge
+    ajoutée (lot 4).
 - **Copier ou exporter** : toujours par la page complète (`features/export/fullPage.ts` : contenu des fiches d'une
-  base, #163, et tracés de toutes les pages) ; exports SVG (pages l'une sous l'autre), impression et PDF (une page
-  par feuille).
+  base, #163, et tracés de toutes les pages). Chaque export pose une page par feuille, **à la taille de la page**
+  (ADR 0022 §5, lot 3), d'après `notebookSheets` (`export/svg.ts` : le dessin et la `pageSize` de chaque page).
+  Un carnet sans page à taille propre sort exactement comme avant le lot 3 (relevé pris sur `main`,
+  `notebookExports.before.test.ts`).
+  - **SVG** (`notebookToSvg`) : pages l'une sous l'autre, à la même largeur, chacune à sa hauteur, 40 unités entre
+    deux. Dimensions physiques : la largeur de la page la plus large (210 mm pour un A4, 297 mm pour un A4 en
+    paysage), la hauteur à la même échelle.
+  - **HTML et impression** (`notebookToHtml`, `print.ts`) : un `<svg>` par page, au `viewBox` de la page ; à
+    l'écran il prend la largeur de la fenêtre, à l'impression il occupe une feuille A4 et s'y ajuste, centré. Une
+    page plus large que haute porte `class="landscape"` et prend une feuille A4 en paysage par une page nommée de
+    CSS (`@page landscape`). Elle garde `max-width: 100%` : un moteur qui n'applique pas les pages nommées (WebKit,
+    qui les dit pourtant comprises à `CSS.supports`) l'imprime ajustée dans la largeur d'une feuille en portrait,
+    sans déborder ni réduire le reste du document. Ces règles ne sont ajoutées qu'à un carnet qui a une telle
+    page. L'aperçu d'une version et la page en lecture seule passent par cet export.
+  - **PDF** (`notebookToPdfDefinition`, `notebookPdf`) : pdfmake (0.3) ne donne qu'une taille de feuille à tout le
+    document. Sans page à taille propre, c'est un A4, et le PDF sort de pdfmake tel quel. Sinon, la feuille est la
+    plus petite qui contient chaque page, chaque dessin posé en haut à gauche de la sienne, à sa taille en points ;
+    puis `pdfSheets.ts` (pdf-lib, chargé à ce moment-là) ramène chaque feuille à sa page : une translation posée
+    autour de son flux (`translateContent`) descend le dessin à l'origine, et sa boîte (`MediaBox`) devient
+    `[0 0 largeur hauteur]` ; rien n'est redessiné, métadonnées gardées. Une boîte qui ne part pas de l'origine
+    serait valide, mais `sips` (l'outil de conversion de macOS) la rend blanche. Le carnet annoté
+    (`annotatedPdf.ts`) crée déjà chaque page : elle prend la taille de sa page, et la feuille de pdfmake y est
+    reprise par le même rectangle (`sheetBox`). Images : à la résolution d'impression de la page la plus large.
 
 ### Tableau blanc infini (ADR 0023, lot W1.1)
 
@@ -2758,7 +2778,8 @@ l'écran** ; la vue arrive au lot W1.2. Format : [formats/whiteboard.md](formats
     `NotebookLinks.test.tsx` le carnet entier. Aucun PDF de l'auteur dans le dépôt.
 - **Export** : PDF (`export/annotatedPdf.ts`, pdf-lib chargé à la demande) : l'export habituel du carnet par pdfmake,
   zone du PDF laissée vide (`pdfUnder` : papier découpé autour, `outsideFrame`), puis chaque page d'origine glissée
-  dessous, vectorielle (`embedPage`, boîte de recadrage, rotation `/Rotate` par `pdfPlacement`). SVG : la page PDF
+  dessous, vectorielle (`embedPage`, boîte de recadrage, rotation `/Rotate` par `pdfPlacement`), dans une page du
+  PDF à la taille de la page du carnet (ADR 0022, lot 3). SVG : la page PDF
   en image JPEG (`pdfPageImage`, environ 150 points par pouce).
 
 ### Assistant : discussion et actions personnelles (#7)

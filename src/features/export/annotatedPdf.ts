@@ -3,6 +3,7 @@ import { pdfFrame, pdfPlacement, readPdfBackground } from '@/features/ink/pdfBac
 import { pageSize } from '@/features/ink/pageSize';
 import { PAGE_WIDTH } from '@/features/ink/strokes';
 import { readNotebook } from '@/lib/notebook';
+import { sheetBox } from './pdfSheets';
 
 /**
  * Export PDF d'un carnet annoté (#108) : chaque page de carnet qui porte une page PDF reçoit la
@@ -10,8 +11,11 @@ import { readNotebook } from '@/lib/notebook';
  * dessus, l'export habituel du carnet (papier autour, objets et encre), fait par pdfmake. La mise
  * en page est faite par pdf-lib, chargé au premier export de ce genre.
  *
- * `overlay` : le PDF de pdfmake, une page A4 par page du carnet, dans l'ordre. `sources` : octets
- * des PDF d'origine, par pièce jointe (un PDF absent laisse sa zone blanche).
+ * Chaque page du PDF produit est à la taille de sa page de carnet (`pageSize`, ADR 0022 §5).
+ *
+ * `overlay` : le PDF de pdfmake, une feuille par page du carnet, dans l'ordre, chaque page en
+ * haut à gauche de sa feuille (`notebookToPdfDefinition`). `sources` : octets des PDF d'origine,
+ * par pièce jointe (un PDF absent laisse sa zone blanche).
  */
 export async function annotatedPdf(
   content: unknown,
@@ -48,8 +52,13 @@ export async function annotatedPdf(
     }
   };
   for (const [index, sheet] of above.getPages().entries()) {
-    const { width, height } = sheet.getSize();
-    const layer = await embed(sheet);
+    const size = pageSize(pages[index]);
+    const { width, height } = size.points;
+    // Feuille plus grande que la page (un carnet à pages de tailles diverses) : seule la place de
+    // la page est reprise. Une feuille à la taille de sa page est reprise entière, comme avant.
+    const full = sheet.getSize();
+    const fits = full.width === width && full.height === height;
+    const layer = await embed(sheet, fits ? undefined : sheetBox(full, size.points));
     const page = out.addPage([width, height]);
     const bg = readPdfBackground(pages[index]?.pdf);
     const original = bg ? originals.get(bg.ref) : null;
@@ -65,8 +74,8 @@ export async function annotatedPdf(
       // Unités de page → points, origine en bas à gauche.
       const k = width / PAGE_WIDTH;
       // À la place que le dessin de la page lui a laissée (`notebookPageSvgBody`) : dans la page à
-      // sa taille. La feuille, elle, reste un A4 jusqu'au lot 3 de l'ADR 0022.
-      const f = pdfFrame(bg, pageSize(pages[index]));
+      // sa taille.
+      const f = pdfFrame(bg, size);
       const at = pdfPlacement(source.getRotation().angle, {
         x: f.x * k,
         y: height - (f.y + f.height) * k,

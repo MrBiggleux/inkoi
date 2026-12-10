@@ -276,6 +276,10 @@ d'avant écrire hors de la page ou à côté du fond.
 | Journal et modèles            | Inchangés : leurs pages sont des A4 en portrait, sans `size`                                                                                                                                                                         |
 | Moteur de démonstration       | Mêmes règles que le cœur pour le schéma (`demo.ts:1443`, `demoSchema.ts`), et un carnet d'exemple avec une page en paysage, pour les captures                                                                                        |
 
+**Dimensions physiques de l'export SVG** (décidé par l'auteur le 10 décembre 2026, à la relecture du lot 3) : le
+SVG prend la largeur de la page la plus large du carnet, et la hauteur à la même échelle. Un carnet tout en A4
+garde ses 210 mm de large ; un carnet qui a une page en A4 paysage en prend 297.
+
 ### 6. Pages vierges et papiers
 
 - **Une page vierge prend la taille de la page qu'elle suit**, comme elle prend déjà son papier
@@ -398,6 +402,30 @@ ROADMAP après l'acceptation.
 3. **Exports et impression.** PDF à la taille de chaque page, SVG, HTML, impression.
    - Tests : tailles des pages du PDF produit, relues par pdf-lib ; un carnet sans page à taille propre donne
      la même sortie qu'avant le lot.
+   - **Résultat du lot 3** (10 décembre 2026) :
+     - Chaque export pose une page par feuille, à la taille de la page, d'après une seule liste (`notebookSheets`,
+       `export/svg.ts` : le dessin et la `pageSize` de chaque page). Le garde-fou n'a plus d'exception dans les
+       exports.
+     - **PDF** : la définition pdfmake dessine chaque page à sa taille en points, en haut à gauche d'une feuille
+       qui les contient toutes ; puis pdf-lib ramène chaque feuille à sa page (`export/pdfSheets.ts`) : le
+       dessin est descendu à l'origine par une translation, et la boîte (`MediaBox`) devient
+       `[0 0 largeur hauteur]`, sans rien redessiner. Une boîte qui ne part pas de l'origine, essayée d'abord,
+       est valide mais rendue blanche par `sips`, l'outil de conversion de macOS (relecture du lot). Le carnet annoté, que pdf-lib assemblait déjà, crée
+       chaque page à sa taille et y reprend ce rectangle de la feuille. Un carnet sans page à taille propre ne
+       passe pas par pdf-lib : son PDF est celui de pdfmake, comme avant.
+     - **SVG** : pages l'une sous l'autre, 40 unités entre deux. Dimensions physiques, écrites au § 5 après la
+       relecture : la largeur de la page la plus large (297 mm pour un A4 en paysage), la hauteur à la même
+       échelle ; un carnet tout en A4 garde ses 210 mm.
+     - **HTML et impression** : un `<svg>` par page, au `viewBox` de la page ; à l'impression il occupe une feuille
+       A4 et s'y ajuste, centré. Une page plus large que haute prend une feuille en paysage par une page nommée
+       de CSS (`@page landscape`), ajoutée au seul carnet qui en a une. L'aperçu d'une version et la page en
+       lecture seule suivent : ils passent par cet export.
+     - **Même sortie qu'avant** : quatre carnets sans page à taille propre, relevés sur `main` avant le lot (SVG,
+       HTML, définition pdfmake, opérations de dessin du PDF produit et du PDF annoté), sortent à l'identique ;
+       le PDF de pdfmake est rendu tel quel, à l'octet près hors dates et identifiant.
+     - Mesures (`docs/PERFORMANCE.md`, « Exports d'un carnet à la taille de chaque page ») : sur le carnet de
+       200 pages, l'étape pdf-lib d'un carnet sans fond PDF coûte 236 à 296 ms pour un export de 17,2 à 18,1 s
+       (pdfmake) ; l'export entier, avec ou sans fond PDF, ne se distingue pas d'avant le lot.
 4. **Écriture.** L'import d'un PDF pose `size`, une page vierge prend la taille de sa voisine, papiers à la
    taille de la page, choix du papier désactivé sur une page remplie par son PDF.
    - Tests : opérations pures de `notebookPages.ts` ; papiers à 707 unités de haut.
@@ -464,9 +492,25 @@ L'auteur a tranché les trois le même jour (« Oui, les trois »).
   canevas. Restent non mesurés : WebKit sur iPad et sur macOS, WebKitGTK, et la mémoire d'un vrai appareil.
 - **L'impression de feuilles d'orientations différentes** dans un même travail : elle repose sur les pages
   nommées de CSS, à essayer dans les trois WebView. À défaut, une page en paysage s'imprime ajustée dans une
-  feuille en portrait.
+  feuille en portrait. **Essayé au lot 3** (`docs/PERFORMANCE.md`) :
+  - Chromium 153 (le moteur de WebView2, la WebView de Windows, qui n'a pas été essayée elle-même) : les pages
+    nommées tiennent, chaque page en paysage sort sur une feuille A4 en paysage, les autres en portrait.
+  - WebKit de macOS 27.3 (la WebView de Tauri sur macOS, imprimée par `WKWebView.printOperation`) :
+    `CSS.supports('page', 'landscape')` répond oui, mais l'orientation n'est pas appliquée ; toutes les feuilles
+    sortent en portrait. Le WebKit de Playwright (Safari 27.2), qui ne s'imprime pas sans écran, répond oui lui
+    aussi, sans propriété `page` dans le style calculé. La solution de repli de l'ADR s'applique donc à WebKit :
+    la page en paysage reste dans la largeur d'une feuille en portrait (`max-width`) et s'y ajuste. Sans cette
+    règle, ses 297 mm débordaient et WebKit réduisait tout le document, pages A4 comprises : `@supports` ne
+    suffit pas à choisir.
+  - Restent non essayés : WebKitGTK, la vraie WebView de Windows (WebView2), une vraie imprimante, et la
+    feuille blanche que le WebKit de macOS ajoute après chaque page A4 dans l'essai (déjà sur `main`, à
+    vérifier dans l'application).
 - **Le repère des tracés de GoodNotes** : l'étude du format (#558) n'est pas faite. Le § 7 suppose des
   coordonnées en points dans la page, ce que l'étude confirmera ou non ; dans tous les cas, la conversion
   reste une mise à l'échelle et un décalage.
 - **L'assemblage du PDF par pdf-lib pour un carnet sans fond PDF** : il n'est fait aujourd'hui que pour les
-  carnets annotés. Son coût sur un carnet de 200 pages est à mesurer au lot 3.
+  carnets annotés. Son coût sur un carnet de 200 pages est à mesurer au lot 3. **Mesuré au lot 3** (Mac à
+  puce Apple M4 Pro, Chromium 153 sans écran, moteur de démonstration ; `docs/PERFORMANCE.md`) : 236 à 296 ms
+  pour ramener les 200 feuilles d'un PDF de 70 Mo à leur page, soit 1,5 % environ des 16,6 à 18,1 s de pdfmake ;
+  il ne redessine rien (une translation autour de chaque flux, une boîte à l'origine, 1 ko de plus pour le
+  fichier). Il ne se fait que si une page porte sa taille.

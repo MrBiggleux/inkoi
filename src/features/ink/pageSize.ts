@@ -80,3 +80,11 @@ export function pageSize(page: { size?: unknown } | null | undefined): PageSize 
   }
   return size;
 }
+
+/**
+ * La page porte-t-elle une taille propre ? Sans `size`, ou avec un `size` mal formé, elle est un
+ * A4 en portrait, comme toutes les pages d'avant l'ADR 0022 : les exports d'un carnet dont aucune
+ * page n'a de taille propre restent ceux d'avant le lot 3, au caractère près.
+ */
+export const hasOwnSize = (page: { size?: unknown } | null | undefined): boolean =>
+  pageSize(page) !== A4;

@@ -26,14 +26,8 @@ const OWNER = 'features/ink/pageSize.ts';
  * ou trop large fait tomber l'essai « chaque exception sert encore ».
  */
 const ALLOWED: Record<string, { why: string; lines: number }> = {
-  // ── Lot 3 de l'ADR 0022 (« Exports et impression ») : à retirer par ce lot. ──────────────
-  // Export SVG : `notebookToSvg` empile encore les pages à la hauteur d'un A4.
-  'features/export/svg.ts': { why: 'lot 3', lines: 4 },
-  // Export HTML et impression : `viewBox` de chaque page à la taille d'un A4.
-  'features/export/html.ts': { why: 'lot 3', lines: 2 },
-  // Export PDF : chaque page du carnet sur une feuille A4.
-  'features/export/pdf.ts': { why: 'lot 3', lines: 2 },
-  // ── Hors lots : pas la hauteur d'une page que l'on dessine. ──────────────────────────────
+  // Les exports (SVG, HTML, PDF, impression) n'en ont plus depuis le lot 3 de l'ADR 0022 : chaque
+  // feuille est à la taille de sa page. Restent deux fichiers qui ne dessinent pas une page.
   // Réexporte `PAGE_HEIGHT` pour `pdfBackground.test.ts`, que l'ADR interdit de modifier (§2).
   'features/ink/strokes.ts': { why: 'réexport pour un essai gelé', lines: 1 },
   // Échantillons du sélecteur de papier (`.paper-option`) : des vignettes d'un A4, pas des pages.
@@ -112,12 +106,8 @@ describe('la hauteur fixe d’une page ne sert que dans son module (ADR 0022 §1
       Object.fromEntries(Object.entries(ALLOWED).map(([f, { lines }]) => [f, lines])),
     );
     expect(Object.values(counted).every((lines) => lines > 0)).toBe(true);
-    // Les exceptions du lot 3 sont bien les seules à lui être laissées : les trois exports.
-    expect(Object.keys(ALLOWED).filter((f) => ALLOWED[f].why === 'lot 3')).toEqual([
-      'features/export/svg.ts',
-      'features/export/html.ts',
-      'features/export/pdf.ts',
-    ]);
+    // Plus aucune hauteur fixe dans les exports (lot 3) : aucune exception n'y est laissée.
+    expect(Object.keys(ALLOWED).filter((f) => f.startsWith('features/export/'))).toEqual([]);
   });
 
   it('la hauteur fixe est bien dans son module', () => {
