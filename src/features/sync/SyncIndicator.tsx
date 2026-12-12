@@ -1,11 +1,15 @@
-import { CloudAlert, CloudCheck, LockKeyhole, RefreshCw } from 'lucide-react';
+import { CloudAlert, CloudCheck, CloudDownload, LockKeyhole, RefreshCw } from 'lucide-react';
 import { relativeTime } from '@/lib/time';
 import { useSync } from '@/store/sync';
 import { useUiStore } from '@/store/ui';
 import './sync.css';
 import { describeError, useT } from '@/i18n';
 
-/** État de la synchronisation dans la barre d'activité ; un clic ouvre ses réglages. */
+/**
+ * État de la synchronisation dans la barre d'activité ; un clic ouvre ses réglages. À jour, mais
+ * avec des fichiers du coffre que l'outil de synchronisation n'a pas encore téléchargés ici (#659),
+ * il le dit dans son titre et par un point d'avertissement.
+ */
 export function SyncIndicator() {
   const t = useT();
   const phase = useSync((s) => s.phase);
@@ -13,6 +17,7 @@ export function SyncIndicator() {
   const openSettings = useUiStore((s) => s.openSettings);
   if (phase === 'off') return null;
 
+  const waiting = phase === 'idle' ? (status?.lastReport?.notDownloaded ?? 0) : 0;
   const Icon =
     phase === 'syncing'
       ? RefreshCw
@@ -20,7 +25,9 @@ export function SyncIndicator() {
         ? LockKeyhole
         : phase === 'error'
           ? CloudAlert
-          : CloudCheck;
+          : waiting > 0
+            ? CloudDownload
+            : CloudCheck;
   const title =
     phase === 'syncing'
       ? t('sync.indicator.syncing')
@@ -31,7 +38,12 @@ export function SyncIndicator() {
               error: status?.lastError ? describeError(status.lastError) : '',
             })
           : status?.lastSync
-            ? t('sync.indicator.synced', { when: relativeTime(status.lastSync) })
+            ? waiting > 0
+              ? t('sync.indicator.notDownloaded', {
+                  count: waiting,
+                  when: relativeTime(status.lastSync),
+                })
+              : t('sync.indicator.synced', { when: relativeTime(status.lastSync) })
             : t('sync.title');
 
   return (
@@ -39,6 +51,7 @@ export function SyncIndicator() {
       type="button"
       className="icon-btn sync-indicator"
       data-phase={phase}
+      data-waiting={waiting > 0 || undefined}
       title={title}
       aria-label={title}
       onClick={() => openSettings('sync')}

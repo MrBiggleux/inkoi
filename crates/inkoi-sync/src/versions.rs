@@ -159,12 +159,14 @@ fn receive(
                 if stamps.get(&path) == Some(&stamp) {
                     continue;
                 }
-                let record = std::fs::read(file.path())
-                    .map_err(SyncError::from)
-                    .and_then(|data| open_json::<serde_json::Value>(options.vault, "version", &data));
-                let Ok(value) = record else {
-                    // Copie en cours : relue au passage suivant.
-                    report.unreadable += 1;
+                let read = std::fs::read(file.path());
+                let record = read
+                    .as_ref()
+                    .ok()
+                    .and_then(|data| open_json::<serde_json::Value>(options.vault, "version", data).ok());
+                let Some(value) = record else {
+                    // Copie en cours, non téléchargée (#659) : relue au passage suivant.
+                    report.refused(&file.path(), &read);
                     continue;
                 };
                 let format = value.get("format").and_then(serde_json::Value::as_u64).unwrap_or(0);

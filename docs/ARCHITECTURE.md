@@ -60,7 +60,7 @@ blanche au démarrage.
 
 **Mode démo** : pages d'exemple du premier lancement plus un dossier « Démo » (journal, base, réunion, carnet, suivi
 de projet Jira et Confluence), IA simulée en flux (aucune clé enregistrée ni envoyée), Jira et Confluence simulés (site
-« Acme (démo) », tickets et pages fictifs), synchronisation simulée (aucun dossier lu ni écrit ; `?sync=on`, `locked`, `missing` ou `locked-missing` pour l'état de départ). Tout se perd au rechargement ; un badge « Démo » le rappelle.
+« Acme (démo) », tickets et pages fictifs), synchronisation simulée (aucun dossier lu ni écrit ; `?sync=on`, `locked`, `missing`, `locked-missing` ou `undownloaded` (fichiers d'un autre appareil pas encore téléchargés, #659) pour l'état de départ). Tout se perd au rechargement ; un badge « Démo » le rappelle.
 Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'interface).
 
 - **Commandes** nommées par domaine (`pages_*`, `settings_*`, `files_*`, `attachments_*`, `ai_*`, `connectors_*`,
@@ -2079,6 +2079,21 @@ tenu à jour à chaque changement de format.
 - **Un dossier par appareil** : un appareil n'écrit que dans le sien, le client de synchronisation ne voit donc jamais
   deux appareils modifier le même fichier (pas de « copie en conflit » OneDrive). Écritures atomiques (fichier
   temporaire puis renommage) ; un fichier incomplet échoue au déchiffrement et sera relu au passage suivant.
+- **Un dossier gardé en entier sur chaque appareil** (#659, `crates/inkoi-sync/src/placeholder.rs`) : un client de
+  synchronisation réglé « à la demande » crée les fichiers des autres appareils à leur taille, sans leur contenu (rien
+  que des zéros), et une lecture par un programme ne le télécharge pas toujours. Inkoi ne le demande pas au système
+  (API propres à chaque client) : il refuse ces fichiers comme les illisibles (relus au passage suivant, curseurs
+  arrêtés devant eux, aucune écriture de rattrapage ; la réparation des pages touchées par #635 attend), mais les
+  compte à part (`SyncReport::not_downloaded`) et le dit : comptes du dernier passage et avis dans Réglages ›
+  Synchronisation, point d'avertissement et titre de l'indicateur. Un fichier illisible (abîmé, tronqué, vide) l'est
+  toujours, et son compte s'affiche aussi. Un autre appareil dont la fiche `device.enc` ne se lit pas est montré
+  « pas encore lu » (`SyncReport::unread_devices`), au lieu de disparaître de la liste. La reconnaissance ne se fait
+  que sur un fichier déjà refusé, sur les octets lus (zéros) ou, si la lecture a échoué, sur les métadonnées (drapeau
+  `SF_DATALESS` de macOS, attributs hors ligne et de rappel de Windows) : un coffre sain ne lit rien de plus.
+  Lectures concernées : journaux (`Journal::read_file`), versions de pages et fiches (`scan_remote`), espaces, clés du
+  journal intime, listes de retraits, versions nommées, pièces jointes (union et téléchargement des fichiers listés).
+  Le déplacement du coffre (`relocate.rs`, `adopt.rs`) ne les distingue pas : un fichier du journal fait de zéros y
+  reste « refusé », et `absorb_journals` les compte parmi ses fichiers illisibles, comme avant.
 - **Versions** : chaque version de page porte un vecteur de versions (un compteur par appareil, compteur réservé avant
   écriture). Une page modifiée sur deux appareils entre deux passages donne deux versions parallèles : la gagnante est
   choisie de façon déterministe (page existante > suppression, puis modification la plus récente, puis empreinte), la

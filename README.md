@@ -297,7 +297,9 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   modifiée sur deux appareils garde la version la plus récente et conserve l'autre dans une copie ; le coffre se
   **déplace** vers un autre dossier sans en créer un nouveau (copie contrôlée, même appareil, rien n'est renvoyé) et se
   **copie** sur une clé USB, un disque externe ou un partage réseau ; les autres appareils le **rejoignent**, ou
-  **changent de dossier** s'il a été déplacé
+  **changent de dossier** s'il a été déplacé. Le dossier doit rester **en entier sur chaque appareil** : réglez votre
+  outil pour le garder toujours sur l'appareil (pas de fichiers « à la demande ») ; un fichier que l'outil n'a pas
+  encore téléchargé est signalé dans les réglages et par l'indicateur, et lu dès son arrivée, sans rien perdre
 - 📚 **Bibliothèque** (`Ctrl/⌘ + Maj + L`) : les carnets en étagère, couvertures (teinte, motif, tranche, étiquette,
   élastique ou marque-page) ou liste, épinglés en tête, miniatures du contenu des pages récentes, tri et filtres par
   type ; grille virtualisée et parcourue au clavier ; **éditeur de couverture** : teinte et motif, image importée,

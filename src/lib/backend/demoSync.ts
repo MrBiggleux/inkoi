@@ -19,8 +19,18 @@ import { BackendError, type ErrorCode } from './errors';
 
 type SyncBackend = Pick<Backend, Extract<keyof Backend, `sync${string}`>>;
 
-/** État de départ, lu dans l'adresse (`?sync=…`) ; `missing` : coffre absent de son dossier. */
-export const DEMO_SYNC_STARTS = ['on', 'locked', 'missing', 'locked-missing'] as const;
+/**
+ * État de départ, lu dans l'adresse (`?sync=…`) ; `missing` : coffre absent de son dossier ;
+ * `undownloaded` : relié, mais l'outil de synchronisation n'a pas téléchargé ici les fichiers d'un
+ * autre appareil (#659), dont la fiche ne se lit donc pas.
+ */
+export const DEMO_SYNC_STARTS = [
+  'on',
+  'locked',
+  'missing',
+  'locked-missing',
+  'undownloaded',
+] as const;
 export type DemoSyncStart = (typeof DEMO_SYNC_STARTS)[number];
 
 const OFF: SyncStatus = {
@@ -69,6 +79,8 @@ export function createDemoSync(start: DemoSyncStart | null = null): SyncBackend 
   let aimed = 0;
 
   const now = () => new Date().toISOString();
+  // Fichiers d'un autre appareil pas encore téléchargés ici (#659) : relus à chaque passage.
+  const undownloaded = start === 'undownloaded';
   const report = (): SyncReport => ({
     sent: 0,
     received: 0,
@@ -79,7 +91,8 @@ export function createDemoSync(start: DemoSyncStart | null = null): SyncBackend 
     attachmentsReceived: 0,
     attachmentsSetAside: 0,
     attachmentsUnremoved: 0,
-    unreadable: 0,
+    unreadable: undownloaded ? 1 : 0,
+    notDownloaded: undownloaded ? 14 : 0,
     postponed: 0,
     newer: 0,
     docsSent: 0,
@@ -92,6 +105,7 @@ export function createDemoSync(start: DemoSyncStart | null = null): SyncBackend 
       { id: DEVICE, name: status.deviceName, lastSync: now() },
       { id: 'e'.repeat(32), name: 'Portable de Camille', lastSync: now() },
     ],
+    unreadDevices: undownloaded ? ['3fa2c19e'.padEnd(32, '0')] : [],
   });
 
   const grant = (dir: string) => {

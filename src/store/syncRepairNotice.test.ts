@@ -41,12 +41,14 @@ const report = (extra: Partial<SyncReport> = {}): SyncReport => ({
   attachmentsSetAside: 0,
   attachmentsUnremoved: 0,
   unreadable: 0,
+  notDownloaded: 0,
   postponed: 0,
   newer: 0,
   docsSent: 0,
   docsReceived: 0,
   migrated: null,
   devices: [],
+  unreadDevices: [],
   ...extra,
 });
 

@@ -27,7 +27,13 @@ export interface SyncReport {
   attachmentsSetAside: number;
   /** Copies du coffre de pièces jointes retirées ici, pas encore effacées (nouvel essai au passage suivant). */
   attachmentsUnremoved: number;
+  /** Fichiers du coffre illisibles (abîmés, copie en cours), relus au passage suivant. */
   unreadable: number;
+  /**
+   * Fichiers du coffre que l'outil de synchronisation n'a pas encore téléchargés ici (#659) : ils
+   * ont leur taille, pas leur contenu. Relus au passage suivant ; pas comptés dans `unreadable`.
+   */
+  notDownloaded: number;
   postponed: number;
   /** Versions écrites par une version plus récente d'Inkoi, laissées de côté (#94). */
   newer: number;
@@ -50,6 +56,8 @@ export interface SyncReport {
   /** Pages touchées par #635 laissées telles quelles (#638), dites une seule fois. */
   docsLeftAside?: number;
   devices: SyncDevice[];
+  /** Autres appareils présents dans le coffre dont la fiche ne se lit pas encore ici (#659). */
+  unreadDevices: string[];
 }
 
 export interface SyncStatus {

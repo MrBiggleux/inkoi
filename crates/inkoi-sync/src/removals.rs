@@ -83,7 +83,11 @@ pub(crate) fn publish(store: &Mutex<SqliteStore>, options: &SyncOptions) -> Resu
 
 /// Identifiants listés par un retrait, de cet appareil (relus en base juste avant l'union) ou
 /// d'un autre ; un identifiant qui n'en est pas un (`../…`) est écarté.
-pub(crate) fn listed(store: &Mutex<SqliteStore>, options: &SyncOptions) -> Result<HashSet<String>> {
+pub(crate) fn listed(
+    store: &Mutex<SqliteStore>,
+    options: &SyncOptions,
+    report: &mut SyncReport,
+) -> Result<HashSet<String>> {
     let mut listed = store
         .lock()
         .map_err(|_| SyncError::Poisoned)?
@@ -93,12 +97,19 @@ pub(crate) fn listed(store: &Mutex<SqliteStore>, options: &SyncOptions) -> Resul
             if device.file_name().to_str() == Some(options.device) {
                 continue;
             }
-            let Ok(data) = std::fs::read(device.path().join(REMOVED_FILE)) else {
+            let path = device.path().join(REMOVED_FILE);
+            let read = std::fs::read(&path);
+            if matches!(&read, Err(e) if e.kind() == std::io::ErrorKind::NotFound) {
                 continue;
-            };
-            // Illisible pour l'instant (copie en cours) : relue au prochain passage.
-            if let Ok(list) = open_json::<Vec<RemovedAttachment>>(options.vault, NATURE, &data) {
-                listed.extend(list.into_iter().map(|r| r.id));
+            }
+            // Illisible pour l'instant (copie en cours, non téléchargée) : relue au prochain passage.
+            match read
+                .as_ref()
+                .ok()
+                .and_then(|data| open_json::<Vec<RemovedAttachment>>(options.vault, NATURE, data).ok())
+            {
+                Some(list) => listed.extend(list.into_iter().map(|r| r.id)),
+                None => report.refused_if_not_downloaded(&path, &read),
             }
         }
     }
@@ -241,11 +252,10 @@ pub(crate) fn settle(
         report.attachments_sent += 1;
     }
     for id in download.iter().filter(|id| holds.of(id) == Some(true)) {
-        if receive(options, &remote_dir, local_dir, id)? {
+        if receive(options, &remote_dir, local_dir, id, report)? {
             report.attachments_received += 1;
         } else {
-            // Copie en cours chez le client de synchronisation : retentée au passage suivant.
-            report.unreadable += 1;
+            // Copie en cours, non téléchargée (compté par `receive`) : retentée au passage suivant.
             failed = true;
         }
     }
@@ -259,17 +269,30 @@ pub(crate) fn settle(
     Ok(())
 }
 
-/// Copie ici un fichier du coffre ; `false` s'il ne se lit pas encore.
-fn receive(options: &SyncOptions, remote_dir: &Path, local_dir: &Path, id: &str) -> Result<bool> {
+/// Copie ici un fichier du coffre ; `false` s'il ne se lit pas encore (compté dans `report`,
+/// non téléchargé ou illisible) : rien n'est alors écrit ici.
+fn receive(
+    options: &SyncOptions,
+    remote_dir: &Path,
+    local_dir: &Path,
+    id: &str,
+    report: &mut SyncReport,
+) -> Result<bool> {
     let name = options.vault.file_name("attachment", id);
-    let received = std::fs::read(remote_dir.join(format!("{name}.enc")))
-        .map_err(SyncError::from)
-        .and_then(|data| open_attachment(options.vault, &data));
+    let path = remote_dir.join(format!("{name}.enc"));
+    let read = std::fs::read(&path);
+    let received = read
+        .as_ref()
+        .ok()
+        .and_then(|data| open_attachment(options.vault, data).ok());
     match received {
-        Ok((found, data)) if found == id => {
+        Some((found, data)) if found == id => {
             write_atomic(&local_dir.join(id), &data)?;
             Ok(true)
         }
-        _ => Ok(false),
+        _ => {
+            report.refused(&path, &read);
+            Ok(false)
+        }
     }
 }

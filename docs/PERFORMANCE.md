@@ -2165,3 +2165,33 @@ deux colonnes se comparent entre elles, pas à lui.
 Une première écriture de cette correction lisait les identifiants des caractères par un instantané du document :
 retourner les 2 000 blocs prenait alors 4 à 10 s. Ils sont lus un par un à leur rang (`StickyIndex`), d'où les 121 à
 270 ms du tableau.
+
+### Fichiers du coffre pas encore téléchargés (#659, 12 décembre 2026)
+
+Un fichier du coffre que le client de synchronisation n'a pas téléchargé (rien que des zéros à sa taille, ou sans
+données selon le système) est compté à part des fichiers illisibles. Rien n'est lu de plus pour un coffre sain : la
+reconnaissance n'a lieu qu'une fois un fichier refusé, sur les octets déjà lus (un fichier sain commence par
+`NTY1`), et les attributs du fichier ne sont demandés au système que si sa lecture a échoué.
+
+Synchronisation (`-p inkoi-sync --example perf`), conteneur Linux à 4 cœurs, build `--release`, base de référence
+générée une fois par l'exemple `perf` du cœur, binaires de `main` (`141f778`) et de la branche construits à part,
+trois passages alternés (`main`, branche, `main`…) sur la même base. Le conteneur est environ deux fois plus lent que
+la machine des tableaux du dessus : les deux colonnes se comparent entre elles.
+
+| Passage (ms)                                                                | `main`          | Branche         |
+| --------------------------------------------------------------------------- | --------------- | --------------- |
+| Premier passage, coffre neuf (5 501 pages envoyées)                         | 16 483 à 17 494 | 16 579 à 17 180 |
+| Passage sans changement                                                     | 32,7 à 32,8     | 29,8 à 35,8     |
+| Migration : amorce des 3 500 documents                                      | 730 à 856       | 702 à 1 010     |
+| Passage qui publie les documents amorcés                                    | 1 809 à 2 108   | 1 696 à 2 861   |
+| Passage sans changement, documents en Yjs                                   | 34,1 à 42,8     | 32,3 à 46,9     |
+| Revue des journaux de l'appareil, rien de changé                            | 68,4 à 85,9     | 66,1 à 100      |
+| Passage qui publie le document de 2 000 blocs et répare son journal         | 115 à 148       | 109 à 142       |
+| Passage qui publie un tracé du carnet de 200 pages                          | 730 à 916       | 728 à 907       |
+| Passage qui reçoit le titre du tableau blanc changé par un appareil d'avant | 3 573 à 4 249   | 3 583 à 4 020   |
+
+Les fourchettes se recouvrent sur toutes les lignes de l'exemple (les autres ne sont pas recopiées ici). La dernière
+ligne de l'exemple, « passage sans changement » après la réception du tableau blanc d'un appareil d'avant, dépasse
+la cible de 300 ms des deux côtés (1 436 à 1 683 ms sur `main`, 1 575 à 1 686 ms sur la branche) : ce n'est pas ce lot.
+Ce que la mesure ne couvre pas : un coffre qui a des fichiers non téléchargés (chaque fichier refusé est examiné sur
+les octets déjà lus, sans lecture de plus), et les attributs demandés à macOS ou à Windows après une lecture en échec.

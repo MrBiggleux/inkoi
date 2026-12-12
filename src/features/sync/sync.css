@@ -296,12 +296,20 @@
   color: var(--text-faint);
   font-size: 0.7188rem;
 }
+/* Appareil présent dans le coffre, fiche pas encore lue ici (issue 659). */
+.sync-devices .unread .name {
+  color: var(--text-muted);
+}
 
 .sync-name {
   width: 180px;
 }
 
 /* Indicateur de la barre de titre. */
+/* La pastille (erreur, fichiers en attente) se place sur l'icône, pas au coin de la barre. */
+.sync-indicator {
+  position: relative;
+}
 .sync-indicator[data-phase='idle'] {
   color: var(--text-faint);
 }
@@ -311,7 +319,7 @@
 .sync-indicator[data-phase='error'] {
   color: var(--error);
 }
-.sync-indicator[data-phase='error']::after {
+.sync-indicator:is([data-phase='error'], [data-waiting])::after {
   content: '';
   position: absolute;
   top: 7px;
@@ -321,6 +329,10 @@
   border-radius: 50%;
   background: var(--error);
   animation: pop-in var(--motion-duration) var(--ease);
+}
+/* Fichiers du coffre pas encore téléchargés ici (issue 659) : à jour, mais pas tout entier. */
+.sync-indicator[data-waiting]::after {
+  background: var(--warn);
 }
 
 @media (max-width: 720px) {

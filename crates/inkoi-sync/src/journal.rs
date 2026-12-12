@@ -32,7 +32,7 @@
 //! et applique les mises à jour reçues à son `Y.Doc` (B3.2, #101). Les appels d'un même appareil
 //! sont sérialisés par l'appelant (comme un passage de synchronisation).
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
@@ -152,8 +152,13 @@ pub struct DocUpdate {
 pub struct JournalRead {
     /// Documents ayant reçu quelque chose, dans l'ordre des identifiants.
     pub docs: Vec<DocUpdate>,
-    /// Fichiers illisibles (copie en cours, modifiés, déplacés) : relus au passage suivant.
+    /// Fichiers illisibles (copie en cours, modifiés, déplacés) : relus au passage suivant. Les
+    /// fichiers non téléchargés n'y sont pas.
     pub unreadable: usize,
+    /// Fichiers que le client de synchronisation n'a pas encore téléchargés ici (#659) : refusés
+    /// comme les illisibles (la lecture s'arrête devant eux, le curseur ne les dépasse pas) et
+    /// relus au passage suivant, mais comptés à part.
+    pub not_downloaded: usize,
     /// Journaux arrêtés devant un fichier d'un format plus récent (mise à jour d'Inkoi attendue).
     pub newer: usize,
     /// Journaux arrêtés devant un trou (mise à jour pas encore arrivée).
@@ -434,7 +439,10 @@ impl Listing {
 
 /// Pourquoi un fichier n'a pas été retenu.
 enum Refusal {
-    Unreadable,
+    /// Illisible : abîmé, déplacé, copie en cours… Avec vrai : le fichier n'est pas téléchargé sur
+    /// cet appareil (#659, `crate::placeholder`). Les deux se traitent de même ; seul le compte
+    /// diffère.
+    Unreadable(bool),
     Newer,
 }
 
@@ -449,7 +457,12 @@ struct LogRead {
     read: Vec<(Kind, u64)>,
     /// Format le plus récent parmi les fichiers lus (0 : rien de lu).
     format: u16,
+    /// Fichiers refusés au-delà de ce qui a été lu, non téléchargés compris : toute décision (lire
+    /// d'un bout à l'autre, compacter, réparer) se prend sur ce total.
     unreadable: usize,
+    /// Parmi eux, ceux qui ne sont pas téléchargés sur cet appareil (#659) : un compte, jamais une
+    /// décision.
+    not_downloaded: usize,
     newer: bool,
     missing: bool,
     files_read: usize,
@@ -881,7 +894,8 @@ impl<'a> Journal<'a> {
             for (name, dir) in names {
                 let cursor = cursors.get(&device, &name);
                 let log = self.read_log(&device, &name, &dir, cursor);
-                result.unreadable += log.unreadable;
+                result.unreadable += log.unreadable - log.not_downloaded;
+                result.not_downloaded += log.not_downloaded;
                 // Un fichier d'un format plus récent laissé sous un instantané compte aussi, une fois
                 // (le curseur le dépasse avec la suite).
                 result.newer += usize::from(log.newer || log.newer_behind);
@@ -930,8 +944,8 @@ impl<'a> Journal<'a> {
         if last <= cursor {
             return log;
         }
-        // Fichiers refusés, comptés une fois même si l'on repasse devant.
-        let mut refused: HashSet<(Kind, u64)> = HashSet::new();
+        // Fichiers refusés, comptés une fois même si l'on repasse devant ; vrai : non téléchargé.
+        let mut refused: HashMap<(Kind, u64), bool> = HashMap::new();
         'walk: while log.seq < last {
             let next = log.seq + 1;
             let mut step_refused = false;
@@ -947,8 +961,8 @@ impl<'a> Journal<'a> {
                         log.newer = true;
                         break;
                     }
-                    Err(Refusal::Unreadable) => {
-                        refused.insert((Kind::Update, next));
+                    Err(Refusal::Unreadable(absent)) => {
+                        refused.insert((Kind::Update, next), absent);
                         step_refused = true;
                     }
                 }
@@ -966,8 +980,8 @@ impl<'a> Journal<'a> {
                         log.newer = true;
                         break 'walk;
                     }
-                    Err(Refusal::Unreadable) => {
-                        refused.insert((Kind::Snapshot, seq));
+                    Err(Refusal::Unreadable(absent)) => {
+                        refused.insert((Kind::Snapshot, seq), absent);
                         step_refused = true;
                     }
                 }
@@ -995,7 +1009,9 @@ impl<'a> Journal<'a> {
                     .range(below)
                     .map(|(&seq, (path, _))| (Kind::Snapshot, seq, path.clone())),
             )
-            .filter(|(kind, seq, _)| below_any && !read.contains(&(*kind, *seq)) && !refused.contains(&(*kind, *seq)))
+            .filter(|(kind, seq, _)| {
+                below_any && !read.contains(&(*kind, *seq)) && !refused.contains_key(&(*kind, *seq))
+            })
             .collect();
         for (kind, seq, path) in left {
             let mut behind = LogRead {
@@ -1014,14 +1030,16 @@ impl<'a> Journal<'a> {
                     log.format = log.format.max(behind.format);
                 }
                 Err(Refusal::Newer) => log.newer_behind = true,
-                Err(Refusal::Unreadable) => {
-                    refused.insert((kind, seq));
+                Err(Refusal::Unreadable(absent)) => {
+                    refused.insert((kind, seq), absent);
                 }
             }
         }
         // Seuls comptent les fichiers refusés au-delà de ce qui a été lu : ceux d'avant sont
         // couverts par un instantané lu (on ne dépasse un fichier refusé que par lui).
-        log.unreadable = refused.iter().filter(|&&(_, seq)| seq > log.seq).count();
+        let beyond = || refused.iter().filter(|&(&(_, seq), _)| seq > log.seq);
+        log.unreadable = beyond().count();
+        log.not_downloaded = beyond().filter(|&(_, &absent)| absent).count();
         log
     }
 
@@ -1035,10 +1053,12 @@ impl<'a> Journal<'a> {
         seq: u64,
         path: &Path,
     ) -> std::result::Result<(), Refusal> {
-        let data = std::fs::read(path).map_err(|_| Refusal::Unreadable)?;
+        // Un fichier non téléchargé (#659) ne se reconnaît qu'une fois refusé, sur ce qui a été
+        // lu : un fichier sain n'est ni relu ni examiné de plus.
+        let data = std::fs::read(path).map_err(|_| Refusal::Unreadable(crate::placeholder::dataless(path)))?;
         log.files_read += 1;
-        let plain = open(self.vault, kind, &data).map_err(|_| Refusal::Unreadable)?;
-        let frame = Frame::decode(plain, self.known).map_err(|_| Refusal::Unreadable)?;
+        let plain = open(self.vault, kind, &data).map_err(|_| Refusal::Unreadable(crate::placeholder::zeros(&data)))?;
+        let frame = Frame::decode(plain, self.known).map_err(|_| Refusal::Unreadable(false))?;
         if frame.format > self.known {
             return Err(Refusal::Newer);
         }
@@ -1051,7 +1071,7 @@ impl<'a> Journal<'a> {
             || self.vault.file_name("doc", &frame.doc_id) != name
             || check_update(&frame.payload).is_err()
         {
-            return Err(Refusal::Unreadable);
+            return Err(Refusal::Unreadable(false));
         }
         log.doc_id = Some(frame.doc_id);
         log.updates.push(frame.payload);
@@ -1697,5 +1717,224 @@ mod tests {
             ["doc", "fusion"]
         );
         assert_eq!(a.own_state("doc").unwrap(), Some(read.docs[0].update.clone()));
+    }
+
+    /// Remplace un fichier par des zéros de même taille : ce que laisse un client de
+    /// synchronisation qui a réservé la place du fichier sans en télécharger le contenu (#659).
+    fn blank(path: &Path) -> Vec<u8> {
+        let bytes = std::fs::read(path).unwrap();
+        std::fs::write(path, vec![0u8; bytes.len()]).unwrap();
+        bytes
+    }
+
+    /// #659 : un fichier non téléchargé arrête la lecture comme un fichier illisible (le curseur
+    /// s'arrête devant lui, ce qui le précède est lu), mais il est compté à part ; une fois son
+    /// contenu arrivé, la suite se lit au passage suivant.
+    #[test]
+    fn un_fichier_non_telecharge_arrete_la_lecture_et_se_compte_a_part() {
+        let dir = tempfile::tempdir().unwrap();
+        let (vault, _) = Vault::create_light("phrase").unwrap();
+        let a = Journal::new(dir.path(), &vault, DEVICE_A);
+        for update in chained(&["un", " deux", " trois"]) {
+            a.append("doc", &update, 1).unwrap();
+        }
+        let name = vault.file_name("doc", "doc");
+        let last = a.own_dir("doc").join(file_name(Kind::Update, 3));
+        let bytes = blank(&last);
+
+        let b = Journal::new(dir.path(), &vault, DEVICE_B);
+        let mut cursors = Cursors::default();
+        let read = b.read_remote(&mut cursors).unwrap();
+        assert_eq!(
+            (read.not_downloaded, read.unreadable, read.missing, read.newer),
+            (1, 0, 0, 0),
+            "{read:?}"
+        );
+        assert_eq!(cursors.get(DEVICE_A, &name), 2);
+        let before = read.docs[0].update.clone();
+        assert_eq!(text_of(&before), "un deux");
+        // Toujours pas là : relu, compté de nouveau, rien de plus n'est lu.
+        let again = b.read_remote(&mut cursors).unwrap();
+        assert_eq!((again.not_downloaded, again.docs.len()), (1, 0), "{again:?}");
+        assert_eq!(cursors.get(DEVICE_A, &name), 2);
+
+        std::fs::write(&last, &bytes).unwrap();
+        let arrived = b.read_remote(&mut cursors).unwrap();
+        assert_eq!((arrived.not_downloaded, arrived.unreadable), (0, 0), "{arrived:?}");
+        assert_eq!(cursors.get(DEVICE_A, &name), 3);
+        // La mise à jour reçue prolonge ce qui avait été lu.
+        let after = merge(&[before, arrived.docs[0].update.clone()]).unwrap();
+        assert_eq!(text_of(&after), "un deux trois");
+        // Lu une fois : rien de plus au passage suivant.
+        assert!(b.read_remote(&mut cursors).unwrap().docs.is_empty());
+    }
+
+    /// #659 : avant de quitter un dossier (M2.5), un fichier du journal non téléchargé compte
+    /// parmi les fichiers qui n'ont pas pu être lus, comme avant : ce qu'il porte n'est pas lu.
+    #[test]
+    fn absorber_compte_un_fichier_non_telecharge_parmi_les_illisibles() {
+        use inkoi_core::{NewPage, PageKind, SqliteStore};
+        let dir = tempfile::tempdir().unwrap();
+        let (vault, _) = Vault::create_light("phrase").unwrap();
+        let store = SqliteStore::open_in_memory().unwrap();
+        let page = store
+            .create_page(NewPage {
+                parent_id: None,
+                title: "Un".into(),
+                icon: None,
+                kind: PageKind::Document,
+            })
+            .unwrap();
+        let a = Journal::new(dir.path(), &vault, DEVICE_A);
+        a.append(&page.id, &update("un"), 1).unwrap();
+        blank(&a.own_dir(&page.id).join(file_name(Kind::Update, 1)));
+        let store = std::sync::Mutex::new(store);
+        let options = crate::SyncOptions {
+            root: dir.path(),
+            vault: &vault,
+            device: DEVICE_B,
+            device_name: "B",
+            attachments: None,
+        };
+        let absorbed = crate::absorb_journals(&store, &options).unwrap();
+        assert_eq!(absorbed.unreadable, 1, "{absorbed:?}");
+        assert!(absorbed.changed.is_empty());
+    }
+
+    /// #659 : un fichier abîmé, tronqué ou vide reste illisible ; seuls des zéros d'une taille non
+    /// nulle font un fichier non téléchargé.
+    #[test]
+    fn un_fichier_abime_tronque_ou_vide_reste_illisible() {
+        let (vault, _) = Vault::create_light("phrase").unwrap();
+        type Damage = (&'static str, fn(&mut Vec<u8>));
+        let damages: [Damage; 4] = [
+            ("zéros", |b| b.iter_mut().for_each(|x| *x = 0)),
+            ("abîmé", |b| {
+                let last = b.len() - 1;
+                b[last] ^= 0xff;
+            }),
+            ("tronqué", |b| b.truncate(b.len() / 2)),
+            ("vide", |b| b.clear()),
+        ];
+        for (label, damage) in damages {
+            let dir = tempfile::tempdir().unwrap();
+            let a = Journal::new(dir.path(), &vault, DEVICE_A);
+            a.append("doc", &update("un"), 1).unwrap();
+            let path = a.own_dir("doc").join(file_name(Kind::Update, 1));
+            let mut bytes = std::fs::read(&path).unwrap();
+            damage(&mut bytes);
+            std::fs::write(&path, &bytes).unwrap();
+            let read = Journal::new(dir.path(), &vault, DEVICE_B)
+                .read_remote(&mut Cursors::default())
+                .unwrap();
+            let expected = if label == "zéros" { (1, 0) } else { (0, 1) };
+            assert_eq!((read.not_downloaded, read.unreadable), expected, "{label} : {read:?}");
+            assert!(read.docs.is_empty(), "{label}");
+        }
+    }
+
+    /// #659 : un fichier qui se déchiffre mais dont la trame ne se lit pas, ou qui n'est pas à sa
+    /// place (copié sous un autre numéro), reste illisible : il a un contenu, ce n'est pas un
+    /// fichier non téléchargé.
+    #[test]
+    fn un_fichier_dechiffre_mais_mal_forme_ou_deplace_reste_illisible() {
+        let (vault, _) = Vault::create_light("phrase").unwrap();
+        for label in ["trame", "déplacé"] {
+            let dir = tempfile::tempdir().unwrap();
+            let a = Journal::new(dir.path(), &vault, DEVICE_A);
+            for update in chained(&["un", " deux"]) {
+                a.append("doc", &update, 1).unwrap();
+            }
+            let bytes = if label == "trame" {
+                seal(&vault, Kind::Update, b"pas une trame").unwrap()
+            } else {
+                std::fs::read(a.own_dir("doc").join(file_name(Kind::Update, 1))).unwrap()
+            };
+            std::fs::write(a.own_dir("doc").join(file_name(Kind::Update, 2)), &bytes).unwrap();
+            let mut cursors = Cursors::default();
+            let read = Journal::new(dir.path(), &vault, DEVICE_B)
+                .read_remote(&mut cursors)
+                .unwrap();
+            assert_eq!((read.not_downloaded, read.unreadable), (0, 1), "{label} : {read:?}");
+            assert_eq!(cursors.get(DEVICE_A, &vault.file_name("doc", "doc")), 1, "{label}");
+        }
+    }
+
+    /// #659 : un fichier du journal dont la lecture échoue sans que le système le dise sans données
+    /// (ici, un dossier à sa place : rien ne dépend des droits) reste illisible. Le dire « pas
+    /// encore téléchargé » ferait annoncer à tort que rien n'est perdu.
+    #[test]
+    fn une_lecture_en_echec_sans_fichier_sans_donnees_reste_illisible() {
+        let dir = tempfile::tempdir().unwrap();
+        let (vault, _) = Vault::create_light("phrase").unwrap();
+        let a = Journal::new(dir.path(), &vault, DEVICE_A);
+        for update in chained(&["un", " deux"]) {
+            a.append("doc", &update, 1).unwrap();
+        }
+        let second = a.own_dir("doc").join(file_name(Kind::Update, 2));
+        std::fs::remove_file(&second).unwrap();
+        std::fs::create_dir(&second).unwrap();
+        assert!(std::fs::read(&second).is_err());
+        let mut cursors = Cursors::default();
+        let read = Journal::new(dir.path(), &vault, DEVICE_B)
+            .read_remote(&mut cursors)
+            .unwrap();
+        assert_eq!((read.not_downloaded, read.unreadable), (0, 1), "{read:?}");
+        assert_eq!(cursors.get(DEVICE_A, &vault.file_name("doc", "doc")), 1);
+    }
+
+    /// #659 : le journal d'un autre appareil dont un fichier n'est pas téléchargé ne se lit pas
+    /// d'un bout à l'autre ; la réparation des pages touchées par #635 attend (`others_clients`).
+    /// Un fichier de cet appareil qui ne l'est pas n'est ni fusionné ni supprimé au compactage.
+    #[test]
+    fn un_fichier_non_telecharge_n_est_pas_un_trou_definitif() {
+        let dir = tempfile::tempdir().unwrap();
+        let (vault, _) = Vault::create_light("phrase").unwrap();
+        let a = Journal::new(dir.path(), &vault, DEVICE_A);
+        for update in chained(&["un", " deux"]) {
+            a.append("doc", &update, 1).unwrap();
+        }
+        let first = a.own_dir("doc").join(file_name(Kind::Update, 1));
+        let bytes = blank(&first);
+        let b = Journal::new(dir.path(), &vault, DEVICE_B);
+        assert_eq!(b.others_clients("doc"), None);
+        // Côté de son auteur : rien n'est compacté ni supprimé tant qu'il ne se lit pas.
+        let policy = CompactPolicy {
+            max_updates: 1,
+            max_bytes: 1,
+        };
+        assert_eq!(a.compact("doc", policy, 1).unwrap(), None);
+        assert!(a.own_state("doc").is_err());
+        assert_eq!(std::fs::read_dir(a.own_dir("doc")).unwrap().count(), 2);
+
+        std::fs::write(&first, &bytes).unwrap();
+        assert_eq!(b.others_clients("doc"), Some([7].into()));
+        assert!(a.compact("doc", policy, 1).unwrap().is_some());
+    }
+
+    /// #659 : un fichier non téléchargé qu'un instantané lu couvre ne compte pas : un lecteur l'a
+    /// dépassé sans rien perdre, comme un fichier refusé.
+    #[test]
+    fn un_fichier_non_telecharge_couvert_par_un_instantane_ne_compte_pas() {
+        let dir = tempfile::tempdir().unwrap();
+        let (vault, _) = Vault::create_light("phrase").unwrap();
+        let a = Journal::new(dir.path(), &vault, DEVICE_A);
+        for update in chained(&["un", " deux"]) {
+            a.append("doc", &update, 1).unwrap();
+        }
+        let first = a.own_dir("doc").join(file_name(Kind::Update, 1));
+        let bytes = std::fs::read(&first).unwrap();
+        let policy = CompactPolicy {
+            max_updates: 1,
+            max_bytes: 1,
+        };
+        assert!(a.compact("doc", policy, 1).unwrap().is_some());
+        // Reste d'un compactage, recopié sans son contenu.
+        std::fs::write(&first, vec![0u8; bytes.len()]).unwrap();
+        let read = Journal::new(dir.path(), &vault, DEVICE_B)
+            .read_remote(&mut Cursors::default())
+            .unwrap();
+        assert_eq!((read.not_downloaded, read.unreadable), (0, 0), "{read:?}");
+        assert_eq!(text_of(&read.docs[0].update), "un deux");
     }
 }

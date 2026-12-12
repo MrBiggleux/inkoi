@@ -117,9 +117,30 @@ export const sync = {
       other:
         'documents dont le journal de cet appareil n’a pas pu être réparé : nouvel essai au prochain passage',
     },
+    /** Fichiers du coffre refusés à la lecture (abîmés, copie en cours), relus au passage suivant. */
+    unreadable: {
+      one: 'fichier illisible : relu au prochain passage',
+      other: 'fichiers illisibles : relus au prochain passage',
+    },
+    /** Fichiers du coffre que l'outil de synchronisation n'a pas encore téléchargés ici (#659). */
+    notDownloaded: {
+      one: 'fichier du coffre pas encore sur cet appareil',
+      other: 'fichiers du coffre pas encore sur cet appareil',
+    },
+  },
+  /** Fichiers du coffre que l'outil de synchronisation n'a pas téléchargés ici (#659). */
+  notDownloaded: {
+    title: 'Le coffre n’est pas encore entièrement sur cet appareil',
+    hint: 'Votre outil de synchronisation a créé ces fichiers à leur taille sans en télécharger le contenu. Rien n’est perdu : Inkoi les lira dès leur arrivée. Réglez l’outil pour garder le dossier du coffre en entier sur cet appareil (toujours conservé, pas de fichiers « à la demande »).',
   },
   devices: 'Appareils reliés',
   thisDevice: 'cet appareil',
+  /** Appareil présent dans le coffre dont la fiche ne se lit pas encore ici (#659). */
+  unreadDevice: {
+    name: 'Appareil {id}',
+    state: 'pas encore lu',
+    hint: 'Présent dans le coffre ; sa fiche n’est pas encore lisible sur cet appareil.',
+  },
   settings: 'Réglages',
   auto: 'Synchronisation automatique',
   autoHint: 'Au démarrage, chaque minute et peu après vos modifications.',
@@ -268,6 +289,10 @@ export const sync = {
     locked: 'Coffre verrouillé : cliquez pour le déverrouiller',
     error: 'Synchronisation en échec : {error}',
     synced: 'Synchronisé {when}',
+    notDownloaded: {
+      one: 'Synchronisé {when} ; {count} fichier du coffre n’est pas encore sur cet appareil',
+      other: 'Synchronisé {when} ; {count} fichiers du coffre ne sont pas encore sur cet appareil',
+    },
   },
   /** Annonces de fin de synchronisation (`src/store/sync.ts`). */
   toast: {

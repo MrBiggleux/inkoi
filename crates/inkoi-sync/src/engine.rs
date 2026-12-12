@@ -178,8 +178,15 @@ pub struct SyncReport {
     /// Copies du coffre de pièces jointes retirées ici qui n'ont pas pu être effacées : nouvel
     /// essai au passage suivant.
     pub attachments_unremoved: usize,
-    /// Fichiers illisibles pour l'instant (copie en cours par le client de synchronisation…).
+    /// Fichiers illisibles pour l'instant (copie en cours par le client de synchronisation,
+    /// fichier abîmé…), relus au passage suivant. Les fichiers non téléchargés n'y sont pas.
     pub unreadable: usize,
+    /// Fichiers du coffre que le client de synchronisation n'a pas encore téléchargés ici (#659) :
+    /// taille non nulle et rien que des zéros, ou sans données selon le système. Refusés comme les
+    /// fichiers illisibles et relus au passage suivant ; rien n'est perdu (`crate::placeholder`).
+    /// Ce sont les fichiers que le passage a essayé de lire, pas tous ceux du coffre : un journal
+    /// s'arrête devant son premier fichier refusé, et ceux qui le suivent ne sont pas comptés.
+    pub not_downloaded: usize,
     /// Pages laissées pour le prochain passage (modifiées pendant la synchronisation).
     pub postponed: usize,
     /// Versions écrites par une version plus récente d'Inkoi, laissées de côté (#94).
@@ -205,6 +212,10 @@ pub struct SyncReport {
     /// Pages touchées par #635 laissées telles quelles (#638) : dites une seule fois.
     pub docs_left_aside: usize,
     pub devices: Vec<DeviceInfo>,
+    /// Autres appareils présents dans le coffre dont la fiche (`device.enc`) ne se lit pas encore
+    /// (non téléchargée, copie en cours, abîmée) : leurs identifiants, triés (#659). Leur nom est
+    /// dans la fiche.
+    pub unread_devices: Vec<String>,
 }
 
 /// Version distante lue, avec l'empreinte de son fichier (pour ne pas le relire).
@@ -318,6 +329,7 @@ impl SyncReport {
         self.attachments_unremoved = next.attachments_unremoved;
         self.journals_unhealed = next.journals_unhealed;
         self.unreadable = next.unreadable;
+        self.not_downloaded = next.not_downloaded;
         self.postponed = next.postponed;
         self.newer = next.newer;
         self.docs_sent += next.docs_sent;
@@ -326,6 +338,26 @@ impl SyncReport {
         self.docs_left_aside += next.docs_left_aside;
         self.spaces_changed |= next.spaces_changed;
         self.devices = next.devices;
+        self.unread_devices = next.unread_devices;
+    }
+
+    /// Compte un fichier du coffre refusé à sa lecture : non téléchargé (#659) ou illisible.
+    /// `read` est la lecture déjà faite ; rien n'est relu (`crate::placeholder`).
+    pub(crate) fn refused(&mut self, path: &Path, read: &std::io::Result<Vec<u8>>) {
+        if crate::placeholder::not_downloaded(path, read) {
+            self.not_downloaded += 1;
+        } else {
+            self.unreadable += 1;
+        }
+    }
+
+    /// Compte un fichier du coffre refusé à sa lecture s'il n'est pas téléchargé (#659), et rien
+    /// sinon : pour les fichiers dont un refus n'a jamais été compté (espaces, clés du journal
+    /// intime, retraits de pièces jointes), ce qui ne change pas.
+    pub(crate) fn refused_if_not_downloaded(&mut self, path: &Path, read: &std::io::Result<Vec<u8>>) {
+        if crate::placeholder::not_downloaded(path, read) {
+            self.not_downloaded += 1;
+        }
     }
 }
 
@@ -401,9 +433,9 @@ fn pass(store: &Mutex<SqliteStore>, db: Option<&Database>, options: &SyncOptions
     // publié (leur propre réparation comprise), avant les versions et la publication des
     // documents, qui emportent la réparation dans ce même passage.
     repair_doc_gaps(store, options, &mut report)?;
-    sync_journal_keys(store, options)?;
+    sync_journal_keys(store, options, &mut report)?;
     // Espaces avant les pages (E1.5) : l'espace d'une page reçue existe quand elle s'applique.
-    report.spaces_changed = sync_spaces(store, options)?;
+    report.spaces_changed = sync_spaces(store, options, &mut report)?;
 
     // 1. Fichiers distants nouveaux depuis le dernier passage.
     let stamps = lock()?.sync_file_stamps()?;
@@ -443,7 +475,7 @@ fn pass(store: &Mutex<SqliteStore>, db: Option<&Database>, options: &SyncOptions
     let listed = match options.attachments {
         Some(_) => {
             crate::removals::publish(store, options)?;
-            crate::removals::listed(store, options)?
+            crate::removals::listed(store, options, &mut report)?
         }
         None => HashSet::new(),
     };
@@ -481,10 +513,27 @@ fn scan_remote(
         else {
             continue;
         };
-        if let Ok(data) = std::fs::read(device.path().join(DEVICE_FILE)) {
-            match open_json::<DeviceInfo>(options.vault, "device", &data) {
-                Ok(info) if info.id == device_id => report.devices.push(info),
-                _ => report.unreadable += 1,
+        // Fiche de l'appareil. Absente : rien à dire (comme avant). Présente mais illisible (non
+        // téléchargée, copie en cours, abîmée) : comptée, et l'appareil est montré comme présent
+        // mais pas encore lu (#659). La sienne propre est réécrite en fin de passage.
+        let path = device.path().join(DEVICE_FILE);
+        let read = std::fs::read(&path);
+        let info = read
+            .as_ref()
+            .ok()
+            .and_then(|data| open_json::<DeviceInfo>(options.vault, "device", data).ok());
+        match info {
+            Some(info) if info.id == device_id => report.devices.push(info),
+            _ if matches!(&read, Err(e) if e.kind() == std::io::ErrorKind::NotFound) => {}
+            _ => {
+                // Une erreur de lecture que le système ne rattache pas à un fichier non téléchargé
+                // n'était pas comptée : elle ne l'est toujours pas.
+                if read.is_ok() || crate::placeholder::not_downloaded(&path, &read) {
+                    report.refused(&path, &read);
+                }
+                if device_id != options.device {
+                    report.unread_devices.push(device_id.clone());
+                }
             }
         }
         if device_id == options.device {
@@ -514,18 +563,20 @@ fn scan_remote(
             if !recent && stamps.get(&path) == Some(&stamp) {
                 continue;
             }
-            let raw = std::fs::read(file.path())
-                .map_err(SyncError::from)
-                .and_then(|data| open_json::<serde_json::Value>(options.vault, "page", &data));
+            let read = std::fs::read(file.path());
+            let raw = read
+                .as_ref()
+                .ok()
+                .and_then(|data| open_json::<serde_json::Value>(options.vault, "page", data).ok());
             // Version d'un format plus récent (#94) : laissée telle quelle jusqu'à la mise à jour.
-            if raw.as_ref().is_ok_and(|v| record_format(v) > RECORD_FORMAT) {
+            if raw.as_ref().is_some_and(|v| record_format(v) > RECORD_FORMAT) {
                 report.newer += 1;
                 continue;
             }
-            let record = raw.and_then(|v| serde_json::from_value::<PageRecord>(v).map_err(SyncError::from));
+            let record = raw.and_then(|v| serde_json::from_value::<PageRecord>(v).ok());
             match record {
                 // Le nom et l'auteur doivent correspondre à l'emplacement du fichier.
-                Ok(record) if record.device == device_id && options.vault.file_name("page", &record.id) == stem => {
+                Some(record) if record.device == device_id && options.vault.file_name("page", &record.id) == stem => {
                     let hash = content_hash_in(
                         record.page.as_ref(),
                         record.meta.as_ref(),
@@ -539,10 +590,12 @@ fn scan_remote(
                         stamp,
                     });
                 }
-                _ => report.unreadable += 1,
+                // Son empreinte n'est pas retenue : relu au passage suivant.
+                _ => report.refused(&file.path(), &read),
             }
         }
     }
+    report.unread_devices.sort();
     Ok(remotes)
 }
 
@@ -1151,6 +1204,7 @@ fn pull_docs(store: &Mutex<SqliteStore>, options: &SyncOptions, report: &mut Syn
     let journal = Journal::new(options.root, options.vault, options.device);
     let read = journal.read_remote(&mut cursors)?;
     report.unreadable += read.unreadable;
+    report.not_downloaded += read.not_downloaded;
     report.newer += read.newer;
     let store = lock()?;
     store.transaction(|store| {
@@ -1214,7 +1268,8 @@ pub fn absorb_journals(store: &Mutex<SqliteStore>, options: &SyncOptions) -> Res
     let missing = pull_docs(store, options, &mut report)?;
     Ok(Absorbed {
         changed: report.changed,
-        unreadable: report.unreadable,
+        // Un fichier non téléchargé y compte comme avant #659 : ce qu'il porte n'a pas été lu.
+        unreadable: report.unreadable + report.not_downloaded,
         stops: JournalStops {
             journal_gaps: missing as u64,
             journal_newer: report.newer as u64,
@@ -1227,7 +1282,8 @@ pub fn absorb_journals(store: &Mutex<SqliteStore>, options: &SyncOptions) -> Res
 pub struct Absorbed {
     /// Pages dont le contenu a changé ici.
     pub changed: Vec<String>,
-    /// Fichiers du journal qui ne se lisent pas (abîmés) : ce qu'ils portaient n'a pas été lu.
+    /// Fichiers du journal qui ne se lisent pas (abîmés, ou non téléchargés) : ce qu'ils portaient
+    /// n'a pas été lu.
     pub unreadable: usize,
     /// Journaux arrêtés avant leur fin.
     pub stops: JournalStops,
@@ -1467,15 +1523,19 @@ fn sync_attachments(options: &SyncOptions, listed: &HashSet<String>, report: &mu
         .difference(&local_names)
         .filter(|name| !listed_names.contains(*name))
     {
-        let received = std::fs::read(remote_dir.join(format!("{name}.enc")))
-            .map_err(SyncError::from)
-            .and_then(|data| open_attachment(options.vault, &data));
+        let path = remote_dir.join(format!("{name}.enc"));
+        let read = std::fs::read(&path);
+        let received = read
+            .as_ref()
+            .ok()
+            .and_then(|data| open_attachment(options.vault, data).ok());
         match received {
-            Ok((id, data)) if is_attachment_id(&id) && options.vault.file_name("attachment", &id) == *name => {
+            Some((id, data)) if is_attachment_id(&id) && options.vault.file_name("attachment", &id) == *name => {
                 write_atomic(&local_dir.join(&id), &data)?;
                 report.attachments_received += 1;
             }
-            _ => report.unreadable += 1,
+            // Rien n'est écrit ici : retentée au passage suivant (non téléchargée, copie en cours).
+            _ => report.refused(&path, &read),
         }
     }
     Ok(())
@@ -1484,16 +1544,24 @@ fn sync_attachments(options: &SyncOptions, listed: &HashSet<String>, report: &mu
 /// Enveloppes de la clé du journal intime (#111) : chaque appareil publie les siennes dans
 /// `journal-keys.enc` et reprend celles des autres (union ; pour une même clé, la plus récente).
 /// Elles ne s'ouvrent qu'avec la phrase ou la clé de secours : le coffre ne suffit pas.
-fn sync_journal_keys(store: &Mutex<SqliteStore>, options: &SyncOptions) -> Result<()> {
+fn sync_journal_keys(store: &Mutex<SqliteStore>, options: &SyncOptions, report: &mut SyncReport) -> Result<()> {
     let lock = || store.lock().map_err(|_| SyncError::Poisoned);
     let mut received = Vec::new();
     if let Ok(devices) = std::fs::read_dir(options.root.join(DEVICES_DIR)) {
         for device in devices.flatten() {
             let path = device.path().join(JOURNAL_KEYS_FILE);
-            let Ok(data) = std::fs::read(&path) else { continue };
-            // Illisible pour l'instant (copie en cours) : relu au prochain passage.
-            if let Ok(list) = open_json::<Vec<JournalEnvelope>>(options.vault, "journal-keys", &data) {
-                received.extend(list);
+            let read = std::fs::read(&path);
+            if matches!(&read, Err(e) if e.kind() == std::io::ErrorKind::NotFound) {
+                continue;
+            }
+            // Illisible pour l'instant (copie en cours, non téléchargé) : relu au prochain passage.
+            match read
+                .as_ref()
+                .ok()
+                .and_then(|data| open_json::<Vec<JournalEnvelope>>(options.vault, "journal-keys", data).ok())
+            {
+                Some(list) => received.extend(list),
+                None => report.refused_if_not_downloaded(&path, &read),
             }
         }
     }
@@ -1522,7 +1590,7 @@ fn sync_journal_keys(store: &Mutex<SqliteStore>, options: &SyncOptions) -> Resul
 /// Espaces (E1.5) : chaque appareil publie les siens, suppressions comprises, dans `spaces.enc`,
 /// et reprend ceux des autres ; pour chaque espace, la modification la plus récente l'emporte
 /// (`SqliteStore::merge_spaces`). Un espace qui contient des pages n'est jamais supprimé.
-fn sync_spaces(store: &Mutex<SqliteStore>, options: &SyncOptions) -> Result<bool> {
+fn sync_spaces(store: &Mutex<SqliteStore>, options: &SyncOptions, report: &mut SyncReport) -> Result<bool> {
     let lock = || store.lock().map_err(|_| SyncError::Poisoned);
     let mut received = Vec::new();
     if let Ok(devices) = std::fs::read_dir(options.root.join(DEVICES_DIR)) {
@@ -1530,12 +1598,19 @@ fn sync_spaces(store: &Mutex<SqliteStore>, options: &SyncOptions) -> Result<bool
             if device.file_name().to_str() == Some(options.device) {
                 continue;
             }
-            let Ok(data) = std::fs::read(device.path().join(SPACES_FILE)) else {
+            let path = device.path().join(SPACES_FILE);
+            let read = std::fs::read(&path);
+            if matches!(&read, Err(e) if e.kind() == std::io::ErrorKind::NotFound) {
                 continue;
-            };
-            // Illisible pour l'instant (copie en cours) : relu au prochain passage.
-            if let Ok(list) = open_json::<Vec<SpaceState>>(options.vault, "spaces", &data) {
-                received.extend(list);
+            }
+            // Illisible pour l'instant (copie en cours, non téléchargé) : relu au prochain passage.
+            match read
+                .as_ref()
+                .ok()
+                .and_then(|data| open_json::<Vec<SpaceState>>(options.vault, "spaces", data).ok())
+            {
+                Some(list) => received.extend(list),
+                None => report.refused_if_not_downloaded(&path, &read),
             }
         }
     }
@@ -1608,4 +1683,28 @@ pub(crate) fn stamp_of(meta: &std::fs::Metadata) -> String {
 
 pub fn is_device_id(name: &str) -> bool {
     name.len() == 32 && name.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Un second passage (migration, amorce de carnets) relit les mêmes fichiers : le compte rendu
+    /// garde ses comptes de fichiers à relire et ses appareils, pas ceux du premier (#659).
+    #[test]
+    fn un_second_passage_donne_les_fichiers_a_relire() {
+        let mut report = SyncReport {
+            unreadable: 2,
+            not_downloaded: 5,
+            unread_devices: vec!["a".repeat(32)],
+            ..SyncReport::default()
+        };
+        report.absorb(SyncReport {
+            unreadable: 1,
+            not_downloaded: 3,
+            ..SyncReport::default()
+        });
+        assert_eq!((report.unreadable, report.not_downloaded), (1, 3));
+        assert!(report.unread_devices.is_empty());
+    }
 }

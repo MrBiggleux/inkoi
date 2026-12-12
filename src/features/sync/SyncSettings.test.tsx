@@ -28,8 +28,10 @@ vi.mock('@/lib/backend', async (original) => {
 
 import { backend } from '@/lib/backend';
 import { BackendError } from '@/lib/backend/errors';
-import type { FolderInfo, RelocateResult, SyncStatus } from '@/lib/sync';
+import type { FolderInfo, RelocateResult, SyncReport, SyncStatus } from '@/lib/sync';
+import { useLanguageStore } from '@/store/language';
 import { useSync } from '@/store/sync';
+import { SyncIndicator } from './SyncIndicator';
 import { SyncSettings } from './SyncSettings';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -146,6 +148,7 @@ afterEach(() => {
   unmount?.();
   unmount = undefined;
   document.body.replaceChildren();
+  useLanguageStore.setState({ language: 'fr' });
 });
 
 describe('appareil jamais relié', () => {
@@ -346,5 +349,171 @@ describe('coffre absent de son dossier', () => {
     expect(text()).toContain('/media/nas/Inkoi');
     await frame();
     focusKept();
+  });
+});
+
+/** Compte rendu d'un passage, à compléter. */
+const report = (extra: Partial<SyncReport> = {}): SyncReport => ({
+  sent: 0,
+  received: 0,
+  deleted: 0,
+  conflicts: [],
+  changed: [],
+  attachmentsSent: 0,
+  attachmentsReceived: 0,
+  attachmentsSetAside: 0,
+  attachmentsUnremoved: 0,
+  unreadable: 0,
+  notDownloaded: 0,
+  postponed: 0,
+  newer: 0,
+  docsSent: 0,
+  docsReceived: 0,
+  migrated: null,
+  devices: [{ id: 'a'.repeat(32), name: 'Mac', lastSync: new Date().toISOString() }],
+  unreadDevices: [],
+  ...extra,
+});
+
+/** Le Mac de l'issue : les fichiers du PC ne sont pas téléchargés, sa fiche ne se lit pas. */
+const undownloaded: SyncStatus = {
+  ...on,
+  lastSync: new Date().toISOString(),
+  lastReport: report({
+    unreadable: 2,
+    notDownloaded: 14,
+    unreadDevices: ['3fa2c1'.padEnd(32, '0')],
+  }),
+};
+
+describe('fichiers du coffre pas encore téléchargés (#659)', () => {
+  const chips = () =>
+    [...document.querySelectorAll('.sync-stats span')].map((s) =>
+      s.textContent!.replace(/\u202f|\u00a0/g, ' '),
+    );
+  const devices = () =>
+    [...document.querySelectorAll('.sync-devices li')].map((li) => li.textContent);
+
+  it('montre les deux comptes, le message et l’appareil pas encore lu', async () => {
+    await show(undownloaded);
+    expect(chips()).toContain('14 fichiers du coffre pas encore sur cet appareil');
+    expect(chips()).toContain('2 fichiers illisibles : relus au prochain passage');
+    const notice = document.querySelector('.sync-notice[role="status"]')!;
+    expect(notice.textContent).toContain('Le coffre n’est pas encore entièrement sur cet appareil');
+    expect(notice.textContent).toContain('Rien n’est perdu');
+    expect(notice.textContent).toContain('en entier sur cet appareil');
+    expect(notice.textContent).toContain('« à la demande »');
+    expect(devices()).toEqual([expect.stringContaining('Mac'), 'Appareil 3fa2c1pas encore lu']);
+    const unread = document.querySelector('.sync-devices li.unread')!;
+    expect(unread.getAttribute('title')).toContain('Présent dans le coffre');
+  });
+
+  it('dans les trois langues', async () => {
+    useLanguageStore.setState({ language: 'en' });
+    await show(undownloaded);
+    expect(chips()).toContain('14 vault files not on this device yet');
+    expect(chips()).toContain('2 unreadable files: read again on the next sync');
+    expect(text()).toContain('The vault is not entirely on this device yet');
+    expect(text()).toContain('Nothing is lost');
+    expect(devices()).toContain('Device 3fa2c1not read yet');
+    unmount?.();
+    document.body.replaceChildren();
+
+    useLanguageStore.setState({ language: 'sr' });
+    await show({
+      ...undownloaded,
+      lastReport: report({ unreadable: 3, notDownloaded: 1, unreadDevices: ['b'.repeat(32)] }),
+    });
+    expect(chips()).toContain('1 datoteka iz sefa još nije na ovom uređaju');
+    expect(chips()).toContain(
+      '3 nečitljive datoteke: ponovo se čitaju pri sledećoj sinhronizaciji',
+    );
+    expect(text()).toContain('Sef još nije ceo na ovom uređaju');
+    expect(text()).toContain('Ništa nije izgubljeno');
+    expect(devices()).toContain('Uređaj bbbbbbjoš nije pročitan');
+  });
+
+  it('montre la liste quand le seul autre appareil n’est pas encore lu', async () => {
+    // Premier passage du Mac : sa propre fiche n'est pas encore publiée, celle du PC ne se lit pas.
+    await show({
+      ...undownloaded,
+      lastReport: report({
+        notDownloaded: 3,
+        devices: [],
+        unreadDevices: ['3fa2c1'.padEnd(32, '0')],
+      }),
+    });
+    expect(devices()).toEqual(['Appareil 3fa2c1pas encore lu']);
+  });
+
+  it('un coffre sain ne montre ni compte, ni message, ni appareil pas encore lu', async () => {
+    await show({ ...on, lastSync: new Date().toISOString(), lastReport: report() });
+    expect(chips().some((c) => c.includes('illisible') || c.includes('pas encore'))).toBe(false);
+    expect(text()).not.toContain('Le coffre n’est pas encore entièrement');
+    expect(document.querySelector('.sync-devices li.unread')).toBeNull();
+  });
+
+  it('l’indicateur le dit dans son titre, par un point d’avertissement', async () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const root = createRoot(host);
+    unmount = () => act(() => root.unmount());
+    useSync.setState({ status: undownloaded, phase: 'idle' });
+    await act(async () => root.render(<SyncIndicator />));
+    const indicator = document.querySelector<HTMLButtonElement>('.sync-indicator')!;
+    expect(indicator.dataset.waiting).toBe('true');
+    // L'icône dit « à télécharger » plutôt que « synchronisé ».
+    expect(indicator.querySelector('.lucide-cloud-download')).not.toBeNull();
+    expect(indicator.querySelector('.lucide-cloud-check')).toBeNull();
+    expect(indicator.getAttribute('aria-label')).toMatch(
+      /^Synchronisé .+ ; 14 fichiers du coffre ne sont pas encore sur cet appareil$/,
+    );
+    // En anglais et en serbe aussi.
+    await act(async () => useLanguageStore.setState({ language: 'en' }));
+    expect(indicator.getAttribute('aria-label')).toMatch(
+      /; 14 vault files are not on this device yet$/,
+    );
+    await act(async () => useLanguageStore.setState({ language: 'sr' }));
+    expect(indicator.getAttribute('aria-label')).toMatch(
+      /; 14 datoteka iz sefa još nije na ovom uređaju$/,
+    );
+    // À jour, tout téléchargé : ni point ni phrase de plus.
+    await act(async () =>
+      useSync.setState({ status: { ...undownloaded, lastReport: report() }, phase: 'idle' }),
+    );
+    expect(indicator.dataset.waiting).toBeUndefined();
+    expect(indicator.querySelector('.lucide-cloud-check')).not.toBeNull();
+    expect(indicator.getAttribute('aria-label')).not.toContain(';');
+    // En cours de passage, le compte d'avant ne s'affiche pas.
+    await act(async () => useSync.setState({ status: undownloaded, phase: 'syncing' }));
+    expect(indicator.dataset.waiting).toBeUndefined();
+  });
+
+  it('en échec ou verrouillé, l’indicateur dit sa phase, pas les fichiers en attente', async () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const root = createRoot(host);
+    unmount = () => act(() => root.unmount());
+    // Le dernier compte rendu a toujours des fichiers en attente : seule la phase change.
+    const failed: SyncStatus = { ...undownloaded, lastError: { code: 'syncFolderMissing' } };
+    useSync.setState({ status: failed, phase: 'error' });
+    await act(async () => root.render(<SyncIndicator />));
+    const indicator = document.querySelector<HTMLButtonElement>('.sync-indicator')!;
+    // Sans `data-waiting`, la pastille garde la couleur de l'erreur (`sync.css`).
+    expect(indicator.dataset.phase).toBe('error');
+    expect(indicator.dataset.waiting).toBeUndefined();
+    expect(indicator.querySelector('.lucide-cloud-alert')).not.toBeNull();
+    expect(indicator.querySelector('.lucide-cloud-download')).toBeNull();
+    expect(indicator.getAttribute('aria-label')).toMatch(/^Synchronisation en échec : /);
+    expect(indicator.getAttribute('aria-label')).not.toContain('fichiers du coffre');
+
+    await act(async () => useSync.setState({ status: undownloaded, phase: 'locked' }));
+    expect(indicator.dataset.phase).toBe('locked');
+    expect(indicator.dataset.waiting).toBeUndefined();
+    expect(indicator.querySelector('.lucide-lock-keyhole')).not.toBeNull();
+    expect(indicator.querySelector('.lucide-cloud-download')).toBeNull();
+    expect(indicator.getAttribute('aria-label')).toBe(
+      'Coffre verrouillé : cliquez pour le déverrouiller',
+    );
   });
 });

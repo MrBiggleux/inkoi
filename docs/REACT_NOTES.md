@@ -303,6 +303,19 @@ ne passent pas par la zone éteinte : ils se gardent à part, par une ref lue à
 Côté Angular : un `switchMap` sur l'identifiant de la page annule la requête précédente ; ici, c'est le
 nettoyage de l'effet qui joue ce rôle.
 
+### Un attribut absent se rend avec `undefined`, pas avec `false` (#659)
+
+L'indicateur de synchronisation (`SyncIndicator.tsx`) porte un point d'avertissement quand des fichiers du coffre ne
+sont pas encore téléchargés. La feuille de style le sélectionne par la présence d'un attribut (`[data-waiting]`), et le
+composant l'écrit `data-waiting={waiting > 0 || undefined}`.
+
+- **Pourquoi pas `data-waiting={waiting > 0}`** : React écrit un attribut `data-*` tel quel, valeur `false` comprise
+  (`data-waiting="false"`). L'attribut serait alors toujours présent, et `[data-waiting]` toujours vrai. `undefined`
+  (ou `null`) est la seule valeur qui retire l'attribut du DOM. Les attributs HTML booléens connus de React
+  (`disabled`, `hidden`…) ne sont pas concernés : React les retire lui-même pour `false`.
+- **Côté Angular** : `[attr.data-waiting]="waiting > 0 ? '' : null"` ; là aussi, c'est `null` qui retire l'attribut.
+- **Dans un essai** : `element.dataset.waiting` vaut `'true'` quand l'attribut est là, et `undefined` sinon.
+
 ## Notions qui arriveront avec la refonte (phase 1 et suivantes)
 
 - **`useSyncExternalStore`** : la bonne façon de s'abonner à une source extérieure à React

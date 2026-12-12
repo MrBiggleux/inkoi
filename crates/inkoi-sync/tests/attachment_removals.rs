@@ -461,6 +461,57 @@ fn an_unreadable_download_is_tried_again() {
     assert!(a.store.lock().unwrap().attachments_removed_ids().unwrap().is_empty());
 }
 
+/// #659 : la copie remise au coffre n'est pas encore téléchargée ici (rien que des zéros) : comptée
+/// à part, rien n'est écrit ni mis de côté, et elle descend au passage suivant.
+#[test]
+fn a_download_not_yet_downloaded_is_counted_apart_and_tried_again() {
+    let (folder, a, b) = setup();
+    let root = folder.path();
+    let photo = shared(root, &a, &b);
+    a.remove(&photo);
+    a.sync(root);
+    a.cite_in_row(&photo);
+    let sealed = seal_attachment(&a.vault, &photo, b"image").unwrap();
+    std::fs::write(vault_file(&a, root, &photo), vec![0u8; sealed.len()]).unwrap();
+    let report = a.sync(root);
+    assert_eq!(
+        (report.attachments_received, report.not_downloaded, report.unreadable),
+        (0, 1, 0),
+        "{report:?}"
+    );
+    assert_eq!(report.attachments_set_aside, 0);
+    assert!(!a.has(&photo));
+    std::fs::write(vault_file(&a, root, &photo), &sealed).unwrap();
+    let report = a.sync(root);
+    assert_eq!((report.attachments_received, report.not_downloaded), (1, 0));
+    assert!(a.has(&photo));
+}
+
+/// #659 : la liste des retraits d'un autre appareil n'est pas encore téléchargée : comptée à part,
+/// le retrait attend, puis s'applique une fois la liste arrivée.
+#[test]
+fn a_removal_list_not_yet_downloaded_is_counted_and_applied_once_arrived() {
+    let (folder, a, b) = setup();
+    let root = folder.path();
+    let lost = shared(root, &a, &b);
+    a.remove(&lost);
+    a.sync(root);
+    let list = root.join("devices").join(&a.id).join("attachments-removed.enc");
+    let bytes = std::fs::read(&list).unwrap();
+    std::fs::write(&list, vec![0u8; bytes.len()]).unwrap();
+    let report = b.sync(root);
+    assert_eq!((report.not_downloaded, report.unreadable), (1, 0), "{report:?}");
+    assert_eq!(report.attachments_set_aside, 0);
+    assert!(b.has(&lost));
+    std::fs::write(&list, &bytes).unwrap();
+    let report = b.sync(root);
+    assert_eq!(
+        (report.not_downloaded, report.attachments_set_aside),
+        (0, 1),
+        "{report:?}"
+    );
+}
+
 /// Mutation R7 : un identifiant reçu qui n'en est pas un (`../…`) est écarté : rien n'est lu,
 /// mis de côté ni effacé hors du dossier des pièces jointes.
 #[test]

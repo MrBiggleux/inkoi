@@ -33,6 +33,16 @@ attachments/<nom>.enc                            pièces jointes, écrites une f
   renommé. Les lecteurs ignorent les noms qui commencent par un point.
 - **Fichier incomplet** : un fichier copié à moitié par le client échoue au déchiffrement. Il est compté comme
   « illisible » et relu au passage suivant ; il n'est jamais supprimé ni remplacé pour autant.
+- **Fichier non téléchargé** (#659) : un client réglé « à la demande » (ou pour économiser la place) crée un fichier à
+  sa taille sans en télécharger le contenu, qui n'est fait que de zéros ; ailleurs, le système dit le fichier sans
+  données (macOS : `SF_DATALESS` ; Windows : attributs hors ligne ou de rappel) et refuse de le lire. Un tel fichier
+  est refusé exactement comme un fichier incomplet (relu au passage suivant, aucun curseur ne le dépasse, rien n'est
+  écrit à sa place), mais il est compté à part (`notDownloaded` du compte rendu, pas dans `unreadable`). Ce compte
+  est celui des fichiers que le passage a essayé de lire, pas de tous ceux du coffre : un journal s'arrête devant son
+  premier fichier refusé, et ceux qui le suivent ne sont pas comptés. Un fichier non téléchargé ne se reconnaît
+  qu'une fois refusé, sur les octets déjà lus : un fichier sain commence par `NTY1` (§ 2) et n'est ni relu ni examiné
+  de plus. Un fichier vide (taille nulle) reste « illisible ». **Un coffre demande donc un dossier gardé en
+  entier sur chaque appareil.**
 
 ## 1. En-tête `notylus-sync.json`
 

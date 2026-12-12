@@ -115,9 +115,28 @@ export const sync: Messages['sync'] = {
       other:
         'dokumenata čiji dnevnik sa ovog uređaja nije mogao da se popravi: novi pokušaj pri sledećoj sinhronizaciji',
     },
+    unreadable: {
+      one: 'nečitljiva datoteka: ponovo se čita pri sledećoj sinhronizaciji',
+      few: 'nečitljive datoteke: ponovo se čitaju pri sledećoj sinhronizaciji',
+      other: 'nečitljivih datoteka: ponovo se čitaju pri sledećoj sinhronizaciji',
+    },
+    notDownloaded: {
+      one: 'datoteka iz sefa još nije na ovom uređaju',
+      few: 'datoteke iz sefa još nisu na ovom uređaju',
+      other: 'datoteka iz sefa još nije na ovom uređaju',
+    },
+  },
+  notDownloaded: {
+    title: 'Sef još nije ceo na ovom uređaju',
+    hint: 'Vaš alat za sinhronizaciju napravio je ove datoteke u punoj veličini, bez preuzimanja sadržaja. Ništa nije izgubljeno: Inkoi će ih pročitati čim stignu. Podesite alat da celu fasciklu sefa čuva na ovom uređaju (uvek zadrži, bez datoteka „na zahtev”).',
   },
   devices: 'Povezani uređaji',
   thisDevice: 'ovaj uređaj',
+  unreadDevice: {
+    name: 'Uređaj {id}',
+    state: 'još nije pročitan',
+    hint: 'Prisutan je u sefu; njegova datoteka uređaja još ne može da se pročita na ovom uređaju.',
+  },
   settings: 'Podešavanja',
   auto: 'Automatska sinhronizacija',
   autoHint: 'Pri pokretanju, svakog minuta i ubrzo posle vaših izmena.',
@@ -273,6 +292,11 @@ export const sync: Messages['sync'] = {
     locked: 'Sef je zaključan: kliknite da ga otključate',
     error: 'Sinhronizacija nije uspela: {error}',
     synced: 'Sinhronizovano {when}',
+    notDownloaded: {
+      one: 'Sinhronizovano {when}; {count} datoteka iz sefa još nije na ovom uređaju',
+      few: 'Sinhronizovano {when}; {count} datoteke iz sefa još nisu na ovom uređaju',
+      other: 'Sinhronizovano {when}; {count} datoteka iz sefa još nije na ovom uređaju',
+    },
   },
   toast: {
     untitled: 'Bez naslova',

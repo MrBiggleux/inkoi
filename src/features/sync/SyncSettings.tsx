@@ -6,6 +6,7 @@ import {
   FolderSync,
   CloudAlert,
   CloudCheck,
+  CloudDownload,
   Eye,
   EyeOff,
   FolderOpen,
@@ -564,6 +565,9 @@ function Dashboard({
   const { icon: Icon } = HERO[phase];
   const title = t(`sync.phase.${phase}`);
   const attachments = report ? report.attachmentsSent + report.attachmentsReceived : 0;
+  // Fichiers d'un autre appareil pas encore téléchargés ici, appareils pas encore lus (#659).
+  const notDownloaded = report?.notDownloaded ?? 0;
+  const unread = report?.unreadDevices ?? [];
   const foreign = useForeignFiles(status.folder);
 
   const saveName = async () => {
@@ -591,6 +595,7 @@ function Dashboard({
           </button>
         </div>
         {vaultMissing(status) && <MovedNotice onRelocate={onRelocate} />}
+        {notDownloaded > 0 && <NotDownloadedNotice />}
         {report && (
           <div className="sync-stats">
             <span>
@@ -627,11 +632,23 @@ function Dashboard({
                 {t('sync.stats.unhealed', { count: report.journalsUnhealed ?? 0 })}
               </span>
             )}
+            {report.unreadable > 0 && (
+              <span className="warn">
+                <strong>{report.unreadable}</strong>{' '}
+                {t('sync.stats.unreadable', { count: report.unreadable })}
+              </span>
+            )}
+            {notDownloaded > 0 && (
+              <span className="warn">
+                <strong>{notDownloaded}</strong>{' '}
+                {t('sync.stats.notDownloaded', { count: notDownloaded })}
+              </span>
+            )}
           </div>
         )}
       </div>
 
-      {report && report.devices.length > 0 && (
+      {report && report.devices.length + unread.length > 0 && (
         <div className="section">
           <h3>{t('sync.devices')}</h3>
           <ul className="sync-devices">
@@ -643,6 +660,15 @@ function Dashboard({
                   <span className="tag">{t('sync.thisDevice')}</span>
                 )}
                 <small>{relativeTime(device.lastSync, now)}</small>
+              </li>
+            ))}
+            {/* Présent dans le coffre, fiche pas encore lisible ici (#659) : son nom est dans la
+                fiche, l'identifiant abrégé le distingue d'un autre appareil dans le même cas. */}
+            {unread.map((id) => (
+              <li key={id} className="unread" title={t('sync.unreadDevice.hint')}>
+                <Monitor size={16} />
+                <span className="name">{t('sync.unreadDevice.name', { id: id.slice(0, 6) })}</span>
+                <small>{t('sync.unreadDevice.state')}</small>
               </li>
             ))}
           </ul>
@@ -744,6 +770,24 @@ function VaultActions({
       <Setting title={t('sync.actions.leave')} desc={t('sync.actions.leaveHint')}>
         <DisconnectButton onDone={onDisconnect} />
       </Setting>
+    </div>
+  );
+}
+
+/**
+ * Fichiers du coffre que l'outil de synchronisation n'a pas téléchargés ici (#659) : rien n'est
+ * perdu, ils seront lus à leur arrivée, et l'outil doit garder le dossier en entier sur l'appareil.
+ * Affiché tant que le dernier passage en a trouvé ; le nombre est dans les comptes au-dessus.
+ */
+function NotDownloadedNotice() {
+  const t = useT();
+  return (
+    <div className="sync-warning sync-notice" role="status">
+      <CloudDownload size={16} aria-hidden />
+      <div>
+        <strong>{t('sync.notDownloaded.title')}</strong>
+        <p>{t('sync.notDownloaded.hint')}</p>
+      </div>
     </div>
   );
 }

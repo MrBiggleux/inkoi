@@ -110,9 +110,26 @@ export const sync: Messages['sync'] = {
       other:
         'documents whose journal from this device could not be repaired: trying again on the next sync',
     },
+    unreadable: {
+      one: 'unreadable file: read again on the next sync',
+      other: 'unreadable files: read again on the next sync',
+    },
+    notDownloaded: {
+      one: 'vault file not on this device yet',
+      other: 'vault files not on this device yet',
+    },
+  },
+  notDownloaded: {
+    title: 'The vault is not entirely on this device yet',
+    hint: 'Your sync tool created these files at their size without downloading their content. Nothing is lost: Inkoi will read them as soon as they arrive. Set the tool to keep the vault folder entirely on this device (always keep, no “on-demand” files).',
   },
   devices: 'Linked devices',
   thisDevice: 'this device',
+  unreadDevice: {
+    name: 'Device {id}',
+    state: 'not read yet',
+    hint: 'Present in the vault; its device file cannot be read on this device yet.',
+  },
   settings: 'Settings',
   auto: 'Automatic sync',
   autoHint: 'At startup, every minute and shortly after your changes.',
@@ -257,6 +274,10 @@ export const sync: Messages['sync'] = {
     locked: 'Vault locked: click to unlock it',
     error: 'Sync failed: {error}',
     synced: 'Synced {when}',
+    notDownloaded: {
+      one: 'Synced {when}; {count} vault file is not on this device yet',
+      other: 'Synced {when}; {count} vault files are not on this device yet',
+    },
   },
   toast: {
     untitled: 'Untitled',
