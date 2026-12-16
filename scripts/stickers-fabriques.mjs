@@ -4,11 +4,14 @@
 //
 //   node scripts/stickers-fabriques.mjs <dossier de sortie> [--petit]
 //
-// Cinq zips, dix couleurs de 168 images (formes, icônes, numéros, post-it), 42 titres, 31 planches
-// de 3336 × 4190 px à la racine des dossiers de couleur, des entrées `__MACOSX/` et `.DS_Store`,
-// des noms accentués en NFD dont un zip sur deux sans le drapeau UTF-8 (comme un zip de macOS),
-// des noms de dossiers irréguliers (`Icone` / `Icones`, `Forme` / `Formes`). 1 722 images et
-// 67 Mo en tout ; une dizaine de minutes de calcul. `--petit` : 154 images, 20 secondes.
+// Cinq zips, dix couleurs de 168 images (formes, icônes, numéros, post-it, cadres photo),
+// 42 titres, 31 planches de 3336 × 4190 px à la racine des dossiers de couleur, des entrées
+// `__MACOSX/` et `.DS_Store`, des noms accentués en NFD dont un zip sur deux sans le drapeau
+// UTF-8 (comme un zip de macOS), des noms de dossiers irréguliers (`Icone` / `Icones`,
+// `Forme` / `Formes`), des noms de deux mots (« Vert menthe », écrit aussi « Vert Menthe »), un
+// type écrit tantôt « Cadre photo », tantôt « Cadre-photo », et des entrées rangées dans un ordre
+// quelconque. 1 722 images et 67 Mo en tout ; une dizaine de minutes de calcul. `--petit` :
+// 164 images, 20 secondes.
 //
 // Les mesures de docs/PERFORMANCE.md (« Collections de stickers ») sont faites sur ce jeu.
 import { deflateSync, crc32 } from 'node:zlib';
@@ -293,13 +296,13 @@ const COLORS = [
   ['Bleu', [66, 133, 244]],
   ['Jaune', [244, 196, 48]],
   ['Rouge', [219, 68, 55]],
-  ['Vert', [52, 168, 83]],
+  ['Vert menthe', [52, 168, 83]],
   ['Rose', [236, 122, 172]],
   ['Violet', [142, 88, 214]],
   ['Orange', [245, 140, 40]],
   ['Gris', [128, 134, 139]],
   ['Marron', [141, 94, 60]],
-  ['Turquoise', [38, 180, 180]],
+  ['Vert anis', [150, 190, 40]],
 ];
 // 168 images par couleur. Noms de dossiers irréguliers d'une couleur à l'autre.
 const TYPES = [
@@ -331,11 +334,38 @@ const TYPES = [
     key: 'postit',
     file: 'Post-it',
     folders: ['Post-it', 'Post-it'],
-    count: 30,
+    count: 20,
     size: [2000, 2000],
     palette: false,
   },
+  {
+    // Une couleur sur dix l'écrit avec un trait d'union (`folderOf`). Ses dessins sont ceux des
+    // formes, plus loin dans la série : aucun ne doit être un doublon d'une forme.
+    key: 'forme',
+    offset: 100,
+    file: 'Cadre_photo',
+    folders: ['Cadre photo', 'Cadre photo'],
+    count: 10,
+    size: [700, 700],
+    palette: true,
+  },
 ];
+/** Nom du dossier d'un type pour une couleur : les écritures varient d'une couleur à l'autre. */
+const folderOf = (type, c) =>
+  type.file === 'Cadre_photo' && c === 6 ? 'Cadre-photo' : type.folders[c % 2];
+/** La couleur telle qu'un dossier de type l'écrit : « Vert Menthe » une fois sur deux. */
+const colorIn = (color, c) =>
+  c % 2 ? color.replace(/ (\p{L})/gu, (_, letter) => ` ${letter.toUpperCase()}`) : color;
+/** Mélange reproductible (l'ordre d'une archive est quelconque). */
+function shuffle(list, seed) {
+  let state = seed * 2654435761 + 1;
+  for (let i = list.length - 1; i > 0; i--) {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    const j = state % (i + 1);
+    [list[i], list[j]] = [list[j], list[i]];
+  }
+  return list;
+}
 const nfd = (text) => text.normalize('NFD');
 const divide = small ? 12 : 1;
 
@@ -359,11 +389,17 @@ for (let z = 0; z < 5; z++) {
       sheets++;
     }
     for (const type of TYPES) {
-      const folder = `${root}/${c + 2}-${color}_${nfd(type.folders[c % 2])}`;
+      const folder = `${root}/${c + 2}-${colorIn(color, c)}_${nfd(folderOf(type, c))}`;
       const count = Math.max(2, Math.round(type.count / divide));
       for (let i = 1; i <= count; i++) {
         const [w, h] = small && type.size[0] > 700 ? [1000, 1000] : type.size;
-        const pixels = draw(w, h, rgb, shape(type.key, i), type.palette ? 15 : 255);
+        const pixels = draw(
+          w,
+          h,
+          rgb,
+          shape(type.key, i + (type.offset ?? 0)),
+          type.palette ? 15 : 255,
+        );
         const data = type.palette ? pngPalette(w, h, pixels) : pngRgba(w, h, pixels);
         const name = `${folder}/${nfd(type.file)}_${color}_${i}.png`;
         entries.push({ name, data });
@@ -396,7 +432,7 @@ for (let z = 0; z < 5; z++) {
   const b = COLORS[z * 2 + 1][0];
   const file = join(out, `Stickers_${a}-${b}.zip`);
   // Comme un zip de macOS : noms en UTF-8 décomposé (NFD), sans le drapeau UTF-8, un zip sur deux.
-  const bytes = zip([...entries, ...hidden], { utf8Flag: z % 2 === 1 });
+  const bytes = zip(shuffle([...entries, ...hidden], z + 1), { utf8Flag: z % 2 === 1 });
   writeFileSync(file, bytes);
   zips.push(
     `${file} : ${(bytes.length / 1048576).toFixed(1)} Mo, ${entries.length} entrées utiles`,

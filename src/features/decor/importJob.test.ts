@@ -181,6 +181,26 @@ describe('import d’une collection de stickers', () => {
     expect(messages()).toEqual(['18 images ajoutées à « Stickers ».']);
   });
 
+  it('range la bibliothèque en ordre naturel et garde les étiquettes de plusieurs mots', async () => {
+    const { run, library } = await fresh();
+    // Ordre de l'archive quelconque, comme dans un vrai zip.
+    const files: Record<string, Uint8Array> = {};
+    for (const [folder, numbers] of [
+      ['Stickers_5-Vert menthe/5-Vert menthe_Cadre-photo', [12, 3, 2]],
+      ['Stickers_4-Vert anis/4-Vert Anis_Cadre photo', [10, 1, 2]],
+    ] as const)
+      for (const n of numbers) files[`${folder}/Cadre_${n}.png`] = png(`${folder} ${n}`);
+    await run([file(zipSync(files), 'Lot.zip')]);
+    expect(library().map((image) => [image.name, image.tags])).toEqual([
+      ['Cadre 1', ['Stickers', 'Vert anis', 'Cadre photo']],
+      ['Cadre 2', ['Stickers', 'Vert anis', 'Cadre photo']],
+      ['Cadre 10', ['Stickers', 'Vert anis', 'Cadre photo']],
+      ['Cadre 2', ['Stickers', 'Vert menthe', 'Cadre photo']],
+      ['Cadre 3', ['Stickers', 'Vert menthe', 'Cadre photo']],
+      ['Cadre 12', ['Stickers', 'Vert menthe', 'Cadre photo']],
+    ]);
+  });
+
   it('réimporter le même zip ne fait pas de doublon et n’écrit aucun fichier', async () => {
     const { run, library } = await fresh();
     const zip = stickers(['Bleu']);
@@ -259,6 +279,35 @@ describe('import d’une collection de stickers', () => {
     ).toEqual([...saved.keys()].sort());
     expect(stored()).toEqual(library());
     expect(job.getState().phase).toBe('idle');
+  });
+
+  it('pendant un import long, la bibliothèque enregistrée avance avant la fin', async () => {
+    const { job, run, stored } = await fresh();
+    const files: Record<string, Uint8Array> = {};
+    for (let i = 0; i < 80; i++) files[`Lot/${i}.png`] = png(`image ${i}`);
+    // Archive écrite avant de toucher à l'horloge (le zip date ses entrées).
+    const zip = file(zipSync(files), 'Lot.zip');
+    // L'horloge avance d'une demi-seconde à chaque lecture : l'enregistrement d'une seconde à
+    // l'autre se déclenche pendant l'import, sans attendre de vraies secondes.
+    const start = Date.now();
+    let clock = start;
+    const now = vi.spyOn(Date, 'now').mockImplementation(() => (clock += 500));
+    // Ce qui est enregistré à chaque avancement : ce qu'une fermeture brutale laisserait.
+    const seen: number[] = [];
+    const stop = job.subscribe((state) => {
+      if (state.phase === 'running') seen.push(stored().length);
+    });
+    let report;
+    try {
+      report = await run([zip]);
+    } finally {
+      stop();
+      now.mockRestore();
+    }
+    expect(report).toMatchObject({ added: 80 });
+    // Avant la fin, la bibliothèque enregistrée avait déjà des images, et pas encore toutes.
+    expect(seen.some((count) => count > 0 && count < 80)).toBe(true);
+    expect(stored()).toHaveLength(80);
   });
 
   it('une panne du moteur arrête l’import et garde ce qui est déjà enregistré', async () => {

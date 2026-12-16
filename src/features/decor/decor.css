@@ -210,9 +210,10 @@
 /* Grille virtualisée : elle défile dans son cadre, la fenêtre ne bouge pas. */
 .decor-library-scroll {
   height: min(46vh, 420px);
-  overflow-y: auto;
-  /* Place de l'anneau de focus et du bouton de retrait, sans rognure. */
-  padding: 2px;
+  /* `overflow-y: auto` rendrait aussi le sens horizontal automatique : rien ne doit y déborder,
+     on le coupe. La marge garde l'anneau de focus (2 px, décalé d'1 px) entier sur les bords. */
+  overflow: hidden auto;
+  padding: 4px;
 }
 .decor-library-grid {
   position: relative;
@@ -261,11 +262,12 @@
   top: 2px;
   right: 2px;
 }
-/* Zone de toucher de 44 px autour du bouton de retrait. */
+/* Zone de toucher de 44 px du bouton de retrait, tournée vers l'intérieur de la vignette : elle
+   ne dépasse ni en haut ni à droite (pas de débordement, rien sous la vignette voisine). */
 .decor-library-remove::after {
   content: '';
   position: absolute;
-  inset: -10px;
+  inset: -2px -2px -18px -18px;
 }
 
 /* Import d'une collection : avancement au-dessus de la bibliothèque, puis aperçu. */

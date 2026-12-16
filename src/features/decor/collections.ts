@@ -77,24 +77,34 @@ export function readLibrary(value: unknown): LibraryImage[] {
 
 /**
  * Clé d'une étiquette : sans casse ni accents (`foldText`, la règle de tout ce qui cherche), et
- * sans le « s » d'un pluriel. « Icone », « Icones » et « Icônes » ne font qu'un groupe, comme
- * « Numéros » écrit en NFD (zip de macOS) et en NFC.
+ * sans le « s » d'un pluriel, mot par mot. « Icone », « Icones » et « Icônes » ne font qu'un
+ * groupe, comme « Numéros » écrit en NFD (zip de macOS) et en NFC. `foldText` ramène aussi le
+ * trait d'union à une espace : « Cadre-photo » et « Cadre photo » ont la même clé.
  */
 export function tagKey(label: string): string {
-  const folded = foldText(label).trim();
-  return folded.length > 3 && /[^s]s$/.test(folded) ? folded.slice(0, -1) : folded;
+  return foldText(label)
+    .trim()
+    .split(' ')
+    .map((word) => (word.length > 3 && /[^s]s$/.test(word) ? word.slice(0, -1) : word))
+    .join(' ');
 }
 
 /**
- * Mots d'un chemin de dossiers qui peuvent servir d'étiquettes : coupés aux « / », « _ » et
- * espaces, débarrassés d'un numéro d'ordre en tête (« 2-Bleu » → « Bleu »), sans les nombres
- * seuls ni les mots d'une lettre. Le trait d'union reste dans le mot (« Post-it »).
+ * Étiquettes possibles d'un chemin de dossiers : ses morceaux, coupés aux « / » et aux « _ »
+ * seulement. Un nom de plusieurs mots reste une étiquette (« Vert menthe », « Cadre photo ») ;
+ * la recherche, elle, trouve chacun de ses mots. Chaque morceau perd son numéro d'ordre en tête
+ * (« 2-Bleu » → « Bleu ») ; les nombres seuls et les morceaux d'une lettre sont écartés. Le trait
+ * d'union reste dans le morceau (« Post-it »).
  */
 export function pathWords(path: string): string[] {
   const words: string[] = [];
-  for (const part of path.normalize('NFC').split(/[/\\_\s]+/)) {
-    const word = part.replace(/^\d+[-.)]+/, '').replace(/^[-.]+|[-.]+$/g, '');
-    if (word.length < 2 || /^\d+$/.test(word)) continue;
+  for (const part of path.normalize('NFC').split(/[/\\_]+/)) {
+    const word = part
+      .replace(/\s+/g, ' ')
+      .trim()
+      .replace(/^\d+\s*[-.)]+\s*/, '')
+      .replace(/^[-.\s]+|[-.\s]+$/g, '');
+    if (word.length < 2 || /^[\d\s]+$/.test(word)) continue;
     words.push(word.slice(0, MAX_LABEL));
   }
   return words;
@@ -301,9 +311,30 @@ export const imageName = (path: string) =>
   stem(path).replace(/_+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, MAX_NAME);
 
 /**
+ * Ordre naturel des chemins (« 2 » avant « 10 »), sans casse ni accents, dossier par dossier : un
+ * dossier passe avant ses sous-dossiers, et la couleur 4 avant la couleur 5.
+ */
+export function comparePaths(locale?: string) {
+  const collator = new Intl.Collator(locale, { numeric: true, sensitivity: 'base' });
+  return (a: string, b: string) => {
+    const left = a.split('/');
+    const right = b.split('/');
+    for (let i = 0; i < Math.min(left.length, right.length); i++) {
+      const order = collator.compare(left[i], right[i]);
+      if (order) return order;
+    }
+    return left.length - right.length || (a < b ? -1 : a > b ? 1 : 0);
+  };
+}
+
+/**
  * Dossiers d'un import, avec leurs étiquettes. Le nom du zip ne sert qu'aux images posées à sa
  * racine, qui n'ont pas d'autre dossier : ailleurs il répète le premier dossier, ou porte ce
  * qu'un service de stockage y ajoute (date, numéro de morceau).
+ *
+ * L'ordre d'une archive est quelconque : les zips, leurs dossiers et les images de chaque
+ * dossier sont rangés en ordre naturel (« Post-it 2 » avant « Post-it 10 »), les fichiers
+ * choisis seuls en dernier. C'est l'ordre de l'aperçu, de l'import, donc de la bibliothèque.
  */
 export function planImport(sources: readonly SourceImage[]): ImportGroup[] {
   const groups = new Map<string, ImportGroup>();
@@ -323,7 +354,15 @@ export function planImport(sources: readonly SourceImage[]): ImportGroup[] {
     group.size += source.size;
     groups.set(id, group);
   });
-  const list = [...groups.values()];
+  const order = comparePaths();
+  const list = [...groups.values()].sort(
+    (a, b) =>
+      (a.archive === null ? 1 : 0) - (b.archive === null ? 1 : 0) ||
+      order(a.archive ?? '', b.archive ?? '') ||
+      order(a.folder, b.folder),
+  );
+  for (const group of list)
+    group.images.sort((a, b) => order(sources[a].path, sources[b].path) || a - b);
   const labelPath = (group: ImportGroup) =>
     group.folder || (group.archive ? stem(group.archive) : '');
   const tags = folderTags(

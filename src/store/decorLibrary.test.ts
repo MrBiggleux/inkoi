@@ -9,6 +9,8 @@ const settings = new Map<string, unknown>();
 const writes: unknown[] = [];
 /** Écritures lentes : deux changements rapprochés ne doivent pas s'enregistrer dans le désordre. */
 let slow = false;
+/** Appels à l'écriture, finis ou non. */
+let calls = 0;
 vi.mock('@/lib/backend', async () => {
   const { refusingEngine } = await import('@/test/engineSettings');
   const engine = refusingEngine(settings);
@@ -17,8 +19,10 @@ vi.mock('@/lib/backend', async () => {
       getSetting: engine.getSetting,
       setSetting: async (key: string, value: unknown) => {
         const count = Array.isArray(value) ? value.length : 0;
-        // La première écriture est la plus lente : sans file d'attente, elle arriverait dernière.
-        if (slow) await new Promise((resolve) => setTimeout(resolve, writes.length ? 1 : 30));
+        // La première écriture demandée est la plus lente : sans file d'attente, elle arriverait
+        // après les suivantes et l'état enregistré serait le premier, pas le dernier.
+        const call = calls++;
+        if (slow) await new Promise((resolve) => setTimeout(resolve, call === 0 ? 30 : 1));
         writes.push(count);
         await engine.setSetting(key, value);
       },
@@ -44,6 +48,7 @@ beforeEach(() => {
   settings.clear();
   writes.length = 0;
   slow = false;
+  calls = 0;
 });
 
 describe('bibliothèque des décors', () => {
@@ -117,6 +122,7 @@ describe('bibliothèque des décors', () => {
 
   it('enregistre les changements dans l’ordre, le dernier état en dernier', async () => {
     const { library } = await fresh();
+    calls = 0;
     slow = true;
     const first = library.getState().add([image('a.png')]);
     library.getState().remove('a.png');

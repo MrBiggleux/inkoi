@@ -83,21 +83,53 @@ describe('étiquettes tirées des dossiers', () => {
     expect(tagKey('Bus')).toBe('bus');
   });
 
-  it('coupe un chemin en mots, sans numéro d’ordre ni nombre seul', () => {
+  it('coupe un chemin aux « / » et aux « _ », sans numéro d’ordre ni nombre seul', () => {
     expect(pathWords('Stickers_2-Bleu/2-Bleu_Formes')).toEqual([
       'Stickers',
       'Bleu',
       'Bleu',
       'Formes',
     ]);
+    // Un nom de plusieurs mots reste une étiquette.
+    expect(pathWords('7-Vert menthe/7-Vert  Menthe_Cadre photo')).toEqual([
+      'Vert menthe',
+      'Vert Menthe',
+      'Cadre photo',
+    ]);
     expect(pathWords('Stickers Titre/Stickers_0-Titres')).toEqual([
-      'Stickers',
-      'Titre',
+      'Stickers Titre',
       'Stickers',
       'Titres',
     ]);
     expect(pathWords('3-Jaune_Post-it')).toEqual(['Jaune', 'Post-it']);
-    expect(pathWords(`2024/${nfd('Numéros')}/x`)).toEqual(['Numéros']);
+    expect(pathWords(`2024/${nfd('Numéros')}/x/12 - /3 4`)).toEqual(['Numéros']);
+  });
+
+  it('une même clé pour l’espace et le trait d’union, et pour un pluriel mot par mot', () => {
+    expect(tagKey('Cadre-photo')).toBe(tagKey('Cadre photo'));
+    expect(tagKey('Cadres photos')).toBe(tagKey('cadre photo'));
+    expect(tagKey('Vert Menthe')).toBe(tagKey('vert menthe'));
+    expect(tagKey('Vert menthe')).not.toBe(tagKey('Vert anis'));
+    expect(tagKey('Vert menthe')).not.toBe(tagKey('Vert'));
+  });
+
+  it('des couleurs et des types de plusieurs mots font chacun un seul groupe', () => {
+    const folders = [
+      ...Array.from({ length: 9 }, (_, i) => ({
+        path: `Stickers_${i}-Vert menthe/${i}-Vert Menthe_Cadre photo`,
+        count: 10,
+      })),
+      { path: 'Stickers_9-Vert menthe/9-Vert menthe_Cadre-photo', count: 10 },
+      { path: 'Stickers_10-Vert anis/10-Vert anis_Cadre photo', count: 10 },
+    ];
+    const tags = folderTags(folders);
+    const all = new Set([...tags.values()].flat());
+    expect([...all].sort()).toEqual(['Cadre photo', 'Stickers', 'Vert anis', 'Vert menthe']);
+    expect(tags.get('Stickers_9-Vert menthe/9-Vert menthe_Cadre-photo')).toEqual([
+      'Stickers',
+      'Vert menthe',
+      'Cadre photo',
+    ]);
   });
 
   it('des noms de dossiers irréguliers ne font pas deux groupes', () => {
@@ -264,12 +296,48 @@ describe('plan d’un import', () => {
       ['A.zip', 'Stickers_2-Bleu', 2, ['Stickers', 'Bleu']],
       ['A.zip', 'Stickers_2-Bleu/2-Bleu_Formes', 2, ['Stickers', 'Bleu', 'Formes']],
       ['A.zip', 'Stickers_2-Bleu/2-Bleu_Icones', 1, ['Stickers', 'Bleu', 'Icones']],
-      ['B.zip', 'Stickers_3-Jaune/3-Jaune_Icone', 1, ['Stickers', 'Jaune', 'Icones']],
-      // Racine d'un zip : seul le nom du zip peut dire quelque chose (ici, rien).
+      // Racine d'un zip, avant ses dossiers : seul le nom du zip peut dire quelque chose (ici, rien).
       ['B.zip', '', 1, []],
+      ['B.zip', 'Stickers_3-Jaune/3-Jaune_Icone', 1, ['Stickers', 'Jaune', 'Icones']],
       [null, '', 1, []],
     ]);
     expect(groups[0].size).toBe(2_900_000);
+  });
+
+  it('range zips, dossiers et images en ordre naturel, quel que soit l’ordre de l’archive', () => {
+    const shuffled: SourceImage[] = [
+      'Post-it/Post-it_12.png',
+      'Post-it/Post-it_3.png',
+      'Post-it/Post-it_2.png',
+      'Post-it/Post-it_13.png',
+      'Post-it/Post-it_11.png',
+      'Post-it/Post-it_1.png',
+      'Stickers_5-Vert/a.png',
+      'Stickers_10-Gris/a.png',
+      'Stickers_4-Rouge/a.png',
+    ].map((path) => ({ archive: 'B.zip', path, size: 1 }));
+    shuffled.push({ archive: null, path: 'seule.png', size: 1 });
+    shuffled.push({ archive: 'A 10.zip', path: 'x.png', size: 1 });
+    shuffled.push({ archive: 'A 2.zip', path: 'x.png', size: 1 });
+    const groups = planImport(shuffled);
+    expect(groups.map((g) => [g.archive, g.folder])).toEqual([
+      ['A 2.zip', ''],
+      ['A 10.zip', ''],
+      ['B.zip', 'Post-it'],
+      ['B.zip', 'Stickers_4-Rouge'],
+      ['B.zip', 'Stickers_5-Vert'],
+      ['B.zip', 'Stickers_10-Gris'],
+      // Les fichiers choisis seuls, en dernier.
+      [null, ''],
+    ]);
+    expect(groups[2].images.map((i) => imageName(shuffled[i].path))).toEqual([
+      'Post-it 1',
+      'Post-it 2',
+      'Post-it 3',
+      'Post-it 11',
+      'Post-it 12',
+      'Post-it 13',
+    ]);
   });
 
   it('reconnaît les planches : de grandes images au-dessus des dossiers d’images', () => {

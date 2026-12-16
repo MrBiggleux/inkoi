@@ -2258,7 +2258,11 @@ pièces jointes plus haut.
 (formes et numéros de 700 × 700 px en palette, icônes de 700 × 700 px en RVBA, post-it de 2000 × 2000 px), 42 titres
 de 1500 × 450 px, 31 planches de 3336 × 4190 px à la racine des dossiers de couleur, des entrées `__MACOSX/` et
 `.DS_Store`, des noms accentués en NFD dont la moitié sans le drapeau UTF-8, des dossiers `Icone` / `Icones` et
-`Forme` / `Formes`.
+`Forme` / `Formes`. Depuis ces mesures, le script de fabrication ajoute des noms de deux mots, un type écrit avec une
+espace ou un trait d'union et un ordre d'archive mélangé (relecture de la PR) : mêmes nombres d'images, mêmes
+tailles, mêmes poids. Les cinq zips réels de l'auteur, importés dans la démo sur son poste (macOS) : aperçu en
+0,1 s, 92 dossiers, les 31 planches décochées et elles seules, 1 722 images en 7,8 s (Chromium) et 18 s (WebKit),
+aucune illisible, réimport en moins d'une seconde.
 
 | Mesure                                                            | Résultat                                      |
 | ----------------------------------------------------------------- | --------------------------------------------- |

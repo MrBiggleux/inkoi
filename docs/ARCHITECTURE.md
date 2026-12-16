@@ -3870,10 +3870,16 @@ bornées à la lecture.
   lettre de lecteur), plus de 100 000 entrées ou un répertoire de plus de 64 Mo ; une image qui annonce plus de
   30 Mo est comptée et laissée de côté ; une entrée qui ment sur sa taille est tronquée à la taille annoncée, donc
   comptée illisible. Rien n'est jamais écrit sur le disque d'après un chemin du zip.
-- **Étiquettes** (`collections.ts`) : les mots du chemin des dossiers, coupés aux « / », « _ » et espaces, sans
-  numéro d'ordre en tête (« 2-Bleu » → « Bleu ») ni nombre seul. Deux écritures d'un mot ne font qu'un groupe
-  (`tagKey` : `foldText`, puis le « s » final retiré) : « Icone », « Icones », « Icônes », et « Numéros » en NFD.
-  Rien n'est propre à un vendeur. Le sélecteur ne propose que les étiquettes qui affinent encore le résultat (ni
+- **Étiquettes** (`collections.ts`) : les morceaux du chemin des dossiers, coupés aux « / » et aux « _ » seulement,
+  sans numéro d'ordre en tête (« 2-Bleu » → « Bleu ») ni nombre seul. Un nom de plusieurs mots reste une étiquette
+  (« Vert menthe », « Cadre photo ») ; la recherche trouve chacun de ses mots. Deux écritures d'un nom ne font qu'un
+  groupe (`tagKey` : `foldText`, qui ramène aussi le trait d'union à une espace, puis le « s » final de chaque mot
+  retiré) : « Icone », « Icones », « Icônes », « Numéros » en NFD, « Cadre photo » et « Cadre-photo », « Vert
+  menthe » et « Vert Menthe ». Le groupe prend l'écriture la plus portée. Rien n'est propre à un vendeur.
+- **Ordre** (`planImport`, `comparePaths`) : celui d'une archive est quelconque. Les zips, leurs dossiers et les
+  images de chaque dossier sont rangés en ordre naturel, dossier par dossier (« Post-it 2 » avant « Post-it 10 »,
+  la couleur 4 avant la 5), les fichiers choisis seuls en dernier : c'est l'ordre de l'aperçu, de l'import et de
+  la bibliothèque. Le sélecteur ne propose que les étiquettes qui affinent encore le résultat (ni
   absentes, ni portées par toutes ses images) ; plusieurs étiquettes choisies se cumulent.
 - **Aperçu** (`planImport`) : un dossier par ligne, coché ou non, avec son nombre d'images et son poids ; recherche,
   « Tout cocher » et « Tout décocher » pour des centaines de dossiers. Des images posées dans un dossier dont les
