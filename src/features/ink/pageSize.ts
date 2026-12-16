@@ -88,3 +88,21 @@ export function pageSize(page: { size?: unknown } | null | undefined): PageSize 
  */
 export const hasOwnSize = (page: { size?: unknown } | null | undefined): boolean =>
   pageSize(page) !== A4;
+
+/**
+ * Le cœur accepterait-il la taille de cette page sur une page neuve ? Même règle que
+ * `notebook_pages::check_page_size` : pas de `size`, ou deux nombres finis strictement positifs
+ * qui tiennent la hauteur dans les bornes. Une taille qu'il refuse est tolérée sur la page qui la
+ * porte déjà (contenu reçu, ADR 0022 §1), pas ailleurs : la recopier sur une autre page ferait
+ * refuser tout l'enregistrement du carnet. Sert à ne pas la recopier (#666) ; le cœur reste seul
+ * juge de ce qui s'écrit (ADR 0006).
+ */
+export function sizeCanBeCopied(page: { size?: unknown }): boolean {
+  const value = page.size;
+  if (value === undefined || value === null) return true;
+  if (typeof value !== 'object') return false;
+  const { width, height } = value as { width?: unknown; height?: unknown };
+  if (!positive(width) || !positive(height)) return false;
+  const units = round((PAGE_WIDTH * height) / width);
+  return units >= MIN_PAGE_HEIGHT && units <= MAX_PAGE_HEIGHT;
+}

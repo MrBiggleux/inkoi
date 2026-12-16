@@ -148,7 +148,8 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   export Excel (.xlsx)** : feuilles, formules, formats, couleurs, largeurs et règles conditionnelles, relu par
   LibreOffice, **graphique d’un tableur dans un document** (bloc « / », à jour avec
   ses données)
-- ✍️ **Carnets manuscrits** de plusieurs pages (miniatures pour aller, insérer, réordonner, supprimer ; zoom Ctrl +
+- ✍️ **Carnets manuscrits** de plusieurs pages (miniatures pour aller, insérer, **dupliquer une page entière ou vierge**
+  (son papier, sa taille et son fond PDF : la page d'un planificateur se réutilise sans réimporter le PDF), réordonner, supprimer ; zoom Ctrl +
   molette, pincer ou boutons ; papier par page) ; **lasso** pour déplacer, redimensionner, pivoter, recolorer, dupliquer
   et copier des tracés d'une page à l'autre : pression du stylet, événements regroupés, bouton gomme, gomme par tracé ou par zone, surligneur sous l'encre (4 couleurs),
   formes reconnues après un maintien (trait, rectangle, cercle, flèche), rejet de la paume dès qu'un stylet est détecté,

@@ -353,6 +353,29 @@ const markup = renderToStaticMarkup(createElement(BuiltinArt, { type: 'washi', m
 - **Poids** : `react-dom/server` ajoute son moteur au morceau qui l'importe. Ici, c'est celui des exports, chargé à
   la demande.
 
+### `memo` ne protège que ce dont les props ne bougent pas : isoler la partie qui coûte (#666)
+
+`PageStrip` rend une miniature par page, et `Thumb` était déjà en `memo`. Il ne protégeait pourtant rien : il
+reçoit le carnet (un nouvel objet à chaque modification) et une fonction écrite dans le JSX du parent (une nouvelle
+à chaque rendu). Chaque miniature était donc rendue de nouveau à chaque geste, et avec elle le contour de tous ses
+tracés (`strokeOutline`, jusqu'à 600 par page). Dans un carnet de 200 pages, dupliquer une page de 250 tracés
+prenait 4,4 s, presque toutes passées là (docs/PERFORMANCE.md).
+
+Rendre stables toutes les props de `Thumb` n'aurait pas suffi : une page ajoutée change vraiment le rang des
+miniatures suivantes et le total affiché par toutes (« Page 12 sur 201 »). Ce qui coûte, en revanche, ne dépend que
+de deux valeurs : la liste des tracés et la taille de la page. D'où un composant à part, `ThumbInk`, en `memo`, qui
+ne reçoit qu'elles :
+
+- l'état du carnet est immuable : tant que la page n'est pas modifiée, `page.strokes` est le même tableau ;
+- `pageSize(page)` rend le même objet pour le même champ `size` (cache par identité, voir plus bas) ;
+- la coque de la miniature (bouton, libellé, numéro) est rendue de nouveau, ce qui ne coûte presque rien.
+
+La règle à retenir : avant de stabiliser dix props, chercher la partie chère et lui donner les seules entrées
+dont elle dépend. Côté Angular, c'est un composant enfant en `ChangeDetectionStrategy.OnPush` dont les `@Input()`
+sont des références immuables : le parent peut être vérifié autant qu'on veut, l'enfant ne l'est que si une
+référence change. L'essai (`PageStrip.test.tsx`) compte les appels de `strokeOutline` d'un rendu à l'autre, plutôt
+que de mesurer un temps.
+
 ## Notions qui arriveront avec la refonte (phase 1 et suivantes)
 
 - **`useSyncExternalStore`** : la bonne façon de s'abonner à une source extérieure à React

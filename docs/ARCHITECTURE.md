@@ -2592,6 +2592,57 @@ Le bouton gomme des stylets (Surface Pen, Wacom) est reconnu via `event.buttons 
   plage se calcule depuis le défilement et la table des positions), `NotebookPageView` (une page : papier,
   tracés, tracé en cours, décorations), `PageStrip` (miniatures, dnd-kit), opérations pures dans `notebookPages.ts`.
   Zoom : Ctrl/⌘ + molette sous le pointeur, pincer à deux doigts (un tracé commencé est abandonné), boutons.
+- **Dupliquer une page** (#666, menu d'une miniature : « Dupliquer la page », « Dupliquer vierge ») : la copie est
+  placée juste après sa page, affichée, et reçoit le focus. Elle est faite par l'interface (`duplicatePage`,
+  `notebookPages.ts`) et part au cœur par l'enregistrement ordinaire, comme une page insérée : **aucune commande de
+  plus**, aucune règle de plus dans le cœur, rien à ajouter au moteur de démonstration.
+  - **Ce qui est repris.** Entière : le papier, la taille, le fond PDF, les tracés, les images, les textes et les
+    décorations. Vierge : le papier, la taille et le fond PDF, pour réutiliser la page d'un planificateur. La liste
+    est fermée : un champ que cette version ne connaît pas n'est pas recopié (il pourrait porter des identifiants).
+    Les champs sont repris tels que la page les porte : un papier hérité du carnet le reste, et `size` n'est jamais
+    inventé (son écriture relève du lot 4 de l'ADR 0022).
+  - **Identifiants.** La page, ses tracés, ses images, ses textes et ses décorations en reçoivent de nouveaux
+    (`crypto.randomUUID`). Le PDF de fond est **cité, pas recopié** : même pièce jointe, même page. L'inventaire des
+    pièces jointes lit chaque ligne de `notebook_pages` : le fichier reste « cité » tant que l'une des deux pages le
+    porte (`citations/tests.rs`).
+  - **Tracés lus avant la copie.** Le carnet ouvert est allégé : une page jamais affichée n'a que le nombre de ses
+    tracés (`strokeCount`). Écrite ainsi, sa copie serait pour le cœur une page neuve sans tracés, donc vide.
+    `duplicatePage` refuse donc une copie entière d'une page non chargée (`unloaded`) ; l'éditeur lit d'abord ses
+    tracés (`getNotebookPages`), et ne copie rien s'ils ne peuvent pas l'être : lecture en échec, page inconnue du
+    cœur qui annonce des tracés, carnet passé en lecture seule pendant la lecture (#646). « Dupliquer vierge » ne
+    lit rien.
+  - **Pourquoi dans l'interface et pas dans le cœur** (ADR 0006). Un carnet s'enregistre par sa liste de pages
+    entière : une page absente de la liste est supprimée, et l'éditeur protège la version qu'il a ouverte
+    (`usePageSaver`, révision). Une commande du cœur qui ajouterait une page à côté serait effacée par
+    l'enregistrement différé suivant, parti d'un état d'avant, ou demanderait de vider puis de suspendre cet
+    enregistrement autour d'elle. Elle ne verrait pas non plus les tracés posés depuis moins de 800 ms, pas encore
+    enregistrés. Et « Rétablir » doit garder la copie en mémoire, tracés compris, quel que soit celui qui l'a
+    faite. La copie reste donc une modification de l'éditeur comme les autres, écrite par un seul chemin. Les deux
+    règles dont elle dépend sont celles du cœur, inchangées et essayées avec elle (`notebook_pages.rs`) : une page
+    écrite sans `strokes` garde les siens, une page neuve n'a que ceux qu'on lui envoie.
+  - **Taille que le cœur refuserait.** Une taille hors bornes ou mal formée, tolérée sur la page qui la porte déjà
+    (contenu reçu, ADR 0022 §1), serait refusée sur une page neuve, et avec elle tout l'enregistrement du carnet.
+    Une telle page n'est pas dupliquée (`sizeCanBeCopied`, `pageSize.ts` : la règle de `check_page_size`, pour ne
+    pas tenter l'écriture ; le cœur reste seul juge), et un message le dit.
+  - **Annuler, rétablir.** L'historique de l'éditeur porte, à côté des pages modifiées, la page ajoutée
+    (`{ added }`) et la page retirée (`{ taken }`, par `takePage` et `putPageBack`). Annuler retire la copie et la
+    garde entière ; rétablir remet **la même page**, avec ses identifiants, après la page qui la précédait (où
+    qu'elle soit), et la renvoie au cœur avec ses tracés. Pour Yjs, l'état d'une page retirée de l'ordre reste : la
+    page y revient telle quelle, une seule fois (`notebook_duplicate.rs`). Une copie supprimée entre-temps, ou
+    restée seule dans le carnet, fait oublier l'étape. Insérer, déplacer et supprimer une page ne s'annulent
+    toujours pas.
+  - **Affichage et focus.** La page créée est montrée par un saut (`jumpTo`, comme après un lien) : son haut ne
+    finit pas sous la barre du carnet, et elle prend le focus. Quand on annule, le focus revient à la page
+    d'origine s'il était sur la copie (page ou miniature) ; un bouton de la barre garde le sien.
+  - **Liens du PDF.** La copie porte le même fond, donc les mêmes liens, lus de la même façon. Un lien qui vise une
+    page du PDF présente deux fois mène à la plus proche de la page d'où l'on part (`notebookPageOf`, #562).
+  - **Miniatures.** Une page ajoutée change le rang ou le total de chaque miniature, toutes rendues de nouveau ;
+    leur encre (`ThumbInk`, mémoïsée) n'est retracée que si leurs tracés ont changé (`PageStrip.test.tsx`,
+    docs/PERFORMANCE.md).
+  - **Essais.** `notebookPages.test.ts` (la copie), `NotebookDuplicate.test.tsx` (l'éditeur : page jamais
+    affichée, annuler, focus, clavier, liens), et entre deux appareils `crates/inkoi-sync/tests/notebook_duplicate.rs`,
+    qui rejoue ce que l'interface écrit : `test-fixtures/duplicatedPage.json`, produit et tenu à jour par l'essai
+    de `duplicatePage`.
 - **Taille des pages** (ADR 0022 §1 et §5, lot 2) : une page est dessinée à sa taille.
   - **Une seule fonction** lit la taille : `pageSize(page)` (`features/ink/pageSize.ts`) rend la largeur (toujours
     1000 unités), la hauteur (`1000 × height / width`, au dixième ; 1414 sans `size`) et les points pour

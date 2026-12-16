@@ -80,16 +80,21 @@ import {
 import { fontMeasure } from './textMeasure';
 import { NotebookPageView, type PagePatch, type Tool } from './NotebookPageView';
 import {
+  duplicatePage,
   insertPage,
   insertPdfPages,
   movePage,
+  putPageBack,
   removePage,
   savePayload,
   setPageDecorations,
   setPageObjects,
   setPagePaper,
   setPageStrokes,
+  takePage,
   withLoadedStrokes,
+  type DuplicateMode,
+  type TakenPage,
 } from './notebookPages';
 import {
   fitScale,
@@ -163,12 +168,18 @@ function viewCentre(el: HTMLElement, zone: HTMLElement) {
 }
 
 /** Étape d'annulation : la page telle qu'elle était (tracés, images, textes). */
-interface HistoryEntry {
+interface PageEdit {
   pageId: string;
   strokes: InkStroke[];
   images?: unknown[];
   texts?: unknown[];
 }
+
+/**
+ * Étapes d'annulation d'un carnet : une page modifiée, une page ajoutée par une duplication
+ * (#666, annuler la retire) ou la page ainsi retirée (rétablir la remet, la même, à sa place).
+ */
+type HistoryEntry = PageEdit | { added: string } | { taken: TakenPage };
 
 /** Presse-papiers du lasso : tracés, images et textes copiés (#3, #107). */
 interface Clip {
@@ -177,7 +188,7 @@ interface Clip {
   texts: TextBox[];
 }
 
-const snapshot = (page: NotebookContent['pages'][number]): HistoryEntry => ({
+const snapshot = (page: NotebookContent['pages'][number]): PageEdit => ({
   pageId: page.id,
   strokes: page.strokes ?? [],
   images: page.images,
@@ -188,8 +199,8 @@ const snapshot = (page: NotebookContent['pages'][number]): HistoryEntry => ({
  * Carnet de plusieurs pages (#2) : pages l'une sous l'autre, chacune à sa taille (`pageSize`,
  * ADR 0022) ; seules celles proches de l'écran ont leurs canevas, trouvées dans la table des
  * positions, et leurs tracés sont lus à leur arrivée (`getNotebookPages`) ; miniatures pour
- * aller, insérer, réordonner et supprimer ; zoom (Ctrl + molette sous le pointeur, pincer à deux
- * doigts, boutons) ; papier, décorations, annuler et effacer par page.
+ * aller, insérer, dupliquer, réordonner et supprimer ; zoom (Ctrl + molette sous le pointeur,
+ * pincer à deux doigts, boutons) ; papier, décorations, annuler et effacer par page.
  */
 export function NotebookEditor({ page }: { page: Page }) {
   const t = useT();
@@ -609,7 +620,7 @@ export function NotebookEditor({ page }: { page: Page }) {
     zoomTo(next);
   };
 
-  /* ── Tracés, annuler, rétablir ───────────────────────────────────────── */
+  /* ── Tracés ──────────────────────────────────────────────────────────── */
 
   const onCommit = useCallback(
     (pageId: string, patch: PagePatch) => {
@@ -752,37 +763,6 @@ export function NotebookEditor({ page }: { page: Page }) {
     if (next !== 'lasso') setSelection(null);
   };
 
-  const restore = (from: 'undo' | 'redo') => {
-    const entry = history[from].at(-1);
-    if (!entry) return;
-    const target = latest.current.pages.find((p) => p.id === entry.pageId);
-    // Page supprimée depuis : l'étape est oubliée.
-    if (!target) {
-      setHistory((h) => ({ ...h, [from]: h[from].slice(0, -1) }));
-      return;
-    }
-    const back = snapshot(target);
-    setHistory((h) =>
-      from === 'undo'
-        ? { undo: h.undo.slice(0, -1), redo: [...h.redo, back] }
-        : { undo: [...h.undo, back], redo: h.redo.slice(0, -1) },
-    );
-    const next = setPageObjects(
-      setPageStrokes(latest.current, entry.pageId, entry.strokes),
-      entry.pageId,
-      {
-        images: entry.images ?? [],
-        texts: entry.texts ?? [],
-      },
-    );
-    latest.current = next;
-    setNotebook(next);
-    persist(next, entry.pageId);
-  };
-  // Touches et modificateurs exacts : Ctrl+Maj+Z rétablit (avant, il annulait).
-  useShortcut('undo', () => restore('undo'));
-  useShortcut('redo', () => restore('redo'));
-
   const clearPage = async () => {
     if (!current.strokes?.length) return;
     const ok = await askConfirm({
@@ -841,9 +821,10 @@ export function NotebookEditor({ page }: { page: Page }) {
    * Saut d'une page à l'autre, sans défilement animé : un lien peut mener 800 pages plus loin, et
    * les pages traversées n'ont pas à se dessiner. Le focus suit la page d'arrivée : le lien suivi
    * (ou le bouton de retour) disparaît de l'écran, le focus ne doit pas retomber sur <body>.
+   * `focus` à faux : la page est montrée, le focus reste où il est (annuler depuis la barre).
    */
   const jumpTo = useCallback(
-    (id: string, offset?: number) => {
+    (id: string, offset?: number, focus = true) => {
       const at = pagePosition(id);
       if (!at) return;
       at.el.scrollTo({
@@ -858,10 +839,14 @@ export function NotebookEditor({ page }: { page: Page }) {
         const covered = bar.getBoundingClientRect().bottom - at.el.getBoundingClientRect().top;
         if (covered > 0) at.el.scrollTo({ top: at.el.scrollTop - covered, behavior: 'auto' });
       }
-      focusAfter.current = focusPage(id) ? null : id;
+      if (focus) focusAfter.current = focusPage(id) ? null : id;
     },
     [pagePosition, focusPage, scale],
   );
+  const jumpToRef = useRef(jumpTo);
+  useLayoutEffect(() => {
+    jumpToRef.current = jumpTo;
+  });
 
   const [trail, setTrail] = useState<TrailEntry[]>([]);
   const mounted = useRef(true);
@@ -938,6 +923,132 @@ export function NotebookEditor({ page }: { page: Page }) {
     },
     [persist, goTo],
   );
+
+  /**
+   * Montre une page que l'on vient d'ajouter ou de retrouver, au rendu suivant (une page neuve
+   * n'est dans la table des positions qu'alors, d'où la dernière version de `jumpTo`). Par un
+   * saut, comme après un lien : la page voisine arrive sans animation, et son haut, où un
+   * planificateur met ses onglets, ne finit pas sous la barre du carnet. `focus` : elle prend le
+   * focus, tout de suite si elle est montée, sinon à son arrivée à l'écran.
+   */
+  const showPage = useCallback((id: string, focus: boolean) => {
+    requestAnimationFrame(() => jumpToRef.current(id, undefined, focus));
+  }, []);
+
+  /**
+   * Duplique une page (#666), entière ou vierge : la copie est placée juste après, affichée, et
+   * reçoit le focus ; « Annuler » la retire. Elle part au cœur par l'enregistrement ordinaire,
+   * avec ses tracés (page marquée modifiée).
+   *
+   * Le carnet ouvert est allégé : une page jamais affichée n'a pas ses tracés, seulement leur
+   * nombre. Ils sont lus avant la copie ; s'ils ne peuvent pas l'être, rien n'est copié plutôt
+   * qu'une page vide.
+   */
+  const duplicate = useCallback(
+    async (id: string, mode: DuplicateMode) => {
+      const source = latest.current.pages.find((p) => p.id === id);
+      if (!source || lockedRef.current) return;
+      let base = latest.current;
+      if (mode === 'full' && !source.strokes) {
+        const read = await backend.getNotebookPages(page.id, [id]).catch(() => null);
+        // Carnet fermé, ou passé en lecture seule (#646), pendant la lecture.
+        if (!mounted.current || lockedRef.current) return;
+        const strokes = read?.[id];
+        // Lecture en échec, ou page inconnue du cœur alors qu'elle annonce des tracés.
+        if (!read || (!strokes && strokeCount(source) > 0))
+          return void toast(t('ink.pages.duplicateFailed'), 'error');
+        // Relu après l'attente : les pages ont pu changer entre-temps.
+        base = withLoadedStrokes(latest.current, { [id]: strokes ?? [] });
+      }
+      const result = duplicatePage(base, id, mode);
+      if ('refused' in result) {
+        // Page retirée pendant la lecture (`missing`) : il n'y a plus rien à copier ni à dire.
+        if (result.refused !== 'missing')
+          toast(
+            t(result.refused === 'size' ? 'ink.pages.duplicateSize' : 'ink.pages.duplicateFailed'),
+            'error',
+          );
+        return;
+      }
+      latest.current = result.notebook;
+      setNotebook(result.notebook);
+      setHistory((h) => ({ undo: [...h.undo.slice(-99), { added: result.pageId }], redo: [] }));
+      persist(result.notebook, result.pageId);
+      showPage(result.pageId, true);
+    },
+    [page.id, persist, showPage, t],
+  );
+
+  /* ── Annuler, rétablir : une page modifiée, une page dupliquée ───────── */
+
+  const restore = (from: 'undo' | 'redo') => {
+    const entry = history[from].at(-1);
+    if (!entry) return;
+    const forget = () => setHistory((h) => ({ ...h, [from]: h[from].slice(0, -1) }));
+    // L'étape passe d'une pile à l'autre, sous sa forme inverse.
+    const swap = (back: HistoryEntry) =>
+      setHistory((h) =>
+        from === 'undo'
+          ? { undo: h.undo.slice(0, -1), redo: [...h.redo, back] }
+          : { undo: [...h.undo, back], redo: h.redo.slice(0, -1) },
+      );
+    if ('added' in entry) {
+      // Duplication annulée (#666) : la copie est retirée, gardée entière pour être rétablie.
+      // Page supprimée depuis, ou restée seule dans le carnet : l'étape est oubliée.
+      const result = takePage(latest.current, entry.added);
+      if (!result) return forget();
+      // La page d'avant (celle d'origine, sauf déplacement) : on y revient, et le focus la suit
+      // s'il était sur la copie, pour ne pas retomber sur <body>.
+      const near = result.taken.after ?? result.notebook.pages[0].id;
+      const held = document.activeElement?.closest(
+        `[data-page-id="${entry.added}"], [data-thumb="${entry.added}"]`,
+      );
+      swap({ taken: result.taken });
+      if (held) focusAfter.current = focusPage(near) ? null : near;
+      if (selectionRef.current?.pageId === entry.added) setSelection(null);
+      latest.current = result.notebook;
+      setNotebook(result.notebook);
+      dirty.current.delete(entry.added);
+      persist(result.notebook);
+      showPage(near, false);
+      return;
+    }
+    if ('taken' in entry) {
+      // Duplication rétablie : la même page, avec ses identifiants et ce qu'elle portait.
+      const next = putPageBack(latest.current, entry.taken);
+      if (!next) return forget();
+      const id = entry.taken.page.id;
+      swap({ added: id });
+      latest.current = next;
+      setNotebook(next);
+      // Ses tracés repartent au cœur, qui n'a plus sa ligne.
+      persist(next, id);
+      // Le focus la suit s'il était dans les pages ; un bouton de la barre garde le sien.
+      const inPages =
+        document.activeElement === document.body ||
+        !!columnRef.current?.contains(document.activeElement);
+      showPage(id, inPages);
+      return;
+    }
+    const target = latest.current.pages.find((p) => p.id === entry.pageId);
+    // Page supprimée depuis : l'étape est oubliée.
+    if (!target) return forget();
+    swap(snapshot(target));
+    const next = setPageObjects(
+      setPageStrokes(latest.current, entry.pageId, entry.strokes),
+      entry.pageId,
+      {
+        images: entry.images ?? [],
+        texts: entry.texts ?? [],
+      },
+    );
+    latest.current = next;
+    setNotebook(next);
+    persist(next, entry.pageId);
+  };
+  // Touches et modificateurs exacts : Ctrl+Maj+Z rétablit (avant, il annulait).
+  useShortcut('undo', () => restore('undo'));
+  useShortcut('redo', () => restore('redo'));
 
   const moveTo = useCallback(
     (id: string, to: number) => {
@@ -1496,6 +1607,7 @@ export function NotebookEditor({ page }: { page: Page }) {
             current={current.id}
             onGo={goTo}
             onInsert={addPage}
+            onDuplicate={(id, mode) => void duplicate(id, mode)}
             onMove={moveTo}
             onRemove={(id) => void remove(id)}
             onNeed={need}

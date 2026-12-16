@@ -1007,6 +1007,66 @@ fn run(dir: &Path) {
         None,
         "seule sa page est réécrite (#2), en différé hors du fil de l'interface",
     );
+    // Page dupliquée (#666), comme l'interface l'enregistre : la copie juste après sa page, avec
+    // ses tracés sous d'autres identifiants (`strokes`), ou sans aucun (« Dupliquer vierge ») ;
+    // les autres pages partent sans les leurs. Les tracés de la page sont lus avant, comme pour
+    // une page jamais affichée (hors mesure : c'est la ligne « Tracés de 3 pages affichées »).
+    // La copie est retirée ensuite, hors mesure aussi : le carnet reste à 200 pages pour la suite.
+    let copies = std::cell::Cell::new(0);
+    let duplicate = |strokes: bool| {
+        copies.set(copies.get() + 1);
+        let n = copies.get();
+        let mut content = light.content.clone();
+        let mut copy = content["pages"][1].clone();
+        let source = copy["id"].as_str().expect("page").to_owned();
+        let mut list = Vec::new();
+        if strokes {
+            let read = store
+                .notebook_pages(&marks.heavy_notebook, std::slice::from_ref(&source))
+                .expect("tracés");
+            list = read[&source].as_array().expect("tracés").clone();
+            for (index, stroke) in list.iter_mut().enumerate() {
+                stroke["id"] = serde_json::json!(format!("copie-{n}-{index}"));
+            }
+        }
+        let page = copy.as_object_mut().expect("page");
+        page.remove("strokeCount");
+        page.insert("id".into(), serde_json::json!(format!("copie-{n}")));
+        page.insert("strokes".into(), Value::Array(list));
+        content["pages"].as_array_mut().expect("pages").insert(2, copy);
+        let write = |content: Value| {
+            let patch = PagePatch {
+                content: Some(content),
+                ..Default::default()
+            };
+            store.update_page(&marks.heavy_notebook, patch).expect("carnet");
+        };
+        let start = Instant::now();
+        write(content);
+        let elapsed = start.elapsed().as_secs_f64() * 1e3;
+        write(light.content.clone());
+        elapsed
+    };
+    let one = [light.content["pages"][1]["id"].as_str().expect("page").to_owned()];
+    let (cold, warm, _) = twice(|| store.notebook_pages(&marks.heavy_notebook, &one).expect("page"));
+    add(
+        "Tracés d'une page jamais affichée, lus avant sa copie",
+        (cold, warm),
+        None,
+        "250 tracés ; la copie n'est jamais faite sans eux (#666)",
+    );
+    add(
+        "Page vierge dupliquée dans le carnet de 200 pages, sans états Yjs",
+        (duplicate(false), duplicate(false)),
+        None,
+        "une ligne de plus, les 200 autres changent de rang (#666)",
+    );
+    add(
+        "Page de 250 tracés dupliquée dans le carnet de 200 pages, sans états Yjs",
+        (duplicate(true), duplicate(true)),
+        None,
+        "la copie part avec ses tracés, la page d'origine garde les siens",
+    );
     // Retour de la corbeille : seule la restauration est mesurée. Sans états Yjs d'abord.
     // `received` : mise à jour d'un autre appareil, arrivée pendant que le carnet est à la corbeille.
     let restore = |received: Option<(String, Vec<u8>)>| {
@@ -1039,6 +1099,18 @@ fn run(dir: &Path) {
         (cold, warm),
         None,
         "seul l'état de sa page est relu et complété (#109)",
+    );
+    add(
+        "Page vierge dupliquée dans le carnet de 200 pages, avec états Yjs",
+        (duplicate(false), duplicate(false)),
+        None,
+        "l'ordre du carnet et l'état de la copie seulement (#666)",
+    );
+    add(
+        "Page de 250 tracés dupliquée dans le carnet de 200 pages, avec états Yjs",
+        (duplicate(true), duplicate(true)),
+        None,
+        "l'état de la copie est amorcé avec ses tracés",
     );
     // Carnet synchronisé : au retour, il rejoint ses états (ils ont pu avancer pendant la
     // corbeille). Rien reçu entre-temps, puis un tracé reçu d'un autre appareil sur une page.

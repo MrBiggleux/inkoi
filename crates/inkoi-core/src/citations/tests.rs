@@ -285,6 +285,38 @@ fn a_notebook_image_and_pdf_background_are_cited() {
     }
 }
 
+/// Page de carnet dupliquée (#666) : la copie cite le même PDF que sa page d'origine, sans le
+/// recopier. Retirer l'une des deux pages ne rend pas le fichier inutilisé tant que l'autre le
+/// cite ; les deux retirées, il n'est plus cité par le carnet (il reste « gardé » par ses versions).
+#[test]
+fn a_pdf_cited_by_a_page_and_by_its_copy_stays_cited_until_both_are_gone() {
+    let b = Bench::new();
+    let pdf = b.file(&uuid("pdf"));
+    let background = json!({ "ref": pdf, "page": 4, "width": 841.89, "height": 595.28 });
+    let page = |id: &str| json!({ "id": id, "strokes": [], "pdf": background });
+    let blank = json!({ "id": "notes", "strokes": [] });
+    let notebook = b.page(
+        PageKind::Notebook,
+        "Planificateur",
+        json!({ "pages": [page("semaine"), page("copie"), blank] }),
+    );
+    let found = b.of(&pdf);
+    assert_eq!(found.status, CITED);
+    assert_eq!(found.citations.len(), 1, "une citation par carnet");
+    // La page d'origine retirée : la copie le cite encore. Et inversement.
+    for kept in ["copie", "semaine"] {
+        b.write(&notebook, json!({ "pages": [page(kept), blank] }));
+        let (status, places) = b.places(&pdf);
+        assert_eq!(status, CITED, "cité par « {kept} »");
+        assert!(places.contains(&CitationPlace::Page), "{places:?}");
+    }
+    // Les deux retirées : plus aucune page ne le cite.
+    b.write(&notebook, json!({ "pages": [blank] }));
+    let (status, places) = b.places(&pdf);
+    assert_ne!(status, CITED);
+    assert!(!places.contains(&CitationPlace::Page), "{places:?}");
+}
+
 /// Tableau blanc (ADR 0023) : ses images sont dans les lignes de ses régions, plus dans
 /// `pages.content`. Une image y est citée par la page, puis gardée par une version (un morceau
 /// par région) et par la corbeille.

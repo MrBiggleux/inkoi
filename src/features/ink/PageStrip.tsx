@@ -14,13 +14,14 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, CopyPlus, LayoutTemplate, Plus, Trash2 } from 'lucide-react';
 import { memo, useEffect, useMemo, useRef } from 'react';
 import { isMenuKey, openMenu, openMenuFrom, type MenuItem } from '@/bestiaire/contextMenu';
 import { useT } from '@/i18n';
 import { pagePaper, strokeCount } from '@/lib/notebook';
-import type { NotebookContent, NotebookPage } from '@/lib/types';
-import { pageSize } from './pageSize';
+import type { InkStroke, NotebookContent, NotebookPage } from '@/lib/types';
+import type { DuplicateMode } from './notebookPages';
+import { pageSize, type PageSize } from './pageSize';
 import { paperDataUri } from './paper';
 import { outlineToSvgPath, paintOrder, strokeOutline } from './strokes';
 import { readPdfBackground } from './pdfBackground';
@@ -31,6 +32,8 @@ interface StripProps {
   current: string | null;
   onGo: (id: string) => void;
   onInsert: (afterId: string) => void;
+  /** Copie de la page, placée juste après : entière, ou son seul modèle (#666). */
+  onDuplicate: (id: string, mode: DuplicateMode) => void;
   onMove: (id: string, to: number) => void;
   onRemove: (id: string) => void;
   /** Miniatures à l'écran dont les tracés ne sont pas encore lus. */
@@ -38,7 +41,8 @@ interface StripProps {
 }
 
 /**
- * Miniatures des pages (#2) : aller à une page, insérer après, monter, descendre, supprimer
+ * Miniatures des pages (#2) : aller à une page, insérer après, dupliquer (entière ou vierge,
+ * #666), monter, descendre, supprimer
  * (menu au clic droit ou touche Menu / Maj+F10), réordonner en glissant ou au clavier
  * (Alt+↑ / Alt+↓). Les tracés d'une miniature ne sont lus que lorsqu'elle s'affiche. Toutes les
  * miniatures ont la même largeur, et chacune la hauteur de sa page (`pageSize`, ADR 0022 §5) ;
@@ -49,6 +53,7 @@ export function PageStrip({
   current,
   onGo,
   onInsert,
+  onDuplicate,
   onMove,
   onRemove,
   onNeed,
@@ -90,6 +95,17 @@ export function PageStrip({
       icon: <Plus size={14} />,
       onClick: () => onInsert(page.id),
     },
+    {
+      label: t('ink.pages.duplicate'),
+      icon: <CopyPlus size={14} />,
+      onClick: () => onDuplicate(page.id, 'full'),
+    },
+    {
+      label: t('ink.pages.duplicateBlank'),
+      icon: <LayoutTemplate size={14} />,
+      onClick: () => onDuplicate(page.id, 'blank'),
+    },
+    '-',
     {
       label: t('ink.pages.moveUp'),
       icon: <ArrowUp size={14} />,
@@ -214,23 +230,45 @@ const Thumb = memo(function Thumb({
         >
           <img src={paperUri} alt="" draggable={false} />
           {pdf && <PdfLayer bg={pdf} page={size} />}
-          {page.strokes && (
-            <svg viewBox={`0 0 ${size.width} ${size.height}`} aria-hidden>
-              {paintOrder(page.strokes.slice(0, 600)).map((stroke) => (
-                <path
-                  key={stroke.id}
-                  d={outlineToSvgPath(strokeOutline(stroke))}
-                  fill={stroke.color}
-                  opacity={stroke.tool === 'highlighter' ? 0.35 : 1}
-                />
-              ))}
-            </svg>
-          )}
+          {page.strokes && <ThumbInk strokes={page.strokes} size={size} />}
         </span>
         <span className="page-thumb-number" aria-hidden>
           {index + 1}
         </span>
       </button>
     </li>
+  );
+});
+
+/**
+ * Encre d'une miniature : les 600 premiers tracés de la page, en SVG. À part et mémoïsée : une
+ * page insérée, dupliquée ou supprimée change le rang ou le total de chaque miniature, qui sont
+ * donc toutes rendues de nouveau, mais leur encre n'est recalculée que si leurs tracés ont changé
+ * (la liste et la taille sont les mêmes objets d'un rendu à l'autre). Sans cela, dupliquer une
+ * page d'un carnet de 200 pages retraçait le contour des tracés de toutes les miniatures déjà
+ * lues (#666, docs/PERFORMANCE.md).
+ *
+ * Astuce React : `memo` compare les props par identité. Un état immuable s'y prête : tant que la
+ * page n'est pas modifiée, `page.strokes` reste le même tableau. C'est l'équivalent d'un
+ * composant Angular en `ChangeDetectionStrategy.OnPush`.
+ */
+const ThumbInk = memo(function ThumbInk({
+  strokes,
+  size,
+}: {
+  strokes: InkStroke[];
+  size: PageSize;
+}) {
+  return (
+    <svg viewBox={`0 0 ${size.width} ${size.height}`} aria-hidden>
+      {paintOrder(strokes.slice(0, 600)).map((stroke) => (
+        <path
+          key={stroke.id}
+          d={outlineToSvgPath(strokeOutline(stroke))}
+          fill={stroke.color}
+          opacity={stroke.tool === 'highlighter' ? 0.35 : 1}
+        />
+      ))}
+    </svg>
   );
 });

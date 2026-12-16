@@ -1,5 +1,6 @@
 import { newPageId, pagePaper } from '@/lib/notebook';
 import type { InkStroke, NotebookContent, NotebookPage } from '@/lib/types';
+import { sizeCanBeCopied } from './pageSize';
 import type { PdfBackground } from './pdfBackground';
 
 /**
@@ -121,6 +122,115 @@ export function insertPdfPages(
   const pages = [...notebook.pages];
   pages.splice(at, 0, ...added);
   return [{ ...notebook, pages }, added[0].id];
+}
+
+/** Ce que l'on copie d'une page : tout ce qui est posé dessus, ou son seul modèle. */
+export type DuplicateMode = 'full' | 'blank';
+
+/**
+ * Pourquoi une page n'est pas copiée : elle n'est plus dans le carnet (`missing`), ses tracés ne
+ * sont pas chargés (`unloaded`), ou elle porte une taille que le cœur refuserait sur une page
+ * neuve (`size`).
+ */
+export type DuplicateRefusal = 'missing' | 'unloaded' | 'size';
+
+/** Copie d'une liste d'objets d'une page (tracés, images, textes, décorations) : mêmes objets, nouveaux identifiants. */
+const withNewIds = <T>(list: readonly T[], newId: () => string): T[] =>
+  list.map((item) =>
+    item && typeof item === 'object' && !Array.isArray(item) ? { ...item, id: newId() } : item,
+  );
+
+/**
+ * Copie d'une page, placée juste après elle (#666). Rend le carnet et l'identifiant de la copie,
+ * ou la raison du refus.
+ *
+ * - `full` : le papier, la taille, le fond PDF, les tracés, les images, les textes et les
+ *   décorations ;
+ * - `blank` : le papier, la taille et le fond PDF seulement, pour réutiliser un modèle (la page
+ *   d'un planificateur).
+ *
+ * Seuls ces champs sont repris, et tels que la page les porte : un papier hérité du carnet le
+ * reste, une taille n'est jamais inventée (lot 4 de l'ADR 0022), et un champ que cette version ne
+ * connaît pas n'est pas recopié (il pourrait porter des identifiants). Le fond PDF est cité, pas
+ * recopié : même pièce jointe, même page du PDF. La page, ses tracés, ses objets et ses
+ * décorations reçoivent de nouveaux identifiants ; les points d'un tracé ne sont pas recopiés
+ * (état immuable : aucune opération ne les modifie sur place).
+ *
+ * **Les tracés doivent être chargés** pour une copie entière : l'interface ouvre un carnet
+ * allégé, où une page jamais affichée n'a que leur nombre (`strokeCount`). Copiée ainsi, elle
+ * arriverait au cœur comme une page neuve sans tracés, donc vide. L'appelant les lit avant
+ * (`getNotebookPages`, puis `withLoadedStrokes`).
+ */
+export function duplicatePage(
+  notebook: NotebookContent,
+  id: string,
+  mode: DuplicateMode,
+  newId: () => string = newPageId,
+): { notebook: NotebookContent; pageId: string } | { refused: DuplicateRefusal } {
+  const index = notebook.pages.findIndex((p) => p.id === id);
+  const source = notebook.pages[index];
+  if (!source) return { refused: 'missing' };
+  if (mode === 'full' && !source.strokes) return { refused: 'unloaded' };
+  if (!sizeCanBeCopied(source)) return { refused: 'size' };
+  const copy: NotebookPage = { id: newId() };
+  if (source.paper !== undefined) copy.paper = source.paper;
+  if (source.paperColor !== undefined) copy.paperColor = source.paperColor;
+  if (source.size !== undefined) copy.size = source.size;
+  if (source.pdf !== undefined) copy.pdf = source.pdf;
+  copy.strokes = mode === 'full' ? withNewIds(source.strokes ?? [], newId) : [];
+  if (mode === 'full')
+    for (const key of ['images', 'texts', 'decorations'] as const) {
+      const list = source[key];
+      if (list?.length) copy[key] = withNewIds(list, newId);
+    }
+  const pages = [...notebook.pages];
+  pages.splice(index + 1, 0, copy);
+  return { notebook: { ...notebook, pages }, pageId: copy.id };
+}
+
+/** Page retirée que l'on peut remettre : elle-même, la page qui la précédait et son rang. */
+export interface TakenPage {
+  page: NotebookPage;
+  /** Identifiant de la page d'avant ; `null` pour la première du carnet. */
+  after: string | null;
+  index: number;
+}
+
+/**
+ * Retire une page pour pouvoir la remettre (annuler une duplication, #666). `null` si elle n'est
+ * plus là, si c'est la dernière du carnet, ou si ses tracés ne sont pas chargés : sa ligne
+ * disparaît du cœur avec eux, et la remettre sans eux la rendrait vide.
+ */
+export function takePage(
+  notebook: NotebookContent,
+  id: string,
+): { notebook: NotebookContent; taken: TakenPage } | null {
+  const index = notebook.pages.findIndex((p) => p.id === id);
+  const page = notebook.pages[index];
+  if (!page?.strokes || notebook.pages.length <= 1) return null;
+  return {
+    notebook: { ...notebook, pages: notebook.pages.filter((p) => p.id !== id) },
+    taken: { page, after: notebook.pages[index - 1]?.id ?? null, index },
+  };
+}
+
+/**
+ * Remet une page retirée par `takePage` : après la page qui la précédait, où qu'elle soit
+ * maintenant ; si celle-ci n'est plus là, à son rang d'avant (borné au carnet). `null` si une
+ * page porte déjà son identifiant.
+ */
+export function putPageBack(notebook: NotebookContent, taken: TakenPage): NotebookContent | null {
+  if (notebook.pages.some((p) => p.id === taken.page.id)) return null;
+  const before = taken.after === null ? -1 : notebook.pages.findIndex((p) => p.id === taken.after);
+  const at =
+    taken.after === null
+      ? 0
+      : before >= 0
+        ? before + 1
+        : Math.min(taken.index, notebook.pages.length);
+  const pages = [...notebook.pages];
+  pages.splice(at, 0, taken.page);
+  return { ...notebook, pages };
 }
 
 /** Retire une page ; la dernière reste toujours. */
