@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.2.0-beta.15](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.14...v0.2.0-beta.15) (2026-12-16)
+
+
+### ✨ Nouveautés
+
+* **sync:** synchroniser la bibliothèque de décorations ([#674](https://github.com/MrBiggleux/inkoi/issues/674)) ([8b80e9a](https://github.com/MrBiggleux/inkoi/commit/8b80e9a8227fd183b712656915a3ed897f626a4d))
+
+
+### 🐛 Corrections
+
+* **export:** reprendre le fond PDF d'un carnet à l'impression ([#673](https://github.com/MrBiggleux/inkoi/issues/673)) ([5874f5b](https://github.com/MrBiggleux/inkoi/commit/5874f5b21e4ff0948c97696f9c373af5d41b8c67))
+* **export:** une seule feuille par page d'un carnet imprimé sur macOS ([#677](https://github.com/MrBiggleux/inkoi/issues/677)) ([68aaa0f](https://github.com/MrBiggleux/inkoi/commit/68aaa0f3c644435a81e321878f83f45c697fbabc)), closes [#675](https://github.com/MrBiggleux/inkoi/issues/675)
+
 ## [0.2.0-beta.14](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.13...v0.2.0-beta.14) (2026-12-16)
 
 
