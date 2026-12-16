@@ -283,6 +283,7 @@ export const settings = {
         kept: 'Gardées · {count}',
         unknown: 'Inconnues · {count}',
         aside: 'Mises de côté · {count}',
+        decor: 'Décors · {count}',
       },
       summary: {
         one: '{count} pièce jointe, {size}',

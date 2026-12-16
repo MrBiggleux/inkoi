@@ -35,6 +35,7 @@ import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
 import {
   counts,
+  DECOR_LIBRARY_KEY,
   displayName,
   FILTERS,
   kindOf,
@@ -869,7 +870,7 @@ function CitationList({
 
 /** Nom d'un réglage cité : ceux que l'on connaît, sinon « un réglage de l'application ». */
 function settingLabel(t: Translate, key: string) {
-  return key === 'decor.library'
+  return key === DECOR_LIBRARY_KEY
     ? t('settings.data.attachments.decorLibrary')
     : t('settings.data.attachments.setting');
 }

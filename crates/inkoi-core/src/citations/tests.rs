@@ -451,6 +451,73 @@ fn a_page_icon_or_cover_naming_a_file_is_cited() {
     assert_eq!(b.places(&cover), (CITED, vec![CitationPlace::Page]));
 }
 
+/// Bibliothèque rangée en collections (#663) : chaque image porte sa collection, ses étiquettes
+/// et son empreinte. Elle reste citée par le réglage, avec son nom, jamais proposée au nettoyage.
+/// Retirée de la bibliothèque (collection retirée), elle reste citée par la page où elle est posée.
+#[test]
+fn a_library_of_collections_stays_cited_and_a_placed_sticker_survives_its_collection() {
+    let b = Bench::new();
+    let stickers: Vec<String> = (0..300).map(|_| b.file(&uuid("png"))).collect();
+    let alone = b.file(&uuid("svg"));
+    let entry = |index: usize, id: &String| {
+        json!({
+            "id": id,
+            "name": format!("Forme Bleu {index}"),
+            "kind": "png",
+            "collection": "Stickers",
+            "tags": ["Stickers", "Bleu", "Formes"],
+            "hash": format!("{index:016x}"),
+            "origin": "files",
+        })
+    };
+    let mut library: Vec<Value> = stickers.iter().enumerate().map(|(i, id)| entry(i, id)).collect();
+    // Une entrée d'avant les collections, à côté des nouvelles.
+    library.push(json!({ "id": alone, "name": "Fougère", "kind": "svg" }));
+    b.store.set_setting("decor.library", &Value::Array(library)).unwrap();
+    // Un sticker posé sur un document, un autre sur une page de carnet.
+    let doc = b.page(
+        PageKind::Document,
+        "Journal de bord",
+        json!({
+            "type": "doc",
+            "attrs": { "decorations": [{ "id": "d1", "type": "image", "ref": stickers[0], "x": 500, "y": 80, "size": 220 }] },
+            "content": [{ "type": "paragraph" }],
+        }),
+    );
+
+    let inventory = b.inventory();
+    assert_eq!(inventory.files.len(), 301);
+    assert!(
+        inventory.files.iter().all(|file| file.status == CITED),
+        "aucune orpheline"
+    );
+    let found = b.of(&stickers[7]);
+    assert_eq!(found.name.as_deref(), Some("Forme Bleu 7"));
+    assert_eq!(
+        (found.citations[0].place, found.citations[0].title.as_str()),
+        (CitationPlace::Settings, "decor.library")
+    );
+    assert_eq!(
+        b.places(&stickers[0]).1,
+        vec![CitationPlace::Page, CitationPlace::Settings]
+    );
+
+    // La collection est retirée : seule l'image d'avant reste dans la bibliothèque.
+    b.store
+        .set_setting(
+            "decor.library",
+            &json!([{ "id": alone, "name": "Fougère", "kind": "svg" }]),
+        )
+        .unwrap();
+    // Le sticker posé reste cité par sa page : la décoration reste affichée.
+    let placed = b.of(&stickers[0]);
+    assert_eq!(placed.status, CITED);
+    assert_eq!(placed.citations[0].page_id.as_deref(), Some(doc.as_str()));
+    // Ceux qui ne sont posés nulle part ne sont plus cités : le nettoyage pourra les proposer.
+    assert_eq!(b.of(&stickers[7]).status, AttachmentStatus::Orphan);
+    assert_eq!(b.of(&alone).status, CITED);
+}
+
 #[test]
 fn the_decoration_library_and_a_space_icon_are_cited() {
     let b = Bench::new();

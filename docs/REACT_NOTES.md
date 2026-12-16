@@ -782,3 +782,25 @@ AttachmentsDialog.tsx`, M2.2). Des milliers de boutons tabulables rendraient la 
      chaque tracé, puisque la liste des pages change alors d'identité, et avec elle l'écoute du défilement.
      Côté Angular : un `pipe` pur ne recalcule que si sa référence d'entrée change, ce qui revient au premier
      moyen ; le second est un `distinctUntilChanged` avec un comparateur, posé sur le flux des pages.
+- **Une frappe qui passe devant un filtre lourd : `useDeferredValue`** (`features/decor/ImageLibrary.tsx`, #663).
+  La recherche de « Mes images » filtre jusqu'à 5 000 images. Le champ est lié à `query`, mis à jour à chaque
+  touche ; le filtre, lui, lit `useDeferredValue(query)`, une copie que React laisse en retard d'un rendu quand
+  il a mieux à faire. La lettre tapée s'affiche tout de suite, la grille suit dès que le navigateur a un instant,
+  et une frappe rapide saute les filtres intermédiaires. Pas de minuterie à régler ni à nettoyer, contrairement à
+  un `debounce`. Côté Angular, c'est ce que l'on écrit avec `valueChanges.pipe(debounceTime(…))` ou un `signal`
+  lu dans un `computed`, sans avoir à choisir de délai.
+- **Une grille virtualisée se virtualise par rangées** (même fichier). `useVirtualizer` compte des lignes, pas
+  des cases : la grille lui donne `Math.ceil(images.length / colonnes)` rangées de hauteur fixe, et chaque rangée
+  rend ses `colonnes` vignettes. Le nombre de colonnes vient de la largeur mesurée (`ResizeObserver`, lu dans un
+  `useLayoutEffect` pour que le premier dessin soit déjà juste). Les vignettes sont en `memo` avec des fonctions
+  stables (`useCallback`) : défiler ne redessine que les rangées qui entrent. Le focus au clavier est un « roving
+  tabindex » (`useGridKeys`) : la vignette visée peut ne pas être montée, on fait défiler d'abord
+  (`scrollToIndex`), on pose le focus à l'image suivante. Côté Angular : `cdk-virtual-scroll-viewport` avec un
+  `*cdkVirtualFor` sur des rangées, et `trackBy`.
+- **Un travail long hors des composants** (`features/decor/importJob.ts`). L'import d'une collection dure plus
+  longtemps que la fenêtre qui l'a lancé : il vit dans un magasin Zustand (`useDecorImport`), pas dans un
+  `useState`. Le composant ne fait que lire `phase`, `progress` et appeler `cancel()` ; fermé puis rouvert, il
+  retrouve l'import où il en est. Ce qui n'a pas à redessiner l'écran (les fichiers à relire, la demande
+  d'arrêt) reste dans des variables de la fermeture du magasin, hors de l'état. Côté Angular, c'est un service
+  `providedIn: 'root'` qui expose un `BehaviorSubject` : le composant s'y abonne, le service survit à sa
+  destruction.

@@ -2343,3 +2343,106 @@ sur la branche), comme dans la section du dessus.
 Ce que la mesure ne couvre pas : un coffre qui a des fichiers non téléchargés (la copie refusée sonde alors chaque
 fichier du coffre, une fois, pour les compter), un dossier sur un partage réseau (chaque sonde y coûte un aller et
 retour), et les attributs demandés à macOS ou à Windows après une lecture en échec.
+
+### Collections de stickers dans « Mes images » (#663, 16 décembre 2026)
+
+La bibliothèque des décors passe de 200 à 5 000 images, importées par zips entiers. Elle reste **un seul réglage**,
+`decor.library`, réécrit en entier à chaque changement : la question était de savoir s'il tient, ou s'il faut une table.
+Mesuré à 200 images (le plafond d'avant), à 5 000 (le nouveau) et à 20 000 (au-delà, pour dire ce qui limite). Session
+cloud Linux (Xeon 2,3 GHz, 4 cœurs), images fabriquées par un script (formes dessinées, aucune image du commerce).
+
+**Cœur** (`--run`, build `--release`, deux passages). Chaque image de la bibliothèque porte un nom, sa collection,
+trois étiquettes, une empreinte et son origine ; un fichier par image est posé dans le dossier des pièces jointes.
+
+| Mesure (ms, froid / chaud)                                             | 200 images | 5 000 images  | 20 000 images     |
+| ---------------------------------------------------------------------- | ---------- | ------------- | ----------------- |
+| Taille du réglage (JSON)                                               | 40 ko      | 1 015 ko      | 4 073 ko          |
+| Écriture du réglage (`set_setting`, sur l'écrivain)                    | 0,5 / 0,2  | 4,8 à 7,3 / 3 | 28 à 32 / 14 à 15 |
+| Lecture du réglage (`get_setting`)                                     | 0,3 / 0,8  | 6,6 / 5       | 32 à 33 / 18 à 19 |
+| Pièces jointes et leurs citations, bibliothèque comprise (`inventory`) | 631 à 787  | 774 à 799     | 1 162 à 1 263     |
+| Fichiers du dossier pendant cette mesure                               | 2 050      | 6 850         | 21 850            |
+| Images de la bibliothèque dites orphelines                             | 0          | 0             | 0                 |
+
+- Sans bibliothèque, l'inventaire des 2 050 fichiers de la base de référence prend 634 à 783 ms dans cette session
+  (337 à 356 ms sur la machine des tableaux du dessus) : 4 800 images de plus lui coûtent de l'ordre de 100 ms, 19 800
+  de l'ordre de 500 ms. C'est la liste du dossier et le repérage de plus d'identifiants, pas la lecture du réglage.
+- Toutes les images de la bibliothèque sortent citées par le réglage (`CitationPlace::Settings`), avec leur nom :
+  l'exemple le vérifie aux trois tailles, et un essai du cœur vérifie qu'un sticker posé sur une page reste cité
+  quand sa collection est retirée de la bibliothèque.
+- **Pas de table, donc pas de migration.** À 5 000 images, écrire le réglage coûte 3 à 7 ms, à chaque changement
+  de la bibliothèque seulement (un import l'écrit une fois par seconde au plus) ; le lire, 5 à 7 ms, une fois, à la
+  première ouverture du sélecteur. Une table par image éviterait de réécrire 1 Mo pour retirer une image, mais
+  demanderait une migration, une sauvegarde, de nouvelles commandes et une source de plus pour le calcul des
+  citations, pour un gain que ces mesures ne montrent pas.
+
+**Interface** (moteur de démonstration, Chromium sans écran, 1 280 × 800 ; bibliothèque écrite d'avance, deux
+collections, quinze étiquettes ; vignettes de 800 px). Chromium peint ici en rendu logiciel : le flou derrière la
+fenêtre du sélecteur double le temps d'une image. Les lignes « sans le flou » le coupent, comme pour la liste des
+pièces jointes plus haut.
+
+| Mesure (ms)                                                         | 200 images  | 5 000 images | 20 000 images |
+| ------------------------------------------------------------------- | ----------- | ------------ | ------------- |
+| Ouverture de « Mes images », jusqu'aux vignettes chargées           | 117 à 129   | 121          | 212           |
+| Vignettes montées à l'ouverture, puis au plus pendant le défilement | 36, puis 38 | 36, puis 60  | 36, puis 60   |
+| Filtre par étiquette, du clic au résultat dessiné (médiane, 95ᵉ)    | 53 / 83     | 59 / 81      | 61 / 124      |
+| Le même, sans le flou                                               | 34 / 48     | 41 / 54      | 53 / 67       |
+| Recherche : de la dernière lettre au résultat dessiné               | 54 à 57     | 72           | 63            |
+| Images dessinées pendant la frappe (médiane, 95ᵉ)                   | 33 / 67     | 33 / 50      | 33 / 100      |
+| Défilement de la grille, 60 px par image (médiane, 95ᵉ)             | 33 / 50     | 33 / 50      | 33 / 50       |
+| Le même, sans le flou                                               | 16,7 / 16,8 | 16,7 / 16,8  | 16,7 / 16,8   |
+| Tas JavaScript                                                      | 116 Mo      | 123 Mo       | 148 Mo        |
+
+- La grille est virtualisée par rangées : 36 à 60 vignettes montées, quelle que soit la taille de la bibliothèque.
+  Le défilement tient la cadence de l'écran (16,7 ms) aux trois tailles une fois le flou coupé.
+- Le filtre et la recherche parcourent un index calculé une fois par changement de la bibliothèque (texte replié et
+  clés des étiquettes) : 5 000 images se filtrent en moins de temps qu'une image à l'écran. La frappe passe devant
+  le filtre (`useDeferredValue`).
+- La mesure à 20 000 est faite avec le plafond relevé le temps de l'essai (`MAX_LIBRARY_IMAGES`). Ni le réglage ni
+  le sélecteur ne limitent à cette taille. Ce qui limite est ailleurs : le poids des pièces jointes, donc du coffre
+  de synchronisation (11 ko par image ici, davantage pour des images détaillées), la durée de l'import, et
+  l'inventaire des pièces jointes qui passe la seconde. Le plafond reste à 5 000, la cible de l'issue.
+
+**Import** (mêmes conditions). Cinq zips de 13 à 15 Mo, de la forme du cas réel : dix couleurs de 168 images
+(formes et numéros de 700 × 700 px en palette, icônes de 700 × 700 px en RVBA, post-it de 2000 × 2000 px), 42 titres
+de 1500 × 450 px, 31 planches de 3336 × 4190 px à la racine des dossiers de couleur, des entrées `__MACOSX/` et
+`.DS_Store`, des noms accentués en NFD dont la moitié sans le drapeau UTF-8, des dossiers `Icone` / `Icones` et
+`Forme` / `Formes`. Depuis ces mesures, le script de fabrication ajoute des noms de deux mots, un type écrit avec une
+espace ou un trait d'union et un ordre d'archive mélangé (relecture de la PR) : mêmes nombres d'images, mêmes
+tailles, mêmes poids. Les cinq zips réels de l'auteur, importés dans la démo sur son poste (macOS) : aperçu en
+0,1 s, 92 dossiers, les 31 planches décochées et elles seules, 1 722 images en 7,8 s (Chromium) et 18 s (WebKit),
+aucune illisible, réimport en moins d'une seconde.
+
+| Mesure                                                            | Résultat                                      |
+| ----------------------------------------------------------------- | --------------------------------------------- |
+| Liste des cinq zips (1 753 images, 51 dossiers)                   | 49 à 94 ms                                    |
+| Estimation de la place (douze images préparées)                   | 0,5 à 0,6 s ; 19,1 Mo estimés, 19,2 Mo écrits |
+| Planches reconnues et décochées d'office                          | les 31, dans 10 dossiers                      |
+| Import des 1 722 images                                           | 15,6 s, soit 110 images par seconde           |
+| Images dessinées pendant l'import (médiane, 95ᵉ, au plus)         | 16,7 / 50 / 67 ms                             |
+| Tas JavaScript au plus pendant l'import                           | 92 Mo                                         |
+| Réimport des mêmes zips                                           | 0,9 s, 1 722 doublons, aucun fichier écrit    |
+| Arrêt demandé à 300 images                                        | 320 fichiers écrits, 320 dans la bibliothèque |
+| Les mêmes images toujours redessinées (règle du petit PNG coupée) | 48 Mo écrits au lieu de 19,2                  |
+
+- L'interface reste utilisable pendant l'import : l'image la plus lente prend 67 ms, la médiane est celle de
+  l'écran. La décompression et l'empreinte se font par lots de 16 images, la main rendue entre deux ; le décodage
+  et l'encodage PNG sont faits par le navigateur hors du fil de l'interface.
+- **Petit PNG gardé tel quel.** Une image de 800 px de large au plus n'est pas redessinée quand son fichier, sans
+  ses métadonnées, pèse moins que sa copie : sur ce jeu (1 380 images de 700 px, en palette ou en RVBA), toujours
+  redessiner écrit 48 Mo au lieu de 19,2. Une image plus large est toujours réduite.
+- **Zip de 1,27 Go** (60 fichiers de 20 Mo et 300 dossiers de quatre images) : liste en 163 ms, tas JavaScript
+  inchangé (97 Mo avant, après, et au plus pendant l'import) ; 1 200 images importées en 9,2 s. Le zip n'est jamais
+  chargé : son répertoire est lu en fin de fichier, puis chaque image par tranche.
+
+**Fenêtre « Pièces jointes »** avec 2 000 images de bibliothèque en plus (moteur de démonstration) : 17 lignes
+montées, défilement à 16,7 ms de médiane et de 95ᵉ centile sans le flou, changement de filtre redessiné en 27 à
+35 ms ; le filtre « Décors » isole les 2 000 images. La seconde ouverture montre la liste en 1,75 s, contre 0,49 s
+sans ces images : c'est le calcul des citations du moteur de démonstration, écrit en JavaScript, qui cherche chaque
+identifiant dans chaque source. Le cœur, lui, fait ce calcul en 0,8 s pour 6 850 fichiers (tableau du dessus).
+
+Ce que ces mesures ne couvrent pas : l'application elle-même (WebView2, WKWebView, WebKitGTK), où l'enregistrement
+d'une pièce jointe passe par une commande du cœur et écrit un fichier, et où le décodage des images est celui de
+chaque WebView ; un zip de plus de 4 Go (Zip64 n'est couvert que par les essais, sur des archives fabriquées) ; des
+images de 4000 × 4000 px en nombre. Le jeu d'images se refabrique par `node scripts/stickers-fabriques.mjs <dossier>` ;
+les scripts de mesure (`mesure-ui.cjs`, `mesure-import.cjs`, `mesure-gros.cjs`, `mesure-pj.cjs`) sont dans le dossier de
+notes de la session.

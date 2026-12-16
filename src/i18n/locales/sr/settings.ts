@@ -283,6 +283,7 @@ export const settings: Messages['settings'] = {
         kept: 'Sačuvani · {count}',
         unknown: 'Nepoznati · {count}',
         aside: 'Odloženi · {count}',
+        decor: 'Ukrasi · {count}',
       },
       summary: {
         one: '{count} prilog, {size}',

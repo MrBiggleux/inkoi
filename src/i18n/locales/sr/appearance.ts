@@ -51,11 +51,31 @@ export const appearance: Messages['appearance'] = {
     export: 'Izvezi paket',
     import: 'Uvezi temu ili paket',
     exported: 'Paket je izvezen',
+    exportedImages: {
+      one: 'Paket je izvezen, sa {count} slikom',
+      few: 'Paket je izvezen, sa {count} slike',
+      other: 'Paket je izvezen, sa {count} slika',
+    },
+    exportedPartly:
+      'Paket je izvezen, slika: {images}. Nečitljivih ili preteških slika koje nisu u njemu: {skipped}.',
+    exportDialog: {
+      title: 'Izvoz paketa',
+      hint: 'Paket nosi temu, vaše teme, stilove stranica i slike bez kolekcije. Označite kolekcije koje želite da priložite.',
+      collections: 'Kolekcije za prilaganje',
+      collection: '{name} ({count})',
+      fromFiles: 'uvezena iz datoteka, često pod ličnom licencom',
+      confirm: 'Izvezi',
+      cancel: 'Otkaži',
+    },
     imported: '„{name}“ je uvezen: {themes} tema, {looks} stilova, {images} slika',
     errors: {
       notPack: 'Ova datoteka nije ni Inkoi tema ni paket.',
       newerVersion: 'Ovaj paket potiče iz novije verzije programa Inkoi: ažuriraj Inkoi.',
       tooLarge: 'Ovaj paket je prevelik.',
+      exportTooLarge:
+        'Ovaj paket bi bio prevelik (najviše 300 MB slika): odznačite neke kolekcije.',
+      libraryFull:
+        'Ovaj paket ima {images} slika, a biblioteka može da primi još samo {room}: ništa nije uvezeno.',
       personalUnreadable:
         'Vaše sačuvane teme nisu mogle da se pročitaju: ništa se ne radi, da ne bi bile zamenjene.',
     },

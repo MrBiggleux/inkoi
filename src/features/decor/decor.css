@@ -150,12 +150,6 @@
   color: var(--text-muted);
   font-size: 0.75rem;
 }
-.decor-import {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-}
 /* Document : le calque couvre la colonne de texte, pas la marge de la poignée de bloc. */
 .decor-host {
   position: absolute;
@@ -166,15 +160,99 @@
   pointer-events: none;
 }
 
-/* Mes images (#92). */
-.decor-import .decor-grid {
+/* ── Mes images : bibliothèque en collections et import (issues 92 et 663) ── */
+.decor-import {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+/* Recherche, collection, import : une ligne, qui passe à la ligne sur un écran étroit. */
+.decor-library-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.decor-library-search {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+.decor-library-scope {
+  display: flex;
+  flex: 0 1 300px;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.decor-library-collection {
+  flex: 1;
+  min-width: 0;
+}
+.decor-library-import {
+  flex: none;
+}
+.decor-library-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  /* Trois rangées de pastilles au plus : au-delà, la liste défile. */
+  max-height: calc(26px * 3 + 6px * 2);
+  overflow-y: auto;
+}
+.decor-library-tag-count {
+  color: var(--text-faint);
+}
+.decor-library-count {
+  margin: 0;
+  font-size: 0.75rem;
+}
+/* Grille virtualisée : elle défile dans son cadre, la fenêtre ne bouge pas. */
+.decor-library-scroll {
+  height: min(46vh, 420px);
+  /* `overflow-y: auto` rendrait aussi le sens horizontal automatique : rien ne doit y déborder,
+     on le coupe. La marge garde l'anneau de focus (2 px, décalé d'1 px) entier sur les bords. */
+  overflow: hidden auto;
+  padding: 4px;
+}
+.decor-library-grid {
+  position: relative;
   width: 100%;
+}
+.decor-library-row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  /* Vignette, puis un nom sur deux lignes au plus (`TILE_HEIGHT`, ImageLibrary.tsx). */
+  height: 116px;
 }
 .decor-library-item {
   position: relative;
+  min-width: 0;
 }
 .decor-library-item .decor-choice {
   width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 8px 6px;
+}
+/* Nom sur deux lignes au plus : le numéro qui distingue deux images d'une série reste lisible. */
+.decor-library-item .decor-choice span:last-child {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.decor-library-item .decor-choice .decor-art {
+  flex: none;
 }
 .decor-choice img.decor-art {
   object-fit: contain;
@@ -183,4 +261,161 @@
   position: absolute;
   top: 2px;
   right: 2px;
+}
+/* Zone de toucher de 44 px du bouton de retrait, tournée vers l'intérieur de la vignette : elle
+   ne dépasse ni en haut ni à droite (pas de débordement, rien sous la vignette voisine). */
+.decor-library-remove::after {
+  content: '';
+  position: absolute;
+  inset: -2px -2px -18px -18px;
+}
+
+/* Import d'une collection : avancement au-dessus de la bibliothèque, puis aperçu. */
+.decor-import-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border: var(--border-line);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+}
+.decor-import-progress p {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+.decor-import-progress progress {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--accent);
+}
+.decor-import-preview .field {
+  margin-bottom: 0;
+}
+.decor-import-notes {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+.decor-import-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.decor-import-tools .input {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.decor-import-groups {
+  max-height: min(34vh, 360px);
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  border: var(--border-line);
+  border-radius: var(--radius);
+  list-style: none;
+}
+.decor-import-archive {
+  margin: 0;
+  padding: 8px 8px 2px;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.decor-import-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--control-h);
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.decor-import-group:hover {
+  background: var(--bg-elev-2);
+}
+.decor-import-folder {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.decor-import-detail {
+  flex: none;
+  max-width: 55%;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.decor-import-summary,
+.decor-import-warning {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+.decor-import-warning {
+  color: var(--error);
+}
+.decor-import-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+@media (max-width: 560px) {
+  /* Écran étroit : recherche et import sur une ligne, la collection sur la suivante. */
+  .decor-library-import {
+    order: 1;
+  }
+  .decor-library-scope {
+    flex-basis: 100%;
+    order: 2;
+  }
+  .decor-import-tools .input {
+    flex-basis: 100%;
+  }
+  /* Le nom d'un dossier passe à la ligne plutôt que de perdre sa fin, qui le distingue. */
+  .decor-import-group {
+    flex-wrap: wrap;
+    padding-block: 6px;
+  }
+  .decor-import-folder {
+    flex-basis: calc(100% - 32px);
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .decor-import-detail {
+    max-width: 100%;
+    padding-left: 24px;
+  }
+}
+@media (pointer: coarse) {
+  /* Au doigt, chaque commande garde une zone de toucher de 44 px (docs/UI.md §2). */
+  .decor-library-bar .btn,
+  .decor-library-bar .input,
+  .decor-library-bar .icon-btn,
+  .decor-library-tags .chip,
+  .decor-import-progress .btn,
+  .decor-import-tools .btn,
+  .decor-import-tools .input,
+  .decor-import-actions .btn,
+  .decor-import-group {
+    min-height: 44px;
+  }
+  .decor-library-bar .icon-btn {
+    min-width: 44px;
+  }
+  .decor-library-tags {
+    max-height: calc(44px * 3 + 6px * 2);
+  }
 }

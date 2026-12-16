@@ -2024,6 +2024,116 @@ fn run(dir: &Path) {
         "une mesure ; entretien de fond, sur l'écrivain",
     );
 
+    // Bibliothèque des décors (#663) : un seul réglage, `decor.library`, réécrit en entier à
+    // chaque changement et lu par l'inventaire. Mesurée à 200 images (le plafond d'avant), à
+    // 5 000 (le plafond) et à 20 000 (au-delà, pour dire ce qui limite). Les fichiers et le réglage
+    // sont retirés ensuite : les lignes d'après se mesurent sur la même base qu'avant ce lot.
+    {
+        const COLORS: [&str; 10] = [
+            "Bleu",
+            "Jaune",
+            "Rouge",
+            "Vert",
+            "Rose",
+            "Violet",
+            "Orange",
+            "Gris",
+            "Marron",
+            "Turquoise",
+        ];
+        const KINDS: [&str; 5] = ["Formes", "Icônes", "Numéros", "Post-it", "Titres"];
+        let note = |text: String| -> &'static str { Box::leak(text.into_boxed_str()) };
+        let mut stickers: Vec<String> = Vec::new();
+        for count in [200usize, 5_000, 20_000] {
+            while stickers.len() < count {
+                let id = format!("{}.png", Uuid::new_v4());
+                std::fs::write(files.join(&id), b"image").expect("image de la bibliothèque");
+                stickers.push(id);
+            }
+            let library = Value::Array(
+                stickers
+                    .iter()
+                    .enumerate()
+                    .map(|(i, id)| {
+                        json!({
+                            "id": id,
+                            "name": format!("{} {} {i}", KINDS[i % 5], COLORS[i % 10]),
+                            "kind": "png",
+                            "collection": "Stickers pastel",
+                            "tags": ["Stickers", COLORS[i % 10], KINDS[i % 5]],
+                            "hash": format!("{:016x}", (i as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15)),
+                            "origin": "files",
+                        })
+                    })
+                    .collect(),
+            );
+            let size = library.to_string().len();
+            let (write_cold, write_warm, ()) = twice(|| {
+                db.write(|s| s.set_setting("decor.library", &library))
+                    .expect("bibliothèque écrite")
+            });
+            let (read_cold, read_warm, read) =
+                twice(|| db.read(|s| s.get_setting("decor.library")).expect("bibliothèque lue"));
+            assert_eq!(read.as_ref().and_then(Value::as_array).map(Vec::len), Some(count));
+            let (inv_cold, inv_warm, inventory) = twice(|| {
+                db.read(|s| s.attachment_inventory_at(&files, later))
+                    .expect("inventaire")
+            });
+            // Aucune image de la bibliothèque n'est proposée au nettoyage : toutes sont citées.
+            let cited = inventory
+                .files
+                .iter()
+                .filter(|f| f.status == Status::Cited && f.citations.iter().any(|c| c.title == "decor.library"))
+                .count();
+            assert_eq!(cited, count, "toutes les images de la bibliothèque sont citées");
+            assert_eq!(
+                inventory.files.iter().filter(|f| f.status == Status::Orphan).count(),
+                0,
+                "aucune orpheline"
+            );
+            println!(
+                "- Bibliothèque des décors, {count} images : réglage de {:.0} ko ; écriture {write_cold:.1} / {write_warm:.1} ms ; lecture {read_cold:.1} / {read_warm:.1} ms ; inventaire de {} fichiers {inv_cold:.0} / {inv_warm:.0} ms\n",
+                size as f64 / 1e3,
+                inventory.files.len(),
+            );
+            add(
+                note(format!(
+                    "Bibliothèque des décors de {count} images : écriture du réglage"
+                )),
+                (write_cold, write_warm),
+                None,
+                note(format!(
+                    "{:.0} ko de JSON, réécrit en entier à chaque changement (import, retrait, renommage)",
+                    size as f64 / 1e3
+                )),
+            );
+            add(
+                note(format!(
+                    "Bibliothèque des décors de {count} images : lecture du réglage"
+                )),
+                (read_cold, read_warm),
+                None,
+                "à la première ouverture du sélecteur de décorations",
+            );
+            add(
+                note(format!(
+                    "Pièces jointes et leurs citations avec cette bibliothèque de {count} images"
+                )),
+                (inv_cold, inv_warm),
+                None,
+                note(format!(
+                    "{} fichiers ; toutes les images de la bibliothèque sont citées, aucune orpheline",
+                    inventory.files.len()
+                )),
+            );
+        }
+        db.write(|s| s.set_setting("decor.library", &json!([])))
+            .expect("bibliothèque vidée");
+        for id in &stickers {
+            std::fs::remove_file(files.join(id)).expect("image retirée");
+        }
+    }
+
     // Tableau blanc de référence (ADR 0023 §7), en dernier : les lignes d'avant lui se mesurent
     // sur la même base qu'avant ce lot.
     let mut board_summary = String::new();
