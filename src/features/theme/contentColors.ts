@@ -892,6 +892,39 @@ export const DIAGRAM_PRINT = {
 } as const;
 
 /**
+ * Décorations exportées ou imprimées (#664). À l'écran, la teinte d'un motif intégré est un jeton
+ * du thème (`--accent`, `--ok`, `--warn`, `--error`, `--text-muted`) et son liseré `--bg-elev` ;
+ * sur le papier, ils prennent ces couleurs fixes, quel que soit le thème. `light` : papiers clairs
+ * d'un carnet et documents ; `dark` : papier ardoise, où un tampon ou une washi tape aux teintes
+ * claires ne se lirait pas. `cut` : liseré d'un autocollant et détails posés sur la teinte (coche,
+ * cœur de fleur) ; blanc sur tous les papiers, comme le bord d'un autocollant, et comme à l'écran
+ * dans un thème clair. Chaque teinte tient 3:1 sur chaque papier de sa famille et sur son liseré
+ * (testé) : les teintes de l'ardoise sont donc des tons moyens.
+ */
+export const DECOR_PRINT = {
+  light: {
+    accent: PRINT.accent,
+    ok: '#2e7d55',
+    warn: '#a8690f',
+    error: '#b3402f',
+    muted: PRINT.muted,
+    cut: PRINT.paper,
+  },
+  dark: {
+    accent: '#7391cc',
+    ok: '#4b9c6b',
+    warn: '#c47f1c',
+    error: '#df6557',
+    muted: '#958f85',
+    cut: PRINT.paper,
+  },
+} as const;
+
+/** Famille de couleurs des décorations imprimées sur un papier de carnet. */
+export const decorPrint = (paper: PaperColor) =>
+  paper === 'dark' ? DECOR_PRINT.dark : DECOR_PRINT.light;
+
+/**
  * Tableur (#20) : couleurs des cellules, enregistrées dans la page et reprises par les exports.
  * Fonds doux (lisibles avec l'encre d'impression) puis fonds soutenus (texte blanc).
  */

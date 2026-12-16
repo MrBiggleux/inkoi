@@ -114,15 +114,27 @@ async function attachmentBlob(id: string): Promise<Blob> {
 /** Lectures menées de front : assez pour ne pas attendre, pas au point de tout charger d'un coup. */
 const PARALLEL = 4;
 
+/**
+ * Fichier d'une image en pièce jointe, à son type d'image ; `null` s'il est vide ou n'est pas une
+ * image. Échoue si la pièce jointe est absente. Sert aussi aux décorations (`decorImages.ts`).
+ */
+export async function imageBlob(
+  id: string,
+  read: (id: string) => Promise<Blob> = attachmentBlob,
+): Promise<Blob | null> {
+  const blob = await read(id);
+  // Type du fichier servi (sans ses paramètres), sinon celui de l'extension de l'identifiant.
+  const served = blob.type.split(';')[0].trim().toLowerCase();
+  const type = served.startsWith('image/') ? served : imageTypeOfId(id);
+  if (!type || !blob.size) return null;
+  return blob.type === type ? blob : new Blob([blob], { type });
+}
+
 /** Une pièce jointe en `data:` ; `null` si elle est absente, vide ou n'est pas une image. */
 async function readImage(id: string, options: ImageReadOptions): Promise<string | null> {
   try {
-    const blob = await (options.read ?? attachmentBlob)(id);
-    // Type du fichier servi (sans ses paramètres), sinon celui de l'extension de l'identifiant.
-    const served = blob.type.split(';')[0].trim().toLowerCase();
-    const type = served.startsWith('image/') ? served : imageTypeOfId(id);
-    if (!type || !blob.size) return null;
-    const image = blob.type === type ? blob : new Blob([blob], { type });
+    const image = await imageBlob(id, options.read);
+    if (!image) return null;
     // Sans canevas, l'image garde son format : le format la rendra comme une `data:` du même type.
     if (options.redraw) return await rasterDataUrl(image).catch(() => blobDataUrl(image));
     return await blobDataUrl(image);

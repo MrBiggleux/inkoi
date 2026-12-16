@@ -880,7 +880,8 @@ export function notebookToPdfDefinition(
   images?: ImageData,
   options?: NotebookSvgOptions,
 ): TDocumentDefinitions {
-  const sheets = notebookSheets(content, images, options);
+  // Décorations (#664) : dessinées pour pdfmake (police standard, images en couleurs et masque).
+  const sheets = notebookSheets(content, images, { ...options, pdf: true });
   return {
     pageSize: notebookSheet(
       content,

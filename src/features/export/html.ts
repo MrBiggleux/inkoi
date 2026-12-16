@@ -36,6 +36,7 @@ import {
 } from './prosemirror';
 import { isDividerVariant } from '@/features/editor/pageLayout';
 import { dividerCss, lookCss, type PrintLook } from './printLook';
+import { DECOR_STYLES, decorationsHtml, type DecorImages } from './decorations';
 import { notebookSheets, type ImageData } from './svg';
 import { databaseDocument, pageTables, sectionsOf, type TableData, type Tables } from './table';
 import { PRINT, translucent } from '@/features/theme/contentColors';
@@ -430,12 +431,35 @@ export function footnotesToHtml(blocks: PMNode[]): string {
   return `\n<section class="footnotes">\n<h2>${escapeHtml(t('exporting.footnotes'))}</h2>\n<ol>\n${items}\n</ol>\n</section>`;
 }
 
-export function docToHtml(heading: string, content: unknown, look?: PrintLook): string {
+/**
+ * Document en HTML autonome. `decor` : images de ses décorations (#664, `decorImageData`) ; donné,
+ * même vide, les décorations sont posées sur la colonne de texte comme à l'écran (export HTML).
+ * Sans lui (impression, aperçus), elles ne sont pas reprises : une feuille imprimée a sa propre
+ * mise en page, et la fenêtre d'export le dit.
+ */
+export function docToHtml(
+  heading: string,
+  content: unknown,
+  look?: PrintLook,
+  decor?: DecorImages,
+): string {
   const blocks = docBlocks(content);
+  const decorations = decor
+    ? decorationsHtml(
+        (content as { attrs?: { decorations?: unknown } } | null)?.attrs?.decorations,
+        {
+          images: decor,
+        },
+      )
+    : '';
+  // Le calque couvre les blocs, pas le titre ni les notes : à l'écran, il couvre l'éditeur.
+  const body = decorations
+    ? `<div class="doc-body">\n${blocksToHtml(blocks)}\n${decorations}\n</div>`
+    : blocksToHtml(blocks);
   return htmlDocument(
     heading,
-    `<h1>${escapeHtml(heading)}</h1>\n${blocksToHtml(blocks)}${footnotesToHtml(blocks)}`,
-    STYLES + DIVIDER_STYLES + lookCss(look),
+    `<h1>${escapeHtml(heading)}</h1>\n${body}${footnotesToHtml(blocks)}`,
+    STYLES + DIVIDER_STYLES + lookCss(look) + (decorations ? DECOR_STYLES : ''),
   );
 }
 
@@ -455,8 +479,14 @@ export function tablePageToHtml(heading: string, tables: Tables): string {
  * plus large que haute prend une feuille en paysage (`LANDSCAPE_STYLES`). Sans page à taille
  * propre, la sortie est celle d'avant le lot 3, au caractère près.
  */
-export function notebookToHtml(heading: string, content: unknown, images?: ImageData): string {
-  const sheets = notebookSheets(content, images);
+export function notebookToHtml(
+  heading: string,
+  content: unknown,
+  images?: ImageData,
+  /** Images des décorations (#664), lues par `decorImageData`. */
+  decor?: DecorImages,
+): string {
+  const sheets = notebookSheets(content, images, { decor, oneFile: true });
   const svg = sheets
     .map(
       ({ body, size }, i) =>
@@ -474,14 +504,17 @@ export function notebookToHtml(heading: string, content: unknown, images?: Image
 }
 
 /** HTML autonome de n'importe quelle page exportable. */
-/** `images` : données des images d'un carnet (#107), lues par `notebookImageData`. */
-export function pageToHtml(page: Page, images?: ImageData): string {
+/**
+ * `images` : données des images d'un carnet (#107), lues par `notebookImageData`. `decor` : images
+ * des décorations d'un carnet (#664), lues par `decorImageData`.
+ */
+export function pageToHtml(page: Page, images?: ImageData, decor?: DecorImages): string {
   const heading = pageHeading(page);
   switch (page.kind) {
     case 'document':
       return docToHtml(heading, page.content);
     case 'notebook':
-      return notebookToHtml(heading, page.content, images);
+      return notebookToHtml(heading, page.content, images, decor);
     case 'database': {
       // Fiches avec un contenu (#163) : le tableau puis chaque fiche.
       const document = databaseDocument(page);

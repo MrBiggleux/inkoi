@@ -7,6 +7,14 @@ import { tableToCsv } from './csv';
 import { exportFilename, pageHeading } from './filename';
 import { withAttachmentImages } from './images';
 import type { PageLook } from '@/features/appearance/model';
+import {
+  decorImageData,
+  decorPointWidths,
+  documentDecorations,
+  notebookDecorations,
+  pdfDecorImages,
+} from './decorImages';
+import { missingDecorations, type DecorImages } from './decorations';
 import { docToHtml, tablePageToHtml } from './html';
 import { printLook, type PrintLook } from './printLook';
 import { docToMarkdown, tablePageToMarkdown } from './markdown';
@@ -15,6 +23,8 @@ import { notebookToSvg } from './svg';
 import { databaseDocument, pageTable, pageTables } from './table';
 
 export { printPage } from './print';
+export { unplacedDecorations } from './decorImages';
+export { reportMissingDecorations, reportPrinted } from './decorNotice';
 
 export type ExportFormat = 'pdf' | 'docx' | 'markdown' | 'html' | 'csv' | 'xlsx' | 'svg' | 'png';
 
@@ -80,12 +90,35 @@ export interface ExportResult {
   filename: string;
   mime: string;
   data: Blob;
+  /**
+   * Décorations dont l'image n'a pas pu être lue (#664, pièce jointe absente) : elles manquent
+   * au fichier, et l'appelant le dit.
+   */
+  missingDecorations: number;
+}
+
+/** Ce qu'un export n'a pas pu reprendre, relevé pendant le rendu. */
+interface Report {
+  missingDecorations: number;
+}
+
+/**
+ * Images des décorations d'un carnet prêtes pour son PDF (#664) : lues, puis ramenées à la
+ * résolution d'impression de leur plus grande pose, en couleurs opaques et masque d'opacité.
+ */
+async function notebookPdfDecor(content: unknown, report: Report): Promise<DecorImages> {
+  const decorations = notebookDecorations(content);
+  const read = await decorImageData(decorations);
+  const ready = await pdfDecorImages(read.images, decorPointWidths(content));
+  report.missingDecorations = missingDecorations(decorations, ready);
+  return ready;
 }
 
 async function render(
   page: Page,
   format: ExportFormat,
   mime: string,
+  report: Report,
   look?: PrintLook,
 ): Promise<Blob> {
   const heading = pageHeading(page);
@@ -112,12 +145,13 @@ async function render(
           ? tablePageToMarkdown(heading, pageTables(page))
           : docToMarkdown(heading, page.content),
       );
-    case 'html':
-      return text(
-        tabular
-          ? tablePageToHtml(heading, pageTables(page))
-          : docToHtml(heading, page.content, look),
-      );
+    case 'html': {
+      if (tabular) return text(tablePageToHtml(heading, pageTables(page)));
+      // Décorations d'un document (#664) : reprises par ce seul format, sur la colonne de texte.
+      const decor = await decorImageData(documentDecorations(page.content));
+      report.missingDecorations = decor.missing;
+      return text(docToHtml(heading, page.content, look, decor.images));
+    }
     case 'csv':
       return text(tableToCsv(pageTable(page)));
     case 'xlsx': {
@@ -148,11 +182,15 @@ async function render(
         return text(pageDiagramSvg(page.content).svg);
       }
       // Pages PDF (#108) : en images dans le SVG.
-      const [images, pdfImages] = await Promise.all([
+      const [images, pdfImages, decor] = await Promise.all([
         notebookImageData(page.content),
         notebookPdfImageData(page.content),
+        decorImageData(notebookDecorations(page.content)),
       ]);
-      return text(notebookToSvg(heading, page.content, new Map([...images, ...pdfImages])));
+      report.missingDecorations = decor.missing;
+      return text(
+        notebookToSvg(heading, page.content, new Map([...images, ...pdfImages]), decor.images),
+      );
     }
     case 'docx': {
       const { docToDocx, docxBlob, tableToDocx } = await import('./docx');
@@ -168,7 +206,7 @@ async function render(
         return pdf.pdfBlob(pdf.diagramToPdfDefinition(heading, pageDiagramSvg(page.content)));
       }
       if (page.kind === 'notebook' && notebookPdfPages(page.content).length)
-        return annotatedNotebookPdf(heading, page, pdf);
+        return annotatedNotebookPdf(heading, page, pdf, report);
       // Carnet : chaque page à sa taille en points (ADR 0022 §5).
       if (page.kind === 'notebook')
         return pdf.notebookPdf(
@@ -176,6 +214,7 @@ async function render(
             heading,
             page.content,
             await pdf.notebookPdfImages(await notebookImageData(page.content), page.content),
+            { decor: await notebookPdfDecor(page.content, report) },
           ),
           page.content,
         );
@@ -187,19 +226,21 @@ async function render(
 }
 
 /**
- * Carnet portant des pages PDF (#108) : l'export habituel (zone du PDF laissée vide), puis les
- * pages d'origine glissées dessous par pdf-lib, chaque page à sa taille (ADR 0022 §5).
+ * Carnet portant des pages PDF (#108) : l'export habituel (zone du PDF laissée vide ; l'encre puis
+ * les décorations, #664), puis les pages d'origine glissées dessous par pdf-lib, chaque page à sa
+ * taille (ADR 0022 §5).
  */
 async function annotatedNotebookPdf(
   heading: string,
   page: Page,
   pdf: typeof import('./pdf'),
+  report: Report,
 ): Promise<Blob> {
   const definition = pdf.notebookToPdfDefinition(
     heading,
     page.content,
     await pdf.notebookPdfImages(await notebookImageData(page.content), page.content),
-    { pdfUnder: true },
+    { pdfUnder: true, decor: await notebookPdfDecor(page.content, report) },
   );
   const overlay = new Uint8Array(await (await pdf.pdfBlob(definition)).arrayBuffer());
   const [{ annotatedPdf }, { attachmentBytes }] = await Promise.all([
@@ -229,11 +270,13 @@ export async function exportPage(
     throw new Error(t('exporting.unavailable', { format: FORMAT_LABELS[format]?.label ?? format }));
   }
   const { extension, mime } = FORMAT_LABELS[format];
+  const report: Report = { missingDecorations: 0 };
   const data = await render(
     page,
     format,
     mime,
+    report,
     page.kind === 'document' ? printLook(look) : undefined,
   );
-  return { filename: exportFilename(page.title, extension), mime, data };
+  return { filename: exportFilename(page.title, extension), mime, data, ...report };
 }
