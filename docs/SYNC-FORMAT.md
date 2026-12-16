@@ -42,7 +42,9 @@ attachments/<nom>.enc                            pièces jointes, écrites une f
   premier fichier refusé, et ceux qui le suivent ne sont pas comptés. Un fichier non téléchargé ne se reconnaît
   qu'une fois refusé, sur les octets déjà lus : un fichier sain commence par `NTY1` (§ 2) et n'est ni relu ni examiné
   de plus. Un fichier vide (taille nulle) reste « illisible ». **Un coffre demande donc un dossier gardé en
-  entier sur chaque appareil.**
+  entier sur chaque appareil.** Déplacer ou copier le coffre (#662) ne tient pas non plus un tel fichier pour lu :
+  il n'est ni copié (la copie est refusée), ni tenu pour couvert par un double fait de zéros (l'ancien dossier
+  n'est pas retiré), ni remplacé dans le dossier que l'on rejoint.
 
 ## 1. En-tête `notylus-sync.json`
 

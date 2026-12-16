@@ -76,6 +76,8 @@ const result = (patch: Partial<RelocateResult> = {}): RelocateResult => ({
   carried: 0,
   sourceMissing: false,
   unreadable: 0,
+  notDownloaded: 0,
+  pendingPages: 0,
   journalDamaged: 0,
   healed: 0,
   journalGaps: 0,
@@ -356,6 +358,43 @@ describe('la fenêtre', () => {
     );
   });
 
+  it('dit les fichiers pas encore téléchargés et les pages qui les attendent (#662)', async () => {
+    choose.mockResolvedValue(destination('same-vault'));
+    relocate.mockResolvedValue(result({ files: 0, bytes: 0, notDownloaded: 5, pendingPages: 1 }));
+    await open('change');
+    await click('Choisir le dossier…');
+    await click('Relier cet appareil');
+    expect(text()).toContain(
+      '5 fichiers du coffre ne sont pas encore sur cet appareil : Inkoi ne les a ni recopiés ni remplacés',
+    );
+    expect(text()).toContain(
+      '1 page attend une version que ce dossier n’a pas encore fini de recevoir',
+    );
+    // Rien à dire quand tout est téléchargé.
+    unmount!();
+    document.body.replaceChildren();
+    relocate.mockResolvedValue(result({ files: 0, bytes: 0 }));
+    await open('change');
+    await click('Choisir le dossier…');
+    await click('Relier cet appareil');
+    expect(text()).not.toContain('pas encore sur cet appareil');
+    expect(text()).not.toContain('attend une version');
+  });
+
+  it('dit pourquoi un coffre pas entièrement téléchargé ne se déplace pas (#662)', async () => {
+    choose.mockResolvedValue(destination('free'));
+    inspect.mockResolvedValue(destination('free'));
+    relocate.mockRejectedValue(new BackendError('syncNotDownloaded', '5'));
+    await open('move');
+    await click('Choisir le dossier…');
+    await click('Copier et relier cet appareil');
+    const alert = document.querySelector('[role="alert"]')!.textContent;
+    expect(alert).toContain(
+      'Le coffre n’est pas encore entièrement sur cet appareil (fichiers pas encore téléchargés : 5)',
+    );
+    expect(alert).toContain('il n’a pas été copié, rien n’a changé');
+  });
+
   it('refuse un autre coffre, un dossier occupé et le dossier courant', async () => {
     for (const [state, message] of [
       ['other-vault', 'Ce dossier contient un autre coffre'],
@@ -580,6 +619,20 @@ describe('l’ancien dossier', () => {
         .toasts.map((toast) => toast.message)
         .join(' '),
     ).toContain('2 pièces jointes abîmées du nouveau dossier ont d’abord été réparées');
+  });
+
+  it('dit que des fichiers ne sont pas téléchargés, sans rien supprimer (#662)', async () => {
+    oldFolder.mockRejectedValue(new BackendError('syncFolderNotDownloaded', '5'));
+    await notice();
+    await click('Supprimer l’ancien dossier');
+    await act(async () => answer(true));
+    const alert = document.querySelector('[role="alert"]')!.textContent;
+    expect(alert).toContain(
+      'dans l’ancien dossier ou dans le nouveau (fichiers pas encore téléchargés : 5)',
+    );
+    expect(alert).toContain('l’ancien dossier n’a pas été supprimé, rien n’a changé');
+    expect(onChange).not.toHaveBeenCalled();
+    expect(button('Supprimer l’ancien dossier').disabled).toBe(false);
   });
 
   it('dit le refus du cœur et donne une issue', async () => {

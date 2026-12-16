@@ -141,6 +141,10 @@ export const errors = {
     'La copie relue diffère du coffre d’origine : elle a été retirée, rien d’autre n’a changé',
   syncFolderAhead:
     'L’ancien dossier contient des fichiers que le nouveau n’a pas, ou pas lisibles ({subject}) : un autre appareil y écrit peut-être encore, ou un fichier y manque. Reliez d’abord vos autres appareils au nouveau dossier et laissez-les synchroniser ; rien n’a été supprimé. Si vous êtes sûr de ne rien perdre, choisissez « Le garder » et supprimez le dossier à la main',
+  syncNotDownloaded:
+    'Le coffre n’est pas encore entièrement sur cet appareil (fichiers pas encore téléchargés : {subject}) : il n’a pas été copié, rien n’a changé. Demandez à votre outil de synchronisation de télécharger le dossier du coffre en entier, puis réessayez',
+  syncFolderNotDownloaded:
+    'Des fichiers du coffre ne sont pas encore sur cet appareil, dans l’ancien dossier ou dans le nouveau (fichiers pas encore téléchargés : {subject}) : l’ancien dossier n’a pas été supprimé, rien n’a changé. Demandez à votre outil de synchronisation de télécharger les deux dossiers en entier, puis réessayez',
   vaultSymlink:
     'Le coffre contient un lien symbolique ({subject}) : Inkoi ne le suit pas, la copie serait incomplète. Remplacez-le par le dossier ou le fichier qu’il désigne ; rien n’a été modifié',
   syncOldFolderMissing:

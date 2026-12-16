@@ -221,6 +221,16 @@ export const sync: Messages['sync'] = {
       one: '{count} file of the old folder could not be read: it was left aside.',
       other: '{count} files of the old folder could not be read: they were left aside.',
     },
+    notDownloaded: {
+      one: '{count} vault file is not on this device yet: Inkoi neither copied nor replaced it, and will read it as soon as it arrives.',
+      other:
+        '{count} vault files are not on this device yet: Inkoi neither copied nor replaced them, and will read them as soon as they arrive.',
+    },
+    pendingPages: {
+      one: '{count} page is waiting for a version this folder has not finished receiving: it will only be sent again, if needed, once that version has arrived.',
+      other:
+        '{count} pages are waiting for a version this folder has not finished receiving: they will only be sent again, if needed, once those versions have arrived.',
+    },
     refreshFailed:
       'Pages changed in the old folder could not be reloaded on screen ({error}): reopen them to see their latest version.',
     journalDamaged: {

@@ -184,6 +184,16 @@ export interface RelocateResult {
    */
   journalDamaged: number;
   /**
+   * Changer de dossier : fichiers du coffre qui ne sont pas téléchargés sur cet appareil (#662),
+   * dans l'ancien dossier ou dans le nouveau. Ni recopiés, ni remplacés : lus une fois arrivés.
+   */
+  notDownloaded: number;
+  /**
+   * Changer de dossier : pages dont une version, dans le nouveau dossier, n'est pas encore
+   * téléchargée (#662). Elles ne sont pas renvoyées avant son arrivée.
+   */
+  pendingPages: number;
+  /**
    * Changer de dossier : documents dont le journal de cet appareil ne se lisait pas d'un bout à
    * l'autre dans le nouveau dossier, couverts par un instantané de leur état (rien à faire).
    */

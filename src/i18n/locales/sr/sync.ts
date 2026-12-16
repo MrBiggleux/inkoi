@@ -234,6 +234,18 @@ export const sync: Messages['sync'] = {
       other:
         '{count} datoteka iz stare fascikle nije moglo da se pročita: ostavljene su po strani.',
     },
+    notDownloaded: {
+      one: '{count} datoteka iz sefa još nije na ovom uređaju: Inkoi je nije ni kopirao ni zamenio, i pročitaće je čim stigne.',
+      few: '{count} datoteke iz sefa još nisu na ovom uređaju: Inkoi ih nije ni kopirao ni zamenio, i pročitaće ih čim stignu.',
+      other:
+        '{count} datoteka iz sefa još nije na ovom uređaju: Inkoi ih nije ni kopirao ni zamenio, i pročitaće ih čim stignu.',
+    },
+    pendingPages: {
+      one: '{count} stranica čeka verziju koju ova fascikla još nije do kraja primila: biće ponovo poslata, ako bude potrebno, tek kada ta verzija stigne.',
+      few: '{count} stranice čekaju verziju koju ova fascikla još nije do kraja primila: biće ponovo poslate, ako bude potrebno, tek kada te verzije stignu.',
+      other:
+        '{count} stranica čeka verziju koju ova fascikla još nije do kraja primila: biće ponovo poslate, ako bude potrebno, tek kada te verzije stignu.',
+    },
     refreshFailed:
       'Stranice izmenjene u staroj fascikli nisu mogle ponovo da se učitaju na ekranu ({error}): ponovo ih otvorite da biste videli najnoviju verziju.',
     journalDamaged: {

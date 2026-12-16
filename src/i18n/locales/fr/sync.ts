@@ -235,6 +235,18 @@ export const sync = {
       other:
         '{count} fichiers de l’ancien dossier n’ont pas pu être lus : ils ont été laissés de côté.',
     },
+    /** Fichiers que l'outil de synchronisation n'a pas téléchargés ici (#662), d'un dossier ou de l'autre. */
+    notDownloaded: {
+      one: '{count} fichier du coffre n’est pas encore sur cet appareil : Inkoi ne l’a ni recopié ni remplacé, et le lira dès son arrivée.',
+      other:
+        '{count} fichiers du coffre ne sont pas encore sur cet appareil : Inkoi ne les a ni recopiés ni remplacés, et les lira dès leur arrivée.',
+    },
+    /** Pages dont une version, dans le nouveau dossier, n'est pas encore téléchargée (#662). */
+    pendingPages: {
+      one: '{count} page attend une version que ce dossier n’a pas encore fini de recevoir : elle ne sera renvoyée, s’il le faut, qu’une fois cette version arrivée.',
+      other:
+        '{count} pages attendent une version que ce dossier n’a pas encore fini de recevoir : elles ne seront renvoyées, s’il le faut, qu’une fois ces versions arrivées.',
+    },
     refreshFailed:
       'Des pages modifiées dans l’ancien dossier n’ont pas pu être rechargées à l’écran ({error}) : rouvrez-les pour voir leur dernière version.',
     journalDamaged: {
