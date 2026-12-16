@@ -316,6 +316,29 @@ composant l'écrit `data-waiting={waiting > 0 || undefined}`.
 - **Côté Angular** : `[attr.data-waiting]="waiting > 0 ? '' : null"` ; là aussi, c'est `null` qui retire l'attribut.
 - **Dans un essai** : `element.dataset.waiting` vaut `'true'` quand l'attribut est là, et `undefined` sinon.
 
+### Réutiliser un composant hors de l'écran : le rendre en texte (#664)
+
+Les exports dessinent les autocollants, washi tapes et tampons en SVG. Le dessin existe déjà, en composants React
+(`decor/library.tsx`, `BuiltinArt`). Le recopier en chaînes pour l'export ferait deux dessins à tenir égaux ;
+`export/decorations.ts` rend donc le composant lui-même en texte :
+
+```ts
+const markup = renderToStaticMarkup(createElement(BuiltinArt, { type: 'washi', motif: 'dots' }));
+```
+
+- **`renderToStaticMarkup`** (`react-dom/server`) rend un arbre React en HTML, sans navigateur ni montage, sans
+  attributs propres à React. Il marche aussi dans le navigateur, et même pendant le rendu d'un autre composant (il a
+  son propre moteur). Les crochets d'état rendent leur valeur de départ ; les effets ne s'exécutent pas.
+- **`useId`** donne les mêmes identifiants à chaque rendu en texte (`_R_0_`) : deux washi tapes rendues à part
+  auraient les mêmes `id`. L'export les remplace par un nom tiré du contenu (motif, teinte) : deux dessins du même
+  nom sont alors identiques, et leur rencontre dans une page est sans effet.
+- **Les valeurs d'écran restent dans le texte** (`currentColor`, `var(--bg-elev)`) : c'est à l'export de les
+  remplacer, et à un essai de vérifier qu'il n'en reste aucune.
+- **Côté Angular** : il n'y a pas d'équivalent léger ; on passerait par `renderApplication` (rendu serveur) ou par un
+  gabarit séparé. Côté C#, c'est l'idée d'un `RazorLight` : la même vue, rendue en chaîne.
+- **Poids** : `react-dom/server` ajoute son moteur au morceau qui l'importe. Ici, c'est celui des exports, chargé à
+  la demande.
+
 ## Notions qui arriveront avec la refonte (phase 1 et suivantes)
 
 - **`useSyncExternalStore`** : la bonne façon de s'abonner à une source extérieure à React

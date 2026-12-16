@@ -31,6 +31,32 @@ export const exporting = {
   /** Attribut `lang` des pages HTML exportées (code BCP 47). */
   htmlLang: 'fr',
   untitled: 'Sans titre',
+  // Décorations (#664) : ce qu'une sortie ne reprend pas est dit, avant ou après l'export.
+  decorations: {
+    /** Avis de la fenêtre d'export d'un document décoré. */
+    document: {
+      one: 'Cette page porte {count} décoration. Seule la page web (HTML) la reprend : le PDF, Word, Markdown et l’impression ont leur propre mise en page, où elle n’a pas de place exacte.',
+      other:
+        'Cette page porte {count} décorations. Seule la page web (HTML) les reprend : le PDF, Word, Markdown et l’impression ont leur propre mise en page, où elles n’ont pas de place exacte.',
+    },
+    /** Avis de la fenêtre d'export d'une base dont les fiches sont décorées. */
+    database: {
+      one: 'Les fiches de cette base portent {count} décoration, qu’aucun export ni l’impression ne reprend.',
+      other:
+        'Les fiches de cette base portent {count} décorations, qu’aucun export ni l’impression ne reprend.',
+    },
+    /** Après une impression lancée hors de la fenêtre d'export. */
+    printed: {
+      one: 'Imprimé sans la décoration de la page : une feuille imprimée a sa propre mise en page.',
+      other:
+        'Imprimé sans les {count} décorations de la page : une feuille imprimée a sa propre mise en page.',
+    },
+    /** Image d'une décoration introuvable (pièce jointe absente). */
+    missing: {
+      one: '{count} décoration manque : son image est introuvable.',
+      other: '{count} décorations manquent : leur image est introuvable.',
+    },
+  },
   // Notes de bas de page (L1.1).
   footnotes: 'Notes',
   footnoteBack: 'Revenir à l’appel de la note {n}',

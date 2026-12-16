@@ -2602,6 +2602,7 @@ Le bouton gomme des stylets (Surface Pen, Wacom) est reconnu via `event.buttons 
     serait valide, mais `sips` (l'outil de conversion de macOS) la rend blanche. Le carnet annoté
     (`annotatedPdf.ts`) crée déjà chaque page : elle prend la taille de sa page, et la feuille de pdfmake y est
     reprise par le même rectangle (`sheetBox`). Images : à la résolution d'impression de la page la plus large.
+    Décorations (#664) : dessinées après l'encre dans chaque sortie (« Décorations », plus bas).
 
 ### Tableau blanc infini (ADR 0023, lot W1.1)
 
@@ -2796,6 +2797,19 @@ l'écran** ; la vue arrive au lot W1.2. Format : [formats/whiteboard.md](formats
   dessous, vectorielle (`embedPage`, boîte de recadrage, rotation `/Rotate` par `pdfPlacement`), dans une page du
   PDF à la taille de la page du carnet (ADR 0022, lot 3). SVG : la page PDF
   en image JPEG (`pdfPageImage`, environ 150 points par pouce).
+  - **Poids** (#664) : une page se pose en deux temps. `importPages` copie d'abord, en un lot par PDF
+    (`copyPages`, un seul copieur de pdf-lib), les pages réduites à leur dessin (contenu, ressources, boîtes,
+    rotation) ; puis `embedPage` les pose, dans le même document. Posée d'un seul `embedPage`, chaque page
+    recopiait tout ce qu'elle cite : les polices et les images communes (une fois par page), les pages visées par
+    ses liens internes, avec leur contenu, et son propre contenu, que pdf-lib réécrit dans la page posée. Les
+    copies de travail sont retirées avant l'enregistrement (`flush`, puis `context.delete`). Les contenus étaient
+    déjà compressés : ils étaient écrits deux fois, pas en clair. Une page d'origine reprise par deux pages du
+    carnet n'est posée qu'une fois.
+  - **Mesures** (PDF fabriqué de 100 pages, une image commune à toutes ; carnet de 100 pages, trois traits et un
+    autocollant par page ; original 0,56 Mo, calque de pdfmake 0,42 Mo) : 7,29 Mo avant, 1,05 Mo après. Avec douze
+    liens internes par page (un planificateur à onglets, 0,58 Mo) : 62,47 Mo avant, 1,05 Mo après, et 1 s au lieu
+    de 4,3 s. Pages rendues à l'identique, au pixel près. Le PDF annoté pèse ses deux sources, plus 355 octets
+    d'assemblage par page (`annotatedPdfWeight.test.ts`).
 
 ### Assistant : discussion et actions personnelles (#7)
 
@@ -3841,6 +3855,52 @@ bornées à la lecture.
   Suppr), consigne pour les lecteurs d'écran. Sélecteur `DecorPicker.tsx` (chargé à la demande), ouvert par la commande
   « / Décoration », le menu de la page ou le bouton du carnet (`store/decor.ts` : l'éditeur ouvert reçoit le motif et
   le pose au milieu de la partie visible).
+- **Exports et impression** (#664, `export/decorations.ts`, logique pure ; `export/decorImages.ts`) :
+  - **Carnet** : le PDF (avec ou sans PDF de fond), le SVG et l'impression reprennent les décorations de chaque page,
+    en unités de page, dans un groupe `<g class="decor">` écrit après l'encre par `notebookPageSvgBody` (dernier
+    dessiné, donc au-dessus, comme `DecorLayer` à l'écran) : centre, largeur et rotation de l'écran
+    (`decorTransform` : `translate(x y) rotate(r) scale(taille / largeur propre) translate(-l/2 -h/2)`), pour chaque
+    taille de page (ADR 0022) puisque le dessin est celui de la page. Un carnet sans décoration sort au caractère
+    près comme avant.
+  - **Motifs intégrés** : le dessin de l'écran lui-même (`BuiltinArt`, rendu en texte par `renderToStaticMarkup`),
+    jamais recopié, donc vectoriel. Ses valeurs d'écran sont remplacées : teinte et liseré par les couleurs fixes
+    `DECOR_PRINT` de `contentColors.ts` (famille claire pour les papiers clairs et les documents, tons moyens pour
+    l'ardoise, liseré blanc partout ; 3:1 sur chaque papier et sur le liseré, testé), mélange `color-mix` du papier
+    d'une washi tape calculé, identifiants de `useId` remplacés par un nom tiré du motif et de sa teinte (deux
+    dessins du même nom sont identiques). Un essai refuse tout `var(…)`, `currentColor` ou `color-mix` resté dans
+    une sortie. L'ombre portée de l'écran (`drop-shadow`) n'est pas reprise.
+  - **Tampons** : texte traduit et date dans la langue de l'interface au moment de l'export. Dans le PDF, pdfmake ne
+    sait pas charger Roboto dans un SVG : le texte passe par Helvetica, police standard qui n'a que les lettres de
+    WinAnsi. « Đ » y devient « Ð », sa jumelle (`pdfStampText`) ; un essai vérifie que chaque tampon et chaque mois,
+    dans les trois langues, s'écrit avec cette police (`PDF_WRITABLE`).
+  - **Images importées** : lues une fois par pièce jointe (`decorImageData`, par `imageBlob`, le lecteur des
+    images de document), avec leur taille propre (en-tête d'un PNG, sinon ce que le navigateur décode, sinon les
+    attributs d'un SVG) : leurs proportions sont celles de l'écran (`height: auto`). Définies une fois par fichier
+    (`<image id>`, données en `xlink:href` seul) et posées par `<use>` : une image posée dix fois n'est écrite
+    qu'une fois (dans un SVG ou un HTML, la première page la définit pour les suivantes, `oneFile` ; chaque
+    feuille remise à pdfmake se suffit). SVG et impression gardent le fichier tel quel (PNG transparent, SVG
+    assaini vectoriel).
+  - **PDF** : pdfkit décompresserait un PNG transparent dans un Worker que la CSP refuse (« Export », plus haut),
+    et l'aplatir sur le papier cacherait l'encre ou le PDF de fond. `pdfDecorImages` redessine donc chaque image à
+    la résolution d'impression de sa plus grande pose (`decorPointWidths`, jamais agrandie sauf un SVG ; seul
+    usage d'un canevas, `decorRaster.ts`), et `splitAlpha` l'écrit en deux images opaques : ses couleurs (PNG RVB) et
+    son opacité (PNG gris), réunies dans le dessin par un `<mask>` de luminance que pdfmake écrit en masque du PDF
+    (`SMask`). Un pixel tout à fait transparent prend la couleur de ses voisins visibles : les lecteurs lissent
+    l'image et son masque séparément, et le bord s'assombrirait.
+  - **Document** : l'export HTML pose chaque décoration sur la colonne de texte (`decorationsHtml`, un `<svg>` par
+    décoration dans `.doc-body`, longueurs en `cqw` : dix unités de page par centième de la largeur de la colonne,
+    comme `left`, `top` et `width` à l'écran). La place suit la colonne ; le texte, lui, se recoupe selon la largeur
+    de la fenêtre, et s'en écarte sur un écran étroit. PDF, Word, Markdown et impression ont leur propre mise en
+    page : les décorations n'y sont pas reprises, et la fenêtre d'export le dit avant l'export (`.page-notice`,
+    `unplacedDecorations`, fiches d'une base comprises) ; une impression lancée du menu de la page le dit après
+    coup (`reportPrinted`).
+  - **Rien ne disparaît en silence** : une pièce jointe absente ou illisible n'arrête pas l'export ; la décoration
+    est omise et comptée (`ExportResult.missingDecorations`, `printPage`), et un message le dit
+    (`reportMissingDecorations`).
+  - **Écart mesuré** (carnet fabriqué, quatre tailles de page, un motif de chaque sorte, une image tournée, un SVG ;
+    écran et sorties rendus à la même taille et superposés, boîte de chaque décoration comparée) : 2,4 unités au
+    plus (0,5 mm sur un A4), 1 unité en moyenne, pour le PDF (avec et sans PDF de fond), le SVG et l'impression
+    de Chromium.
 
 ### Thèmes personnels et packs (#92, reprend #8)
 

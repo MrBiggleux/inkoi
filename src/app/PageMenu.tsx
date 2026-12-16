@@ -323,9 +323,11 @@ export function PageMenu({ page, anchor, onClose, onRename, tree, onAddCover }: 
             icon={<Printer size={15} />}
             label={t('shell.pageMenu.print')}
             onClick={run(async () => {
-              const { printPage } = await import('@/features/export');
+              const { printPage, reportPrinted } = await import('@/features/export');
               const { getFullPage } = await import('@/features/export/fullPage');
-              await printPage(await getFullPage(page.id));
+              const full = await getFullPage(page.id);
+              // Décorations que la feuille ne porte pas (#664) : dit après l'impression.
+              reportPrinted(full, await printPage(full));
             })}
           />
           <MenuItem

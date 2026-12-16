@@ -28,6 +28,27 @@ export const exporting: Messages['exporting'] = {
   printUnavailable: 'Cannot print: the print window is unavailable.',
   htmlLang: 'en',
   untitled: 'Untitled',
+  // Decorations (#664): what an output leaves out is said, before or after the export.
+  decorations: {
+    document: {
+      one: 'This page has {count} decoration. Only the web page (HTML) keeps it: PDF, Word, Markdown and printing have their own layout, where it has no exact place.',
+      other:
+        'This page has {count} decorations. Only the web page (HTML) keeps them: PDF, Word, Markdown and printing have their own layout, where they have no exact place.',
+    },
+    database: {
+      one: 'The records of this database have {count} decoration, which no export or printout keeps.',
+      other:
+        'The records of this database have {count} decorations, which no export or printout keeps.',
+    },
+    printed: {
+      one: 'Printed without the page’s decoration: a printed sheet has its own layout.',
+      other: 'Printed without the page’s {count} decorations: a printed sheet has its own layout.',
+    },
+    missing: {
+      one: '{count} decoration is missing: its image cannot be found.',
+      other: '{count} decorations are missing: their images cannot be found.',
+    },
+  },
   // Footnotes (L1.1).
   footnotes: 'Notes',
   footnoteBack: 'Back to the reference of note {n}',
