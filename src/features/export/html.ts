@@ -383,13 +383,20 @@ tbody tr:nth-child(even) td { background: #fafaff; }
 /** Styles des séparateurs (#316), à la couleur de l'accent (`--accent`, celui de la page). */
 const DIVIDER_STYLES = `:root { --accent: ${ACCENT}; }\n${dividerCss((v) => `hr.divider-${v}`)}`;
 
+/**
+ * Carnet : une page par feuille. À l'impression, un dessin en portrait fait 296,5 mm de haut, pas
+ * les 297 mm de la feuille : dans le WebKit de macOS, il la dépassait d'un arrondi, et le saut de
+ * page laissait une feuille blanche après chaque page (#675). Le dessin s'ajuste à son `viewBox` :
+ * la page y perd 0,2 % de sa taille. Ni une marge basse négative (feuilles blanches) ni `100vh`
+ * sur toutes les pages (feuilles en trop dans Chromium, avec une page en paysage) ne conviennent.
+ */
 const NOTEBOOK_STYLES = `
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; background: #fff; }
 svg { display: block; width: 100%; height: auto; }
 svg + svg { margin-top: 8px; }
 @page { size: A4; margin: 0; }
-@media print { svg { width: 210mm; height: 297mm; break-after: page; } svg + svg { margin-top: 0; } }
+@media print { svg { width: 210mm; height: 296.5mm; break-after: page; } svg + svg { margin-top: 0; } }
 `;
 
 /**
@@ -477,7 +484,7 @@ export function tablePageToHtml(heading: string, tables: Tables): string {
  * `viewBox` de sa page : à l'écran, il prend la largeur de la fenêtre et la hauteur de la page ;
  * à l'impression, il occupe sa feuille A4 entière et s'y ajuste, centré, sans être coupé. Une page
  * plus large que haute prend une feuille en paysage (`LANDSCAPE_STYLES`). Sans page à taille
- * propre, la sortie est celle d'avant le lot 3, au caractère près.
+ * propre, la sortie est celle d'avant le lot 3, à la hauteur imprimée près (#675).
  */
 export function notebookToHtml(
   heading: string,

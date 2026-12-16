@@ -13,6 +13,7 @@ import { pageSize } from '@/features/ink/pageSize';
 import { makePage } from './test-fixtures';
 import before from './test-fixtures/print.before.json';
 import { PRINT_BEFORE } from './test-fixtures/printBefore';
+import { withSheetHeight } from './test-fixtures/sheetHeight';
 import { BADGE_SVG, BADGE_REF, STICKER_PNG, STICKER_REF } from './test-fixtures/decorations';
 import { line, PIXEL } from './test-fixtures/notebookExports';
 
@@ -111,12 +112,19 @@ describe('un carnet sans PDF imprime comme avant #669 (relevé de main, e428cd9)
 
   for (const name of Object.keys(PRINT_BEFORE)) {
     it(`${name} : même HTML, en A4 et en A5, sans rien rendre`, async () => {
-      const recorded = (before as unknown as Record<string, Record<'a4' | 'a5', object>>)[name];
+      type Recorded = Record<'a4' | 'a5', { html: string; missingDecorations: number }>;
+      const recorded = (before as unknown as Record<string, Recorded>)[name];
+      // À la hauteur imprimée près (#675).
+      const now = (r: Recorded['a4']) => ({ ...r, html: withSheetHeight(r.html) });
       const page = makePage('notebook', PRINT_BEFORE[name], 'Carnet');
       const a4 = await printableHtml(page);
       const a5 = await printableHtml(page, { size: 'A5' });
-      expect({ html: a4.html, missingDecorations: a4.missingDecorations }).toEqual(recorded.a4);
-      expect({ html: a5.html, missingDecorations: a5.missingDecorations }).toEqual(recorded.a5);
+      expect({ html: a4.html, missingDecorations: a4.missingDecorations }).toEqual(
+        now(recorded.a4),
+      );
+      expect({ html: a5.html, missingDecorations: a5.missingDecorations }).toEqual(
+        now(recorded.a5),
+      );
       expect(a4.missingPdfPages).toBe(0);
       expect(rendered).toEqual([]);
       expect(created).toEqual([]);

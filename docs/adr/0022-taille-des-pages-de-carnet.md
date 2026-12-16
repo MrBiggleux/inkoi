@@ -504,7 +504,8 @@ L'auteur a tranché les trois le même jour (« Oui, les trois »).
     suffit pas à choisir.
   - Restent non essayés : WebKitGTK, la vraie WebView de Windows (WebView2), une vraie imprimante, et la
     feuille blanche que le WebKit de macOS ajoute après chaque page A4 dans l'essai (déjà sur `main`, à
-    vérifier dans l'application).
+    vérifier dans l'application). **Corrigé par #675** : une page en portrait s'imprime sur
+    296,5 mm de haut au lieu de 297 (docs/PERFORMANCE.md).
 - **Le repère des tracés de GoodNotes** : l'étude du format (#558) n'est pas faite. Le § 7 suppose des
   coordonnées en points dans la page, ce que l'étude confirmera ou non ; dans tous les cas, la conversion
   reste une mise à l'échelle et un décalage.

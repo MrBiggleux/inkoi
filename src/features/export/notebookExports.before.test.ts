@@ -4,7 +4,7 @@
 // lot ». Chaque sortie est comparée à un relevé pris sur `main` avant toute ligne du lot
 // (`test-fixtures/notebookExports.before.json`, commit dans le fichier), jamais régénéré : SVG,
 // HTML (impression, aperçu d'une version, page en lecture seule), définition pdfmake, PDF produit
-// et PDF annoté.
+// et PDF annoté. Seule la hauteur imprimée d'une page a changé depuis (#675, `withSheetHeight`).
 import { describe, expect, it } from 'vitest';
 import before from './test-fixtures/notebookExports.before.json';
 import { A4_NOTEBOOKS, ANNOTATED, pdfLayout, slidesPdf } from './test-fixtures/notebookExports';
@@ -13,6 +13,7 @@ import { pageToHtml } from './html';
 import { notebookPdf, notebookToPdfDefinition, pdfBlob } from './pdf';
 import { notebookToSvg } from './svg';
 import { makePage } from './test-fixtures';
+import { withSheetHeight } from './test-fixtures/sheetHeight';
 
 type Recorded = {
   svg: string;
@@ -39,7 +40,7 @@ describe('un carnet sans page à taille propre donne la même sortie qu’avant 
 
       it('HTML : impression, aperçu d’une version, page en lecture seule', () => {
         expect(pageToHtml(makePage('notebook', content, 'Carnet'), images)).toBe(
-          recorded[name].html,
+          withSheetHeight(recorded[name].html),
         );
       });
 

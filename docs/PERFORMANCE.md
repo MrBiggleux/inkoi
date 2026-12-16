@@ -1391,6 +1391,7 @@ quatre pages (A4, A4 en paysage, page de 2 000 unités, diapositive 16:9) imprim
 - La feuille blanche après chaque page A4 dans le WebKit de macOS se voit aussi sur `main` (6 feuilles pour les
   3 pages du carnet d'exemple) : elle n'est pas du lot ; à regarder dans l'application, l'essai passant par
   une impression programmée plutôt que par `window.print()`.
+  **Corrigé par #675** : « Une feuille par page sur macOS », plus bas.
 - Non essayés : WebKitGTK, WebView2, une vraie imprimante.
 
 ### Dupliquer une page de carnet (#666, 16 décembre 2026)
@@ -1570,6 +1571,30 @@ l'impression ») :
   comparée au PDF d'origine, décalage de 0 à 0,18 mm, écart de gris moyen de 1,7 sur 255 (1,6 par Chromium).
 - Dans une fenêtre WKWebView jamais affichée, la préparation n'avait pas abouti en cinq minutes ; tenue pour visible,
   la même fenêtre finissait en 4 s : d'où le rendu « pour l'impression », sans `requestAnimationFrame`.
+
+### Une feuille par page sur macOS (#675, 16 décembre 2026)
+
+Le WebKit de macOS sortait une feuille blanche après chaque page en portrait d'un carnet : à 297 mm, la page dépasse
+la feuille d'un arrondi, et le saut de page laisse blanche celle qui suit. Feuilles imprimées (blanches entre
+parenthèses), `WKWebView.printOperation` vers un PDF sous macOS 27.4, pages fabriquées ; « mêlé » : deux pages A4, deux
+en paysage, une page haute. Chromium : `page.pdf`, format de feuille pris dans le CSS.
+
+| Hauteur imprimée d'une page en portrait     | Mac, 3 pages | Mac, 100 pages | Mac, mêlé (5) | Chromium, mêlé (5) |
+| ------------------------------------------- | ------------ | -------------- | ------------- | ------------------ |
+| `297mm` (avant)                             | 6 (3)        | 200 (100)      | 8 (3)         | 5                  |
+| `297mm` et une marge basse de −0,5 ou −1 mm | 6 (3)        | 200 (100)      | 8 (3)         | 5                  |
+| `100vh`, page en paysage comprise           | 3            | 100            | 5             | **7**              |
+| **`296.5mm`, page en paysage inchangée**    | 3            | 100            | 5             | 5                  |
+
+`296.9mm` ne suffit pas (6 feuilles pour 3 pages). La page en paysage n'a pas le défaut : sur macOS, elle s'ajuste à la
+largeur d'une feuille en portrait, et reste loin du bas.
+
+Avec le code corrigé (`printableHtml`) : un planificateur réel de 100 pages à fond PDF donne 100 feuilles et aucune
+blanche, sur macOS comme dans Chromium, et un carnet de huit pages (A4, paysage, A5, haute, carrée) huit feuilles.
+La page perd 0,2 % de sa taille : comparée au PDF d'origine, elle est décalée de 0,5 mm au plus, en bas de feuille.
+
+Non vérifié : l'application elle-même (`window.print()` et l'aperçu du système), une vraie imprimante, WebKitGTK et
+WebView2.
 
 ## Export PDF d'un livre (L1.5)
 

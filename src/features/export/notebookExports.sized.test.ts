@@ -294,8 +294,10 @@ describe('export HTML et impression : une page par feuille, ajustée à la feuil
   });
 
   it('feuille A4 en portrait, ou en paysage par une page nommée là où elle est comprise', () => {
-    // Chaque dessin occupe toute sa feuille ; son `viewBox` l'y ajuste et le centre.
-    expect(html).toContain('svg { width: 210mm; height: 297mm; break-after: page; }');
+    // Chaque dessin occupe sa feuille ; son `viewBox` l'y ajuste et le centre. Un demi-millimètre
+    // de moins que les 297 mm : à 297, le WebKit de macOS sort une feuille blanche après chaque
+    // page en portrait (#675). Un essai ne peut pas l'imprimer : la valeur est tenue ici.
+    expect(html).toContain('svg { width: 210mm; height: 296.5mm; break-after: page; }');
     expect(html).toContain('@page landscape { size: A4 landscape; margin: 0; }');
     // Sans pages nommées (« Ce qui n'a pas été vérifié ») : la page en paysage reste dans la
     // largeur d'une feuille en portrait et s'y ajuste, au lieu de déborder de ses 210 mm.
