@@ -376,6 +376,26 @@ sont des références immuables : le parent peut être vérifié autant qu'on ve
 référence change. L'essai (`PageStrip.test.tsx`) compte les appels de `strokeOutline` d'un rendu à l'autre, plutôt
 que de mesurer un temps.
 
+### Un magasin qui envoie des opérations, pas son état entier (#665)
+
+Avant #665, `store/decorLibrary.ts` réécrivait toute la liste « Mes images » à chaque changement
+(`setSetting(KEY, get().images)`). Tant qu'un seul écrivain touche la liste, c'est simple et juste. Dès que la
+synchronisation peut la changer entre deux écritures (une image reçue d'un autre appareil), la liste envoyée par
+l'interface, lue avant ce passage, efface ce qu'il a apporté.
+
+Le magasin envoie donc une **opération** (`{ op: 'remove', ids }`, `renameCollection`…) que le cœur applique à la
+liste du moment, et il reçoit la liste à jour en retour :
+
+- **affichage tout de suite** : le magasin applique l'opération à son état (`set`) avant de l'envoyer, comme avant ;
+- **réponses dans l'ordre** : les opérations passent l'une après l'autre (une promesse en file) ;
+- **pas de retour en arrière** : tant qu'une opération attend, la réponse d'une opération plus ancienne ne remplace
+  pas l'état affiché (compteur `pending`) ; seule la dernière réponse fait foi ;
+- **refus** : le magasin relit la liste enregistrée, l'écran ne garde pas un changement qui n'a pas eu lieu.
+
+Côté Angular, c'est la différence entre un `PUT` de toute la ressource et un `PATCH` (ou une commande) que le serveur
+applique à son état ; le `pending` joue le rôle d'un `switchMap` qui ignore les réponses dépassées, sans annuler les
+requêtes, qui doivent toutes aboutir.
+
 ## Notions qui arriveront avec la refonte (phase 1 et suivantes)
 
 - **`useSyncExternalStore`** : la bonne façon de s'abonner à une source extérieure à React

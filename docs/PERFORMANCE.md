@@ -2446,3 +2446,62 @@ chaque WebView ; un zip de plus de 4 Go (Zip64 n'est couvert que par les essais,
 images de 4000 × 4000 px en nombre. Le jeu d'images se refabrique par `node scripts/stickers-fabriques.mjs <dossier>` ;
 les scripts de mesure (`mesure-ui.cjs`, `mesure-import.cjs`, `mesure-gros.cjs`, `mesure-pj.cjs`) sont dans le dossier de
 notes de la session.
+
+### Bibliothèque des décors entre appareils (#665, 16 décembre 2026)
+
+Chaque appareil publie sa bibliothèque des décors dans `devices/<appareil>/decor-library.enc` et réunit celles des
+autres (`docs/SYNC-FORMAT.md` § 12). La question : ce qu'ajoute un passage, et surtout qu'**un passage sans
+changement ne réécrive aucun fichier** avec 5 000 images.
+
+Synchronisation (`-p inkoi-sync --example perf`), session cloud Linux à 4 cœurs, build `--release`, même base de
+référence générée une fois. `main` (`e428cd9`, 0.2.0-beta.14) dans un arbre de travail à part et la branche, trois
+exécutions chacun ; l'exemple, complété par ce lot, est le même des deux côtés (sur `main`, la bibliothèque est
+écrite mais pas synchronisée). Après le tableau blanc d'un appareil d'avant, l'exemple **vieillit les fichiers des
+autres appareils** : récents, ils sont relus à chaque passage pendant deux minutes (1,4 à 2,3 s par passage des deux
+côtés, ligne « fichiers des autres appareils anciens », celle qui les relit une dernière fois), ce qui noyait la
+mesure. La bibliothèque est écrite d'un bloc dans le réglage (5 000 images, collections, étiquettes, empreintes) ;
+le « second appareil » est une copie du fichier publié sous un autre identifiant.
+
+| Passage (ms)                                                        | `main`      | Première version | Après relecture |
+| ------------------------------------------------------------------- | ----------- | ---------------- | --------------- |
+| Passage sans changement (début de l'exemple)                        | 35,3 à 54,2 | 34,3 à 53,4      | 36,5 à 40,2     |
+| Passage qui suit l'écriture de la bibliothèque (5 000 images)       | 35,1 à 49,6 | 39,4 à 57,3      | 43,2 à 47,3     |
+| Passage sans changement, bibliothèque de 5 000 images               | 34,5 à 53,8 | 37,8 à 60,7      | 40,8 à 50,8     |
+| ↳ fichiers de l'appareil réécrits                                   | 0           | 0                | 0               |
+| Passage qui lit la bibliothèque d'un second appareil (5 000 images) | —           | 78,2 à 126       | 85,7 à 102      |
+| Passage qui la relit une fois (date changée)                        | —           | 74,0 à 118       | 92,7 à 109      |
+| Passage sans changement, deux bibliothèques de 5 000 images         | —           | 38,7 à 61,6      | 40,2 à 48,5     |
+| ↳ fichiers de l'appareil réécrits                                   | —           | 0                | 0               |
+
+« Après relecture » : le fichier d'ici est relu quand son dossier, sa date ou sa taille n'est plus ce qui a été noté à son
+écriture (base restaurée), et les copies écartées en attente sont tenues (`decor.libraryStandins`). Un passage sans
+changement y ajoute la date du fichier d'ici et la lecture d'une ligne de réglage absente : les fourchettes se
+recouvrent avec celles de la première version et de `main`.
+
+Cœur seul, bibliothèque de 5 000 images, après relecture (même exemple, fin de l'exécution, 11 fois par
+exécution ; médiane de l'exécution médiane, fourchette sur les trois ; première version : 1,8, 26,4 et 30,3 ms) :
+
+| Mesure (ms)                                                              | Médiane | Fourchette  |
+| ------------------------------------------------------------------------ | ------- | ----------- |
+| Vérification d'un passage sans changement (vue relue, comparée, repères) | 1,8     | 1,7 à 2,3   |
+| Opération qui retire une image (registre relu et réécrit, vue réécrite)  | 28,7    | 23,8 à 35,4 |
+| Opération qui ajoute une image                                           | 29,5    | 23,5 à 34,2 |
+
+- **Aucun fichier réécrit** par un passage sans changement, avec une ou deux bibliothèques de 5 000 images : le
+  registre n'est republié que si son empreinte diffère de celle du fichier d'ici, et le fichier
+  d'un autre appareil n'est relu que si sa date ou sa taille change (ou s'il a moins de deux minutes).
+- **Lectures d'un passage sans changement** : les repères (`decor.libraryMark`, quelques centaines d'octets), la vue
+  (`decor.library`, 0,9 Mo à 5 000 images : relue pour voir si quelqu'un d'autre l'a écrite, une archive reprise ou
+  une version d'avant) et la date de chaque `decor-library.enc`. Le registre (1,2 Mo de JSON) n'est pas lu. C'est
+  la ligne « vérification » du second tableau, de l'ordre de 2 % d'un passage ; les fourchettes des passages sans
+  changement se recouvrent d'un côté à l'autre.
+- **Premier passage** après l'écriture : le registre est amorcé depuis la liste (dates à 0), puis publié une fois
+  (+ 5 ms environ). Lire la bibliothèque d'un autre appareil coûte 40 à 70 ms, une fois par changement de son
+  fichier.
+- **Opération de l'interface** : chaque ajout, retrait ou renommage relit et réécrit le registre et la vue. Un import
+  écrit au plus une fois par seconde : de l'ordre de 30 ms par seconde d'import à 5 000 images, sur l'écrivain de la base.
+
+Ce que ces mesures ne couvrent pas : le partage réseau réel (dates à la seconde, client de synchronisation qui
+recopie), l'application elle-même (la relecture de la liste après un passage passe par `settings_get`, 5 à 7 ms à
+5 000 images selon la section #663), et une bibliothèque réunie bien au-delà du plafond (le registre grandit avec le
+nombre d'images différentes jamais rangées, retraits compris).

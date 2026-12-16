@@ -388,6 +388,9 @@ function SelectionBar(props: {
 type Translate = ReturnType<typeof useT>;
 
 function unreadableLabel(t: Translate, source: Unreadable) {
+  // Fichier de bibliothèque d'un autre appareil pas encore lu (#665) : ses images sont tenues.
+  if (source.place === 'settings' && source.title === DECOR_LIBRARY_KEY)
+    return t('settings.data.attachments.decorLibraryUnread');
   const title = source.title || t('settings.data.attachments.untitled');
   return t('settings.data.attachments.unreadableSource', {
     place: t(`settings.data.attachments.places.${source.place}`),

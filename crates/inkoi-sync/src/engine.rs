@@ -7,6 +7,7 @@
 //! devices/<appareil>/device.enc         nom de l'appareil, dernière synchronisation
 //! devices/<appareil>/pages/<nom>.enc    dernière version de chaque page écrite par cet appareil
 //! devices/<appareil>/spaces.enc          espaces de cet appareil et suppressions (E1.5)
+//! devices/<appareil>/decor-library.enc   bibliothèque des décors de cet appareil (#665)
 //! attachments/<nom>.enc                 pièces jointes (écrites une fois, jamais modifiées)
 //! ```
 //!
@@ -200,6 +201,8 @@ pub struct SyncReport {
     pub migrated: Option<usize>,
     /// Espaces créés, renommés ou supprimés par un autre appareil (E1.5) : à relire.
     pub spaces_changed: bool,
+    /// Bibliothèque des décors changée par celle d'un autre appareil (#665) : à relire.
+    pub decor_library_changed: bool,
     /// Versions nommées publiées par cet appareil (V1.6) : écrites ou réécrites.
     pub versions_sent: usize,
     /// Versions nommées reçues d'un autre appareil (ou renommées là-bas).
@@ -337,6 +340,7 @@ impl SyncReport {
         self.docs_repaired += next.docs_repaired;
         self.docs_left_aside += next.docs_left_aside;
         self.spaces_changed |= next.spaces_changed;
+        self.decor_library_changed |= next.decor_library_changed;
         self.devices = next.devices;
         self.unread_devices = next.unread_devices;
     }
@@ -435,6 +439,9 @@ fn pass(store: &Mutex<SqliteStore>, db: Option<&Database>, options: &SyncOptions
     sync_journal_keys(store, options, &mut report)?;
     // Espaces avant les pages (E1.5) : l'espace d'une page reçue existe quand elle s'applique.
     report.spaces_changed = sync_spaces(store, options, &mut report)?;
+    // Bibliothèque des décors (#665) : avant le réglage des pièces jointes retirées, qui lit ce
+    // qui les cite ici, bibliothèque reçue comprise.
+    report.decor_library_changed = crate::decor::sync_decor_library(store, options, &mut report)?;
 
     // Pages en attente depuis un changement de dossier (#662) : celles dont les versions non
     // téléchargées sont arrivées sont réglées avant la lecture des versions distantes.
@@ -483,6 +490,7 @@ fn pass(store: &Mutex<SqliteStore>, db: Option<&Database>, options: &SyncOptions
         None => HashSet::new(),
     };
     sync_attachments(options, &listed, &mut report)?;
+    crate::decor::settle_arrivals(store, options)?;
 
     // 5. Application.
     lock()?.transaction(|store| apply(store, &locals, &plan, &mut report))?;

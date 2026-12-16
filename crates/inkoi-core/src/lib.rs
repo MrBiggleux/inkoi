@@ -12,6 +12,7 @@ pub mod craft;
 pub mod dashboard;
 pub mod database;
 pub mod db_rows;
+pub mod decor_library;
 pub mod docs_import;
 pub mod docx;
 pub mod enex;

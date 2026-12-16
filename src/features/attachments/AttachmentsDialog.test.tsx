@@ -411,14 +411,23 @@ describe('vue des pièces jointes', () => {
       ]),
       unreadable: [
         { place: 'version', pageId: 'doc', title: 'Voyage', reason: 'morceau illisible' },
+        // Bibliothèque des décors d'un autre appareil pas encore lue (#665).
+        {
+          place: 'settings',
+          pageId: '',
+          title: 'decor.library',
+          reason: 'bibliothèque des décors de 1 appareil(s) pas encore lue',
+        },
       ],
       foreign: 2,
     });
     expect(all('.attachments-filters button').map((b) => b.textContent)).toContain('Récentes · 1');
     expect(all('.attachments-status')[0].textContent).toBe('Récente');
     const notes = text(q('.attachments-body'));
-    expect(notes).toContain('1 source abîmée n’a pas pu être lue');
+    expect(notes).toContain('2 sources abîmées n’ont pas pu être lues');
     expect(notes).toContain('Version « Voyage »');
+    expect(notes).toContain('Bibliothèque des décors du coffre, pas encore lue');
+    expect(notes).not.toContain('decor.library');
     expect(notes).toContain('2 fichiers du dossier ne sont pas des pièces jointes');
     expect(notes).not.toContain('Rien n’est supprimé');
     await click(all('.attachments-item')[0]);

@@ -20,6 +20,7 @@ devices/<appareil>/docs/<nom>/<seq>.enc          journal Yjs : une mise à jour 
 devices/<appareil>/docs/<nom>/s<seq>.enc         journal Yjs : instantané des mises à jour 1..=seq (§ 5)
 devices/<appareil>/versions/<page>/<nom>.enc      versions nommées (§ 11)
 devices/<appareil>/attachments-removed.enc       pièces jointes retirées par l'appareil (§ 6)
+devices/<appareil>/decor-library.enc            bibliothèque des décors, « Mes images » (§ 12)
 attachments/<nom>.enc                            pièces jointes, écrites une fois (§ 6)
 ```
 
@@ -829,6 +830,11 @@ Une pièce jointe orpheline mise de côté puis retirée au bout de son délai (
   envoyé ou reçu des pages, des documents, des versions ou des espaces, que le dernier calcul a échoué (téléchargement
   illisible, copie non effacée), ou qu'il date de plus d'une heure.
 
+- **Images de la bibliothèque des décors** (§ 12) : la bibliothèque reçue d'un autre appareil est un réglage d'ici,
+  cité comme les autres. Ses images ne sont donc jamais proposées au nettoyage sur l'appareil qui la reçoit. Une
+  image retirée ici avant cette version (rien ne la citait encore) et citée par la bibliothèque reçue ensuite sort
+  de la liste des retraits : l'appareil qui l'a encore la remet au coffre, celui qui l'avait retirée la retélécharge.
+
 - **Ancienne version d'Inkoi** : elle ne lit pas ces listes, garde sa copie et la republie au coffre. Les appareils à
   jour ne la téléchargent pas si rien ne la cite chez eux. Elle signale `attachments-removed.enc` comme un fichier
   étranger (§ 10), sans rien supprimer.
@@ -890,7 +896,8 @@ En rejoignant, deux façons de traiter ce que l'appareil contient déjà :
 ## 10. Fichiers étrangers (#171)
 
 `inkoi_sync::foreign_files` liste ce que le coffre contient hors de ses noms attendus (§ Vue d'ensemble) : en-tête,
-`devices/<32 hex>/` avec `device.enc`, `spaces.enc`, `journal-keys.enc`, `attachments-removed.enc`, `pages/<32 hex>.enc` et
+`devices/<32 hex>/` avec `device.enc`, `spaces.enc`, `journal-keys.enc`, `attachments-removed.enc`, `decor-library.enc` (§ 12),
+`pages/<32 hex>.enc` et
 `docs/<32 hex>/<seq>.enc` ou `s<seq>.enc`, `versions/<32 hex>/<32 hex>.enc` (§ 11), `attachments/<32 hex>.enc`. Les fichiers cachés (temporaires d'Inkoi,
 `.DS_Store`, dossiers de service des outils) et `desktop.ini` / `Thumbs.db` sont ignorés. Le reste est le plus souvent
 une copie en conflit d'un outil de synchronisation (« (1) », « conflicted copy », « .sync-conflict-… ») : Inkoi ne la
@@ -920,3 +927,112 @@ déjà compressés (empreinte BLAKE3 en hexadécimal, données en base64). `<pag
 - **Format du coffre** : inchangé (2). Un appareil resté sur une version d'avant n'ouvre ni ne lit ces fichiers ;
   il signale seulement le dossier `versions` dans ses « fichiers étrangers » (§ 10, lecture seule), jusqu'à sa mise
   à jour. Passer au format 3 l'aurait obligé à refuser tout le coffre.
+
+## 12. Bibliothèque des décors (#665)
+
+`devices/<appareil>/decor-library.enc` (nature `decor-library`, JSON scellé et compressé comme les autres) publie la
+bibliothèque des décors de l'appareil (« Mes images », réglage `decor.library`, #663). Les images voyagent comme
+toute pièce jointe (§ 6) ; seule leur liste est ici. Règle de fusion dans le cœur
+(`inkoi_core::decor_library`), lecture et publication dans `inkoi-sync/src/decor.rs`.
+
+```json
+{
+  "format": 1,
+  "entries": [
+    {
+      "key": "h:3f2a…",
+      "added": { "at": 1797400000000, "seq": 4 },
+      "id": "<pièce jointe>.png",
+      "kind": "png",
+      "fields": {
+        "at": 1797400000000,
+        "seq": 4,
+        "name": "Fougère",
+        "collection": "Stickers",
+        "tags": ["Fleurs"],
+        "origin": "files"
+      },
+      "removed": { "at": 1797400500000, "seq": 0 }
+    }
+  ]
+}
+```
+
+- **Une entrée par image**, sous une clé : `h:<empreinte>` pour une image importée avec l'empreinte de son fichier
+  d'origine (`hash`), `i:<pièce jointe>` pour une image d'avant #663, qui n'en a pas. Le fichier publie le registre
+  entier : images présentes, retirées, et ce que l'appareil a reçu des autres.
+- **Trois registres datés par entrée**, chacun fusionné au plus récent puis, à date égale, au plus grand contenu
+  (JSON canonique) : le dernier ajout (`added`, avec la pièce jointe qu'il a apportée), les champs (`fields` : nom,
+  collection, étiquettes, origine) et le dernier retrait (`removed`). Une image est présente si son dernier ajout
+  est plus récent que son dernier retrait. La fusion est commutative, associative et idempotente : le résultat ne
+  dépend ni de l'ordre des passages ni du nombre d'appareils.
+- **Dates** : millisecondes, puis rang dans l'opération (l'ordre des images d'un import). Une date posée par un
+  appareil est toujours postérieure à toutes celles que son registre connaît : une image réimportée après un retrait
+  reçu revient, même si l'horloge de l'autre appareil avance. Les images rangées avant cette version reçoivent la
+  date 0 : tout retrait daté l'emporte sur elles.
+
+Ce que cela donne :
+
+| Situation                                                         | Résultat                                                                                                            |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Ajouts des deux côtés, hors ligne                                 | tous gardés                                                                                                         |
+| Renommage (image ou collection) des deux côtés                    | le dernier l'emporte                                                                                                |
+| Image retirée ici, encore présente ailleurs                       | retirée partout ; elle ne revient pas                                                                               |
+| Image réimportée après son retrait                                | elle revient                                                                                                        |
+| Retrait et renommage simultanés                                   | le retrait l'emporte s'il est plus récent que le dernier ajout                                                      |
+| Collection retirée ici, images ajoutées ailleurs entre-temps      | seules les images connues ici sont retirées ; les autres restent, dans la collection                                |
+| Même zip importé sur deux appareils (même empreinte)              | une seule image ; les deux appareils gardent la même pièce jointe, celle du dernier ajout                           |
+| Images d'avant #663 (sans empreinte), même fichier des deux côtés | gardées côte à côte (deux pièces jointes, rien ne permet de les reconnaître) : un double possible, jamais une perte |
+
+- **Image écartée comme double** (même zip) : la décoration déjà posée avec elle reste citée par sa page et ne
+  casse pas. Tant que la pièce jointe retenue n'est pas arrivée ici (présente dans le dossier des pièces jointes,
+  donc lisible), la copie d'ici qu'elle remplace reste citée par la bibliothèque : le nettoyage ne retire pas la
+  seule image utilisable. Cette correspondance (`decor.libraryStandins`) est propre à l'appareil : elle n'est ni
+  publiée ni exportée, et le registre retient la même pièce jointe partout. L'image arrivée, ou retirée de la
+  bibliothèque, la copie n'est plus citée : rien d'autre ne la citant, elle devient orpheline et le nettoyage peut
+  la retirer, comme une image retirée. En attendant, l'entrée reste montrée « en attente » : la copie d'ici n'est
+  ni montrée ni posable à sa place.
+- **Plafond** : 5 000 images peuvent s'ajouter sur un appareil. La réunion de plusieurs bibliothèques n'est jamais
+  coupée : elle peut dépasser ce nombre, tout reste affiché, et l'interface le dit (« vos appareils réunissent … ») ;
+  aucun import ne passe tant qu'il n'y a pas de place. Un registre reçu de plus de 100 000 entrées est tenu pour
+  abîmé.
+- **Réglages** : `decor.library` n'est plus que la vue du registre (images présentes, dans l'ordre de leur dernier
+  ajout), écrite par le cœur. Le registre (`decor.libraryState`), ses repères (`decor.libraryMark` : empreintes
+  de la vue et du registre, dossier, date et taille du fichier d'ici écrit ou relu, appareils pas encore lus) et les copies tenues
+  (`decor.libraryStandins`, absent quand il n'y en a pas) ne sont ni exportés ni lus par l'interface, et survivent à la
+  déconnexion du coffre. Pas de migration de la base : une bibliothèque d'avant devient le registre telle quelle,
+  à son premier passage ou à sa première opération.
+- **Écritures** : l'interface ne réécrit plus la liste ; elle demande une opération (`decor_library_change` :
+  ajouter, retirer, renommer ou retirer une collection), appliquée sous le verrou de l'écrivain à la bibliothèque du
+  moment. Un passage de synchronisation entre deux écritures (un import écrit au plus une fois par seconde) passe
+  donc avant ou après, jamais au milieu : aucun des deux n'efface l'autre. Une liste écrite autrement dans le réglage
+  (archive reprise) n'en retire rien : ses images nouvelles ou changées sont reprises, celles qui y manquent sont
+  remises.
+- **Lecture** : à chaque passage, avant les versions de pages, l'appareil lit les fichiers des autres dont la date ou
+  la taille a changé (et ceux de moins de deux minutes). Un fichier illisible, non téléchargé ou d'un `format` plus
+  récent n'efface rien et ne s'applique pas : il est compté (`unreadable`, `notDownloaded`, `newer`) et relu au
+  passage suivant. Tant qu'il ne se lit pas, ce qu'il cite n'est pas connu : aucune pièce jointe n'est dite
+  orpheline ici (source « illisible » de l'inventaire), et rien ne part au nettoyage.
+- **Fichier d'ici** : son dossier, sa date et sa taille sont notés à chaque écriture et à chaque lecture. Quand ils
+  changent (base restaurée d'une sauvegarde, dont les repères datent d'avant les dernières publications ; autre
+  dossier du coffre ; fichier recopié), il est relu et réuni au passage suivant, avant la réunion : rien de ce qui a
+  été publié depuis ne se perd, et rien n'est dit orphelin. Seul l'appareil écrit ce fichier : le dossier, la date et
+  la taille suffisent, même récent. Illisible ou non téléchargé, il compte comme « pas encore lu » (rien n'est dit
+  orphelin) et n'est pas remplacé.
+- **Publication** : le fichier est réécrit seulement si le registre n'est plus celui qu'il dit. Relu, il n'est pas
+  réécrit s'il dit déjà tout le registre, et il est republié s'il en dit moins (coffre revenu d'une copie plus
+  ancienne). Pas relu, c'est celui que l'appareil a écrit ou lu en dernier : son contenu est déjà réuni, et il est
+  remplacé sans être relu, même non téléchargé.
+- **Images pas encore arrivées** : une entrée reçue avant sa pièce jointe est montrée « en attente » dans le
+  sélecteur, sans pouvoir être posée, et n'est jamais retirée ; elle s'affiche dès que le fichier arrive.
+- **Retraits gardés** : une entrée retirée reste dans le registre (quelques centaines d'octets) pour ne pas revenir
+  d'un appareil qui l'aurait encore. Le registre ne grandit qu'avec le nombre d'images différentes jamais rangées.
+- **Déplacer le coffre** (#662) : le fichier est copié, vérifié et retiré comme les autres fichiers de l'appareil ;
+  un double fait de zéros dans le nouveau dossier empêche de retirer l'ancien.
+- **Format du coffre** : inchangé (2). Un appareil resté sur une version d'avant ne lit pas ce fichier : il le signale
+  dans ses « fichiers étrangers » (§ 10, lecture seule), le copie avec le coffre et continue de synchroniser (essai
+  sur le code de 0.2.0-beta.14 : `crates/inkoi-sync/tests/fixtures/sonde_decors_avant.rs`). Les images de la
+  bibliothèque reçue ne sont pas citées chez lui, comme avant : il ne les propose au nettoyage que si rien d'autre ne
+  les cite, et les appareils à jour les remettent alors (§ 6). Une version future qui changerait le format écrirait
+  `format` 2 : celle-ci la laisse de côté (comptée dans `newer`), sans rien retirer, et garde les champs qu'elle ne
+  connaît pas d'une entrée au format 1.

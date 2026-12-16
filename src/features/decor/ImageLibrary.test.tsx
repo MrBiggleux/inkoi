@@ -8,20 +8,31 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Astuce Vitest : `vi.mock` remonte en tête de fichier ; ce qu'il lit doit remonter avec lui.
 const settings = vi.hoisted(() => new Map<string, unknown>());
+/** Pièces jointes pas encore arrivées d'un autre appareil : le moteur ne donne pas d'adresse. */
+const missing = vi.hoisted(() => new Set<string>());
 vi.mock('@/lib/backend', async () => {
   const { refusingEngine } = await import('@/test/engineSettings');
   return {
     backend: {
       ...refusingEngine(settings),
-      attachmentUrl: async (id: string) => `blob:${id}`,
       saveAttachment: vi.fn(async () => 'nouvelle.png'),
     },
   };
 });
+// Adresses des vignettes : `attachments.ts` charge le moteur par un `import()` que le moteur
+// simulé ci-dessus ne remplace pas ; elles se simulent donc ici.
+vi.mock('@/lib/attachments', async (original) => ({
+  ...(await original<typeof import('@/lib/attachments')>()),
+  attachmentUrl: async (id: string) => {
+    if (missing.has(id)) throw { code: 'invalidAttachment', subject: id };
+    return `blob:${id}`;
+  },
+}));
 vi.mock('@/bestiaire/confirm', () => ({ askConfirm: vi.fn(async () => true) }));
 
 import { askConfirm } from '@/bestiaire/confirm';
 import { useLanguageStore } from '@/store/language';
+import { attachmentsArrived } from '@/lib/useAttachmentUrl';
 import { useDecorLibrary } from '@/store/decorLibrary';
 import { MAX_LIBRARY_IMAGES, type LibraryImage } from './collections';
 import { ImageLibrary } from './ImageLibrary';
@@ -108,6 +119,7 @@ beforeEach(() => {
   useLanguageStore.setState({ language: 'fr' });
   layout();
   settings.clear();
+  missing.clear();
   onChoose.mockClear();
   useDecorImport.setState({ phase: 'idle', plan: null, estimate: null, report: null });
 });
@@ -120,6 +132,56 @@ afterEach(() => {
 });
 
 describe('Mes images', () => {
+  it('montre en attente une image reçue avant son fichier, sans la laisser poser (#665)', async () => {
+    missing.add('distante.png');
+    await show([
+      { id: 'ici.png', name: 'Fougère', kind: 'png' },
+      { id: 'distante.png', name: 'Étoile', kind: 'png' },
+    ]);
+    const tile = () => all('.decor-library-item .decor-choice')[1];
+    // Le refus du moteur arrive après le premier dessin.
+    await vi.waitFor(() => expect(tile().getAttribute('aria-disabled')).toBe('true'));
+    expect(tile().getAttribute('aria-label')).toBe(
+      '« Étoile » : pas encore arrivée de l’autre appareil',
+    );
+    expect(tile().querySelector('.decor-art-pending')).not.toBeNull();
+    await click(tile());
+    expect(onChoose).not.toHaveBeenCalled();
+    // Toujours dans la bibliothèque : rien ne l'a retirée.
+    expect(names()).toEqual(['Fougère', 'Étoile']);
+    // Le fichier arrive (passage de synchronisation) : la vignette se recharge et se pose.
+    missing.clear();
+    await act(async () => attachmentsArrived());
+    await settle();
+    expect(tile().hasAttribute('aria-disabled')).toBe(false);
+    expect(tile().querySelector('img')?.getAttribute('src')).toBe('blob:distante.png');
+    await click(tile());
+    expect(onChoose).toHaveBeenCalledWith('distante.png');
+  });
+
+  it('montre en attente une image dont le fichier ne se lit pas encore', async () => {
+    await show([{ id: 'ici.png', name: 'Fougère', kind: 'png' }]);
+    const tile = () => all('.decor-library-item .decor-choice')[0];
+    await act(async () => tile().querySelector('img')!.dispatchEvent(new Event('error')));
+    expect(tile().getAttribute('aria-disabled')).toBe('true');
+    await act(async () => attachmentsArrived());
+    await settle();
+    expect(tile().querySelector('img')).not.toBeNull();
+    expect(tile().hasAttribute('aria-disabled')).toBe(false);
+  });
+
+  it('dit quand la réunion des appareils dépasse le plafond, sans rien couper', async () => {
+    const many = Array.from({ length: MAX_LIBRARY_IMAGES + 3 }, (_, i) => ({
+      id: `${i}.png`,
+      name: `Image ${i}`,
+      kind: 'png' as const,
+    }));
+    await show(many);
+    expect(useDecorLibrary.getState().images).toHaveLength(MAX_LIBRARY_IMAGES + 3);
+    expect(text('.decor-library-count')).toBe('5 003 images');
+    expect(document.body.textContent).toContain('au-delà des');
+  });
+
   it('montre telle quelle une bibliothèque d’avant les collections', async () => {
     await show([
       { id: 'a.png', name: 'Fougère', kind: 'png' },

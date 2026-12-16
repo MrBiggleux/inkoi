@@ -36,6 +36,30 @@ export interface LibraryImage {
   origin?: 'files';
 }
 
+/**
+ * Changement de la bibliothèque, appliqué par le cœur (`decor_library_change`, #665) à la
+ * bibliothèque du moment, pas une liste réécrite en entier : un passage de synchronisation entre
+ * deux écritures n'efface rien, et un retrait est daté pour ne pas revenir d'un autre appareil.
+ */
+export type LibraryChange =
+  | { op: 'add'; images: LibraryImage[] }
+  | { op: 'remove'; ids: string[] }
+  | { op: 'renameCollection'; from: string; to: string }
+  | { op: 'removeCollection'; name: string };
+
+/** Bibliothèque après un changement, et nombre d'images ajoutées. */
+export interface LibraryChanged {
+  images: LibraryImage[];
+  added: number;
+}
+
+/**
+ * Images lues, au plus. La synchronisation (#665) réunit les bibliothèques de plusieurs appareils
+ * sans rien couper : la réunion peut dépasser le plafond d'un import, et tout reste affiché. Le
+ * cœur ne garde pas plus d'entrées que cela (`MAX_ENTRIES`, `decor_library.rs`).
+ */
+export const MAX_READ_IMAGES = 100_000;
+
 /** Texte gardé : sans caractère de contrôle, espaces réduites, borné. */
 const text = (value: unknown, max: number) =>
   typeof value === 'string'
@@ -68,7 +92,7 @@ export function readLibrary(value: unknown): LibraryImage[] {
     if (typeof i.hash === 'string' && /^[0-9a-f]{8,64}$/.test(i.hash)) image.hash = i.hash;
     if (i.origin === 'files') image.origin = 'files';
     images.push(image);
-    if (images.length >= MAX_LIBRARY_IMAGES) break;
+    if (images.length >= MAX_READ_IMAGES) break;
   }
   return images;
 }

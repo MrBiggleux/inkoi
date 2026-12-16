@@ -257,6 +257,18 @@
 .decor-choice img.decor-art {
   object-fit: contain;
 }
+/* Image reçue d'un autre appareil dont le fichier n'est pas encore là. */
+.decor-choice .decor-art-pending {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  color: var(--text-faint);
+  filter: none;
+}
+.decor-choice[aria-disabled='true'] {
+  cursor: default;
+}
 .decor-library-remove {
   position: absolute;
   top: 2px;

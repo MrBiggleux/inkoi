@@ -1340,6 +1340,14 @@ impl SqliteStore {
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
 
+    /// Empreinte (date, taille) d'un seul fichier du coffre déjà lu.
+    pub fn sync_file_stamp(&self, path: &str) -> Result<Option<String>> {
+        Ok(self
+            .conn
+            .query_row("SELECT stamp FROM sync_files WHERE path = ?1", [path], |r| r.get(0))
+            .optional()?)
+    }
+
     pub fn put_sync_file_stamp(&self, path: &str, stamp: &str) -> Result<()> {
         self.conn.execute(
             "INSERT INTO sync_files (path, stamp) VALUES (?1, ?2)

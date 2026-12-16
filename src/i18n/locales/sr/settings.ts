@@ -355,6 +355,7 @@ export const settings: Messages['settings'] = {
         draft: 'Brza beleška',
       },
       decorLibrary: 'Biblioteka ukrasa',
+      decorLibraryUnread: 'Biblioteka ukrasa u sefu, još nije pročitana',
       setting: 'Podešavanje aplikacije',
       untitled: 'Bez naslova',
       journal: 'Unos u dnevnik',

@@ -1782,6 +1782,7 @@ Inkoi/notylus-sync.json                 en-tête en clair : paramètres Argon2id
 Inkoi/devices/<appareil>/device.enc       nom de l'appareil, dernière synchronisation
 Inkoi/devices/<appareil>/pages/<nom>.enc  dernière version de chaque page écrite par cet appareil
 Inkoi/devices/<appareil>/docs/<nom>/      journal Yjs d'un document : mises à jour et instantanés (coffre v2)
+Inkoi/devices/<appareil>/decor-library.enc  bibliothèque des décors (« Mes images », #665)
 Inkoi/attachments/<nom>.enc               pièces jointes (écrites une fois)
 ```
 
@@ -3998,21 +3999,40 @@ bornées à la lecture.
 
 #### Mes images : collections et import en nombre (#663)
 
-- **Rangement** (`store/decorLibrary.ts`, `features/decor/collections.ts`, testés) : toujours le seul réglage
-  `decor.library`, une liste réécrite en entier à chaque changement. Une image y gagne des champs facultatifs :
+- **Rangement** (`store/decorLibrary.ts`, `features/decor/collections.ts`, testés) : toujours le réglage
+  `decor.library`, lu par l'interface ; depuis #665, il n'est plus réécrit en entier par elle (voir « Mes images entre
+  appareils » plus bas). Une image y gagne des champs facultatifs :
   `collection` (le nom de l'import qui l'a apportée), `tags` (étiquettes tirées des dossiers), `hash` (empreinte du
   fichier d'origine, SHA-256 tronqué à 16 chiffres) et `origin: 'files'` (venue d'un zip ou d'un lot de fichiers).
   **Pas de table, pas de migration** : une bibliothèque d'avant se lit telle quelle, et une collection n'est que le
   nom que ses images partagent (renommer vers un nom pris réunit les deux, importer plus tard sous le même nom
   complète la collection). 5 000 images au plus (`MAX_LIBRARY_IMAGES`) : 1 Mo de JSON, écrit en 3 à 7 ms et lu en 5
-  à 7 ms par le cœur ; mesures à 200, 5 000 et 20 000 dans `docs/PERFORMANCE.md`. Les écritures passent l'une après
-  l'autre, chacune avec l'état du moment.
+  à 7 ms par le cœur ; mesures à 200, 5 000 et 20 000 dans `docs/PERFORMANCE.md`. Les opérations passent l'une après
+  l'autre, dans l'ordre où l'utilisateur les a faites.
 - **Citations** : le calcul des citations (`crates/inkoi-core/src/citations.rs`) lit tous les réglages et y cherche
   les identifiants des fichiers, quelle que soit la forme de l'entrée : une image de la bibliothèque reste citée
   (`CitationPlace::Settings`, titre `decor.library`), jamais proposée au nettoyage. Une collection retirée ne
   retire que des entrées du réglage : les pièces jointes restent, donc les décorations posées aussi, citées par leur
   page ; celles qui ne sont posées nulle part deviennent orphelines après le délai habituel. La fenêtre « Pièces
   jointes » isole ces images par le filtre « Décors » (`inventory.ts`, `inDecorLibrary`).
+- **Mes images entre appareils** (#665, `crates/inkoi-core/src/decor_library.rs`, `crates/inkoi-sync/src/decor.rs`,
+  [SYNC-FORMAT.md](SYNC-FORMAT.md) § 12) : le cœur tient un **registre** (réglage `decor.libraryState`, ni exporté ni
+  lu par l'interface), une entrée par image sous la clé `h:<empreinte>` (ou `i:<pièce jointe>` sans empreinte), avec
+  trois registres datés fusionnés au plus récent (ajout, champs, retrait). `decor.library` n'est plus que sa **vue**,
+  écrite par le cœur, qui seul applique la règle (ADR 0006) : l'interface demande une **opération**
+  (`decor_library_change` : `add`, `remove`, `renameCollection`, `removeCollection`), appliquée sous le verrou de
+  l'écrivain à la bibliothèque du moment, et reçoit la bibliothèque à jour. Un passage de synchronisation entre deux
+  écritures d'un import ne s'efface donc pas, et une image retirée ne revient pas d'un autre appareil. Chaque passage
+  lit les `decor-library.enc` des autres appareils (quand leur date change), réunit, réécrit la vue si elle change et
+  republie le registre s'il a changé ; l'interface relit la liste sur `SyncReport.decorLibraryChanged`. Un fichier
+  illisible ou non téléchargé n'efface rien : compté, relu au passage suivant, et tant qu'il ne se lit pas,
+  l'inventaire des pièces jointes porte une source illisible (`decor.libraryMark`, liste `unread`), donc rien n'est
+  dit orphelin. Le fichier d'ici est relu quand sa date ou sa taille n'est plus celle notée à son écriture (base
+  restaurée d'une sauvegarde). Une image reçue avant son fichier est montrée en attente dans la grille
+  (`useLibraryThumb`), jamais retirée ; la copie d'ici qu'un double reçu remplace reste citée tant que l'image
+  retenue n'est pas arrivée (`decor.libraryStandins`, propre à l'appareil). La réunion de plusieurs bibliothèques n'est pas coupée au plafond de 5 000, qui ne borne que les ajouts ;
+  l'interface affiche tout et le dit. Moteur démo : les opérations sur une liste (`demoDecorLibrary.ts`), sans
+  registre ni fusion.
 - **Zip lu par tranches** (`zipSource.ts`, testé) : un zip n'est jamais chargé en entier (il peut dépasser 1 Go).
   Son répertoire est lu en fin de fichier (`Blob.slice`), Zip64 compris, puis chaque image est lue et décompressée à
   la demande (`fflate`, `inflateSync` dans un tampon de la taille annoncée). `__MACOSX`, `.DS_Store`, fichiers

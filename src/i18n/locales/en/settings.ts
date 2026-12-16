@@ -331,6 +331,7 @@ export const settings: Messages['settings'] = {
         draft: 'Quick note',
       },
       decorLibrary: 'Decoration library',
+      decorLibraryUnread: 'Decoration library in the vault, not read yet',
       setting: 'An application setting',
       untitled: 'Untitled',
       journal: 'Journal entry',

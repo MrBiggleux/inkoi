@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-decor-library-change"
+description = "Enables the decor_library_change command without any pre-configured scope."
+commands.allow = ["decor_library_change"]
+
+[[permission]]
+identifier = "deny-decor-library-change"
+description = "Denies the decor_library_change command without any pre-configured scope."
+commands.deny = ["decor_library_change"]

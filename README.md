@@ -301,7 +301,8 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   **copie** sur une clé USB, un disque externe ou un partage réseau ; les autres appareils le **rejoignent**, ou
   **changent de dossier** s'il a été déplacé. Le dossier doit rester **en entier sur chaque appareil** : réglez votre
   outil pour le garder toujours sur l'appareil (pas de fichiers « à la demande ») ; un fichier que l'outil n'a pas
-  encore téléchargé est signalé dans les réglages et par l'indicateur, et lu dès son arrivée, sans rien perdre
+  encore téléchargé est signalé dans les réglages et par l'indicateur, et lu dès son arrivée, sans rien perdre ; la
+  bibliothèque des décors (**Mes images**) voyage aussi
 - 📚 **Bibliothèque** (`Ctrl/⌘ + Maj + L`) : les carnets en étagère, couvertures (teinte, motif, tranche, étiquette,
   élastique ou marque-page) ou liste, épinglés en tête, miniatures du contenu des pages récentes, tri et filtres par
   type ; grille virtualisée et parcourue au clavier ; **éditeur de couverture** : teinte et motif, image importée,
@@ -348,7 +349,10 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   reprend pas est dit avant ou après l'export ; **Mes images** en
   **collections** : import de plusieurs images ou de zips entiers (même de plus d'un Go, lus sans être chargés en
   mémoire), aperçu des dossiers à cocher avec la place que prendra l'import, étiquettes tirées des dossiers, filtre par
-  collection et par étiquette, recherche sans accents ni casse, jusqu'à 5 000 images, sans doublon au réimport
+  collection et par étiquette, recherche sans accents ni casse, jusqu'à 5 000 images, sans doublon au réimport ;
+  **synchronisées entre appareils** : une collection importée sur l'un se pose depuis l'autre, retirée sur l'un elle
+  disparaît de l'autre (les décorations déjà posées restent), les ajouts faits hors ligne des deux côtés sont tous
+  gardés et le même zip importé sur deux appareils ne fait pas de double
 - 🏠 **Accueil** (`Ctrl/⌘ + Maj + H`, au démarrage par défaut) : salutation et widgets choisis (sélecteur avec icônes),
   réorganisés et redimensionnés sur la grille (souris, doigt ou clavier) : page du jour (modèle Journal, retrouvée sur chaque appareil), citation du jour, tâches du jour à
   cocher, étagère des récents, épinglés, mes tickets Jira assignés (échéances en tête)

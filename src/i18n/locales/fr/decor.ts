@@ -44,6 +44,8 @@ export const decor = {
         'Ses {count} images quittent la bibliothèque. Les décorations déjà posées sur vos pages restent.',
     },
     removeCollectionConfirm: 'Retirer',
+    pendingTitle: '« {name} » : pas encore arrivée de l’autre appareil',
+    over: 'Vos appareils réunissent {count} images, au-delà des {max} de la bibliothèque : rien n’est retiré, mais il faut en retirer pour en importer d’autres.',
     full: 'La bibliothèque est pleine ({max} images) : retirez une collection pour en importer d’autres.',
   },
   import: 'Importer…',

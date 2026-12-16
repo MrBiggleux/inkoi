@@ -927,6 +927,52 @@ impl SqliteStore {
         while let Some(row) = rows.next()? {
             let key: String = row.get(0)?;
             let value: String = row.get(1)?;
+            // Bibliothèque des décors (#665) : seule sa vue (`decor.library`) cite. Le registre
+            // garde aussi les images retirées et les doubles écartés, qui doivent pouvoir devenir
+            // orphelins. Tant que la bibliothèque d'un autre appareil ne se lit pas (non
+            // téléchargée, copie en cours), ce qu'elle cite n'est pas connu : rien n'est dit
+            // orphelin, rien n'est retiré.
+            if key == crate::decor_library::STATE_KEY {
+                continue;
+            }
+            if key == crate::decor_library::MARK_KEY {
+                let mark: crate::decor_library::LibraryMark = serde_json::from_str(&value).unwrap_or_default();
+                if !mark.unread.is_empty() {
+                    found.unreadable.push(Unreadable {
+                        place: CitationPlace::Settings,
+                        page_id: String::new(),
+                        title: crate::decor_library::LIBRARY_KEY.to_owned(),
+                        reason: format!(
+                            "bibliothèque des décors de {} appareil(s) pas encore lue",
+                            mark.unread.len()
+                        ),
+                    });
+                }
+                continue;
+            }
+            // Copie d'ici écartée comme double, alors que la pièce jointe retenue n'est pas encore
+            // arrivée : seule image utilisable en attendant, citée par la bibliothèque. Une fois
+            // la retenue présente dans le dossier, la copie redevient un double, orphelin.
+            if key == crate::decor_library::STANDINS_KEY {
+                let standins: crate::decor_library::Standins = serde_json::from_str(&value).unwrap_or_default();
+                let present: HashSet<&str> = finder.ids.iter().map(String::as_str).collect();
+                let waiting: Vec<&[u8]> = standins
+                    .iter()
+                    .filter(|(kept, _)| !present.contains(kept.as_str()))
+                    .flat_map(|(_, copies)| copies.iter().map(|copy| copy.as_bytes()))
+                    .collect();
+                let source = Source::new(
+                    CitationPlace::Settings,
+                    None,
+                    Some(crate::decor_library::LIBRARY_KEY.to_owned()),
+                );
+                let detail = || Detail {
+                    title: crate::decor_library::LIBRARY_KEY.to_owned(),
+                    ..Detail::default()
+                };
+                found.scan(finder, &source, detail, &waiting);
+                continue;
+            }
             // Le brouillon de la note rapide cite pour lui-même (`QUICK_NOTE_DRAFT_KEY`).
             let place = if key == QUICK_NOTE_DRAFT_KEY {
                 CitationPlace::Draft

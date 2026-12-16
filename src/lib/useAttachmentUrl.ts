@@ -62,6 +62,9 @@ export function onAttachmentsArrived(listener: () => void): () => void {
   return () => arrivalListeners.delete(listener);
 }
 const readArrivals = () => arrivals;
+/** Rang de la dernière arrivée de pièces jointes : redessine quand il en arrive. */
+export const useAttachmentArrivals = () =>
+  useSyncExternalStore(onAttachmentsArrived, readArrivals, readArrivals);
 
 export interface AttachmentAddress {
   /** Adresse affichable, `null` tant qu'elle n'est pas connue. */

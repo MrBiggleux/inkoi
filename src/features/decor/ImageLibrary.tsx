@@ -1,5 +1,5 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { ImagePlus, Loader2, Pencil, Trash2, X } from 'lucide-react';
+import { Hourglass, ImagePlus, Loader2, Pencil, Trash2, X } from 'lucide-react';
 import {
   memo,
   useCallback,
@@ -18,7 +18,7 @@ import { useGridKeys } from '@/features/library/useGridKeys';
 import { useLocale, useT } from '@/i18n';
 import { formatFileSize } from '@/lib/attachments';
 import { foldTerms, foldText } from '@/lib/fold';
-import { useAttachmentUrl } from '@/lib/useAttachmentUrl';
+import { useAttachmentAddress, useAttachmentArrivals } from '@/lib/useAttachmentUrl';
 import { MAX_LIBRARY_IMAGES, useDecorLibrary, type LibraryImage } from '@/store/decorLibrary';
 import { toast } from '@/store/toasts';
 import {
@@ -277,6 +277,11 @@ function LibraryBrowser(props: { onChoose: (id: string) => void; focusSearch: bo
         <p className="hint">{t('decor.library.empty')}</p>
       ) : (
         <>
+          {images.length > MAX_LIBRARY_IMAGES && (
+            <p className="muted" role="status">
+              {t('decor.library.over', { count: images.length, max: MAX_LIBRARY_IMAGES })}
+            </p>
+          )}
           <p className="muted decor-library-count" aria-live="polite">
             {filtered.images.length
               ? t('decor.library.count', { count: filtered.images.length })
@@ -419,6 +424,9 @@ const LibraryTile = memo(function LibraryTile(props: {
   const t = useT();
   const { image, index } = props;
   const label = t('decor.library.remove', { name: image.name });
+  const thumb = useLibraryThumb(image.id);
+  // Pas encore arrivée d'un autre appareil (#665) : montrée, jamais retirée, pas encore posable.
+  const title = thumb.pending ? t('decor.library.pendingTitle', { name: image.name }) : image.name;
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     if (event.key !== 'Delete' && event.key !== 'Backspace') return;
     event.preventDefault();
@@ -431,12 +439,32 @@ const LibraryTile = memo(function LibraryTile(props: {
         className="decor-choice"
         data-index={index}
         tabIndex={props.tabbable ? 0 : -1}
-        title={image.name}
+        title={title}
+        aria-label={thumb.pending ? title : undefined}
+        aria-disabled={thumb.pending || undefined}
         aria-keyshortcuts="Delete"
-        onClick={() => props.onChoose(image.id)}
+        onClick={() => {
+          if (!thumb.pending) props.onChoose(image.id);
+        }}
         onKeyDown={onKeyDown}
       >
-        <LibraryThumb id={image.id} />
+        {thumb.pending ? (
+          <span className="decor-art decor-art-pending">
+            <Hourglass size={18} aria-hidden />
+          </span>
+        ) : thumb.url ? (
+          <img
+            key={thumb.arrived}
+            className="decor-art"
+            src={thumb.url}
+            alt=""
+            draggable={false}
+            decoding="async"
+            onError={thumb.onError}
+          />
+        ) : (
+          <span className="decor-art" />
+        )}
         <span>{image.name}</span>
       </button>
       {/* Hors de l'ordre de tabulation : au clavier, Suppr sur la vignette fait de même. */}
@@ -454,14 +482,26 @@ const LibraryTile = memo(function LibraryTile(props: {
   );
 });
 
-/** Vignette d'une image de « Mes images » (pièce jointe, affichée par `<img>`). */
-function LibraryThumb({ id }: { id: string }) {
-  const url = useAttachmentUrl(id);
-  return url ? (
-    <img className="decor-art" src={url} alt="" draggable={false} decoding="async" />
-  ) : (
-    <span className="decor-art" />
-  );
+/**
+ * Vignette d'une image de « Mes images » (pièce jointe, affichée par `<img>`). Une image reçue
+ * d'un autre appareil peut arriver dans la liste avant son fichier (#665) : le moteur ne donne pas
+ * d'adresse, ou le webview ne lit rien à celle-ci. Elle est alors « en attente », et la vignette
+ * se recharge à chaque arrivée de pièces jointes.
+ *
+ * Astuce React : l'échec est gardé avec l'adresse et le rang d'arrivée qui l'ont vu ; une arrivée
+ * suivante le rend caduc sans effet ni remise à zéro, et `key` remonte l'`<img>` pour qu'il
+ * redemande le fichier.
+ */
+function useLibraryThumb(id: string) {
+  const address = useAttachmentAddress(id);
+  const arrived = useAttachmentArrivals();
+  const [broken, setBroken] = useState<{ url: string; arrived: number } | null>(null);
+  const url = address.url;
+  const pending = address.failed || (!!url && broken?.url === url && broken.arrived === arrived);
+  const onError = useCallback(() => {
+    if (url) setBroken({ url, arrived });
+  }, [url, arrived]);
+  return { url, pending, arrived, onError };
 }
 
 function RenameDialog(props: {

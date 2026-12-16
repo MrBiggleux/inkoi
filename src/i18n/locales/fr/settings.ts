@@ -348,6 +348,7 @@ export const settings = {
         draft: 'Note rapide',
       },
       decorLibrary: 'Bibliothèque des décors',
+      decorLibraryUnread: 'Bibliothèque des décors du coffre, pas encore lue',
       setting: 'Un réglage de l’application',
       untitled: 'Sans titre',
       journal: 'Entrée du journal',

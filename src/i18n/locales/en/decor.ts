@@ -45,6 +45,8 @@ export const decor: Messages['decor'] = {
       other: 'Its {count} images leave the library. Decorations already placed on your pages stay.',
     },
     removeCollectionConfirm: 'Remove',
+    pendingTitle: '“{name}”: not yet arrived from the other device',
+    over: 'Your devices bring together {count} images, more than the library’s {max}: nothing is removed, but some must go before you can import more.',
     full: 'The library is full ({max} images): remove a collection to import more.',
   },
   import: 'Import…',

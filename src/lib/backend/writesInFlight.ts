@@ -49,6 +49,8 @@ const WRITES = [
   'emptyTrash',
   // Réglages, pièces jointes, notes vocales
   'setSetting',
+  // « Mes images » (#665) : une opération appliquée par le cœur.
+  'decorLibraryChange',
   'saveAttachment',
   'recordingAppend',
   'recordingFinish',

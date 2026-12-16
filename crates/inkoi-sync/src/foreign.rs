@@ -100,7 +100,11 @@ pub fn foreign_files(root: &Path) -> ForeignFiles {
         let dir = root.join(DEVICES_DIR).join(&device);
         for (name, is_dir) in entries(&dir) {
             let expected = match name.as_str() {
-                DEVICE_FILE | SPACES_FILE | JOURNAL_KEYS_FILE | crate::removals::REMOVED_FILE => !is_dir,
+                DEVICE_FILE
+                | SPACES_FILE
+                | JOURNAL_KEYS_FILE
+                | crate::removals::REMOVED_FILE
+                | crate::decor::DECOR_LIBRARY_FILE => !is_dir,
                 PAGES_DIR | DOCS_DIR | VERSIONS_DIR => is_dir,
                 _ => false,
             };

@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import type { LibraryChange } from '@/features/decor/collections';
+import { applyLibraryChange } from '@/lib/backend/demoDecorLibrary';
 
 /**
  * Réglages que le moteur accepte de lire et d'écrire pour l'interface, lus dans leur source :
@@ -56,6 +58,11 @@ export function refusingEngine(settings: Map<string, unknown>) {
       check(key);
       // Comme le moteur : la valeur est enregistrée en JSON, relue sans lien avec l'objet écrit.
       settings.set(key, JSON.parse(JSON.stringify(value)));
+    },
+    decorLibraryChange: async (change: LibraryChange) => {
+      const changed = applyLibraryChange(settings.get('decor.library'), change);
+      settings.set('decor.library', JSON.parse(JSON.stringify(changed.images)));
+      return JSON.parse(JSON.stringify(changed)) as typeof changed;
     },
   };
 }

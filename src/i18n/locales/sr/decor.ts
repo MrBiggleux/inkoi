@@ -52,6 +52,8 @@ export const decor: Messages['decor'] = {
       other: 'Njenih {count} slika napušta biblioteku. Ukrasi već postavljeni na stranice ostaju.',
     },
     removeCollectionConfirm: 'Ukloni',
+    pendingTitle: '„{name}”: još nije stigla sa drugog uređaja',
+    over: 'Vaši uređaji zajedno imaju {count} slika, više od {max} koliko biblioteka prima: ništa nije uklonjeno, ali morate ukloniti neke da biste uvezli nove.',
     full: 'Biblioteka je puna ({max} slika): uklonite neku kolekciju da biste uvezli još.',
   },
   import: 'Uvezi…',

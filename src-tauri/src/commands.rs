@@ -7,6 +7,7 @@
 
 use inkoi_connectors::{credentials, ConnectorInfo, ConnectorUpdates};
 use inkoi_core::awaiting_copy::AwaitingCopy;
+use inkoi_core::decor_library::{LibraryChange, LibraryChanged};
 use inkoi_core::lighten::{LightenPlan, LightenedPage, PageWeight};
 use inkoi_core::whiteboard::{RegionKey, WhiteboardRegion, WhiteboardWrite, WhiteboardWritten};
 use inkoi_core::{
@@ -474,6 +475,14 @@ pub async fn settings_set(state: State<'_, AppState>, key: String, value: Value)
         value
     };
     write(&state, move |s| s.set_setting(&key, &value)).await
+}
+
+/// Change « Mes images » (#665) par une opération, appliquée par le cœur à la bibliothèque du
+/// moment : un passage de synchronisation entre deux écritures de l'interface n'efface rien, et
+/// un retrait est daté pour ne pas revenir d'un autre appareil.
+#[tauri::command]
+pub async fn decor_library_change(state: State<'_, AppState>, change: LibraryChange) -> CmdResult<LibraryChanged> {
+    write(&state, move |s| s.decor_library_change(&change, chrono::Utc::now())).await
 }
 
 #[tauri::command]

@@ -66,6 +66,7 @@ const COMMANDS: &[&str] = &[
     // Réglages de l'interface
     "settings_get",
     "settings_set",
+    "decor_library_change",
     // Fichiers exportés et pièces jointes
     "files_choose_save_path",
     "files_write",

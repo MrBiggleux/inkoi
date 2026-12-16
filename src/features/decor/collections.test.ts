@@ -10,6 +10,7 @@ import {
   MAX_LIBRARY_IMAGES,
   pathWords,
   planImport,
+  MAX_READ_IMAGES,
   readLibrary,
   samplePicks,
   suggestName,
@@ -62,13 +63,20 @@ describe('bibliothèque lue', () => {
     expect(readLibrary('pas une liste')).toEqual([]);
   });
 
-  it('ne dépasse pas le plafond', () => {
+  it('garde une réunion d’appareils au-delà du plafond d’un import, rien n’est coupé (#665)', () => {
     const many = Array.from({ length: MAX_LIBRARY_IMAGES + 10 }, (_, i) => ({
       id: `${i}.png`,
       name: String(i),
       kind: 'png',
     }));
-    expect(readLibrary(many)).toHaveLength(MAX_LIBRARY_IMAGES);
+    expect(readLibrary(many)).toHaveLength(MAX_LIBRARY_IMAGES + 10);
+    // Une borne reste, celle du cœur : une valeur démesurée ne fige pas l'interface.
+    const huge = Array.from({ length: MAX_READ_IMAGES + 1 }, (_, i) => ({
+      id: `${i}.png`,
+      name: '',
+      kind: 'png',
+    }));
+    expect(readLibrary(huge)).toHaveLength(MAX_READ_IMAGES);
   });
 });
 

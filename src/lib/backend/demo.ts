@@ -95,6 +95,7 @@ import {
   writeWhiteboard,
 } from './demoWhiteboard';
 import { createDemoSync, DEMO_SYNC_STARTS } from './demoSync';
+import { applyLibraryChange } from './demoDecorLibrary';
 import { BackendError } from './errors';
 import type { DatabaseContent } from '@/features/database/model';
 import type { Backend } from './index';
@@ -2837,6 +2838,13 @@ export function createDemoBackend({
         return;
       }
       settings.set(key, structuredClone(value));
+    },
+
+    async decorLibraryChange(change) {
+      // Un seul appareil ici : l'opération appliquée à la liste, sans registre ni fusion.
+      const changed = applyLibraryChange(settings.get('decor.library'), change);
+      settings.set('decor.library', changed.images);
+      return structuredClone(changed);
     },
 
     async saveFile(fileName, data) {

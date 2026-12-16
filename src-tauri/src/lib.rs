@@ -293,6 +293,7 @@ pub fn run() {
             commands::trash_empty,
             commands::settings_get,
             commands::settings_set,
+            commands::decor_library_change,
             ai::ai_complete,
             ai::ai_cancel,
             ai_tools::ai_tools,

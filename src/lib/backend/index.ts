@@ -42,6 +42,7 @@ import type { RowPreview } from '../rowContent';
 import type { SearchHit } from '../searchText';
 import type { BackgroundSettings, ReminderNotice, ReminderTexts, TaskItem } from '../tasks';
 import type { InstallOutcome, UpdateInfo } from '../updates';
+import type { LibraryChange, LibraryChanged } from '@/features/decor/collections';
 import { readAfterWrite } from './readAfterWrite';
 import { trackWrites } from './writesInFlight';
 import type {
@@ -422,6 +423,11 @@ export interface Backend {
   /* Réglages de l'interface (liste fermée côté Rust : `settings_access.rs`) */
   getSetting<T>(key: string): Promise<T | null>;
   setSetting<T>(key: string, value: T): Promise<void>;
+  /**
+   * Change « Mes images » (`decor.library`) par une opération que le cœur applique à la
+   * bibliothèque du moment (#665) : rend la bibliothèque à jour et le nombre d'images ajoutées.
+   */
+  decorLibraryChange(change: LibraryChange): Promise<LibraryChanged>;
 
   /* Fichiers */
   /**

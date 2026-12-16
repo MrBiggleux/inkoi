@@ -6,6 +6,7 @@
 
 pub mod adopt;
 pub mod crypto;
+mod decor;
 mod engine;
 pub mod error;
 mod foreign;
@@ -18,6 +19,7 @@ pub mod versions;
 pub mod vv;
 
 pub use crypto::{Vault, VaultHeader, VAULT_FORMAT};
+pub use decor::DECOR_LIBRARY_FILE;
 pub use engine::{
     absorb_journals, create_vault, has_pages, is_attachment_id, is_device_id, is_vault, read_header, sync, sync_db,
     upgrade_vault, Absorbed, Conflict, JournalStops, SyncOptions, SyncReport, CONFLICT_SUFFIX, COUNTER_KEY,

@@ -150,6 +150,7 @@ export const tauriBackend: Backend = {
 
   getSetting: (key) => invoke('settings_get', { key }),
   setSetting: (key, value) => invoke('settings_set', { key, value }),
+  decorLibraryChange: (change) => invoke('decor_library_change', { change }),
 
   async saveFile(fileName, data) {
     // Le cœur ouvre lui-même la boîte de dialogue et ne renvoie qu'un jeton à usage unique :

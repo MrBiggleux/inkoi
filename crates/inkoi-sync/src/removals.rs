@@ -16,8 +16,8 @@
 //!
 //! Le calcul de ce qui cite (tout l'inventaire du cœur) ne se fait que si un identifiant listé
 //! concerne l'appareil, et qu'il peut avoir changé : liste en attente ou clés du journal ouvertes
-//! différentes, pages, documents, versions ou espaces envoyés ou reçus par ce passage, dernier
-//! calcul en échec, ou plus d'une heure depuis le dernier.
+//! différentes, pages, documents, versions, espaces ou bibliothèque des décors envoyés ou reçus
+//! par ce passage, dernier calcul en échec, ou plus d'une heure depuis le dernier.
 
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
@@ -43,7 +43,7 @@ const NATURE: &str = "attachments-removed";
 static CHECKED: LazyLock<Mutex<HashMap<String, (String, Instant)>>> = LazyLock::new(Default::default);
 
 /// Au plus tard, le calcul est refait au bout de ce délai : une citation nouvelle hors des pages
-/// (réglage, bibliothèque des décors) ne passe par aucun envoi.
+/// (réglage) ne passe par aucun envoi. Une bibliothèque des décors reçue en est un (#665).
 const RECHECK: Duration = Duration::from_secs(60 * 60);
 
 /// Le passage a reçu ou envoyé quelque chose qui peut citer une pièce jointe : une écriture locale
@@ -58,6 +58,7 @@ fn pass_changed(report: &SyncReport) -> bool {
         + report.versions_received
         > 0
         || report.spaces_changed
+        || report.decor_library_changed
 }
 
 /// Publie la liste des retraits de cet appareil (avant tout effacement de la copie du coffre :

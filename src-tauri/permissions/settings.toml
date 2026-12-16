@@ -1,7 +1,8 @@
 [[set]]
 identifier = "settings"
-description = "Lire et modifier les réglages de l'interface (liste fermée, voir settings_access.rs)."
+description = "Lire et modifier les réglages de l'interface (liste fermée, voir settings_access.rs), et la bibliothèque des décors par opérations."
 permissions = [
   "allow-settings-get",
   "allow-settings-set",
+  "allow-decor-library-change",
 ]

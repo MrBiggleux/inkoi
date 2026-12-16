@@ -262,8 +262,164 @@ fn main() {
         }
     }
     let idle = pass("Passage sans changement, documents en Yjs");
+    decor_library(&store, &options, &pass);
     println!(
         "\nCible du passage sans changement : 300 ms → {}",
         if idle <= 300.0 { "✅" } else { "❌" }
+    );
+}
+
+/// Fichiers du dossier de cet appareil dans le coffre, avec leur date et leur taille : ce qu'un
+/// passage a réécrit se voit à leur comparaison.
+fn own_files(root: &std::path::Path) -> std::collections::BTreeMap<std::path::PathBuf, (std::time::SystemTime, u64)> {
+    fn visit(
+        dir: &std::path::Path,
+        found: &mut std::collections::BTreeMap<std::path::PathBuf, (std::time::SystemTime, u64)>,
+    ) {
+        for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            let path = entry.path();
+            match entry.metadata() {
+                Ok(meta) if meta.is_dir() => visit(&path, found),
+                Ok(meta) => {
+                    found.insert(path, (meta.modified().expect("date"), meta.len()));
+                }
+                Err(_) => {}
+            }
+        }
+    }
+    let mut found = Default::default();
+    visit(root, &mut found);
+    found
+}
+
+/// Bibliothèque des décors (#665) : 5 000 images dans le réglage `decor.library`, la taille
+/// maximale. Le passage qui suit son écriture, puis des passages sans changement : ils ne doivent
+/// réécrire aucun fichier du coffre. Si cette version publie la bibliothèque, celle d'un second
+/// appareil (copie du fichier publié) est ensuite lue une fois, puis plus.
+fn decor_library(store: &Mutex<SqliteStore>, options: &SyncOptions, pass: &dyn Fn(&str) -> f64) {
+    let images: Vec<serde_json::Value> = (0..5000)
+        .map(|n| {
+            serde_json::json!({
+                "id": format!("00000000-0000-4000-8000-{n:012}.png"),
+                "name": format!("Sticker {n}"),
+                "kind": "png",
+                "collection": format!("Collection {}", n / 500),
+                "tags": ["Fleurs", format!("Planche {}", n / 50)],
+                "hash": format!("{n:016x}"),
+                "origin": "files",
+            })
+        })
+        .collect();
+    store
+        .lock()
+        .expect("base")
+        .set_setting("decor.library", &serde_json::Value::Array(images))
+        .expect("bibliothèque");
+    let own = options.root.join("devices").join(options.device);
+    // Les fichiers des autres appareils écrits plus haut (copie figée du tableau blanc) sont
+    // relus à chaque passage pendant deux minutes : vieillis, pour mesurer un passage ordinaire.
+    let old = std::time::SystemTime::now() - std::time::Duration::from_secs(600);
+    for path in own_files(&options.root.join("devices")).keys() {
+        if !path.starts_with(&own) {
+            let _ = std::fs::File::options()
+                .write(true)
+                .open(path)
+                .and_then(|f| f.set_modified(old));
+        }
+    }
+    pass("Passage sans changement, fichiers des autres appareils anciens");
+    pass("Passage qui suit l'écriture de la bibliothèque des décors (5 000 images)");
+    let idle = |label: &str| {
+        let before = own_files(&own);
+        pass(label);
+        let after = own_files(&own);
+        let rewritten = after
+            .iter()
+            .filter(|(path, stamp)| before.get(*path) != Some(stamp))
+            .count();
+        println!("|   ↳ fichiers de l'appareil réécrits | {rewritten} | |");
+    };
+    for _ in 0..3 {
+        idle("Passage sans changement, bibliothèque de 5 000 images");
+    }
+    let published = own.join("decor-library.enc");
+    if published.is_file() {
+        let other = options.root.join("devices").join("fedcba9876543210fedcba9876543211");
+        std::fs::create_dir_all(&other).expect("dossier d'un second appareil");
+        std::fs::copy(&published, other.join("decor-library.enc")).expect("bibliothèque d'un second appareil");
+        pass("Passage qui lit la bibliothèque d'un second appareil (5 000 images)");
+        // Les dates d'un partage réseau peuvent être à la seconde : un fichier récent est relu.
+        let old = std::time::SystemTime::now() - std::time::Duration::from_secs(600);
+        std::fs::File::options()
+            .write(true)
+            .open(other.join("decor-library.enc"))
+            .and_then(|f| f.set_modified(old))
+            .expect("date reculée");
+        pass("Passage qui la relit une fois (date changée)");
+        for _ in 0..3 {
+            idle("Passage sans changement, deux bibliothèques de 5 000 images");
+        }
+    }
+    library_operations(store);
+}
+
+/// Cœur seul, bibliothèque de 5 000 images : ce que coûte la vérification d'un passage sans
+/// changement (vue relue et comparée), et une opération de l'interface (registre relu, réécrit).
+fn library_operations(store: &Mutex<SqliteStore>) {
+    use inkoi_core::decor_library::{LibraryChange, LibraryImage};
+    let median = |mut times: Vec<f64>| {
+        times.sort_by(f64::total_cmp);
+        (times[times.len() / 2], times[0], times[times.len() - 1])
+    };
+    let timed = |f: &mut dyn FnMut(usize)| {
+        median(
+            (0..11)
+                .map(|n| {
+                    let start = Instant::now();
+                    f(n);
+                    start.elapsed().as_secs_f64() * 1000.0
+                })
+                .collect(),
+        )
+    };
+    let print = |label: &str, (mid, low, high): (f64, f64, f64)| {
+        println!("| {label} | {mid:.1} | de {low:.1} à {high:.1} (11 fois) |");
+    };
+    let store = store.lock().expect("base");
+    print(
+        "Bibliothèque : vérification sans changement (cœur)",
+        timed(&mut |_| {
+            store
+                .decor_library_merge(&[], chrono::Utc::now())
+                .expect("vérification");
+        }),
+    );
+    // Pleine (5 000), elle refuse un ajout : des images en sortent d'abord.
+    print(
+        "Bibliothèque : opération qui retire une image",
+        timed(&mut |n| {
+            let ids = vec![format!("00000000-0000-4000-8000-{n:012}.png")];
+            store
+                .decor_library_change(&LibraryChange::Remove { ids }, chrono::Utc::now())
+                .expect("retrait");
+        }),
+    );
+    print(
+        "Bibliothèque : opération qui ajoute une image",
+        timed(&mut |n| {
+            let image = LibraryImage {
+                id: format!("00000000-0000-4000-9000-{n:012}.png"),
+                name: format!("Ajoutée {n}"),
+                kind: "png".into(),
+                collection: Some("Ajouts".into()),
+                tags: vec![],
+                hash: Some(format!("{:016x}", 900_000 + n)),
+                origin: Some("files".into()),
+            };
+            let changed = store
+                .decor_library_change(&LibraryChange::Add { images: vec![image] }, chrono::Utc::now())
+                .expect("ajout");
+            assert_eq!(changed.added, 1);
+        }),
     );
 }
