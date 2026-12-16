@@ -71,7 +71,38 @@ describe('vue des pièces jointes', () => {
       recent: 0,
       kept: 1,
       unknown: 0,
+      decor: 0,
     });
+  });
+
+  it('isole les images de la bibliothèque des décors (#663)', () => {
+    const cited = (title: string) => ({
+      status: 'cited' as const,
+      cited: 1,
+      citations: [
+        {
+          place: 'settings' as const,
+          pageId: null,
+          rowId: null,
+          title,
+          pageKind: null,
+          journal: false,
+        },
+      ],
+    });
+    const library: AttachmentInventory = {
+      ...inventory,
+      files: [
+        ...inventory.files,
+        entry('sticker-1.png', cited('decor.library')),
+        entry('sticker-2.png', cited('decor.library')),
+        entry('icone.png', cited('ui.icons')),
+      ],
+    };
+    expect(counts(library).decor).toBe(2);
+    expect(
+      ids(visibleFiles(library, { filter: 'decor', sort: 'name', query: '', locale: 'fr' })),
+    ).toEqual(['sticker-1.png', 'sticker-2.png']);
   });
 
   it('range les mises de côté à part des orphelines, et seules les orphelines se choisissent', () => {

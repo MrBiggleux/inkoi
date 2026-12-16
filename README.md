@@ -234,7 +234,8 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   (automatique ou celle de Darcula / IntelliJ, GitHub, Solarized, One Dark, Nord), couleurs ajustables
   (sélecteur avec transparence et pipette), polices,
   densité, arrondis, ombres, disposition, vitesse des animations, CSS libre — export/import en JSON ; **mes thèmes**
-  (enregistrer, renommer, dupliquer) et **packs** `.inkoi-pack` (thèmes, styles de page, images de décoration) ; états vides
+  (enregistrer, renommer, dupliquer) et **packs** `.inkoi-pack` (thèmes, styles de page, images de décoration et leurs
+  collections au choix ; un pack sans thème garde le thème en place) ; états vides
   illustrés (dessins aux couleurs du thème), transitions et petites animations coupées par « réduire les animations »,
   sons discrets facultatifs (désactivés par défaut)
 - ✦ **IA** sur la sélection ou un bloc (poignée › Demander à l'IA) : améliorer, reformuler, résumer, continuer,
@@ -340,7 +341,10 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   **carte** (couverture, icône, extrait) en grille de 1 à 3 colonnes ; repris par les exports HTML, PDF et Word
 - 🌸 **Décorations** (commande « / Décoration », menu de la page, bouton du carnet) : autocollants, washi tapes et
   tampons aux teintes du thème, ou image importée (PNG, JPEG, WebP, SVG nettoyé de tout script), posés librement sur un
-  document ou un carnet, déplacés, pivotés et redimensionnés à la souris, au doigt ou au clavier
+  document ou un carnet, déplacés, pivotés et redimensionnés à la souris, au doigt ou au clavier ; **Mes images** en
+  **collections** : import de plusieurs images ou de zips entiers (même de plus d'un Go, lus sans être chargés en
+  mémoire), aperçu des dossiers à cocher avec la place que prendra l'import, étiquettes tirées des dossiers, filtre par
+  collection et par étiquette, recherche sans accents ni casse, jusqu'à 5 000 images, sans doublon au réimport
 - 🏠 **Accueil** (`Ctrl/⌘ + Maj + H`, au démarrage par défaut) : salutation et widgets choisis (sélecteur avec icônes),
   réorganisés et redimensionnés sur la grille (souris, doigt ou clavier) : page du jour (modèle Journal, retrouvée sur chaque appareil), citation du jour, tâches du jour à
   cocher, étagère des récents, épinglés, mes tickets Jira assignés (échéances en tête)

@@ -267,6 +267,7 @@ export const settings: Messages['settings'] = {
         kept: 'Kept · {count}',
         unknown: 'Unknown · {count}',
         aside: 'Set aside · {count}',
+        decor: 'Decorations · {count}',
       },
       summary: {
         one: '{count} attachment, {size}',

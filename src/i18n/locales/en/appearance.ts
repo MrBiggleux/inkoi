@@ -52,11 +52,30 @@ export const appearance: Messages['appearance'] = {
     export: 'Export a pack',
     import: 'Import a theme or a pack',
     exported: 'Pack exported',
+    exportedImages: {
+      one: 'Pack exported, with {count} image',
+      other: 'Pack exported, with {count} images',
+    },
+    exportedPartly:
+      'Pack exported with {images} image(s). {skipped} unreadable or oversized image(s) are not in it.',
+    exportDialog: {
+      title: 'Export a pack',
+      hint: 'The pack carries the theme, your themes, your page styles and the images without a collection. Tick the collections to include.',
+      collections: 'Collections to include',
+      collection: '{name} ({count})',
+      fromFiles: 'imported from files, often under a personal licence',
+      confirm: 'Export',
+      cancel: 'Cancel',
+    },
     imported: '“{name}” imported: {themes} theme(s), {looks} style(s), {images} image(s)',
     errors: {
       notPack: 'This file is neither an Inkoi theme nor a pack.',
       newerVersion: 'This pack comes from a newer version of Inkoi: please update Inkoi.',
       tooLarge: 'This pack is too large.',
+      exportTooLarge:
+        'This pack would be too large (300 MB of images at most): untick some collections.',
+      libraryFull:
+        'This pack holds {images} images and the library can only take {room} more: nothing is imported.',
       personalUnreadable:
         'Your saved themes could not be read: nothing is done, so as not to replace them.',
     },

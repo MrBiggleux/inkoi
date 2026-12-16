@@ -9,12 +9,32 @@ import { foldTerms, foldText } from '@/lib/fold';
  * tri, le filtre et la recherche, sur une liste déjà en mémoire.
  */
 
-export type AttachmentFilter = 'all' | 'orphan' | 'aside' | 'recent' | 'kept' | 'unknown';
+export type AttachmentFilter = 'all' | 'orphan' | 'aside' | 'recent' | 'kept' | 'unknown' | 'decor';
 export type AttachmentSort = 'date' | 'name' | 'size' | 'type' | 'citations';
 export type AttachmentKindLabel = 'image' | 'pdf' | 'video' | 'audio' | 'file';
 
 export const SORTS: AttachmentSort[] = ['date', 'name', 'size', 'type', 'citations'];
-export const FILTERS: AttachmentFilter[] = ['all', 'orphan', 'aside', 'recent', 'kept', 'unknown'];
+export const FILTERS: AttachmentFilter[] = [
+  'all',
+  'orphan',
+  'aside',
+  'recent',
+  'kept',
+  'unknown',
+  'decor',
+];
+
+/** Réglage de la bibliothèque des décors (`store/decorLibrary.ts`), tel que le cœur le cite. */
+export const DECOR_LIBRARY_KEY = 'decor.library';
+
+/**
+ * Image de la bibliothèque des décors (#663) : une collection de stickers en apporte des
+ * centaines d'un coup, toutes citées par le même réglage. Le filtre « Décors » les isole.
+ */
+export const inDecorLibrary = (file: AttachmentUse) =>
+  file.citations.some(
+    (citation) => citation.place === 'settings' && citation.title === DECOR_LIBRARY_KEY,
+  );
 
 /** Une orpheline pas encore mise de côté : la seule qu'on puisse choisir pour le nettoyage. Le
  * cœur revoit le choix (ADR 0006) ; ceci ne décide que des cases montrées. */
@@ -25,6 +45,7 @@ function inFilter(file: AttachmentUse, filter: AttachmentFilter) {
   if (filter === 'all') return true;
   if (filter === 'aside') return !!file.aside;
   if (filter === 'orphan') return selectable(file);
+  if (filter === 'decor') return inDecorLibrary(file);
   return file.status === filter;
 }
 
@@ -48,6 +69,7 @@ export function counts(inventory: AttachmentInventory): Record<AttachmentFilter,
     recent: of('recent'),
     kept: of('kept'),
     unknown: of('unknown'),
+    decor: of('decor'),
   };
 }
 

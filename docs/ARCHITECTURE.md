@@ -3832,15 +3832,72 @@ bornées à la lecture.
 - **Motifs intégrés** (`library.tsx`, dessins originaux) : SVG en `currentColor` sur `--decor-tone`, un jeton du thème
   (`accent`, `ok`, `warn`, `error`, `text-muted`) ; liseré d'autocollant en `--bg-elev`. Ils suivent le thème, le mode
   sombre et le contraste élevé. Un tampon garde une clé (texte traduit à l'affichage) ou `date:AAAA-MM-JJ`.
-- **Import** : PNG, JPEG ou WebP réduits à 800 px en PNG (transparence gardée) ; SVG passé par `sanitizeSvg` (liste
-  blanche d'éléments et d'attributs de dessin, aucune référence hors du fichier, ni `javascript:` ni `data:`), testé
-  contre les attaques connues (script, `on*`, `foreignObject`, `set`/`animate`, `style`, `image`, `use` extérieur). Le
-  fichier est une pièce jointe affichée par `<img>`, où aucun script ne s'exécute de toute façon.
+- **Import** (`prepare.ts`, testé) : PNG, JPEG ou WebP réduits à 800 px en PNG (transparence gardée) ; SVG passé par
+  `sanitizeSvg` (liste blanche d'éléments et d'attributs de dessin, aucune référence hors du fichier, ni `javascript:`
+  ni `data:`), testé contre les attaques connues (script, `on*`, `foreignObject`, `set`/`animate`, `style`, `image`,
+  `use` extérieur). Le fichier est une pièce jointe affichée par `<img>`, où aucun script ne s'exécute de toute façon.
+  Une image de plus de 800 px de large est toujours redessinée ; un PNG déjà assez petit n'est gardé tel quel, sans
+  ses métadonnées (`stripImageMetadata`), que si son fichier pèse moins que sa copie redessinée (un PNG en palette
+  triplerait en RVBA). Dimensions lues dans l'en-tête du PNG avant de décoder : 50 millions de pixels au plus.
 - **Calque** (`DecorLayer.tsx`) : au-dessus du texte ou de l'encre, il ne capte que les clics sur les décorations.
   Glisser, poignées de rotation et de taille (pointeur, enregistré au relâcher), clavier (flèches, `[` `]`, `+` `−`,
   Suppr), consigne pour les lecteurs d'écran. Sélecteur `DecorPicker.tsx` (chargé à la demande), ouvert par la commande
   « / Décoration », le menu de la page ou le bouton du carnet (`store/decor.ts` : l'éditeur ouvert reçoit le motif et
   le pose au milieu de la partie visible).
+
+#### Mes images : collections et import en nombre (#663)
+
+- **Rangement** (`store/decorLibrary.ts`, `features/decor/collections.ts`, testés) : toujours le seul réglage
+  `decor.library`, une liste réécrite en entier à chaque changement. Une image y gagne des champs facultatifs :
+  `collection` (le nom de l'import qui l'a apportée), `tags` (étiquettes tirées des dossiers), `hash` (empreinte du
+  fichier d'origine, SHA-256 tronqué à 16 chiffres) et `origin: 'files'` (venue d'un zip ou d'un lot de fichiers).
+  **Pas de table, pas de migration** : une bibliothèque d'avant se lit telle quelle, et une collection n'est que le
+  nom que ses images partagent (renommer vers un nom pris réunit les deux, importer plus tard sous le même nom
+  complète la collection). 5 000 images au plus (`MAX_LIBRARY_IMAGES`) : 1 Mo de JSON, écrit en 3 à 7 ms et lu en 5
+  à 7 ms par le cœur ; mesures à 200, 5 000 et 20 000 dans `docs/PERFORMANCE.md`. Les écritures passent l'une après
+  l'autre, chacune avec l'état du moment.
+- **Citations** : le calcul des citations (`crates/inkoi-core/src/citations.rs`) lit tous les réglages et y cherche
+  les identifiants des fichiers, quelle que soit la forme de l'entrée : une image de la bibliothèque reste citée
+  (`CitationPlace::Settings`, titre `decor.library`), jamais proposée au nettoyage. Une collection retirée ne
+  retire que des entrées du réglage : les pièces jointes restent, donc les décorations posées aussi, citées par leur
+  page ; celles qui ne sont posées nulle part deviennent orphelines après le délai habituel. La fenêtre « Pièces
+  jointes » isole ces images par le filtre « Décors » (`inventory.ts`, `inDecorLibrary`).
+- **Zip lu par tranches** (`zipSource.ts`, testé) : un zip n'est jamais chargé en entier (il peut dépasser 1 Go).
+  Son répertoire est lu en fin de fichier (`Blob.slice`), Zip64 compris, puis chaque image est lue et décompressée à
+  la demande (`fflate`, `inflateSync` dans un tampon de la taille annoncée). `__MACOSX`, `.DS_Store`, fichiers
+  cachés et ce qui n'est pas une image sont ignorés ; un nom en UTF-8 sans le drapeau du zip (macOS) est lu en
+  UTF-8, et recomposé (NFC). Archive piégée : refusée en entier pour un chemin qui sort d'elle (`../`, absolu,
+  lettre de lecteur), plus de 100 000 entrées ou un répertoire de plus de 64 Mo ; une image qui annonce plus de
+  30 Mo est comptée et laissée de côté ; une entrée qui ment sur sa taille est tronquée à la taille annoncée, donc
+  comptée illisible. Rien n'est jamais écrit sur le disque d'après un chemin du zip.
+- **Étiquettes** (`collections.ts`) : les mots du chemin des dossiers, coupés aux « / », « _ » et espaces, sans
+  numéro d'ordre en tête (« 2-Bleu » → « Bleu ») ni nombre seul. Deux écritures d'un mot ne font qu'un groupe
+  (`tagKey` : `foldText`, puis le « s » final retiré) : « Icone », « Icones », « Icônes », et « Numéros » en NFD.
+  Rien n'est propre à un vendeur. Le sélecteur ne propose que les étiquettes qui affinent encore le résultat (ni
+  absentes, ni portées par toutes ses images) ; plusieurs étiquettes choisies se cumulent.
+- **Aperçu** (`planImport`) : un dossier par ligne, coché ou non, avec son nombre d'images et son poids ; recherche,
+  « Tout cocher » et « Tout décocher » pour des centaines de dossiers. Des images posées dans un dossier dont les
+  sous-dossiers portent les images à l'unité, et huit fois plus lourdes qu'elles (médianes), sont prises pour des
+  planches et décochées d'office. Le nom de la collection est proposé d'après les zips, avec les collections
+  existantes en suggestions. La place prise est estimée en préparant douze images, de la plus légère à la plus
+  lourde (`samplePicks`, `estimatePrepared`). Au-dessus du plafond, l'import ne commence pas : l'utilisateur
+  réduit son choix.
+- **Import par lots** (`importJob.ts`, magasin Zustand, testé) : 16 images ou 24 Mo par lot ; pour chacune,
+  l'empreinte (un fichier déjà dans la bibliothèque, ou deux fois dans l'import, est passé avant d'être décodé),
+  la préparation, la pièce jointe. Le décodage est dosé en pixels (24 millions de front, quatre images au plus) :
+  une image de 2000 × 2000 px occupe 16 Mo décodée. Entre deux lots la main est rendue à l'interface, l'avancement
+  publié, l'annulation prise en compte. L'import vit hors du sélecteur : fermer la fenêtre ne l'arrête pas, et la
+  bibliothèque reste utilisable pendant ce temps. **Rien hors de la bibliothèque** : les images enregistrées y
+  entrent au plus une seconde après, et toujours à l'arrêt (fin, annulation, panne du moteur) ; ce qui est importé
+  reste. Une image illisible est comptée et dite, sans arrêter le reste. Une application fermée en plein import
+  peut laisser au plus une seconde d'images hors de la bibliothèque : le nettoyage des pièces jointes les proposera.
+- **Sélecteur** (`ImageLibrary.tsx`, testé) : recherche (nom, collection, étiquettes ; `foldText`), liste des
+  collections, pastilles d'étiquettes, grille virtualisée (`@tanstack/react-virtual`, une rangée par ligne de la
+  grille). Une seule vignette dans l'ordre de tabulation ; flèches, Origine, Fin et Page pour se déplacer, Entrée
+  pour poser, Suppr pour retirer (le focus passe à la voisine). Une image importée seule reste hors collection et
+  se pose aussitôt, comme avant.
+- **Dossier entier** : pas proposé. `<input webkitdirectory>` n'a pas pu être vérifié dans les trois WebView
+  (WebKitGTK en particulier) ; un zip du dossier fait le même travail.
 
 ### Thèmes personnels et packs (#92, reprend #8)
 
@@ -3850,14 +3907,31 @@ bornées à la lecture.
 - **Styles de page** (`SavedLook` de `appearance/model.ts`, `store/looks.ts`, réglage `ui.looks`) : une apparence par
   objet (#89) nommée, appliquée en un clic depuis le panneau Apparence.
 - **Mes images** (`store/decorLibrary.ts`, réglage `decor.library`) : images de décoration importées (#91), reposées
-  depuis le sélecteur.
+  depuis le sélecteur, rangées en collections (#663, « Mes images : collections et import en nombre »).
 - **Pack** (`features/theme/packs.ts`, testé ; `packActions.ts`) : archive zip `.inkoi-pack` (`fflate`) avec
   `pack.json` (format, version, nom, thème actif, thèmes, styles, liste des images) et `images/<n>.svg|png`. Les
   polices ne voyagent pas : un thème nomme celles qu'Inkoi embarque (#90). À la lecture : tailles annoncées vérifiées
-  avant décompression (30 Mo au total, 2 Mo par image, 200 images), seuls `pack.json` et `images/<n>.<ext>` sont lus,
-  thèmes relus par `parseTheme`, styles par `readSavedLooks`, SVG assainis (`sanitizeSvg`), PNG reconnus à leur
-  signature, version plus récente refusée. L'import applique le thème du pack (même rendu que chez son auteur) et ajoute
-  thèmes, styles et images à ceux de l'appareil ; « Importer » accepte aussi un thème seul en JSON (#8).
+  avant décompression (300 Mo au total, 2 Mo par image, 5 000 images), seuls `pack.json` et `images/<n>.<ext>` sont
+  lus, thèmes relus par `parseTheme`, styles par `readSavedLooks`, SVG assainis (`sanitizeSvg`), PNG reconnus à leur
+  signature, version plus récente refusée. Le manifeste est lu d'abord (`openPack`), les images ensuite, par lots de
+  16 (`readPackImages`), chaque lot entrant aussitôt dans la bibliothèque. L'import applique le thème du pack (même
+  rendu que chez son auteur) et ajoute thèmes, styles et images à ceux de l'appareil ; « Importer » accepte aussi un
+  thème seul en JSON (#8).
+  - **Pack sans thème** (#663) : `pack.json` sans `theme` garde le thème en place (avant, il était remplacé par le
+    thème par défaut), et ses images forment une collection au nom du pack. Un pack avec thème l'applique comme
+    avant, ses images sans collection restant sans collection.
+  - **Versions du format.** La version 1 est celle que lit toute version d'Inkoi : un thème, 200 images et 30 Mo
+    au plus. Un pack qui en sort (pas de thème, davantage d'images ou de poids) est écrit en **version 2**, qu'une
+    ancienne version refuse proprement (« pack plus récent ») au lieu de le lire à moitié. Un pack qui tient dans
+    ces bornes reste en version 1 et s'ouvre partout. Chaque image peut porter `collection`, `tags` et `hash` :
+    des champs en plus, que la version 1 ignore.
+  - **Export** (`PackExportDialog.tsx`) : plus de coupe à 200 images. Les images sans collection partent
+    toujours ; les collections se cochent, celles importées de fichiers (`origin: 'files'`, souvent sous licence
+    personnelle) décochées d'office. Un pack de plus de 300 Mo d'images n'est pas écrit, et c'est dit ; une image
+    illisible ou de plus de 2 Mo est comptée dans le message. L'origine ne voyage pas.
+  - **Sans doublon** : l'empreinte de chaque image voyage dans le pack (à défaut, elle est calculée sur ses
+    octets) ; réimporter un pack n'ajoute rien. Un pack qui compte plus d'images que la bibliothèque n'a de place
+    n'importe rien, ni thème ni images, et le dit.
 
 ### Modèles dans la direction Papeterie (#117)
 
