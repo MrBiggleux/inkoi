@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.2.0-beta.14](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.13...v0.2.0-beta.14) (2026-12-16)
+
+
+### ✨ Nouveautés
+
+* **core:** tableau blanc tenu en Yjs dès sa création ([#654](https://github.com/MrBiggleux/inkoi/issues/654)) ([bbd9014](https://github.com/MrBiggleux/inkoi/commit/bbd9014fa3030ea8c5e768503137663482701d1f))
+* **decor:** importer des collections de stickers (zips, rangement, recherche) ([a97a350](https://github.com/MrBiggleux/inkoi/commit/a97a3501a27963feb3b5d87a3cc13338d1ca287d)), closes [#663](https://github.com/MrBiggleux/inkoi/issues/663)
+* **export:** exports et impression d'un carnet à la taille de chaque page ([#658](https://github.com/MrBiggleux/inkoi/issues/658)) ([141f778](https://github.com/MrBiggleux/inkoi/commit/141f778817d396b4b5d7dd9bb98c754313a60c85))
+* **ink:** dupliquer une page de carnet, avec ou sans son contenu ([035f659](https://github.com/MrBiggleux/inkoi/commit/035f659749aaeb3b2d6ea0dcca7881a620369f79)), closes [#666](https://github.com/MrBiggleux/inkoi/issues/666)
+* **ink:** pages de carnet dessinées à leur taille ([#655](https://github.com/MrBiggleux/inkoi/issues/655)) ([41142e8](https://github.com/MrBiggleux/inkoi/commit/41142e822ba66b823ced5c55e8dcad431d529b7e))
+* **sync:** signaler les fichiers du coffre que l'outil de synchronisation n'a pas téléchargés ([#660](https://github.com/MrBiggleux/inkoi/issues/660)) ([aec35c2](https://github.com/MrBiggleux/inkoi/commit/aec35c2122993cfa91c18f218ee73145f83f0dbd))
+
+
+### 🐛 Corrections
+
+* **decor:** étiquettes de plusieurs mots, ordre naturel et grille sans débordement ([01c9002](https://github.com/MrBiggleux/inkoi/commit/01c9002221704d595396e254c7e2facd020c1b3c)), closes [#663](https://github.com/MrBiggleux/inkoi/issues/663)
+* **export:** reprendre les décorations dans les exports et à l'impression ([8a3abda](https://github.com/MrBiggleux/inkoi/commit/8a3abdab765ae4a0f4b1841a46d88a68e36b38c3)), closes [#664](https://github.com/MrBiggleux/inkoi/issues/664)
+* **sync:** déplacer le coffre ne tient plus un fichier non téléchargé pour lu ([2789414](https://github.com/MrBiggleux/inkoi/commit/27894145bcf1f840597ed022bcecca26727a0a96)), closes [#662](https://github.com/MrBiggleux/inkoi/issues/662)
+
 ## [0.2.0-beta.13](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.12...v0.2.0-beta.13) (2026-12-09)
 
 
