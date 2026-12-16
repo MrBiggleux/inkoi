@@ -60,7 +60,7 @@ blanche au démarrage.
 
 **Mode démo** : pages d'exemple du premier lancement plus un dossier « Démo » (journal, base, réunion, carnet, suivi
 de projet Jira et Confluence), IA simulée en flux (aucune clé enregistrée ni envoyée), Jira et Confluence simulés (site
-« Acme (démo) », tickets et pages fictifs), synchronisation simulée (aucun dossier lu ni écrit ; `?sync=on`, `locked`, `missing`, `locked-missing` ou `undownloaded` (fichiers d'un autre appareil pas encore téléchargés, #659) pour l'état de départ). Tout se perd au rechargement ; un badge « Démo » le rappelle.
+« Acme (démo) », tickets et pages fictifs), synchronisation simulée (aucun dossier lu ni écrit ; `?sync=on`, `locked`, `missing`, `locked-missing` ou `undownloaded` (fichiers d'un autre appareil pas encore téléchargés, #659 ; déplacer ou copier le coffre y est refusé, changer de dossier les compte et l'ancien dossier ne se supprime pas, #662) pour l'état de départ). Tout se perd au rechargement ; un badge « Démo » le rappelle.
 Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'interface).
 
 - **Commandes** nommées par domaine (`pages_*`, `settings_*`, `files_*`, `attachments_*`, `ai_*`, `connectors_*`,
@@ -1916,6 +1916,43 @@ tenu à jour à chaque changement de format.
   - **Copier** : la même copie contrôlée, sans toucher aux réglages. Elle se reprend sur un autre ordinateur par
     « Rejoindre un coffre » puis « Reprendre le coffre », avec la phrase secrète. Copier sur une copie déjà là est
     refusé (rien n'est remplacé) ; seulement à la demande, ni rappel ni planification.
+  - **Fichiers non téléchargés** (#662, `placeholder.rs`) : un outil de synchronisation réglé « à la demande »
+    laisse des fichiers à leur taille, faits de zéros. Le déplacement les tenait pour lus : il les copiait, puis
+    retirait l'ancien dossier sur la foi de ces doubles faits de zéros (et l'outil propageait l'effacement jusqu'aux
+    vrais octets), ou écrivait par-dessus dans le nouveau dossier. Désormais un tel fichier est **« pas lu »,
+    jamais « lu et refusé »** (`FileReading::NotDownloaded`, `Opening::Unread`), et **un double fait de zéros ne
+    couvre rien** (`same_content`) :
+    - **copie** (`copy_vault`) : refusée si un fichier du coffre n'est pas téléchargé (`SyncError::NotDownloaded`,
+      code `syncNotDownloaded`, avec leur nombre et les premiers chemins). Copié, il deviendrait à la destination
+      un fichier fait de zéros que rien ne distingue plus d'un vrai. Il se reconnaît sur les octets lus pour la
+      copie : le refus arrive pendant la copie vers le dossier d'attente (retiré), jamais après la mise en place ;
+    - **complétion** (`complete_vault`) : un fichier du dossier courant fait de zéros n'est pas recopié, et rien
+      n'est écrit par-dessus un fichier du nouveau dossier fait de zéros (sa vraie version, peut-être plus récente,
+      n'est pas arrivée) ; un fichier de journal du nouveau dossier fait de zéros n'est pas compté « abîmé ». Ils
+      sont comptés (`Completed::not_downloaded`, `notDownloaded` du résultat) et l'interface le dit ;
+    - **réalignement** (`adopt.rs`) : quand le nouveau dossier ne montre pas la dernière version connue ici d'une
+      page, mais qu'un **autre** appareil y a une version de cette page pas encore téléchargée, la page **attend**
+      (`Adoption::pending`, `pendingPages`, réglage `sync.adoptPending` avec l'identifiant du coffre). La republier
+      tout de suite écrirait une version rivale de celle qui n'est pas arrivée (une copie de conflit si elle est
+      plus récente) ; ne jamais la republier laisserait le dossier sans la version d'ici, si elle est plus
+      ancienne. Chaque passage regarde, avant de lire les versions distantes, si ces versions sont arrivées
+      (`settle_pending` : une lecture d'un réglage quand rien n'attend) et marque alors la page à publier si le
+      dossier ne l'a toujours pas. La version de **cet** appareil faite de zéros reste traitée comme un fichier
+      abîmé (décision du 16 décembre 2026) : la page est republiée. Les documents tenus en Yjs repartent, comme
+      avant, de ce qui se lit des journaux du dossier : au pire une republication de trop dans le journal de cet
+      appareil, sans conflit possible ;
+    - **retrait** (`remove_vault`) : refusé, **avant toute écriture** (aucune pièce jointe n'est encore réparée) et
+      avant tout retrait, si un fichier de l'ancien dossier, ou l'exemplaire du nouveau qui devrait le couvrir,
+      n'est pas téléchargé (`SyncError::FolderNotDownloaded`, code `syncFolderNotDownloaded`). Un fichier non
+      téléchargé de l'ancien dossier n'est couvert que par un exemplaire du nouveau qui se lit et le couvre selon
+      les règles ci-dessous. Les fichiers qui arrêtent le retrait sont rangés par raison (`Missing`) : « pas
+      téléchargés » d'abord, sinon `FolderAhead` comme avant ;
+    - **coût** : un coffre sain n'est pas lu davantage, les zéros se reconnaissent sur les octets déjà lus
+      (`placeholder::Zeros`). Les seules lectures de plus (`placeholder::probe`, les premiers octets d'un fichier
+      sain) visent l'exemplaire du nouveau dossier que la complétion s'apprête à **remplacer**, celui que le
+      premier contrôle d'un retrait tiendrait pour plus récent **sur sa seule date** (fiche, espaces, clés,
+      retraits, en-tête, fichiers inconnus), et les fichiers qui arrêtent déjà une copie ou un retrait, pour dire
+      pourquoi. Mesures dans [PERFORMANCE.md](PERFORMANCE.md).
   - **Ancien dossier** : jamais retiré d'office. Les réglages le retiennent (`previousFolder`) s'il contient ce
     coffre au moment de la bascule, et l'interface propose de le garder ou de le supprimer, après confirmation.
     `remove_vault` refuse si le nouveau dossier n'est pas ce coffre relu avec la clé, ou si l'ancien contient un
@@ -2092,8 +2129,11 @@ tenu à jour à chaque changement de format.
   `SF_DATALESS` de macOS, attributs hors ligne et de rappel de Windows) : un coffre sain ne lit rien de plus.
   Lectures concernées : journaux (`Journal::read_file`), versions de pages et fiches (`scan_remote`), espaces, clés du
   journal intime, listes de retraits, versions nommées, pièces jointes (union et téléchargement des fichiers listés).
-  Le déplacement du coffre (`relocate.rs`, `adopt.rs`) ne les distingue pas : un fichier du journal fait de zéros y
-  reste « refusé », et `absorb_journals` les compte parmi ses fichiers illisibles, comme avant.
+  Les espaces, les clés du journal intime et les listes de retraits qui ne se lisent pas sont comptés parmi les
+  fichiers illisibles comme les autres (#662 ; une entrée de `devices/` qui n'est pas un dossier n'a aucun de ces
+  fichiers : rien n'est compté pour elle). Le déplacement du coffre les reconnaît aussi (#662, « Fichiers non
+  téléchargés » plus bas) : un fichier fait de zéros y est « pas lu », jamais « refusé ». `absorb_journals` les
+  compte toujours parmi ce qui n'a pas pu être lu, et les dit aussi à part (`Absorbed::not_downloaded`).
 - **Versions** : chaque version de page porte un vecteur de versions (un compteur par appareil, compteur réservé avant
   écriture). Une page modifiée sur deux appareils entre deux passages donne deux versions parallèles : la gagnante est
   choisie de façon déterministe (page existante > suppression, puis modification la plus récente, puis empreinte), la
@@ -2552,6 +2592,57 @@ Le bouton gomme des stylets (Surface Pen, Wacom) est reconnu via `event.buttons 
   plage se calcule depuis le défilement et la table des positions), `NotebookPageView` (une page : papier,
   tracés, tracé en cours, décorations), `PageStrip` (miniatures, dnd-kit), opérations pures dans `notebookPages.ts`.
   Zoom : Ctrl/⌘ + molette sous le pointeur, pincer à deux doigts (un tracé commencé est abandonné), boutons.
+- **Dupliquer une page** (#666, menu d'une miniature : « Dupliquer la page », « Dupliquer vierge ») : la copie est
+  placée juste après sa page, affichée, et reçoit le focus. Elle est faite par l'interface (`duplicatePage`,
+  `notebookPages.ts`) et part au cœur par l'enregistrement ordinaire, comme une page insérée : **aucune commande de
+  plus**, aucune règle de plus dans le cœur, rien à ajouter au moteur de démonstration.
+  - **Ce qui est repris.** Entière : le papier, la taille, le fond PDF, les tracés, les images, les textes et les
+    décorations. Vierge : le papier, la taille et le fond PDF, pour réutiliser la page d'un planificateur. La liste
+    est fermée : un champ que cette version ne connaît pas n'est pas recopié (il pourrait porter des identifiants).
+    Les champs sont repris tels que la page les porte : un papier hérité du carnet le reste, et `size` n'est jamais
+    inventé (son écriture relève du lot 4 de l'ADR 0022).
+  - **Identifiants.** La page, ses tracés, ses images, ses textes et ses décorations en reçoivent de nouveaux
+    (`crypto.randomUUID`). Le PDF de fond est **cité, pas recopié** : même pièce jointe, même page. L'inventaire des
+    pièces jointes lit chaque ligne de `notebook_pages` : le fichier reste « cité » tant que l'une des deux pages le
+    porte (`citations/tests.rs`).
+  - **Tracés lus avant la copie.** Le carnet ouvert est allégé : une page jamais affichée n'a que le nombre de ses
+    tracés (`strokeCount`). Écrite ainsi, sa copie serait pour le cœur une page neuve sans tracés, donc vide.
+    `duplicatePage` refuse donc une copie entière d'une page non chargée (`unloaded`) ; l'éditeur lit d'abord ses
+    tracés (`getNotebookPages`), et ne copie rien s'ils ne peuvent pas l'être : lecture en échec, page inconnue du
+    cœur qui annonce des tracés, carnet passé en lecture seule pendant la lecture (#646). « Dupliquer vierge » ne
+    lit rien.
+  - **Pourquoi dans l'interface et pas dans le cœur** (ADR 0006). Un carnet s'enregistre par sa liste de pages
+    entière : une page absente de la liste est supprimée, et l'éditeur protège la version qu'il a ouverte
+    (`usePageSaver`, révision). Une commande du cœur qui ajouterait une page à côté serait effacée par
+    l'enregistrement différé suivant, parti d'un état d'avant, ou demanderait de vider puis de suspendre cet
+    enregistrement autour d'elle. Elle ne verrait pas non plus les tracés posés depuis moins de 800 ms, pas encore
+    enregistrés. Et « Rétablir » doit garder la copie en mémoire, tracés compris, quel que soit celui qui l'a
+    faite. La copie reste donc une modification de l'éditeur comme les autres, écrite par un seul chemin. Les deux
+    règles dont elle dépend sont celles du cœur, inchangées et essayées avec elle (`notebook_pages.rs`) : une page
+    écrite sans `strokes` garde les siens, une page neuve n'a que ceux qu'on lui envoie.
+  - **Taille que le cœur refuserait.** Une taille hors bornes ou mal formée, tolérée sur la page qui la porte déjà
+    (contenu reçu, ADR 0022 §1), serait refusée sur une page neuve, et avec elle tout l'enregistrement du carnet.
+    Une telle page n'est pas dupliquée (`sizeCanBeCopied`, `pageSize.ts` : la règle de `check_page_size`, pour ne
+    pas tenter l'écriture ; le cœur reste seul juge), et un message le dit.
+  - **Annuler, rétablir.** L'historique de l'éditeur porte, à côté des pages modifiées, la page ajoutée
+    (`{ added }`) et la page retirée (`{ taken }`, par `takePage` et `putPageBack`). Annuler retire la copie et la
+    garde entière ; rétablir remet **la même page**, avec ses identifiants, après la page qui la précédait (où
+    qu'elle soit), et la renvoie au cœur avec ses tracés. Pour Yjs, l'état d'une page retirée de l'ordre reste : la
+    page y revient telle quelle, une seule fois (`notebook_duplicate.rs`). Une copie supprimée entre-temps, ou
+    restée seule dans le carnet, fait oublier l'étape. Insérer, déplacer et supprimer une page ne s'annulent
+    toujours pas.
+  - **Affichage et focus.** La page créée est montrée par un saut (`jumpTo`, comme après un lien) : son haut ne
+    finit pas sous la barre du carnet, et elle prend le focus. Quand on annule, le focus revient à la page
+    d'origine s'il était sur la copie (page ou miniature) ; un bouton de la barre garde le sien.
+  - **Liens du PDF.** La copie porte le même fond, donc les mêmes liens, lus de la même façon. Un lien qui vise une
+    page du PDF présente deux fois mène à la plus proche de la page d'où l'on part (`notebookPageOf`, #562).
+  - **Miniatures.** Une page ajoutée change le rang ou le total de chaque miniature, toutes rendues de nouveau ;
+    leur encre (`ThumbInk`, mémoïsée) n'est retracée que si leurs tracés ont changé (`PageStrip.test.tsx`,
+    docs/PERFORMANCE.md).
+  - **Essais.** `notebookPages.test.ts` (la copie), `NotebookDuplicate.test.tsx` (l'éditeur : page jamais
+    affichée, annuler, focus, clavier, liens), et entre deux appareils `crates/inkoi-sync/tests/notebook_duplicate.rs`,
+    qui rejoue ce que l'interface écrit : `test-fixtures/duplicatedPage.json`, produit et tenu à jour par l'essai
+    de `duplicatePage`.
 - **Taille des pages** (ADR 0022 §1 et §5, lot 2) : une page est dessinée à sa taille.
   - **Une seule fonction** lit la taille : `pageSize(page)` (`features/ink/pageSize.ts`) rend la largeur (toujours
     1000 unités), la hauteur (`1000 × height / width`, au dixième ; 1414 sans `size`) et les points pour
@@ -2602,6 +2693,7 @@ Le bouton gomme des stylets (Surface Pen, Wacom) est reconnu via `event.buttons 
     serait valide, mais `sips` (l'outil de conversion de macOS) la rend blanche. Le carnet annoté
     (`annotatedPdf.ts`) crée déjà chaque page : elle prend la taille de sa page, et la feuille de pdfmake y est
     reprise par le même rectangle (`sheetBox`). Images : à la résolution d'impression de la page la plus large.
+    Décorations (#664) : dessinées après l'encre dans chaque sortie (« Décorations », plus bas).
 
 ### Tableau blanc infini (ADR 0023, lot W1.1)
 
@@ -2796,6 +2888,19 @@ l'écran** ; la vue arrive au lot W1.2. Format : [formats/whiteboard.md](formats
   dessous, vectorielle (`embedPage`, boîte de recadrage, rotation `/Rotate` par `pdfPlacement`), dans une page du
   PDF à la taille de la page du carnet (ADR 0022, lot 3). SVG : la page PDF
   en image JPEG (`pdfPageImage`, environ 150 points par pouce).
+  - **Poids** (#664) : une page se pose en deux temps. `importPages` copie d'abord, en un lot par PDF
+    (`copyPages`, un seul copieur de pdf-lib), les pages réduites à leur dessin (contenu, ressources, boîtes,
+    rotation) ; puis `embedPage` les pose, dans le même document. Posée d'un seul `embedPage`, chaque page
+    recopiait tout ce qu'elle cite : les polices et les images communes (une fois par page), les pages visées par
+    ses liens internes, avec leur contenu, et son propre contenu, que pdf-lib réécrit dans la page posée. Les
+    copies de travail sont retirées avant l'enregistrement (`flush`, puis `context.delete`). Les contenus étaient
+    déjà compressés : ils étaient écrits deux fois, pas en clair. Une page d'origine reprise par deux pages du
+    carnet n'est posée qu'une fois.
+  - **Mesures** (PDF fabriqué de 100 pages, une image commune à toutes ; carnet de 100 pages, trois traits et un
+    autocollant par page ; original 0,56 Mo, calque de pdfmake 0,42 Mo) : 7,29 Mo avant, 1,05 Mo après. Avec douze
+    liens internes par page (un planificateur à onglets, 0,58 Mo) : 62,47 Mo avant, 1,05 Mo après, et 1 s au lieu
+    de 4,3 s. Pages rendues à l'identique, au pixel près. Le PDF annoté pèse ses deux sources, plus 355 octets
+    d'assemblage par page (`annotatedPdfWeight.test.ts`).
 
 ### Assistant : discussion et actions personnelles (#7)
 
@@ -3832,15 +3937,124 @@ bornées à la lecture.
 - **Motifs intégrés** (`library.tsx`, dessins originaux) : SVG en `currentColor` sur `--decor-tone`, un jeton du thème
   (`accent`, `ok`, `warn`, `error`, `text-muted`) ; liseré d'autocollant en `--bg-elev`. Ils suivent le thème, le mode
   sombre et le contraste élevé. Un tampon garde une clé (texte traduit à l'affichage) ou `date:AAAA-MM-JJ`.
-- **Import** : PNG, JPEG ou WebP réduits à 800 px en PNG (transparence gardée) ; SVG passé par `sanitizeSvg` (liste
-  blanche d'éléments et d'attributs de dessin, aucune référence hors du fichier, ni `javascript:` ni `data:`), testé
-  contre les attaques connues (script, `on*`, `foreignObject`, `set`/`animate`, `style`, `image`, `use` extérieur). Le
-  fichier est une pièce jointe affichée par `<img>`, où aucun script ne s'exécute de toute façon.
+- **Import** (`prepare.ts`, testé) : PNG, JPEG ou WebP réduits à 800 px en PNG (transparence gardée) ; SVG passé par
+  `sanitizeSvg` (liste blanche d'éléments et d'attributs de dessin, aucune référence hors du fichier, ni `javascript:`
+  ni `data:`), testé contre les attaques connues (script, `on*`, `foreignObject`, `set`/`animate`, `style`, `image`,
+  `use` extérieur). Le fichier est une pièce jointe affichée par `<img>`, où aucun script ne s'exécute de toute façon.
+  Une image de plus de 800 px de large est toujours redessinée ; un PNG déjà assez petit n'est gardé tel quel, sans
+  ses métadonnées (`stripImageMetadata`), que si son fichier pèse moins que sa copie redessinée (un PNG en palette
+  triplerait en RVBA). Dimensions lues dans l'en-tête du PNG avant de décoder : 50 millions de pixels au plus.
 - **Calque** (`DecorLayer.tsx`) : au-dessus du texte ou de l'encre, il ne capte que les clics sur les décorations.
   Glisser, poignées de rotation et de taille (pointeur, enregistré au relâcher), clavier (flèches, `[` `]`, `+` `−`,
   Suppr), consigne pour les lecteurs d'écran. Sélecteur `DecorPicker.tsx` (chargé à la demande), ouvert par la commande
   « / Décoration », le menu de la page ou le bouton du carnet (`store/decor.ts` : l'éditeur ouvert reçoit le motif et
   le pose au milieu de la partie visible).
+- **Exports et impression** (#664, `export/decorations.ts`, logique pure ; `export/decorImages.ts`) :
+  - **Carnet** : le PDF (avec ou sans PDF de fond), le SVG et l'impression reprennent les décorations de chaque page,
+    en unités de page, dans un groupe `<g class="decor">` écrit après l'encre par `notebookPageSvgBody` (dernier
+    dessiné, donc au-dessus, comme `DecorLayer` à l'écran) : centre, largeur et rotation de l'écran
+    (`decorTransform` : `translate(x y) rotate(r) scale(taille / largeur propre) translate(-l/2 -h/2)`), pour chaque
+    taille de page (ADR 0022) puisque le dessin est celui de la page. Un carnet sans décoration sort au caractère
+    près comme avant.
+  - **Motifs intégrés** : le dessin de l'écran lui-même (`BuiltinArt`, rendu en texte par `renderToStaticMarkup`),
+    jamais recopié, donc vectoriel. Ses valeurs d'écran sont remplacées : teinte et liseré par les couleurs fixes
+    `DECOR_PRINT` de `contentColors.ts` (famille claire pour les papiers clairs et les documents, tons moyens pour
+    l'ardoise, liseré blanc partout ; 3:1 sur chaque papier et sur le liseré, testé), mélange `color-mix` du papier
+    d'une washi tape calculé, identifiants de `useId` remplacés par un nom tiré du motif et de sa teinte (deux
+    dessins du même nom sont identiques). Un essai refuse tout `var(…)`, `currentColor` ou `color-mix` resté dans
+    une sortie. L'ombre portée de l'écran (`drop-shadow`) n'est pas reprise.
+  - **Tampons** : texte traduit et date dans la langue de l'interface au moment de l'export. Dans le PDF, pdfmake ne
+    sait pas charger Roboto dans un SVG : le texte passe par Helvetica, police standard qui n'a que les lettres de
+    WinAnsi. « Đ » y devient « Ð », sa jumelle (`pdfStampText`) ; un essai vérifie que chaque tampon et chaque mois,
+    dans les trois langues, s'écrit avec cette police (`PDF_WRITABLE`).
+  - **Images importées** : lues une fois par pièce jointe (`decorImageData`, par `imageBlob`, le lecteur des
+    images de document), avec leur taille propre (en-tête d'un PNG, sinon ce que le navigateur décode, sinon les
+    attributs d'un SVG) : leurs proportions sont celles de l'écran (`height: auto`). Définies une fois par fichier
+    (`<image id>`, données en `xlink:href` seul) et posées par `<use>` : une image posée dix fois n'est écrite
+    qu'une fois (dans un SVG ou un HTML, la première page la définit pour les suivantes, `oneFile` ; chaque
+    feuille remise à pdfmake se suffit). SVG et impression gardent le fichier tel quel (PNG transparent, SVG
+    assaini vectoriel).
+  - **PDF** : pdfkit décompresserait un PNG transparent dans un Worker que la CSP refuse (« Export », plus haut),
+    et l'aplatir sur le papier cacherait l'encre ou le PDF de fond. `pdfDecorImages` redessine donc chaque image à
+    la résolution d'impression de sa plus grande pose (`decorPointWidths`, jamais agrandie sauf un SVG ; seul
+    usage d'un canevas, `decorRaster.ts`), et `splitAlpha` l'écrit en deux images opaques : ses couleurs (PNG RVB) et
+    son opacité (PNG gris), réunies dans le dessin par un `<mask>` de luminance que pdfmake écrit en masque du PDF
+    (`SMask`). Un pixel tout à fait transparent prend la couleur de ses voisins visibles : les lecteurs lissent
+    l'image et son masque séparément, et le bord s'assombrirait.
+  - **Document** : l'export HTML pose chaque décoration sur la colonne de texte (`decorationsHtml`, un `<svg>` par
+    décoration dans `.doc-body`, longueurs en `cqw` : dix unités de page par centième de la largeur de la colonne,
+    comme `left`, `top` et `width` à l'écran). La place suit la colonne ; le texte, lui, se recoupe selon la largeur
+    de la fenêtre, et s'en écarte sur un écran étroit. PDF, Word, Markdown et impression ont leur propre mise en
+    page : les décorations n'y sont pas reprises, et la fenêtre d'export le dit avant l'export (`.page-notice`,
+    `unplacedDecorations`, fiches d'une base comprises) ; une impression lancée du menu de la page le dit après
+    coup (`reportPrinted`).
+  - **Rien ne disparaît en silence** : une pièce jointe absente ou illisible n'arrête pas l'export ; la décoration
+    est omise et comptée (`ExportResult.missingDecorations`, `printPage`), et un message le dit
+    (`reportMissingDecorations`).
+  - **Écart mesuré** (carnet fabriqué, quatre tailles de page, un motif de chaque sorte, une image tournée, un SVG ;
+    écran et sorties rendus à la même taille et superposés, boîte de chaque décoration comparée) : 2,4 unités au
+    plus (0,5 mm sur un A4), 1 unité en moyenne, pour le PDF (avec et sans PDF de fond), le SVG et l'impression
+    de Chromium.
+
+#### Mes images : collections et import en nombre (#663)
+
+- **Rangement** (`store/decorLibrary.ts`, `features/decor/collections.ts`, testés) : toujours le seul réglage
+  `decor.library`, une liste réécrite en entier à chaque changement. Une image y gagne des champs facultatifs :
+  `collection` (le nom de l'import qui l'a apportée), `tags` (étiquettes tirées des dossiers), `hash` (empreinte du
+  fichier d'origine, SHA-256 tronqué à 16 chiffres) et `origin: 'files'` (venue d'un zip ou d'un lot de fichiers).
+  **Pas de table, pas de migration** : une bibliothèque d'avant se lit telle quelle, et une collection n'est que le
+  nom que ses images partagent (renommer vers un nom pris réunit les deux, importer plus tard sous le même nom
+  complète la collection). 5 000 images au plus (`MAX_LIBRARY_IMAGES`) : 1 Mo de JSON, écrit en 3 à 7 ms et lu en 5
+  à 7 ms par le cœur ; mesures à 200, 5 000 et 20 000 dans `docs/PERFORMANCE.md`. Les écritures passent l'une après
+  l'autre, chacune avec l'état du moment.
+- **Citations** : le calcul des citations (`crates/inkoi-core/src/citations.rs`) lit tous les réglages et y cherche
+  les identifiants des fichiers, quelle que soit la forme de l'entrée : une image de la bibliothèque reste citée
+  (`CitationPlace::Settings`, titre `decor.library`), jamais proposée au nettoyage. Une collection retirée ne
+  retire que des entrées du réglage : les pièces jointes restent, donc les décorations posées aussi, citées par leur
+  page ; celles qui ne sont posées nulle part deviennent orphelines après le délai habituel. La fenêtre « Pièces
+  jointes » isole ces images par le filtre « Décors » (`inventory.ts`, `inDecorLibrary`).
+- **Zip lu par tranches** (`zipSource.ts`, testé) : un zip n'est jamais chargé en entier (il peut dépasser 1 Go).
+  Son répertoire est lu en fin de fichier (`Blob.slice`), Zip64 compris, puis chaque image est lue et décompressée à
+  la demande (`fflate`, `inflateSync` dans un tampon de la taille annoncée). `__MACOSX`, `.DS_Store`, fichiers
+  cachés et ce qui n'est pas une image sont ignorés ; un nom en UTF-8 sans le drapeau du zip (macOS) est lu en
+  UTF-8, et recomposé (NFC). Archive piégée : refusée en entier pour un chemin qui sort d'elle (`../`, absolu,
+  lettre de lecteur), plus de 100 000 entrées ou un répertoire de plus de 64 Mo ; une image qui annonce plus de
+  30 Mo est comptée et laissée de côté ; une entrée qui ment sur sa taille est tronquée à la taille annoncée, donc
+  comptée illisible. Rien n'est jamais écrit sur le disque d'après un chemin du zip.
+- **Étiquettes** (`collections.ts`) : les morceaux du chemin des dossiers, coupés aux « / » et aux « _ » seulement,
+  sans numéro d'ordre en tête (« 2-Bleu » → « Bleu ») ni nombre seul. Un nom de plusieurs mots reste une étiquette
+  (« Vert menthe », « Cadre photo ») ; la recherche trouve chacun de ses mots. Deux écritures d'un nom ne font qu'un
+  groupe (`tagKey` : `foldText`, qui ramène aussi le trait d'union à une espace, puis le « s » final de chaque mot
+  retiré) : « Icone », « Icones », « Icônes », « Numéros » en NFD, « Cadre photo » et « Cadre-photo », « Vert
+  menthe » et « Vert Menthe ». Le groupe prend l'écriture la plus portée. Rien n'est propre à un vendeur.
+- **Ordre** (`planImport`, `comparePaths`) : celui d'une archive est quelconque. Les zips, leurs dossiers et les
+  images de chaque dossier sont rangés en ordre naturel, dossier par dossier (« Post-it 2 » avant « Post-it 10 »,
+  la couleur 4 avant la 5), les fichiers choisis seuls en dernier : c'est l'ordre de l'aperçu, de l'import et de
+  la bibliothèque. Le sélecteur ne propose que les étiquettes qui affinent encore le résultat (ni
+  absentes, ni portées par toutes ses images) ; plusieurs étiquettes choisies se cumulent.
+- **Aperçu** (`planImport`) : un dossier par ligne, coché ou non, avec son nombre d'images et son poids ; recherche,
+  « Tout cocher » et « Tout décocher » pour des centaines de dossiers. Des images posées dans un dossier dont les
+  sous-dossiers portent les images à l'unité, et huit fois plus lourdes qu'elles (médianes), sont prises pour des
+  planches et décochées d'office. Le nom de la collection est proposé d'après les zips, avec les collections
+  existantes en suggestions. La place prise est estimée en préparant douze images, de la plus légère à la plus
+  lourde (`samplePicks`, `estimatePrepared`). Au-dessus du plafond, l'import ne commence pas : l'utilisateur
+  réduit son choix.
+- **Import par lots** (`importJob.ts`, magasin Zustand, testé) : 16 images ou 24 Mo par lot ; pour chacune,
+  l'empreinte (un fichier déjà dans la bibliothèque, ou deux fois dans l'import, est passé avant d'être décodé),
+  la préparation, la pièce jointe. Le décodage est dosé en pixels (24 millions de front, quatre images au plus) :
+  une image de 2000 × 2000 px occupe 16 Mo décodée. Entre deux lots la main est rendue à l'interface, l'avancement
+  publié, l'annulation prise en compte. L'import vit hors du sélecteur : fermer la fenêtre ne l'arrête pas, et la
+  bibliothèque reste utilisable pendant ce temps. **Rien hors de la bibliothèque** : les images enregistrées y
+  entrent au plus une seconde après, et toujours à l'arrêt (fin, annulation, panne du moteur) ; ce qui est importé
+  reste. Une image illisible est comptée et dite, sans arrêter le reste. Une application fermée en plein import
+  peut laisser au plus une seconde d'images hors de la bibliothèque : le nettoyage des pièces jointes les proposera.
+- **Sélecteur** (`ImageLibrary.tsx`, testé) : recherche (nom, collection, étiquettes ; `foldText`), liste des
+  collections, pastilles d'étiquettes, grille virtualisée (`@tanstack/react-virtual`, une rangée par ligne de la
+  grille). Une seule vignette dans l'ordre de tabulation ; flèches, Origine, Fin et Page pour se déplacer, Entrée
+  pour poser, Suppr pour retirer (le focus passe à la voisine). Une image importée seule reste hors collection et
+  se pose aussitôt, comme avant.
+- **Dossier entier** : pas proposé. `<input webkitdirectory>` n'a pas pu être vérifié dans les trois WebView
+  (WebKitGTK en particulier) ; un zip du dossier fait le même travail.
 
 ### Thèmes personnels et packs (#92, reprend #8)
 
@@ -3850,14 +4064,31 @@ bornées à la lecture.
 - **Styles de page** (`SavedLook` de `appearance/model.ts`, `store/looks.ts`, réglage `ui.looks`) : une apparence par
   objet (#89) nommée, appliquée en un clic depuis le panneau Apparence.
 - **Mes images** (`store/decorLibrary.ts`, réglage `decor.library`) : images de décoration importées (#91), reposées
-  depuis le sélecteur.
+  depuis le sélecteur, rangées en collections (#663, « Mes images : collections et import en nombre »).
 - **Pack** (`features/theme/packs.ts`, testé ; `packActions.ts`) : archive zip `.inkoi-pack` (`fflate`) avec
   `pack.json` (format, version, nom, thème actif, thèmes, styles, liste des images) et `images/<n>.svg|png`. Les
   polices ne voyagent pas : un thème nomme celles qu'Inkoi embarque (#90). À la lecture : tailles annoncées vérifiées
-  avant décompression (30 Mo au total, 2 Mo par image, 200 images), seuls `pack.json` et `images/<n>.<ext>` sont lus,
-  thèmes relus par `parseTheme`, styles par `readSavedLooks`, SVG assainis (`sanitizeSvg`), PNG reconnus à leur
-  signature, version plus récente refusée. L'import applique le thème du pack (même rendu que chez son auteur) et ajoute
-  thèmes, styles et images à ceux de l'appareil ; « Importer » accepte aussi un thème seul en JSON (#8).
+  avant décompression (300 Mo au total, 2 Mo par image, 5 000 images), seuls `pack.json` et `images/<n>.<ext>` sont
+  lus, thèmes relus par `parseTheme`, styles par `readSavedLooks`, SVG assainis (`sanitizeSvg`), PNG reconnus à leur
+  signature, version plus récente refusée. Le manifeste est lu d'abord (`openPack`), les images ensuite, par lots de
+  16 (`readPackImages`), chaque lot entrant aussitôt dans la bibliothèque. L'import applique le thème du pack (même
+  rendu que chez son auteur) et ajoute thèmes, styles et images à ceux de l'appareil ; « Importer » accepte aussi un
+  thème seul en JSON (#8).
+  - **Pack sans thème** (#663) : `pack.json` sans `theme` garde le thème en place (avant, il était remplacé par le
+    thème par défaut), et ses images forment une collection au nom du pack. Un pack avec thème l'applique comme
+    avant, ses images sans collection restant sans collection.
+  - **Versions du format.** La version 1 est celle que lit toute version d'Inkoi : un thème, 200 images et 30 Mo
+    au plus. Un pack qui en sort (pas de thème, davantage d'images ou de poids) est écrit en **version 2**, qu'une
+    ancienne version refuse proprement (« pack plus récent ») au lieu de le lire à moitié. Un pack qui tient dans
+    ces bornes reste en version 1 et s'ouvre partout. Chaque image peut porter `collection`, `tags` et `hash` :
+    des champs en plus, que la version 1 ignore.
+  - **Export** (`PackExportDialog.tsx`) : plus de coupe à 200 images. Les images sans collection partent
+    toujours ; les collections se cochent, celles importées de fichiers (`origin: 'files'`, souvent sous licence
+    personnelle) décochées d'office. Un pack de plus de 300 Mo d'images n'est pas écrit, et c'est dit ; une image
+    illisible ou de plus de 2 Mo est comptée dans le message. L'origine ne voyage pas.
+  - **Sans doublon** : l'empreinte de chaque image voyage dans le pack (à défaut, elle est calculée sur ses
+    octets) ; réimporter un pack n'ajoute rien. Un pack qui compte plus d'images que la bibliothèque n'a de place
+    n'importe rien, ni thème ni images, et le dit.
 
 ### Modèles dans la direction Papeterie (#117)
 

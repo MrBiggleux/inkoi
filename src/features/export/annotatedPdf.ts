@@ -1,9 +1,16 @@
-import type { PDFDocument as PdfDoc, PDFPage, PageBoundingBox } from 'pdf-lib';
+import type {
+  PDFDocument as PdfDoc,
+  PDFEmbeddedPage,
+  PDFPage,
+  PDFRef,
+  PageBoundingBox,
+} from 'pdf-lib';
 import { pdfFrame, pdfPlacement, readPdfBackground } from '@/features/ink/pdfBackground';
 import { pageSize } from '@/features/ink/pageSize';
 import { PAGE_WIDTH } from '@/features/ink/strokes';
 import { readNotebook } from '@/lib/notebook';
 import { sheetBox } from './pdfSheets';
+import { pdfImageKey } from './svg';
 
 /**
  * Export PDF d'un carnet annoté (#108) : chaque page de carnet qui porte une page PDF reçoit la
@@ -16,14 +23,88 @@ import { sheetBox } from './pdfSheets';
  * `overlay` : le PDF de pdfmake, une feuille par page du carnet, dans l'ordre, chaque page en
  * haut à gauche de sa feuille (`notebookToPdfDefinition`). `sources` : octets des PDF d'origine,
  * par pièce jointe (un PDF absent laisse sa zone blanche).
+ *
+ * Poids (#664) : une page se pose en deux temps, `importPages` puis `embedPage`. Posée d'un seul
+ * appel à `embedPage`, chaque page recopiait tout ce qu'elle cite : les polices et les images
+ * communes (écrites une fois par page), les pages visées par ses liens, et son propre contenu,
+ * écrit une seconde fois. Mesures dans docs/ARCHITECTURE.md (« PDF à annoter »).
  */
+/**
+ * Entrées d'une page dont son dessin dépend : contenu, ressources, boîtes, rotation. Le reste
+ * (liens, vignette, métadonnées) ne se voit pas une fois la page posée en fond.
+ */
+const DRAWN = new Set([
+  'Type',
+  'Parent',
+  'Contents',
+  'Resources',
+  'MediaBox',
+  'CropBox',
+  'BleedBox',
+  'TrimBox',
+  'ArtBox',
+  'Rotate',
+  'UserUnit',
+]);
+
+type PdfLib = typeof import('pdf-lib');
+
+/**
+ * Pages d'un PDF copiées dans `out` en un lot (`copyPages`, un seul copieur) : ce que ses pages
+ * ont en commun (polices, images, une décoration posée sur plusieurs pages) n'est écrit qu'une
+ * fois. Chaque page est d'abord réduite à son dessin (`DRAWN`), dans le PDF lu en mémoire
+ * seulement : ses liens internes feraient copier, avec elle, toutes les pages qu'ils visent.
+ *
+ * Les copies ne servent qu'à être posées (`embedPage`) : `orphans` reçoit ce qui ne sert plus
+ * ensuite, la page elle-même et son contenu, que pdf-lib réécrit dans la page posée.
+ *
+ * `null` pour une page qui ne se copie pas : sa place reste blanche, le reste est gardé.
+ */
+async function importPages(
+  { PDFArray, PDFName, PDFRef: Ref }: PdfLib,
+  out: PdfDoc,
+  source: PdfDoc,
+  indices: number[],
+  orphans: PDFRef[],
+): Promise<(PDFPage | null)[]> {
+  const pages = source.getPages();
+  for (const index of indices)
+    for (const [key] of pages[index].node.entries())
+      if (!DRAWN.has(key.decodeText())) pages[index].node.delete(key);
+  let copies: (PDFPage | null)[];
+  try {
+    copies = await out.copyPages(source, indices);
+  } catch {
+    // Une page illisible ne prive pas les autres de leur fond : elles sont copiées une à une.
+    copies = [];
+    for (const index of indices)
+      copies.push(
+        await out
+          .copyPages(source, [index])
+          .then(([page]) => page)
+          .catch(() => null),
+      );
+  }
+  for (const copy of copies) {
+    if (!copy) continue;
+    orphans.push(copy.ref);
+    const contents = copy.node.get(PDFName.of('Contents'));
+    if (contents instanceof Ref) orphans.push(contents);
+    const list = contents instanceof Ref ? out.context.lookup(contents) : contents;
+    if (list instanceof PDFArray)
+      for (const item of list.asArray()) if (item instanceof Ref) orphans.push(item);
+  }
+  return copies;
+}
+
 export async function annotatedPdf(
   content: unknown,
   overlay: Uint8Array,
   sources: ReadonlyMap<string, Uint8Array>,
   title: string,
 ): Promise<Uint8Array> {
-  const { PDFDocument, degrees } = await import('pdf-lib');
+  const lib = await import('pdf-lib');
+  const { PDFDocument, degrees } = lib;
   const above = await PDFDocument.load(overlay);
   const out = await PDFDocument.create();
   out.setTitle(title);
@@ -41,36 +122,61 @@ export async function annotatedPdf(
   }
 
   const pages = readNotebook(content).pages;
-  // Une page sans contenu (vierge) ne s'embarque pas : elle n'a rien à montrer.
+  const orphans: PDFRef[] = [];
+  // Une page sans contenu (vierge) ne se pose pas : elle n'a rien à montrer.
   // (pdf-lib ne le signale qu'à l'enregistrement : on le vérifie avant.)
-  const embed = async (page: PDFPage, box?: PageBoundingBox) => {
-    if (!page.node.Contents()) return null;
+  const embed = async (page: PDFPage | null | undefined, box?: PageBoundingBox) => {
+    if (!page?.node.Contents()) return null;
     try {
       return await out.embedPage(page, box);
     } catch {
       return null;
     }
   };
-  for (const [index, sheet] of above.getPages().entries()) {
+
+  // Les feuilles de pdfmake : l'encre, les objets et les décorations de chaque page.
+  const sheets = above.getPages();
+  const copied = await importPages(lib, out, above, above.getPageIndices(), orphans);
+
+  // Les pages d'origine, un lot par PDF ; une page reprise par deux pages du carnet n'est copiée
+  // et posée qu'une fois.
+  const backgrounds = sheets.map((_, index) => {
+    const bg = readPdfBackground(pages[index]?.pdf);
+    const original = bg ? originals.get(bg.ref) : null;
+    return bg && original && bg.page <= original.getPageCount() ? { bg, original } : null;
+  });
+  const placed = new Map<string, PDFEmbeddedPage | null>();
+  for (const original of new Set(backgrounds.map((b) => b?.original))) {
+    if (!original) continue;
+    const wanted = backgrounds.filter((b) => b?.original === original).map((b) => b!.bg);
+    const indices = [...new Set(wanted.map((bg) => bg.page - 1))];
+    const copies = await importPages(lib, out, original, indices, orphans);
+    for (const [i, index] of indices.entries()) {
+      const crop = original.getPage(index).getCropBox();
+      const embedded = await embed(copies[i], {
+        left: crop.x,
+        bottom: crop.y,
+        right: crop.x + crop.width,
+        top: crop.y + crop.height,
+      });
+      for (const bg of wanted) if (bg.page - 1 === index) placed.set(pdfImageKey(bg), embedded);
+    }
+  }
+
+  for (const [index, sheet] of sheets.entries()) {
     const size = pageSize(pages[index]);
     const { width, height } = size.points;
     // Feuille plus grande que la page (un carnet à pages de tailles diverses) : seule la place de
     // la page est reprise. Une feuille à la taille de sa page est reprise entière, comme avant.
     const full = sheet.getSize();
     const fits = full.width === width && full.height === height;
-    const layer = await embed(sheet, fits ? undefined : sheetBox(full, size.points));
+    const layer = await embed(copied[index], fits ? undefined : sheetBox(full, size.points));
     const page = out.addPage([width, height]);
-    const bg = readPdfBackground(pages[index]?.pdf);
-    const original = bg ? originals.get(bg.ref) : null;
-    if (bg && original && bg.page <= original.getPageCount()) {
+    const background = backgrounds[index];
+    const embedded = background ? placed.get(pdfImageKey(background.bg)) : null;
+    if (background && embedded) {
+      const { bg, original } = background;
       const source = original.getPage(bg.page - 1);
-      const crop = source.getCropBox();
-      const embedded = await embed(source, {
-        left: crop.x,
-        bottom: crop.y,
-        right: crop.x + crop.width,
-        top: crop.y + crop.height,
-      });
       // Unités de page → points, origine en bas à gauche.
       const k = width / PAGE_WIDTH;
       // À la place que le dessin de la page lui a laissée (`notebookPageSvgBody`) : dans la page à
@@ -82,9 +188,12 @@ export async function annotatedPdf(
         width: f.width * k,
         height: f.height * k,
       });
-      if (embedded) page.drawPage(embedded, { ...at, rotate: degrees(at.rotate) });
+      page.drawPage(embedded, { ...at, rotate: degrees(at.rotate) });
     }
     if (layer) page.drawPage(layer, { x: 0, y: 0, width, height });
   }
+  // Les pages posées sont écrites (`flush`) : leurs copies de travail peuvent partir.
+  await out.flush();
+  for (const ref of orphans) out.context.delete(ref);
   return out.save();
 }

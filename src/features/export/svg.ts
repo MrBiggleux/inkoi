@@ -21,7 +21,8 @@ import {
   readPdfBackground,
   type PdfBackground,
 } from '@/features/ink/pdfBackground';
-import { PAPER_PALETTES } from '@/features/theme/contentColors';
+import { decorPrint, PAPER_PALETTES } from '@/features/theme/contentColors';
+import { decorationsSvg, type DecorImages } from './decorations';
 
 /** Contenu (sans la balise racine) d'un `<svg>` complet. */
 function svgInner(svg: string): string {
@@ -41,6 +42,20 @@ export interface NotebookSvgOptions {
    * dessous (`annotatedPdf`) ; le papier n'est dessiné qu'autour.
    */
   pdfUnder?: boolean;
+  /**
+   * Images des décorations (#664), lues par `decorImageData` (ou `pdfDecorImages` pour un PDF).
+   * Sans elles, seuls les motifs intégrés sont dessinés.
+   */
+  decor?: DecorImages;
+  /** Dessin remis à pdfmake : texte des tampons dans une police standard du PDF. */
+  pdf?: boolean;
+  /**
+   * Pages réunies dans un seul fichier (SVG, HTML) : une image de décoration posée sur plusieurs
+   * pages n'y est définie qu'une fois, par la première. Sans cela, chaque page se suffit.
+   */
+  oneFile?: boolean;
+  /** Définitions déjà écrites dans le fichier (tenu par `notebookSheets`). */
+  defined?: Set<string>;
 }
 
 const num = (n: number) => String(Math.round(n * 10) / 10);
@@ -85,8 +100,8 @@ function textsSvg(page: NotebookPage, family: string, color: string, measure: Me
 }
 
 /**
- * Une page : fond de papier, images et textes (#107), puis tracés, en unités de page, **à la
- * taille de la page** (`pageSize`, ADR 0022 §1) : son papier et la place de son fond PDF en
+ * Une page : fond de papier, images et textes (#107), tracés, puis décorations (#664, au-dessus
+ * de l'encre), en unités de page, **à la taille de la page** (`pageSize`, ADR 0022 §1) : son papier et la place de son fond PDF en
  * viennent. C'est aussi le dessin des miniatures de la comparaison de versions. `images` :
  * données des images, lues par `notebookImageData` (sans elles, les images sont omises).
  *
@@ -116,10 +131,18 @@ export function notebookPageSvgBody(
   const objects =
     imagesSvg(page, images) +
     textsSvg(page, FONT_STACKS[font], paletteOf(paperColor).defaultInk, fontMeasure(font));
+  // Décorations (#664) : dessinées en dernier, donc au-dessus de l'encre, comme à l'écran.
+  const decor = decorationsSvg(page.decorations, {
+    images: options.decor,
+    palette: decorPrint(paperColor),
+    pdf: options.pdf,
+    defined: options.defined,
+  });
   return (
     background +
     (objects ? `<g class="objects">${objects}</g>` : '') +
-    `<g class="ink">${strokes}</g>`
+    `<g class="ink">${strokes}</g>` +
+    decor
   );
 }
 
@@ -176,8 +199,12 @@ export function notebookSheets(
   options?: NotebookSvgOptions,
 ): NotebookSheet[] {
   const notebook = readNotebook(content);
+  const shared = options?.oneFile ? new Set<string>() : null;
   return notebook.pages.map((page) => ({
-    body: notebookPageSvgBody(notebook, page, images, options),
+    body: notebookPageSvgBody(notebook, page, images, {
+      ...options,
+      defined: shared ?? new Set<string>(),
+    }),
     size: pageSize(page),
   }));
 }
@@ -216,8 +243,14 @@ function physicalSize(sizes: readonly PageSize[], height: number) {
  * SVG autonome d'un carnet (ADR 0022 §5) : les pages l'une sous l'autre, à la même largeur,
  * chacune à sa hauteur, séparées d'un petit espace. Dimensions physiques : `physicalSize`.
  */
-export function notebookToSvg(title: string, content: unknown, images?: ImageData): string {
-  const sheets = notebookSheets(content, images);
+export function notebookToSvg(
+  title: string,
+  content: unknown,
+  images?: ImageData,
+  /** Images des décorations (#664), lues par `decorImageData`. */
+  decor?: DecorImages,
+): string {
+  const sheets = notebookSheets(content, images, { decor, oneFile: true });
   let height = 0;
   const tops = sheets.map(({ size }, i) => {
     const top = i ? height + PAGE_GAP : 0;

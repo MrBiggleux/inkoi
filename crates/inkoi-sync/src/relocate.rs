@@ -18,6 +18,23 @@
 //! - [`uncovered_files`] et [`remove_vault`] : l'ancien dossier n'est retiré qu'à la demande, et
 //!   seulement si le nouveau contient tout ce qu'il contient.
 //!
+//! **Fichiers non téléchargés** (#662, [`crate::placeholder`]) : un outil de synchronisation réglé
+//! « à la demande » laisse des fichiers à leur taille, faits de zéros. Ici, un tel fichier est
+//! « pas lu », jamais « lu et refusé », et un double fait de zéros ne vaut pas l'original :
+//! - la copie est refusée, avant d'être mise en place, si un fichier du coffre n'est pas
+//!   téléchargé ([`SyncError::NotDownloaded`]) : copier des zéros en ferait le fichier lui-même ;
+//! - la complétion ne recopie pas un fichier non téléchargé et n'écrit par-dessus aucun fichier
+//!   non téléchargé du nouveau dossier ; elle les compte ([`Completed::not_downloaded`]) ;
+//! - l'ancien dossier n'est pas retiré tant qu'un de ses fichiers, ou l'exemplaire qui devrait le
+//!   couvrir, n'est pas téléchargé ([`SyncError::FolderNotDownloaded`]), et ce refus précède
+//!   toute écriture comme tout retrait.
+//!
+//! Un coffre sain n'est pas lu davantage : les zéros se reconnaissent sur les octets déjà lus.
+//! Les seules lectures de plus ([`placeholder::probe`], les premiers octets d'un fichier sain)
+//! visent l'exemplaire du nouveau dossier que la complétion s'apprête à remplacer, celui que le
+//! premier contrôle d'un retrait tiendrait pour plus récent sur sa seule date, et les fichiers
+//! qui arrêtent déjà un retrait, pour dire pourquoi.
+//!
 //! Rien ici ne lit ni n'écrit la phrase secrète ; la clé ne sert qu'à relire le texte de contrôle
 //! de l'en-tête, et rien de plus n'est écrit en clair.
 
@@ -38,6 +55,7 @@ use crate::engine::{
 use crate::error::{Result, SyncError};
 use crate::foreign::ignored;
 use crate::journal::{folder_state, parse_name, read_file, readable, FileReading, DOCS_DIR};
+use crate::placeholder::{self, Zeros};
 use crate::record::{open_attachment, open_json};
 
 /// Préfixe du dossier d'attente d'une copie en cours, suivi de 32 chiffres hexadécimaux. Caché :
@@ -344,10 +362,15 @@ struct Copied {
     modified: Option<SystemTime>,
     /// SHA-256 des octets lus : la copie relue doit donner la même.
     hash: [u8; 32],
+    /// Les octets lus n'étaient que des zéros, à une taille non nulle : le fichier d'origine n'est
+    /// pas téléchargé (#662). Ce qui a été écrit n'est pas à garder.
+    hollow: bool,
 }
 
 /// Ce qu'il est advenu d'un fichier du dossier d'origine au moment de le copier.
 enum Taken {
+    /// Lu et écrit. Fait de zéros ([`Copied::hollow`]), il n'est pas téléchargé : l'appelant
+    /// retire ce qui a été écrit.
     Done(Copied),
     /// Il n'est plus là : retiré depuis le parcours.
     Gone,
@@ -371,6 +394,7 @@ fn copy_file(from: &Path, to: &Path, buffer: &mut [u8], mut each: impl FnMut(u64
     }
     let mut output = File::create(to)?;
     let mut hasher = Sha256::new();
+    let mut seen = Zeros::default();
     let mut len = 0u64;
     loop {
         let read = match input.read(buffer) {
@@ -382,6 +406,7 @@ fn copy_file(from: &Path, to: &Path, buffer: &mut [u8], mut each: impl FnMut(u64
         }
         output.write_all(&buffer[..read])?;
         hasher.update(&buffer[..read]);
+        seen.feed(&buffer[..read]);
         len += read as u64;
         each(read as u64)?;
     }
@@ -403,6 +428,7 @@ fn copy_file(from: &Path, to: &Path, buffer: &mut [u8], mut each: impl FnMut(u64
             len,
             modified,
             hash: hasher.finalize().into(),
+            hollow: seen.hollow(),
         })),
     }
 }
@@ -444,6 +470,12 @@ fn sync_dir(dir: &Path) {
 ///
 /// Erreur ou annulation : le dossier d'attente est retiré, `source` n'a pas été touché. Un support
 /// disparu ne se nettoie pas : la copie suivante au même endroit retire ce qu'il en reste.
+///
+/// Un fichier de `source` non téléchargé (#662 : des zéros à sa taille, ou sans données selon le
+/// système) fait refuser la copie ([`SyncError::NotDownloaded`], avec leur nombre) : copié, il
+/// deviendrait dans `dest` un fichier fait de zéros que rien ne distingue plus d'un vrai. Il se
+/// reconnaît sur les octets lus pour la copie (aucune lecture de plus pour un coffre sain) : le
+/// refus arrive donc pendant la copie vers le dossier d'attente, jamais après la mise en place.
 pub fn copy_vault(source: &Path, dest: &Path, vault: &Vault, hooks: &CopyHooks) -> Result<CopyReport> {
     verify_vault(source, vault)?;
     distinct(source, dest)?;
@@ -543,6 +575,8 @@ fn fill(
                 cancelled()
             })?;
             match written {
+                // Pas téléchargé : la copie s'arrête là, et dit combien de fichiers l'attendent.
+                Taken::Done(written) if written.hollow => return Err(not_downloaded(source, &manifest)),
                 Taken::Done(written) => {
                     copied.insert(relative.clone(), written);
                 }
@@ -550,6 +584,9 @@ fn fill(
                 Taken::Gone => {
                     copied.remove(relative);
                     let _ = std::fs::remove_file(staging.join(relative));
+                }
+                Taken::Unreadable(_) if placeholder::dataless(&source.join(relative)) => {
+                    return Err(not_downloaded(source, &manifest));
                 }
                 // Une copie contrôlée est entière, ou n'est pas.
                 Taken::Unreadable(e) => return Err(e.into()),
@@ -594,6 +631,18 @@ fn fill(
         files: copied.len() as u64,
         bytes: copied.values().map(|done| done.len).sum(),
     })
+}
+
+/// La copie a rencontré un fichier non téléchargé : tous ceux de `source` qui ne le sont pas, pour
+/// le dire en une fois. Chaque fichier est sondé ([`placeholder::probe`]) : des lectures de plus,
+/// mais le coffre n'est déjà plus copiable.
+fn not_downloaded(source: &Path, manifest: &BTreeMap<PathBuf, Entry>) -> SyncError {
+    let hollow = manifest
+        .keys()
+        .filter(|relative| placeholder::probe(&source.join(relative)))
+        .cloned()
+        .collect();
+    SyncError::NotDownloaded(Uncovered::not_downloaded(hollow))
 }
 
 /// Premier écart entre ce qui devait être copié et ce qui est relu, pour le message d'erreur.
@@ -681,6 +730,11 @@ pub struct Completed {
     /// l'exemplaire de `current` est le même, ni qu'aucun appareil n'a lu celui de `new`). Ce que
     /// l'appareil qui change de dossier en connaît y repart par son état.
     pub damaged: u64,
+    /// Fichiers non téléchargés sur cet appareil (#662), dans l'un ou l'autre dossier, laissés
+    /// tels quels : un fichier du dossier courant fait de zéros n'est pas recopié, et rien n'est
+    /// écrit par-dessus un fichier du nouveau dossier fait de zéros. Leurs vrais octets, une fois
+    /// arrivés, sont lus par un passage ordinaire.
+    pub not_downloaded: u64,
 }
 
 /// Dates à moins de [`DATE_SLACK`] l'une de l'autre : l'ordre des deux fichiers ne se lit pas
@@ -707,17 +761,21 @@ fn read_full(file: &mut File, buffer: &mut [u8]) -> std::io::Result<usize> {
 }
 
 /// Les deux fichiers ont-ils le même contenu ? Comparés en flux, par morceaux, et la lecture
-/// s'arrête au premier écart. Un fichier illisible n'est égal à rien.
+/// s'arrête au premier écart. Un fichier illisible n'est égal à rien, et deux fichiers faits de
+/// zéros ne sont égaux à rien non plus (#662) : aucun des deux n'est téléchargé, leurs vrais
+/// contenus ne sont pas là pour être comparés. Vu sur les octets lus, sans lecture de plus.
 fn same_content(a: &Path, b: &Path) -> bool {
     let (Ok(mut a), Ok(mut b)) = (File::open(a), File::open(b)) else {
         return false;
     };
     let (mut left, mut right) = (vec![0u8; COMPARE_CHUNK], vec![0u8; COMPARE_CHUNK]);
+    let mut seen = Zeros::default();
     loop {
         match (read_full(&mut a, &mut left), read_full(&mut b, &mut right)) {
             (Ok(read), Ok(other)) if read == other && left[..read] == right[..read] => {
+                seen.feed(&left[..read]);
                 if read < COMPARE_CHUNK {
-                    return true;
+                    return !seen.hollow();
                 }
             }
             _ => return false,
@@ -727,6 +785,7 @@ fn same_content(a: &Path, b: &Path) -> bool {
 
 /// Nature d'un fichier du coffre, d'après son chemin : elle dit comment savoir lequel de deux
 /// exemplaires est le plus récent.
+#[derive(Clone, Copy)]
 enum Class<'a> {
     /// `attachments/<nom>.enc` : écrite une fois, jamais modifiée ; son nom opaque.
     Attachment(&'a str),
@@ -816,7 +875,8 @@ enum Opening {
     Opens,
     /// Lue, et refusée : scellement invalide (abîmée, tronquée) ou autre pièce jointe.
     Refused,
-    /// Pas lue (droits, fichier « à la demande » hors ligne, verrou) : peut-être saine.
+    /// Pas lue (droits, fichier « à la demande » hors ligne, verrou), ou pas téléchargée (#662 :
+    /// des zéros à sa taille) : peut-être saine, ni à réparer ni à remplacer.
     Unread,
 }
 
@@ -826,6 +886,8 @@ fn attachment_reading(path: &Path, vault: &Vault, name: &str) -> Opening {
     };
     match open_attachment(vault, &data) {
         Ok((id, _)) if vault.file_name("attachment", &id) == name => Opening::Opens,
+        // Des zéros : pas téléchargée, vu sur les octets déjà lus.
+        _ if placeholder::zeros(&data) => Opening::Unread,
         _ => Opening::Refused,
     }
 }
@@ -839,6 +901,34 @@ enum Proof {
     Opens,
 }
 
+/// Ce que `new` a d'un fichier de `old` ([`Compare::cover`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Cover {
+    /// `new` l'a, au moins aussi récent.
+    Covered,
+    /// `new` n'a aucun fichier à cette place.
+    Absent,
+    /// `new` a un exemplaire à cette place qui ne le couvre pas (plus ancien, autre contenu,
+    /// illisible, pas téléchargé), ou, pour un fichier du journal, ne l'inclut pas.
+    Ahead,
+}
+
+/// Ce que [`complete_vault`] fait d'un fichier de `old` ([`Compare::to_complete`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Completion {
+    /// Rien : `new` l'a, ou ce fichier ne se recopie pas.
+    Leave,
+    /// Le recopier dans `new`.
+    Copy,
+    /// Il serait recopié par-dessus un exemplaire de `new` qui n'est pas téléchargé (#662) :
+    /// laissé tel quel, et compté.
+    NotDownloaded,
+}
+
+/// Ce que les journaux d'un dossier contiennent d'un document : leur état réuni (`None` : rien ne
+/// s'en lit), et vrai si l'un d'eux s'arrête devant un fichier non téléchargé (#662).
+type JournalState = (Option<Vec<u8>>, bool);
+
 /// Comparaison d'un dossier du coffre (`old`) à un autre (`new`) du même coffre.
 struct Compare<'a> {
     old: &'a Path,
@@ -846,7 +936,7 @@ struct Compare<'a> {
     vault: &'a Vault,
     /// Ce que les journaux de `new` contiennent de chaque document, tous appareils confondus,
     /// par nom opaque, tel qu'un lecteur le lit : lu une fois par document.
-    journals: RefCell<HashMap<String, Option<Vec<u8>>>>,
+    journals: RefCell<HashMap<String, JournalState>>,
     /// Fichiers qu'un lecteur lit dans chaque journal de `new` (appareil, document).
     read_in_new: RefCell<HashMap<(String, String), HashSet<String>>>,
 }
@@ -873,20 +963,35 @@ impl<'a> Compare<'a> {
             .contains(file)
     }
 
+    /// Ce que les journaux de `new` contiennent du document `name`, lu une fois : `f` reçoit leur
+    /// état réuni (`None` : rien ne s'en lit) et vrai si l'un d'eux s'arrête devant un fichier non
+    /// téléchargé.
+    fn journal<T>(&self, name: &str, f: impl FnOnce(Option<&[u8]>, bool) -> T) -> T {
+        let mut journals = self.journals.borrow_mut();
+        let (known, awaits) = journals.entry(name.to_owned()).or_insert_with(|| {
+            let (state, awaits) = folder_state(self.new, self.vault, name);
+            let known =
+                state.and_then(|state| inkoi_core::ydoc::apply(&inkoi_core::ydoc::empty_update(), &[&state]).ok());
+            (known, awaits)
+        });
+        f(known.as_deref(), *awaits)
+    }
+
     /// La mise à jour `update` est-elle déjà dans les journaux de `new` pour ce document ? La
     /// fusionner à ce qu'ils contiennent n'y change alors rien.
     fn journal_includes(&self, name: &str, update: &[u8]) -> bool {
-        let mut journals = self.journals.borrow_mut();
-        let known = journals.entry(name.to_owned()).or_insert_with(|| {
-            let state = folder_state(self.new, self.vault, name)?;
-            inkoi_core::ydoc::apply(&inkoi_core::ydoc::empty_update(), &[&state]).ok()
-        });
-        known
-            .as_deref()
-            .is_some_and(|known| inkoi_core::ydoc::apply(known, &[update]).is_ok_and(|merged| merged == known))
+        self.journal(name, |known, _| {
+            known.is_some_and(|known| inkoi_core::ydoc::apply(known, &[update]).is_ok_and(|merged| merged == known))
+        })
     }
 
     /// Le fichier `relative` de `old` est-il dans `new`, au moins aussi récent ?
+    /// ([`Self::cover`].)
+    fn covered(&self, relative: &Path, entry: &Entry, proof: Proof) -> bool {
+        self.cover(relative, entry, proof) == Cover::Covered
+    }
+
+    /// Ce que `new` a du fichier `relative` de `old`. Couvert :
     ///
     /// - **pièce jointe** : l'exemplaire de `new` est là (`Proof::Present`), et se déchiffre
     ///   (`Proof::Opens`). Sa taille ne prouve rien : elle est nommée par son identifiant, pas par
@@ -905,50 +1010,79 @@ impl<'a> Compare<'a> {
     ///   version, page illisible) : présent dans `new`, et à dates nettement différentes, la
     ///   plus récente le dit ; à dates proches ou illisibles, seul un contenu identique le dit,
     ///   comparé en flux.
-    fn covered(&self, relative: &Path, entry: &Entry, proof: Proof) -> bool {
+    ///
+    /// **Fichiers non téléchargés** (#662) : un double fait de zéros ne couvre jamais
+    /// ([`same_content`]) ; un fichier du journal qui n'est pas téléchargé dans `old` n'est donc
+    /// couvert par rien. Et pour retirer l'ancien dossier (`Proof::Opens`), l'exemplaire de `new`
+    /// qui couvrirait par sa seule date, sans avoir été lu, est sondé : fait de zéros, il ne
+    /// couvre rien ([`placeholder::probe`], la seule lecture de plus d'un retrait).
+    fn cover(&self, relative: &Path, entry: &Entry, proof: Proof) -> Cover {
+        let covers = |covered: bool| match covered {
+            true => Cover::Covered,
+            false => Cover::Ahead,
+        };
         let (here, there) = (self.old.join(relative), self.new.join(relative));
         let class = class(relative);
         if let Class::Journal { device, name, file } = class {
-            return match read_file(self.vault, device, name, file, &here) {
+            return covers(match read_file(self.vault, device, name, file, &here) {
                 FileReading::Update(update) => self.journal_includes(name, &update),
                 FileReading::Refused => {
                     identical(&here, &there)
                         || (self.read_in_new(device, name, file) && same_suite(self.old, self.new, relative))
                 }
-                FileReading::Unknown => identical(&here, &there),
-            };
+                // Pas lu, ou pas téléchargé : seul un exemplaire identique le couvre, et un double
+                // fait de zéros n'est identique à rien ([`same_content`]).
+                FileReading::Unknown | FileReading::NotDownloaded => identical(&here, &there),
+            });
         }
         let meta = match there.metadata() {
             Ok(meta) if meta.is_file() => meta,
-            _ => return false,
+            _ => return Cover::Absent,
         };
         match class {
             Class::Attachment(name) => {
-                return proof == Proof::Present || attachment_opens(&there, self.vault, name);
+                return covers(proof == Proof::Present || attachment_opens(&there, self.vault, name));
             }
             Class::Page(device) => {
                 let counter = |path: &Path| page_counter(path, self.vault, device);
                 let after = counter(&there);
                 if let (Some(before), Some(after)) = (counter(&here), after) {
-                    return after >= before;
+                    return covers(after >= before);
                 }
                 // Pour retirer l'ancien dossier, un exemplaire du nouveau qui ne s'ouvre pas ne
                 // couvre rien, quelle que soit sa date ; seul son double exact le couvre.
                 if proof == Proof::Opens && after.is_none() {
-                    return identical(&here, &there);
+                    return covers(identical(&here, &there));
                 }
             }
             Class::Version { page, file } => {
                 if proof == Proof::Opens && !version_opens(&there, self.vault, page, file) {
-                    return identical(&here, &there);
+                    return covers(identical(&here, &there));
                 }
             }
             Class::Journal { .. } | Class::Other => {}
         }
-        match (entry.modified, meta.modified().ok()) {
-            (Some(before), Some(after)) if !close_dates(before, after) => after > before,
+        covers(match (entry.modified, meta.modified().ok()) {
+            (Some(before), Some(after)) if !close_dates(before, after) => {
+                // Plus récent d'après sa date, sans avoir été lu : avant un retrait, il ne doit
+                // pas être fait de zéros. (Une version de page ou une version nommée arrivée ici
+                // vient d'être déchiffrée : seul le reste est sondé.)
+                after > before
+                    && !(proof == Proof::Opens && matches!(class, Class::Other) && placeholder::probe(&there))
+            }
             _ => meta.len() == entry.len && same_content(&here, &there),
-        }
+        })
+    }
+
+    /// Le fichier `relative` qui arrête un retrait l'arrête-t-il parce qu'il n'est pas téléchargé
+    /// sur cet appareil (#662) ? Son exemplaire de `old`, ou celui de `new` qui devrait le
+    /// couvrir, est fait de zéros ; ou, pour un fichier du journal, les journaux de `new` pour ce
+    /// document s'arrêtent devant un fichier non téléchargé. Sert à dire pourquoi : des lectures
+    /// de plus ([`placeholder::probe`]), sur les seuls fichiers qui arrêtent déjà le retrait.
+    fn not_downloaded(&self, relative: &Path) -> bool {
+        placeholder::probe(&self.old.join(relative))
+            || placeholder::probe(&self.new.join(relative))
+            || matches!(class(relative), Class::Journal { name, .. } if self.journal(name, |_, awaits| awaits))
     }
 
     /// `complete_vault` doit-il recopier ce fichier de `old` dans `new` ?
@@ -964,23 +1098,43 @@ impl<'a> Compare<'a> {
     /// - **pièce jointe** : absente de `new`, oui. Présente, elle n'est remplacée que si son
     ///   exemplaire a été lu et refusé et que celui de `old` se déchiffre ; à taille égale, elle
     ///   est tenue pour bonne sans être relue ;
-    /// - **le reste** : ce que `new` n'a pas au moins aussi récent ([`Self::covered`]).
-    fn to_complete(&self, relative: &Path, entry: &Entry, prefix: &HashSet<PathBuf>) -> bool {
+    /// - **le reste** : ce que `new` n'a pas au moins aussi récent ([`Self::cover`]).
+    ///
+    /// Jamais par-dessus un exemplaire de `new` qui n'est pas téléchargé (#662) : sa vraie
+    /// version, peut-être plus récente, n'est pas encore arrivée. Juste avant de remplacer un
+    /// fichier de `new` (`writing` : le contrôle qui précède le renommage), il est donc sondé
+    /// ([`placeholder::probe`]) : une lecture de plus par fichier remplacé, aucune pour un fichier
+    /// absent de `new`, aucune au parcours (qui peut donc retenir un fichier que ce dernier
+    /// contrôle laissera).
+    fn to_complete(&self, relative: &Path, entry: &Entry, prefix: &HashSet<PathBuf>, writing: bool) -> Completion {
+        let copies = |copy: bool| match copy {
+            true => Completion::Copy,
+            false => Completion::Leave,
+        };
         if is_header(relative) {
-            return false;
+            return Completion::Leave;
         }
         let (here, there) = (self.old.join(relative), self.new.join(relative));
         match class(relative) {
-            Class::Journal { .. } => prefix.contains(relative) && !there.exists(),
+            Class::Journal { .. } => copies(prefix.contains(relative) && !there.exists()),
             Class::Attachment(name) => match there.metadata() {
-                Ok(meta) if meta.is_file() => {
-                    meta.len() != entry.len
-                        && attachment_reading(&there, self.vault, name) == Opening::Refused
-                        && attachment_opens(&here, self.vault, name)
-                }
-                _ => true,
+                Ok(meta) if meta.is_file() && meta.len() == entry.len => Completion::Leave,
+                Ok(meta) if meta.is_file() => match attachment_reading(&there, self.vault, name) {
+                    Opening::Refused => copies(attachment_opens(&here, self.vault, name)),
+                    // Pas lue : pas téléchargée (comptée), ou illisible à cet instant.
+                    Opening::Unread if placeholder::probe(&there) => Completion::NotDownloaded,
+                    Opening::Unread | Opening::Opens => Completion::Leave,
+                },
+                _ => Completion::Copy,
             },
-            Class::Page(_) | Class::Version { .. } | Class::Other => !self.covered(relative, entry, Proof::Present),
+            Class::Page(_) | Class::Version { .. } | Class::Other => {
+                match self.cover(relative, entry, Proof::Present) {
+                    Cover::Covered => Completion::Leave,
+                    Cover::Absent => Completion::Copy,
+                    Cover::Ahead if writing && placeholder::probe(&there) => Completion::NotDownloaded,
+                    Cover::Ahead => Completion::Copy,
+                }
+            }
         }
     }
 }
@@ -1002,6 +1156,12 @@ impl<'a> Compare<'a> {
 /// lisent ne sont remplacés ([`Compare::to_complete`]). Les en-têtes ne sont pas recopiés : `new`
 /// garde le sien, relu avec la clé. Interrompue, la complétion laisse dans `new` des fichiers
 /// entiers et contrôlés, en plus de ceux qu'il avait.
+///
+/// Un fichier non téléchargé (#662) n'est ni recopié ni remplacé, et il est compté
+/// ([`Completed::not_downloaded`]) : celui de `current`, fait de zéros, deviendrait dans `new` un
+/// fichier que rien ne distingue d'un vrai (reconnu sur les octets lus pour le recopier) ; celui
+/// de `new` attend sa vraie version, peut-être plus récente. Un fichier du journal de `new` qui
+/// n'est pas téléchargé n'est pas compté « abîmé ».
 ///
 /// Ce qui ne se lit pas dans `current` (un fichier, un sous-dossier, une entrée dont le système
 /// ne dit rien) est laissé de côté et compté ([`Completed::unreadable`]), et tout le reste est
@@ -1040,6 +1200,9 @@ pub fn complete_vault(current: &Path, new: &Path, vault: &Vault, hooks: &CopyHoo
     // Rang de lecture de chaque fichier du journal à recopier : ils partent dans cet ordre.
     let mut rank: HashMap<PathBuf, usize> = HashMap::new();
     let mut damaged = 0;
+    // Fichiers non téléchargés rencontrés, dans l'un ou l'autre dossier (#662) : laissés tels
+    // quels, comptés une fois par chemin.
+    let mut hollow: HashSet<PathBuf> = HashSet::new();
     let mut seen: HashSet<&Path> = HashSet::new();
     for relative in files.keys() {
         let Class::Journal { device, name, file } = class(relative) else {
@@ -1053,19 +1216,36 @@ pub fn complete_vault(current: &Path, new: &Path, vault: &Vault, hooks: &CopyHoo
                     prefix.insert(dir.join(file));
                 }
             }
-        } else if new.join(relative).is_file()
-            && read_file(vault, device, name, file, &new.join(relative)) == FileReading::Refused
-            && matches!(
-                read_file(vault, device, name, file, &current.join(relative)),
-                FileReading::Update(_)
-            )
-        {
-            damaged += 1;
+        } else if new.join(relative).is_file() {
+            match read_file(vault, device, name, file, &new.join(relative)) {
+                FileReading::Refused
+                    if matches!(
+                        read_file(vault, device, name, file, &current.join(relative)),
+                        FileReading::Update(_)
+                    ) =>
+                {
+                    damaged += 1;
+                }
+                // Pas téléchargé : ni abîmé, ni à remplacer (un fichier du journal ne l'est jamais).
+                FileReading::NotDownloaded => {
+                    hollow.insert(relative.clone());
+                }
+                _ => {}
+            }
         }
     }
     let todo: BTreeMap<PathBuf, Entry> = files
         .into_iter()
-        .filter(|(relative, entry)| compare.to_complete(relative, entry, &prefix))
+        .filter(
+            |(relative, entry)| match compare.to_complete(relative, entry, &prefix, false) {
+                Completion::Copy => true,
+                Completion::Leave => false,
+                Completion::NotDownloaded => {
+                    hollow.insert(relative.clone());
+                    false
+                }
+            },
+        )
         .collect();
     check_room(new, &todo, hooks)?;
     let mut progress = CopyProgress {
@@ -1116,10 +1296,20 @@ pub fn complete_vault(current: &Path, new: &Path, vault: &Vault, hooks: &CopyHoo
                 cancelled()
             })?;
             let copied = match copied {
+                // Fait de zéros : pas téléchargé dans le dossier courant. Le recopier en ferait,
+                // dans le nouveau, le fichier lui-même : laissé de côté, et compté.
+                Taken::Done(copied) if copied.hollow => {
+                    hollow.insert(relative.clone());
+                    return Ok(None);
+                }
                 Taken::Done(copied) => copied,
                 // Retiré de l'ancien dossier entre-temps, ou l'ancien dossier lui-même.
                 Taken::Gone => {
                     gone = true;
+                    return Ok(None);
+                }
+                Taken::Unreadable(_) if placeholder::dataless(&current.join(relative)) => {
+                    hollow.insert(relative.clone());
                     return Ok(None);
                 }
                 Taken::Unreadable(_) => {
@@ -1135,9 +1325,15 @@ pub fn complete_vault(current: &Path, new: &Path, vault: &Vault, hooks: &CopyHoo
                 )));
             }
             // Relu juste avant de prendre la place : un appareil déjà relié à `new` a pu y
-            // écrire ce fichier depuis le parcours, en plus récent.
-            if !compare.to_complete(relative, entry, &prefix) {
-                return Ok(None);
+            // écrire ce fichier depuis le parcours, en plus récent ; l'outil de synchronisation,
+            // y poser un fichier qu'il n'a pas encore téléchargé.
+            match compare.to_complete(relative, entry, &prefix, true) {
+                Completion::Copy => {}
+                Completion::Leave => return Ok(None),
+                Completion::NotDownloaded => {
+                    hollow.insert(relative.clone());
+                    return Ok(None);
+                }
             }
             std::fs::rename(&temp, &to)?;
             Ok(Some(copied.len))
@@ -1171,6 +1367,7 @@ pub fn complete_vault(current: &Path, new: &Path, vault: &Vault, hooks: &CopyHoo
     // Débranché pendant le parcours (il n'a plus rien trouvé, sans erreur) ou pendant la reprise :
     // ce qui a été repris n'est pas tout ce qu'il y avait à reprendre, et cela se dit.
     completed.source_missing = !holds();
+    completed.not_downloaded = hollow.len() as u64;
     Ok(completed)
 }
 
@@ -1223,7 +1420,7 @@ fn same_suite(old: &Path, new: &Path, relative: &Path) -> bool {
 /// Répare l'exemplaire de `new` d'une pièce jointe **lu et refusé** (abîmé, tronqué) par celui
 /// de `old` : copie dans un fichier temporaire, qui doit se déchiffrer à son tour, puis
 /// renommage, si l'exemplaire de `new` ne se déchiffre toujours pas à cet instant. `false` : rien
-/// à réparer ainsi (absente de `new`, pas lue, saine, ou abîmée des deux côtés).
+/// à réparer ainsi (absente de `new`, pas lue ou pas téléchargée, saine, ou abîmée des deux côtés).
 fn repair_attachment(old: &Path, new: &Path, relative: &Path, name: &str, vault: &Vault) -> Result<bool> {
     let (here, there) = (old.join(relative), new.join(relative));
     if attachment_reading(&there, vault, name) != Opening::Refused {
@@ -1247,13 +1444,55 @@ fn repair_attachment(old: &Path, new: &Path, relative: &Path, name: &str, vault:
     repaired
 }
 
-/// Fichiers de l'ancien dossier que le nouveau n'a pas.
+/// Fichiers de l'ancien dossier que le nouveau n'a pas. Sert aussi à dire quels fichiers ne sont
+/// pas téléchargés ([`SyncError::NotDownloaded`], [`SyncError::FolderNotDownloaded`]).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Uncovered {
     pub total: usize,
-    /// Les premiers, en chemins relatifs au coffre.
+    /// Les premiers, en chemins relatifs au coffre ; ceux qui ne sont pas téléchargés d'abord.
     pub sample: Vec<String>,
+    /// Parmi eux, ceux qui ne sont pas téléchargés sur cet appareil (#662) : dans l'ancien dossier,
+    /// ou à leur place dans le nouveau. Ce n'est pas que le nouveau dossier ne les a pas : on ne
+    /// peut pas le dire tant que l'outil de synchronisation ne les a pas téléchargés.
+    pub not_downloaded: usize,
+}
+
+/// Ce qui arrête le retrait de l'ancien dossier, par raison.
+#[derive(Debug, Default)]
+struct Missing {
+    /// Fichiers que le nouveau dossier n'a pas.
+    ahead: Vec<PathBuf>,
+    /// Fichiers qui ne sont pas téléchargés sur cet appareil ([`Compare::not_downloaded`]).
+    not_downloaded: Vec<PathBuf>,
+}
+
+impl Missing {
+    /// Range les fichiers qui arrêtent le retrait.
+    fn of(compare: &Compare, uncovered: impl IntoIterator<Item = PathBuf>) -> Self {
+        let mut missing = Missing::default();
+        for relative in uncovered {
+            match compare.not_downloaded(&relative) {
+                true => missing.not_downloaded.push(relative),
+                false => missing.ahead.push(relative),
+            }
+        }
+        missing
+    }
+
+    /// L'erreur qui arrête le retrait, s'il y en a une. Les fichiers non téléchargés d'abord :
+    /// tant qu'ils ne sont pas là, rien ne dit ce que le nouveau dossier a vraiment.
+    fn refusal(self) -> Result<()> {
+        if !self.not_downloaded.is_empty() {
+            return Err(SyncError::FolderNotDownloaded(Uncovered::not_downloaded(
+                self.not_downloaded,
+            )));
+        }
+        if !self.ahead.is_empty() {
+            return Err(SyncError::FolderAhead(Uncovered::of(self.ahead)));
+        }
+        Ok(())
+    }
 }
 
 /// Ce que `old` contient et que `new` n'a pas ([`Compare::covered`]) : un autre appareil écrit
@@ -1262,17 +1501,26 @@ pub struct Uncovered {
 /// mémoire), pour ne jamais retirer le dernier exemplaire qui se lit ; les versions de pages et
 /// les fichiers de journal sont déchiffrés ; le reste n'est lu, en flux, que si les dates ne
 /// départagent pas.
+///
+/// Un fichier qui n'est pas téléchargé sur cet appareil (#662), dans l'ancien dossier ou à sa
+/// place dans le nouveau, n'est pas couvert : il est rendu avec les autres, et compté à part
+/// ([`Uncovered::not_downloaded`]).
 pub fn uncovered_files(old: &Path, new: &Path, vault: &Vault) -> Result<Uncovered> {
-    Ok(Uncovered::of(uncovered(old, new, vault)?))
+    let Missing { ahead, not_downloaded } = uncovered(old, new, vault)?;
+    let hollow = not_downloaded.len();
+    Ok(Uncovered {
+        not_downloaded: hollow,
+        ..Uncovered::of(not_downloaded.into_iter().chain(ahead).collect())
+    })
 }
 
-fn uncovered(old: &Path, new: &Path, vault: &Vault) -> Result<Vec<PathBuf>> {
+fn uncovered(old: &Path, new: &Path, vault: &Vault) -> Result<Missing> {
     let compare = Compare::new(old, new, vault);
-    Ok(walk(old)?
+    let uncovered = walk(old)?
         .into_iter()
         .filter(|(relative, entry)| !compare.covered(relative, entry, Proof::Opens))
-        .map(|(relative, _)| relative)
-        .collect())
+        .map(|(relative, _)| relative);
+    Ok(Missing::of(&compare, uncovered))
 }
 
 impl Uncovered {
@@ -1284,6 +1532,15 @@ impl Uncovered {
                 .take(SAMPLE)
                 .map(|path| path.to_string_lossy().replace('\\', "/"))
                 .collect(),
+            not_downloaded: 0,
+        }
+    }
+
+    /// Des fichiers qui ne sont pas téléchargés sur cet appareil.
+    fn not_downloaded(paths: Vec<PathBuf>) -> Self {
+        Uncovered {
+            not_downloaded: paths.len(),
+            ..Uncovered::of(paths)
         }
     }
 }
@@ -1305,7 +1562,11 @@ pub struct Removed {
 ///
 /// Refusé, sans rien retirer, si `new` n'est pas ce coffre relu avec la clé, si `old` n'est pas ce
 /// même coffre, si l'un contient l'autre, ou si `old` contient un fichier que `new` n'a pas
-/// ([`uncovered_files`]). L'en-tête part en premier, mis de côté sous un nom caché : le dossier
+/// ([`uncovered_files`]). Refusé de même, **avant toute écriture** (aucune pièce jointe n'est
+/// encore réparée), si un fichier de `old` ou l'exemplaire de `new` qui devrait le couvrir n'est
+/// pas téléchargé sur cet appareil (#662, [`SyncError::FolderNotDownloaded`]) : un double fait de
+/// zéros ne couvre rien, et l'outil de synchronisation propagerait l'effacement jusqu'aux vrais
+/// octets. L'en-tête part en premier, mis de côté sous un nom caché : le dossier
 /// n'est plus un coffre pour personne pendant le retrait. Ne sont retirés que les fichiers du
 /// coffre et les dossiers qu'ils laissent vides.
 ///
@@ -1358,9 +1619,17 @@ pub fn remove_vault(old: &Path, new: &Path, vault: &Vault, hooks: &CopyHooks) ->
 /// Premier contrôle (et réparation des pièces jointes du nouveau dossier), puis
 /// [`remove_files`]. Renvoie le nombre de fichiers retirés et de pièces jointes réparées.
 fn check_and_remove(old: &Path, new: &Path, vault: &Vault, hooks: &CopyHooks) -> Result<(u64, u64)> {
-    let mut left = Vec::new();
+    let Missing { ahead, not_downloaded } = uncovered(old, new, vault)?;
+    // Des fichiers ne sont pas téléchargés : refus avant la première écriture (aucune réparation)
+    // et avant le premier retrait.
+    Missing {
+        not_downloaded,
+        ..Missing::default()
+    }
+    .refusal()?;
     let mut repaired = 0;
-    for relative in uncovered(old, new, vault)? {
+    let mut left = Vec::new();
+    for relative in ahead {
         if let Class::Attachment(name) = class(&relative) {
             if repair_attachment(old, new, &relative, name, vault)? {
                 repaired += 1;
@@ -1369,9 +1638,11 @@ fn check_and_remove(old: &Path, new: &Path, vault: &Vault, hooks: &CopyHooks) ->
         }
         left.push(relative);
     }
-    if !left.is_empty() {
-        return Err(SyncError::FolderAhead(Uncovered::of(left)));
+    Missing {
+        ahead: left,
+        ..Missing::default()
     }
+    .refusal()?;
     Ok((remove_files(old, new, vault, hooks)?, repaired))
 }
 
@@ -1393,12 +1664,6 @@ fn remove_files(old: &Path, new: &Path, vault: &Vault, hooks: &CopyHooks) -> Res
     (hooks.step)(CopyStep::Started)?;
     let files = walk(old)?;
     let compare = Compare::new(old, new, vault);
-    let uncovered = |relative: &Path| {
-        SyncError::FolderAhead(Uncovered {
-            total: 1,
-            sample: vec![relative.to_string_lossy().replace('\\', "/")],
-        })
-    };
     // Contrôle d'ensemble, l'en-tête de côté : ce qu'un appareil a écrit depuis le premier
     // parcours arrête tout avant le premier retrait.
     let mut ahead = Vec::new();
@@ -1408,9 +1673,7 @@ fn remove_files(old: &Path, new: &Path, vault: &Vault, hooks: &CopyHooks) -> Res
             ahead.push(relative.clone());
         }
     }
-    if !ahead.is_empty() {
-        return Err(SyncError::FolderAhead(Uncovered::of(ahead)));
-    }
+    Missing::of(&compare, ahead).refusal()?;
     let mut removed = 0;
     for (index, relative) in files.keys().filter(|path| !is_header(path)).enumerate() {
         (hooks.step)(CopyStep::File(index as u64))?;
@@ -1426,7 +1689,7 @@ fn remove_files(old: &Path, new: &Path, vault: &Vault, hooks: &CopyHooks) -> Res
             Err(e) => return Err(e.into()),
         };
         if !compare.covered(relative, &entry, Proof::Present) {
-            return Err(uncovered(relative));
+            Missing::of(&compare, [relative.clone()]).refusal()?;
         }
         std::fs::remove_file(old.join(relative))?;
         removed += 1;
@@ -1567,5 +1830,61 @@ mod tests {
         // Un chemin qui revient sur ses pas désigne le même dossier.
         assert!(same_folder(&source, &source.join("devices").join("..")));
         assert!(!same_folder(&source, &dir.path().join("Autre")));
+    }
+
+    /// #662 : deux fichiers faits de zéros ne sont égaux à rien (aucun n'est téléchargé), quelle
+    /// que soit leur taille ; deux fichiers vides, ou deux fichiers au même contenu, le restent.
+    #[test]
+    fn un_double_fait_de_zeros_n_est_egal_a_rien() {
+        let dir = tempfile::tempdir().unwrap();
+        let (a, b) = (dir.path().join("a"), dir.path().join("b"));
+        let both = |data: &[u8]| {
+            std::fs::write(&a, data).unwrap();
+            std::fs::write(&b, data).unwrap();
+            (same_content(&a, &b), identical(&a, &b))
+        };
+        assert_eq!(both(b"NTY1 contenu"), (true, true));
+        assert_eq!(both(b""), (true, true));
+        // Plus petit qu'un morceau, un morceau juste, plusieurs morceaux.
+        for len in [1, 300, COMPARE_CHUNK, COMPARE_CHUNK * 2 + 7] {
+            assert_eq!(both(&vec![0u8; len]), (false, false), "{len} zéros");
+            // Un seul octet non nul, à la fin : ce n'est plus un fichier non téléchargé.
+            let mut data = vec![0u8; len];
+            data[len - 1] = 1;
+            assert_eq!(both(&data), (true, true), "{len} octets");
+        }
+    }
+
+    /// #662 : une pièce jointe faite de zéros est « pas lue », jamais « refusée » : elle n'est ni
+    /// réparée ni remplacée par l'exemplaire de l'autre dossier. Abîmée, elle reste « refusée »
+    /// et se répare.
+    #[test]
+    fn une_piece_jointe_non_telechargee_n_est_pas_refusee() {
+        let dir = tempfile::tempdir().unwrap();
+        let (old, new) = (dir.path().join("ancien"), dir.path().join("nouveau"));
+        let vault = create_vault(&old, "phrase de passe", true).unwrap();
+        let id = "0123456789abcdef0123456789abcdef.png";
+        let name = vault.file_name("attachment", id);
+        let relative = Path::new(ATTACHMENTS_DIR).join(format!("{name}.enc"));
+        let sealed = crate::record::seal_attachment(&vault, id, b"image").unwrap();
+        for root in [&old, &new] {
+            std::fs::create_dir_all(root.join(ATTACHMENTS_DIR)).unwrap();
+            std::fs::write(root.join(&relative), &sealed).unwrap();
+        }
+        let there = new.join(&relative);
+        assert_eq!(attachment_reading(&there, &vault, &name), Opening::Opens);
+
+        std::fs::write(&there, vec![0u8; sealed.len()]).unwrap();
+        assert_eq!(attachment_reading(&there, &vault, &name), Opening::Unread);
+        assert!(!repair_attachment(&old, &new, &relative, &name, &vault).unwrap());
+        assert_eq!(std::fs::read(&there).unwrap(), vec![0u8; sealed.len()]);
+
+        let mut damaged = sealed.clone();
+        let last = damaged.len() - 1;
+        damaged[last] ^= 0xff;
+        std::fs::write(&there, &damaged).unwrap();
+        assert_eq!(attachment_reading(&there, &vault, &name), Opening::Refused);
+        assert!(repair_attachment(&old, &new, &relative, &name, &vault).unwrap());
+        assert_eq!(std::fs::read(&there).unwrap(), sealed);
     }
 }

@@ -9,6 +9,8 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+use chrono::{Duration, Utc};
+use inkoi_core::citations::{ASIDE_DAYS, ORPHAN_AFTER_DAYS};
 use inkoi_core::versions::VersionOrigin;
 use inkoi_core::ydoc::{self, FRAGMENT};
 use inkoi_core::{NewPage, NewSpace, PageKind, PagePatch, SqliteStore};
@@ -679,4 +681,166 @@ fn une_fiche_que_la_lecture_n_atteint_pas_n_est_pas_comptee() {
     let report = mac.sync(root);
     assert!(report.unread_devices.is_empty());
     assert!(report.devices.iter().any(|d| d.id == pc.id));
+}
+
+/// Une façon d'abîmer un fichier, et son nom.
+type Damage = (&'static str, fn(&mut Vec<u8>));
+
+/// Les trois façons dont un fichier lu peut ne pas se déchiffrer sans être fait de zéros : abîmé
+/// (dernier octet changé), tronqué de moitié, vide.
+const DAMAGES: [Damage; 3] = [
+    ("abîmé", |b| {
+        let last = b.len() - 1;
+        b[last] ^= 0xff;
+    }),
+    ("tronqué", |b| b.truncate(b.len() / 2)),
+    ("vide", |b| b.clear()),
+];
+
+/// Abîme le fichier, et rend ses vrais octets.
+fn spoil(path: &Path, damage: fn(&mut Vec<u8>)) -> Vec<u8> {
+    let bytes = std::fs::read(path).unwrap();
+    let mut damaged = bytes.clone();
+    damage(&mut damaged);
+    std::fs::write(path, &damaged).unwrap();
+    bytes
+}
+
+/// #662 (point 2 des « À décider » de #660) : les espaces d'un autre appareil qui ne se lisent pas
+/// sont comptés parmi les fichiers illisibles, comme une version de page, et lus une fois rendus.
+#[test]
+fn des_espaces_illisibles_sont_comptes_puis_lus() {
+    for (label, damage) in DAMAGES {
+        let (folder, pc, mac) = setup();
+        let root = folder.path();
+        pc.store
+            .lock()
+            .unwrap()
+            .create_space(NewSpace {
+                name: "Travail".into(),
+                ..NewSpace::default()
+            })
+            .unwrap();
+        pc.sync(root);
+        let spaces = root.join("devices").join(&pc.id).join("spaces.enc");
+        let bytes = spoil(&spaces, damage);
+
+        for _ in 0..2 {
+            let report = mac.sync(root);
+            assert_eq!(
+                (report.unreadable, report.not_downloaded),
+                (1, 0),
+                "{label} : {report:?}"
+            );
+            assert!(!mac.space_names().contains(&"Travail".to_owned()), "{label}");
+        }
+        std::fs::write(&spaces, &bytes).unwrap();
+        let report = mac.sync(root);
+        assert_eq!(
+            (report.unreadable, report.not_downloaded),
+            (0, 0),
+            "{label} : {report:?}"
+        );
+        assert!(mac.space_names().contains(&"Travail".to_owned()), "{label}");
+    }
+}
+
+/// #662 (point 2) : les clés du journal intime d'un autre appareil qui ne se lisent pas sont
+/// comptées de même, et lues une fois rendues.
+#[test]
+fn des_cles_du_journal_intime_illisibles_sont_comptees_puis_lues() {
+    for (label, damage) in DAMAGES {
+        let (folder, pc, mac) = setup();
+        let root = folder.path();
+        pc.store
+            .lock()
+            .unwrap()
+            .journal_enable("une phrase longue et secrète", "fr")
+            .unwrap();
+        pc.sync(root);
+        let keys = root.join("devices").join(&pc.id).join("journal-keys.enc");
+        let bytes = spoil(&keys, damage);
+
+        for _ in 0..2 {
+            let report = mac.sync(root);
+            assert_eq!(
+                (report.unreadable, report.not_downloaded),
+                (1, 0),
+                "{label} : {report:?}"
+            );
+            assert!(
+                mac.store.lock().unwrap().journal_envelopes().unwrap().is_empty(),
+                "{label}"
+            );
+        }
+        std::fs::write(&keys, &bytes).unwrap();
+        let report = mac.sync(root);
+        assert_eq!(
+            (report.unreadable, report.not_downloaded),
+            (0, 0),
+            "{label} : {report:?}"
+        );
+        assert!(
+            !mac.store.lock().unwrap().journal_envelopes().unwrap().is_empty(),
+            "{label}"
+        );
+    }
+}
+
+/// #662 (point 2) : la liste des retraits de pièces jointes d'un autre appareil qui ne se lit pas
+/// est comptée de même. Une fois rendue, le retrait est reçu : le fichier est mis de côté ici.
+#[test]
+fn une_liste_de_retraits_illisible_est_comptee_puis_lue() {
+    for (label, damage) in DAMAGES {
+        let (folder, pc, mac) = setup();
+        let root = folder.path();
+        let id = format!("{}.png", uuid::Uuid::new_v4());
+        std::fs::write(pc.attachments.path().join(&id), b"image").unwrap();
+        pc.sync(root);
+        assert_eq!(mac.sync(root).attachments_received, 1, "{label}");
+        // Le PC retire le fichier (mis de côté, puis retiré à l'échéance) : son passage publie la
+        // liste de ses retraits.
+        {
+            let store = pc.store.lock().unwrap();
+            let settled = Utc::now() + Duration::days(ORPHAN_AFTER_DAYS + 1);
+            let aside = store
+                .attachments_set_aside_at(pc.attachments.path(), std::slice::from_ref(&id), settled)
+                .unwrap();
+            assert_eq!(aside.ids, vec![id.clone()], "{label}");
+            let purged = store
+                .attachments_purge_due_at(pc.attachments.path(), settled + Duration::days(ASIDE_DAYS))
+                .unwrap();
+            assert_eq!(purged.removed, vec![id.clone()], "{label}");
+        }
+        pc.sync(root);
+        let list = root.join("devices").join(&pc.id).join("attachments-removed.enc");
+        let bytes = spoil(&list, damage);
+
+        let report = mac.sync(root);
+        assert_eq!(
+            (report.unreadable, report.not_downloaded, report.attachments_set_aside),
+            (1, 0, 0),
+            "{label} : {report:?}"
+        );
+        std::fs::write(&list, &bytes).unwrap();
+        let report = mac.sync(root);
+        assert_eq!(
+            (report.unreadable, report.not_downloaded, report.attachments_set_aside),
+            (0, 0, 1),
+            "{label} : {report:?}"
+        );
+    }
+}
+
+/// Un fichier posé dans `devices/`, qui n'est pas un dossier d'appareil, n'a ni espaces, ni clés,
+/// ni liste de retraits : rien n'est compté pour lui.
+#[test]
+fn un_fichier_pose_parmi_les_dossiers_des_appareils_n_est_pas_compte() {
+    let (folder, pc, mac) = setup();
+    let root = folder.path();
+    pc.sync(root);
+    mac.sync(root);
+    std::fs::write(root.join("devices").join("notes.txt"), "posé là à la main").unwrap();
+    let report = mac.sync(root);
+    assert_eq!((report.unreadable, report.not_downloaded), (0, 0), "{report:?}");
 }

@@ -5,6 +5,8 @@ import {
   BOOK_COVERS,
   CONTENT_GRADIENTS,
   COVER_GRADIENTS,
+  DECOR_PRINT,
+  decorPrint,
   PAGE_ACCENTS,
   PAGE_BACKDROPS,
   PAGE_BACKGROUNDS,
@@ -108,6 +110,21 @@ describe('couleurs de contenu', () => {
   it('encre par défaut lisible sur chaque papier', () => {
     for (const [id, p] of Object.entries(PAPER_PALETTES))
       expect(contrast(p.defaultInk, p.background), id).toBeGreaterThanOrEqual(7);
+  });
+
+  it('décorations imprimées (#664) : chaque teinte tient 3:1 sur son papier et sur son liseré', () => {
+    for (const [paper, palette] of Object.entries(PAPER_PALETTES)) {
+      const { cut, ...tones } = decorPrint(paper as keyof typeof PAPER_PALETTES);
+      for (const [tone, color] of Object.entries(tones)) {
+        expect(contrast(color, palette.background), `${tone} sur ${paper}`).toBeGreaterThanOrEqual(
+          3,
+        );
+        expect(contrast(color, cut), `${tone} sur le liseré (${paper})`).toBeGreaterThanOrEqual(3);
+      }
+    }
+    // Les documents s'exportent sur blanc, avec la famille claire ; l'ardoise a la sienne.
+    expect(decorPrint('white')).toBe(DECOR_PRINT.light);
+    expect(decorPrint('dark')).toBe(DECOR_PRINT.dark);
   });
 
   it('identifiants de couverture uniques (enregistrés dans les pages)', () => {

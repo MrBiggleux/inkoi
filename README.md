@@ -148,13 +148,14 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   export Excel (.xlsx)** : feuilles, formules, formats, couleurs, largeurs et règles conditionnelles, relu par
   LibreOffice, **graphique d’un tableur dans un document** (bloc « / », à jour avec
   ses données)
-- ✍️ **Carnets manuscrits** de plusieurs pages (miniatures pour aller, insérer, réordonner, supprimer ; zoom Ctrl +
+- ✍️ **Carnets manuscrits** de plusieurs pages (miniatures pour aller, insérer, **dupliquer une page entière ou vierge**
+  (son papier, sa taille et son fond PDF : la page d'un planificateur se réutilise sans réimporter le PDF), réordonner, supprimer ; zoom Ctrl +
   molette, pincer ou boutons ; papier par page) ; **lasso** pour déplacer, redimensionner, pivoter, recolorer, dupliquer
   et copier des tracés d'une page à l'autre : pression du stylet, événements regroupés, bouton gomme, gomme par tracé ou par zone, surligneur sous l'encre (4 couleurs),
   formes reconnues après un maintien (trait, rectangle, cercle, flèche), rejet de la paume dès qu'un stylet est détecté,
   images (import, collage, glisser-déposer) et zones de texte dans la police du carnet, sous l'encre, prises au lasso et
   exportées en PDF et SVG, **PDF à annoter** (une page du carnet par page du PDF, rendu à la demande par pdf.js ; export
-  du PDF annoté avec les pages d'origine vectorielles sous l'encre ; **liens du PDF** suivis avec l'outil Liens, au
+  du PDF annoté avec les pages d'origine vectorielles sous l'encre, au poids de l'original ; **liens du PDF** suivis avec l'outil Liens, au
   clavier aussi, avec retour à la page quittée et confirmation avant un lien sortant), 16 papiers
   (lignée, Seyès, Cornell, partition, tablature, millimétré, isométrique, storyboard, liste de tâches…) en 4 teintes dont ardoise
 - 🗃️ **Espaces** : plusieurs arborescences dans la même base (travail, livre, maison…), sélecteur en tête du panneau
@@ -234,7 +235,8 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   (automatique ou celle de Darcula / IntelliJ, GitHub, Solarized, One Dark, Nord), couleurs ajustables
   (sélecteur avec transparence et pipette), polices,
   densité, arrondis, ombres, disposition, vitesse des animations, CSS libre — export/import en JSON ; **mes thèmes**
-  (enregistrer, renommer, dupliquer) et **packs** `.inkoi-pack` (thèmes, styles de page, images de décoration) ; états vides
+  (enregistrer, renommer, dupliquer) et **packs** `.inkoi-pack` (thèmes, styles de page, images de décoration et leurs
+  collections au choix ; un pack sans thème garde le thème en place) ; états vides
   illustrés (dessins aux couleurs du thème), transitions et petites animations coupées par « réduire les animations »,
   sons discrets facultatifs (désactivés par défaut)
 - ✦ **IA** sur la sélection ou un bloc (poignée › Demander à l'IA) : améliorer, reformuler, résumer, continuer,
@@ -340,7 +342,13 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   **carte** (couverture, icône, extrait) en grille de 1 à 3 colonnes ; repris par les exports HTML, PDF et Word
 - 🌸 **Décorations** (commande « / Décoration », menu de la page, bouton du carnet) : autocollants, washi tapes et
   tampons aux teintes du thème, ou image importée (PNG, JPEG, WebP, SVG nettoyé de tout script), posés librement sur un
-  document ou un carnet, déplacés, pivotés et redimensionnés à la souris, au doigt ou au clavier
+  document ou un carnet, déplacés, pivotés et redimensionnés à la souris, au doigt ou au clavier ; reprises à leur
+  place par les exports PDF et SVG d'un carnet et par son impression (motifs en vectoriel, image transparente
+  gardée transparente, écrite une fois même posée dix fois) et par l'export HTML d'un document ; ce qu'une sortie ne
+  reprend pas est dit avant ou après l'export ; **Mes images** en
+  **collections** : import de plusieurs images ou de zips entiers (même de plus d'un Go, lus sans être chargés en
+  mémoire), aperçu des dossiers à cocher avec la place que prendra l'import, étiquettes tirées des dossiers, filtre par
+  collection et par étiquette, recherche sans accents ni casse, jusqu'à 5 000 images, sans doublon au réimport
 - 🏠 **Accueil** (`Ctrl/⌘ + Maj + H`, au démarrage par défaut) : salutation et widgets choisis (sélecteur avec icônes),
   réorganisés et redimensionnés sur la grille (souris, doigt ou clavier) : page du jour (modèle Journal, retrouvée sur chaque appareil), citation du jour, tâches du jour à
   cocher, étagère des récents, épinglés, mes tickets Jira assignés (échéances en tête)

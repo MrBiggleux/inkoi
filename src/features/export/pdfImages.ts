@@ -136,6 +136,85 @@ export function encodeRgbPng(rgba: Uint8ClampedArray | Uint8Array, width: number
   return out;
 }
 
+/** PNG en niveaux de gris, 8 bits, non entrelacé : pdfkit l'intègre lui aussi sans décompresser. */
+export function encodeGrayPng(gray: Uint8Array, width: number, height: number) {
+  const stride = width + 1;
+  const raw = new Uint8Array(stride * height);
+  for (let y = 0; y < height; y++) {
+    const row = y * stride;
+    raw[row] = 1;
+    for (let x = 0; x < width; x++)
+      raw[row + 1 + x] = (gray[y * width + x] - (x > 0 ? gray[y * width + x - 1] : 0)) & 0xff;
+  }
+  const header = new Uint8Array(13);
+  const view = new DataView(header.buffer);
+  view.setUint32(0, width);
+  view.setUint32(4, height);
+  header.set([8, 0, 0, 0, 0], 8);
+  return joinPng([chunk('IHDR', header), chunk('IDAT', zlibSync(raw, { level: 6 }))]);
+}
+
+/** Fichier PNG : signature, blocs donnés, bloc de fin. */
+function joinPng(chunks: Uint8Array[]): Uint8Array {
+  const parts = [
+    new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    ...chunks,
+    chunk('IEND', new Uint8Array()),
+  ];
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let at = 0;
+  for (const part of parts) {
+    out.set(part, at);
+    at += part.length;
+  }
+  return out;
+}
+
+const pngUrl = (bytes: Uint8Array) => `data:image/png;base64,${base64(bytes)}`;
+
+/**
+ * Image transparente prête pour pdfmake, sans Worker (#664) : ses couleurs en PNG RVB opaque et
+ * son opacité en PNG gris, que le dessin réunit par un masque (`decorations.ts`). `alpha` absent :
+ * l'image est opaque. Pixels RVBA non prémultipliés (`getImageData`).
+ *
+ * Un pixel tout à fait transparent n'a pas de couleur à lui (noir, sur un canevas) : il prend
+ * celle de ses voisins visibles. Un lecteur de PDF lisse l'image et son masque séparément ; sans
+ * cela, le bord d'un autocollant s'assombrirait.
+ */
+export function splitAlpha(
+  rgba: Uint8ClampedArray | Uint8Array,
+  width: number,
+  height: number,
+): { color: string; alpha?: string } {
+  const alpha = new Uint8Array(width * height);
+  let opaque = true;
+  for (let i = 0; i < alpha.length; i++) {
+    alpha[i] = rgba[i * 4 + 3];
+    if (alpha[i] !== 255) opaque = false;
+  }
+  if (opaque) return { color: pngUrl(encodeRgbPng(rgba, width, height)) };
+  const color = new Uint8Array(rgba);
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      const at = y * width + x;
+      if (alpha[at]) continue;
+      let n = 0;
+      const sum = [0, 0, 0];
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const [nx, ny] = [x + dx, y + dy];
+          if (nx < 0 || ny < 0 || nx >= width || ny >= height || !alpha[ny * width + nx]) continue;
+          for (let c = 0; c < 3; c++) sum[c] += rgba[(ny * width + nx) * 4 + c];
+          n++;
+        }
+      for (let c = 0; n && c < 3; c++) color[at * 4 + c] = Math.round(sum[c] / n);
+    }
+  return {
+    color: pngUrl(encodeRgbPng(color, width, height)),
+    alpha: pngUrl(encodeGrayPng(alpha, width, height)),
+  };
+}
+
 function base64(bytes: Uint8Array): string {
   let binary = '';
   for (let i = 0; i < bytes.length; i += 0x8000)

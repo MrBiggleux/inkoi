@@ -59,11 +59,30 @@ export const appearance = {
     export: 'Exporter un pack',
     import: 'Importer un thème ou un pack',
     exported: 'Pack exporté',
+    exportedImages: {
+      one: 'Pack exporté, avec {count} image',
+      other: 'Pack exporté, avec {count} images',
+    },
+    exportedPartly:
+      'Pack exporté avec {images} image(s). {skipped} image(s) illisible(s) ou trop lourde(s) n’y sont pas.',
+    exportDialog: {
+      title: 'Exporter un pack',
+      hint: 'Le pack emporte le thème, vos thèmes, vos styles de page et les images sans collection. Cochez les collections à y joindre.',
+      collections: 'Collections à joindre',
+      collection: '{name} ({count})',
+      fromFiles: 'importée de fichiers, souvent sous licence personnelle',
+      confirm: 'Exporter',
+      cancel: 'Annuler',
+    },
     imported: '« {name} » importé : {themes} thème(s), {looks} style(s), {images} image(s)',
     errors: {
       notPack: 'Ce fichier n’est ni un thème ni un pack Inkoi.',
       newerVersion: 'Ce pack vient d’une version plus récente d’Inkoi : mettez Inkoi à jour.',
       tooLarge: 'Ce pack est trop volumineux.',
+      exportTooLarge:
+        'Ce pack serait trop volumineux (300 Mo d’images au plus) : décochez des collections.',
+      libraryFull:
+        'Ce pack compte {images} images et la bibliothèque ne peut plus en recevoir que {room} : rien n’est importé.',
       personalUnreadable:
         'Vos thèmes enregistrés n’ont pas pu être lus : rien n’est fait, pour ne pas les remplacer.',
     },

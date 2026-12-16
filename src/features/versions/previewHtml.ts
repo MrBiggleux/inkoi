@@ -27,14 +27,20 @@ export async function pagePreviewHtml(
   const { content, total } = previewContent(page.kind, page.content);
   // Images en pièces jointes (ADR 0020) : incorporées dans l'aperçu, que le cadre isolé ne
   // pourrait pas aller chercher. Une version cite ses pièces jointes, jamais supprimées.
-  const [{ pageToHtml }, images, shown] = await Promise.all([
+  const [{ pageToHtml }, images, decor, shown] = await Promise.all([
     import('@/features/export/html'),
     page.kind === 'notebook'
       ? import('@/features/export/notebookImages').then((m) => m.notebookImageData(content))
       : Promise.resolve(undefined),
+    // Décorations d'un carnet (#664) : leurs images, comme à l'impression.
+    page.kind === 'notebook'
+      ? import('@/features/export/decorImages').then((m) =>
+          m.decorImageData(m.notebookDecorations(content)),
+        )
+      : Promise.resolve(undefined),
     import('@/features/export/images').then((m) => m.withPageImages({ ...page, content } as Page)),
   ]);
-  const html = pageToHtml(shown, images);
+  const html = pageToHtml(shown, images, decor?.images);
   // Le titre est le premier `<h1>` du document exporté ; un titre de niveau 1 du contenu suit.
   return { html: options.title === false ? html.replace(/<h1>.*?<\/h1>\n?/s, '') : html, total };
 }

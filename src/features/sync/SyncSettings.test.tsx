@@ -81,6 +81,8 @@ const relinked: RelocateResult = {
   carried: 0,
   sourceMissing: true,
   unreadable: 0,
+  notDownloaded: 0,
+  pendingPages: 0,
   journalDamaged: 0,
   healed: 0,
   journalGaps: 0,

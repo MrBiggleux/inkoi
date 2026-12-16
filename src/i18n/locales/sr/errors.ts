@@ -131,6 +131,10 @@ export const errors: Messages['errors'] = {
     'Ponovo pročitana kopija se razlikuje od izvornog sefa: uklonjena je, ništa drugo nije izmenjeno',
   syncFolderAhead:
     'Stara fascikla sadrži datoteke kojih nema u novoj, ili nisu čitljive ({subject}): neki drugi uređaj možda i dalje piše u nju, ili neka datoteka nedostaje. Prvo povežite ostale uređaje sa novom fasciklom i pustite ih da se sinhronizuju; ništa nije obrisano. Ako ste sigurni da ništa nećete izgubiti, izaberite „Zadrži je“ i obrišite fasciklu ručno',
+  syncNotDownloaded:
+    'Sef još nije ceo na ovom uređaju (datoteke koje još nisu preuzete: {subject}): nije kopiran, ništa nije izmenjeno. Zatražite od alata za sinhronizaciju da preuzme celu fasciklu sefa, pa pokušajte ponovo',
+  syncFolderNotDownloaded:
+    'Neke datoteke iz sefa još nisu na ovom uređaju, u staroj ili u novoj fascikli (datoteke koje još nisu preuzete: {subject}): stara fascikla nije obrisana, ništa nije izmenjeno. Zatražite od alata za sinhronizaciju da preuzme obe fascikle u celosti, pa pokušajte ponovo',
   vaultSymlink:
     'Sef sadrži simboličku vezu ({subject}): Inkoi je ne prati, kopija bi bila nepotpuna. Zamenite je fasciklom ili datotekom na koju pokazuje; ništa nije izmenjeno',
   syncOldFolderMissing:

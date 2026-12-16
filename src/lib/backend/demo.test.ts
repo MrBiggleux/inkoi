@@ -554,6 +554,28 @@ describe('moteur de démonstration', () => {
     expect((await move(locked, there['same-vault'], 'relink', 'phrase')).status.unlocked).toBe(
       true,
     );
+
+    // Fichiers pas téléchargés (#662) : ni copie ni déplacement ; changer de dossier les compte
+    // et fait attendre des pages ; l'ancien dossier ne se supprime pas, et le dit.
+    const hollow = createDemoSync('undownloaded');
+    const beyond = await pick(hollow);
+    for (const mode of ['move', 'copy'] as const)
+      await expect(move(hollow, beyond.free, mode)).rejects.toEqual(
+        expect.objectContaining({ code: 'syncNotDownloaded', subject: '14' }),
+      );
+    expect((await hollow.syncStatus()).folder).toBe('/Users/camille/OneDrive/Inkoi');
+    const relinked = await move(hollow, beyond['same-vault'], 'relink');
+    expect(relinked).toMatchObject({ notDownloaded: 14, pendingPages: 2 });
+    expect(relinked.status.previousFolder).toBe('/Users/camille/OneDrive/Inkoi');
+    await expect(hollow.syncOldFolder('remove')).rejects.toEqual(
+      expect.objectContaining({ code: 'syncFolderNotDownloaded', subject: '14' }),
+    );
+    expect((await hollow.syncStatus()).previousFolder).toBe('/Users/camille/OneDrive/Inkoi');
+    // Sans fichier en attente, rien de tout cela.
+    expect(await move(on, (await pick(on))['same-vault'], 'relink')).toMatchObject({
+      notDownloaded: 0,
+      pendingPages: 0,
+    });
   });
 
   it('import d’un export Notion : rien d’écrasé, dossier d’import, rapport', async () => {

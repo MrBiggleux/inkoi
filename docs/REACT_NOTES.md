@@ -316,6 +316,66 @@ composant l'écrit `data-waiting={waiting > 0 || undefined}`.
 - **Côté Angular** : `[attr.data-waiting]="waiting > 0 ? '' : null"` ; là aussi, c'est `null` qui retire l'attribut.
 - **Dans un essai** : `element.dataset.waiting` vaut `'true'` quand l'attribut est là, et `undefined` sinon.
 
+### Dans un essai, simuler aussi ce que le composant appelle après l'échec (#662)
+
+`RelocateVault.tsx` relit la destination quand le déplacement échoue (`syncApi.inspectDestination(…).then(…)`, dans le
+`catch`). L'essai du refus « coffre pas entièrement téléchargé » ne simulait que l'appel rejeté
+(`relocate.mockRejectedValue(new BackendError('syncNotDownloaded', '5'))`) : il passait, mais Vitest signalait une
+« Unhandled Rejection ».
+
+- **Pourquoi** : un `vi.fn()` remis à zéro (`mockReset`) rend `undefined`. Le composant appelle alors `.then` sur
+  `undefined`, dans une promesse lancée par `void` : l'erreur ne remonte à aucun `expect`, seulement au processus.
+- **À faire** : donner une valeur à chaque appel du chemin d'erreur (`inspect.mockResolvedValue(destination('free'))`),
+  pas seulement à celui que l'essai regarde. Une « Unhandled Rejection » en fin de suite se lit comme un échec.
+- **Côté Angular** : un `jasmine.createSpyObj` dont une méthode n'a pas de `returnValue` rend `undefined` de la même
+  façon ; le `subscribe` qui suit lève dans la zone, et l'essai le voit plus tôt (`fakeAsync` relance l'erreur).
+
+### Réutiliser un composant hors de l'écran : le rendre en texte (#664)
+
+Les exports dessinent les autocollants, washi tapes et tampons en SVG. Le dessin existe déjà, en composants React
+(`decor/library.tsx`, `BuiltinArt`). Le recopier en chaînes pour l'export ferait deux dessins à tenir égaux ;
+`export/decorations.ts` rend donc le composant lui-même en texte :
+
+```ts
+const markup = renderToStaticMarkup(createElement(BuiltinArt, { type: 'washi', motif: 'dots' }));
+```
+
+- **`renderToStaticMarkup`** (`react-dom/server`) rend un arbre React en HTML, sans navigateur ni montage, sans
+  attributs propres à React. Il marche aussi dans le navigateur, et même pendant le rendu d'un autre composant (il a
+  son propre moteur). Les crochets d'état rendent leur valeur de départ ; les effets ne s'exécutent pas.
+- **`useId`** donne les mêmes identifiants à chaque rendu en texte (`_R_0_`) : deux washi tapes rendues à part
+  auraient les mêmes `id`. L'export les remplace par un nom tiré du contenu (motif, teinte) : deux dessins du même
+  nom sont alors identiques, et leur rencontre dans une page est sans effet.
+- **Les valeurs d'écran restent dans le texte** (`currentColor`, `var(--bg-elev)`) : c'est à l'export de les
+  remplacer, et à un essai de vérifier qu'il n'en reste aucune.
+- **Côté Angular** : il n'y a pas d'équivalent léger ; on passerait par `renderApplication` (rendu serveur) ou par un
+  gabarit séparé. Côté C#, c'est l'idée d'un `RazorLight` : la même vue, rendue en chaîne.
+- **Poids** : `react-dom/server` ajoute son moteur au morceau qui l'importe. Ici, c'est celui des exports, chargé à
+  la demande.
+
+### `memo` ne protège que ce dont les props ne bougent pas : isoler la partie qui coûte (#666)
+
+`PageStrip` rend une miniature par page, et `Thumb` était déjà en `memo`. Il ne protégeait pourtant rien : il
+reçoit le carnet (un nouvel objet à chaque modification) et une fonction écrite dans le JSX du parent (une nouvelle
+à chaque rendu). Chaque miniature était donc rendue de nouveau à chaque geste, et avec elle le contour de tous ses
+tracés (`strokeOutline`, jusqu'à 600 par page). Dans un carnet de 200 pages, dupliquer une page de 250 tracés
+prenait 4,4 s, presque toutes passées là (docs/PERFORMANCE.md).
+
+Rendre stables toutes les props de `Thumb` n'aurait pas suffi : une page ajoutée change vraiment le rang des
+miniatures suivantes et le total affiché par toutes (« Page 12 sur 201 »). Ce qui coûte, en revanche, ne dépend que
+de deux valeurs : la liste des tracés et la taille de la page. D'où un composant à part, `ThumbInk`, en `memo`, qui
+ne reçoit qu'elles :
+
+- l'état du carnet est immuable : tant que la page n'est pas modifiée, `page.strokes` est le même tableau ;
+- `pageSize(page)` rend le même objet pour le même champ `size` (cache par identité, voir plus bas) ;
+- la coque de la miniature (bouton, libellé, numéro) est rendue de nouveau, ce qui ne coûte presque rien.
+
+La règle à retenir : avant de stabiliser dix props, chercher la partie chère et lui donner les seules entrées
+dont elle dépend. Côté Angular, c'est un composant enfant en `ChangeDetectionStrategy.OnPush` dont les `@Input()`
+sont des références immuables : le parent peut être vérifié autant qu'on veut, l'enfant ne l'est que si une
+référence change. L'essai (`PageStrip.test.tsx`) compte les appels de `strokeOutline` d'un rendu à l'autre, plutôt
+que de mesurer un temps.
+
 ## Notions qui arriveront avec la refonte (phase 1 et suivantes)
 
 - **`useSyncExternalStore`** : la bonne façon de s'abonner à une source extérieure à React
@@ -722,3 +782,25 @@ AttachmentsDialog.tsx`, M2.2). Des milliers de boutons tabulables rendraient la 
      chaque tracé, puisque la liste des pages change alors d'identité, et avec elle l'écoute du défilement.
      Côté Angular : un `pipe` pur ne recalcule que si sa référence d'entrée change, ce qui revient au premier
      moyen ; le second est un `distinctUntilChanged` avec un comparateur, posé sur le flux des pages.
+- **Une frappe qui passe devant un filtre lourd : `useDeferredValue`** (`features/decor/ImageLibrary.tsx`, #663).
+  La recherche de « Mes images » filtre jusqu'à 5 000 images. Le champ est lié à `query`, mis à jour à chaque
+  touche ; le filtre, lui, lit `useDeferredValue(query)`, une copie que React laisse en retard d'un rendu quand
+  il a mieux à faire. La lettre tapée s'affiche tout de suite, la grille suit dès que le navigateur a un instant,
+  et une frappe rapide saute les filtres intermédiaires. Pas de minuterie à régler ni à nettoyer, contrairement à
+  un `debounce`. Côté Angular, c'est ce que l'on écrit avec `valueChanges.pipe(debounceTime(…))` ou un `signal`
+  lu dans un `computed`, sans avoir à choisir de délai.
+- **Une grille virtualisée se virtualise par rangées** (même fichier). `useVirtualizer` compte des lignes, pas
+  des cases : la grille lui donne `Math.ceil(images.length / colonnes)` rangées de hauteur fixe, et chaque rangée
+  rend ses `colonnes` vignettes. Le nombre de colonnes vient de la largeur mesurée (`ResizeObserver`, lu dans un
+  `useLayoutEffect` pour que le premier dessin soit déjà juste). Les vignettes sont en `memo` avec des fonctions
+  stables (`useCallback`) : défiler ne redessine que les rangées qui entrent. Le focus au clavier est un « roving
+  tabindex » (`useGridKeys`) : la vignette visée peut ne pas être montée, on fait défiler d'abord
+  (`scrollToIndex`), on pose le focus à l'image suivante. Côté Angular : `cdk-virtual-scroll-viewport` avec un
+  `*cdkVirtualFor` sur des rangées, et `trackBy`.
+- **Un travail long hors des composants** (`features/decor/importJob.ts`). L'import d'une collection dure plus
+  longtemps que la fenêtre qui l'a lancé : il vit dans un magasin Zustand (`useDecorImport`), pas dans un
+  `useState`. Le composant ne fait que lire `phase`, `progress` et appeler `cancel()` ; fermé puis rouvert, il
+  retrouve l'import où il en est. Ce qui n'a pas à redessiner l'écran (les fichiers à relire, la demande
+  d'arrêt) reste dans des variables de la fermeture du magasin, hors de l'état. Côté Angular, c'est un service
+  `providedIn: 'root'` qui expose un `BehaviorSubject` : le composant s'y abonne, le service survit à sa
+  destruction.

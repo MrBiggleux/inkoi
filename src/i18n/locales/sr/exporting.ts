@@ -31,6 +31,30 @@ export const exporting: Messages['exporting'] = {
   printUnavailable: 'Štampanje nije moguće: prozor za štampanje nije dostupan.',
   htmlLang: 'sr-Latn',
   untitled: 'Bez naslova',
+  // Ukrasi (#664): ono što izlaz ne prenosi kaže se pre ili posle izvoza.
+  decorations: {
+    document: {
+      one: 'Ova stranica ima {count} ukras. Prenosi ga samo veb stranica (HTML): PDF, Word, Markdown i štampa imaju sopstveni prelom, u kome ukras nema tačno mesto.',
+      few: 'Ova stranica ima {count} ukrasa. Prenosi ih samo veb stranica (HTML): PDF, Word, Markdown i štampa imaju sopstveni prelom, u kome ukrasi nemaju tačno mesto.',
+      other:
+        'Ova stranica ima {count} ukrasa. Prenosi ih samo veb stranica (HTML): PDF, Word, Markdown i štampa imaju sopstveni prelom, u kome ukrasi nemaju tačno mesto.',
+    },
+    database: {
+      one: 'Kartice ove baze imaju {count} ukras, koji ne prenosi nijedan izvoz, ni štampa.',
+      few: 'Kartice ove baze imaju {count} ukrasa, koje ne prenosi nijedan izvoz, ni štampa.',
+      other: 'Kartice ove baze imaju {count} ukrasa, koje ne prenosi nijedan izvoz, ni štampa.',
+    },
+    printed: {
+      one: 'Odštampano bez ukrasa stranice: odštampani list ima sopstveni prelom.',
+      few: 'Odštampano bez {count} ukrasa stranice: odštampani list ima sopstveni prelom.',
+      other: 'Odštampano bez {count} ukrasa stranice: odštampani list ima sopstveni prelom.',
+    },
+    missing: {
+      one: 'Nedostaje {count} ukras: njegova slika nije pronađena.',
+      few: 'Nedostaju {count} ukrasa: njihove slike nisu pronađene.',
+      other: 'Nedostaje {count} ukrasa: njihove slike nisu pronađene.',
+    },
+  },
   // Fusnote (L1.1).
   footnotes: 'Fusnote',
   footnoteBack: 'Nazad na poziv fusnote {n}',

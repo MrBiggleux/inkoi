@@ -350,15 +350,14 @@ impl SyncReport {
             self.unreadable += 1;
         }
     }
+}
 
-    /// Compte un fichier du coffre refusé à sa lecture s'il n'est pas téléchargé (#659), et rien
-    /// sinon : pour les fichiers dont un refus n'a jamais été compté (espaces, clés du journal
-    /// intime, retraits de pièces jointes), ce qui ne change pas.
-    pub(crate) fn refused_if_not_downloaded(&mut self, path: &Path, read: &std::io::Result<Vec<u8>>) {
-        if crate::placeholder::not_downloaded(path, read) {
-            self.not_downloaded += 1;
-        }
-    }
+/// La lecture dit-elle que le fichier n'existe pas ? Il n'y a alors rien à compter : l'appareil
+/// n'a pas déposé ce fichier, ou l'entrée de `devices/` n'est pas un dossier d'appareil (un
+/// fichier posé là : « ce n'est pas un dossier »).
+pub(crate) fn absent(read: &std::io::Result<Vec<u8>>) -> bool {
+    use std::io::ErrorKind::{NotADirectory, NotFound};
+    matches!(read, Err(e) if matches!(e.kind(), NotFound | NotADirectory))
 }
 
 /// Synchronise la base avec le coffre, dans les deux sens.
@@ -436,6 +435,10 @@ fn pass(store: &Mutex<SqliteStore>, db: Option<&Database>, options: &SyncOptions
     sync_journal_keys(store, options, &mut report)?;
     // Espaces avant les pages (E1.5) : l'espace d'une page reçue existe quand elle s'applique.
     report.spaces_changed = sync_spaces(store, options, &mut report)?;
+
+    // Pages en attente depuis un changement de dossier (#662) : celles dont les versions non
+    // téléchargées sont arrivées sont réglées avant la lecture des versions distantes.
+    crate::adopt::settle_pending(store, options)?;
 
     // 1. Fichiers distants nouveaux depuis le dernier passage.
     let stamps = lock()?.sync_file_stamps()?;
@@ -1270,6 +1273,7 @@ pub fn absorb_journals(store: &Mutex<SqliteStore>, options: &SyncOptions) -> Res
         changed: report.changed,
         // Un fichier non téléchargé y compte comme avant #659 : ce qu'il porte n'a pas été lu.
         unreadable: report.unreadable + report.not_downloaded,
+        not_downloaded: report.not_downloaded,
         stops: JournalStops {
             journal_gaps: missing as u64,
             journal_newer: report.newer as u64,
@@ -1285,6 +1289,8 @@ pub struct Absorbed {
     /// Fichiers du journal qui ne se lisent pas (abîmés, ou non téléchargés) : ce qu'ils portaient
     /// n'a pas été lu.
     pub unreadable: usize,
+    /// Parmi eux, ceux qui ne sont pas téléchargés sur cet appareil (#662) : pour le dire à part.
+    pub not_downloaded: usize,
     /// Journaux arrêtés avant leur fin.
     pub stops: JournalStops,
 }
@@ -1551,17 +1557,18 @@ fn sync_journal_keys(store: &Mutex<SqliteStore>, options: &SyncOptions, report: 
         for device in devices.flatten() {
             let path = device.path().join(JOURNAL_KEYS_FILE);
             let read = std::fs::read(&path);
-            if matches!(&read, Err(e) if e.kind() == std::io::ErrorKind::NotFound) {
+            if absent(&read) {
                 continue;
             }
-            // Illisible pour l'instant (copie en cours, non téléchargé) : relu au prochain passage.
+            // Illisible pour l'instant (copie en cours, abîmé, non téléchargé) : compté comme les
+            // autres fichiers du coffre (#662), et relu au prochain passage.
             match read
                 .as_ref()
                 .ok()
                 .and_then(|data| open_json::<Vec<JournalEnvelope>>(options.vault, "journal-keys", data).ok())
             {
                 Some(list) => received.extend(list),
-                None => report.refused_if_not_downloaded(&path, &read),
+                None => report.refused(&path, &read),
             }
         }
     }
@@ -1600,17 +1607,18 @@ fn sync_spaces(store: &Mutex<SqliteStore>, options: &SyncOptions, report: &mut S
             }
             let path = device.path().join(SPACES_FILE);
             let read = std::fs::read(&path);
-            if matches!(&read, Err(e) if e.kind() == std::io::ErrorKind::NotFound) {
+            if absent(&read) {
                 continue;
             }
-            // Illisible pour l'instant (copie en cours, non téléchargé) : relu au prochain passage.
+            // Illisible pour l'instant (copie en cours, abîmé, non téléchargé) : compté comme les
+            // autres fichiers du coffre (#662), et relu au prochain passage.
             match read
                 .as_ref()
                 .ok()
                 .and_then(|data| open_json::<Vec<SpaceState>>(options.vault, "spaces", data).ok())
             {
                 Some(list) => received.extend(list),
-                None => report.refused_if_not_downloaded(&path, &read),
+                None => report.refused(&path, &read),
             }
         }
     }

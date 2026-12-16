@@ -128,6 +128,11 @@ export const ink: Messages['ink'] = {
     },
     add: 'Add a page',
     insertAfter: 'Insert a page after',
+    duplicate: 'Duplicate the page',
+    duplicateBlank: 'Duplicate as blank',
+    duplicateFailed: 'The page was not duplicated: its strokes could not be read.',
+    duplicateSize:
+      'The page was not duplicated: its size is not one this version of Inkoi can write.',
     moveUp: 'Move page up',
     moveDown: 'Move page down',
     remove: 'Delete the page',

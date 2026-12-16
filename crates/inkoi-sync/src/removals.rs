@@ -99,17 +99,18 @@ pub(crate) fn listed(
             }
             let path = device.path().join(REMOVED_FILE);
             let read = std::fs::read(&path);
-            if matches!(&read, Err(e) if e.kind() == std::io::ErrorKind::NotFound) {
+            if crate::engine::absent(&read) {
                 continue;
             }
-            // Illisible pour l'instant (copie en cours, non téléchargée) : relue au prochain passage.
+            // Illisible pour l'instant (copie en cours, abîmée, non téléchargée) : comptée comme les
+            // autres fichiers du coffre (#662), et relue au prochain passage.
             match read
                 .as_ref()
                 .ok()
                 .and_then(|data| open_json::<Vec<RemovedAttachment>>(options.vault, NATURE, data).ok())
             {
                 Some(list) => listed.extend(list.into_iter().map(|r| r.id)),
-                None => report.refused_if_not_downloaded(&path, &read),
+                None => report.refused(&path, &read),
             }
         }
     }

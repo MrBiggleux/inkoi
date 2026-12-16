@@ -464,6 +464,12 @@ pub struct Relocated {
     /// Changer de dossier : fichiers du journal du nouveau dossier abîmés, alors que l'ancien les
     /// a lisibles. Signalés, jamais remplacés ; ce que cet appareil en connaît y repart.
     journal_damaged: u64,
+    /// Changer de dossier : fichiers du coffre qui ne sont pas téléchargés sur cet appareil
+    /// (#662), dans l'ancien dossier ou dans le nouveau : ni recopiés, ni remplacés, ni lus.
+    not_downloaded: u64,
+    /// Changer de dossier : pages dont une version, dans le nouveau dossier, n'est pas encore
+    /// téléchargée (#662) : elles ne sont pas renvoyées avant son arrivée.
+    pending_pages: u64,
     /// Changer de dossier : documents dont le journal de cet appareil ne se lisait pas d'un bout
     /// à l'autre dans le nouveau dossier, couverts par un instantané de leur état.
     healed: u64,
@@ -691,7 +697,9 @@ fn relocate_vault(
                 if !read.changed.is_empty() {
                     absorbed(&read.changed);
                 }
-                completed.unreadable += read.unreadable as u64;
+                // Les fichiers non téléchargés sont dits à part des fichiers illisibles (#662).
+                completed.unreadable += (read.unreadable - read.not_downloaded) as u64;
+                completed.not_downloaded += read.not_downloaded as u64;
                 journals = read.stops;
             }
             // Son propre journal ne se lit pas d'un bout à l'autre dans ce dossier (fichier abîmé,
@@ -707,6 +715,8 @@ fn relocate_vault(
                 source_missing: completed.source_missing,
                 unreadable: completed.unreadable,
                 journal_damaged: completed.damaged,
+                not_downloaded: completed.not_downloaded,
+                pending_pages: adoption.pending(),
                 healed,
                 journals,
                 republish,
@@ -2038,6 +2048,161 @@ mod tests {
         assert_eq!(done.republish.pages, 1, "{done:?}");
         assert_eq!(linked.pass().sent, 1);
         assert_eq!(linked.pass().sent, 0);
+    }
+
+    /// #662 : un coffre dont un fichier n'est pas téléchargé (des zéros à sa taille) ne se déplace
+    /// ni ne se copie. L'erreur dit combien de fichiers, l'appareil reste relié à son dossier et
+    /// rien n'est laissé à la destination. De même, l'ancien dossier ne se retire pas sur la foi
+    /// d'un fichier fait de zéros dans le nouveau, et reste proposé.
+    #[test]
+    fn un_coffre_pas_entierement_telecharge_ne_se_deplace_pas() {
+        let linked = Linked::new();
+        let dest = linked.dir.path().join("NAS").join("Inkoi");
+        let pages = linked.old.join("devices").join(DEVICE).join("pages");
+        let file = std::fs::read_dir(&pages).unwrap().flatten().next().unwrap().path();
+        let bytes = std::fs::read(&file).unwrap();
+        std::fs::write(&file, vec![0u8; bytes.len()]).unwrap();
+        for mode in [RelocateMode::Move, RelocateMode::Copy] {
+            let refused = linked.relocate(&dest, mode).unwrap_err();
+            assert_eq!(refused.code, ErrorCode::SyncNotDownloaded);
+            assert_eq!(refused.subject.as_deref(), Some("1"));
+            assert!(refused.detail.as_deref().is_some_and(|path| path.ends_with(".enc")));
+            assert_eq!(linked.folder(), linked.old);
+            assert_eq!(linked.config().previous_folder, None);
+            assert!(!dest.exists());
+        }
+        // Téléchargé : le déplacement aboutit.
+        std::fs::write(&file, &bytes).unwrap();
+        linked.relocate(&dest, RelocateMode::Move).unwrap();
+        assert_eq!(linked.folder(), dest);
+
+        let copy = dest.join(file.strip_prefix(&linked.old).unwrap());
+        std::fs::write(&copy, vec![0u8; bytes.len()]).unwrap();
+        let before = tree(&linked.old);
+        let refused = old_folder(&linked.sync, &linked.writer, OldFolderAction::Remove).unwrap_err();
+        assert_eq!(refused.code, ErrorCode::SyncFolderNotDownloaded);
+        assert_eq!(refused.subject.as_deref(), Some("1"));
+        assert_eq!(tree(&linked.old), before);
+        assert!(linked.config().previous_folder.is_some());
+        // Téléchargé à son tour : l'ancien dossier se retire.
+        std::fs::write(&copy, &bytes).unwrap();
+        old_folder(&linked.sync, &linked.writer, OldFolderAction::Remove).unwrap();
+        assert!(!linked.old.exists());
+        assert_eq!(linked.config().previous_folder, None);
+    }
+
+    /// #662 : changer de dossier ne recopie pas un fichier de l'ancien dossier qui n'est pas
+    /// téléchargé (des zéros deviendraient le fichier lui-même) et le dit à part des fichiers
+    /// illisibles. Ce que cet appareil y avait publié repart par son état.
+    #[test]
+    fn changer_de_dossier_dit_les_fichiers_pas_telecharges() {
+        let linked = Linked::new();
+        let usb = linked.dir.path().join("USB").join("Inkoi");
+        linked.relocate(&usb, RelocateMode::Copy).unwrap();
+        linked.write("Voyage", "écrite après la copie");
+        assert_eq!(linked.pass().sent, 1);
+        let pages = Path::new("devices").join(DEVICE).join("pages");
+        let late = tree(&linked.old)
+            .into_keys()
+            .find(|path| path.starts_with(&pages) && !usb.join(path).exists())
+            .unwrap();
+        let len = std::fs::read(linked.old.join(&late)).unwrap().len();
+        std::fs::write(linked.old.join(&late), vec![0u8; len]).unwrap();
+
+        let done = linked.relocate(&usb, RelocateMode::Relink).unwrap();
+        assert_eq!(linked.folder(), usb);
+        assert_eq!(
+            (done.not_downloaded, done.unreadable, done.pending_pages),
+            (1, 0, 0),
+            "{done:?}"
+        );
+        assert!(!usb.join(&late).exists(), "des zéros ont été recopiés");
+        assert_eq!(done.republish.pages, 1, "{done:?}");
+        assert_eq!(linked.pass().sent, 1);
+        assert_eq!(linked.pass().sent, 0);
+    }
+
+    /// #662 : dans le nouveau dossier, la version de page d'un autre appareil n'est pas
+    /// téléchargée ; dans l'ancien, le dernier fichier de son journal non plus. La page attend
+    /// au lieu d'être renvoyée, et le fichier du journal est dit « pas téléchargé », pas illisible.
+    #[test]
+    fn changer_de_dossier_fait_attendre_ce_qui_n_est_pas_telecharge() {
+        let linked = Linked::new();
+        let other = Mutex::new(SqliteStore::open_in_memory().unwrap());
+        let header = read_header(&linked.old).unwrap().unwrap();
+        let vault = Vault::unlock(&header, PASSPHRASE).unwrap();
+        let other_id = "e".repeat(32);
+        let sync_other = |root: &Path| {
+            let options = SyncOptions {
+                root,
+                vault: &vault,
+                device: &other_id,
+                device_name: "Autre",
+                attachments: None,
+            };
+            inkoi_sync::sync(&other, &options).unwrap()
+        };
+        let write = |id: &str, line: &str| {
+            let content = Some(serde_json::json!({
+                "type": "doc",
+                "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": line }] }]
+            }));
+            let patch = PagePatch {
+                content,
+                ..Default::default()
+            };
+            other.lock().unwrap().update_page(id, patch).unwrap();
+        };
+        let notes = {
+            let store = other.lock().unwrap();
+            let page = store
+                .create_page(NewPage {
+                    parent_id: None,
+                    title: "Notes".into(),
+                    icon: None,
+                    kind: PageKind::Document,
+                })
+                .unwrap();
+            store.doc_state(&page.id).unwrap();
+            page.id
+        };
+        write(&notes, "premier paragraphe");
+        sync_other(&linked.old);
+        linked.pass();
+        sync_other(&linked.old);
+
+        let usb = linked.dir.path().join("USB").join("Inkoi");
+        linked.relocate(&usb, RelocateMode::Copy).unwrap();
+        let blank = |path: &Path| {
+            let len = std::fs::read(path).unwrap().len();
+            std::fs::write(path, vec![0u8; len]).unwrap();
+            len
+        };
+        // Dans la copie : la version de page de l'autre appareil n'est pas téléchargée.
+        let pages = Path::new("devices").join(&other_id).join("pages");
+        let page = tree(&usb).into_keys().find(|path| path.starts_with(&pages)).unwrap();
+        let len = blank(&usb.join(&page));
+        // Dans l'ancien dossier : l'autre appareil écrit encore, et ce fichier de son journal
+        // n'est pas téléchargé ici.
+        let before = tree(&linked.old);
+        write(&notes, "premier paragraphe, puis la suite");
+        assert_eq!(sync_other(&linked.old).docs_sent, 1);
+        let journal: Vec<PathBuf> = tree(&linked.old)
+            .into_keys()
+            .filter(|path| !before.contains_key(path) && path.components().any(|part| part.as_os_str() == "docs"))
+            .collect();
+        assert_eq!(journal.len(), 1, "{journal:?}");
+        blank(&linked.old.join(&journal[0]));
+
+        let done = linked.relocate(&usb, RelocateMode::Relink).unwrap();
+        assert_eq!((done.pending_pages, done.republish.pages), (1, 0), "{done:?}");
+        // Deux fichiers pas téléchargés : la version de page du nouveau dossier (pas remplacée par
+        // celle de l'ancien) et le fichier du journal de l'ancien (pas lu). Aucun n'est « illisible ».
+        assert_eq!((done.not_downloaded, done.unreadable), (2, 0), "{done:?}");
+        assert_eq!(done.carried, 0, "{done:?}");
+        // Rien n'est publié à la place de l'autre appareil, et son fichier n'est pas remplacé.
+        assert_eq!(linked.pass().sent, 0);
+        assert_eq!(std::fs::read(usb.join(&page)).unwrap(), vec![0u8; len]);
     }
 
     /// Changer de dossier emporte ce que les autres appareils ont écrit dans le journal de

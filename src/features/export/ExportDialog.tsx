@@ -19,7 +19,14 @@ import { readLook } from '@/features/appearance/model';
 import { useLibrary } from '@/store/library';
 import { toast } from '@/store/toasts';
 import { useUiStore } from '@/store/ui';
-import { exportFormatsFor, exportPage, printPage, type ExportFormat } from './index';
+import {
+  exportFormatsFor,
+  exportPage,
+  printPage,
+  reportMissingDecorations,
+  unplacedDecorations,
+  type ExportFormat,
+} from './index';
 
 const FORMAT_ICONS: Record<ExportFormat, LucideIcon> = {
   pdf: FileText,
@@ -55,6 +62,8 @@ export function ExportDialog({ pageId }: { pageId: string }) {
       const result = await exportPage(page, format, readLook(appearance));
       if (await saveFile(result.filename, result.data)) {
         toast(t('exporting.exported', { file: result.filename }), 'success');
+        // Décoration dont l'image est introuvable (#664) : dit, jamais passé sous silence.
+        reportMissingDecorations(result.missingDecorations);
         close();
       }
     } catch (error) {
@@ -63,6 +72,9 @@ export function ExportDialog({ pageId }: { pageId: string }) {
       setBusy(null);
     }
   };
+
+  // Décorations que seul l'export HTML d'un document reprend (#664) : dit avant l'export.
+  const unplaced = page ? unplacedDecorations(page) : 0;
 
   if (page?.kind === 'book')
     return (
@@ -79,6 +91,16 @@ export function ExportDialog({ pageId }: { pageId: string }) {
       className="export-dialog"
     >
       <div className="modal-body">
+        {unplaced > 0 && (
+          <p className="page-notice" role="note">
+            {t(
+              page!.kind === 'database'
+                ? 'exporting.decorations.database'
+                : 'exporting.decorations.document',
+              { count: unplaced },
+            )}
+          </p>
+        )}
         <div className="format-grid">
           {page &&
             exportFormatsFor(page.kind).map((format) => {
@@ -102,7 +124,8 @@ export function ExportDialog({ pageId }: { pageId: string }) {
           disabled={!page || !!busy}
           onClick={async () => {
             setBusy('print');
-            await printPage(page!);
+            const printed = await printPage(page!);
+            reportMissingDecorations(printed.missingDecorations);
             setBusy(null);
             close();
           }}

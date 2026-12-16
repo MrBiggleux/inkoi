@@ -141,6 +141,11 @@ export const ink = {
     },
     add: 'Ajouter une page',
     insertAfter: 'Insérer une page après',
+    duplicate: 'Dupliquer la page',
+    duplicateBlank: 'Dupliquer vierge',
+    duplicateFailed: 'La page n’a pas été dupliquée : ses tracés n’ont pas pu être lus.',
+    duplicateSize:
+      'La page n’a pas été dupliquée : sa taille n’est pas de celles que cette version d’Inkoi sait écrire.',
     moveUp: 'Monter la page',
     moveDown: 'Descendre la page',
     remove: 'Supprimer la page',

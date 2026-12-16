@@ -1,7 +1,8 @@
-import { exportPack, importAppearance } from './packActions';
+import { importAppearance } from './packActions';
+import { PackExportButton } from './PackExportDialog';
 import { PersonalThemes } from './PersonalThemes';
 import { useState } from 'react';
-import { Check, Download, Package, PanelLeft, PanelRight, RotateCcw, Upload } from 'lucide-react';
+import { Check, Download, PanelLeft, PanelRight, RotateCcw, Upload } from 'lucide-react';
 import { ColorField, DEFAULT_SWATCHES } from '@/components/ColorPicker';
 import { Setting, Switch } from '@/components/ui';
 import { useLocale, useT } from '@/i18n';
@@ -306,9 +307,7 @@ export function ThemeEditor() {
             <button className="btn small" onClick={exportTheme}>
               <Download size={13} /> {t('appearance.themes.export')}
             </button>
-            <button className="btn small" onClick={() => void exportPack()}>
-              <Package size={13} /> {t('appearance.packs.export')}
-            </button>
+            <PackExportButton />
             <button className="btn small" onClick={() => void importAppearance()}>
               <Upload size={13} /> {t('appearance.packs.import')}
             </button>
