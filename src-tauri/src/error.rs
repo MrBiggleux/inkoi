@@ -271,6 +271,13 @@ pub enum ErrorCode {
     /// L'ancien dossier contient des fichiers que le nouveau n'a pas : il n'est pas retiré ;
     /// `subject` : leur nombre, `detail` : les premiers.
     SyncFolderAhead,
+    /// Des fichiers du coffre ne sont pas téléchargés sur cet appareil (#662) : il n'est pas
+    /// copié ; `subject` : leur nombre, `detail` : les premiers.
+    SyncNotDownloaded,
+    /// Des fichiers de l'ancien dossier, ou leur exemplaire du nouveau, ne sont pas téléchargés
+    /// sur cet appareil (#662) : l'ancien dossier n'est pas retiré ; `subject` : leur nombre,
+    /// `detail` : les premiers.
+    SyncFolderNotDownloaded,
     /// Le coffre contient un lien symbolique : il n'est ni copié ni retiré ; `subject` : son
     /// chemin dans le coffre.
     VaultSymlink,
@@ -575,6 +582,12 @@ impl From<SyncError> for Error {
             SyncError::FolderAhead(missing) => {
                 err!(SyncFolderAhead, missing.total.to_string()).detail(missing.sample.join("\n"))
             }
+            SyncError::NotDownloaded(hollow) => {
+                err!(SyncNotDownloaded, hollow.total.to_string()).detail(hollow.sample.join("\n"))
+            }
+            SyncError::FolderNotDownloaded(hollow) => {
+                err!(SyncFolderNotDownloaded, hollow.total.to_string()).detail(hollow.sample.join("\n"))
+            }
             SyncError::SymbolicLink(path) => err!(VaultSymlink, path),
             SyncError::Cancelled => err!(Cancelled),
             SyncError::Crypto => err!(VaultCorrupt),
@@ -677,6 +690,34 @@ mod tests {
         assert_eq!(json, serde_json::json!({ "code": "pageNotFound", "subject": "abc" }));
         let json = serde_json::to_value(err!(Io).detail("  disque plein ")).unwrap();
         assert_eq!(json, serde_json::json!({ "code": "io", "detail": "disque plein" }));
+    }
+
+    /// #662 : les refus pour fichiers non téléchargés portent leur nombre et les premiers chemins,
+    /// comme celui des fichiers que le nouveau dossier n'a pas.
+    #[test]
+    fn fichiers_non_telecharges_convertis() {
+        let hollow = || inkoi_sync::relocate::Uncovered {
+            total: 2,
+            sample: vec!["devices/a/device.enc".into(), "attachments/b.enc".into()],
+            not_downloaded: 2,
+        };
+        for (error, code) in [
+            (SyncError::NotDownloaded(hollow()), ErrorCode::SyncNotDownloaded),
+            (
+                SyncError::FolderNotDownloaded(hollow()),
+                ErrorCode::SyncFolderNotDownloaded,
+            ),
+            (SyncError::FolderAhead(hollow()), ErrorCode::SyncFolderAhead),
+        ] {
+            let e: Error = error.into();
+            assert_eq!(e.code, code);
+            assert_eq!(e.subject.as_deref(), Some("2"));
+            assert_eq!(e.detail.as_deref(), Some("devices/a/device.enc\nattachments/b.enc"));
+        }
+        let json = serde_json::to_value(Error::from(SyncError::NotDownloaded(hollow()))).unwrap();
+        assert_eq!(json["code"], "syncNotDownloaded");
+        let json = serde_json::to_value(Error::from(SyncError::FolderNotDownloaded(hollow()))).unwrap();
+        assert_eq!(json["code"], "syncFolderNotDownloaded");
     }
 
     #[test]

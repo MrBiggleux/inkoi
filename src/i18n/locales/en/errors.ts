@@ -132,6 +132,10 @@ export const errors: Messages['errors'] = {
     'The copy read back differs from the original vault: it was removed, nothing else changed',
   syncFolderAhead:
     'The old folder contains files the new one does not have, or not readable ({subject}): another device may still be writing there, or a file is missing. Link your other devices to the new folder first and let them sync; nothing was deleted. If you are sure nothing will be lost, choose “Keep it” and delete the folder by hand',
+  syncNotDownloaded:
+    'The vault is not fully on this device yet (files not downloaded yet: {subject}): it was not copied, nothing changed. Ask your sync tool to download the whole vault folder, then try again',
+  syncFolderNotDownloaded:
+    'Some vault files are not on this device yet, in the old folder or in the new one (files not downloaded yet: {subject}): the old folder was not deleted, nothing changed. Ask your sync tool to download both folders in full, then try again',
   vaultSymlink:
     'The vault contains a symbolic link ({subject}): Inkoi does not follow it, the copy would be incomplete. Replace it with the folder or file it points to; nothing was changed',
   syncOldFolderMissing:

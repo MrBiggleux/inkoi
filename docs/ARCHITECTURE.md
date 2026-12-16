@@ -60,7 +60,7 @@ blanche au démarrage.
 
 **Mode démo** : pages d'exemple du premier lancement plus un dossier « Démo » (journal, base, réunion, carnet, suivi
 de projet Jira et Confluence), IA simulée en flux (aucune clé enregistrée ni envoyée), Jira et Confluence simulés (site
-« Acme (démo) », tickets et pages fictifs), synchronisation simulée (aucun dossier lu ni écrit ; `?sync=on`, `locked`, `missing`, `locked-missing` ou `undownloaded` (fichiers d'un autre appareil pas encore téléchargés, #659) pour l'état de départ). Tout se perd au rechargement ; un badge « Démo » le rappelle.
+« Acme (démo) », tickets et pages fictifs), synchronisation simulée (aucun dossier lu ni écrit ; `?sync=on`, `locked`, `missing`, `locked-missing` ou `undownloaded` (fichiers d'un autre appareil pas encore téléchargés, #659 ; déplacer ou copier le coffre y est refusé, changer de dossier les compte et l'ancien dossier ne se supprime pas, #662) pour l'état de départ). Tout se perd au rechargement ; un badge « Démo » le rappelle.
 Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'interface).
 
 - **Commandes** nommées par domaine (`pages_*`, `settings_*`, `files_*`, `attachments_*`, `ai_*`, `connectors_*`,
@@ -1916,6 +1916,43 @@ tenu à jour à chaque changement de format.
   - **Copier** : la même copie contrôlée, sans toucher aux réglages. Elle se reprend sur un autre ordinateur par
     « Rejoindre un coffre » puis « Reprendre le coffre », avec la phrase secrète. Copier sur une copie déjà là est
     refusé (rien n'est remplacé) ; seulement à la demande, ni rappel ni planification.
+  - **Fichiers non téléchargés** (#662, `placeholder.rs`) : un outil de synchronisation réglé « à la demande »
+    laisse des fichiers à leur taille, faits de zéros. Le déplacement les tenait pour lus : il les copiait, puis
+    retirait l'ancien dossier sur la foi de ces doubles faits de zéros (et l'outil propageait l'effacement jusqu'aux
+    vrais octets), ou écrivait par-dessus dans le nouveau dossier. Désormais un tel fichier est **« pas lu »,
+    jamais « lu et refusé »** (`FileReading::NotDownloaded`, `Opening::Unread`), et **un double fait de zéros ne
+    couvre rien** (`same_content`) :
+    - **copie** (`copy_vault`) : refusée si un fichier du coffre n'est pas téléchargé (`SyncError::NotDownloaded`,
+      code `syncNotDownloaded`, avec leur nombre et les premiers chemins). Copié, il deviendrait à la destination
+      un fichier fait de zéros que rien ne distingue plus d'un vrai. Il se reconnaît sur les octets lus pour la
+      copie : le refus arrive pendant la copie vers le dossier d'attente (retiré), jamais après la mise en place ;
+    - **complétion** (`complete_vault`) : un fichier du dossier courant fait de zéros n'est pas recopié, et rien
+      n'est écrit par-dessus un fichier du nouveau dossier fait de zéros (sa vraie version, peut-être plus récente,
+      n'est pas arrivée) ; un fichier de journal du nouveau dossier fait de zéros n'est pas compté « abîmé ». Ils
+      sont comptés (`Completed::not_downloaded`, `notDownloaded` du résultat) et l'interface le dit ;
+    - **réalignement** (`adopt.rs`) : quand le nouveau dossier ne montre pas la dernière version connue ici d'une
+      page, mais qu'un **autre** appareil y a une version de cette page pas encore téléchargée, la page **attend**
+      (`Adoption::pending`, `pendingPages`, réglage `sync.adoptPending` avec l'identifiant du coffre). La republier
+      tout de suite écrirait une version rivale de celle qui n'est pas arrivée (une copie de conflit si elle est
+      plus récente) ; ne jamais la republier laisserait le dossier sans la version d'ici, si elle est plus
+      ancienne. Chaque passage regarde, avant de lire les versions distantes, si ces versions sont arrivées
+      (`settle_pending` : une lecture d'un réglage quand rien n'attend) et marque alors la page à publier si le
+      dossier ne l'a toujours pas. La version de **cet** appareil faite de zéros reste traitée comme un fichier
+      abîmé (décision du 16 décembre 2026) : la page est republiée. Les documents tenus en Yjs repartent, comme
+      avant, de ce qui se lit des journaux du dossier : au pire une republication de trop dans le journal de cet
+      appareil, sans conflit possible ;
+    - **retrait** (`remove_vault`) : refusé, **avant toute écriture** (aucune pièce jointe n'est encore réparée) et
+      avant tout retrait, si un fichier de l'ancien dossier, ou l'exemplaire du nouveau qui devrait le couvrir,
+      n'est pas téléchargé (`SyncError::FolderNotDownloaded`, code `syncFolderNotDownloaded`). Un fichier non
+      téléchargé de l'ancien dossier n'est couvert que par un exemplaire du nouveau qui se lit et le couvre selon
+      les règles ci-dessous. Les fichiers qui arrêtent le retrait sont rangés par raison (`Missing`) : « pas
+      téléchargés » d'abord, sinon `FolderAhead` comme avant ;
+    - **coût** : un coffre sain n'est pas lu davantage, les zéros se reconnaissent sur les octets déjà lus
+      (`placeholder::Zeros`). Les seules lectures de plus (`placeholder::probe`, les premiers octets d'un fichier
+      sain) visent l'exemplaire du nouveau dossier que la complétion s'apprête à **remplacer**, celui que le
+      premier contrôle d'un retrait tiendrait pour plus récent **sur sa seule date** (fiche, espaces, clés,
+      retraits, en-tête, fichiers inconnus), et les fichiers qui arrêtent déjà une copie ou un retrait, pour dire
+      pourquoi. Mesures dans [PERFORMANCE.md](PERFORMANCE.md).
   - **Ancien dossier** : jamais retiré d'office. Les réglages le retiennent (`previousFolder`) s'il contient ce
     coffre au moment de la bascule, et l'interface propose de le garder ou de le supprimer, après confirmation.
     `remove_vault` refuse si le nouveau dossier n'est pas ce coffre relu avec la clé, ou si l'ancien contient un
@@ -2092,8 +2129,11 @@ tenu à jour à chaque changement de format.
   `SF_DATALESS` de macOS, attributs hors ligne et de rappel de Windows) : un coffre sain ne lit rien de plus.
   Lectures concernées : journaux (`Journal::read_file`), versions de pages et fiches (`scan_remote`), espaces, clés du
   journal intime, listes de retraits, versions nommées, pièces jointes (union et téléchargement des fichiers listés).
-  Le déplacement du coffre (`relocate.rs`, `adopt.rs`) ne les distingue pas : un fichier du journal fait de zéros y
-  reste « refusé », et `absorb_journals` les compte parmi ses fichiers illisibles, comme avant.
+  Les espaces, les clés du journal intime et les listes de retraits qui ne se lisent pas sont comptés parmi les
+  fichiers illisibles comme les autres (#662 ; une entrée de `devices/` qui n'est pas un dossier n'a aucun de ces
+  fichiers : rien n'est compté pour elle). Le déplacement du coffre les reconnaît aussi (#662, « Fichiers non
+  téléchargés » plus bas) : un fichier fait de zéros y est « pas lu », jamais « refusé ». `absorb_journals` les
+  compte toujours parmi ce qui n'a pas pu être lu, et les dit aussi à part (`Absorbed::not_downloaded`).
 - **Versions** : chaque version de page porte un vecteur de versions (un compteur par appareil, compteur réservé avant
   écriture). Une page modifiée sur deux appareils entre deux passages donne deux versions parallèles : la gagnante est
   choisie de façon déterministe (page existante > suppression, puis modification la plus récente, puis empreinte), la

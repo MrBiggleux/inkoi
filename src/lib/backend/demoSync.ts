@@ -22,7 +22,8 @@ type SyncBackend = Pick<Backend, Extract<keyof Backend, `sync${string}`>>;
 /**
  * État de départ, lu dans l'adresse (`?sync=…`) ; `missing` : coffre absent de son dossier ;
  * `undownloaded` : relié, mais l'outil de synchronisation n'a pas téléchargé ici les fichiers d'un
- * autre appareil (#659), dont la fiche ne se lit donc pas.
+ * autre appareil (#659), dont la fiche ne se lit donc pas. Déplacer ou copier le coffre est alors
+ * refusé, changer de dossier les compte, et l'ancien dossier ne se supprime pas (#662).
  */
 export const DEMO_SYNC_STARTS = [
   'on',
@@ -60,8 +61,8 @@ const DESTINATIONS = [MOVED, '/Volumes/USB/Inkoi', '/Volumes/Bureau/Inkoi', OCCU
 
 const none = () => ({ total: 0, sample: [] });
 
-const fail = (code: ErrorCode): never => {
-  throw new BackendError(code);
+const fail = (code: ErrorCode, subject?: string): never => {
+  throw new BackendError(code, subject);
 };
 
 export function createDemoSync(start: DemoSyncStart | null = null): SyncBackend {
@@ -81,6 +82,8 @@ export function createDemoSync(start: DemoSyncStart | null = null): SyncBackend 
   const now = () => new Date().toISOString();
   // Fichiers d'un autre appareil pas encore téléchargés ici (#659) : relus à chaque passage.
   const undownloaded = start === 'undownloaded';
+  // Les mêmes fichiers, vus par le déplacement du coffre (#662) : ni copiés, ni tenus pour lus.
+  const hollow = undownloaded ? 14 : 0;
   const report = (): SyncReport => ({
     sent: 0,
     received: 0,
@@ -92,7 +95,7 @@ export function createDemoSync(start: DemoSyncStart | null = null): SyncBackend 
     attachmentsSetAside: 0,
     attachmentsUnremoved: 0,
     unreadable: undownloaded ? 1 : 0,
-    notDownloaded: undownloaded ? 14 : 0,
+    notDownloaded: hollow,
     postponed: 0,
     newer: 0,
     docsSent: 0,
@@ -235,6 +238,8 @@ export function createDemoSync(start: DemoSyncStart | null = null): SyncBackend 
         if (!sourceAvailable) fail('notAVault');
         if (state === 'same-vault' || state === 'other-vault') fail('vaultExists');
         if (state === 'occupied') fail('syncDestinationNotEmpty');
+        // Des fichiers du coffre ne sont pas téléchargés ici (#662) : rien n'est copié.
+        if (hollow > 0) fail('syncNotDownloaded', String(hollow));
         vaults.set(dest, vault);
       }
       tokens.delete(folderToken);
@@ -253,6 +258,9 @@ export function createDemoSync(start: DemoSyncStart | null = null): SyncBackend 
         carried: 0,
         sourceMissing: !sourceAvailable,
         unreadable: 0,
+        // Changer de dossier : ni recopiés ni remplacés, et les pages concernées attendent (#662).
+        notDownloaded: copied ? 0 : hollow,
+        pendingPages: copied || hollow === 0 ? 0 : 2,
         journalDamaged: 0,
         healed: 0,
         journalGaps: 0,
@@ -265,6 +273,9 @@ export function createDemoSync(start: DemoSyncStart | null = null): SyncBackend 
     async syncOldFolder(action) {
       linked();
       if (action === 'remove' && !status.unlocked) fail('syncLocked');
+      // Un double fait de zéros ne couvre rien (#662) : l'ancien dossier reste, et le dit.
+      if (action === 'remove' && status.previousFolder && hollow > 0)
+        fail('syncFolderNotDownloaded', String(hollow));
       if (action === 'remove' && status.previousFolder) vaults.delete(status.previousFolder);
       status = { ...status, previousFolder: null };
       return { repaired: 0, status: { ...status } };

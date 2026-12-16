@@ -26,6 +26,14 @@ pub enum SyncError {
     /// L'ancien dossier contient des fichiers que le nouveau n'a pas : il n'est pas retiré.
     #[error("l'ancien dossier contient {} fichiers que le nouveau n'a pas", .0.total)]
     FolderAhead(crate::relocate::Uncovered),
+    /// Copier le coffre (#662) : des fichiers n'y sont pas téléchargés sur cet appareil (l'outil de
+    /// synchronisation les a laissés à leur taille, faits de zéros). Rien n'est copié.
+    #[error("{} fichiers du coffre ne sont pas téléchargés sur cet appareil", .0.total)]
+    NotDownloaded(crate::relocate::Uncovered),
+    /// Retirer l'ancien dossier (#662) : des fichiers de l'ancien dossier, ou leur exemplaire dans
+    /// le nouveau, ne sont pas téléchargés sur cet appareil. Rien n'est retiré ni écrit.
+    #[error("{} fichiers ne sont pas téléchargés sur cet appareil : l'ancien dossier n'est pas retiré", .0.total)]
+    FolderNotDownloaded(crate::relocate::Uncovered),
     /// Le coffre contient un lien symbolique : il ne se copie pas, la copie serait incomplète.
     #[error("le coffre contient un lien symbolique : {0}")]
     SymbolicLink(String),

@@ -327,6 +327,12 @@ function Summary({ mode, result }: { mode: RelocateMode; result: RelocateResult 
       {result.unreadable > 0 && (
         <p>{t('sync.relocate.unreadable', { count: result.unreadable })}</p>
       )}
+      {result.notDownloaded > 0 && (
+        <p>{t('sync.relocate.notDownloaded', { count: result.notDownloaded })}</p>
+      )}
+      {result.pendingPages > 0 && (
+        <p>{t('sync.relocate.pendingPages', { count: result.pendingPages })}</p>
+      )}
       {result.journalDamaged > 0 && (
         <p>{t('sync.relocate.journalDamaged', { count: result.journalDamaged })}</p>
       )}

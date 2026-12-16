@@ -328,6 +328,10 @@ pub(crate) enum FileReading {
     /// **Pas lu** : erreur d'entrée-sortie (fichier « à la demande » hors ligne, droits, verrou),
     /// ou format plus récent que cette version. Il peut être sain, et lu par d'autres appareils.
     Unknown,
+    /// **Pas lu** non plus : le client de synchronisation ne l'a pas téléchargé ici (#662,
+    /// `crate::placeholder`), reconnu sur les octets déjà lus. Son contenu est ailleurs, intact :
+    /// ni refusé, ni abîmé. À part de [`FileReading::Unknown`] pour le compter et le dire.
+    NotDownloaded,
 }
 
 /// Lit le fichier `file` du journal de `device` pour le document rangé sous `name`. Sert à
@@ -337,11 +341,17 @@ pub(crate) fn read_file(vault: &Vault, device: &str, name: &str, file: &str, pat
     let Some((kind, seq)) = parse_name(file) else {
         return FileReading::Unknown;
     };
-    let Ok(data) = std::fs::read(path) else {
-        return FileReading::Unknown;
+    let data = match std::fs::read(path) {
+        Ok(data) => data,
+        Err(_) if crate::placeholder::dataless(path) => return FileReading::NotDownloaded,
+        Err(_) => return FileReading::Unknown,
     };
     let Ok(plain) = open(vault, kind, &data) else {
-        return FileReading::Refused;
+        // Des zéros ne se déchiffrent pas : non téléchargé, pas refusé (les octets sont déjà lus).
+        return match crate::placeholder::zeros(&data) {
+            true => FileReading::NotDownloaded,
+            false => FileReading::Refused,
+        };
     };
     let Ok(frame) = Frame::decode(plain, JOURNAL_FORMAT) else {
         return FileReading::Refused;
@@ -373,6 +383,9 @@ pub(crate) struct Readable {
     pub order: Vec<String>,
     /// Leurs mises à jour Yjs, dans l'ordre de lecture.
     pub updates: Vec<Vec<u8>>,
+    /// La lecture s'est arrêtée devant un fichier non téléchargé (#662) : ce qui manque à ce
+    /// journal n'est peut-être qu'en attente.
+    pub not_downloaded: bool,
 }
 
 pub(crate) fn readable(root: &Path, vault: &Vault, device: &str, name: &str) -> Readable {
@@ -383,25 +396,34 @@ pub(crate) fn readable(root: &Path, vault: &Vault, device: &str, name: &str) -> 
         files: order.iter().cloned().collect(),
         order,
         updates: log.updates,
+        not_downloaded: log.not_downloaded > 0,
     }
 }
 
 /// Ce que les journaux de `root` contiennent du document rangé sous `name`, tous appareils
 /// confondus, **tel qu'un lecteur le lit** ([`readable`]) : ce qui suit un trou n'y est pas.
-/// `None` : rien ne s'en lit.
-pub(crate) fn folder_state(root: &Path, vault: &Vault, name: &str) -> Option<Vec<u8>> {
+/// `None` : rien ne s'en lit. Le second élément dit si l'un de ces journaux s'arrête devant un
+/// fichier non téléchargé ([`Readable::not_downloaded`]).
+pub(crate) fn folder_state(root: &Path, vault: &Vault, name: &str) -> (Option<Vec<u8>>, bool) {
     let mut updates = Vec::new();
-    for device in std::fs::read_dir(root.join(DEVICES_DIR)).ok()?.flatten() {
+    let mut not_downloaded = false;
+    let Ok(devices) = std::fs::read_dir(root.join(DEVICES_DIR)) else {
+        return (None, false);
+    };
+    for device in devices.flatten() {
         let device_name = device.file_name();
         let Some(device_id) = device_name.to_str().filter(|d| is_device_id(d)) else {
             continue;
         };
-        updates.extend(readable(root, vault, device_id, name).updates);
+        let read = readable(root, vault, device_id, name);
+        not_downloaded |= read.not_downloaded;
+        updates.extend(read.updates);
     }
-    match updates.is_empty() {
+    let state = match updates.is_empty() {
         true => None,
         false => merge(&updates).ok(),
-    }
+    };
+    (state, not_downloaded)
 }
 
 /// Contenu du dossier d'un document chez un appareil.
@@ -1213,7 +1235,13 @@ mod tests {
         let mut bytes = std::fs::read(&path).unwrap();
         let last = bytes.len() - 1;
         bytes[last] ^= 1;
-        std::fs::write(&path, bytes).unwrap();
+        std::fs::write(&path, &bytes).unwrap();
+        assert_eq!(read(&first, &path), FileReading::Refused);
+        // #662 : des zéros à sa taille, il n'est pas téléchargé : pas lu, jamais refusé. Vide, il
+        // reste refusé (écriture interrompue).
+        std::fs::write(&path, vec![0u8; bytes.len()]).unwrap();
+        assert_eq!(read(&first, &path), FileReading::NotDownloaded);
+        std::fs::write(&path, []).unwrap();
         assert_eq!(read(&first, &path), FileReading::Refused);
     }
 
@@ -1798,6 +1826,8 @@ mod tests {
         };
         let absorbed = crate::absorb_journals(&store, &options).unwrap();
         assert_eq!(absorbed.unreadable, 1, "{absorbed:?}");
+        // #662 : il est aussi dit à part, pour ne pas passer pour un fichier abîmé.
+        assert_eq!(absorbed.not_downloaded, 1, "{absorbed:?}");
         assert!(absorbed.changed.is_empty());
     }
 

@@ -316,6 +316,20 @@ composant l'écrit `data-waiting={waiting > 0 || undefined}`.
 - **Côté Angular** : `[attr.data-waiting]="waiting > 0 ? '' : null"` ; là aussi, c'est `null` qui retire l'attribut.
 - **Dans un essai** : `element.dataset.waiting` vaut `'true'` quand l'attribut est là, et `undefined` sinon.
 
+### Dans un essai, simuler aussi ce que le composant appelle après l'échec (#662)
+
+`RelocateVault.tsx` relit la destination quand le déplacement échoue (`syncApi.inspectDestination(…).then(…)`, dans le
+`catch`). L'essai du refus « coffre pas entièrement téléchargé » ne simulait que l'appel rejeté
+(`relocate.mockRejectedValue(new BackendError('syncNotDownloaded', '5'))`) : il passait, mais Vitest signalait une
+« Unhandled Rejection ».
+
+- **Pourquoi** : un `vi.fn()` remis à zéro (`mockReset`) rend `undefined`. Le composant appelle alors `.then` sur
+  `undefined`, dans une promesse lancée par `void` : l'erreur ne remonte à aucun `expect`, seulement au processus.
+- **À faire** : donner une valeur à chaque appel du chemin d'erreur (`inspect.mockResolvedValue(destination('free'))`),
+  pas seulement à celui que l'essai regarde. Une « Unhandled Rejection » en fin de suite se lit comme un échec.
+- **Côté Angular** : un `jasmine.createSpyObj` dont une méthode n'a pas de `returnValue` rend `undefined` de la même
+  façon ; le `subscribe` qui suit lève dans la zone, et l'essai le voit plus tôt (`fakeAsync` relance l'erreur).
+
 ## Notions qui arriveront avec la refonte (phase 1 et suivantes)
 
 - **`useSyncExternalStore`** : la bonne façon de s'abonner à une source extérieure à React

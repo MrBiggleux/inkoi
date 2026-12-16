@@ -124,6 +124,8 @@ export type ErrorCode =
   | 'syncSameFolder'
   | 'vaultCopyMismatch'
   | 'syncFolderAhead'
+  | 'syncNotDownloaded'
+  | 'syncFolderNotDownloaded'
   | 'vaultSymlink'
   | 'syncOldFolderMissing'
   /* Mises à jour */
