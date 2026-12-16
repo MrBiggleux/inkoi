@@ -1393,6 +1393,60 @@ quatre pages (A4, A4 en paysage, page de 2 000 unités, diapositive 16:9) imprim
   une impression programmée plutôt que par `window.print()`.
 - Non essayés : WebKitGTK, WebView2, une vraie imprimante.
 
+### Dupliquer une page de carnet (#666, 16 décembre 2026)
+
+La copie est faite par l'interface et écrite par l'enregistrement ordinaire (docs/ARCHITECTURE.md, « Dupliquer une
+page ») : pour le cœur, c'est un enregistrement du carnet avec une page de plus, envoyée avec ses tracés.
+
+**Cœur** (`perf --run`, conteneur Linux à 4 cœurs, Intel Xeon 2,1 GHz, `--release`, base de référence régénérée
+avant chaque passage, trois passages). La copie est faite comme l'interface l'envoie : pages sans leurs tracés,
+sauf la copie ; elle est retirée après chaque mesure, hors mesure, pour laisser le carnet à 200 pages.
+
+| Carnet de 200 pages et 50 000 tracés (ms)                     | Froid                     | Chaud                     |
+| ------------------------------------------------------------- | ------------------------- | ------------------------- |
+| Tracés d'une page jamais affichée, lus avant sa copie (250)   | 2,9                       | 1,5 à 1,6                 |
+| Page vide dupliquée (« Dupliquer vierge »), sans états Yjs    | 17,8 à 18,3               | 17,6 à 18,6               |
+| Page de 250 tracés dupliquée, sans états Yjs                  | 23,2 à 23,7               | 22,2 à 25,2               |
+| Page vide dupliquée, avec états Yjs (carnet synchronisé)      | 21,0 à 25,9               | 18,5 à 27,8               |
+| Page de 250 tracés dupliquée, avec états Yjs                  | 29,1 à 32,3               | 26,7 à 29,5               |
+| Pour comparaison : un tracé enregistré, sans / avec états Yjs | 28,5 à 32,0 / 31,5 à 37,4 | 23,5 à 24,1 / 27,8 à 43,3 |
+
+Dupliquer coûte au cœur ce que coûte un tracé posé : une ligne de plus dans `notebook_pages`, les rangs des pages
+suivantes réécrits, et, pour un carnet synchronisé, l'ordre du carnet et l'état neuf de la copie. Les 200 autres
+pages ne sont ni relues ni réécrites.
+
+**Interface** (moteur de démonstration, Chromium 158 sans écran, fenêtre de 1 280 × 800, densité 1, sept fois
+chaque geste). Carnet fabriqué dans la page : 200 pages de 250 tracés, la page 11 vide, la page 31 de 5 000
+tracés (vingt fois la moyenne de l'ADR 0007). Durée : du clic sur l'entrée du menu à l'image qui suit l'arrivée du
+focus sur la copie affichée, miniature comprise. Les pages voisines sont lues avant la mesure : la lecture des
+tracés du moteur de démonstration recopie le carnet entier sur le fil de l'interface (860 à 920 ms pour 250 tracés,
+contre 1,5 ms au cœur), et masquerait le reste. « Insérer une page après » sert de référence : même ajout d'une
+page, sans copie. « Avant `ThumbInk` » : la branche sans la mémoïsation de l'encre des miniatures, dont la bande
+est celle de `main`.
+
+| Geste (ms), bande des miniatures ouverte      | Avant `ThumbInk` | Après                | Annuler (après) |
+| --------------------------------------------- | ---------------- | -------------------- | --------------- |
+| Insérer une page après une page vide          | 854 à 1 069      | 197 à 229            | —               |
+| Insérer une page après une page de 250 tracés | 1 427 à 1 656    | 191 à 219            | —               |
+| Dupliquer la page, page vide                  | 1 313 à 1 392    | 274 à 296            | 162 à 169       |
+| Dupliquer la page, 250 tracés                 | 4 147 à 4 657    | 318 à 379            | 157 à 170       |
+| Dupliquer vierge, page de 250 tracés          | 1 988 à 2 268    | 259 à 301            | 156 à 175       |
+| Dupliquer la page, 5 000 tracés               | 5 878 à 6 033    | 897 à 3 187          | 216 à 253       |
+| `duplicatePage` seule, 250 / 5 000 tracés     | —                | 0,3 / 7,6 (médianes) | —               |
+
+- **Ce qui coûtait** : chaque miniature est rendue de nouveau quand une page arrive (son rang, le total qu'elle
+  annonce), et avec elle le contour de ses 600 premiers tracés. Les 28 miniatures déjà lues étaient retracées à
+  chaque geste, insérer et supprimer compris. Leur encre est maintenant un composant à part, mémoïsé sur ses
+  tracés et sa taille (`ThumbInk`, `PageStrip.tsx`) : seule la copie est tracée (`PageStrip.test.tsx` compte les
+  contours calculés). Le gain vaut pour tout geste qui ajoute, retire ou déplace une page.
+- **Page de 5 000 tracés** : la première copie prend 0,9 s (dessin de la copie et de sa miniature) ; les suivantes
+  jusqu'à 3,2 s, quand l'enregistrement différé du moteur de démonstration (800 ms, une tâche de 1,8 à 2,2 s qui
+  recopie le carnet entier) tombe avant l'arrivée du focus. Le cœur, lui, enregistre la même copie en 23 à 30 ms,
+  hors du fil de l'interface. Non mesuré dans l'application : le temps de la WebView pour dessiner la copie.
+- **Tâches longues** pendant un geste, après : 113 à 202 ms pour le rendu de la bande et de la page, puis deux de
+  50 à 90 ms. Avant : jusqu'à 2,9 s.
+- Non mesuré : la bande des miniatures fermée (rien n'y est retracé), un vrai stylet, une vraie WebView.
+
 ## Export PDF d'un livre (L1.5)
 
 Mesuré le 23 novembre 2026, build de production, 4 cœurs :

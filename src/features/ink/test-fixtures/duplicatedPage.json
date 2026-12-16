@@ -1,0 +1,295 @@
+{
+  "stored": {
+    "paper": "lined",
+    "paperColor": "cream",
+    "pages": [
+      {
+        "id": "sommaire",
+        "strokes": [
+          {
+            "id": "s0",
+            "tool": "pen",
+            "color": "#23324d",
+            "size": 3,
+            "points": [
+              {
+                "x": 10,
+                "y": 120,
+                "p": 0.5
+              },
+              {
+                "x": 50,
+                "y": 160,
+                "p": 0.6
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "semaine",
+        "paper": "blank",
+        "paperColor": "white",
+        "size": {
+          "width": 841.89,
+          "height": 595.28
+        },
+        "pdf": {
+          "ref": "5f0c7a52-8a41-4c0b-9d53-2f7f6f0f1c11.pdf",
+          "page": 4,
+          "width": 841.89,
+          "height": 595.28
+        },
+        "strokes": [
+          {
+            "id": "a",
+            "tool": "pen",
+            "color": "#23324d",
+            "size": 3,
+            "points": [
+              {
+                "x": 100,
+                "y": 120,
+                "p": 0.5
+              },
+              {
+                "x": 140,
+                "y": 160,
+                "p": 0.6
+              }
+            ]
+          },
+          {
+            "id": "b",
+            "tool": "pen",
+            "color": "#23324d",
+            "size": 3,
+            "points": [
+              {
+                "x": 300,
+                "y": 120,
+                "p": 0.5
+              },
+              {
+                "x": 340,
+                "y": 160,
+                "p": 0.6
+              }
+            ]
+          }
+        ],
+        "images": [
+          {
+            "id": "i1",
+            "ref": "0d7b1c3e-6a2f-4e58-b1c9-7e0a4d5c2b90.png",
+            "x": 500,
+            "y": 300,
+            "width": 200,
+            "ratio": 1,
+            "rotate": 0
+          }
+        ],
+        "texts": [
+          {
+            "id": "t1",
+            "text": "Lundi : soupe",
+            "x": 60,
+            "y": 80,
+            "width": 240,
+            "size": 24,
+            "color": "#23324d",
+            "rotate": 0
+          }
+        ],
+        "decorations": [
+          {
+            "id": "d1",
+            "type": "sticker",
+            "ref": "star",
+            "tone": "accent",
+            "x": 800,
+            "y": 90,
+            "size": 120,
+            "rotate": 0
+          }
+        ]
+      },
+      {
+        "id": "notes",
+        "strokes": [
+          {
+            "id": "n1",
+            "tool": "pen",
+            "color": "#23324d",
+            "size": 3,
+            "points": [
+              {
+                "x": 50,
+                "y": 120,
+                "p": 0.5
+              },
+              {
+                "x": 90,
+                "y": 160,
+                "p": 0.6
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "written": {
+    "paper": "lined",
+    "paperColor": "cream",
+    "pages": [
+      {
+        "id": "sommaire",
+        "strokeCount": 1
+      },
+      {
+        "id": "semaine",
+        "paper": "blank",
+        "paperColor": "white",
+        "size": {
+          "width": 841.89,
+          "height": 595.28
+        },
+        "pdf": {
+          "ref": "5f0c7a52-8a41-4c0b-9d53-2f7f6f0f1c11.pdf",
+          "page": 4,
+          "width": 841.89,
+          "height": 595.28
+        },
+        "images": [
+          {
+            "id": "i1",
+            "ref": "0d7b1c3e-6a2f-4e58-b1c9-7e0a4d5c2b90.png",
+            "x": 500,
+            "y": 300,
+            "width": 200,
+            "ratio": 1,
+            "rotate": 0
+          }
+        ],
+        "texts": [
+          {
+            "id": "t1",
+            "text": "Lundi : soupe",
+            "x": 60,
+            "y": 80,
+            "width": 240,
+            "size": 24,
+            "color": "#23324d",
+            "rotate": 0
+          }
+        ],
+        "decorations": [
+          {
+            "id": "d1",
+            "type": "sticker",
+            "ref": "star",
+            "tone": "accent",
+            "x": 800,
+            "y": 90,
+            "size": 120,
+            "rotate": 0
+          }
+        ],
+        "strokeCount": 2
+      },
+      {
+        "id": "copie-1",
+        "paper": "blank",
+        "paperColor": "white",
+        "size": {
+          "width": 841.89,
+          "height": 595.28
+        },
+        "pdf": {
+          "ref": "5f0c7a52-8a41-4c0b-9d53-2f7f6f0f1c11.pdf",
+          "page": 4,
+          "width": 841.89,
+          "height": 595.28
+        },
+        "strokes": [
+          {
+            "id": "copie-2",
+            "tool": "pen",
+            "color": "#23324d",
+            "size": 3,
+            "points": [
+              {
+                "x": 100,
+                "y": 120,
+                "p": 0.5
+              },
+              {
+                "x": 140,
+                "y": 160,
+                "p": 0.6
+              }
+            ]
+          },
+          {
+            "id": "copie-3",
+            "tool": "pen",
+            "color": "#23324d",
+            "size": 3,
+            "points": [
+              {
+                "x": 300,
+                "y": 120,
+                "p": 0.5
+              },
+              {
+                "x": 340,
+                "y": 160,
+                "p": 0.6
+              }
+            ]
+          }
+        ],
+        "images": [
+          {
+            "id": "copie-4",
+            "ref": "0d7b1c3e-6a2f-4e58-b1c9-7e0a4d5c2b90.png",
+            "x": 500,
+            "y": 300,
+            "width": 200,
+            "ratio": 1,
+            "rotate": 0
+          }
+        ],
+        "texts": [
+          {
+            "id": "copie-5",
+            "text": "Lundi : soupe",
+            "x": 60,
+            "y": 80,
+            "width": 240,
+            "size": 24,
+            "color": "#23324d",
+            "rotate": 0
+          }
+        ],
+        "decorations": [
+          {
+            "id": "copie-6",
+            "type": "sticker",
+            "ref": "star",
+            "tone": "accent",
+            "x": 800,
+            "y": 90,
+            "size": 120,
+            "rotate": 0
+          }
+        ]
+      },
+      {
+        "id": "notes",
+        "strokeCount": 1
+      }
+    ]
+  }
+}

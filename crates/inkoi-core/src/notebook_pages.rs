@@ -790,6 +790,76 @@ mod tests {
         );
     }
 
+    /// Page dupliquée (#666) : l'interface fait la copie et l'écrit par l'enregistrement
+    /// ordinaire. Les deux règles du cœur dont elle dépend : une page écrite sans `strokes` garde
+    /// les siens (la page d'origine), et une page neuve n'a que ceux qu'on lui envoie (la copie
+    /// part donc avec les siens, lus avant : `duplicatePage`, `notebookPages.ts`).
+    #[test]
+    fn a_duplicated_page_is_stored_after_its_source_which_keeps_its_strokes() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let id = notebook(&store);
+        let pdf = json!({ "ref": "planificateur.pdf", "page": 4, "width": 841.89, "height": 595.28 });
+        write(
+            &store,
+            &id,
+            json!({ "pages": [
+                { "id": "a", "strokes": [stroke(1)] },
+                { "id": "b", "pdf": pdf, "strokes": [stroke(2), stroke(3)] },
+                { "id": "c", "strokes": [stroke(4)] }
+            ]}),
+        );
+        // La copie de « b », juste après elle, avec ses tracés sous d'autres identifiants ; les
+        // autres pages partent sans les leurs.
+        write(
+            &store,
+            &id,
+            json!({ "pages": [
+                { "id": "a", "strokeCount": 1 },
+                { "id": "b", "pdf": pdf, "strokeCount": 2 },
+                { "id": "b2", "pdf": pdf, "strokes": [stroke(12), stroke(13)] },
+                { "id": "c", "strokeCount": 1 }
+            ]}),
+        );
+        assert_eq!(
+            store.get_page(&id).unwrap().content["pages"],
+            json!([
+                { "id": "a", "strokes": [stroke(1)] },
+                { "id": "b", "pdf": pdf, "strokes": [stroke(2), stroke(3)] },
+                { "id": "b2", "pdf": pdf, "strokes": [stroke(12), stroke(13)] },
+                { "id": "c", "strokes": [stroke(4)] }
+            ])
+        );
+        // Chacune a sa ligne : effacer un tracé de la copie ne touche pas la page d'origine.
+        write(
+            &store,
+            &id,
+            json!({ "pages": [
+                { "id": "a", "strokeCount": 1 },
+                { "id": "b", "pdf": pdf, "strokeCount": 2 },
+                { "id": "b2", "pdf": pdf, "strokes": [stroke(13)] },
+                { "id": "c", "strokeCount": 1 }
+            ]}),
+        );
+        let found = store.notebook_pages(&id, &["b".into(), "b2".into()]).unwrap();
+        assert_eq!(found["b"], json!([stroke(2), stroke(3)]));
+        assert_eq!(found["b2"], json!([stroke(13)]));
+        // Ce que l'interface ne doit pas faire : une copie envoyée sans tracés, avec leur seul
+        // nombre (page jamais affichée, copiée sans les lire), est une page neuve et vide.
+        write(
+            &store,
+            &id,
+            json!({ "pages": [
+                { "id": "a", "strokeCount": 1 },
+                { "id": "b", "pdf": pdf, "strokeCount": 2 },
+                { "id": "b3", "pdf": pdf, "strokeCount": 2 },
+                { "id": "c", "strokeCount": 1 }
+            ]}),
+        );
+        let light = store.get_page_light(&id).unwrap().content;
+        assert_eq!(light["pages"][1]["strokeCount"], json!(2));
+        assert_eq!(light["pages"][2], json!({ "id": "b3", "pdf": pdf, "strokeCount": 0 }));
+    }
+
     #[test]
     fn notebook_pages_survive_the_trash() {
         let store = SqliteStore::open_in_memory().unwrap();
