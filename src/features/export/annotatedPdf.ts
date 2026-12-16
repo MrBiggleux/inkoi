@@ -102,6 +102,11 @@ export async function annotatedPdf(
   overlay: Uint8Array,
   sources: ReadonlyMap<string, Uint8Array>,
   title: string,
+  /**
+   * Reçoit le nombre de pages du carnet dont le fond n'a pas pu être posé (#669) : PDF absent ou
+   * illisible, page absente, ou page qui ne se copie pas. Elles sortent sur une feuille blanche.
+   */
+  report?: { missingPdfPages: number },
 ): Promise<Uint8Array> {
   const lib = await import('pdf-lib');
   const { PDFDocument, degrees } = lib;
@@ -146,6 +151,7 @@ export async function annotatedPdf(
     return bg && original && bg.page <= original.getPageCount() ? { bg, original } : null;
   });
   const placed = new Map<string, PDFEmbeddedPage | null>();
+  const unreadable = new Set<string>();
   for (const original of new Set(backgrounds.map((b) => b?.original))) {
     if (!original) continue;
     const wanted = backgrounds.filter((b) => b?.original === original).map((b) => b!.bg);
@@ -159,7 +165,14 @@ export async function annotatedPdf(
         right: crop.x + crop.width,
         top: crop.y + crop.height,
       });
-      for (const bg of wanted) if (bg.page - 1 === index) placed.set(pdfImageKey(bg), embedded);
+      // Page vierge (sans contenu) : rien à poser, rien ne manque. Sinon, une copie ou une pose
+      // qui échoue prive la page de son fond (#669).
+      const lost = !embedded && (!copies[i] || !!copies[i]!.node.Contents());
+      for (const bg of wanted)
+        if (bg.page - 1 === index) {
+          placed.set(pdfImageKey(bg), embedded);
+          if (lost) unreadable.add(pdfImageKey(bg));
+        }
     }
   }
 
@@ -174,6 +187,11 @@ export async function annotatedPdf(
     const page = out.addPage([width, height]);
     const background = backgrounds[index];
     const embedded = background ? placed.get(pdfImageKey(background.bg)) : null;
+    // Un fond attendu qui ne se pose pas (PDF absent ou illisible, page absente ou qui ne se
+    // copie pas) : la page sort sans lui, et c'est compté. Une page vierge n'est pas un manque.
+    const wanted = readPdfBackground(pages[index]?.pdf);
+    if (report && wanted && (!background || unreadable.has(pdfImageKey(wanted))))
+      report.missingPdfPages++;
     if (background && embedded) {
       const { bg, original } = background;
       const source = original.getPage(bg.page - 1);

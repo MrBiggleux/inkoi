@@ -28,6 +28,7 @@ export const exporting: Messages['exporting'] = {
   unavailable: 'Izvoz „{format}” nije dostupan za ovu vrstu stranice.',
   notExportable: 'Ova vrsta stranice ne može da se izveze.',
   noTable: 'Nema tabele za stranicu vrste {kind}',
+  printFailed: 'Štampanje nije moguće: {error}',
   printUnavailable: 'Štampanje nije moguće: prozor za štampanje nije dostupan.',
   htmlLang: 'sr-Latn',
   untitled: 'Bez naslova',
@@ -55,6 +56,18 @@ export const exporting: Messages['exporting'] = {
       other: 'Nedostaje {count} ukrasa: njihove slike nisu pronađene.',
     },
   },
+  // PDF pozadine beležnice (#669): stranica bez svoje pozadine prijavljuje se posle izvoza ili
+  // štampe.
+  pdfBackground: {
+    missing: {
+      one: '{count} stranici nedostaje PDF pozadina: PDF nije pronađen ili stranica nije čitljiva. Na njenom mestu ostaje prazno.',
+      few: '{count} stranicama nedostaje PDF pozadina: PDF nije pronađen ili stranice nisu čitljive. Na njihovom mestu ostaje prazno.',
+      other:
+        '{count} stranicama nedostaje PDF pozadina: PDF nije pronađen ili stranice nisu čitljive. Na njihovom mestu ostaje prazno.',
+    },
+  },
+  preparingPrint: 'Priprema štampe…',
+  preparingPrintProgress: 'Priprema štampe… {done}/{total}',
   // Fusnote (L1.1).
   footnotes: 'Fusnote',
   footnoteBack: 'Nazad na poziv fusnote {n}',

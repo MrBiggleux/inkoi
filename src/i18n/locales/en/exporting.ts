@@ -25,6 +25,7 @@ export const exporting: Messages['exporting'] = {
   unavailable: '“{format}” export is not available for this type of page.',
   notExportable: 'This type of page cannot be exported.',
   noTable: 'No table for a page of type {kind}',
+  printFailed: 'Cannot print: {error}',
   printUnavailable: 'Cannot print: the print window is unavailable.',
   htmlLang: 'en',
   untitled: 'Untitled',
@@ -49,6 +50,17 @@ export const exporting: Messages['exporting'] = {
       other: '{count} decorations are missing: their images cannot be found.',
     },
   },
+  // PDF backgrounds of a notebook (#669): a page output without its own is reported, after the
+  // export or the printout.
+  pdfBackground: {
+    missing: {
+      one: '{count} page is missing its PDF background: the PDF cannot be found or the page cannot be read. It stays blank in its place.',
+      other:
+        '{count} pages are missing their PDF background: the PDF cannot be found or the pages cannot be read. They stay blank in their place.',
+    },
+  },
+  preparingPrint: 'Preparing to print…',
+  preparingPrintProgress: 'Preparing to print… {done}/{total}',
   // Footnotes (L1.1).
   footnotes: 'Notes',
   footnoteBack: 'Back to the reference of note {n}',

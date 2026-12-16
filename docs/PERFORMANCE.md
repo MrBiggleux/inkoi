@@ -1447,6 +1447,130 @@ est celle de `main`.
   50 à 90 ms. Avant : jusqu'à 2,9 s.
 - Non mesuré : la bande des miniatures fermée (rien n'y est retracé), un vrai stylet, une vraie WebView.
 
+### Fond PDF à l'impression (#669, 16 décembre 2026)
+
+Un carnet à fond PDF s'imprimait sur une feuille blanche : `printableHtml` ne lisait que les images posées sur les
+pages. Il imprime maintenant chaque page PDF sous l'encre, rendue en image pour la feuille
+(`export/printPdfPages.ts`).
+
+**Deux voies, une retenue.** Imprimer le PDF annoté lui-même (celui de l'export, fond vectoriel) demanderait de le
+charger dans un iframe puis d'appeler `print()` sur ce cadre : WKWebView (macOS) l'affiche par PDFKit, hors de
+portée de `contentWindow.print()` ; WebView2 l'ouvre dans la visionneuse d'Edge, dont l'impression depuis un cadre
+n'est pas documentée ; WebKitGTK n'a pas de visionneuse intégrée sûre selon les versions ; et Chromium sans écran, le
+seul moteur essayable ici, n'affiche pas de PDF du tout. Rien de cela n'était vérifiable dans les trois WebView.
+Les images passent partout où le HTML s'imprime déjà (décorations, encre, papier, #664), et le reste du carnet ne
+change pas de chemin. Voie retenue : **les images**, à une définition choisie pour la feuille.
+
+**Méthode.** `scripts/impression-carnet.mjs` (PDF fabriqués par pdf-lib, aucun fichier du commerce) contre
+`npm run dev` (moteur de démonstration), Chromium 158 sans écran (Playwright), conteneur Linux à 4 cœurs (Intel Xeon
+2,3 GHz). L'impression est le HTML de `printableHtml`, imprimé par `page.pdf` de Chromium (format de feuille pris
+dans le CSS) ; l'export est `exportPage(page, 'pdf')`.
+
+**Lisibilité du petit texte.** Une page A4 de lignes de 4 à 8 points (mots et heures tirés au hasard), rendue comme
+pour l'impression, agrandie à 600 ppp (comme le pilote d'une imprimante), lue par `tesseract` 5.3 ; référence : le
+PDF vectoriel rendu à 600 ppp. « Écart » : différence moyenne de gris avec la référence sur les pixels d'encre (0 à
+255).
+
+| Rendu de la page A4   | JPEG   | Écart | 4 pt   | 5 pt   | 6 pt  | 7 pt  | 8 pt  |
+| --------------------- | ------ | ----- | ------ | ------ | ----- | ----- | ----- |
+| Vectoriel (référence) | —      | 0     | 100 %  | 100 %  | 100 % | 100 % | 100 % |
+| 150 ppp, JPEG 0,85    | 159 Ko | 72,8  | 98,6 % | 99,8 % | 100 % | 100 % | 100 % |
+| 150 ppp, JPEG 0,9     | 181 Ko | 72,9  | 99,5 % | 99,6 % | 100 % | 100 % | 100 % |
+| 200 ppp, JPEG 0,9     | 281 Ko | 58,3  | 99,8 % | 100 %  | 100 % | 100 % | 100 % |
+| 300 ppp, JPEG 0,85    | 447 Ko | 50,3  | 100 %  | 100 %  | 100 % | 100 % | 100 % |
+| **300 ppp, JPEG 0,9** | 505 Ko | 50,2  | 100 %  | 100 %  | 100 % | 100 % | 100 % |
+
+- Le texte de 6 à 8 points se lit sans faute dès 150 ppp (1 240 pixels de large, la définition de l'export SVG) ;
+  les fautes commencent à 4 et 5 points. Mais à l'œil, le 6 points à 150 ppp est flou et entouré des halos du JPEG ;
+  à 300 ppp, il est proche du vectoriel. **Retenu : 300 ppp, JPEG 0,9** (`PRINT_DPI`, `PRINT_JPEG_QUALITY`), pour
+  l'impression seulement : l'export SVG garde ses 1 240 pixels.
+- La définition est celle de la **place de la page sur sa feuille** : 2 480 pixels pour une page A4, 3 508 pour une
+  page en paysage (feuille en paysage), 1 754 pour une page de 2 000 unités (ajustée en hauteur). Surface bornée à
+  16,7 millions de pixels (`MAX_PRINT_PIXELS`, la limite des canevas de WebKit sur iPad).
+
+**Superposition de l'impression et de l'export.** Carnet de sept pages : A4, A4 en paysage, A5, page de PDF tournée
+(`Rotate 90`), page rognée (`CropBox` de 420 × 560 points, avec des repères hors de la zone affichée), PDF en paysage
+sur une page A4, page sans PDF ; encre orange, image cyan et autocollant sur la première. Les deux PDF sont rendus
+par pdf.js à deux pixels par unité de page ; les repères de couleur des quatre coins, l'encre et l'image sont
+retrouvés dans les deux, et leur écart mesuré en millimètres de la page.
+
+| Page                       | Écart max. des repères | Écart de gris moyen (0 à 255) |
+| -------------------------- | ---------------------- | ----------------------------- |
+| A4 (encre, image, sticker) | 0,07 mm                | 0,27                          |
+| A4 en paysage              | 0,15 mm                | 0,45                          |
+| A5                         | 0,04 mm                | 0,41                          |
+| Page tournée (`Rotate`)    | 0,15 mm                | 0,36                          |
+| Page rognée (`CropBox`)    | 0,11 mm                | 0,45                          |
+| PDF en paysage sur un A4   | 0,10 mm                | 0,22                          |
+| Page sans PDF              | 0 mm                   | 0                             |
+
+- Les repères hors de la zone rognée ne paraissent ni dans l'un ni dans l'autre ; la page tournée sort dans le sens
+  de l'écran. Feuilles imprimées : A4 en portrait, en paysage pour les pages plus larges que hautes, la page A5
+  ajustée à son A4.
+- L'écart (0,15 mm au plus, un demi-pixel du JPEG à 300 ppp) vient de l'arrondi du cadre (`pdfFrame`, au dixième
+  d'unité) et de l'échantillonnage de l'image ; l'export pose la page vectorielle.
+- PDF absent : les autres pages s'impriment, les deux pages qui le portaient sortent blanches à leur place, et
+  `missingPdfPages` vaut 2 (dit à l'utilisateur, `reportMissing`).
+
+**Durée et mémoire** (`printPage`, fenêtre d'impression remplacée par un relevé ; planificateur fabriqué de 100 ou
+200 pages A4, une page par page du carnet, 20 tracés de 20 points par page). « Rendu » : pages PDF rendues ;
+« fenêtre » : moment où `print()` serait appelé, images décodées. Mémoire : somme de la mémoire résidente des
+processus du navigateur, relevée toutes les 50 ms ; elle ne redescend pas d'une passe à l'autre (les images d'une
+passe sont gardées 60 s, jusqu'au retrait de l'iframe), seul l'écart au départ de chaque passe se compare.
+
+| Carnet                        | Rendu des pages | Chargement de l'iframe | Fenêtre d'impression | Mémoire (max. − départ) |
+| ----------------------------- | --------------- | ---------------------- | -------------------- | ----------------------- |
+| 100 pages, sans fond (témoin) | —               | 0,2 s                  | 0,2 s                | +38 Mo                  |
+| 100 pages à fond PDF          | 7,2 à 8,7 s     | 7,5 à 9,0 s            | 10,2 à 11,6 s        | +100 à +340 Mo          |
+| 200 pages, sans fond (témoin) | —               | 0,5 s                  | 0,5 s                | +86 Mo                  |
+| 200 pages à fond PDF          | 15,1 à 17,9 s   | 15,7 à 18,6 s          | 20,8 à 24,0 s        | +205 à +266 Mo          |
+
+- **Une page à la fois** : rendue par pdf.js dans un canevas, encodée en JPEG dans un `Blob` (`toBlob`, jamais en
+  base64), le canevas vidé et la page libérée (`page.cleanup()`) avant la suivante. La mémoire ne suit pas le
+  nombre de pages : 200 pages coûtent moins que deux fois 100.
+- **Poids** : 30,4 Mo d'images pour 100 pages de planificateur, 60,8 Mo pour 200 (300 Ko par page). Le HTML imprimé
+  ne porte que leurs adresses `blob:` (+35 Ko pour 100 pages) ; en base64, il aurait pris 81 Mo de texte de plus pour
+  200 pages. Les adresses sont révoquées au retrait de l'iframe, 60 s après `print()`.
+- **Décodage avant la fenêtre** : 2,6 s pour 100 pages, 5 à 5,5 s pour 200, quatre images à la fois (une page
+  décodée occupe 35 Mo). Décodées une à une, 200 pages prenaient 7 s.
+- **L'attente se voit** : le bouton « Imprimer… » de la fenêtre d'export devient « Préparation de l'impression…
+  12/200 » avec l'icône d'attente (immobile si « réduire les animations » est actif), le focus restant sur le
+  bouton, qui garde ce texte pour nom. Une zone `role="status"` hors du bouton, masquée à l'œil, l'annonce aux
+  lecteurs d'écran : au début, puis à chaque quart, jamais à chaque page. Depuis le menu de la page, un message le
+  dit. Un carnet sans fond PDF ne rend rien : même HTML qu'avant, au caractère près (`printPdf.test.ts`, relevé de
+  `main`).
+- **Fermer la fenêtre annule** (Échap, croix ou clic à côté) : le rendu s'arrête après la page en cours, les images
+  déjà rendues sont libérées aussitôt, l'iframe n'est pas posée (ou retirée sans attendre), rien ne s'imprime et
+  rien n'est annoncé. Le signal est vérifié entre deux pages, avant l'iframe, pendant le décodage (aucun nouveau
+  décodage ne commence) et juste avant `print()`.
+- **Rendu « pour l'impression »** (`intent: 'print'` de pdf.js). Comparé au rendu d'écran sur une page fabriquée
+  (texte de 6 à 10 points, champ de texte rempli, case à cocher, liste, lien, trois tampons) : texte, champs et lien
+  identiques au pixel près ; seuls changent les tampons qui le demandent, celui marqué « écran seulement » ne sort
+  plus et celui marqué « papier seulement » sort, comme depuis une visionneuse de PDF. Retenu : l'image est la même
+  ou plus fidèle au papier, et pdf.js n'y cadence plus le rendu par `requestAnimationFrame` (pdf.js 6.5 ne s'en
+  sert que pour l'écran), suspendu dans une fenêtre cachée : changer de fenêtre pendant la préparation ne devrait
+  plus la mettre en pause (non vérifié dans une fenêtre cachée). Banc repassé avec ce rendu : superposition et lisibilité identiques au centième près, même poids
+  d'images, et 100 pages un peu plus rapides (rendu 6,6 à 6,8 s, fenêtre d'impression 9,1 à 9,3 s, deux passes).
+- **Non mesurés** : l'application de bureau elle-même, WebView2, WebKitGTK, une vraie imprimante, et le temps que
+  met le moteur d'impression à mettre les feuilles en page après `print()`. La reprise d'une préparation dans une
+  fenêtre WKWebView cachée, avec le rendu « pour l'impression », n'a pas été refaite sur macOS.
+
+**Relecture sur macOS** (un planificateur réel de 100 pages A4, importé par le champ d'import de l'application et
+annoté d'un trait ; le fichier reste sur le poste de l'auteur ; relevé sur `6419663`, avant le rendu « pour
+l'impression ») :
+
+| Moteur                | `printableHtml` | Images `blob:` | Poids des images | Fond manquant |
+| --------------------- | --------------- | -------------- | ---------------- | ------------- |
+| Chromium (Playwright) | 3,7 à 4,4 s     | 100            | 27,2 Mo          | aucun         |
+| WebKit (Playwright)   | 5,5 s           | 100            | 45,3 Mo          | aucun         |
+| WKWebView (macOS)     | 4,1 à 4,5 s     | 100            | 45,3 Mo          | aucun         |
+
+- HTML imprimé de 62 Ko. La CSP de l'application (`img-src … blob:`) laisse passer les images.
+- Imprimé vers un PDF par `WKWebView.printOperation` (4,9 s) : les 100 fonds sont là, l'encre par-dessus. Sur la page
+  comparée au PDF d'origine, décalage de 0 à 0,18 mm, écart de gris moyen de 1,7 sur 255 (1,6 par Chromium).
+- Dans une fenêtre WKWebView jamais affichée, la préparation n'avait pas abouti en cinq minutes ; tenue pour visible,
+  la même fenêtre finissait en 4 s : d'où le rendu « pour l'impression », sans `requestAnimationFrame`.
+
 ## Export PDF d'un livre (L1.5)
 
 Mesuré le 23 novembre 2026, build de production, 4 cœurs :

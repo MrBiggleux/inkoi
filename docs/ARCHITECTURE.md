@@ -2685,6 +2685,18 @@ Le bouton gomme des stylets (Surface Pen, Wacom) est reconnu via `event.buttons 
     qui les dit pourtant comprises à `CSS.supports`) l'imprime ajustée dans la largeur d'une feuille en portrait,
     sans déborder ni réduire le reste du document. Ces règles ne sont ajoutées qu'à un carnet qui a une telle
     page. L'aperçu d'une version et la page en lecture seule passent par cet export.
+  - **Fond PDF à l'impression** (#669, `printPdfPages.ts`) : chaque page PDF est rendue par pdf.js en JPEG, à
+    300 ppp sur la place que la page occupe sur sa feuille, **une à une** (canevas vidé, page libérée), et gardée
+    en `Blob` : le HTML imprimé ne porte que son adresse `blob:`, posée par `pdfBackgroundSvg` comme l'image de
+    l'export SVG (même place, `pdfFrame`). Rendu « pour l'impression » (`intent: 'print'` : drapeaux d'impression des annotations
+    suivis, pas de `requestAnimationFrame`, suspendu dans une fenêtre cachée). `printPage` attend que chaque
+    image soit décodée (quatre à la fois) avant `print()`, et révoque les adresses au retrait de l'iframe.
+    Fermer la fenêtre d'export annule (`signal` de `PrintOptions`) : rendu arrêté après la page en cours, images
+    libérées aussitôt, rien d'imprimé ni d'annoncé. Un PDF absent ou une page illisible laisse
+    la place blanche et se compte (`missingPdfPages`), comme dans les exports PDF (`annotatedPdf`, paramètre
+    `report`) et SVG ; l'appelant le dit (`reportMissing`, `decorNotice.ts`). Un carnet sans fond PDF imprime le
+    même HTML qu'avant (`printPdf.test.ts`). Banc d'essai dans un vrai navigateur :
+    `scripts/impression-carnet.mjs` (docs/PERFORMANCE.md, « Fond PDF à l'impression »).
   - **PDF** (`notebookToPdfDefinition`, `notebookPdf`) : pdfmake (0.3) ne donne qu'une taille de feuille à tout le
     document. Sans page à taille propre, c'est un A4, et le PDF sort de pdfmake tel quel. Sinon, la feuille est la
     plus petite qui contient chaque page, chaque dessin posé en haut à gauche de la sienne, à sa taille en points ;

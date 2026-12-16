@@ -9,7 +9,7 @@ import {
   Printer,
   type LucideIcon,
 } from 'lucide-react';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Modal } from '@/bestiaire/Modal';
 import { saveFile } from '@/lib/files';
 import { describeError, useT } from '@/i18n';
@@ -23,7 +23,7 @@ import {
   exportFormatsFor,
   exportPage,
   printPage,
-  reportMissingDecorations,
+  reportMissing,
   unplacedDecorations,
   type ExportFormat,
 } from './index';
@@ -44,11 +44,33 @@ const BookExportDialog = lazy(() =>
   import('@/features/book/BookExportDialog').then((m) => ({ default: m.BookExportDialog })),
 );
 
+/**
+ * Vrai quand la page `done` franchit un quart du total, la dernière exceptée (la fenêtre
+ * d'impression s'ouvre aussitôt) : l'avancement annoncé aux lecteurs d'écran, au plus trois fois.
+ */
+const crossesQuarter = (done: number, total: number) =>
+  done < total && Math.floor((done * 4) / total) > Math.floor(((done - 1) * 4) / total);
+
 export function ExportDialog({ pageId }: { pageId: string }) {
   const t = useT();
   const setDialog = useUiStore((s) => s.setDialog);
   const [page, setPage] = useState<Page | null>(null);
   const [busy, setBusy] = useState<ExportFormat | 'print' | null>(null);
+  // Pages PDF d'un carnet rendues pour l'impression (#669) : l'attente se voit, elle est montrée.
+  const [printing, setPrinting] = useState<{ done: number; total: number } | null>(null);
+  // Annonce aux lecteurs d'écran : le début de la préparation, puis chaque quart, pas chaque page.
+  const [announce, setAnnounce] = useState('');
+  // Fermer la fenêtre, de quelque façon que ce soit (Échap, croix, clic à côté), la démonte :
+  // l'impression en préparation est annulée (#669), rien ne s'imprime ni ne s'annonce.
+  const printSignal = useRef<AbortSignal | undefined>(undefined);
+  useEffect(() => {
+    // Astuce React : le contrôleur naît dans l'effet, pas dans un `useState`. En `StrictMode`,
+    // React monte, démonte et remonte chaque effet en développement : un contrôleur créé une fois
+    // serait annulé par le faux démontage et le resterait ; ici, le remontage en crée un neuf.
+    const controller = new AbortController();
+    printSignal.current = controller.signal;
+    return () => controller.abort();
+  }, []);
 
   // Page complète : contenu des fiches d'une base (#163), toutes les pages d'un carnet (#2).
   useEffect(() => void getFullPage(pageId).then(setPage), [pageId]);
@@ -62,8 +84,9 @@ export function ExportDialog({ pageId }: { pageId: string }) {
       const result = await exportPage(page, format, readLook(appearance));
       if (await saveFile(result.filename, result.data)) {
         toast(t('exporting.exported', { file: result.filename }), 'success');
-        // Décoration dont l'image est introuvable (#664) : dit, jamais passé sous silence.
-        reportMissingDecorations(result.missingDecorations);
+        // Décoration dont l'image est introuvable (#664), fond PDF illisible (#669) : dit,
+        // jamais passé sous silence.
+        reportMissing(result);
         close();
       }
     } catch (error) {
@@ -121,17 +144,51 @@ export function ExportDialog({ pageId }: { pageId: string }) {
         </div>
         <button
           className="btn"
-          disabled={!page || !!busy}
+          // Pendant l'impression, le bouton reste actif pour garder le focus (un bouton désactivé le
+          // rend à `<body>`) : il est seulement marqué occupé, et un second appui ne fait rien.
+          disabled={!page || (!!busy && busy !== 'print')}
+          aria-disabled={busy === 'print'}
+          aria-busy={busy === 'print'}
           onClick={async () => {
+            if (busy) return;
+            const signal = printSignal.current;
             setBusy('print');
-            const printed = await printPage(page!);
-            reportMissingDecorations(printed.missingDecorations);
-            setBusy(null);
-            close();
+            setAnnounce(t('exporting.preparingPrint'));
+            try {
+              const printed = await printPage(page!, {
+                signal,
+                onProgress: (done, total) => {
+                  setPrinting({ done, total });
+                  if (crossesQuarter(done, total))
+                    setAnnounce(t('exporting.preparingPrintProgress', { done, total }));
+                },
+              });
+              reportMissing(printed);
+              close();
+            } catch (error) {
+              // Fenêtre fermée pendant la préparation : l'impression est annulée, sans un mot.
+              if (signal?.aborted) return;
+              toast(t('exporting.printFailed', { error: describeError(error) }), 'error');
+            } finally {
+              setPrinting(null);
+              setBusy(null);
+              setAnnounce('');
+            }
           }}
         >
-          <Printer size={15} /> {t('exporting.print')}
+          {busy === 'print' ? <Loader2 size={15} className="spin" /> : <Printer size={15} />}{' '}
+          {busy !== 'print'
+            ? t('exporting.print')
+            : printing
+              ? t('exporting.preparingPrintProgress', printing)
+              : t('exporting.preparingPrint')}
         </button>
+        {/* Astuce React : une zone `role="status"` présente dès le premier rendu est lue par les
+            lecteurs d'écran quand son texte change, sans déplacer le focus. Hors du bouton : à
+            l'intérieur, Chromium ne compte pas son texte dans le nom du bouton, qui reste vide. */}
+        <p role="status" className="sr-only">
+          {announce}
+        </p>
       </div>
     </Modal>
   );

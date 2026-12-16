@@ -132,7 +132,7 @@ describe('décorations d’un document : sorties qui ne les reprennent pas', () 
 
 describe('ce qui n’a pas été repris est dit', () => {
   it('après une impression depuis le menu de la page : les décorations du document', () => {
-    reportPrinted(page(), { missingDecorations: 0 });
+    reportPrinted(page(), { missingDecorations: 0, missingPdfPages: 0 });
     expect(toasts()).toEqual([
       'Imprimé sans les 5 décorations de la page : une feuille imprimée a sa propre mise en page.',
     ]);
@@ -149,7 +149,7 @@ describe('ce qui n’a pas été repris est dit', () => {
 
   it('rien à dire : aucun message', () => {
     reportMissingDecorations(0);
-    reportPrinted(page(PLAIN), { missingDecorations: 0 });
+    reportPrinted(page(PLAIN), { missingDecorations: 0, missingPdfPages: 0 });
     expect(toasts()).toEqual([]);
   });
 });

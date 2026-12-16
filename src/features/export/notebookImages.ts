@@ -44,12 +44,15 @@ export function notebookPdfPages(content: unknown): PdfBackground[] {
 
 /**
  * Images des pages PDF d'un carnet (#108), pour l'export SVG : une à la fois (une page nette
- * pèse plusieurs Mo en mémoire). Une page illisible reste une feuille blanche.
+ * pèse plusieurs Mo en mémoire). Une page illisible reste une feuille blanche, et `missing`
+ * compte les pages du carnet qui la portent (#669) : l'appelant le dit.
  */
-export async function notebookPdfImageData(content: unknown): Promise<Map<string, string>> {
+export async function notebookPdfImageData(
+  content: unknown,
+): Promise<{ images: Map<string, string>; missing: number }> {
   const data = new Map<string, string>();
   const pages = notebookPdfPages(content);
-  if (!pages.length) return data;
+  if (!pages.length) return { images: data, missing: 0 };
   const { pdfPageImage } = await import('@/features/ink/pdfDocument');
   for (const bg of pages) {
     try {
@@ -58,5 +61,9 @@ export async function notebookPdfImageData(content: unknown): Promise<Map<string
       // PDF absent ou page illisible : la page s'exporte sur une feuille blanche.
     }
   }
-  return data;
+  const missing = readNotebook(content).pages.filter((page) => {
+    const bg = readPdfBackground(page.pdf);
+    return bg && !data.has(pdfImageKey(bg));
+  }).length;
+  return { images: data, missing };
 }

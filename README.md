@@ -155,7 +155,9 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   formes reconnues après un maintien (trait, rectangle, cercle, flèche), rejet de la paume dès qu'un stylet est détecté,
   images (import, collage, glisser-déposer) et zones de texte dans la police du carnet, sous l'encre, prises au lasso et
   exportées en PDF et SVG, **PDF à annoter** (une page du carnet par page du PDF, rendu à la demande par pdf.js ; export
-  du PDF annoté avec les pages d'origine vectorielles sous l'encre, au poids de l'original ; **liens du PDF** suivis avec l'outil Liens, au
+  du PDF annoté avec les pages d'origine vectorielles sous l'encre, au poids de l'original ; impression avec les
+  pages du PDF sous l'encre, rendues à 300 ppp pour la feuille, l'attente montrée sur un gros carnet ; un PDF
+  introuvable ou une page illisible n'arrête ni l'export ni l'impression, et c'est dit ; **liens du PDF** suivis avec l'outil Liens, au
   clavier aussi, avec retour à la page quittée et confirmation avant un lien sortant), 16 papiers
   (lignée, Seyès, Cornell, partition, tablature, millimétré, isométrique, storyboard, liste de tâches…) en 4 teintes dont ardoise
 - 🗃️ **Espaces** : plusieurs arborescences dans la même base (travail, livre, maison…), sélecteur en tête du panneau

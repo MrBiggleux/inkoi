@@ -224,6 +224,59 @@ export const pdfPageImage = async (bg: PdfBackground, width = 1240): Promise<str
   pageImage(await pdfDocument(bg.ref), bg.page, width);
 
 /**
+ * Pixels d'une page rendue pour l'impression, au plus (#669) : 16 777 216 est la plus grande
+ * surface de canevas que WebKit accepte sur iPad et iPhone ; un A4 en paysage à 300 ppp en fait
+ * 8,7 millions.
+ */
+export const MAX_PRINT_PIXELS = 16_777_216;
+
+/** Qualité des pages rendues pour l'impression (#669), mesurée dans docs/PERFORMANCE.md. */
+export const PRINT_JPEG_QUALITY = 0.9;
+
+/**
+ * Page PDF rendue pour l'impression d'un carnet (#669) : `width` pixels de large, en JPEG, dans
+ * un `Blob` (jamais en base64 : 200 pages nettes pèseraient des centaines de Mo de texte). Le
+ * canevas est vidé dès l'image encodée, et pdf.js libère ce que la page a chargé : une seule page
+ * est en mémoire à la fois. Rejetée si la page est absente ou illisible.
+ */
+export async function pdfPagePrintBlob(
+  bg: PdfBackground,
+  width: number,
+  quality = PRINT_JPEG_QUALITY,
+): Promise<Blob> {
+  const doc = await pdfDocument(bg.ref);
+  const page = await doc.getPage(bg.page);
+  const canvas = document.createElement('canvas');
+  try {
+    const base = page.getViewport({ scale: 1 });
+    // Surface bornée : la largeur est réduite d'autant, la page garde ses proportions.
+    const fit = Math.min(
+      1,
+      Math.sqrt(MAX_PRINT_PIXELS / (width * width * (base.height / base.width))),
+    );
+    const viewport = page.getViewport({ scale: (width * fit) / base.width });
+    canvas.width = Math.max(1, Math.floor(viewport.width));
+    canvas.height = Math.max(1, Math.floor(viewport.height));
+    // Rendu « pour l'impression » : les annotations y suivent leurs drapeaux d'impression (un
+    // tampon « écran seulement » ne sort pas, un « papier seulement » sort), comme sur une
+    // imprimante. Et pdf.js n'y cadence pas le rendu par `requestAnimationFrame`, suspendu dans
+    // une fenêtre cachée : changer de fenêtre pendant la préparation ne devrait pas l'arrêter.
+    await page.render({ canvas, viewport, intent: 'print' }).promise;
+    return await new Promise<Blob>((resolve, reject) =>
+      canvas.toBlob(
+        (blob) => (blob ? resolve(blob) : reject(new PdfUnreadable(bg.ref))),
+        'image/jpeg',
+        quality,
+      ),
+    );
+  } finally {
+    canvas.width = 0;
+    canvas.height = 0;
+    page.cleanup();
+  }
+}
+
+/**
  * Première page d'un PDF joint, pour sa vignette. Ouvert à part et refermé aussitôt : il ne prend la
  * place d'aucun PDF gardé ouvert par un carnet (`documents`).
  */

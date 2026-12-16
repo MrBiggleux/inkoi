@@ -4,70 +4,141 @@ import { pageToHtml } from './html';
 import { withPageImages } from './images';
 import { decorImageData, notebookDecorations } from './decorImages';
 import { notebookImageData } from './notebookImages';
+import { notebookPdfPrintImages, stopIfAborted } from './printPdfPages';
 import { withPageTrees } from './pageTrees';
 import { withBlockRefs } from './blockRefs';
 import { withSheetCharts } from './sheetCharts';
 
-/** Ce qui part à l'imprimante, et ce qui n'a pas pu y être mis. */
-export interface Printable {
-  html: string;
+/** Ce qu'une impression n'a pas pu reprendre, pour que l'appelant le dise. */
+export interface PrintReport {
   /** Décorations d'un carnet dont l'image n'a pas pu être lue (#664) : elles manquent. */
   missingDecorations: number;
+  /** Pages d'un carnet imprimées sans leur fond PDF (#669) : PDF absent ou page illisible. */
+  missingPdfPages: number;
+}
+
+/** Ce qui part à l'imprimante, et ce qui n'a pas pu y être mis. */
+export interface Printable extends PrintReport {
+  html: string;
+  /**
+   * Rend la mémoire des pages PDF rendues pour l'impression (#669), lues par le HTML à leur
+   * adresse `blob:` : à appeler une fois l'impression faite, jamais avant.
+   */
+  release(): void;
+}
+
+export interface PrintOptions {
+  size?: 'A4' | 'A5';
+  /**
+   * Pages PDF d'un carnet rendues pour l'impression, et leur total (#669) : l'attente se voit
+   * sur un gros carnet, l'appelant la montre.
+   */
+  onProgress?: (done: number, total: number) => void;
+  /**
+   * Annule l'impression (#669) : la fenêtre d'export fermée pendant la préparation. Le rendu
+   * s'arrête après la page en cours, les images rendues sont libérées, rien n'est imprimé, et
+   * l'appel est rejeté avec la raison de l'annulation.
+   */
+  signal?: AbortSignal;
 }
 
 /**
  * HTML imprimé d'une page (styles d'impression A4, ou A5 pour une fiche de recette, D7.4). Un
- * carnet y porte ses images (#107) et ses décorations (#664), lues dans les pièces jointes.
+ * carnet y porte ses images (#107), ses décorations (#664) et ses fonds PDF (#669), rendus pour
+ * la feuille (`notebookPdfPrintImages`). Sans fond PDF, le HTML est celui d'avant #669.
  */
 export async function printableHtml(
   page: Page,
-  { size = 'A4' }: { size?: 'A4' | 'A5' } = {},
+  { size = 'A4', onProgress, signal }: PrintOptions = {},
 ): Promise<Printable> {
   const notebook = page.kind === 'notebook';
   const images = notebook ? await notebookImageData(page.content) : undefined;
   const decor = notebook ? await decorImageData(notebookDecorations(page.content)) : undefined;
-  // Images en pièces jointes (ADR 0020) : incorporées, après les blocs cités d'autres pages.
-  const exported = pageToHtml(
-    await withPageImages(await withBlockRefs(await withSheetCharts(withPageTrees(page)))),
-    images,
-    decor?.images,
-  );
-  return {
-    html: size === 'A4' ? exported : exported.replaceAll('size: A4', `size: ${size}`),
-    missingDecorations: decor?.missing ?? 0,
+  const pdf = notebook ? await notebookPdfPrintImages(page.content, onProgress, signal) : undefined;
+  try {
+    // Images en pièces jointes (ADR 0020) : incorporées, après les blocs cités d'autres pages.
+    const exported = pageToHtml(
+      await withPageImages(await withBlockRefs(await withSheetCharts(withPageTrees(page)))),
+      pdf?.images.size ? new Map([...images!, ...pdf.images]) : images,
+      decor?.images,
+    );
+    return {
+      html: size === 'A4' ? exported : exported.replaceAll('size: A4', `size: ${size}`),
+      missingDecorations: decor?.missing ?? 0,
+      missingPdfPages: pdf?.missing ?? 0,
+      release: () => pdf?.release(),
+    };
+  } catch (error) {
+    pdf?.release();
+    throw error;
+  }
+}
+
+/** Images décodées en même temps, au plus : une page A4 décodée à 300 ppp occupe 35 Mo. */
+const DECODING = 4;
+
+/**
+ * Attend que chaque image du document imprimé soit chargée et décodée (#669) : une page PDF
+ * encore en chargement sortirait blanche. Quatre à la fois au plus : le décodage se fait hors du
+ * fil de l'interface, et la mémoire ne grossit pas avec le nombre de pages (le décodage d'une
+ * image n'est gardé que le temps de la suivante).
+ */
+async function imagesDecoded(win: Window, signal?: AbortSignal): Promise<void> {
+  const hrefs = new Set<string>();
+  for (const image of win.document.querySelectorAll('image')) {
+    const href = image.getAttribute('href') ?? image.getAttribute('xlink:href');
+    if (href?.startsWith('blob:')) hrefs.add(href);
+  }
+  const queue = [...hrefs];
+  const decodeNext = async (): Promise<void> => {
+    // Annulée : les décodages en cours finissent, aucun autre ne commence.
+    for (let href = queue.shift(); href && !signal?.aborted; href = queue.shift()) {
+      const img = new (win as Window & typeof globalThis).Image();
+      img.src = href;
+      // Une image qui ne se décode pas laisse sa page blanche, comme une page illisible.
+      await img.decode().catch(() => undefined);
+    }
   };
+  await Promise.all(Array.from({ length: Math.min(DECODING, queue.length) }, decodeNext));
 }
 
 /**
  * Imprime la page via un iframe caché contenant le HTML exporté (`printableHtml`). Rend ce qui
- * n'a pas pu être imprimé, pour que l'appelant le dise.
+ * n'a pas pu être imprimé, pour que l'appelant le dise. Annulée (`signal`) avant l'appel de
+ * `print()`, elle n'imprime rien, retire l'iframe et libère tout de suite les pages rendues.
  */
-export async function printPage(
-  page: Page,
-  options: { size?: 'A4' | 'A5' } = {},
-): Promise<Pick<Printable, 'missingDecorations'>> {
-  const { html, missingDecorations } = await printableHtml(page, options);
-  const frame = document.createElement('iframe');
-  frame.setAttribute('aria-hidden', 'true');
-  frame.tabIndex = -1;
-  Object.assign(frame.style, {
-    position: 'fixed',
-    right: '0',
-    bottom: '0',
-    width: '0',
-    height: '0',
-    border: '0',
-  });
-  document.body.appendChild(frame);
+export async function printPage(page: Page, options: PrintOptions = {}): Promise<PrintReport> {
+  const { signal } = options;
+  const { html, missingDecorations, missingPdfPages, release } = await printableHtml(page, options);
+  let frame: HTMLIFrameElement | undefined;
+  let printing = false;
   try {
+    stopIfAborted(signal);
+    frame = document.createElement('iframe');
+    frame.setAttribute('aria-hidden', 'true');
+    frame.tabIndex = -1;
+    Object.assign(frame.style, {
+      position: 'fixed',
+      right: '0',
+      bottom: '0',
+      width: '0',
+      height: '0',
+      border: '0',
+    });
+    document.body.appendChild(frame);
+    const loading = frame;
     await new Promise<void>((resolve) => {
-      frame.addEventListener('load', () => resolve(), { once: true });
-      frame.srcdoc = html;
+      loading.addEventListener('load', () => resolve(), { once: true });
+      loading.srcdoc = html;
     });
     const win = frame.contentWindow;
     if (!win) throw new Error(t('exporting.printUnavailable'));
     // Laisse le temps aux polices système de se charger avant la mise en page.
     await win.document.fonts?.ready;
+    await imagesDecoded(win, signal);
+    // Dernier moment pour annuler : après `print()`, la fenêtre d'impression est au système.
+    stopIfAborted(signal);
+    printing = true;
     await new Promise<void>((resolve) => {
       // `afterprint` n'est pas émis partout (WebKit) : on libère aussi après un délai de sécurité.
       const done = () => resolve();
@@ -77,8 +148,16 @@ export async function printPage(
       setTimeout(done, 1000);
     });
   } finally {
-    // Retrait différé : certains moteurs impriment de façon asynchrone après `print()`.
-    setTimeout(() => frame.remove(), 60_000);
+    const removed = frame;
+    const cleanup = () => {
+      removed?.remove();
+      release();
+    };
+    // Retrait différé : certains moteurs impriment de façon asynchrone après `print()`. Les
+    // pages PDF rendues partent avec l'iframe, pas avant. Rien d'imprimé (annulée, échec) :
+    // tout part aussitôt.
+    if (printing) setTimeout(cleanup, 60_000);
+    else cleanup();
   }
-  return { missingDecorations };
+  return { missingDecorations, missingPdfPages };
 }

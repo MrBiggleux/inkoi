@@ -323,9 +323,13 @@ export function PageMenu({ page, anchor, onClose, onRename, tree, onAddCover }: 
             icon={<Printer size={15} />}
             label={t('shell.pageMenu.print')}
             onClick={run(async () => {
-              const { printPage, reportPrinted } = await import('@/features/export');
+              const { printPage, reportPreparingPrint, reportPrinted } =
+                await import('@/features/export');
               const { getFullPage } = await import('@/features/export/fullPage');
               const full = await getFullPage(page.id);
+              // Carnet à fond PDF (#669) : ses pages sont rendues avant la fenêtre d'impression ;
+              // l'attente se voit, elle est dite.
+              reportPreparingPrint(full);
               // Décorations que la feuille ne porte pas (#664) : dit après l'impression.
               reportPrinted(full, await printPage(full));
             })}

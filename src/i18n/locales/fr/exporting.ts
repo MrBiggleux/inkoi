@@ -27,6 +27,7 @@ export const exporting = {
   unavailable: 'Export « {format} » indisponible pour ce type de page.',
   notExportable: 'Ce type de page ne peut pas être exporté.',
   noTable: 'Pas de tableau pour une page de type {kind}',
+  printFailed: 'Impression impossible : {error}',
   printUnavailable: "Impression impossible : fenêtre d'impression indisponible.",
   /** Attribut `lang` des pages HTML exportées (code BCP 47). */
   htmlLang: 'fr',
@@ -57,6 +58,18 @@ export const exporting = {
       other: '{count} décorations manquent : leur image est introuvable.',
     },
   },
+  // Fonds PDF d'un carnet (#669) : une page sortie sans le sien est dite, après l'export ou
+  // l'impression.
+  pdfBackground: {
+    missing: {
+      one: '{count} page n’a pas son fond PDF : le PDF est introuvable ou la page illisible. Elle reste blanche à sa place.',
+      other:
+        '{count} pages n’ont pas leur fond PDF : le PDF est introuvable ou ces pages sont illisibles. Elles restent blanches à leur place.',
+    },
+  },
+  /** Impression d'un carnet à fond PDF (#669) : ses pages sont rendues avant la fenêtre d'impression. */
+  preparingPrint: 'Préparation de l’impression…',
+  preparingPrintProgress: 'Préparation de l’impression… {done}/{total}',
   // Notes de bas de page (L1.1).
   footnotes: 'Notes',
   footnoteBack: 'Revenir à l’appel de la note {n}',

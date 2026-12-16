@@ -376,6 +376,32 @@ sont des références immuables : le parent peut être vérifié autant qu'on ve
 référence change. L'essai (`PageStrip.test.tsx`) compte les appels de `strokeOutline` d'un rendu à l'autre, plutôt
 que de mesurer un temps.
 
+### Montrer une attente sans perdre le focus : `aria-disabled`, `role="status"` et annulation (#669)
+
+Imprimer un carnet de 200 pages à fond PDF prend une vingtaine de secondes : les pages sont rendues une à une avant
+la fenêtre d'impression. Le bouton « Imprimer… » de la fenêtre d'export montre l'avancement (« Préparation de
+l'impression… 12/200 »). Deux pièges :
+
+- **`disabled` sur le bouton qui a le focus** : le navigateur le lui retire, et il retombe sur `<body>` (ce que
+  docs/UI.md §4 interdit). Le bouton reste donc actif, marqué `aria-disabled` et `aria-busy`, et son gestionnaire
+  ne fait rien tant que l'impression n'est pas finie. Les autres boutons, eux, sont vraiment désactivés : ils n'ont
+  pas le focus.
+- **Annoncer l'avancement, sans vider le nom du bouton** : le texte reste directement dans le bouton, c'est son nom.
+  Un `<span role="status">` placé dedans le vidait : Chromium ne compte pas le texte d'une région « status » dans
+  le nom de son ancêtre, et l'arbre d'accessibilité donnait au bouton un nom vide, même au repos. L'annonce passe
+  par une zone `role="status"` **à côté** du bouton, masquée à l'œil (`.sr-only`) et rendue dès le premier rendu
+  (une région ajoutée au moment de l'annonce n'est pas lue). Elle reçoit le début de la préparation, puis chaque
+  quart franchi : une annonce par page couvrirait tout le reste. React n'a qu'à changer ce texte (état `announce`,
+  mis à jour par le rappel `onProgress`).
+- **Annuler à la fermeture, et `StrictMode`** : fermer la fenêtre la démonte ; l'effet qui crée l'`AbortController`
+  l'annule dans son nettoyage, et `printPage` s'arrête. Le contrôleur naît **dans l'effet**, pas dans un
+  `useState` : en développement, `StrictMode` monte, démonte puis remonte chaque effet, et un contrôleur créé une
+  seule fois serait annulé par ce faux démontage, pour toujours. Le signal du contrôleur vivant est gardé dans un
+  `useRef`. Côté Angular, c'est un `Subject` émis dans `ngOnDestroy` et un `takeUntil` ; côté C#, un
+  `CancellationTokenSource` annulé dans `Dispose`.
+- **Côté Angular** : même chose avec `[attr.aria-disabled]` et un `LiveAnnouncer` du CDK, ou le même `role` dans le
+  gabarit. Côté C# (WPF), l'équivalent est `AutomationProperties.LiveSetting`.
+
 ### Un magasin qui envoie des opérations, pas son état entier (#665)
 
 Avant #665, `store/decorLibrary.ts` réécrivait toute la liste « Mes images » à chaque changement

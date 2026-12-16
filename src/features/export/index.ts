@@ -24,7 +24,12 @@ import { databaseDocument, pageTable, pageTables } from './table';
 
 export { printPage } from './print';
 export { unplacedDecorations } from './decorImages';
-export { reportMissingDecorations, reportPrinted } from './decorNotice';
+export {
+  reportMissing,
+  reportMissingDecorations,
+  reportPreparingPrint,
+  reportPrinted,
+} from './decorNotice';
 
 export type ExportFormat = 'pdf' | 'docx' | 'markdown' | 'html' | 'csv' | 'xlsx' | 'svg' | 'png';
 
@@ -95,11 +100,17 @@ export interface ExportResult {
    * au fichier, et l'appelant le dit.
    */
   missingDecorations: number;
+  /**
+   * Pages d'un carnet sorties sans leur fond PDF (#669, PDF absent ou page illisible) : elles
+   * sont blanches à sa place, et l'appelant le dit.
+   */
+  missingPdfPages: number;
 }
 
 /** Ce qu'un export n'a pas pu reprendre, relevé pendant le rendu. */
 interface Report {
   missingDecorations: number;
+  missingPdfPages: number;
 }
 
 /**
@@ -182,14 +193,15 @@ async function render(
         return text(pageDiagramSvg(page.content).svg);
       }
       // Pages PDF (#108) : en images dans le SVG.
-      const [images, pdfImages, decor] = await Promise.all([
+      const [images, pdf, decor] = await Promise.all([
         notebookImageData(page.content),
         notebookPdfImageData(page.content),
         decorImageData(notebookDecorations(page.content)),
       ]);
       report.missingDecorations = decor.missing;
+      report.missingPdfPages = pdf.missing;
       return text(
-        notebookToSvg(heading, page.content, new Map([...images, ...pdfImages]), decor.images),
+        notebookToSvg(heading, page.content, new Map([...images, ...pdf.images]), decor.images),
       );
     }
     case 'docx': {
@@ -255,7 +267,7 @@ async function annotatedNotebookPdf(
       // PDF d'origine absent : sa zone reste blanche, les annotations sont gardées.
     }
   }
-  const bytes = await annotatedPdf(page.content, overlay, sources, heading);
+  const bytes = await annotatedPdf(page.content, overlay, sources, heading, report);
   return new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/pdf' });
 }
 
@@ -270,7 +282,7 @@ export async function exportPage(
     throw new Error(t('exporting.unavailable', { format: FORMAT_LABELS[format]?.label ?? format }));
   }
   const { extension, mime } = FORMAT_LABELS[format];
-  const report: Report = { missingDecorations: 0 };
+  const report: Report = { missingDecorations: 0, missingPdfPages: 0 };
   const data = await render(
     page,
     format,
