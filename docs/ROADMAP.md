@@ -448,6 +448,12 @@ parallèle, sur le modèle de Jira)
 - `fix(editor): une frappe entre deux blocs voisins échangés puis remis en place n'est pas perdue` (M). Limite écrite à la fusion de la PR #604 (issue #592), acceptée le 6 décembre 2026 (#608).
 - `fix(editor): un bloc supprimé exprès ne revient pas après un doublon réglé` (S). Limite écrite à la fusion de la PR #604 (issue #592), acceptée le 6 décembre 2026 (#609).
 - `feat(core): faire une copie modifiable d'une page dont le journal n'arrive pas` (M). Depuis la PR #648 (#646), une page reçue d'un autre appareil avant son journal Yjs se lit et ne s'écrit plus : document, diagramme, et carnet entier dès qu'une de ses pages attend (#649).
+- `fix(editor): les modifications d'un document dont l'état ne finit pas par un paragraphe sont perdues à la réouverture` (M). Signalé par l'auteur le 8 décembre 2026 (0.2.0-beta.9, macOS) : sur la page « Bienvenue dans Inkoi », un dégradé posé sur le titre « Pour commencer » depuis l'onglet Format s'affiche, puis a dispar… (#635).
+- `fix(core): réparer les pages dont des écritures attendent depuis #635 (combler l'écriture perdue à l'ouverture)` (M). #635 (corrigé par #637, version 0.2.0-beta.10) : avant ce correctif, la première écriture de chaque ouverture d'une page par l'éditeur (le paragraphe vide ajouté en fin de document, horloge 0 de so… (#638).
+- `fix(core): une page tenue en Yjs restaurée de la corbeille perd ce qu'un autre appareil y a ajouté entre-temps` (M). Trouvé le 8 décembre 2026 pendant la relecture de la PR #643 (tableau blanc, lot W1.1), puis confirmé sur `main` (commit `e87132f`, version 0.2.0-beta.11) par des essais avec de vrais passages de s… (#644).
+- `fix(core): une écriture faite pendant qu'un journal manque retire ce qu'un autre appareil a ajouté` (L). Trouvé le 9 décembre 2026 par la PR #645 (retour de la corbeille, #644), qui le décrit sans le corriger, puis confirmé sur `main` (commit `e87132f`, version 0.2.0-beta.11) par un essai avec de vrai… (#646).
+- `fix(core): une page importée d'une archive revient derrière son état Yjs` (M). Trouvé le 9 décembre 2026 par la PR #645 (retour de la corbeille, #644), qui l'a sondé avec de vrais passages de synchronisation et l'a laissé à décider (#647).
+- `feat(sync): signaler les fichiers du coffre que l'outil de synchronisation n'a pas téléchargés` (M). Trouvé le 12 décembre 2026 sur les appareils de l'auteur : un Mac et un PC reliés au même coffre, rangé dans un dossier qu'un client de synchronisation de fichiers (ici celui d'un NAS) recopie sur… (#659).
 
 **C4a. IA d'écriture**
 
@@ -802,6 +808,8 @@ premiers lots de G1, qui touchent l'encre que le tableau reprend ; le prototype 
   en copie ; création du mode tableau retirée.
 - `feat(editor): bloc tableau blanc dans un document` (M, W1.5). Par référence à la page, avec l'aperçu d'un cadre.
 - `feat(whiteboard): modèles de tableau blanc` (S, W1.3). Rétrospective, SWOT, carte d'empathie, semaine.
+- `feat(core): tableau blanc tenu en Yjs dès sa création` (M). ADR 0023 § 4, amendements du 8 décembre 2026, « Ce que la règle ne couvre pas », **copie figée lue seule** : un appareil à jour qui rejoint et ne trouve dans le coffre que la version de l'appareil… (#653).
+- `feat(core): l'archive emporte les états Yjs des tableaux blancs` (M). Depuis #653 (PR #654), un tableau blanc est tenu en Yjs dès sa création, et un tableau **sans état d'enveloppe** n'a pas été créé ici : il se lit, ne s'écrit pas, et n'est jamais amorcé (ADR 0023 §… (#656).
 
 ### Plus tard
 

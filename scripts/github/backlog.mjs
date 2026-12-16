@@ -3086,6 +3086,362 @@ Dans l'avis de lecture seule, une action **« Faire une copie modifiable »** : 
 - Protéger contre un appareil resté sur une version d'avant #648 : impossible sans changer le format, dit dans les notes de version.`,
   },
   {
+    cle: 'B3.10',
+    numero: 635,
+    epique: 'B3',
+    titre:
+      "fix(editor): les modifications d'un document dont l'état ne finit pas par un paragraphe sont perdues à la réouverture",
+    taille: 'M',
+    dependances: [],
+    domaines: ['editor', 'storage'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{B3}} · **Phase :** 3 · **Taille :** M · **Priorité :** haute
+
+## Contexte
+
+Signalé par l'auteur le 8 décembre 2026 (0.2.0-beta.9, macOS) : sur la page « Bienvenue dans Inkoi », un dégradé posé sur le titre « Pour commencer » depuis l'onglet Format s'affiche, puis a disparu quand on revient sur la page après en avoir ouvert une autre.
+
+Le défaut ne tient pas aux dégradés : sur une telle page, **toute modification faite pendant une ouverture est perdue à la réouverture** (couleur, frappe, bloc ajouté). Aucun message ne le dit.
+
+Pages touchées : tout document dont l'état Yjs gardé par le moteur ne finit pas par un paragraphe. C'est le cas d'un état amorcé par le cœur depuis un contenu qui finit par une liste, un lien de page, un bloc de calcul, une vue de base, des colonnes… : page de bienvenue, modèles, imports (Craft, Notion, Markdown). Une page créée vide dans Inkoi finit par un paragraphe et n'est pas touchée, ce qui explique que le défaut soit passé inaperçu.
+
+## Cause
+
+1. À l'ouverture, l'extension \`trailingNode\` ajoute un paragraphe vide à la fin du document quand il n'y en a pas. \`y-tiptap\` l'écrit dans le \`Y.Doc\` à la première mise à jour de la vue, pendant le montage de l'éditeur : c'est la première structure du client Yjs de cette ouverture (horloge 0).
+2. \`CollaborativeEditor\` (\`src/features/editor/DocumentEditor.tsx\`) ne s'abonne aux mises à jour du \`Y.Doc\` que dans un \`useEffect\` (\`ydoc.on('update', onUpdate)\`), donc après ce montage. Yjs n'encode et n'émet \`update\` que s'il y a un écouteur : cette première écriture ne part jamais, et ne laisse aucune trace.
+3. Les modifications suivantes de la même ouverture (horloges 1 et suivantes du même client) partent bien par \`saveDoc\`, et le cœur les ajoute (\`append_doc_update\`). Mais Yjs n'intègre les structures d'un client que dans l'ordre : sans l'horloge 0, elles restent en attente (\`pendingStructs\`), dans l'éditeur comme dans \`yrs\`.
+4. À la réouverture, l'éditeur relit l'état et ces mises à jour : rien ne s'intègre, la page revient à son état d'avant. Le JSON de la page (\`pages.content\`), écrit depuis l'éditeur, garde la modification jusqu'à l'enregistrement suivant, puis la perd aussi.
+
+Chaque ouverture crée un nouveau client Yjs : chaque ouverture où l'on modifie la page laisse un client de plus sans son horloge 0.
+
+Vu dans une base réelle, en lecture seule : sur 24 documents ayant un état Yjs, 15 ont un état qui ne finit pas par un paragraphe et 5 portent déjà des mises à jour inutilisables (jusqu'à 7 ouvertures pour une même page). Ces structures en attente sont aussi dans l'état partagé (\`doc_states.shared\`) : elles ont été publiées dans le coffre.
+
+## Reproduction
+
+Dans un essai, avec le vrai composant (modèle : \`src/features/lighten/openPage.test.tsx\`) :
+
+- \`backend.getDocState\` rend un état fabriqué par \`prosemirrorJSONToYXmlFragment\` depuis un contenu qui finit par un \`horizontalRule\` (comme une amorce du cœur) ; \`backend.saveDoc\` est espionné ;
+- monter \`DocumentEditor\`, poser une marque sur le titre, attendre l'enregistrement différé ;
+- une seule mise à jour est enregistrée (la marque), pas celle du paragraphe ajouté ; l'état rejoué avec elle dans un \`Y.Doc\` neuf a une structure en attente et le titre n'a pas sa marque ; la page rouverte non plus ;
+- le même essai avec un contenu qui finit par un paragraphe garde la marque.
+
+Le moteur de démonstration ne reproduit pas le défaut : il amorce l'état dans l'éditeur (\`onCreate\`), pas depuis le contenu.
+
+## À faire
+
+- [ ] Éditeur : plus aucune écriture du \`Y.Doc\` ne peut échapper à l'enregistrement. Écouter dès la création du \`Y.Doc\` (avant l'éditeur), ou calculer ce qui part depuis ce que le moteur a déjà (vecteur d'état) plutôt que depuis les évènements reçus ; choisir la voie la plus sûre et la mesurer (document de 2 000 blocs, ADR 0007)
+- [ ] Ouvrir une page sans la modifier n'écrit rien : la ligne vide ajoutée à l'ouverture part avec la première vraie modification (ni date de modification, ni version automatique, ni page à publier pour une simple ouverture)
+- [ ] Cœur, garde d'intégrité : une mise à jour dont il manque une dépendance n'est plus gardée en silence (\`save_doc\`, \`merge_doc_update\`). Erreur structurée, traduite dans les trois langues, et l'éditeur renvoie alors tout ce que le moteur n'a pas. Décider et écrire ce que fait la synchronisation quand elle reçoit un tel état d'un autre appareil
+- [ ] Vérifier ce que deviennent les structures en attente quand l'état est réécrit (\`apply\`, par paquets de \`PENDING_MAX\`) : si \`yrs\` les abandonne en réencodant, c'est une seconde perte, à fermer
+- [ ] Réparer les pages déjà touchées, sans perte : rétablir pour chaque client la structure manquante (un paragraphe vide ajouté en fin de document à l'ouverture) pour que ses modifications s'intègrent, si la reconstruction est sûre ; sinon garder les mises à jour de côté et le dire. En transaction, précédée d'une sauvegarde, essayée sur une base fabriquée qui reproduit le cas. La réparation doit aussi valoir pour l'état partagé et pour un autre appareil
+- [ ] Chercher le même ordre (première écriture avant l'abonnement) dans les autres éditeurs tenus en Yjs : carnets, diagrammes, notes de bas de page, tâches riches
+- [ ] Essais qui échouent aujourd'hui : celui de la reproduction ci-dessus (une marque, puis du texte) ; côté cœur, une mise à jour à dépendance manquante
+
+## Critères d'acceptation
+
+- [ ] Sur une page dont l'état finit par une liste, un bloc de calcul ou un lien de page : un dégradé, une couleur, du texte tapé et un bloc ajouté sont là après être allé sur une autre page puis revenu, et après un redémarrage
+- [ ] Ouvrir puis fermer une page sans rien y changer ne modifie ni sa date, ni son état à publier
+- [ ] Le cœur ne garde plus de mise à jour inutilisable sans le dire ; aucune saisie n'est perdue quand il en refuse une
+- [ ] Les pages déjà touchées retrouvent leurs modifications, ou les gardent de côté avec un message ; rien n'est supprimé
+- [ ] Enregistrement d'un document de 2 000 blocs : cible de l'ADR 0007 tenue, mesure avant et après
+- [ ] Aucune régression des fonctions listées dans le README (synchronisation à deux appareils, versions, « Alléger les pages »)`,
+  },
+  {
+    cle: 'B3.11',
+    numero: 638,
+    epique: 'B3',
+    titre:
+      "fix(core): réparer les pages dont des écritures attendent depuis #635 (combler l'écriture perdue à l'ouverture)",
+    taille: 'M',
+    dependances: [],
+    domaines: ['core', 'storage'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{B3}} · **Phase :** 3 · **Taille :** M · **Priorité :** haute
+
+## Contexte
+
+#635 (corrigé par #637, version 0.2.0-beta.10) : avant ce correctif, la première écriture de chaque ouverture d'une page par l'éditeur (le paragraphe vide ajouté en fin de document, horloge 0 de son client Yjs) n'était jamais enregistrée. Le correctif empêche toute nouvelle perte, mais ne répare rien : les pages modifiées avant lui gardent, dans \`doc_states.state\`, \`doc_states.shared\`, \`doc_pending\` et le coffre, des structures de clients dont l'horloge 0 manque.
+
+Sur une telle page, trois vues ne disent pas la même chose (analyse de #637) :
+
+- l'**éditeur** (Yjs) exige la continuité des horloges d'un client : il laisse en attente tout ce que ce client a écrit, et ne montre aucune de ses modifications ;
+- le **cœur** (yrs 0.28) intègre par-dessus le trou ce qui ne dépend ni par ses voisins ni par son parent de la structure manquante (\`Skip\`) : \`to_json\` montre ces modifications ;
+- le **contenu JSON** de la page (dernier enregistrement de l'éditeur) les porte toutes, jusqu'au prochain enregistrement de l'éditeur, qui le réécrit avec sa vue.
+
+Le désaccord dure tant que le trou n'est pas comblé, et il suit la page sur tout appareil qui la reçoit par le coffre.
+
+## Décision de l'auteur (8 décembre 2026)
+
+Réparation **automatique, une fois, précédée d'une sauvegarde** (« Oui, issue et lot »), par l'option D de l'analyse de #637 : pour chaque client touché, combler l'horloge 0 par une structure effacée (GC) de longueur 1. Ses octets ne dépendent que du client (\`01 01 <client> 00 00 01 00\` en v1) : tout appareil fabrique les mêmes, Yjs et yrs les fusionnent sans divergence, et le comblement se publie comme une mise à jour ordinaire.
+
+## Mesure sur la base de l'auteur
+
+Simulation en lecture seule, hors de l'application, avec Yjs (aucune écriture) :
+
+- 5 pages touchées sur 24 documents tenus en Yjs, 14 ouvertures touchées ;
+- chaque trou est exactement l'horloge 0, de longueur 1 ;
+- une fois les trous comblés, plus rien n'attend, et le nombre de blocs comme le nombre de caractères de chaque page sont inchangés ;
+- ce qui revient dans l'éditeur : des attributs de nœuds (cases cochées) et des marques de texte ; aucun texte ;
+- rien n'avait été tapé dans les paragraphes perdus ;
+- la table \`doc_clients\` est **vide** sur cette base : elle ne dit pas quels clients sont ceux de l'éditeur de cet appareil.
+
+## À faire
+
+- [ ] **Repérer** les pages touchées sans intégrer : état gardé et mises à jour en attente décodés, clients dont les structures connues ne commencent pas à l'horloge 0. Seul le trou \`[0, 1)\` est la signature de #635 : tout autre trou est laissé tel quel.
+- [ ] **Ne combler que les clients de cet appareil.** Un trou d'un client étranger peut être une structure pas encore reçue (trois appareils, journaux lus dans un autre ordre) : un GC publié l'effacerait partout. \`doc_clients\` ne suffit pas (vide sur la base de l'auteur) : proposer un critère sûr et le justifier (par exemple ce que cet appareil a lui-même publié dans son journal du coffre, ou l'absence de coffre), avec ce qu'il laisse de côté. Une page dont un trou ne peut pas être attribué à cet appareil n'est pas touchée, et elle est comptée.
+- [ ] **Combler** par le cœur, en transaction, après une sauvegarde automatique (\`backup_into\`, comme \`settle_inline_rows\`), **une seule fois** (marqueur), sans parcours de toutes les pages aux lancements suivants. L'état réparé est à publier.
+- [ ] **Remettre le contenu d'accord avec l'état** : contenu JSON, index (recherche, tâches, relations) et aperçus dérivés de l'état comblé, par le chemin existant.
+- [ ] **Texte tapé dans le paragraphe perdu** : le GC l'efface de l'état (son parent est le GC), il ne reste que dans le contenu JSON. Il ne doit pas disparaître en silence : le reprendre du contenu par une écriture hors de l'éditeur (\`replace_update\`, blocs qui manquent à l'état comblé), ou laisser la page intacte et la compter. Dire lequel et pourquoi.
+- [ ] **Version automatique** de chaque page avant sa réparation (V1.2), pour pouvoir revenir en arrière.
+- [ ] **Réception par un autre appareil** : le comblement reçu intègre ce qui attendait, et le contenu de la page suit. Même état quel que soit l'ordre, comblement reçu deux fois compris, et deux appareils qui réparent chacun de leur côté convergent.
+- [ ] **Le dire une fois** à l'utilisateur après une réparation qui a changé au moins une page (trois langues), sans texte permanent à l'écran.
+- [ ] Mesurer le coût du repérage sur le jeu de référence de l'ADR 0007 (5 000 pages) et le noter dans \`docs/PERFORMANCE.md\`.
+- [ ] Documentation : \`docs/ARCHITECTURE.md\`, \`docs/SYNC-FORMAT.md\` § 5, et la décision ci-dessus notée dans l'ADR 0005 (complément daté).
+
+## Critères d'acceptation
+
+- [ ] Page fabriquée touchée (écriture dans un bloc existant après un trou à l'horloge 0, comme \`a_write_after_a_gap_in_its_clocks_is_refused_although_yrs_integrates_it\`) : après réparation, rien n'attend, ni dans yrs ni dans Yjs, et l'éditeur rouvert montre la modification (essai avec le vrai \`DocumentEditor\`, comme \`openWrites.test.tsx\`).
+- [ ] Le nombre de blocs d'une page réparée ne change pas ; aucun paragraphe vide n'est ajouté.
+- [ ] Texte tapé dans le paragraphe perdu : jamais perdu en silence (essai).
+- [ ] Trou d'un client qui n'est pas de cet appareil, ou trou qui n'est pas \`[0, 1)\` : page intacte (essai).
+- [ ] Réparation rejouée : rien ne change (essai). Sauvegarde faite avant, tout en une transaction.
+- [ ] Deux appareils : convergence, dans les deux ordres (essais d'\`inkoi-sync\` et \`src/test/twoDevices.ts\`).
+- [ ] Base v0.1 réelle des essais de migration : rien à réparer, rien n'est écrit.
+- [ ] Une page sans structure en attente n'est jamais modifiée.
+- [ ] Critères communs : textes dans les trois langues, aucune régression des fonctions du README.
+
+## Hors périmètre
+
+- La garde de #637 reste telle quelle.
+- Aucune suppression des anciennes mises à jour : elles s'intègrent une fois le trou comblé.`,
+  },
+  {
+    cle: 'B3.12',
+    numero: 644,
+    epique: 'B3',
+    titre:
+      "fix(core): une page tenue en Yjs restaurée de la corbeille perd ce qu'un autre appareil y a ajouté entre-temps",
+    taille: 'M',
+    dependances: [],
+    domaines: ['core', 'storage'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{B3}} · **Phase :** 3 · **Taille :** M · **Priorité :** haute
+
+## Contexte
+
+Trouvé le 8 décembre 2026 pendant la relecture de la PR #643 (tableau blanc, lot W1.1), puis confirmé sur \`main\` (commit \`e87132f\`, version 0.2.0-beta.11) par des essais avec de vrais passages de synchronisation. Le défaut date de la synchronisation des carnets tracé par tracé ({{C5.8}}) et de celle des diagrammes : il est dans les versions déjà publiées.
+
+Sur deux appareils synchronisés, une page tenue en Yjs (carnet, diagramme) mise à la corbeille sur un appareil, modifiée sur l'autre, puis restaurée sur le premier, **perd ce que l'autre appareil a ajouté entre-temps, sur les deux appareils**. Aucun message ne le dit.
+
+## Cause
+
+1. B met la page à la corbeille (\`trash_page\`) : la page quitte la table \`pages\`, son contenu est gardé dans la corbeille, ses états Yjs (\`doc_states\`) restent.
+2. A modifie la page et publie le journal. Au passage de B, \`apply_remote_doc\` applique la mise à jour à l'état, mais ne trouve pas de page où ranger le résultat : l'état avance, le contenu gardé dans la corbeille non.
+3. B restaure (\`trash_restore\`) : la page revient avec le contenu du jour de la mise à la corbeille, **en retard sur son état**.
+4. À la première modification de B, le cœur reporte la page dans l'état (\`reconcile_notebook_states\`, \`reconcile_diagram\`) : ce que la page n'a pas est retiré de l'état, et le retrait part chez tous les appareils.
+
+## Reproduction
+
+À la fin de \`crates/inkoi-sync/tests/notebook_sync.rs\` (échoue sur \`e87132f\`) :
+
+\`\`\`rust
+#[test]
+fn corbeille_puis_retour() {
+    let (folder, a, b, id) = setup();
+    let root = folder.path();
+    for _ in 0..4 { a.sync(root); b.sync(root); }
+    b.store.lock().unwrap().trash_page(&id).unwrap();
+    a.write(&id, json!({ "paper": "lined", "pages": [page("p1", &["a", "b"])] }));
+    a.sync(root);
+    b.sync(root);
+    b.store.lock().unwrap().trash_restore(&id, None).unwrap();
+    // Ici B ne montre que « a ».
+    let mut on_b = b.notebook(&id);
+    on_b["pages"][0]["strokes"].as_array_mut().unwrap().push(stroke("c"));
+    b.write(&id, on_b);
+    for _ in 0..4 { a.sync(root); b.sync(root); }
+    let all: Vec<String> = a.strokes(&id).into_iter().flat_map(|(_, s)| s).collect();
+    assert!(all.contains(&"b".to_owned()), "le tracé b de A a disparu de chez A");
+}
+\`\`\`
+
+Constaté : après le tracé \`c\` de B, les deux appareils ont \`["a", "c"]\`. Même résultat pour un diagramme (\`PageKind::Diagram\`, A ajoute le nœud \`n2\`, B restaure puis ajoute \`n3\` : \`n2\` disparaît des deux côtés).
+
+Non sondé : les documents. L'éditeur recharge l'état Yjs à l'ouverture, donc le texte devrait revenir ; restent à vérifier le contenu JSON rangé et ce qui en est tiré (recherche, relations, tâches).
+
+## Attendu
+
+- Une page tenue en Yjs qui revient de la corbeille revient au niveau de ses états, jamais derrière. Règle : un état ne s'aligne jamais sur une page qui ne l'a pas absorbé.
+- Tenue dans le cœur (\`crates/inkoi-core/src/trash.rs\`, \`trash_restore\`), dans la transaction de la restauration, pour chaque type tenu en Yjs : carnet (état racine et états de page, page ajoutée ou supprimée ailleurs pendant la corbeille), diagramme, document.
+- Chemins voisins à examiner avec la même question : restauration d'un sous-arbre, suppression définitive puis page reçue à nouveau, archive, restauration d'une version nommée, import d'une sauvegarde.
+- Essais avec de vrais passages, qui échouent avant le correctif.
+- Aucune migration, aucun changement de format du coffre ni des journaux.
+
+## À examiner en même temps
+
+\`update_page\` avec un contenu n'est pas refusé par le cœur pour une page qui attend son journal (\`doc_awaiting\` à \`Some(true)\`) : seule l'interface la tient en lecture seule. Par le cœur seul, une écriture faite pendant l'attente d'un carnet est perdue à l'arrivée du journal. À dire : quels appelants peuvent écrire pendant l'attente, et faut-il refuser dans le cœur (\`readOnlyContent\`), comme le fait le tableau blanc dans #643.
+
+## Hors périmètre
+
+Le tableau blanc : le même cas y est corrigé par #643 (\`absorb_whiteboard_states\`).`,
+  },
+  {
+    cle: 'B3.13',
+    numero: 646,
+    epique: 'B3',
+    titre:
+      "fix(core): une écriture faite pendant qu'un journal manque retire ce qu'un autre appareil a ajouté",
+    taille: 'L',
+    dependances: [],
+    domaines: ['core', 'ink', 'storage'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{B3}} · **Phase :** 3 · **Taille :** L · **Priorité :** haute
+
+## Contexte
+
+Trouvé le 9 décembre 2026 par la PR #645 (retour de la corbeille, #644), qui le décrit sans le corriger, puis confirmé sur \`main\` (commit \`e87132f\`, version 0.2.0-beta.11) par un essai avec de vrais passages de synchronisation. Même famille que #644 : **un état Yjs aligné sur une page qui ne l'a pas absorbé**, cette fois sur le chemin courant, sans corbeille.
+
+Le client de synchronisation des fichiers (iCloud Drive, Dropbox…) copie les journaux d'une page dans n'importe quel ordre. Un appareil peut donc faire un passage alors qu'un journal manque encore. S'il écrit à ce moment-là, ce que l'autre appareil a ajouté est retiré, chez tous. Aucun message ne le dit.
+
+## Cas 1 : page ajoutée à un carnet, son journal arrive après celui du carnet
+
+1. A ajoute une page \`p2\` à un carnet et publie : le journal de l'état racine (ordre des pages) et celui de la page (\`<carnet>#p2\`).
+2. B fait un passage alors que seul le journal de la racine est copié. \`notebook_content_from_states\` laisse de côté une page dont l'état n'est pas arrivé : B ne montre pas \`p2\`.
+3. B dessine sur une autre page. Le cœur aligne l'état racine sur ce contenu sans \`p2\` (\`reconcile_notebook_states\`).
+4. Le journal de \`p2\` arrive : trop tard, la page a disparu de l'ordre. Au repos, \`p2\` est absente des deux appareils.
+
+Reproduction, à la fin de \`crates/inkoi-sync/tests/notebook_sync.rs\` (échoue sur \`e87132f\`) :
+
+\`\`\`rust
+#[test]
+fn page_ajoutee_dont_le_journal_est_en_route() {
+    let (folder, a, b, id) = setup();
+    let root = folder.path();
+    for _ in 0..4 { a.sync(root); b.sync(root); }
+    a.write(&id, json!({ "paper": "lined", "pages": [page("p1", &["a"]), page("p2", &["x"])] }));
+    a.sync(root);
+    let dir = root.join("devices").join(&a.id).join("docs").join(a.vault.file_name("doc", &format!("{id}#p2")));
+    let held = root.join("en-route");
+    std::fs::rename(&dir, &held).unwrap();
+    b.sync(root);
+    let mut on_b = b.notebook(&id);
+    on_b["pages"][0]["strokes"].as_array_mut().unwrap().push(stroke("c"));
+    b.write(&id, on_b);
+    std::fs::rename(&held, &dir).unwrap();
+    for _ in 0..4 { a.sync(root); b.sync(root); }
+    assert_eq!(a.strokes(&id).len(), 2, "la page p2 de A a disparu");
+}
+\`\`\`
+
+Constaté : \`[("p1", ["a", "c"])]\` sur les deux appareils.
+
+## Cas 2 : écriture dans une page qui attend son journal
+
+Une page reçue avant son journal attend (\`doc_awaiting\` à \`Some(true)\`). \`update_page\` avec un contenu n'est pas refusé par le cœur dans cet état, et seul l'éditeur de documents (\`DocumentEditor.tsx\`) se met en lecture seule. Un tracé posé dans un carnet reçu sans son journal, ou une forme dans un diagramme, est perdu à l'arrivée du journal (reproduit par le cœur : racine du carnet retenue, écriture, journal rendu).
+
+Peuvent écrire pendant l'attente, d'après la PR #645 : la commande \`pages_update\` (éditeurs de carnets et de diagrammes, tâche cochée depuis l'agenda, \`MoveTextDialog\`, \`ShoppingListDialog\`, \`BlockRefView\`, \`insertTranscript\`), \`restore_version\`, les réimports Notion et Craft. Déjà gardés : \`save_doc\`, \`merge_doc_update\`, \`lighten_page\`, \`move_page_image\`.
+
+## Attendu
+
+- **La règle** : un état ne s'aligne jamais sur une page qui ne l'a pas absorbé. Une partie dont le journal n'est pas arrivé attend, se lit, et ne s'écrit pas ; rien n'est amorcé ni retiré à sa place.
+- **Carnet** : une page citée par l'état racine dont l'état n'est pas arrivé attend son journal ; une écriture du carnet ne la retire pas de l'ordre. Même examen pour une page supprimée ailleurs, et pour un diagramme.
+- **Cœur** : une écriture de contenu dans une page qui attend son journal est refusée, avec un code d'erreur propre (pas \`readOnlyContent\`, dont le texte parle d'une version plus récente d'Inkoi), traduit dans les trois langues.
+- **Interface** : les éditeurs de carnets et de diagrammes se mettent en lecture seule pendant l'attente, comme l'éditeur de documents ; les autres appelants affichent le refus au lieu de perdre l'écriture en silence.
+- **Réimports** : une page en attente est passée, le réimport continue.
+- **Attente qui ne finit pas** (appareil d'origine perdu) : une sortie, à proposer dans la PR avant de l'écrire.
+- Essais avec de vrais passages, en retenant le dossier d'un seul journal, qui échouent avant le correctif.
+- Aucune migration, aucun changement de format du coffre ni des journaux. Mesure du tracé enregistré dans un carnet avant et après (chemin chaud, ADR 0007).
+
+## Hors périmètre
+
+Le tableau blanc : la même règle y est tenue par #643 (\`import_whiteboard_received\`, région qui attend son journal).`,
+  },
+  {
+    cle: 'B3.14',
+    numero: 647,
+    epique: 'B3',
+    titre: "fix(core): une page importée d'une archive revient derrière son état Yjs",
+    taille: 'M',
+    dependances: [],
+    priorite: 'medium',
+    domaines: ['core', 'storage'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{B3}} · **Phase :** 3 · **Taille :** M · **Priorité :** moyenne
+
+## Contexte
+
+Trouvé le 9 décembre 2026 par la PR #645 (retour de la corbeille, #644), qui l'a sondé avec de vrais passages de synchronisation et l'a laissé à décider. Même famille : **un état Yjs aligné sur une page qui ne l'a pas absorbé**.
+
+Une archive n'importe que les pages absentes. Si la page est absente (corbeille, suppression) et que son état Yjs a avancé depuis l'archive, la page importée prend le contenu de l'archive et \`import_page_stored\` aligne aussitôt l'état dessus (\`reconcile_doc\`) : ce que les autres appareils ont ajouté depuis l'archive est retiré chez tous.
+
+## Reproduction (d'après la PR #645)
+
+Carnet \`[a]\` archivé sur B, mis à la corbeille sur B, tracé \`b\` ajouté sur A, un passage de chaque côté, archive importée sur B : \`b\` disparaît des deux appareils.
+
+## Décision prise
+
+L'état gagne, et rien n'est perdu :
+
+- la page importée revient au niveau de son état, comme une page reçue du coffre ;
+- le contenu de l'archive, s'il en diffère, est gardé en version de la page (ADR 0018), pour qu'on puisse y revenir.
+
+## Attendu
+
+- Tenu dans le cœur, à l'import d'une page d'archive, pour chaque type tenu en Yjs (document, carnet, diagramme).
+- Une page sans état, ou dont l'archive est au niveau de l'état, s'importe comme aujourd'hui, sans version de plus.
+- Essais avec de vrais passages, qui échouent avant le correctif.
+- Aucune migration, aucun changement de format de l'archive, du coffre ni des journaux.`,
+  },
+  {
+    cle: 'B3.15',
+    numero: 659,
+    epique: 'B3',
+    titre:
+      "feat(sync): signaler les fichiers du coffre que l'outil de synchronisation n'a pas téléchargés",
+    taille: 'M',
+    dependances: [],
+    domaines: ['core', 'ui', 'storage'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{B3}} · **Phase :** 3 · **Taille :** M · **Priorité :** haute
+
+## Contexte
+
+Trouvé le 12 décembre 2026 sur les appareils de l'auteur : un Mac et un PC reliés au même coffre, rangé dans un dossier qu'un client de synchronisation de fichiers (ici celui d'un NAS) recopie sur chaque appareil. Ce qui est écrit sur le Mac arrive sur le PC ; ce qui est écrit sur le PC (des cases cochées dans un document) n'arrive jamais sur le Mac, et le Mac ne voit que lui-même dans la liste des appareils, alors que le PC voit les deux.
+
+La fusion n'est pas en cause : un essai à deux appareils (case cochée par l'éditeur du second, puis un passage de chaque côté) fait arriver la case au premier passage.
+
+Sur le Mac, **tous les fichiers écrits par le PC** dans le dossier du coffre (\`devices/<pc>/device.enc\`, \`spaces.enc\`, les fichiers de ses journaux, les pièces jointes qu'il a déposées) ont la bonne taille mais **aucun bloc sur le disque, et ne contiennent que des zéros** : le client de synchronisation en a créé la place sans en télécharger le contenu (mode « à la demande » ou d'économie d'espace). Ils sont restés ainsi plus de deux jours.
+
+Ce que fait Inkoi aujourd'hui devant un tel fichier :
+
+- \`inkoi-sync\` le tient pour illisible (\`Refusal::Unreadable\` dans \`journal.rs\`, lecture en échec dans \`engine.rs\`) et le relit au passage suivant : c'est la règle prévue pour une copie en cours, et rien n'est perdu ;
+- le compte rendu du passage le compte (\`SyncReport::unreadable\`), mais **l'écran de synchronisation ne l'affiche pas** : \`SyncSettings.tsx\` montre \`newer\` et \`journalsUnhealed\`, pas \`unreadable\` (seul \`RelocateVault.tsx\` montre le sien) ;
+- la fiche de l'autre appareil (\`device.enc\`) ne se lisant pas, il n'apparaît pas dans la liste des appareils, sans explication ;
+- les curseurs de lecture (\`sync.docCursors\`) restent vides.
+
+Vu de l'utilisateur : la synchronisation dit avoir réussi, et la moitié de ses modifications n'arrive pas.
+
+## À faire
+
+- **Reconnaître un fichier non téléchargé** : un fichier du coffre de taille non nulle dont le contenu n'est fait que de zéros (ou que le système dit sans données, là où il le dit) n'est pas un fichier abîmé ni une copie en cours comme les autres. Le compter à part dans le compte rendu du passage (\`SyncReport\`), pour les journaux, les versions de pages, les fiches d'appareil, les espaces et les pièces jointes.
+- **Le dire** dans l'écran de synchronisation et par l'indicateur (\`SyncIndicator\`), dans les trois langues : combien de fichiers du coffre ne sont pas encore sur cet appareil, que rien n'est perdu, et que le client de synchronisation doit garder ce dossier en entier sur l'appareil (pas de fichiers « à la demande »). Afficher aussi le nombre de fichiers illisibles d'un passage, qui ne l'est pas aujourd'hui.
+- **Un appareil dont la fiche ne se lit pas** : le montrer dans la liste des appareils comme présent mais pas encore lu, au lieu de ne pas le montrer.
+- **Ne rien changer à la règle de lecture** : le fichier est relu au passage suivant, les curseurs n'avancent que sur une suite complète.
+- Documenter dans le guide de synchronisation (et \`docs/ARCHITECTURE.md\`) qu'un coffre demande un dossier gardé en entier sur chaque appareil.
+
+## Critères d'acceptation
+
+- Un coffre où les fichiers d'un autre appareil sont remplis de zéros : le passage réussit, annonce ces fichiers comme non téléchargés (compte exact), n'avance aucun curseur sur eux, et les lit au passage suivant une fois leur contenu arrivé (essai de \`inkoi-sync\` avec de vrais passages).
+- Un fichier vraiment abîmé (octets modifiés) reste compté comme illisible, pas comme non téléchargé.
+- L'écran de synchronisation montre les deux comptes et le message, dans les trois langues ; l'autre appareil apparaît dans la liste.
+- Aucune lecture de plus pour un coffre sain : mesure de \`cargo run --release -p inkoi-sync --example perf\` avant et après.
+
+## Hors périmètre
+
+- Demander au système de télécharger le fichier (API propres à chaque client de synchronisation).
+- Toute écriture dans un fichier d'un autre appareil.`,
+  },
+  {
     cle: 'C4a.1',
     numero: 103,
     epique: 'C4a',
@@ -5886,6 +6242,108 @@ Demande de l'auteur (20 novembre 2026) : reprendre ses documents Craft. Craft ex
       'Noms et textes des modèles dans les trois langues ; teintes du thème seulement',
     ],
     domaines: ['diagrams'],
+  },
+  {
+    cle: 'W1.9',
+    numero: 653,
+    epique: 'W1',
+    titre: 'feat(core): tableau blanc tenu en Yjs dès sa création',
+    taille: 'M',
+    dependances: ['W1.1', 'W1.2'],
+    priorite: 'high',
+    domaines: ['core', 'storage'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{W1}} · **Phase :** 5 · **Taille :** M · **Priorité :** haute
+**Dépend de :** {{W1.1}} · **Précède :** {{W1.2}}
+
+## Contexte
+
+ADR 0023 § 4, amendements du 8 décembre 2026, « Ce que la règle ne couvre pas », **copie figée lue seule** : un appareil à jour qui rejoint et ne trouve dans le coffre que la version de l'appareil d'avant (ni celle de l'appareil à jour, ni aucun journal du tableau) la prend pour un tableau ordinaire et amorce ses états depuis elle. Si le tableau a été renommé après avoir été dessiné, ces états sont rivaux de ceux des autres appareils. L'ADR laisse ce point « à un lot à part, avant W1.2 ».
+
+La cause : un tableau n'est amorcé qu'une fois synchronisé et à jour partout (\`unseeded_synced_drawings\`, même règle que les carnets et les diagrammes). Sa première version dans le coffre est donc publiée sans \`yjs\` par un appareil à jour, et une version sans \`yjs\` ne dit pas, seule, d'où elle vient.
+
+Aucune version publiée ne crée encore de tableau blanc (la vue arrive avec {{W1.2}}) : c'est ce qui rend le changement peu coûteux maintenant. Après {{W1.2}}, des tableaux non amorcés existeraient et les deux règles devraient coexister.
+
+## Décision prise
+
+Décision de l'auteur du 9 décembre 2026, d'après l'évaluation écrite dans la PR #643 (« Question 12 ») : **un tableau blanc est tenu en Yjs dès sa création**, avant toute écriture et toute publication, synchronisation configurée ou non. L'ADR 0023 § 4 est amendée en ce sens dans ce lot.
+
+Coûts connus et acceptés (mesures de la PR #643, tableau de référence, conteneur de mesure) : des états tenus même sans synchronisation (environ le poids du JSON en plus : 20,5 Mo pour 19,2 Mo) ; Yjs à chaque écriture même sans synchronisation (un tracé : 5,2 à 9,5 ms au lieu de 4,2 à 5,9 ; une écriture d'objet passe par l'état de l'enveloppe, 15,6 à 29,8 ms) ; une règle propre à ce type, là où carnets, diagrammes et documents s'amorcent tard.
+
+## À faire
+
+- [ ] Amorcer les états d'un tableau (enveloppe, et région à son premier tracé) à sa création, par tous les chemins qui créent un tableau
+- [ ] Une version de page sans \`yjs\` d'un tableau est toujours la copie figée d'un appareil d'avant : elle n'apporte que ses métadonnées (amendement 1), sans lire les autres versions ; un appareil qui rejoint et ne lit qu'elle attend les journaux, en lecture seule, et n'amorce rien
+- [ ] Retirer l'amorce tardive par la synchronisation pour ce type
+- [ ] Dire ce que devient un tableau non amorcé trouvé dans une base (créé par une version de développement, reçu par une archive ou la corbeille)
+- [ ] Sortie pour une attente sans fin (coffre refait, journaux perdus) : la copie modifiable de {{B3.9}} accepte un tableau blanc qui attend, copié par ses régions (\`whiteboards_write\`), pas par \`update_page\` ; l'avis et son bouton viennent avec la vue ({{W1.2}})
+- [ ] ADR 0023 § 4 amendée, datée ; \`docs/SYNC-FORMAT.md\`, \`docs/formats/whiteboard.md\` et \`docs/ARCHITECTURE.md\` à jour
+
+## Critères d'acceptation
+
+- [ ] Essais à vrais passages (\`crates/inkoi-sync/tests/\`) : un appareil qui rejoint et ne lit que la copie figée d'un appareil d'avant, d'un tableau renommé après avoir été dessiné, n'amorce aucun état ; les journaux arrivent ensuite et les trois appareils ont le même tableau
+- [ ] Les cas déjà tenus par l'amendement 1 (aller-retour qui s'arrête, renommage par l'appareil d'avant, dessin entre deux passages) le restent
+- [ ] Un tableau qui attend se copie avec tout ce qui est présent ici ; l'original continue d'attendre et se met à jour à l'arrivée de son journal, sans rien doubler
+- [ ] Ce qui n'est pas réglé est redit : renommage des deux côtés à la fois, appareil d'avant qui republie sa copie figée
+- [ ] Mesures avant et après (\`perf --run\`) : création d'un tableau, enregistrement d'un tracé, écriture d'un objet, poids de la base sans synchronisation
+- [ ] Aucune migration de données ; base v0.1 inchangée
+- [ ] Critères communs (\`CLAUDE.md\`) : moteur démo à jour ; aucune régression des fonctions du README ; vérifications locales vertes
+
+## Références
+
+[adr/0023](https://github.com/MrBiggleux/inkoi/blob/main/docs/adr/0023-tableau-blanc-infini.md) · PR #643 (« Question 12 ») · {{B3.9}} · [SYNC-FORMAT.md](https://github.com/MrBiggleux/inkoi/blob/main/docs/SYNC-FORMAT.md)`,
+  },
+  {
+    cle: 'W1.10',
+    numero: 656,
+    epique: 'W1',
+    titre: "feat(core): l'archive emporte les états Yjs des tableaux blancs",
+    taille: 'M',
+    dependances: ['W1.2'],
+    priorite: 'high',
+    domaines: ['core', 'storage'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{W1}} · **Phase :** 5 · **Taille :** M · **Priorité :** haute
+**Dépend de :** #653 · **Précède :** {{W1.2}}
+
+## Contexte
+
+Depuis #653 (PR #654), un tableau blanc est tenu en Yjs dès sa création, et un tableau **sans état d'enveloppe** n'a pas été créé ici : il se lit, ne s'écrit pas, et n'est jamais amorcé (ADR 0023 § 4, amendement du 9 décembre 2026).
+
+L'archive « toutes mes données » (\`crates/inkoi-core/src/archive.rs\`) n'emporte pas les états Yjs : \`pages.json\` porte le contenu des pages, rien d'autre. Un tableau restauré d'une archive arrive donc sans état. Constaté à la relecture de la PR #654, par une sonde : un tableau créé ici, exporté, supprimé définitivement puis restauré de l'archive revient **en lecture seule**, même sans synchronisation ; l'on n'en sort que par une copie modifiable. Si l'appareil synchronise, sa page part marquée \`yjs\` et les autres appareils attendent à leur tour des journaux que personne n'a.
+
+Pour un carnet, un diagramme ou un document, l'amorce tardive règle ce cas ; c'est elle que #653 retire pour le tableau. Aucune version publiée ne crée encore de tableau (la vue arrive avec {{W1.2}}) : aucun utilisateur n'a de tableau dans une archive aujourd'hui, ce qui rend le changement de format peu coûteux maintenant.
+
+## Décision prise
+
+Décision de l'auteur du 9 décembre 2026, d'après le point « À décider » n° 1 de la PR #654 (réponse **a**) : **l'archive emporte les états Yjs des tableaux blancs, et l'import les repose.** Le tableau importé est tenu, avec les mêmes états que l'appareil d'origine : il s'écrit aussitôt, et il n'a pas d'état rival si l'archive vient d'un appareil qui synchronise encore.
+
+Écartées : faire de chaque tableau importé un tableau créé ici (états rivaux dès que l'archive vient d'un appareil qui synchronise, si l'identifiant est gardé) ; garder « il attend » pour toute restauration (une sauvegarde restaurée rendrait tous ses tableaux en lecture seule).
+
+## À faire
+
+- [ ] Export : les états d'un tableau (enveloppe et régions), fusionnés avec leurs mises à jour en attente, entrent dans l'archive ; rien pour les autres types de page
+- [ ] Import : les états sont reposés avec la page, dans la même transaction ; le tableau importé n'attend pas et s'écrit
+- [ ] Une page déjà présente (même identifiant) reste laissée telle quelle, états compris : la règle de l'archive ne change pas
+- [ ] Archive d'avant ce lot, ou sortie du moteur de démonstration ou de l'ancienne version web (\`src/lib/archive.ts\`), sans états : elle s'importe toujours ; son tableau attend, comme aujourd'hui (copie modifiable de {{B3.9}})
+- [ ] Dire ce que devient le format : numéro de version de l'archive, fichier ajouté, et ce que fait une version d'avant qui lit une archive d'après
+- [ ] Dire ce qui se passe quand l'archive est plus ancienne que ce que les autres appareils ont déjà reçu (états d'un même document Yjs, à un moment antérieur), et quand le contenu de \`pages.json\` et l'état ne disent pas la même chose (lequel fait foi)
+- [ ] Moteur de démonstration et \`src/lib/archive.ts\` alignés sur ce que l'application exporte et importe
+- [ ] \`docs/ARCHITECTURE.md\`, \`docs/formats/whiteboard.md\` et l'ADR 0023 § 4 à jour, datés
+
+## Critères d'acceptation
+
+- [ ] Un tableau créé ici, exporté, supprimé définitivement puis restauré de l'archive, sans synchronisation : il n'attend pas, s'écrit, et a le même contenu
+- [ ] Essai à vrais passages (\`crates/inkoi-sync/tests/\`) : deux appareils synchronisés ; l'un restaure une archive du tableau sur une base neuve et rejoint le coffre ; aucun état rival, les deux appareils ont le même tableau après les passages, rien n'est doublé
+- [ ] Une archive sans états s'importe sans erreur ; son tableau attend et se copie
+- [ ] Une archive importée par-dessus un tableau présent ne change ni son contenu ni ses états
+- [ ] Le poids de l'archive est mesuré avant et après sur le tableau de référence (\`perf --generate\`)
+- [ ] Aucune migration de données ; base v0.1 inchangée ; une archive d'une version publiée s'importe comme avant
+- [ ] Critères communs (\`CLAUDE.md\`) : moteur démo à jour ; aucune régression des fonctions du README ; vérifications locales vertes
+
+## Références
+
+[adr/0023](https://github.com/MrBiggleux/inkoi/blob/main/docs/adr/0023-tableau-blanc-infini.md) · #653 · PR #654 (« À décider », n° 1) · {{B3.9}} · #647 · [formats/whiteboard.md](https://github.com/MrBiggleux/inkoi/blob/main/docs/formats/whiteboard.md)`,
   },
 ];
 
