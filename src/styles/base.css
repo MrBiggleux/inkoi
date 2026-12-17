@@ -435,13 +435,15 @@ input[type='range'] {
   border-radius: 3px;
 }
 .page-emoji {
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  line-height: 1;
   /* Case fixe (largeur et hauteur en style) : un émoji plus large que prévu ne pousse pas le titre. */
+  flex: none;
   overflow: visible;
-  white-space: nowrap;
+  /* Au milieu de la ligne, hors d'une rangée flex. */
+  vertical-align: middle;
+  /* Émoji en caractère simple (✓, ☑) : la couleur du texte voisin. */
+  fill: currentColor;
+  font-weight: 400;
+  text-rendering: geometricPrecision;
 }
 
 .muted {

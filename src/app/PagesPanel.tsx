@@ -229,7 +229,7 @@ const TreeRowView = memo(function TreeRowView({
       >
         <ChevronRight size={13} style={{ transform: `rotate(${row.expanded ? 90 : 0}deg)` }} />
       </button>
-      <PageIcon kind={page.kind} icon={page.icon} size={15} />
+      <PageIcon kind={page.kind} icon={page.icon} size={16} />
       {renaming ? (
         <input
           className="tree-rename"
