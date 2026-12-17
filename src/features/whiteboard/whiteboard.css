@@ -1,0 +1,418 @@
+/*
+ * Tableau blanc (ADR 0023 § 7) : le canevas occupe la surface de la page, sous son en-tête, sans
+ * barre au-dessus ; les outils et le zoom sont posés sur lui. Jetons du thème partout : le fond,
+ * le texte et l'accent suivent la page, donc la teinte qu'elle donne à la coque.
+ */
+
+/* La page remplit sa surface : l'en-tête en haut, le canevas sur tout le reste, sans défilement
+   tant que la fenêtre est assez haute. La marge du bas est celle des côtés. */
+.page-scroll[data-look-kind='whiteboard'] {
+  --page-pad-bottom: calc(var(--space) * 4);
+}
+.page.page-whiteboard {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+.wb-shell {
+  /* Hauteur d'une commande posée sur le canevas : 44 px au doigt. */
+  --wb-control: var(--control-h);
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 420px;
+  container: wb / inline-size;
+}
+
+.wb-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.wb-canvas {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border: var(--border-line);
+  border-radius: var(--radius);
+  /* Le fond de la page (apparence), sinon celui du thème : le canevas porte la teinte que la page
+     donne à la coque. Opaque : un papier de page ne se devine pas sous le motif du tableau. */
+  background: var(--look-bg-now, var(--bg));
+  color: var(--text);
+  outline: none;
+  touch-action: none;
+  user-select: none;
+}
+.wb-canvas:focus-visible {
+  box-shadow: inset 0 0 0 3px var(--accent-soft);
+}
+
+/* Motif du fond : dessiné avec les jetons ; son pas et sa place suivent la vue (moteur). */
+.wb-pattern {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.wb-pattern[data-background='dots'] {
+  background-image: radial-gradient(circle, var(--border-strong) 1px, transparent 1.5px);
+}
+.wb-pattern[data-background='grid'] {
+  background-image:
+    linear-gradient(var(--border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--border) 1px, transparent 1px);
+}
+.wb-pattern[data-background='lines'] {
+  background-image: linear-gradient(var(--border) 1px, transparent 1px);
+}
+
+.wb-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.wb-ink {
+  pointer-events: none;
+}
+.wb-live {
+  cursor: crosshair;
+}
+.wb-canvas.tool-select .wb-live {
+  cursor: default;
+}
+.wb-canvas:is(.tool-hand, .panning, .locked) .wb-live {
+  cursor: grab;
+}
+.wb-canvas.tool-eraser .wb-live {
+  cursor: cell;
+}
+
+/* Objets : une couche qui suit la vue (transformée à chaque image, hors de React). */
+.wb-objects,
+.wb-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+.wb-objects {
+  pointer-events: none;
+}
+.wb-object {
+  position: absolute;
+  box-sizing: border-box;
+  overflow: hidden;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.wb-object:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.wb-object.bold {
+  font-weight: 700;
+}
+.wb-object.note {
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--wb-hue, var(--hue-yellow)) 18%, var(--bg-elev));
+  box-shadow: var(--shadow-sm);
+}
+.wb-object.text.tinted {
+  color: var(--wb-hue);
+}
+.wb-object.shape {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: visible;
+  padding: 8px;
+  text-align: center;
+}
+.wb-shape {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+.wb-text {
+  position: relative;
+}
+.wb-outline {
+  fill: color-mix(in srgb, var(--wb-hue, var(--text-muted)) 16%, var(--bg-elev));
+  stroke: var(--wb-hue, var(--text-muted));
+  stroke-width: 1.5;
+}
+.wb-outline.hollow,
+.wb-outline.ghost {
+  fill: transparent;
+}
+.wb-outline.ghost {
+  stroke: none;
+}
+.wb-outline.dashed {
+  stroke-dasharray: 6 4;
+}
+.wb-detail {
+  fill: none;
+  stroke: var(--wb-hue, var(--text-muted));
+  stroke-width: 1.5;
+}
+.wb-solid {
+  fill: var(--wb-hue, var(--text-muted));
+}
+.wb-object.image {
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev-2);
+}
+.wb-object.image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.wb-object.frame {
+  overflow: visible;
+  border: var(--border-width) dashed var(--wb-hue, var(--border-strong));
+  border-radius: var(--radius);
+}
+.wb-frame-title {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Objet d'un type que cette version ne connaît pas (ADR 0023 § 3) : sa boîte, en pointillés. */
+.wb-object.unknown {
+  border: var(--border-width) dashed var(--text-muted);
+  border-radius: var(--radius-sm);
+}
+.wb-connector {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+}
+.wb-connector path {
+  fill: none;
+  stroke: var(--wb-hue, var(--text-muted));
+  stroke-width: 1.5;
+}
+.wb-connector.dashed path {
+  stroke-dasharray: 6 4;
+}
+.wb-connector marker path {
+  fill: var(--wb-hue, var(--text-muted));
+  stroke: none;
+}
+.wb-connector text {
+  fill: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+/* Contraste élevé : les teintes s'effacent, les traits restent nets. */
+[data-palette^='contraste'] :is(.wb-object, .wb-connector) {
+  --wb-hue: var(--text);
+}
+[data-palette^='contraste'] .wb-object.note {
+  border: var(--border-line);
+  background: var(--bg);
+}
+[data-palette^='contraste'] .wb-outline:not(.ghost, .hollow) {
+  fill: var(--bg);
+}
+
+/* Commandes posées sur le canevas : outils en bas au centre, zoom en bas à droite. */
+.wb-palette,
+.wb-history {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border: var(--border-line);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-md);
+}
+.wb-palette {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  z-index: 5;
+  transform: translateX(-50%);
+}
+.wb-palette .icon-btn,
+.wb-history .icon-btn {
+  width: var(--wb-control);
+  height: var(--wb-control);
+}
+.wb-sep {
+  align-self: stretch;
+  width: var(--border-width);
+  margin: 4px 2px;
+  background: var(--border);
+}
+/* Pastille de l'encre ou du surligneur choisi, dans le bouton des réglages de l'outil. */
+.wb-ink-dot {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--bg-elev);
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+.wb-corner {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  z-index: 5;
+  display: flex;
+  /* Le zoom prend la hauteur d'annuler / rétablir, qui est celle de la palette. */
+  align-items: stretch;
+  gap: 8px;
+}
+.wb-zoom {
+  box-shadow: var(--shadow-md);
+}
+.wb-zoom button {
+  min-width: 34px;
+  font-variant-numeric: tabular-nums;
+}
+
+.wb-minimap {
+  position: absolute;
+  right: 16px;
+  bottom: calc(16px + var(--wb-control) + 16px);
+  z-index: 5;
+  width: 200px;
+  height: 140px;
+  overflow: hidden;
+  border: var(--border-line);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-md);
+  cursor: pointer;
+}
+.wb-minimap svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.wb-minimap .region {
+  fill: var(--text-faint);
+}
+.wb-minimap .frame {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-dasharray: 3 2;
+  vector-effect: non-scaling-stroke;
+}
+.wb-minimap .view {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+/* État vide : une phrase et une action ; il laisse passer le stylet. */
+.wb-empty {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  padding-bottom: calc(var(--wb-control) + 32px);
+  pointer-events: none;
+}
+.wb-empty .empty-actions {
+  pointer-events: auto;
+}
+
+/* Réglages de l'outil choisi : encre, épaisseur, gomme, formes reconnues, stylet seulement. */
+.wb-options {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 220px;
+  padding: 12px;
+}
+.wb-options-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.wb-options-row > span {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.wb-swatch-auto {
+  background: var(--text);
+}
+
+.wb-latency {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 5;
+  margin: 0;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  pointer-events: none;
+}
+
+/* Canevas étroit (fenêtre étroite ou panneaux ouverts) : les outils passent à gauche pour ne pas
+   toucher le zoom ; plus étroit encore, le zoom monte au-dessus d'eux. */
+@container wb (max-width: 740px) {
+  .wb-palette {
+    left: 16px;
+    transform: none;
+  }
+}
+@container wb (max-width: 520px) {
+  .wb-corner {
+    bottom: calc(16px + var(--wb-control) + 16px);
+  }
+  .wb-minimap {
+    bottom: calc(16px + (var(--wb-control) + 16px) * 2);
+  }
+}
+@media (pointer: coarse) {
+  .wb-shell {
+    --wb-control: 44px;
+  }
+  /* Commandes de 44 px : les mêmes replis, plus tôt. */
+  @container wb (max-width: 900px) {
+    .wb-palette {
+      left: 16px;
+      transform: none;
+    }
+  }
+  @container wb (max-width: 680px) {
+    .wb-corner {
+      bottom: calc(16px + var(--wb-control) + 16px);
+    }
+    .wb-minimap {
+      bottom: calc(16px + (var(--wb-control) + 16px) * 2);
+    }
+  }
+  .wb-zoom button,
+  .wb-options .segmented button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .wb-options .swatch {
+    width: 32px;
+    height: 32px;
+  }
+}

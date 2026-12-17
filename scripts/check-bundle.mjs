@@ -3,6 +3,7 @@
 // `await import` depuis lib/backend/index.ts. Si l'un d'eux importait (même indirectement)
 // le morceau qui l'attend, les deux s'attendraient et l'interface ne démarrerait jamais :
 // page blanche, sans erreur, dans l'application de bureau ou dans le navigateur.
+// Vérifie aussi qu'une vue lourde chargée à la demande (le tableau blanc) reste dans son morceau.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -54,5 +55,32 @@ for (const engine of ['tauri', 'demo']) {
     }
   }
 }
+
+// Vues chargées à la demande : leur morceau existe et n'est pas atteignable par des imports
+// statiques depuis l'entrée de l'application, sinon il serait téléchargé au démarrage. Le tableau
+// blanc (ADR 0023, lot W1.2) : son canevas (tuiles, gestes, lecture par régions) ne sert qu'à qui
+// ouvre un tableau. `marker` : un texte que seul ce code porte, cherché dans ce que l'entrée charge.
+const html = readFileSync('dist/index.html', 'utf8');
+const entry = [...html.matchAll(/assets\/([\w.-]+\.js)/g)].map((m) => m[1]);
+const atStart = new Set(entry.flatMap((f) => [...reachable(f)]));
+for (const { name, marker } of [{ name: 'WhiteboardView', marker: 'wb-canvas' }]) {
+  const lazy = [...chunks.keys()].filter((f) => f.startsWith(`${name}-`));
+  if (!lazy.length) {
+    console.error(`check-bundle : morceau « ${name} » introuvable dans ${dir}`);
+    problems++;
+  }
+  for (const file of lazy)
+    if (atStart.has(file)) {
+      console.error(`check-bundle : « ${file} » est chargé au démarrage, pas à la demande.`);
+      problems++;
+    }
+  for (const file of atStart)
+    if (chunks.get(file).includes(marker)) {
+      console.error(
+        `check-bundle : le code de « ${name} » est dans « ${file} », chargé au démarrage.`,
+      );
+      problems++;
+    }
+}
 if (problems) process.exit(1);
-console.log('check-bundle : découpage des moteurs correct');
+console.log('check-bundle : découpage des moteurs et des vues à la demande correct');

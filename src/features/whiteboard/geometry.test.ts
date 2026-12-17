@@ -1,0 +1,175 @@
+import { describe, expect, it } from 'vitest';
+import type { WhiteboardRegionSummary } from '@/lib/types';
+import {
+  boardBounds,
+  centredOn,
+  clampMove,
+  clampToPlane,
+  clampView,
+  clampZoom,
+  fitRect,
+  insidePlane,
+  levelFor,
+  MAX_ZOOM,
+  MIN_ZOOM,
+  PLANE_LIMIT,
+  REGION,
+  regionsToRead,
+  tilesFor,
+  tileWorld,
+  viewRect,
+  zoomAt,
+} from './geometry';
+
+// Géométrie du tableau blanc (ADR 0023 § 3 et § 6) : zoom sous le pointeur, bornes du zoom et du
+// plan, « tout afficher », régions à lire, tuiles.
+
+const summary = (
+  rx: number,
+  ry: number,
+  count: number,
+  bounds: [number, number, number, number] | null,
+): WhiteboardRegionSummary => ({
+  rx,
+  ry,
+  count,
+  bounds: bounds && { minX: bounds[0], minY: bounds[1], maxX: bounds[2], maxY: bounds[3] },
+});
+
+describe('zoom', () => {
+  it('zoome sous le pointeur sans déplacer le point visé', () => {
+    const view = { tx: 100, ty: -40, zoom: 0.7 };
+    const next = zoomAt(view, 300, 200, 2.1);
+    const world = { x: (300 - view.tx) / view.zoom, y: (200 - view.ty) / view.zoom };
+    expect(next.zoom).toBe(2.1);
+    expect(world.x * next.zoom + next.tx).toBeCloseTo(300);
+    expect(world.y * next.zoom + next.ty).toBeCloseTo(200);
+  });
+
+  it('reste entre 2 % et 800 %, le point visé toujours en place', () => {
+    expect([MIN_ZOOM, MAX_ZOOM]).toEqual([0.02, 8]);
+    expect(clampZoom(0.001)).toBe(0.02);
+    expect(clampZoom(50)).toBe(8);
+    expect(clampZoom(Number.NaN)).toBe(1);
+    const view = { tx: 0, ty: 0, zoom: 1 };
+    const far = zoomAt(view, 640, 400, 0.0001);
+    expect(far.zoom).toBe(0.02);
+    expect(640 * far.zoom + far.tx).toBeCloseTo(640);
+    const near = zoomAt(view, 640, 400, 1000);
+    expect(near.zoom).toBe(8);
+    expect(400 * near.zoom + near.ty).toBeCloseTo(400);
+  });
+});
+
+describe('bornes du plan', () => {
+  it('garde le milieu de l’écran dans le plan', () => {
+    const inside = centredOn(500, -300, 1, 1280, 800);
+    expect(clampView(inside, 1280, 800)).toBe(inside);
+    const beyond = clampView(
+      centredOn(PLANE_LIMIT + 5000, -PLANE_LIMIT - 1, 0.5, 1280, 800),
+      1280,
+      800,
+    );
+    const seen = viewRect(beyond, 1280, 800);
+    expect((seen.x0 + seen.x1) / 2).toBeCloseTo(PLANE_LIMIT);
+    expect((seen.y0 + seen.y1) / 2).toBeCloseTo(-PLANE_LIMIT);
+    expect(beyond.zoom).toBe(0.5);
+  });
+
+  it('arrête un déplacement au bord, sur chaque axe', () => {
+    const box = { x0: PLANE_LIMIT - 300, y0: 0, x1: PLANE_LIMIT - 100, y1: 50 };
+    expect(clampMove(box, 40, 12)).toEqual({ dx: 40, dy: 12 });
+    expect(clampMove(box, 500, -PLANE_LIMIT * 3)).toEqual({ dx: 100, dy: -PLANE_LIMIT });
+    const left = { x0: -PLANE_LIMIT + 10, y0: 0, x1: -PLANE_LIMIT + 60, y1: 50 };
+    expect(clampMove(left, -200, 0)).toEqual({ dx: -10, dy: 0 });
+  });
+
+  it('dit si une boîte tient dans le plan, et y garde un point de tracé', () => {
+    expect(insidePlane({ x0: -PLANE_LIMIT, y0: -1, x1: PLANE_LIMIT, y1: 1 })).toBe(true);
+    expect(insidePlane({ x0: 0, y0: 0, x1: PLANE_LIMIT + 0.5, y1: 1 })).toBe(false);
+    expect(insidePlane({ x0: 0, y0: 0, x1: Number.POSITIVE_INFINITY, y1: 1 })).toBe(false);
+    expect(clampToPlane(PLANE_LIMIT + 40, 6)).toBe(PLANE_LIMIT - 6);
+    expect(clampToPlane(-PLANE_LIMIT - 40, 6)).toBe(-PLANE_LIMIT + 6);
+    expect(clampToPlane(12, 6)).toBe(12);
+  });
+});
+
+describe('« tout afficher »', () => {
+  it('se calcule sur les bornes des régions et des cadres, sans objet', () => {
+    const bounds = boardBounds(
+      [summary(0, 0, 3, [10, 20, 400, 300]), summary(4, -2, 1, [9000, -3000, 9100, -2950])],
+      [{ x0: -500, y0: -80, x1: 600, y1: 700 }],
+    );
+    expect(bounds).toEqual({ x0: -500, y0: -3000, x1: 9100, y1: 700 });
+    // Une région sans boîte, ou une boîte infinie, ne compte pas.
+    expect(boardBounds([summary(0, 0, 2, null)], [])).toBeNull();
+    expect(
+      boardBounds(
+        [summary(0, 0, 1, [0, 0, Number.POSITIVE_INFINITY, 5])],
+        [{ x0: 1, y0: 2, x1: 3, y1: 4 }],
+      ),
+    ).toEqual({ x0: 1, y0: 2, x1: 3, y1: 4 });
+  });
+
+  it('montre tout le rectangle, zoom borné', () => {
+    const rect = { x0: -20_000, y0: -15_000, x1: 21_000, y1: 15_700 };
+    const view = fitRect(rect, 1280, 800);
+    const seen = viewRect(view, 1280, 800);
+    expect(seen.x0).toBeLessThanOrEqual(rect.x0);
+    expect(seen.x1).toBeGreaterThanOrEqual(rect.x1);
+    expect(seen.y0).toBeLessThanOrEqual(rect.y0);
+    expect(seen.y1).toBeGreaterThanOrEqual(rect.y1);
+    // Un point seul : pas de division par zéro, le zoom s'arrête à 800 %.
+    expect(fitRect({ x0: 5, y0: 5, x1: 5, y1: 5 }, 1280, 800).zoom).toBe(8);
+    // Un plan entier : il s'arrête à 2 %.
+    expect(fitRect({ x0: -1e6, y0: -1e6, x1: 1e6, y1: 1e6 }, 1280, 800).zoom).toBe(0.02);
+  });
+});
+
+describe('régions à lire', () => {
+  const screen = { x0: 100, y0: 100, x1: 1380, y1: 900 };
+  const keys = (list: { rx: number; ry: number }[]) => list.map((k) => `${k.rx},${k.ry}`).sort();
+
+  it('prend l’écran et sa couronne, pas plus', () => {
+    const summaries = [
+      summary(0, 0, 5, [0, 0, 2000, 2000]),
+      summary(1, 0, 2, [2100, 10, 2300, 90]),
+      summary(-1, -1, 1, [-900, -900, -800, -800]),
+      // Deux régions plus loin : hors de la couronne.
+      summary(2, 0, 4, [REGION * 2 + 10, 0, REGION * 2 + 400, 90]),
+      summary(0, 3, 4, [0, REGION * 3 + 10, 90, REGION * 3 + 400]),
+    ];
+    expect(keys(regionsToRead(screen, summaries))).toEqual(['-1,-1', '0,0', '1,0']);
+    expect(keys(regionsToRead(screen, summaries, 0))).toEqual(['0,0']);
+  });
+
+  it('prend aussi une région lointaine dont un long trait traverse l’écran', () => {
+    const far = summary(5, 0, 1, [-4000, 400, REGION * 6, 420]);
+    expect(keys(regionsToRead(screen, [far]))).toEqual(['5,0']);
+    // Ses bornes ne touchent pas l'écran : elle n'est pas lue.
+    expect(
+      regionsToRead(screen, [summary(5, 0, 1, [REGION * 5 + 1, 400, REGION * 6, 420])]),
+    ).toEqual([]);
+  });
+
+  it('ne demande rien pour une région vide', () => {
+    expect(regionsToRead(screen, [summary(0, 0, 0, null)])).toEqual([]);
+  });
+});
+
+describe('tuiles', () => {
+  it('choisit le palier au-dessus du zoom, borné', () => {
+    expect(levelFor(1)).toBe(0);
+    expect(levelFor(0.6)).toBe(0);
+    expect(levelFor(0.5)).toBe(-1);
+    expect(levelFor(3)).toBe(2);
+    expect(levelFor(0.001)).toBe(-6);
+    expect(levelFor(100)).toBe(3);
+    expect(tileWorld(-2)).toBe(1024);
+  });
+
+  it('couvre la vue de tuiles', () => {
+    const view = { tx: 640, ty: 400, zoom: 1 };
+    expect(tilesFor(viewRect(view, 1280, 800), 0)).toHaveLength(6 * 4);
+  });
+});

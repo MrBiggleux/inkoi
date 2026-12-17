@@ -1,8 +1,10 @@
 import { ChevronRight } from 'lucide-react';
 import { lazy, Suspense, type ReactNode } from 'react';
 import { editorKey, useActiveEditor } from '@/features/editor/activeEditor';
+import { useActiveBoard } from '@/features/whiteboard/activeBoard';
 import { DocumentStats } from '@/features/writing/DocumentStats';
-import { useT } from '@/i18n';
+import { useLocale, useT } from '@/i18n';
+import { useWorkspace } from '@/store/workspace';
 import { BacklinksPanel } from './BacklinksPanel';
 import { useInfoSections, type SectionId } from './infoSections';
 import './panels.css';
@@ -36,6 +38,7 @@ export function InfoPanel() {
   return (
     <div className="side-panel info-panel">
       {editor && <DocumentStats key={editorKey(editor)} editor={editor} />}
+      <BoardInfo />
       <Section id="outline" title={t('panels.outline.title')}>
         <OutlinePanel />
       </Section>
@@ -49,6 +52,52 @@ export function InfoPanel() {
         <VersionsPanel />
       </Section>
     </div>
+  );
+}
+
+/**
+ * Tableau blanc ouvert (ADR 0023 § 7) : son nombre d'objets, et le plan de ses cadres ; un clic
+ * sur un cadre y amène la vue. Rien pour une autre page.
+ */
+function BoardInfo() {
+  const t = useT();
+  const locale = useLocale();
+  const currentId = useWorkspace((s) => s.currentId);
+  const board = useActiveBoard();
+  if (!board.pageId || board.pageId !== currentId) return null;
+  return (
+    <section className="info-board">
+      <p className="hint">
+        {board.count
+          ? t('whiteboard.info.count', {
+              count: board.count,
+              n: board.count.toLocaleString(locale),
+            })
+          : t('whiteboard.info.none')}
+      </p>
+      <h4 className="panel-heading">{t('whiteboard.info.frames')}</h4>
+      {board.frames.length ? (
+        <ul className="info-board-frames">
+          {board.frames.map((frame) => {
+            const title = frame.title || t('whiteboard.info.untitledFrame');
+            return (
+              <li key={frame.id}>
+                <button
+                  type="button"
+                  className="menu-item"
+                  title={t('whiteboard.info.goTo', { title })}
+                  onClick={() => board.goToFrame(frame.id)}
+                >
+                  <span className="label">{title}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="faint">{t('whiteboard.info.noFrames')}</p>
+      )}
+    </section>
   );
 }
 

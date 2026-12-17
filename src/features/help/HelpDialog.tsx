@@ -24,6 +24,7 @@ import {
   Search,
   Sparkles,
   Table2,
+  Presentation,
   Workflow,
   type LucideIcon,
 } from 'lucide-react';
@@ -58,6 +59,7 @@ const ICONS: Record<HelpTopicId, LucideIcon> = {
   spreadsheet: Table2,
   notebooks: PenTool,
   diagrams: Workflow,
+  whiteboard: Presentation,
   portfolio: Images,
   projects: FolderKanban,
   dashboards: LayoutDashboard,

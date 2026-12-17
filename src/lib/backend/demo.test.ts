@@ -579,8 +579,10 @@ describe('moteur de démonstration', () => {
   });
 
   // #656 : l'archive de l'application porte les états Yjs de ses tableaux blancs (version 2).
-  // Ce moteur n'en tient aucun : il la lit, importe ses pages et laisse ses états de côté.
-  it('import d’une archive du cœur avec des états Yjs : lue, ses pages importées', async () => {
+  // Ce moteur n'en tient aucun : il la lit, importe ses pages et laisse ses états de côté. Le
+  // tableau importé attend donc ses journaux, comme dans le cœur devant une archive sans états
+  // (ADR 0023 § 4, #653) : c'est ce qui montre l'avis de lecture seule de la vue (#620).
+  it('import d’une archive du cœur avec des états Yjs : lue, son tableau attend ses journaux', async () => {
     const bytes = readFileSync(
       join(__dirname, '../../../crates/inkoi-core/tests/fixtures/archive-avec-etats.zip'),
     );
@@ -592,15 +594,40 @@ describe('moteur de démonstration', () => {
       pages: 2,
       skipped: 0,
       whiteboardsHeld: 0,
-      whiteboardsAwaiting: 0,
+      whiteboardsAwaiting: 1,
       whiteboardsRealigned: 0,
       pagesRealigned: 0,
       statesRejected: [],
     });
     const board = (await demo.listPages()).find((p) => p.kind === 'whiteboard')!;
     expect(board.parentId).toBe(report.folderId);
-    // Un tableau importé s'y écrit, comme tout tableau de la démonstration.
-    expect(await demo.awaitsJournal(board.id)).toBe(false);
+    // Il se lit, et ne s'écrit pas : ni un tracé, ni son fond, ni son contenu entier.
+    expect(await demo.awaitsJournal(board.id)).toBe(true);
+    const before = await demo.getPage(board.id);
+    const stroke = {
+      id: 's-neuf',
+      type: 'stroke',
+      tool: 'pen',
+      color: 'currentColor',
+      size: 3,
+      points: [{ x: 0, y: 0, p: 0.5 }],
+    };
+    await expect(demo.writeWhiteboard(board.id, { items: [stroke] })).rejects.toMatchObject({
+      code: 'awaitingJournal',
+    });
+    await expect(demo.writeWhiteboard(board.id, { background: 'grid' })).rejects.toMatchObject({
+      code: 'awaitingJournal',
+    });
+    await expect(demo.updatePage(board.id, { content: before.content })).rejects.toMatchObject({
+      code: 'awaitingJournal',
+    });
+    expect(await demo.getPage(board.id)).toEqual(before);
+    // Son titre se change toujours ; la copie modifiable, elle, est un tableau créé ici.
+    await demo.updatePageFields(board.id, { title: 'Renommé' });
+    const { page: copy } = await demo.copyAwaitingPage(board.id, 'Copie');
+    expect(await demo.awaitsJournal(copy.id)).toBe(false);
+    await demo.writeWhiteboard(copy.id, { items: [stroke] });
+    expect(await demo.awaitsJournal(board.id)).toBe(true);
     // Importée de nouveau : rien n'est écrasé.
     expect(await demo.dataImport('Données importées')).toMatchObject({ pages: 0, skipped: 2 });
   });

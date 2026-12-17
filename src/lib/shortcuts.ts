@@ -239,6 +239,18 @@ const DEFS = {
   boardHighlighter: { combo: { key: 'H' } },
   boardEraser: { combo: { key: 'E' } },
   boardLasso: { combo: { key: 'L' } },
+  /**
+   * Page Tableau blanc (ADR 0023 § 6) : les lettres d'outil ci-dessus, plus la main et la vue.
+   * `M` pour la main : `H` est déjà le surligneur. Maj + 1 et Maj + 2 se reconnaissent à la
+   * touche physique (`event.code`), le caractère produit changeant d'un clavier à l'autre.
+   */
+  whiteboardHand: { combo: { key: 'M' } },
+  whiteboardPan: { combo: { key: 'Space' } },
+  whiteboardZoom: { combo: { key: '+' }, also: { key: '-' } },
+  whiteboardZoomReset: { combo: { key: '0' } },
+  whiteboardFit: { combo: { shift: true, key: '1' } },
+  whiteboardFitSelection: { combo: { shift: true, key: '2' } },
+  whiteboardNext: { combo: { key: 'Tab' }, also: { shift: true, key: 'Tab' } },
   /** Note rapide (#298) : aussi raccourci global si le réglage l'active (`quick_note.rs`). */
   quickNote: { combo: { mod: true, alt: true, key: 'N' } },
 } satisfies Record<string, ShortcutDef>;
@@ -348,7 +360,20 @@ export const SHORTCUT_GROUPS: {
   },
   {
     id: 'board',
-    names: ['boardSelect', 'boardPen', 'boardHighlighter', 'boardEraser', 'boardLasso'],
+    names: [
+      'boardSelect',
+      'boardPen',
+      'boardHighlighter',
+      'boardEraser',
+      'boardLasso',
+      'whiteboardHand',
+      'whiteboardPan',
+      'whiteboardZoom',
+      'whiteboardZoomReset',
+      'whiteboardFit',
+      'whiteboardFitSelection',
+      'whiteboardNext',
+    ],
   },
   { id: 'tree', names: ['rename', 'pageMenu', 'movePage', 'nestPage'] },
   {

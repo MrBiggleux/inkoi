@@ -340,6 +340,34 @@ export const en: HelpContent = {
         },
       ],
     },
+    whiteboard: {
+      title: 'Whiteboards',
+      summary:
+        'An endless canvas to draw on with a pen, a mouse or a finger: panning, zoom, ink, eraser and lasso.',
+      keywords:
+        'whiteboard infinite canvas endless plane draw pen stylus ink highlighter eraser lasso zoom pan hand minimap frame sticky note background dots grid lines show everything palm',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Create a **Whiteboard** page from “New” or the command palette ({key:palette}). The canvas fills the page and has no edge: draw wherever you like. The tools sit at the bottom of the canvas, the zoom at the bottom right.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Moving around**: wheel (Shift for horizontal), two fingers on the trackpad or the screen, {key:whiteboardPan} held while dragging, or the Hand tool ({key:whiteboardHand}). The arrows move the view too (Shift: big step).',
+            '**Zooming**, from 2% to 800%: {key:mod} + wheel or pinch, under the pointer; {key:whiteboardZoom} on the keyboard. {key:whiteboardZoomReset} goes back to 100%, {key:whiteboardFit} shows the whole board, {key:whiteboardFitSelection} the selection. The **minimap** opens next to the zoom.',
+            '**Drawing**: {key:boardPen} pen, {key:boardHighlighter} highlighter, {key:boardEraser} eraser (by stroke or by area), {key:boardLasso} lasso, {key:boardSelect} box selection. Click the pen or the highlighter again for its colour and thickness. Held still, a stroke becomes a clean line, arrow, rectangle or circle.',
+            '**With a pen**: at the first pen stroke, “Pen only” turns on; the palm is ignored and a finger moves the view.',
+            '**Selection**: drag it to move it, its handles to resize or rotate it; Del removes it, {key:duplicate} duplicates it. {key:undo} and {key:redo} undo and redo.',
+            '**Background** (none, dots, grid, lines): **Style** tab. **Outline** of the frames and number of objects: **Info** tab; clicking a frame takes the view there. {key:whiteboardNext} goes from one object to the next, frames first.',
+          ],
+        },
+        {
+          type: 'p',
+          text: 'The last view (position and zoom) is kept on this device only: moving around does not change the board. Sticky notes, texts, shapes, frames, images and connectors of a board you received are shown in place; creating them, and exporting a board, will come in a later version. Whiteboards already created in a [diagram](#diagrams) can still be edited as before.',
+        },
+      ],
+    },
     portfolio: {
       title: 'Portfolios',
       summary: 'Gather images, videos, links, files and notes as a mosaic, grid or list.',

@@ -32,7 +32,7 @@ export const pages = {
     book: { label: 'Livre', description: 'Un livre : couverture, chapitres, index, mis en page' },
     whiteboard: {
       label: 'Tableau blanc',
-      description: 'Un plan sans bord : encre, post-its, formes, cadres et connecteurs',
+      description: 'Un plan sans bord pour dessiner, schématiser et réfléchir à main levée',
     },
   },
   /** Type écrit par une version plus récente d'Inkoi (#94). */

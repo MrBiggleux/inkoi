@@ -2,10 +2,10 @@ import { AUTO_COLOR } from '@/features/ink/drawingSvg';
 import { DRAWING_INKS, HIGHLIGHTERS } from '@/features/theme/contentColors';
 import type { DiagramHue } from '@/features/diagram/model';
 import type { InkStroke } from '@/lib/types';
-import { REGION } from './spatial';
+import { REGION } from '../geometry';
 
 /*
- * Tableau de référence de l'ADR 0023 § 6, fabriqué par le code (prototype W1.0, #618) :
+ * Tableau de référence de l'ADR 0023 § 6, fabriqué par le code (banc de mesure, #618 et #620) :
  * 2 000 objets (1 000 post-its, 400 formes, 300 textes, 100 images, 50 cadres, 150 connecteurs)
  * et 20 000 tracés, sur 300 régions de 2 048 unités (20 × 15). Graine fixe : le même tableau,
  * point pour point, d'une machine et d'un navigateur à l'autre. Aucune donnée réelle.
@@ -223,4 +223,70 @@ export function referenceBoard(seed = 618, scale = 1): ReferenceBoard {
     }
   }
   return { boxes, connectors, strokes };
+}
+
+/**
+ * Le tableau de référence dans la forme enregistrée d'un tableau blanc (`WhiteboardContent`,
+ * `docs/formats/whiteboard.md`), pour l'ouvrir dans la vraie vue : une image est placée par son
+ * centre, un connecteur garde le dernier point connu de ses bouts. Sans clé `z` : le moteur de
+ * démonstration range alors par identifiant, cadres d'abord.
+ */
+export function referenceContent(board: ReferenceBoard): {
+  schema: 1;
+  background: 'dots';
+  items: Record<string, unknown>[];
+} {
+  const centre = new Map(
+    board.boxes.map((b) => [b.id, { x: b.x + b.width / 2, y: b.y + b.height / 2 }]),
+  );
+  const items: Record<string, unknown>[] = board.boxes.map((b) => {
+    const common = { id: b.id, x: b.x, y: b.y, width: b.width, rotate: 0 };
+    switch (b.kind) {
+      case 'frame':
+        return { ...common, type: 'frame', height: b.height, title: b.text, hue: null };
+      case 'note':
+        return {
+          ...common,
+          type: 'note',
+          height: b.height,
+          hue: b.hue,
+          text: b.text,
+          fontSize: b.fontSize,
+        };
+      case 'shape':
+        return {
+          ...common,
+          type: 'shape',
+          shape: b.shape ?? 'rounded',
+          height: b.height,
+          hue: b.hue,
+          fill: true,
+          text: b.text,
+        };
+      case 'text':
+        return { ...common, type: 'text', text: b.text, fontSize: b.fontSize, font: 'inter' };
+      default:
+        return {
+          id: b.id,
+          type: 'image',
+          ref: `${b.id}.png`,
+          x: b.x + b.width / 2,
+          y: b.y + b.height / 2,
+          width: b.width,
+          ratio: b.height / b.width,
+          rotate: 0,
+        };
+    }
+  });
+  for (const c of board.connectors)
+    items.push({
+      id: c.id,
+      type: 'connector',
+      from: { item: c.from, point: centre.get(c.from) },
+      to: { item: c.to, point: centre.get(c.to) },
+      path: 'straight',
+      arrow: 'none',
+    });
+  for (const stroke of board.strokes) items.push({ ...stroke, type: 'stroke' });
+  return { schema: 1, background: 'dots', items };
 }

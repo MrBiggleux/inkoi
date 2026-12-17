@@ -1,4 +1,4 @@
-// Poids des deux moteurs du tableau blanc dans le build (#618) : ce que chacun ajoute au lot
+// Poids des deux moteurs du tableau blanc dans le build (#618, #620) : ce que chacun ajoute au lot
 // chargé au démarrage, en octets minifiés et gzip (niveau 9). À lancer depuis la racine du dépôt
 // après `npm run build` : `node spikes/whiteboard/bundle.mjs`.
 //
@@ -49,9 +49,9 @@ const added = (prefixes) =>
 const ko = (n) => `${(n / 1024).toFixed(1)} Ko`;
 
 const rows = {
-  'Canevas maison (CanvasBoard, moteur, régions)': added(['CanvasBoard']),
+  'Vue du tableau blanc (WhiteboardView, moteur, session, styles)': added(['WhiteboardView']),
   'Mode board (DiagramEditor, React Flow, styles)': added(['DiagramEditor']),
-  'Fenêtre du prototype et instruments (hors produit)': size(
+  'Banc de mesure et instruments (hors produit)': size(
     new Set([...find('PrototypeWindow'), ...find('probe')]),
   ),
   'Tableau de référence (générateur, hors produit)': size(new Set(find('referenceBoard'))),

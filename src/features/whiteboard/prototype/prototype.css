@@ -1,6 +1,6 @@
 /*
- * Prototype du tableau blanc (issue 618, ADR 0023 § 2), moteur de démonstration seulement. Jetons
- * du thème partout ; les commandes flottent sur le canevas (§ 7), sans barre au-dessus.
+ * Banc de mesure du tableau blanc (issues 618 et 620, ADR 0023 § 2), moteur de démonstration
+ * seulement : la vraie vue du tableau, ou le mode tableau des diagrammes, sur toute la fenêtre.
  */
 
 .wbp-window {
@@ -11,130 +11,26 @@
   color: var(--text);
 }
 
-.wbp-canvas {
+/* La vue du tableau blanc, sans en-tête de page autour : toute la fenêtre. */
+.wbp-view {
   position: absolute;
   inset: 0;
-  overflow: hidden;
-  outline: none;
-  touch-action: none;
 }
-.wbp-canvas:focus-visible {
-  box-shadow: inset 0 0 0 3px var(--accent-soft);
-}
-
-.wbp-layer {
-  position: absolute;
-  inset: 0;
-  width: 100%;
+.wbp-view .wb-shell {
   height: 100%;
+  min-height: 0;
 }
-.wbp-ink {
-  pointer-events: none;
-}
-.wbp-live {
-  cursor: grab;
-}
-.wbp-canvas.tool-pen .wbp-live {
-  cursor: crosshair;
+.wbp-view .wb-canvas {
+  border: none;
+  border-radius: 0;
 }
 
-/* Objets : une couche qui suit la vue (transformée à chaque image, hors de React). */
-.wbp-objects {
-  position: absolute;
-  top: 0;
-  left: 0;
-  transform-origin: 0 0;
-  will-change: transform;
-  pointer-events: none;
-}
-.wbp-box {
-  position: absolute;
-  box-sizing: border-box;
-  overflow: hidden;
-  padding: 12px;
-  line-height: 1.3;
-  overflow-wrap: anywhere;
-}
-.wbp-box.note {
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--wbp-hue) 18%, var(--bg-elev));
-  box-shadow: var(--shadow-sm);
-}
-.wbp-box.shape {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: var(--border-width) solid var(--wbp-hue);
-  background: color-mix(in srgb, var(--wbp-hue) 16%, var(--bg-elev));
-  text-align: center;
-}
-.wbp-box.shape.rounded {
-  border-radius: var(--radius);
-}
-.wbp-box.shape.ellipse {
-  border-radius: 50%;
-}
-.wbp-box.image {
-  border-radius: var(--radius-sm);
-  background: var(--bg-elev-2);
-}
-.wbp-box.frame {
-  overflow: visible;
-  border: var(--border-width) dashed var(--border-strong);
-  border-radius: var(--radius);
-}
-.wbp-frame-title {
-  position: absolute;
-  bottom: 100%;
-  left: 0;
-  max-width: 100%;
-  overflow: hidden;
-  color: var(--text-muted);
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Contraste élevé : teintes effacées, traits nets. */
-[data-palette^='contraste'] .wbp-box {
-  --wbp-hue: var(--text);
-}
-[data-palette^='contraste'] .wbp-box:is(.note, .shape) {
-  background: var(--bg);
-}
-
-/* Commandes posées sur le canevas : outils en bas au centre, zoom en bas à droite. */
-.wbp-tools,
-.wbp-zoom,
 .wbp-engines {
-  position: absolute;
-  bottom: 16px;
-  z-index: 5;
-  box-shadow: var(--shadow-md);
-}
-.wbp-tools {
-  left: 50%;
-  transform: translateX(-50%);
-}
-.wbp-zoom {
-  right: 16px;
-}
-.wbp-zoom button {
-  font-variant-numeric: tabular-nums;
-}
-.wbp-engines {
-  left: 16px;
-}
-.wbp-latency {
   position: absolute;
   top: 16px;
-  right: 16px;
+  left: 16px;
   z-index: 5;
-  margin: 0;
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  pointer-events: none;
+  box-shadow: var(--shadow-md);
 }
 .wbp-loading {
   position: absolute;
@@ -159,19 +55,6 @@
   min-height: 0;
 }
 
-@media (max-width: 720px) {
-  .wbp-tools {
-    left: 16px;
-    transform: none;
-  }
-  .wbp-engines {
-    top: 16px;
-    bottom: auto;
-  }
-  .wbp-latency {
-    top: 72px;
-  }
-}
 @media (pointer: coarse) {
   .wbp-window .segmented button {
     min-width: 44px;

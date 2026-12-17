@@ -785,8 +785,11 @@ demandent en plus les trois suivants. Aucun carnet de l'auteur n'entre dans le d
 post-its, textes, formes, cadres, images et connecteurs. Ajoutée le 7 décembre 2026, à la demande de l'auteur, avec
 l'ADR 0023 acceptée le même jour : canevas maison, confirmé par le prototype mesuré (amendement du § 2), contenu
 rangé par régions du plan dans le cœur et synchronisé région par région, journal du coffre au format 4. Le mode tableau des diagrammes
-(ADR 0008) reste lisible et modifiable, mais ne se crée plus ; rien n'est converti d'office. Place : après les quatre
-premiers lots de G1, qui touchent l'encre que le tableau reprend ; le prototype peut passer avant ou en parallèle.
+(ADR 0008) reste lisible et modifiable, mais ne se crée plus ; rien n'est converti d'office. Place : **avant la suite
+de la reprise GoodNotes**, décision de l'auteur du 17 décembre 2026 (« Oui, tableau d'abord », amendement de la
+décision 10 de l'ADR 0023) : la vue et les lots qui la suivent (#620 à #626) passent avant #559 à #561. La place
+d'origine, après les quatre premiers lots de G1, tenait à l'encre que le tableau reprend : elle sert trois écrans,
+et toute évolution s'y vérifie sur les trois.
 
 - `spike(whiteboard): prototype mesuré du canevas du tableau blanc` (M). Moteur de démonstration seul, rien
   d'enregistré ; canevas maison et mode tableau actuel mesurés sur le même tableau de référence ; chiffres dans
@@ -794,7 +797,7 @@ premiers lots de G1, qui touchent l'encre que le tableau reprend ; le prototype 
 - `feat(core): tableau blanc, type de page, rangement par régions et synchronisation` (L, W1.0, G1.6). Tout le
   cœur, rien à l'écran : schéma, table et migration, corbeille, archive, versions, recherche, états Yjs par région ;
   suit le lot 1 de l'ADR 0022.
-- `feat(whiteboard): canevas infini, déplacement, zoom et encre` (L, W1.1, G1.4). La vue, avec l'encre des
+- `feat(whiteboard): canevas infini, déplacement, zoom et encre` (L, W1.1). La vue, avec l'encre des
   carnets ; palette d'outils sur le canevas, pas de barre de plus. Amendement de l'ADR 0023 § 2 : zoom dès 2 %,
   mémoire des tuiles bornée, cibles jugées dans WKWebView et WebView2 ; les remèdes du rendu sur un poste lent
   restent des options.

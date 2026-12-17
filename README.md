@@ -136,6 +136,11 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   toutes seules de part et d'autre du sujet central, une couleur par branche, fluides à 500 nœuds ; **tableau blanc** avec l'encre
   des carnets (stylo, surligneur, gomme, formes reconnues, lasso sur l'encre et les formes), notes, cadres qui emportent
   leur contenu
+- 🧭 **Tableaux blancs** : un type de page à part, sur un **plan sans bord** : déplacement (molette, deux doigts,
+  barre d'espace, outil Main) et zoom de 2 % à 800 % sous le pointeur, encre des carnets (stylo, surligneur, gomme
+  par tracé ou par zone, formes reconnues, lasso et sélection), stylet seul avec rejet de la paume, annuler /
+  rétablir, fond uni, à points, quadrillé ou ligné, mini-carte, plan des cadres, tout au clavier ; la dernière vue
+  est gardée sur l'appareil, le tableau est rangé par régions et synchronisé région par région
 - 📊 **Tableur** : formules type Excel (`=SOMME(B2:B7)`, `SI`, `NB.SI`, `ARRONDI`… en français ou en anglais, séparateur `;` ou `,`),
   formats monétaire / pourcentage, copier-coller avec Excel, annulation, graphiques (barres, courbes, aires, anneau),
   **classeurs de plusieurs feuilles** (onglets à renommer, déplacer, supprimer ; formules entre feuilles `=Ventes!B3`),

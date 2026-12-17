@@ -1,5 +1,8 @@
-// Mesures du prototype du tableau blanc (ADR 0023 § 2, lot W1.0, #618) : canevas maison contre
-// mode `board` des diagrammes (React Flow), sur le même tableau de référence.
+// Mesures du tableau blanc (ADR 0023 § 2 et § 6) sur le tableau de référence : la vue du lot W1.2
+// (#620, `WhiteboardView`, moteur « canvas ») contre le mode `board` des diagrammes (React Flow).
+// Né avec le prototype du lot W1.0 (#618), dont le canevas a été remplacé par la vraie vue : la
+// page du tableau est lue par régions et écrite comme dans l'application, par le moteur de
+// démonstration (sur le fil de l'interface, là où le cœur travaille à part).
 //
 // Prérequis (voir README.md) : `npm run build` puis `npm run preview` à la racine du dépôt, et
 // Playwright installé ici (`npm install && npx playwright install chromium webkit`).
@@ -21,8 +24,9 @@
 // elle-même si elle a eu le GPU (« SwiftShader » ou « llvmpipe » : rendu logiciel).
 //
 // Pour chaque navigateur, chaque passage et chaque moteur : ouverture, déplacement et zoom
-// scriptés, « tout afficher », quatre tracés au stylo (latence), mémoire. Les instruments sont
-// dans la page (`src/features/whiteboard/prototype/probe.ts`, `window.__inkoiWhiteboard`).
+// scriptés, « tout afficher », mémoire des tuiles au plafond et retour sur une zone oubliée (vue
+// du tableau seulement), quatre tracés au stylo (latence), mémoire. Les instruments sont dans la
+// page (`src/features/whiteboard/prototype/probe.ts`, `window.__inkoiWhiteboard`).
 import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -170,7 +174,7 @@ async function zoom(page) {
   const mac = await probe(page, () => navigator.userAgent.includes('Mac'));
   const delta = mac ? 5 : 50;
   const area = await page.evaluate(() => {
-    const r = document.querySelector('.react-flow__pane, .wbp-live').getBoundingClientRect();
+    const r = document.querySelector('.react-flow__pane, .wb-live').getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
   });
   await page.mouse.move(area.x, area.y);
@@ -194,10 +198,10 @@ async function zoom(page) {
  * points à 120 Hz et plus, sans se caler sur les images de l'écran).
  */
 async function strokes(page, engine) {
-  await page.focus(engine === 'canvas' ? '.wbp-canvas' : '.dg-canvas');
+  await page.focus(engine === 'canvas' ? '.wb-canvas' : '.dg-canvas');
   await page.keyboard.press('p');
   const area = await page.evaluate(() => {
-    const r = document.querySelector('.dg-ink-live, .wbp-live').getBoundingClientRect();
+    const r = document.querySelector('.dg-ink-live, .wb-live').getBoundingClientRect();
     return { x: r.left, y: r.top, width: r.width, height: r.height };
   });
   const before = (await probe(page, () => window.__inkoiWhiteboard.stats())).strokes;
@@ -220,9 +224,8 @@ async function strokes(page, engine) {
   const frames = await probe(page, () => window.__inkoiWhiteboard.frames.stop());
   const outer = await probe(page, () => window.__inkoiWhiteboard.latency.stop());
   await settle(page, 600);
-  const inner = await probe(page, () => window.__inkoiWhiteboard.latency.inner());
   const written = (await probe(page, () => window.__inkoiWhiteboard.stats())).strokes - before;
-  return { written, outer, inner, after, frames };
+  return { written, outer, after, frames };
 }
 
 async function measure(name) {
@@ -250,6 +253,17 @@ async function measure(name) {
       const fit = await probe(page, () => window.__inkoiWhiteboard.fit());
       await settle(page);
       const afterFit = await probe(page, () => window.__inkoiWhiteboard.stats());
+      // Une seconde fois : tout est déjà lu, les tuiles sont gardées (vue du tableau seulement).
+      const fitAgain =
+        engine === 'canvas' ? await probe(page, () => window.__inkoiWhiteboard.fitAgain()) : null;
+      // Mémoire des tuiles au plafond, puis retour sur une zone oubliée (vue du tableau), à 100 %
+      // sur une vue rouverte.
+      let forgotten = null;
+      if (engine === 'canvas') {
+        await probe(page, (e) => window.__inkoiWhiteboard.open(e), engine);
+        await settle(page);
+        forgotten = await probe(page, () => window.__inkoiWhiteboard.forgottenReturn());
+      }
       // Tracés à 100 %, sur une vue rouverte.
       await probe(page, (e) => window.__inkoiWhiteboard.open(e), engine);
       await settle(page);
@@ -266,19 +280,27 @@ async function measure(name) {
         pan: panReport,
         zoom: zoomReport,
         fit,
+        fitAgain,
         afterFit,
+        forgotten,
         ink,
         final,
         errors,
       });
       console.log(
         `${name} #${run} ${engine.padEnd(11)} ouverture ${round(open.firstFrame)} ms` +
-          ` (peinte ${round(open.painted)}) · déplacement p95 ${round(panReport.p95)} ms,` +
+          ` (lecture ${round(open.read)}, peinte ${round(open.painted)}) · déplacement p95 ${round(panReport.p95)} ms,` +
           ` > 50 ms ${panReport.over50}, tâches ${JSON.stringify(panReport.longTasks)}` +
           ` · zoom p95 ${round(zoomReport.p95)} ms, > 50 ms ${zoomReport.over50},` +
           ` tâches ${JSON.stringify(zoomReport.longTasks)} · tout afficher ${round(fit.painted)} ms` +
+          (fitAgain ? ` (déjà lu ${round(fitAgain.painted)} ms)` : '') +
           ` · trait p95 ${round(ink.outer.latency?.p95)} ms (traitement p95` +
           ` ${round(ink.outer.work?.p95)} ms, ${ink.written} tracés écrits) · DOM ${afterOpen.dom}` +
+          (forgotten
+            ? ` · tuiles ${round(forgotten.peak / 1048576)} / ${round(forgotten.budget / 1048576)} Mo,` +
+              ` ${forgotten.evicted} oubliées en ${forgotten.steps} pas, retour ${round(forgotten.back)} ms` +
+              ` (tâches ${JSON.stringify(forgotten.longTasks)})`
+            : '') +
           ` · rendu ${renderer}` +
           (errors.length ? ` · erreurs ${errors.length}` : ''),
       );

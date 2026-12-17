@@ -1,24 +1,29 @@
 import { useEffect, useMemo, useRef, useState, type ComponentType, type RefObject } from 'react';
 import { useSystemContrast } from '@/features/theme/useSystemContrast';
 import { useT } from '@/i18n';
+import { backend } from '@/lib/backend';
+import type { Page, RegionKey } from '@/lib/types';
 import { useLanguageStore } from '@/store/language';
 import { applyTheme, useThemeStore } from '@/store/theme';
 import type { DiagramContent } from '@/features/diagram/model';
-import type { CanvasBoardApi } from './CanvasBoard';
+import type { View } from '../geometry';
+import type { BoardProbe } from '../WhiteboardView';
 import { frameRecorder, nextPaint, strokeLatency, tasksBetween } from './probe';
 import type { ReferenceBoard } from './referenceBoard';
-import type { View } from './spatial';
 import './prototype.css';
 
 /*
- * Prototype mesuré du tableau blanc (ADR 0023 § 2, lot W1.0, #618), dans le moteur de
- * démonstration seulement : `npm run dev`, puis `http://localhost:1420/#whiteboard-prototype`.
- * Chargé par `React.lazy` depuis `main.tsx`, jamais dans l'application de bureau. Rien n'est
- * enregistré, aucun type de page n'est ajouté.
+ * Banc de mesure du tableau blanc (ADR 0023 § 2 et § 6), dans le moteur de démonstration
+ * seulement : `npm run dev`, puis `http://localhost:1420/#whiteboard-prototype`. Chargé par
+ * `React.lazy` depuis `main.tsx`, jamais dans l'application de bureau.
  *
- * Deux moteurs sur le même tableau de référence : le canevas maison (`CanvasBoard`) et le mode
- * `board` des diagrammes (`DiagramCanvas`, React Flow), monté tel quel. `?engine=board` ouvre le
- * second ; `?manual` attend l'ordre du script de mesure (`window.__inkoiWhiteboard`).
+ * Né comme le prototype du lot W1.0 (#618), qui comparait un canevas maison minimal au mode
+ * `board` des diagrammes. Depuis le lot W1.2 (#620), le canevas du prototype est retiré : c'est
+ * la vraie vue (`WhiteboardView`) qui ouvre le tableau de référence, rangé dans une page du
+ * moteur de démonstration, lue par régions et écrite comme dans l'application. Le mode `board`
+ * (`DiagramCanvas`, React Flow) reste monté tel quel à côté, pour la comparaison de l'ADR.
+ * `?engine=board` l'ouvre ; `?manual` attend l'ordre du script de mesure
+ * (`window.__inkoiWhiteboard`, `spikes/whiteboard/measure.mjs`).
  */
 
 /**
@@ -28,7 +33,7 @@ import './prototype.css';
 export type Engine = 'canvas' | 'board' | 'board-noink';
 
 interface Engines {
-  CanvasBoard: typeof import('./CanvasBoard').CanvasBoard;
+  WhiteboardView: typeof import('../WhiteboardView').WhiteboardView;
   DiagramCanvas: ComponentType<{
     initial: DiagramContent;
     onSave: (diagram: DiagramContent) => void;
@@ -37,9 +42,11 @@ interface Engines {
 }
 
 interface OpenReport {
-  /** Du montage à la première image peinte. */
+  /** Lecture de la page légère (moteur de démonstration ; dans l'application, le cœur). */
+  read: number;
+  /** Du choix du moteur à la première image peinte, lecture de la page comprise. */
   firstFrame: number;
-  /** Du montage à l'image où toute la vue est peinte (tuiles comprises). */
+  /** Jusqu'à l'image où toute la vue est lue et peinte (régions et tuiles comprises). */
   painted: number;
   longTasks: number[] | null;
 }
@@ -50,16 +57,34 @@ export interface WhiteboardProbe {
   open(engine: Engine): Promise<OpenReport>;
   close(): Promise<void>;
   fit(): Promise<{ painted: number; longTasks: number[] | null }>;
+  /**
+   * « Tout afficher » une seconde fois, depuis la vue de départ : les régions sont déjà lues et
+   * leurs tuiles gardées, ce que paie alors la vue seule.
+   */
+  fitAgain(): Promise<{ painted: number; longTasks: number[] | null } | null>;
   frames: ReturnType<typeof frameRecorder>;
-  latency: ReturnType<typeof strokeLatency> & { inner(): unknown };
+  latency: ReturnType<typeof strokeLatency>;
   /** Fin d'un tracé : du relâchement à l'image peinte qui suit. */
   afterStroke(): Promise<{ painted: number; longTasks: number[] | null }>;
   stats(): {
     dom: number;
     strokes: number;
     heap: number | null;
-    canvas: ReturnType<CanvasBoardApi['stats']>;
+    canvas: ReturnType<BoardProbe['stats']> | null;
   };
+  /**
+   * Mémoire des tuiles au plafond, puis retour sur une zone oubliée (amendement du § 2,
+   * point 3) : la vue parcourt le tableau jusqu'à ce que des tuiles soient oubliées, revient à
+   * son point de départ, et mesure le temps jusqu'à ce que tout y soit repeint.
+   */
+  forgottenReturn(): Promise<{
+    budget: number;
+    peak: number;
+    evicted: number;
+    steps: number;
+    back: number;
+    longTasks: number[] | null;
+  } | null>;
   /**
    * Point de l'écran sans objet, où un glisser déplace la vue dans les deux moteurs ; depuis le
    * bas à droite si `fromEnd`.
@@ -90,11 +115,13 @@ const boardShown = (ink: boolean) =>
   );
 
 interface Controls {
-  setEngine: (engine: Engine | null) => void;
-  setMount: (update: (m: number) => number) => void;
+  /** Page du tableau de référence dans le moteur de démonstration. */
+  pageId: () => string | null;
+  show: (engine: Engine | null, page: Page | null) => void;
   setView: (view: View) => void;
-  canvasApi: RefObject<CanvasBoardApi | null>;
-  firstFrame: RefObject<(() => void) | null>;
+  board: RefObject<BoardProbe | null>;
+  /** Appelé quand la vraie vue donne ses prises. */
+  mounted: RefObject<((probe: BoardProbe) => void) | null>;
 }
 
 const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
@@ -112,31 +139,41 @@ function createProbe(ready: WhiteboardProbe['ready'], c: Controls): WhiteboardPr
       await probe.close();
       c.setView(startView());
       const start = performance.now();
-      const shown = new Promise<void>((resolve) => (c.firstFrame.current = resolve));
-      c.setEngine(next);
-      c.setMount((m) => m + 1);
       if (next === 'canvas') {
-        await shown;
+        const id = c.pageId();
+        // i18n-ignore : erreur du banc de mesure, lue par son script.
+        if (!id) throw new Error('tableau de référence absent');
+        const mounted = new Promise<BoardProbe>((resolve) => (c.mounted.current = resolve));
+        // Comme l'application : la page légère est lue, puis la vue s'ouvre.
+        const page = await backend.getPage(id);
+        const read = performance.now() - start;
+        c.show(next, page);
+        const board = await mounted;
+        // Vue de départ de la mesure, la même que celle du mode `board` : l'origine au centre.
+        const area = document.querySelector('.wb-canvas')!.getBoundingClientRect();
+        board.setView({ tx: area.width / 2, ty: area.height / 2, zoom: 1 });
+        await board.firstFrame;
         const first = performance.now() - start;
-        await c.canvasApi.current!.painted();
+        await board.painted();
         const done = since(start);
-        return { firstFrame: first, painted: done.ms, longTasks: done.longTasks };
+        return { read, firstFrame: first, painted: done.ms, longTasks: done.longTasks };
       }
+      c.show(next, null);
       while (!boardShown(next === 'board')) await frame();
       await frame();
       const done = since(start);
-      return { firstFrame: done.ms, painted: done.ms, longTasks: done.longTasks };
+      return { read: 0, firstFrame: done.ms, painted: done.ms, longTasks: done.longTasks };
     },
     async close() {
-      c.setEngine(null);
+      c.show(null, null);
       await nextPaint();
     },
     async fit() {
       const start = performance.now();
-      const api = c.canvasApi.current;
-      if (api) {
-        api.fit();
-        await api.painted();
+      const board = c.board.current;
+      if (board) {
+        board.fit();
+        await board.painted();
       } else {
         document.querySelector<HTMLElement>('.react-flow__controls-fitview')?.click();
         await nextPaint();
@@ -144,30 +181,65 @@ function createProbe(ready: WhiteboardProbe['ready'], c: Controls): WhiteboardPr
       const done = since(start);
       return { painted: done.ms, longTasks: done.longTasks };
     },
+    async fitAgain() {
+      const board = c.board.current;
+      if (!board) return null;
+      const area = document.querySelector('.wb-canvas')!.getBoundingClientRect();
+      board.setView({ tx: area.width / 2, ty: area.height / 2, zoom: 1 });
+      await board.painted();
+      return probe.fit();
+    },
     frames: frameRecorder(),
-    latency: { ...latency, inner: () => c.canvasApi.current?.latency() ?? null },
+    latency,
     async afterStroke() {
       const start = performance.now();
-      const api = c.canvasApi.current;
-      await (api ? api.painted() : nextPaint());
+      const board = c.board.current;
+      await (board ? board.painted() : nextPaint());
       const done = since(start);
       return { painted: done.ms, longTasks: done.longTasks };
     },
     stats() {
       const memory = (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory;
+      const canvas = c.board.current?.stats() ?? null;
       return {
         dom: document.getElementsByTagName('*').length,
-        strokes:
-          c.canvasApi.current?.stats()?.strokes ?? document.querySelectorAll('.dg-ink path').length,
+        strokes: canvas?.count ?? document.querySelectorAll('.dg-ink path').length,
         heap: memory ? memory.usedJSHeapSize : null,
-        canvas: c.canvasApi.current?.stats() ?? null,
+        canvas,
       };
     },
+    async forgottenReturn() {
+      const board = c.board.current;
+      if (!board) return null;
+      const home = board.view();
+      await board.painted();
+      const area = document.querySelector('.wb-canvas')!.getBoundingClientRect();
+      let peak = board.stats().tileBytes;
+      let steps = 0;
+      // Un écran de côté à chaque pas, en serpentin, jusqu'à ce que des tuiles soient oubliées.
+      for (; steps < 400 && board.stats().evicted === 0; steps++) {
+        const row = Math.floor(steps / 12);
+        const column = row % 2 ? 11 - (steps % 12) : steps % 12;
+        board.setView({
+          zoom: home.zoom,
+          tx: home.tx - (column + 1) * area.width,
+          ty: home.ty - row * area.height,
+        });
+        await board.painted();
+        peak = Math.max(peak, board.stats().tileBytes);
+      }
+      const { tileBudget: budget, evicted } = board.stats();
+      const start = performance.now();
+      board.setView(home);
+      await board.painted();
+      const done = since(start);
+      return { budget, peak, evicted, steps, back: done.ms, longTasks: done.longTasks };
+    },
     emptyPoint(fromEnd) {
-      const area = document.querySelector('.react-flow__pane, .wbp-live')?.getBoundingClientRect();
+      const area = document.querySelector('.react-flow__pane, .wb-live')?.getBoundingClientRect();
       if (!area) return null;
       const free = (x: number, y: number) =>
-        !!document.elementFromPoint(x, y)?.matches('.react-flow__pane, .wbp-live');
+        !!document.elementFromPoint(x, y)?.matches('.react-flow__pane, .wb-live');
       for (let i = 40; i < area.height - 40; i += 24)
         for (let j = 40; j < area.width - 40; j += 24) {
           const x = fromEnd ? area.right - j : area.left + j;
@@ -187,14 +259,17 @@ export default function PrototypeWindow() {
   const { high, forced } = useSystemContrast();
   const [board, setBoard] = useState<ReferenceBoard | null>(null);
   const [engines, setEngines] = useState<Engines | null>(null);
-  const [engine, setEngine] = useState<Engine | null>(null);
-  const [mount, setMount] = useState(0);
-  const canvasApi = useRef<CanvasBoardApi | null>(null);
-  const firstFrame = useRef<(() => void) | null>(null);
+  const [shown, setShown] = useState<{ engine: Engine; page: Page | null; mount: number } | null>(
+    null,
+  );
+  const boardProbe = useRef<BoardProbe | null>(null);
+  const mounted = useRef<((probe: BoardProbe) => void) | null>(null);
+  const pageId = useRef<string | null>(null);
   const [view, setView] = useState<View>(startView);
+  const engine = shown?.engine ?? null;
   const diagram = useMemo(
     () =>
-      board && engines
+      board && engines && engine?.startsWith('board')
         ? engines.toDiagram(engine === 'board-noink' ? { ...board, strokes: [] } : board, view)
         : null,
     [board, engines, view, engine],
@@ -215,31 +290,53 @@ export default function PrototypeWindow() {
     applyTheme(theme, { high, forced });
   }, [theme, high, forced]);
 
-  // Le tableau et les deux moteurs sont chargés avant toute mesure : l'ouverture ne compte que
-  // le rendu, pas le téléchargement (mesuré à part, poids du lot).
+  const show = (next: Engine | null, page: Page | null) =>
+    setShown((old) => (next ? { engine: next, page, mount: (old?.mount ?? 0) + 1 } : null));
+
+  // Le tableau, sa page dans le moteur de démonstration et les deux moteurs sont prêts avant
+  // toute mesure : l'ouverture ne compte que la lecture et le rendu, pas le téléchargement
+  // (mesuré à part, poids du lot).
   useEffect(() => {
     let alive = true;
     const start = performance.now();
     let ready: (value: Awaited<WhiteboardProbe['ready']>) => void = () => {};
     window.__inkoiWhiteboard = createProbe(new Promise((resolve) => (ready = resolve)), {
-      setEngine,
-      setMount,
+      pageId: () => pageId.current,
+      show,
       setView,
-      canvasApi,
-      firstFrame,
+      board: boardProbe,
+      mounted,
     });
     void Promise.all([
       import('./referenceBoard'),
-      import('./CanvasBoard'),
+      import('../WhiteboardView'),
       import('@/features/diagram/DiagramEditor'),
       import('./toDiagram'),
-    ]).then(([reference, canvas, diagramEditor, convert]) => {
-      if (!alive) return;
+    ]).then(async ([reference, whiteboard, diagramEditor, convert]) => {
       const made = reference.referenceBoard();
       const generate = performance.now() - start;
+      // La page du tableau de référence : créée comme tout tableau, puis écrite en entier.
+      const created = await backend.createPage({
+        kind: 'whiteboard',
+        parentId: null,
+        // i18n-ignore : page du banc de mesure, jamais affichée.
+        title: 'Référence',
+        icon: null,
+      });
+      const light = await backend.updatePage(created.id, {
+        content: reference.referenceContent(made),
+      });
+      // Le cœur garde chaque région en texte JSON et l'envoie tel quel : l'interface ne paie que
+      // sa lecture. Le moteur de démonstration compose ce texte à la première lecture d'une
+      // région ; elles sont donc toutes lues une fois ici, avant toute mesure.
+      const { regions } = light.content as { regions: RegionKey[] };
+      for (let i = 0; i < regions.length; i += 48)
+        await backend.getWhiteboardRegions(created.id, regions.slice(i, i + 48));
+      if (!alive) return;
+      pageId.current = created.id;
       setBoard(made);
       setEngines({
-        CanvasBoard: canvas.CanvasBoard,
+        WhiteboardView: whiteboard.WhiteboardView,
         DiagramCanvas: diagramEditor.DiagramCanvas,
         toDiagram: convert.toDiagram,
       });
@@ -249,7 +346,10 @@ export default function PrototypeWindow() {
         boxes: made.boxes.length,
         connectors: made.connectors.length,
       });
-      if (!params.has('manual')) setEngine(params.get('engine') === 'board' ? 'board' : 'canvas');
+      if (!params.has('manual')) {
+        if (params.get('engine') === 'board') show('board', null);
+        else show('canvas', await backend.getPage(created.id));
+      }
     });
     return () => {
       alive = false;
@@ -257,26 +357,27 @@ export default function PrototypeWindow() {
     };
   }, []);
 
-  // Mode `board` : la première image se relève par le script (`boardShown`), pas par un rappel.
-  const choose = (next: Engine) => {
+  const choose = async (next: Engine) => {
     setView(startView());
-    setEngine(next);
-    setMount((m) => m + 1);
+    const id = pageId.current;
+    show(next, next === 'canvas' && id ? await backend.getPage(id) : null);
   };
 
   return (
     <div className="wbp-window">
-      {board && engines && engine === 'canvas' && (
-        <engines.CanvasBoard
-          key={mount}
-          ref={canvasApi}
-          board={board}
-          initial={view}
-          onFirstFrame={() => firstFrame.current?.()}
-        />
+      {engines && shown?.engine === 'canvas' && shown.page && (
+        <div className="wbp-view" key={shown.mount}>
+          <engines.WhiteboardView
+            page={shown.page}
+            onProbe={(probe) => {
+              boardProbe.current = probe;
+              if (probe) mounted.current?.(probe);
+            }}
+          />
+        </div>
       )}
       {board && engines && engine?.startsWith('board') && diagram && (
-        <div className="wbp-board" key={mount}>
+        <div className="wbp-board" key={shown?.mount}>
           {/* Le mode `board` tel quel ; rien n'est enregistré. */}
           <engines.DiagramCanvas initial={diagram} onSave={() => {}} />
         </div>
@@ -294,7 +395,7 @@ export default function PrototypeWindow() {
             className={engine === id ? 'active' : undefined}
             aria-pressed={engine === id}
             disabled={!board}
-            onClick={() => choose(id)}
+            onClick={() => void choose(id)}
           >
             {t(`whiteboard.prototype.engines.${id}`)}
           </button>

@@ -241,12 +241,13 @@ Un module pur se teste sans monter de composant : `fold.test.ts` lit la même su
 état ou un `pipe` pur, et `computed()` pour la liste filtrée ; côté C#, une méthode statique partagée plutôt qu'un
 `string.Normalize` recopié.
 
-### Un moteur de dessin vit hors de React, et React ne voit que ce qui change rarement (#618)
+### Un moteur de dessin vit hors de React, et React ne voit que ce qui change rarement (#618, #620)
 
-Le prototype du tableau blanc (`features/whiteboard/prototype/`) dessine 20 000 tracés et déplace la vue à chaque
-image. Passer la vue par un `useState` redessinerait tout le composant soixante fois par seconde. Le partage :
+Le tableau blanc (`features/whiteboard/`, d'abord son prototype, puis la vraie vue) dessine 20 000 tracés et déplace
+la vue à chaque image. Passer la vue par un `useState` redessinerait tout le composant soixante fois par seconde. Le
+partage :
 
-- le moteur est une **classe ordinaire** (`canvasEngine.ts`) qui tient la vue, les tuiles et le tracé en cours, et
+- le moteur est une **classe ordinaire** (`engine.ts`) qui tient la vue, les tuiles et le tracé en cours, et
   peint ses canevas dans `requestAnimationFrame`. Le composant la crée dans un `useEffect` (et la détruit au
   nettoyage), la garde dans une ref et lui passe les évènements du pointeur. Le compilateur de React refuse qu'on
   crée un tel objet ou qu'on écrive une ref **pendant le rendu** : tout passe par l'effet ;
@@ -255,7 +256,25 @@ image. Passer la vue par un `useState` redessinerait tout le composant soixante 
 - React ne reçoit que ce qui change rarement : la liste des post-its à l'écran (`onVisible`, appelée seulement quand
   l'ensemble des régions visibles change). Leur position suit la vue par une transformation CSS que le moteur écrit
   sur la couche, pas par des props ;
-- `useImperativeHandle` donne au parent une petite API (`fit`, `painted`, `stats`) au lieu d'exposer le moteur.
+- le parent ne reçoit pas le moteur, mais une petite prise (`onProbe` : `painted`, `stats`, `setView`) pour le banc
+  de mesure.
+
+Ce que la vraie vue (`WhiteboardView.tsx`, #620) y a ajouté :
+
+- **l'effet possède ce qu'il crée.** Le tableau ouvert (`BoardSession`) et le moteur naissent dans le même
+  `useEffect` et y meurent ensemble, puis `setBoard({ session, engine })` les donne au rendu. Un `useState(() => new
+BoardSession())` aurait l'air plus simple, mais en développement StrictMode rejoue l'effet : le nettoyage ferme
+  le tableau, et le second passage retrouverait un objet déjà fermé ;
+- **régler sans recréer.** Les réglages des outils (outil, encre, épaisseur) sont recopiés au moteur dans un
+  `useLayoutEffect` sans dépendances, par une méthode (`engine.setTools(…)`). Écrire `board.engine.tools = …`
+  serait refusé par le compilateur de React : on ne modifie pas ce qui vient d'un état ;
+- **garder un composant monté quand ses données se rechargent.** `PageView` remonte chaque éditeur quand la page est
+  relue (`key={id:révision}`), ce qui jetterait la position et le tracé en cours. Pour le tableau, la clé est le
+  seul identifiant : le composant reste, reçoit la nouvelle `page` en prop, et un effet la passe au tableau ouvert
+  (`session.refresh`). Une clé stable, c'est dire à React « c'est le même, mets-le à jour » ;
+- **relier une vue chargée à la demande à la coque, sans charger la vue.** Les onglets Style et Infos lisent un
+  petit magasin Zustand (`activeBoard.ts`) que la vue remplit et vide ; ils n'importent ni le moteur ni le modèle,
+  qui restent dans leur morceau (`React.lazy`).
 
 Côté Angular, c'est un service hors de la zone (`NgZone.runOutsideAngular`) qui peint, et un `signal` lu par le seul
 composant qui affiche le zoom ; côté C#, un contrôle qui dessine dans `OnRender` sans passer chaque image par le

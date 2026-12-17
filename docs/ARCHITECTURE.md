@@ -2810,11 +2810,11 @@ Le bouton gomme des stylets (Surface Pen, Wacom) est reconnu via `event.buttons 
     reprise par le même rectangle (`sheetBox`). Images : à la résolution d'impression de la page la plus large.
     Décorations (#664) : dessinées après l'encre dans chaque sortie (« Décorations », plus bas).
 
-### Tableau blanc infini (ADR 0023, lot W1.1)
+### Tableau blanc infini (ADR 0023, lots W1.1 et W1.2)
 
-Type de page `whiteboard` (`PageKind::Whiteboard`) : un plan sans pages. Ce lot pose **tout le cœur et rien à
-l'écran** ; la vue arrive au lot W1.2. Format : [formats/whiteboard.md](formats/whiteboard.md) ; synchronisation :
-[SYNC-FORMAT.md](SYNC-FORMAT.md) § 5, « Tableaux blancs ».
+Type de page `whiteboard` (`PageKind::Whiteboard`) : un plan sans pages. Le lot W1.1 a posé **tout le cœur** ; le
+lot W1.2 (#620) la **vue** (« Vue », en fin de section). Format : [formats/whiteboard.md](formats/whiteboard.md) ;
+synchronisation : [SYNC-FORMAT.md](SYNC-FORMAT.md) § 5, « Tableaux blancs ».
 
 - **Contenu** (`WhiteboardContent`, schéma 1, `content.rs`) : `background` et `items`. Le cœur ne vérifie d'un
   objet que son identifiant ; un type ou un champ inconnu est gardé tel quel.
@@ -2882,22 +2882,41 @@ l'écran** ; la vue arrive au lot W1.2. Format : [formats/whiteboard.md](formats
   de fait ; sauvegarde `backups/notylus-<date>-<n°>-before-whiteboard-regions.db` d'abord, rien de rangé sans
   elle ; base ouverte quoi qu'il arrive ; ni la date ni le contenu ne changent. Ces tableaux sont cherchés dans
   le parcours de `pages` qui trouvait déjà les carnets à ranger (`notebooks_to_settle`), sans second parcours.
-- **Interface, entre le lot W1.1 et le lot W1.2** : le cœur connaît le type, l'interface n'a pas de vue.
-  `DRAWN_SCHEMAS` (`src/lib/pageKinds.ts`) donne 0 au tableau, et `hasView(type)` le dit sans vue. Un type sans
-  vue est traité comme une page d'une version plus récente : `ReadOnlyPage` (avertissement, pas d'éditeur, aucun
-  contenu lu), menu de page réduit (ni dupliquer, ni exporter, ni imprimer, ni modèle, ni couverture), absent des
-  filtres par type des dossiers intelligents et des modèles proposés. Il garde en revanche son nom et son icône
-  (`Presentation`). **Rien ne propose d'en créer** : les listes de création nomment leurs types une à une, et
-  `src/app/whiteboardWithoutView.test.tsx` refuse tout fichier qui nommerait `whiteboard` hors d'une liste
-  connue. Le lot W1.2 retire la ligne de `DRAWN_SCHEMAS` et ajoute la création.
+- **Vue** (`src/features/whiteboard/`, lot W1.2) : chargée par `React.lazy` depuis `PageView` (son moteur est
+  dans son propre morceau), page large, en-tête de la page gardé, aucune barre au-dessus. Trois pièces hors de
+  React, reliées par `WhiteboardView.tsx` :
+  - `session.ts`, le tableau ouvert : enveloppe et résumés, régions lues par lots à l'approche de l'écran et
+    oubliées au-delà de 120 000 objets, écritures à la fin de chaque geste (`whiteboards_write`), annulation,
+    écriture refusée défaite et dite, tracé gardé quand sa région attend son journal, journal reçu repris sans
+    toucher à la vue ni au geste en cours. La région d'un tracé neuf n'est pas devinée : il attend la réponse du
+    cœur (ADR 0006) ;
+  - `engine.ts`, le canevas : encre en tuiles de 256 px à des paliers de zoom en puissances de deux, mémoire
+    bornée (`tiles.ts` : 96 Mo × densité sur ordinateur, la moitié au doigt ou sous 4 Go, jamais moins d'une fois
+    et demie la vue), tuile périmée gardée à l'écran jusqu'à son redessin, tracé en cours sur un canevas à part
+    par le code des carnets, objets en HTML montés près de l'écran et peints en aplats dans les tuiles à 25 % et
+    moins, gestes (stylet, doigt, pincement, paume, barre d'espace) ;
+  - `geometry.ts` et `model.ts`, purs : vue, bornes du zoom (2 % à 800 %) et du plan, régions à lire, lecteurs
+    des objets (ceux du tableau, pas ceux des carnets).
+
+  `PageView` garde la vue montée quand la page est relue après une synchronisation (clé de l'article sans la
+  révision, pour ce type seulement) : le nouveau contenu arrive par la prop `page`. Les panneaux de la coque
+  lisent le tableau ouvert par `activeBoard.ts` (fond dans l'onglet Style, plan des cadres et nombre d'objets
+  dans l'onglet Infos), sans charger le moteur. La dernière vue est gardée dans `localStorage`
+  (`viewMemory.ts`). `DRAWN_SCHEMAS` (`src/lib/pageKinds.ts`) n'a plus de ligne pour le tableau : entre les lots
+  W1.1 et W1.2, elle valait 0 et le tableau s'ouvrait sans éditeur, comme une page d'un type inconnu. Le menu
+  d'une page Tableau blanc ne propose ni export, ni impression, ni modèle (lots W1.5 et W1.8) ; la copie passe
+  par la page entière (`fullPage`). Banc de mesure : `prototype/PrototypeWindow.tsx` ouvre le tableau de
+  référence dans cette vue (`spikes/whiteboard/`).
+
 - **Moteur de démonstration** (`src/lib/backend/demoWhiteboard.ts`) : page légère, lecture par régions,
   `writeWhiteboard`, bornes du plan et clés d'empilement, sur les mêmes cas que le cœur
   (`crates/inkoi-core/tests/fixtures/whiteboard_rules.json`, écrit par le cœur avec `INKOI_BLESS=1`). Un tableau
   d'exemple (`src/features/whiteboard/samples.ts`) n'est semé que par le moteur de démonstration, jamais dans
   l'application.
 - **Tests** : `whiteboard/tests.rs`, `ywhiteboard/tests.rs`, `archive/states_tests.rs`, `citations/tests.rs`,
-  `search.rs` (cœur) ; `tests/whiteboard_sync.rs`, `tests/whiteboard_archive.rs` (synchronisation) ; `demoWhiteboard.test.ts`, `whiteboardWithoutView.test.tsx`,
-  `seedWhiteboard.test.ts` (interface).
+  `search.rs` (cœur) ; `tests/whiteboard_sync.rs`, `tests/whiteboard_archive.rs` (synchronisation) ; `demoWhiteboard.test.ts`,
+  `seedWhiteboard.test.ts`, `src/app/whiteboardView.test.tsx` et `src/features/whiteboard/*.test.ts(x)`
+  (interface : géométrie, tuiles, modèle, session, moteur, vue).
 
 ## IA
 

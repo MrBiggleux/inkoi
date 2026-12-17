@@ -105,5 +105,12 @@ export const shortcuts: Messages['shortcuts'] = {
     boardHighlighter: 'Whiteboard: highlighter',
     boardEraser: 'Whiteboard: eraser',
     boardLasso: 'Whiteboard: lasso',
+    whiteboardHand: 'Whiteboard: hand (move the view)',
+    whiteboardPan: 'Whiteboard: drag to move the view while the key is held',
+    whiteboardZoom: 'Whiteboard: zoom in or out',
+    whiteboardZoomReset: 'Whiteboard: back to 100%',
+    whiteboardFit: 'Whiteboard: show everything',
+    whiteboardFitSelection: 'Whiteboard: zoom to the selection',
+    whiteboardNext: 'Whiteboard: next or previous object',
   },
 };

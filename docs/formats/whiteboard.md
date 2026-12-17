@@ -3,8 +3,8 @@
 Contenu JSON d'une page de type `whiteboard` (ADR 0023 § 3, lot W1.1, #619) : un plan sans pages, où l'on pose
 des tracés, des post-its, des formes, des textes, des images, des cadres et des connecteurs. Le cœur Rust en est
 la source de vérité : il valide le contenu, range les objets, tient l'empilement et les bornes
-(`crates/inkoi-core/src/whiteboard.rs`, `content.rs`). La vue arrive au lot W1.2 : d'ici là, rien ne crée ni
-n'affiche un tableau (« Sans vue », plus bas).
+(`crates/inkoi-core/src/whiteboard.rs`, `content.rs`). La vue (`src/features/whiteboard/`, lot W1.2, #620) le lit
+par régions et l'écrit objet par objet (« Ce que fait la vue », plus bas).
 
 ```jsonc
 {
@@ -327,10 +327,42 @@ Une version d'Inkoi qui ne connaît pas le type garde la page telle quelle, enti
 réécrire. Une fois à jour, la base range ces tableaux à l'ouverture (`settle_inline_whiteboards`), après une
 sauvegarde étiquetée `before-whiteboard-regions`, sans changer ni leur date ni leur contenu.
 
-## Sans vue (lot W1.1)
+## Ce que fait la vue (lot W1.2)
 
-Le cœur connaît le type, l'interface n'a pas encore de vue (`drawnSchema('whiteboard') === 0`,
-`src/lib/pageKinds.ts`). Rien ne propose de créer un tableau. Un tableau reçu d'un autre appareil ou d'une
-archive apparaît dans l'arbre avec son nom et son icône, et s'ouvre sur l'avertissement d'une page en lecture
-seule, sans éditeur : rien n'est réécrit. Le moteur de démonstration (`npm run dev`) porte un tableau d'exemple
-et les deux commandes, pour le lot W1.2.
+La vue (`src/features/whiteboard/`, #620) ouvre une page Tableau blanc sur un canevas infini. Ce qu'elle lit et
+écrit du format :
+
+- **Lecture** : la page légère (enveloppe et résumé des régions), puis `whiteboards_regions` pour les régions de
+  l'écran et de leur couronne, par lots. « Tout afficher » et la mini-carte ne lisent que les bornes des résumés et
+  des cadres.
+- **Écriture** : `whiteboards_write`, à la fin de chaque geste, jamais pendant. Ce lot n'écrit que des **tracés**
+  (`items` : le tracé entier, avec tous ses champs, connus ou non ; `removed`) et le **fond** (`background`).
+  Un tracé neuf part sans `z` : le cœur le pose devant et rend sa clé et sa région. Un tracé coupé par la gomme
+  garde son identifiant pour son premier morceau ; les suivants en reçoivent un, avec la même clé `z`.
+- **Objets** (post-it, forme, texte, image, cadre, connecteur) : affichés à leur place, montés seulement près de
+  l'écran, jamais écrits par ce lot. Ils se créent et se modifient au lot W1.3.
+- **Objet d'un type inconnu** : une boîte en pointillés s'il a `x`, `y`, `width` et `height`, rien sinon. Jamais
+  écrit. Un type connu auquel il manque un champ de sa boîte se dessine de même.
+- **Tracé dont un point est illisible** : dessiné avec ses autres points ; ni la gomme ni le lasso ne le prennent,
+  le réécrire perdrait ce point.
+- **Empilement** : l'encre se dessine au-dessus des objets, quelle que soit sa clé `z` (tuiles de canevas pour
+  l'encre, éléments HTML pour les objets). Entre tracés, et entre objets, l'ordre est celui des clés.
+- **Encres** : `currentColor` (l'encre du texte du thème) et `DRAWING_INKS`, surligneurs `HIGHLIGHTERS`
+  (`contentColors.ts`), celles du mode tableau des diagrammes.
+- **Bornes du plan** : un tracé s'arrête au bord, une sélection déplacée aussi ; rien n'est envoyé au cœur pour être
+  refusé (`whiteboardOutOfBounds`).
+- **Attente d'un journal** : `pages_awaits_journal` vrai (enveloppe ou région), la vue est en lecture seule, avec
+  l'avis et « Faire une copie modifiable ». Une écriture refusée entre-temps (`awaitingJournal`) est défaite à
+  l'écran et dite ; un tracé neuf reste affiché et repart quand l'attente est levée.
+- **« Annuler » ou « Rétablir » refusé** : l'écran revient à ce qu'il était avant lui, rien n'est gardé pour plus
+  tard, et le geste garde sa place dans l'historique (un geste neuf refusé, lui, en sort).
+- **Lecture et écriture croisées** : pour les tracés d'une écriture partie ou revenue pendant qu'une lecture de
+  région était en route, ce qui est à l'écran fait foi, quel que soit l'ordre des réponses ; la région est relue
+  ensuite.
+- **Identifiant renommé** (`renamed`) : les régions concernées sont relues.
+- **Dernière vue** : hors du contenu, dans le stockage local de l'appareil (`notylus.whiteboard.views`).
+- **Page entière** (copie, « Dupliquer ») : l'enveloppe plus les objets de toutes les régions, sans `regions`
+  (`fullPage`, `src/features/export/fullPage.ts`). La page légère, elle, n'écrirait que l'enveloppe.
+
+Le moteur de démonstration (`npm run dev`) porte un tableau d'exemple, lit et écrit comme le cœur, et met en
+attente un tableau importé d'une archive (il ne tient aucun état Yjs).

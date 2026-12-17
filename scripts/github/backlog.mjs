@@ -6093,9 +6093,9 @@ Demande de l'auteur (20 novembre 2026) : reprendre ses documents Craft. Craft ex
     epique: 'W1',
     titre: 'feat(whiteboard): canevas infini, déplacement, zoom et encre',
     taille: 'L',
-    dependances: ['W1.1', 'G1.4'],
+    dependances: ['W1.1'],
     contexte:
-      'ADR 0023 § 6 et 7, et l’amendement de son § 2 après le prototype {{W1.0}} : canevas maison gardé, zoom minimum à 2 %, mémoire des tuiles bornée. La vue du tableau blanc, avec l’encre seule : le tracé, la gomme, le lasso, les formes reconnues et la mesure de latence viennent des carnets (`features/ink`), d’où la place après les quatre premiers lots de l’épique G1 ({{G1.4}}), qui touchent le même code.',
+      'ADR 0023 § 6 et 7, et l’amendement de son § 2 après le prototype {{W1.0}} : canevas maison gardé, zoom minimum à 2 %, mémoire des tuiles bornée. La vue du tableau blanc, avec l’encre seule : le tracé, la gomme, le lasso, les formes reconnues et la mesure de latence viennent des carnets (`features/ink`). Décision de l’auteur du 17 décembre 2026 (« Oui, tableau d’abord », amendement de la décision 10 de l’ADR 0023) : ce lot et les suivants ({{W1.3}} à {{W1.8}}) passent avant la suite de la reprise GoodNotes ({{G1.2}} à {{G1.4}}) ; la dépendance à {{G1.4}} est levée. Le code de l’encre servant trois écrans, toute évolution s’y vérifie sur les trois.',
     aFaire: [
       'Vue chargée par `React.lazy`, page large, en-tête de la page gardé ; entrée « Tableau blanc » dans « Nouveau », palette de commandes, dossiers, bibliothèque, aide et README',
       'Déplacement (molette, deux doigts, espace + glisser, outil Main) et zoom de 2 % à 800 % sous le pointeur ; stylet seulement et rejet de la paume comme dans les carnets',

@@ -345,6 +345,34 @@ export const sr: HelpContent = {
         },
       ],
     },
+    whiteboard: {
+      title: 'Table',
+      summary:
+        'Platno bez ivica za crtanje olovkom, mišem ili prstom: pomeranje, zum, mastilo, gumica i laso.',
+      keywords:
+        'tabla bela tabla whiteboard beskonačno platno crtanje olovka mastilo marker gumica laso zum pomeranje ruka mini-mapa okvir beleška pozadina tačke mreža linije prikaži sve dlan',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Napravite stranicu **Tabla** iz menija „Novo” ili iz palete komandi ({key:palette}). Platno zauzima celu stranicu i nema ivicu: crtajte gde god želite. Alatke su na dnu platna, zum dole desno.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Pomeranje**: točkić (Shift za vodoravno), dva prsta na tačpedu ili ekranu, {key:whiteboardPan} držan dok prevlačite, ili alatka Ruka ({key:whiteboardHand}). Strelice takođe pomeraju prikaz (Shift: veliki korak).',
+            '**Zum**, od 2% do 800%: {key:mod} + točkić ili štipanje, pod pokazivačem; {key:whiteboardZoom} na tastaturi. {key:whiteboardZoomReset} vraća na 100%, {key:whiteboardFit} prikazuje celu tablu, {key:whiteboardFitSelection} izbor. **Mini-mapa** se otvara pored zuma.',
+            '**Crtanje**: {key:boardPen} olovka, {key:boardHighlighter} marker, {key:boardEraser} gumica (po potezu ili po oblasti), {key:boardLasso} laso, {key:boardSelect} izbor pravougaonikom. Kliknite ponovo na olovku ili marker za boju i debljinu. Zadržan na mestu, potez postaje čista linija, strelica, pravougaonik ili krug.',
+            '**Olovkom**: pri prvom potezu olovke uključuje se „Samo olovka”; dlan se zanemaruje, a prst pomera prikaz.',
+            '**Izbor**: prevucite ga da ga pomerite, njegove ručke da mu promenite veličinu ili ga okrenete; Del ga briše, {key:duplicate} ga duplira. {key:undo} i {key:redo} poništavaju i vraćaju.',
+            '**Pozadina** (bez pozadine, tačke, mreža, linije): kartica **Stil**. **Pregled** okvira i broj objekata: kartica **Info**; klik na okvir vodi prikaz do njega. {key:whiteboardNext} prelazi sa objekta na objekat, prvo okviri.',
+          ],
+        },
+        {
+          type: 'p',
+          text: 'Poslednji prikaz (položaj i zum) čuva se samo na ovom uređaju: pomeranje ne menja tablu. Samolepljive beleške, tekstovi, oblici, okviri, slike i spojnice primljene table prikazuju se na svom mestu; njihovo pravljenje i izvoz table stižu u nekoj od narednih verzija. Bele table već napravljene u [dijagramu](#diagrams) i dalje se menjaju kao ranije.',
+        },
+      ],
+    },
     portfolio: {
       title: 'Portfoliji',
       summary: 'Okupi slike, video snimke, veze, fajlove i beleške kao mozaik, mrežu ili listu.',

@@ -8,7 +8,10 @@
   resté en arrière republie n'apporte que ses métadonnées. **Troisième amendement du § 4 accepté** le 9 décembre 2026
   (#653) : un tableau est tenu en Yjs dès sa création, et la synchronisation ne l'amorce plus jamais. **Constat du
   17 décembre 2026** (#656, décision de l'auteur du 9 décembre 2026) : l'archive « toutes mes données » emporte les
-  états Yjs des tableaux, et l'import les repose ; aucune décision de cette ADR n'en est changée.
+  états Yjs des tableaux, et l'import les repose ; aucune décision de cette ADR n'en est changée. **Amendement de la
+  décision 10 accepté** le 17 décembre 2026 (« Oui, tableau d'abord ») : le tableau blanc passe avant la suite de
+  la reprise GoodNotes. **Constats du lot W1.2** (#620, 17 décembre 2026) : la vue, ses choix et ses mesures, en fin
+  de fichier.
 - Épique : aucune encore. Les lots du § 9 entreront à part dans `scripts/github/backlog.mjs` et la
   [ROADMAP](../ROADMAP.md), avec l'accord de l'auteur, sous un code libre (`W1` est proposé).
 - Révise : l'ADR [0008](0008-bibliotheques-de-diagrammes.md) pour son tableau blanc (« React Flow pour tout, encre et
@@ -762,6 +765,12 @@ teinte la coque, et ses textes dans les trois langues.
 en parallèle. Les lots de G1 propres aux planificateurs (liens, taille des pages, 2 000 pages) n'ont pas de lien avec
 le tableau et peuvent s'intercaler.
 
+_Amendement du 17 décembre 2026, décision de l'auteur ce jour-là (« Oui, tableau d'abord »)_ : **tableau blanc
+avant la reprise GoodNotes**. Les lots W1.2 à W1.8 (#620 à #626) passent avant les lots G1.2 à G1.4 (#559 à #561) ;
+la dépendance du lot W1.2 au quatrième lot de G1 est levée dans le backlog et la feuille de route. Ce qui la
+motivait reste vrai et se tient autrement : le code de l'encre sert trois écrans, ses fonctions restent pures, et
+tout lot qui y touche (la suite de G1, le lot 5 de l'ADR 0022) se vérifie sur les trois (« Conséquences »).
+
 ## Conséquences
 
 - Inkoi a deux façons de dessiner librement pendant une période : la page Tableau blanc, et les tableaux en mode
@@ -796,6 +805,8 @@ L'auteur a accepté l'ADR le 7 décembre 2026 avec les onze réponses proposées
 8. **Bloc dans un document** : **par référence à la page** (aperçu d'un cadre), pas par copie du contenu.
 9. **Dernière vue** : **propre à chaque appareil**, pas synchronisée.
 10. **Priorité face à #557** : **après les quatre premiers lots de G1**, le prototype W1.0 pouvant passer avant.
+    _Amendée le 17 décembre 2026 par l'auteur (« Oui, tableau d'abord »)_ : **le tableau blanc d'abord**, #620 à
+    #626 avant #559 à #561 (§ 9, « Place dans la feuille de route »).
 11. **Texte d'un post-it modifié sur deux appareils hors ligne** : **texte fusionné** comme celui d'un document (un
     `Y.Text` par objet à texte, la différence calculée par le cœur), pas le dernier écrivain.
 
@@ -1008,13 +1019,119 @@ Une archive **sans états** importée par-dessus des états restés en base (pag
 encore ces états sur le contenu de l'archive. Corrigé par #647, pour un tableau comme pour un document, un carnet ou
 un diagramme : la page rejoint son état, et le contenu de l'archive, s'il en diffère, est gardé en version de la page.
 
+## Constats du lot W1.2 (17 décembre 2026)
+
+Le lot W1.2 (#620) a écrit la vue : canevas infini, déplacement et zoom, encre, gomme, lasso, palette d'outils,
+« Nouveau », palette de commandes, aide. Ce constat ne change aucune décision ; il dit ce que les § 2, 3, 6 et 7 sont
+devenus dans le code, les choix que ces paragraphes laissaient ouverts, et ce qui reste à trancher (repris dans la
+PR du lot, « À décider »).
+
+**Ce qui est fait comme écrit.** Type proposé dans « Nouveau » après Diagramme et dans la palette de commandes ;
+vue chargée par `React.lazy`, page large, en-tête gardé, aucune barre au-dessus ; déplacement (molette, Maj +
+molette, deux doigts, barre d'espace, outil Main) et zoom de 2 % à 800 % sous le pointeur ; stylet, doigt et
+« stylet seulement », second contact qui abandonne le tracé ; flèches, `+`, `-`, `0`, Maj + 1, Maj + 2, Tab ;
+« tout afficher » et mini-carte calculés sur les bornes des régions et des cadres ; encre par tuiles dans une
+mémoire bornée, seul le tracé en cours redessiné ; objets montés seulement près de l'écran ; fond du tableau dans
+l'onglet Style, plan des cadres et nombre d'objets dans l'onglet Infos ; état vide d'une phrase et d'une action ;
+dernière vue gardée sur l'appareil ; objet inconnu en boîte pointillée, jamais écrit ; déplacement arrêté au bord
+du plan avant d'écrire ; déplacements de la vue sans transition quand les animations sont coupées.
+
+**Choix laissés au lot.**
+
+- **Palette d'encre** (§ 3) : `currentColor` et `DRAWING_INKS`, surligneurs `HIGHLIGHTERS`, sans couleur nouvelle.
+  `INKS`, la palette des carnets, part d'une encre bleu nuit pensée pour un papier clair : sur un tableau, dont le
+  fond est celui du thème, elle serait illisible en sombre. `currentColor` suit le texte du thème, et
+  `DRAWING_INKS` est déjà la palette du mode `board` : la conversion du § 5 ne change aucune couleur.
+- **Mémoire des tuiles** (§ 2, point 3) : 96 Mo × densité sur un ordinateur (96 Mo à densité 1, 192 Mo à densité
+  2), la moitié avec un pointeur grossier ou 4 Go de mémoire au plus, et jamais moins d'une fois et demie ce que la
+  vue en cours peut demander. La densité des tuiles est plafonnée à 2 ; à 25 % de zoom et moins, une tuile est
+  peinte à densité 1 : c'est l'image réduite du § 6. Coût du retour sur une zone oubliée : 33 à 67 ms sur la
+  machine de mesure, sans tâche longue (`docs/PERFORMANCE.md`, « Tableau blanc : vue »).
+- **Régions lues** (§ 3) : la couronne d'une région autour de ce que couvrent les tuiles de l'écran, plus toute
+  région dont les bornes exactes touchent l'écran (un long trait rangé plus loin). Lues par lots de 48, quatre de
+  front ; oubliées au-delà de 120 000 objets en mémoire, les moins récemment demandées d'abord.
+- **Lettre de l'outil Main** : `M`. `H` est déjà le surligneur, lettre partagée avec le mode `board`.
+- **Vue d'un tableau jamais ouvert sur l'appareil** : son premier cadre ; sans cadre, tout le tableau s'il reste
+  lisible (25 % au moins), sinon sa région la plus fournie ; jamais au-delà de 100 %.
+
+**Ce que le lot ne fait pas, et pourquoi.**
+
+- **L'encre se dessine au-dessus des objets, quelle que soit sa clé `z`.** C'est la chaîne de rendu retenue au § 2
+  (tuiles de canevas pour l'encre, éléments HTML pour les objets) : un post-it ne peut pas passer au-dessus d'un
+  trait. Entre tracés, et entre objets, l'empilement est celui des clés. Le § 3 décrit un seul empilement pour
+  tous les objets : l'écart est à trancher avant le lot W1.3, qui pose les objets.
+- **Les objets s'affichent et ne se modifient pas** : ni la gomme, ni le lasso, ni la sélection ne les prennent, et
+  aucune écriture de ce lot ne nomme autre chose qu'un tracé ou le fond. Tab les parcourt, cadres d'abord, pour les
+  lire au clavier ; les flèches ne déplacent que la vue ou une sélection de tracés. « Flèches pour déplacer l'objet
+  choisi » (§ 6) et la suppression explicite de la boîte d'un objet inconnu (§ 3) viennent avec le lot W1.3.
+- **Un connecteur dont un bout n'est pas lu ici va jusqu'au dernier point connu de ce bout**, en trait plein. Le
+  § 3 demande des pointillés quand le bout a **disparu** : la vue ne sait pas le distinguer d'un bout dont la région
+  n'est pas encore lue. À régler au lot W1.4.
+- **Les deux remèdes du rendu sur un poste lent** ne sont pas pris : aucune mesure dans une vraie WebView ne les
+  demande encore.
+- **Un résultat de recherche ouvre le tableau sans aller à l'objet trouvé** (`w:<objet>`) : la vue ne connaît pas
+  la région d'un objet qu'elle n'a pas lu.
+
+**Ce que les mesures disent** (conteneur Linux sans GPU, Chromium en rendu logiciel, moteur de démonstration ;
+détail et méthode dans `docs/PERFORMANCE.md`). À densité 1 : ouverture en 66 à 70 ms, déplacement et zoom sans image
+de plus de 50 ms ni tâche longue, latence du trait au 95ᵉ centile de 7,6 à 17,4 ms. **« Tout afficher » ne tient pas
+200 ms la première fois** : il faut lire les quelque 300 régions pour peindre le tableau de loin (475 à 491 ms ici,
+19 à 24 ms une fois lues). À densité 2, toujours sans GPU, le zoom perd des images (4 à 10 de plus de 50 ms). Rien
+de cela ne vaut pour l'application : les cibles restent à juger dans WKWebView et WebView2 (amendement du § 2,
+point 5).
+
+**Relecture sur un Mac** (Apple M4 Pro, densité 2, Chromium avec le GPU et WebKit de Playwright, même script et
+même moteur de démonstration ; tableau dans `docs/PERFORMANCE.md`). Le premier « tout afficher » y tient 200 ms
+(136 à 187 ms dans Chromium, 94 à 103 ms dans WebKit) et le zoom n'y perd presque aucune image : sur ce Mac et
+dans un navigateur, rien n'appelle les deux remèdes du rendu. Dans WebKit, la latence du trait est au bord des
+16 ms (16 à 17 ms au 95ᵉ centile) et le zoom un peu au-dessus d'une image (21 à 23 ms). Ni le cœur, ni l'IPC, ni
+l'application ne sont mesurés : aucune cible n'est déclarée tenue pour l'application.
+
+**Tableau qui attend ses journaux** (§ 4) : la vue le montre en lecture seule, avec l'avis commun et « Faire une
+copie modifiable ». Le cœur ne dit que « ce tableau attend » (`pages_awaits_journal`), pas quelle région : la vue
+se met donc en lecture seule en entier dès qu'une région attend, comme un carnet dont une page attend. Si une
+écriture est refusée avant que la vue ne le sache (`awaitingJournal`), elle est défaite à l'écran et dite ; un
+tracé neuf reste affiché, gardé, et repart quand l'attente est levée. Quitter la page avant le dit.
+
+**« Annuler » ou « Rétablir » refusé par le cœur** (relecture du lot) : l'écran revient à ce qu'il était avant
+lui, et rien n'est gardé pour plus tard, même si la région attend son journal (seul un tracé neuf l'est). Le geste
+garde sa place dans l'historique : un « Annuler » refusé le laisse fait, il peut encore s'annuler ; un
+« Rétablir » refusé le laisse annulé, il peut encore se rétablir, sauf si un geste fait entre-temps a vidé ce qui
+pouvait se rétablir. Un geste neuf refusé, lui, sort de l'historique : le cœur ne l'a pas.
+
+**Journal reçu pendant que le tableau est ouvert** : `PageView` garde la vue montée (sa clé ne porte pas la
+révision, pour ce type seulement) ; l'enveloppe et les résumés sont repris, les régions lues sont relues, la
+position et le geste en cours ne bougent pas. Un tracé écrit ici dont la réponse n'est pas encore venue l'emporte
+sur la région relue.
+
+**Lecture et écriture croisées** (relecture du lot). Une lecture de région peut partir avant une écriture et
+revenir après sa réponse, ou partir pendant qu'elle est en route : le cœur a pu la servir avant ou après. La vue
+ne s'en remet pas à l'ordre des réponses : pour les tracés d'une écriture partie ou revenue pendant qu'une lecture
+était en route, ce qui est à l'écran fait foi (un tracé dessiné reste, un tracé gommé ne revient pas, un tracé
+déplacé garde sa place, dans la région qu'il quitte comme dans celle où il arrive), puis la région est relue. Une
+région marquée à relire pendant qu'une lecture d'elle est en route (journal reçu, écriture refusée) est relue une
+fois de plus.
+
+**Le prototype W1.0** : son canevas (`CanvasBoard`, `canvasEngine`, `spatial`) est retiré, repris dans la vue. Le
+banc de mesure reste (`prototype/PrototypeWindow.tsx`, `spikes/whiteboard/measure.mjs`) : il ouvre maintenant le
+tableau de référence dans la vraie vue, à côté du mode `board`.
+
 ## Ce qui n'a pas été vérifié
+
+- **La vue dans l'application** (#620) : tout ce qui est mesuré l'est dans un navigateur sans interface (Chromium
+  en rendu logiciel dans le conteneur ; Chromium avec le GPU et WebKit de Playwright sur un Mac, à la relecture),
+  devant le moteur de démonstration. Ni WKWebView, ni WebView2, ni WebKitGTK, ni un stylet, ni le cœur et
+  l'IPC derrière la vue (ouverture, lecture d'une région, premier « tout afficher », écriture d'un tracé). La
+  méthode pour un Mac est dans `spikes/whiteboard/README.md` (« Dans l'application »).
+- **Le pincement à deux doigts sur un écran tactile, le rejet de la paume et le bouton gomme d'un stylet** : essayés
+  par des évènements simulés, pas sur un appareil.
 
 - **Une vraie version publiée devant une archive à la version 2** (#656) : le refus est constaté en faisant tourner
   le cœur du commit `7ebb19d`, pas l'application installée ; le message affiché (« créée par une version plus
   récente d'Inkoi ») est lu dans son code.
-- **L'archive d'un tableau dessiné par une vraie vue** (#656) : la vue n'existe pas encore (#620). Les tableaux des
-  essais et de la mesure sont fabriqués ; le poids des états d'un tableau dessiné au stylet n'est pas connu.
+- **L'archive d'un tableau dessiné par une vraie vue** (#656) : la vue existe depuis le lot W1.2 (#620), mais
+  les tableaux des essais et de la mesure restent fabriqués ; le poids des états d'un tableau dessiné au stylet
+  n'est pas connu.
 
 - **Les deux moteurs dans une vraie WebView** : le prototype W1.0 (§ 2) a été mesuré dans Chromium et WebKit sans
   interface, sur un conteneur Linux lent sans GPU et sur un Mac rapide (Chromium avec et sans GPU ; WebKit de macOS,
@@ -1030,7 +1147,8 @@ un diagramme : la page rejoint son état, et le contenu de l'archive, s'il en di
 - **Les remèdes du rendu sans GPU** (objets en tuiles pendant le zoom, tuiles posées en calques), gardés comme des
   options, ne sont pas essayés ;
   seule la cause du zoom lent dans WebKit sans GPU l'est, en cachant la couche des objets ou ses ombres.
-- **Le coût d'un retour sur une zone dont les tuiles ont été oubliées**, une fois le plafond de mémoire atteint.
+- **Le coût d'un retour sur une zone dont les tuiles ont été oubliées**, une fois le plafond de mémoire atteint :
+  mesuré au lot W1.2 dans le conteneur (33 à 67 ms), pas dans une WebView.
 - **La carte de champs par objet et le `Y.Text` des post-its** : essayés et mesurés au lot W1.1 (« Constats du lot
   W1.1 », plus haut). Reste non vérifié : leur comportement avec une vraie interface qui envoie le texte à chaque
   frappe (lot W1.3).
@@ -1042,10 +1160,12 @@ un diagramme : la page rejoint son état, et le contenu de l'archive, s'il en di
   attend les journaux d'un tableau toujours `yjs`, elle garde l'amorce tardive devant une copie figée lue seule) est
   lu dans son code, pas essayé avec son binaire. Dans les essais de ce lot, l'appareil d'avant est celui de la sonde
   (`OlderDevice`), qui ne connaît pas le type.
-- **Un tableau tenu en Yjs dès sa création, écrit par une vraie vue** : la vue n'existe pas encore (#620). Le poids
-  des états sans synchronisation et le temps d'un tracé sont mesurés par l'outil, pas au stylet.
+- **Un tableau tenu en Yjs dès sa création, écrit par une vraie vue** : la vue existe (lot W1.2), mais elle n'a
+  été essayée que devant le moteur de démonstration. Le poids des états sans synchronisation et le temps d'un tracé
+  sont mesurés par l'outil du cœur, pas au stylet.
 - **Un tableau qui attend sans fin** (archive importée, appareil d'origine disparu) : le cœur le tient en lecture
-  seule et la copie modifiable en sort ; l'avis et son bouton ne sont pas écrits (#620).
+  seule et la copie modifiable en sort ; l'avis et son bouton sont écrits au lot W1.2 et essayés devant le moteur
+  de démonstration, pas devant un vrai coffre.
 - **Les thèmes d'Excalidraw** au-delà du clair et du sombre : repris de l'ADR 0008, pas revérifiés. Le poids, la
   licence et l'origine des polices, eux, ont été vérifiés sur la version 0.18.1.
 - **Le pincement du pavé tactile** (reçu comme une molette avec Ctrl dans Chromium) dans les trois WebView :

@@ -138,9 +138,25 @@ function itemBox(item: Item): Bounds | null {
 
 const isFinite = (b: Bounds) => [b.minX, b.minY, b.maxX, b.maxY].every(Number.isFinite);
 
+type Placement = { region: RegionKey | null; bounds: Bounds | null };
+/**
+ * Rangement déjà calculé d'un objet. Un objet enregistré n'est jamais modifié sur place : le même
+ * objet a toujours le même rangement. Sans cela, chaque lecture d'un grand tableau recalculerait
+ * la boîte de tous ses tracés, sur le fil de l'interface (le cœur, lui, lit des régions rangées).
+ */
+const placements = new WeakMap<object, Placement>();
+
 /** Où se range un objet (`region` nulle : dans l'enveloppe) et ce qu'il ajoute aux bornes. */
-export function placeItem(item: unknown): { region: RegionKey | null; bounds: Bounds | null } {
+export function placeItem(item: unknown): Placement {
   if (!isRecord(item)) return { region: null, bounds: null };
+  const known = placements.get(item);
+  if (known) return known;
+  const placed = computePlacement(item);
+  placements.set(item, placed);
+  return placed;
+}
+
+function computePlacement(item: Item): Placement {
   const kind = itemType(item);
   // Une boîte dont un côté n'est pas un nombre fini ne compte pas.
   const box = itemBox(item);
@@ -292,9 +308,15 @@ const itemsOf = (content: unknown): unknown[] =>
 
 const label = (key: RegionKey) => `${key.rx},${key.ry}`;
 
+type Regions = Map<string, { key: RegionKey; items: unknown[] }>;
+/** Régions déjà calculées d'un contenu : le même objet tant que le tableau n'est pas réécrit. */
+const regionsOf = new WeakMap<object, Regions>();
+
 /** Objets des régions, par région (`<rx>,<ry>`), dans l'ordre canonique. */
-function byRegion(content: unknown): Map<string, { key: RegionKey; items: unknown[] }> {
-  const regions = new Map<string, { key: RegionKey; items: unknown[] }>();
+function byRegion(content: unknown): Regions {
+  const known = isRecord(content) ? regionsOf.get(content) : undefined;
+  if (known) return known;
+  const regions: Regions = new Map();
   for (const item of itemsOf(content)) {
     const { region } = placeItem(item);
     if (!region) continue;
@@ -303,6 +325,7 @@ function byRegion(content: unknown): Map<string, { key: RegionKey; items: unknow
     regions.set(label(region), found);
   }
   for (const region of regions.values()) region.items = sortItems(region.items);
+  if (isRecord(content)) regionsOf.set(content, regions);
   return regions;
 }
 
@@ -330,7 +353,15 @@ export function lightWhiteboard(content: unknown): unknown {
   };
 }
 
-/** Objets des régions demandées ; une région sans objet est omise. */
+/** Texte JSON d'une région déjà lue : le même tant que le tableau n'est pas réécrit. */
+const regionJson = new WeakMap<unknown[], string>();
+
+/**
+ * Objets des régions demandées ; une région sans objet est omise. Les objets rendus sont une
+ * copie, passée par du JSON comme ceux que le cœur envoie à l'interface : l'appelant paie la
+ * lecture du texte, pas une copie structurée de chaque point (trois fois plus lente sur le
+ * tableau de référence, et sans équivalent dans l'application).
+ */
 export function whiteboardRegions(content: unknown, keys: RegionKey[]): WhiteboardRegion[] {
   const regions = byRegion(content);
   const asked = new Set<string>();
@@ -339,7 +370,10 @@ export function whiteboardRegions(content: unknown, keys: RegionKey[]): Whiteboa
     if (asked.has(label(key))) continue;
     asked.add(label(key));
     const region = regions.get(label(key));
-    if (region) found.push({ ...key, items: structuredClone(region.items) });
+    if (!region) continue;
+    let json = regionJson.get(region.items);
+    if (json === undefined) regionJson.set(region.items, (json = JSON.stringify(region.items)));
+    found.push({ ...key, items: JSON.parse(json) as unknown[] });
   }
   return found;
 }
@@ -426,7 +460,9 @@ export function writeWhiteboard(
   }
   // Tableau neuf (contenu `null`) : la première écriture pose son enveloppe.
   const fields: Item = isRecord(content) ? { ...content } : { schema };
-  let items = itemsOf(content).map((item) => structuredClone(item));
+  // Les objets non touchés sont repris tels quels (jamais modifiés sur place) : copier tout un
+  // grand tableau à chaque tracé prendrait le fil de l'interface.
+  let items = [...itemsOf(content)];
   const touched = new Map<string, RegionKey>();
   const touch = (item: unknown) => {
     const { region } = placeItem(item);
@@ -484,10 +520,14 @@ export function writeWhiteboard(
 
   for (const place of write.places ?? []) {
     if (ids.has(place.id)) continue;
-    const item = items.find((found) => itemId(found) === place.id);
-    if (!isRecord(item)) continue;
+    const index = items.findIndex((found) => itemId(found) === place.id);
+    const found = items[index];
+    if (!isRecord(found)) continue;
+    touch(found);
     const z = assign(place);
-    item.z = z;
+    // Une copie : l'objet enregistré n'est pas modifié sur place.
+    const item = { ...found, z };
+    items[index] = item;
     touch(item);
     written.push({ id: place.id, z, region: placeItem(item).region });
   }

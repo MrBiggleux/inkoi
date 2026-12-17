@@ -53,7 +53,10 @@ describe('copie modifiable (moteur de démonstration, #649)', () => {
   // Tableau blanc (#653) : la copie est un tableau neuf, rendu en page légère, avec tous les objets
   // présents ici ; l'original continue d'attendre et ne suit pas ce que l'on écrit dans la copie.
   it('copie un tableau blanc qui attend, objets et fond compris', async () => {
-    const backend = createDemoBackend({ awaiting: (page) => page.title === 'Atelier' });
+    // Le tableau est dessiné, puis mis en attente : comme le cœur, ce moteur refuse d'écrire
+    // dans un tableau qui attend son journal (`awaitingJournal`).
+    let waits = false;
+    const backend = createDemoBackend({ awaiting: (page) => waits && page.title === 'Atelier' });
     const board = await backend.createPage({
       parentId: null,
       title: 'Atelier',
@@ -84,6 +87,7 @@ describe('copie modifiable (moteur de démonstration, #649)', () => {
       items: [frame, stroke('s1', 120, 80), stroke('s2', 5100, -2900)],
       background: 'dots',
     });
+    waits = true;
     const regions = [
       { rx: 0, ry: 0 },
       { rx: 2, ry: -2 },

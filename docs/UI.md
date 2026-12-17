@@ -112,6 +112,12 @@ une **surface de contenu** (`.main`). Tout est dans `styles/shell.css`.
   d'une base (`.db-toolbar`), qui a des onglets en nombre libre : réglée sur sa propre largeur (requête de conteneur),
   elle met ses onglets au-dessus et ses actions dessous quand ils ne tiennent pas côte à côte, panneaux ouverts ou
   écran étroit.
+- **Commandes posées sur un canevas.** Un canevas qui occupe la page (tableau blanc, ADR 0023 § 7) porte ses
+  commandes sur lui, pas dans une barre au-dessus : outils en bas au centre, zoom en bas à droite, à 16 px du bord,
+  en `.icon-btn` et `.segmented`, portés par `--shadow-md`. Les réglages d'un outil s'ouvrent en popover depuis
+  l'outil. Les replis (outils à gauche, zoom au-dessus) se règlent sur la largeur du canevas (requête de
+  conteneur), pas sur celle de la fenêtre : un panneau ouvert le réduit autant. Modèle :
+  `features/whiteboard/whiteboard.css`.
 - **En-tête de section.** Bas de casse, `0.75rem` / `600`, `var(--text-muted)`. **Jamais de capitales**
   (`text-transform: uppercase`) : DESIGN §3 proscrit les en-têtes d'outil de développeur. Dans un panneau,
   `.panel-heading` ; une section repliable reprend `.info-heading` / `.info-toggle` (`panels.css`).

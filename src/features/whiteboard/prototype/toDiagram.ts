@@ -1,6 +1,6 @@
 import { DIAGRAM_SCHEMA, type DiagramContent, type DiagramNode } from '@/features/diagram/model';
 import type { RefBox, ReferenceBoard } from './referenceBoard';
-import type { View } from './spatial';
+import type { View } from '../geometry';
 
 /*
  * Le tableau de référence (#618) dans le mode `board` des diagrammes, pour mesurer React Flow à

@@ -344,6 +344,34 @@ export const fr: HelpContent = {
         },
       ],
     },
+    whiteboard: {
+      title: 'Tableaux blancs',
+      summary:
+        'Un plan sans bord pour dessiner au stylet, à la souris ou au doigt : déplacement, zoom, encre, gomme et lasso.',
+      keywords:
+        'tableau blanc whiteboard canevas infini plan sans bord dessiner stylet encre stylo surligneur gomme lasso zoom déplacer main mini-carte cadre post-it fond points quadrillage lignes tout afficher paume',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Créez une page **Tableau blanc** depuis « Nouveau » ou la palette de commandes ({key:palette}). Le canevas occupe toute la page et n’a pas de bord : on y dessine où l’on veut. Les outils sont posés en bas du canevas, le zoom en bas à droite.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Se déplacer** : molette (Maj pour l’horizontale), deux doigts sur le pavé tactile ou sur l’écran, {key:whiteboardPan} tenue en glissant, ou l’outil Main ({key:whiteboardHand}). Les flèches déplacent aussi la vue (Maj : grand pas).',
+            '**Zoomer**, de 2 % à 800 % : {key:mod} + molette ou pincement, sous le pointeur ; {key:whiteboardZoom} au clavier. {key:whiteboardZoomReset} revient à 100 %, {key:whiteboardFit} montre tout le tableau, {key:whiteboardFitSelection} la sélection. La **mini-carte** s’ouvre à côté du zoom.',
+            '**Dessiner** : {key:boardPen} stylo, {key:boardHighlighter} surligneur, {key:boardEraser} gomme (par tracé ou par zone), {key:boardLasso} lasso, {key:boardSelect} sélection par un rectangle. Cliquez de nouveau sur le stylo ou le surligneur pour sa couleur et son épaisseur. Tenu immobile, un trait devient une ligne, une flèche, un rectangle ou un cercle nets.',
+            '**Au stylet** : dès le premier stylet, « Stylet seul » s’active ; la paume est ignorée et le doigt déplace la vue.',
+            '**Sélection** : glissez-la pour la déplacer, ses poignées pour la redimensionner ou la faire pivoter ; Suppr l’efface, {key:duplicate} la duplique. {key:undo} et {key:redo} annulent et rétablissent.',
+            '**Fond** (aucun, points, quadrillage, lignes) : onglet **Style**. **Plan** des cadres et nombre d’objets : onglet **Infos** ; un clic sur un cadre y amène la vue. {key:whiteboardNext} passe d’un objet à l’autre, cadres d’abord.',
+          ],
+        },
+        {
+          type: 'p',
+          text: 'La dernière vue (position et zoom) est gardée sur cet appareil seulement : se déplacer ne modifie pas le tableau. Les post-its, textes, formes, cadres, images et connecteurs d’un tableau reçu s’affichent à leur place ; les créer, et exporter un tableau, viendra dans une prochaine version. Les tableaux blancs déjà créés dans un [diagramme](#diagrams) restent modifiables comme avant.',
+        },
+      ],
+    },
     portfolio: {
       title: 'Portfolios',
       summary: 'Rassembler images, vidéos, liens, fichiers et notes en mosaïque, grille ou liste.',

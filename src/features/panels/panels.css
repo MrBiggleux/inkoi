@@ -364,6 +364,27 @@
   padding: 8px;
   overflow-y: auto;
 }
+/* Tableau blanc ouvert (ADR 0023 § 7) : nombre d'objets, puis le plan de ses cadres. */
+.info-board {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 8px 8px;
+}
+.info-board p {
+  margin: 0;
+}
+.info-board-frames {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (pointer: coarse) {
+  .info-board-frames .menu-item {
+    min-height: 44px;
+  }
+}
 .info-section {
   display: flex;
   flex: none;

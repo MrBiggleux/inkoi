@@ -35,7 +35,7 @@ export const pages: Messages['pages'] = {
     book: { label: 'Knjiga', description: 'Knjiga: korice, poglavlja, indeks, prelomljena' },
     whiteboard: {
       label: 'Tabla',
-      description: 'Platno bez ivica: mastilo, samolepljive beleške, oblici, okviri i spojnice',
+      description: 'Platno bez ivica za crtanje, skiciranje i razmišljanje rukom',
     },
   },
   /** Page Livre (L1.2, ADR 0016). */

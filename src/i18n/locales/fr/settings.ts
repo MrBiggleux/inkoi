@@ -29,7 +29,7 @@ export const settings = {
     developer: 'Développeur',
     inkLatency: 'Mesurer la latence du trait',
     inkLatencyHint:
-      'Affiche, au-dessus d’un carnet, le délai entre le pointeur et l’écran (cible : moins de 16 ms).',
+      'Affiche, au-dessus d’un carnet ou sur un tableau blanc, le délai entre le pointeur et l’écran (cible : moins de 16 ms).',
     /** Arrière-plan (#98) : rappels fenêtre fermée. */
     background: 'Arrière-plan',
     quickNoteShortcut: 'Raccourci global de la note rapide',

@@ -88,10 +88,12 @@ export function PageMenu({ page, anchor, onClose, onRename, tree, onAddCover }: 
     onClose();
     action();
   };
-  // Type d'une version plus récente (#94), ou sans vue dans celle-ci (tableau blanc avant le lot
-  // W1.2 de l'ADR 0023) : ni copie, ni export, ni modèle de son contenu.
+  // Type d'une version plus récente (#94), ou sans vue dans celle-ci : ni copie, ni export, ni
+  // modèle de son contenu.
   const known = hasView(page.kind);
-  const exportable = known && page.kind !== 'folder';
+  // Tableau blanc (ADR 0023) : ses exports viennent au lot W1.5, ses modèles au lot W1.8 ; le
+  // menu ne propose pas ce qui n'existe pas encore.
+  const exportable = known && page.kind !== 'folder' && page.kind !== 'whiteboard';
   // Épinglée dans la bibliothèque (#84) ; métadonnées lues à la première ouverture du menu.
   const pinned = useLibrary((s) => !!s.metas.get(page.id)?.pinned);
   const description = useLibrary((s) => s.metas.get(page.id)?.description);

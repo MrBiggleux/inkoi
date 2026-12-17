@@ -26,7 +26,7 @@ export const settings: Messages['settings'] = {
     developer: 'Developer',
     inkLatency: 'Measure stroke latency',
     inkLatencyHint:
-      'Shows, above a notebook, the delay between the pointer and the screen (target: under 16 ms).',
+      'Shows, above a notebook or on a whiteboard, the delay between the pointer and the screen (target: under 16 ms).',
     background: 'Background',
     quickNoteShortcut: 'Global quick note shortcut',
     quickNoteShortcutHint:

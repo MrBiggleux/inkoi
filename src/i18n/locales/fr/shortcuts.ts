@@ -104,5 +104,12 @@ export const shortcuts = {
     boardHighlighter: 'Tableau blanc : surligneur',
     boardEraser: 'Tableau blanc : gomme',
     boardLasso: 'Tableau blanc : lasso',
+    whiteboardHand: 'Tableau blanc : main (déplacer la vue)',
+    whiteboardPan: 'Tableau blanc : déplacer la vue en glissant, touche tenue',
+    whiteboardZoom: 'Tableau blanc : zoom avant ou arrière',
+    whiteboardZoomReset: 'Tableau blanc : revenir à 100 %',
+    whiteboardFit: 'Tableau blanc : tout afficher',
+    whiteboardFitSelection: 'Tableau blanc : zoom sur la sélection',
+    whiteboardNext: 'Tableau blanc : objet suivant ou précédent',
   },
 };

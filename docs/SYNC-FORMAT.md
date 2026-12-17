@@ -685,7 +685,8 @@ l'enveloppe, pour qu'un objet n'ait qu'une entrée où qu'il soit sur le plan :
 
 Cette forme date de l'amendement du 8 décembre 2026 à l'ADR 0023 § 4 : avant lui, l'état d'une région portait tous
 ses objets, et celui de l'enveloppe les seuls cadres et connecteurs. Elle a changé **sans format 5** du journal :
-aucun tableau n'existe avant le lot W1.2 et aucune version publiée n'a écrit le format 4.
+aucun tableau n'existait avant le lot W1.2 (la vue, #620, la première à en créer) et aucune version publiée
+n'avait écrit le format 4.
 
 Dans `wbItems`, une entrée par objet, sous son identifiant :
 

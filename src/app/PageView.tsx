@@ -65,6 +65,10 @@ const BookView = lazy(() =>
 const SpreadsheetView = lazy(() =>
   import('@/features/spreadsheet/SpreadsheetView').then((m) => ({ default: m.SpreadsheetView })),
 );
+// Tableau blanc (ADR 0023) : son moteur de canevas est dans son propre morceau.
+const WhiteboardView = lazy(() =>
+  import('@/features/whiteboard/WhiteboardView').then((m) => ({ default: m.WhiteboardView })),
+);
 
 function Editor({ page, rowId }: { page: Page; rowId: string | null }) {
   // Type ou schéma d'une version plus récente (#94) : aucun éditeur, donc aucune réécriture.
@@ -83,6 +87,8 @@ function Editor({ page, rowId }: { page: Page; rowId: string | null }) {
       return <FolderView page={page} />;
     case 'diagram':
       return <DiagramEditor page={page} />;
+    case 'whiteboard':
+      return <WhiteboardView page={page} />;
     case 'portfolio':
       return <PortfolioView page={page} />;
     case 'book':
@@ -318,6 +324,7 @@ export function PageView() {
     page?.kind === 'spreadsheet' ||
     page?.kind === 'folder' ||
     page?.kind === 'diagram' ||
+    page?.kind === 'whiteboard' ||
     page?.kind === 'portfolio' ||
     page?.kind === 'project' ||
     page?.kind === 'dashboard';
@@ -370,7 +377,10 @@ export function PageView() {
         <AnimatePresence mode="wait">
           {page ? (
             <motion.article
-              key={`${page.id}:${loadedRevision}`}
+              // Tableau blanc (ADR 0023) : sa vue reste montée quand la page est relue après une
+              // synchronisation. Elle reçoit le nouveau contenu par sa prop et relit ses régions,
+              // sans perdre la position ni le tracé en cours ; les autres éditeurs sont remontés.
+              key={page.kind === 'whiteboard' ? page.id : `${page.id}:${loadedRevision}`}
               ref={restore}
               // Ligne en pleine page : l'article n'est plus la colonne du texte, mais l'hôte de la
               // fiche, qui pose son bandeau sur toute la largeur et sa propre colonne (`.page`).

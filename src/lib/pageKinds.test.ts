@@ -54,13 +54,15 @@ describe('types de page (#94)', () => {
     // Un schéma que ni le cœur ni l'interface ne connaissent reste en lecture seule.
     expect(isReadOnlyPage({ kind: 'notebook', schema: 4 })).toBe(true);
     expect(isWritableByCore({ kind: 'notebook', schema: 4 })).toBe(false);
-    // Tableau blanc (ADR 0023, lot W1.1) : connu du cœur, sans vue ici avant le lot W1.2.
-    expect([drawnSchema('whiteboard'), currentSchema('whiteboard')]).toEqual([0, 1]);
-    expect(isReadOnlyPage({ kind: 'whiteboard', schema: 1 })).toBe(true);
+    // Tableau blanc (ADR 0023) : connu du cœur au lot W1.1, sans vue jusqu'au lot W1.2, qui la
+    // lui donne. Son schéma 1 s'ouvre dans son canevas ; un schéma plus récent, en lecture seule.
+    expect([drawnSchema('whiteboard'), currentSchema('whiteboard')]).toEqual([1, 1]);
+    expect(isReadOnlyPage({ kind: 'whiteboard', schema: 1 })).toBe(false);
     expect(isWritableByCore({ kind: 'whiteboard', schema: 1 })).toBe(true);
-    // Les autres types, carnet compris : l'interface dessine tout ce que le cœur sait écrire, et
-    // rien de plus. Le tableau blanc est le seul type en retard.
-    for (const kind of PAGE_KINDS.filter((kind) => kind !== 'whiteboard')) {
+    expect(isReadOnlyPage({ kind: 'whiteboard', schema: 2 })).toBe(true);
+    // Tous les types, carnet et tableau compris : l'interface dessine tout ce que le cœur sait
+    // écrire, et rien de plus. Plus aucun type n'est en retard.
+    for (const kind of PAGE_KINDS) {
       expect(drawnSchema(kind)).toBe(currentSchema(kind));
       for (const schema of [1, 2, 3, 4])
         expect(isReadOnlyPage({ kind, schema })).toBe(!isWritableByCore({ kind, schema }));

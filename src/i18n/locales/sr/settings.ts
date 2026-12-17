@@ -25,7 +25,7 @@ export const settings: Messages['settings'] = {
     developer: 'Programer',
     inkLatency: 'Meri kašnjenje poteza',
     inkLatencyHint:
-      'Prikazuje, iznad sveske, kašnjenje između pokazivača i ekrana (cilj: manje od 16 ms).',
+      'Prikazuje, iznad sveske ili na tabli, kašnjenje između pokazivača i ekrana (cilj: manje od 16 ms).',
     background: 'U pozadini',
     quickNoteShortcut: 'Globalna prečica za brzu belešku',
     quickNoteShortcutHint:

@@ -16,8 +16,8 @@ type Preview = { id: string; html: string | null; total: number };
  * - Type connu, schéma plus récent (ADR 0020 §7) : la page a été modifiée par une version plus
  *   récente ; elle se lit, rendue par l'export HTML dans un cadre isolé, sans script ni éditeur
  *   (comme l'aperçu d'une version). Une base montre son tableau, puis les fiches de ses lignes.
- * - Type inconnu, ou type sans vue dans cette version (`hasView` : un tableau blanc avant le lot
- *   W1.2 de l'ADR 0023) : rien ne peut en être affiché, seul l'avis l'est. Le contenu n'est pas lu.
+ * - Type inconnu, ou type sans vue dans cette version (`hasView`) : rien ne peut en être affiché,
+ *   seul l'avis l'est. Le contenu n'est pas lu.
  */
 export function ReadOnlyPage({ page }: { page: Page }) {
   const t = useT();

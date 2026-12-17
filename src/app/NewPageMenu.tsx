@@ -15,6 +15,7 @@ const KINDS: PageKind[] = [
   'database',
   'spreadsheet',
   'diagram',
+  'whiteboard',
   'project',
   'dashboard',
   'portfolio',

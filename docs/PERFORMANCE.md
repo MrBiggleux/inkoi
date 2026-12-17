@@ -601,6 +601,139 @@ instruments 4,8 Ko gzip, générateur 1,3 Ko gzip, tous deux hors du produit.
   la mémoire de la WebView entière (canevas compris, au Moniteur d'activité). Depuis ces mesures, `measure.mjs` écrit
   pour chaque passage le rendu annoncé par WebGL, pour qu'une mesure dise elle-même si elle a eu le GPU.
 
+## Tableau blanc : vue (lot W1.2, #620, 17 décembre 2026)
+
+La vue du tableau blanc (`src/features/whiteboard/`, ADR 0023 § 6 et 7) sur le tableau de référence (graine 618 :
+1 000 post-its, 400 formes, 300 textes, 100 images, 50 cadres, 150 connecteurs, 20 000 tracés, 308 régions une fois
+rangé). **Aucune cible n'est déclarée tenue pour l'application** : l'ADR demande de la juger dans WKWebView et
+WebView2 (amendement du § 2, point 5), ce que cette machine ne peut pas faire. De quoi le mesurer sur un Mac :
+`spikes/whiteboard/README.md`, « Dans l'application » (base de référence du cœur, `in-app.js`).
+
+**Méthode.** Le script du prototype (`spikes/whiteboard/measure.mjs`), dont le moteur « canvas » est maintenant la
+vraie vue : le tableau de référence est écrit dans une page du moteur de démonstration, lu par régions
+(`getWhiteboardRegions`) et écrit par `writeWhiteboard`, comme dans l'application. Build de production servi par
+`vite preview`, fenêtre de 1 280 × 800, page neuve par passage, trois passages. Mêmes gestes qu'au lot W1.0, plus
+deux mesures : « tout afficher » une seconde fois, et la mémoire des tuiles au plafond avec le retour sur une zone
+oubliée (la vue avance d'un écran à la fois jusqu'à ce que des tuiles soient oubliées, puis revient).
+
+**Ce que le moteur de démonstration fausse.** Il lit et écrit sur le fil de l'interface, en mémoire, là où le cœur
+travaille à part et répond par l'IPC de Tauri. Trois corrections, faites dans ce lot, pour s'en approcher :
+
+- il ne copie plus tout le tableau à chaque appel (`storedBoard`) : la copie de 22 000 objets coûtait 300 à 440 ms
+  par lecture de région, et « tout afficher » prenait 4,4 s ;
+- il rend les objets d'une région relus depuis du JSON, dont le texte est préparé avant la mesure : le cœur garde
+  ses régions en texte, l'interface ne paie que la lecture ;
+- il répond aux lectures dans une tâche à part : lue dans l'image qui la demandait, une région la retardait (une
+  tâche de 51 à 67 ms au zoom arrière).
+
+Le temps de l'IPC n'est pas simulé. Le premier « tout afficher » lit les 308 régions, soit 15 Mo de JSON : c'est
+la mesure la plus dépendante du transport, donc la moins transposable.
+
+**Machine** : conteneur Linux de la session, Xeon 2,3 GHz, 4 cœurs, 15 Go, sans GPU ni écran ; Chromium
+158.0.8127.88 sans interface, en rendu logiciel (WebGL annonce SwiftShader). Le WebKit de Playwright n'est pas
+installé sur cette machine : il n'est pas mesuré. C'est le « pire cas » du lot W1.0 (serveur lent, sans GPU), pas
+un poste visé.
+
+| Mesure (cible de l'ADR 0023 § 6)                                       | Densité 1                     | Densité 2                                  |
+| ---------------------------------------------------------------------- | ----------------------------- | ------------------------------------------ |
+| Ouverture, premier rendu, lecture de la page comprise (< 400 ms)       | 66–70 ms                      | 88–99 ms                                   |
+| Ouverture, vue lue et peinte                                           | 100–133 ms                    | 183–197 ms                                 |
+| Lecture de la page légère (moteur de démonstration)                    | 8–12 ms                       | 7–11 ms                                    |
+| Déplacement : intervalle p95, images > 50 ms, tâches longues           | 16,7–16,8 ms ; 0 ; aucune     | 16,7–16,8 ms ; 0 à 1 (67 ms) ; aucune      |
+| Zoom : intervalle p95, images > 50 ms, tâches longues                  | 16,8 ms ; 0 ; aucune          | 33,4–50 ms ; 4 à 10 ; 6 à 16 de 50 à 77 ms |
+| Compositeur, images perdues (déplacement / zoom)                       | 25–30 % / 28–29 %             | 33–34 % / 49–52 %                          |
+| « Tout afficher », première fois : 308 régions lues (< 200 ms)         | 475–491 ms                    | 724–743 ms                                 |
+| « Tout afficher », déjà lu                                             | 19–24 ms                      | 49–62 ms                                   |
+| Latence du trait : médiane / p95 / max (< 16 ms au p95)                | 2,7–3,4 / 7,6–17,4 / 18–21 ms | 10,3–10,7 / 15,4–16,4 / 23–107 ms          |
+| Traitement d'un point, p95                                             | 0,5–0,6 ms                    | 0,7–0,9 ms                                 |
+| Fin d'un tracé : du relâchement à la tuile repeinte, écriture comprise | 16–28 ms                      | 23–28 ms                                   |
+| Mémoire des tuiles au plafond / plafond                                | 96 / 96 Mo                    | 192 / 192 Mo                               |
+| Écrans parcourus avant la première tuile oubliée                       | 20 (3 tuiles oubliées)        | 9 (12 tuiles oubliées)                     |
+| Retour sur la zone oubliée, jusqu'à la vue repeinte                    | 33–34 ms, sans tâche longue   | 50–67 ms, sans tâche longue                |
+| Tas JavaScript après « tout afficher »                                 | 131–139 Mo                    | 72–139 Mo                                  |
+| Nœuds du DOM à l'ouverture (objets montés)                             | 1 147 (154)                   | 1 147 (154)                                |
+
+Poids ajouté au lot (`node spikes/whiteboard/bundle.mjs`) : **71,6 Ko minifiés, 26,9 Ko gzip** (70,8 et 26,5 avant
+les corrections de relecture) pour la vue, son moteur, sa session et ses styles, dans leur propre morceau chargé à
+la première ouverture d'un tableau
+(`scripts/check-bundle.mjs` refuse qu'il rejoigne le démarrage). Le canevas du prototype pesait 7,2 Ko gzip ; le
+mode `board`, 97,1 Ko.
+
+Ce que disent ces chiffres :
+
+- **À densité 1, la vue tient l'ouverture, le déplacement et le zoom** sur cette machine, sans tâche longue, à 20 000
+  tracés et 2 000 objets : 66 à 70 ms d'ouverture (50 à 53 ms pour le prototype, qui avait tout en mémoire), aucune
+  image de plus de 50 ms.
+- **La latence du trait est au bord de la cible** : 95ᵉ centile de 7,6 à 17,4 ms selon le passage, comme le
+  prototype sur la même machine (17,3 à 17,6 ms). Traiter un point coûte 0,5 à 0,6 ms : le reste est l'attente de
+  l'image suivante. Écrire le tracé à la fin du geste ne fait aucune tâche longue.
+- **« Tout afficher » ne tient pas sa cible la première fois** : la vue doit lire les 308 régions pour peindre le
+  tableau de loin. Mesuré : 475 à 491 ms avec un moteur de démonstration qui répond dans des tâches à part, 213 à
+  345 ms quand il répondait dans la tâche de l'appel. Une fois les régions lues, 19 à 24 ms. Le prototype (85 à
+  114 ms) n'avait rien à lire. Dans l'application, ce temps dépend du cœur et de l'IPC : à mesurer. Voir « À
+  décider » dans la PR du lot (une image réduite par région, gardée d'une ouverture à l'autre, l'éviterait).
+- **À densité 2 en rendu logiciel, le zoom ne tient pas** : 4 à 10 images de plus de 50 ms, la moitié des images
+  perdues par le compositeur. Quatre fois plus de pixels à composer et à rastériser, sans GPU. Peindre les tuiles
+  lointaines à densité 1 (l'image réduite du § 6, fait dans ce lot) n'y change presque rien : le coût est dans la
+  composition du canevas et de la couche des objets, comme au lot W1.0. C'est le cas que visent les deux remèdes
+  gardés comme des options (amendement du § 2, point 4) ; ils ne sont pas pris, la décision attend la mesure sur
+  un Mac et sur un poste modeste avec GPU.
+- **Mémoire des tuiles** : le plafond suit la densité (96 Mo × densité sur un ordinateur, la moitié au doigt ou
+  sous 4 Go, jamais moins d'une fois et demie ce que la vue peut demander). Il est atteint après 20 écrans
+  parcourus à densité 1, 9 à densité 2. Au plafond, les tuiles les moins récemment vues partent, jamais celles de
+  la vue. Revenir sur une zone oubliée la repeint en 33 à 67 ms, sans tâche longue : ses régions sont encore en
+  mémoire, seule la peinture est à refaire.
+
+Deux essais écartés, mesurés : peindre les tuiles lointaines au fil des lectures (le tableau se remplit au lieu
+d'attendre) portait « tout afficher » à 860–1 010 ms à densité 2, chaque lot reçu faisant repeindre les tuiles ;
+traiter chaque lot reçu dans sa propre tâche côté vue n'enlevait pas la tâche longue du zoom, qui venait du moteur
+de démonstration.
+
+### Relecture sur un Mac (17 décembre 2026)
+
+Mesuré par la session de relecture de la PR, pas par celle du lot : Apple M4 Pro, densité 2, trois passages, même
+script (`measure.mjs`) et même moteur de démonstration, sur le premier commit de la PR (`f2e6ff6`, avant les
+corrections de relecture, qui ne touchent pas la peinture).
+
+| Mesure                                              | Chromium, GPU (Metal) | WebKit de Playwright |
+| --------------------------------------------------- | --------------------- | -------------------- |
+| Ouverture, premier rendu / vue lue et peinte        | 33 / 49–50 ms         | 33–34 / 51–67 ms     |
+| Déplacement : intervalle p95, images > 50 ms        | 16,7–16,8 ms ; 0      | 18 ms ; 0            |
+| Zoom : intervalle p95, images > 50 ms               | 16,7–16,8 ms ; 0 à 2  | 21–23 ms ; 0         |
+| « Tout afficher », première fois / déjà lu          | 136–187 / 31–34 ms    | 94–103 / 33–36 ms    |
+| Latence du trait, p95                               | 6,6–6,7 ms            | 16–17 ms             |
+| Retour sur la zone oubliée, jusqu'à la vue repeinte | 17 ms                 | 16–17 ms             |
+
+- **Sur ce Mac et dans un navigateur, « tout afficher » tient 200 ms la première fois**, et le zoom ne perd presque
+  aucune image : rien n'y appelle les deux remèdes du rendu gardés comme des options.
+- **Dans WebKit, la latence du trait est au bord des 16 ms** et l'intervalle du zoom un peu au-dessus d'une image
+  (21 à 23 ms).
+- Le WebKit de Playwright n'est pas WKWebView, et le moteur de démonstration n'est ni le cœur ni l'IPC : **aucune
+  cible n'est déclarée tenue pour l'application.**
+
+**Corrections de relecture** (lecture et écriture croisées, `session.ts`) : chaque lecture de régions garde en
+plus un ensemble d'identifiants, vide tant qu'aucune écriture ne la croise. Remesuré dans le conteneur après elles,
+même méthode, trois passages :
+
+| Mesure                                       | Densité 1, avant → après            | Densité 2, avant → après                |
+| -------------------------------------------- | ----------------------------------- | --------------------------------------- |
+| Ouverture, premier rendu                     | 66–70 → 61–73 ms                    | 88–99 → 64–88 ms                        |
+| Ouverture, vue lue et peinte                 | 100–133 → 91–106 ms                 | 183–197 → 119–167 ms                    |
+| Déplacement : intervalle p95, images > 50 ms | 16,7–16,8 ms ; 0 → 16,7–16,8 ms ; 0 | 16,7–16,8 ms ; 0 à 1 → 16,7–16,8 ms ; 0 |
+| Zoom : intervalle p95, images > 50 ms        | 16,8 ms ; 0 → 16,7–16,8 ms ; 0      | 33,4–50 ms ; 4 à 10 → 33,4 ms ; 0 à 2   |
+| « Tout afficher », première fois             | 475–491 → 447–570 ms                | 724–743 → 615–716 ms                    |
+| « Tout afficher », déjà lu                   | 19–24 → 25–27 ms                    | 49–62 → 35–43 ms                        |
+| Latence du trait, p95                        | 7,6–17,4 → 5,2–16,9 ms              | 15,4–16,4 → 15,7–16,5 ms                |
+| Retour sur la zone oubliée                   | 33–34 → 33 ms                       | 50–67 → 31–51 ms                        |
+
+Aucun écart au-delà de la dispersion de cette machine, partagée et bruyante (les deux séries ont quelques heures
+d'écart) : les valeurs meilleures à densité 2 ne viennent pas des corrections, qui ne touchent ni la peinture ni
+le zoom. Le premier « tout afficher » reste au-dessus de 200 ms ici.
+
+**Ce qui n'est pas mesuré** : WKWebView, WebView2 et WebKitGTK de Tauri ; un Mac dans l'application ; un poste
+modeste avec GPU ; le stylet ; le cœur et l'IPC derrière la vue (ouverture, lecture d'une région, premier « tout
+afficher », écriture d'un tracé vue de l'interface) ; la mémoire de la WebView entière.
+
 ## Tableau blanc : cœur (lot W1.1, 8 décembre 2026)
 
 Le cœur du type de page « Tableau blanc » (ADR 0023, lot W1.1), sans rien à l'écran. Conteneur Linux d'une session
@@ -723,7 +856,7 @@ recherche par l'ancienne méthode, inventaire des pièces jointes, compactage. A
 
 Ce que ces mesures ne couvrent pas :
 
-- la vue (lot W1.2) : rien n'est dessiné, aucune latence de trait ;
+- la vue : elle arrive au lot W1.2 (« Tableau blanc : vue », plus haut) ; ici, rien n'est dessiné ;
 - le rangement, une fois, d'un tableau gardé entier par une version d'avant (essai à blanc, sauvegarde de la base,
   transaction) : il a le profil du rangement des lignes d'une base mesuré au lot M1.6, et n'a pas été chronométré ;
 - un tableau reçu d'un autre appareil région par région (la réception relit et réécrit la région touchée, comme

@@ -11,6 +11,8 @@ import {
   PAGE_TEXTS,
 } from '@/features/theme/contentColors';
 import { FONT_STACKS, type ContentWidth, type FontStack } from '@/features/theme/tokens';
+import { useActiveBoard } from '@/features/whiteboard/activeBoard';
+import { BACKGROUNDS } from '@/features/whiteboard/background';
 import { useT } from '@/i18n';
 import { imageToDataUrl, pickImageFile } from '@/lib/files';
 import { useCoverRequest } from '@/store/coverRequest';
@@ -37,6 +39,46 @@ import { StyleGallery } from './StyleGallery';
 import './appearance.css';
 
 const THEME = 'theme';
+
+/**
+ * Fond d'un tableau blanc : aucun, points, quadrillage ou lignes. Un champ du tableau, pas de
+ * l'apparence de la page : il est écrit par la vue ouverte (`activeBoard.ts`), dans le contenu.
+ */
+function BoardBackground({ pageId }: { pageId: string }) {
+  const t = useT();
+  const board = useActiveBoard();
+  // La vue du tableau n'est pas encore montée (ou c'est une autre page) : rien à régler.
+  if (board.pageId !== pageId) return null;
+  return (
+    <fieldset className="look-field">
+      <legend>{t('whiteboard.background.label')}</legend>
+      <div
+        className="look-swatches"
+        role="radiogroup"
+        aria-label={t('whiteboard.background.label')}
+      >
+        {BACKGROUNDS.map((background) => {
+          const on = board.background === background;
+          return (
+            <button
+              key={background}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              // Pas de `disabled` : un bouton éteint perd le focus ; il dit son état.
+              aria-disabled={board.locked || undefined}
+              className={`chip${on ? ' on' : ''}`}
+              onClick={() => !board.locked && board.setBackground(background)}
+            >
+              {t(`whiteboard.background.${background}`)}
+            </button>
+          );
+        })}
+      </div>
+      {board.locked && <p className="hint">{t('whiteboard.background.locked')}</p>}
+    </fieldset>
+  );
+}
 
 /**
  * Panneau Apparence (#89, ADR 0010 couche 3) : police, papier, accent, largeur et fond de la page
@@ -198,34 +240,44 @@ export function AppearancePanel() {
         />
       </label>
 
-      <fieldset className="look-field">
-        <legend>{t('panels.appearance.paper')}</legend>
-        {page.kind === 'notebook' ? (
-          <p className="hint">{t('panels.appearance.paperNotebook')}</p>
-        ) : (
-          <div className="look-papers" role="radiogroup" aria-label={t('panels.appearance.paper')}>
-            {PAPERS.map((paper) => {
-              const on = (look.paper ?? 'plain') === paper;
-              return (
-                <button
-                  key={paper}
-                  type="button"
-                  role="radio"
-                  aria-checked={on}
-                  className={`look-paper${on ? ' on' : ''}`}
-                  data-paper={paper}
-                  onClick={() =>
-                    void set(id, { paper: paper === 'plain' ? null : (paper as Paper) })
-                  }
-                >
-                  <span className="look-paper-sample" aria-hidden />
-                  {t(`panels.appearance.papers.${paper}`)}
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </fieldset>
+      {/* Tableau blanc (ADR 0023 § 7) : son fond, dessiné sur le canevas avec les jetons. */}
+      {page.kind === 'whiteboard' && <BoardBackground pageId={id} />}
+
+      {/* Pas de papier de page sous un tableau blanc : son fond est le sien, juste au-dessus. */}
+      {page.kind !== 'whiteboard' && (
+        <fieldset className="look-field">
+          <legend>{t('panels.appearance.paper')}</legend>
+          {page.kind === 'notebook' ? (
+            <p className="hint">{t('panels.appearance.paperNotebook')}</p>
+          ) : (
+            <div
+              className="look-papers"
+              role="radiogroup"
+              aria-label={t('panels.appearance.paper')}
+            >
+              {PAPERS.map((paper) => {
+                const on = (look.paper ?? 'plain') === paper;
+                return (
+                  <button
+                    key={paper}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    className={`look-paper${on ? ' on' : ''}`}
+                    data-paper={paper}
+                    onClick={() =>
+                      void set(id, { paper: paper === 'plain' ? null : (paper as Paper) })
+                    }
+                  >
+                    <span className="look-paper-sample" aria-hidden />
+                    {t(`panels.appearance.papers.${paper}`)}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </fieldset>
+      )}
 
       <fieldset className="look-field">
         <legend>{t('panels.appearance.accent')}</legend>

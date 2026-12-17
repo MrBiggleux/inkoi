@@ -1,0 +1,698 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { InkPoint } from '@/lib/types';
+import { CanvasEngine, ViewStore, type ToolState, type Visible } from './engine';
+import { PLANE_LIMIT } from './geometry';
+import { BoardSession } from './session';
+import {
+  core,
+  frame,
+  note,
+  pointer,
+  sized,
+  sticker,
+  stroke,
+  stubCanvas,
+  stubFrames,
+  tick,
+} from './test-fixtures/board';
+
+// Moteur du canevas (`engine.ts`) : gestes (stylet, doigt, second contact, paume), déplacement
+// et zoom, gomme, lasso, tuiles. Rien ne s'écrit pendant un geste, tout s'écrit à sa fin.
+
+const WIDTH = 1280;
+const HEIGHT = 800;
+const TOOLS: ToolState = {
+  tool: 'pen',
+  ink: 'currentColor',
+  highlight: '#f2c94c',
+  size: 3,
+  eraser: 'stroke',
+  shapes: false,
+  penOnly: false,
+  locked: false,
+};
+
+let frames: ReturnType<typeof stubFrames>;
+let draws: string[];
+
+async function board(items: unknown[], tools: Partial<ToolState> = {}) {
+  const fake = core(items);
+  const root = sized(document.createElement('div'), WIDTH, HEIGHT);
+  const live = sized(document.createElement('canvas'), WIDTH, HEIGHT);
+  const els = {
+    root,
+    live,
+    composite: document.createElement('canvas'),
+    layer: document.createElement('div'),
+    overlay: document.createElement('div'),
+    pattern: document.createElement('div'),
+  };
+  document.body.append(root);
+  const hooks = {
+    onVisible: vi.fn<(visible: Visible) => void>(),
+    onSelect: vi.fn<(ids: string[]) => void>(),
+    onPen: vi.fn(),
+    onStrokeTime: vi.fn(),
+    onDrawn: vi.fn(),
+  };
+  let engine: CanvasEngine | null = null;
+  const session = new BoardSession('tableau', fake.backend, {
+    onInk: (rect, urgent) => engine?.inkChanged(rect, urgent),
+  });
+  session.open(fake.light());
+  const store = new ViewStore({ tx: 0, ty: 0, zoom: 1 });
+  engine = new CanvasEngine(session, store, els, hooks);
+  engine.setTools({ ...TOOLS, ...tools });
+  // Première image : les régions de l'écran sont demandées, lues, puis peintes.
+  frames.run();
+  await tick();
+  frames.run(2);
+  const created = engine;
+  return {
+    ...fake,
+    engine: created,
+    session,
+    store,
+    els,
+    hooks,
+    setTools: (next: Partial<ToolState>) => created.setTools({ ...TOOLS, ...tools, ...next }),
+    /** Un geste d'un seul pointeur : appui, déplacements, relâchement. */
+    drag(points: [number, number][], init: Parameters<typeof pointer>[2] = {}) {
+      const [[x0, y0], ...rest] = points;
+      created.pointerDown(pointer(x0, y0, init));
+      for (const [x, y] of rest) created.pointerMove(pointer(x, y, init));
+      const [x, y] = points[points.length - 1];
+      created.pointerUp(pointer(x, y, { ...init, buttons: 0 }));
+    },
+  };
+}
+const written = (write: { items?: unknown[] } | undefined) =>
+  (write?.items ?? []) as { id: string; type: string; size: number; points: InkPoint[] }[];
+
+beforeEach(() => {
+  frames = stubFrames();
+  draws = stubCanvas();
+});
+afterEach(() => {
+  vi.useRealTimers();
+  document.body.replaceChildren();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe('tracé', () => {
+  it('rien ne s’écrit pendant le geste ; au relâchement, un seul appel avec le tracé entier', async () => {
+    const b = await board([]);
+    b.engine.pointerDown(pointer(100, 100));
+    for (let x = 110; x <= 200; x += 10) b.engine.pointerMove(pointer(x, 100));
+    expect(b.writes).toEqual([]);
+    expect(b.hooks.onStrokeTime).toHaveBeenCalledTimes(10);
+    b.engine.pointerUp(pointer(200, 100, { buttons: 0 }));
+    expect(b.writes).toHaveLength(1);
+    const [item] = written(b.writes[0]);
+    expect(item).toMatchObject({ type: 'stroke', size: 3 });
+    expect(item.points[0]).toEqual({ x: 100, y: 100, p: 0.5 });
+    expect(item.points.at(-1)).toEqual({ x: 200, y: 100, p: 0.5 });
+    expect(b.hooks.onDrawn).toHaveBeenCalledTimes(1);
+  });
+
+  it('seul le tracé en cours est redessiné pendant l’écriture : aucune tuile n’est repeinte', async () => {
+    const b = await board([stroke('s1', 300, 300, 'a1')]);
+    const tiles = vi.spyOn(b.session, 'strokesIn');
+    b.engine.pointerDown(pointer(100, 100));
+    for (let x = 110; x <= 300; x += 10) {
+      b.engine.pointerMove(pointer(x, 100));
+      frames.run();
+    }
+    expect(tiles).not.toHaveBeenCalled();
+    b.engine.pointerUp(pointer(300, 100, { buttons: 0 }));
+    frames.run();
+    // À la fin, ses tuiles sont repeintes, avec lui.
+    expect(tiles).toHaveBeenCalled();
+  });
+
+  it('est en unités du plan : la vue déplacée et zoomée est défaite, l’épaisseur suit l’écran', async () => {
+    const b = await board([]);
+    b.engine.setView({ tx: 200, ty: 100, zoom: 2 });
+    b.drag([
+      [300, 300],
+      [400, 300],
+    ]);
+    const [item] = written(b.writes[0]);
+    expect(item.points[0]).toMatchObject({ x: 50, y: 100 });
+    expect(item.points.at(-1)).toMatchObject({ x: 100, y: 100 });
+    // 3 px choisis à l'écran, à 200 % : 1,5 unité du plan.
+    expect(item.size).toBe(1.5);
+  });
+
+  it('le surligneur est trois fois plus épais et prend sa couleur', async () => {
+    const b = await board([], { tool: 'highlighter', size: 6 });
+    b.drag([
+      [10, 10],
+      [60, 10],
+    ]);
+    expect(b.writes[0].items).toMatchObject([{ tool: 'highlighter', color: '#f2c94c', size: 18 }]);
+  });
+
+  it('s’arrête au bord du plan au lieu d’être refusé par le cœur', async () => {
+    const b = await board([]);
+    b.engine.setView({ tx: -(PLANE_LIMIT - 100) + 640, ty: 400, zoom: 1 });
+    // Le plan finit à 100 px à droite du milieu de l'écran.
+    b.drag([
+      [700, 400],
+      [760, 400],
+      [900, 400],
+    ]);
+    const [item] = written(b.writes[0]);
+    expect(Math.max(...item.points.map((p) => p.x))).toBe(PLANE_LIMIT - 3);
+  });
+
+  it('un pointeur annulé abandonne le tracé', async () => {
+    const b = await board([]);
+    b.engine.pointerDown(pointer(100, 100));
+    b.engine.pointerMove(pointer(150, 100));
+    b.engine.pointerUp(pointer(150, 100), true);
+    expect(b.writes).toEqual([]);
+    expect(b.engine.busy).toBe(false);
+  });
+
+  it('la page quittée en plein tracé : `finish` l’écrit', async () => {
+    const b = await board([]);
+    b.engine.pointerDown(pointer(100, 100));
+    b.engine.pointerMove(pointer(150, 100));
+    expect(b.engine.busy).toBe(true);
+    b.engine.finish();
+    expect(written(b.writes[0])[0].points).toHaveLength(2);
+    // Une seconde fois : plus rien à finir.
+    b.engine.finish();
+    expect(b.writes).toHaveLength(1);
+  });
+
+  it('tenu immobile, un trait à main levée devient une ligne nette', async () => {
+    const b = await board([], { shapes: true });
+    vi.useFakeTimers();
+    b.engine.pointerDown(pointer(100, 100));
+    for (let i = 1; i <= 30; i++) b.engine.pointerMove(pointer(100 + i * 8, 100 + (i % 2) * 3));
+    vi.advanceTimersByTime(600);
+    b.engine.pointerUp(pointer(340, 100, { buttons: 0 }));
+    const [item] = written(b.writes[0]);
+    // Tous les points sont sur la droite qui joint ses deux bouts.
+    const [first, last] = [item.points[0], item.points.at(-1)!];
+    const off = item.points.map(
+      (p) =>
+        Math.abs(
+          (last.y - first.y) * p.x - (last.x - first.x) * p.y + last.x * first.y - last.y * first.x,
+        ) / Math.hypot(last.x - first.x, last.y - first.y),
+    );
+    expect(Math.max(...off)).toBeLessThan(0.5);
+    vi.useRealTimers();
+  });
+
+  it('la forme posée ne bouge plus : le stylet qui repart n’y ajoute rien', async () => {
+    const b = await board([], { shapes: true });
+    vi.useFakeTimers();
+    b.engine.pointerDown(pointer(100, 100));
+    for (let i = 1; i <= 30; i++) b.engine.pointerMove(pointer(100 + i * 8, 100 + (i % 2) * 3));
+    vi.advanceTimersByTime(600);
+    // La main tremble ou s'écarte avant de se lever : la ligne reste celle qui a été reconnue.
+    b.engine.pointerMove(pointer(420, 260));
+    b.engine.pointerMove(pointer(500, 400));
+    b.engine.pointerUp(pointer(500, 400, { buttons: 0 }));
+    const [item] = written(b.writes[0]);
+    expect(Math.max(...item.points.map((p) => p.y))).toBeLessThan(110);
+    expect(Math.max(...item.points.map((p) => p.x))).toBeLessThan(345);
+    vi.useRealTimers();
+  });
+});
+
+describe('stylet, doigt et paume', () => {
+  it('le stylet dessine, avec sa pression, et se fait connaître', async () => {
+    const b = await board([]);
+    b.engine.pointerDown(pointer(100, 100, { type: 'pen', pressure: 0.8 }));
+    b.engine.pointerMove(pointer(160, 100, { type: 'pen', pressure: 0.3 }));
+    b.engine.pointerUp(pointer(160, 100, { type: 'pen', buttons: 0 }));
+    expect(b.hooks.onPen).toHaveBeenCalled();
+    expect(written(b.writes[0])[0].points.map((p) => p.p)).toEqual([0.8, 0.3]);
+  });
+
+  it('« stylet seulement » : le doigt déplace la vue et n’écrit rien', async () => {
+    const b = await board([], { penOnly: true });
+    b.drag(
+      [
+        [400, 300],
+        [460, 340],
+      ],
+      { type: 'touch', id: 7 },
+    );
+    expect(b.writes).toEqual([]);
+    expect(b.store.get()).toEqual({ tx: 60, ty: 40, zoom: 1 });
+    // Le stylet, lui, dessine toujours.
+    b.drag(
+      [
+        [100, 100],
+        [150, 100],
+      ],
+      { type: 'pen', id: 2 },
+    );
+    expect(b.writes).toHaveLength(1);
+  });
+
+  it('sans « stylet seulement », le doigt dessine', async () => {
+    const b = await board([]);
+    b.drag(
+      [
+        [400, 300],
+        [460, 340],
+      ],
+      { type: 'touch', id: 7 },
+    );
+    expect(b.writes).toHaveLength(1);
+    expect(b.store.get()).toEqual({ tx: 0, ty: 0, zoom: 1 });
+  });
+
+  it('un second contact abandonne le tracé et pince la vue, sous les doigts', async () => {
+    const b = await board([]);
+    b.engine.pointerDown(pointer(400, 400, { type: 'touch', id: 1 }));
+    b.engine.pointerMove(pointer(420, 400, { type: 'touch', id: 1 }));
+    expect(b.engine.busy).toBe(true);
+    b.engine.pointerDown(pointer(600, 400, { type: 'touch', id: 2 }));
+    expect(b.engine.busy).toBe(false);
+    // Les doigts s'écartent du double autour de leur milieu (510, 400).
+    b.engine.pointerMove(pointer(330, 400, { type: 'touch', id: 1 }));
+    b.engine.pointerMove(pointer(690, 400, { type: 'touch', id: 2 }));
+    const view = b.store.get();
+    expect(view.zoom).toBeCloseTo(2);
+    expect(510 * view.zoom + view.tx).toBeCloseTo(510);
+    b.engine.pointerUp(pointer(330, 400, { type: 'touch', id: 1, buttons: 0 }));
+    b.engine.pointerUp(pointer(690, 400, { type: 'touch', id: 2, buttons: 0 }));
+    // Le tracé commencé n'est jamais écrit.
+    expect(b.writes).toEqual([]);
+  });
+
+  it('la paume posée pendant que le stylet écrit ne pince pas et n’abandonne rien', async () => {
+    const b = await board([]);
+    b.engine.pointerDown(pointer(100, 100, { type: 'pen', id: 1 }));
+    b.engine.pointerMove(pointer(140, 100, { type: 'pen', id: 1 }));
+    b.engine.pointerDown(pointer(500, 600, { type: 'touch', id: 8 }));
+    b.engine.pointerDown(pointer(560, 640, { type: 'touch', id: 9 }));
+    b.engine.pointerMove(pointer(180, 100, { type: 'pen', id: 1 }));
+    b.engine.pointerUp(pointer(180, 100, { type: 'pen', id: 1, buttons: 0 }));
+    expect(written(b.writes[0])[0].points).toHaveLength(3);
+    expect(b.store.get().zoom).toBe(1);
+  });
+
+  it('le stylet remplace le tracé que la paume avait commencé', async () => {
+    const b = await board([]);
+    b.engine.pointerDown(pointer(500, 600, { type: 'touch', id: 8 }));
+    b.engine.pointerMove(pointer(505, 602, { type: 'touch', id: 8 }));
+    b.engine.pointerDown(pointer(100, 100, { type: 'pen', id: 1 }));
+    b.engine.pointerMove(pointer(150, 100, { type: 'pen', id: 1 }));
+    b.engine.pointerUp(pointer(150, 100, { type: 'pen', id: 1, buttons: 0 }));
+    b.engine.pointerUp(pointer(505, 602, { type: 'touch', id: 8, buttons: 0 }));
+    expect(b.writes).toHaveLength(1);
+    expect(written(b.writes[0])[0].points[0]).toMatchObject({ x: 100, y: 100 });
+  });
+
+  it('le bouton gomme du stylet efface, quel que soit l’outil', async () => {
+    const b = await board([stroke('s1', 100, 100, 'a1')]);
+    b.drag(
+      [
+        [110, 102],
+        [130, 108],
+      ],
+      { type: 'pen', buttons: 32 },
+    );
+    expect(b.writes[0]).toMatchObject({ removed: ['s1'], items: [] });
+  });
+});
+
+describe('déplacement et zoom', () => {
+  it('barre d’espace, bouton du milieu ou outil Main : le glisser déplace la vue', async () => {
+    const b = await board([]);
+    const move: [number, number][] = [
+      [300, 300],
+      [350, 320],
+    ];
+    b.engine.holdSpace(true);
+    b.drag(move);
+    b.engine.holdSpace(false);
+    expect(b.store.get()).toEqual({ tx: 50, ty: 20, zoom: 1 });
+    b.drag(move, { button: 1 });
+    expect(b.store.get()).toEqual({ tx: 100, ty: 40, zoom: 1 });
+    b.setTools({ tool: 'hand' });
+    b.drag(move);
+    expect(b.store.get()).toEqual({ tx: 150, ty: 60, zoom: 1 });
+    expect(b.writes).toEqual([]);
+  });
+
+  it('molette : défilement, Maj pour l’horizontale, Ctrl pour zoomer sous le pointeur', async () => {
+    const b = await board([]);
+    const wheel = (init: WheelEventInit) => {
+      const event = new WheelEvent('wheel', { clientX: 400, clientY: 300, ...init });
+      const stop = vi.spyOn(event, 'preventDefault');
+      b.engine.wheel(event);
+      return stop;
+    };
+    wheel({ deltaY: 120 });
+    expect(b.store.get()).toEqual({ tx: 0, ty: -120, zoom: 1 });
+    wheel({ deltaY: 120, shiftKey: true });
+    expect(b.store.get()).toEqual({ tx: -120, ty: -120, zoom: 1 });
+    // Le zoom garde la page immobile (`preventDefault`) et le point sous le pointeur en place.
+    const before = b.store.get();
+    const world = (400 - before.tx) / before.zoom;
+    const stop = wheel({ deltaY: -500, ctrlKey: true });
+    expect(stop).toHaveBeenCalled();
+    const after = b.store.get();
+    expect(after.zoom).toBeCloseTo(2);
+    expect(world * after.zoom + after.tx).toBeCloseTo(400);
+  });
+
+  it('le zoom s’arrête à 2 % et à 800 %', async () => {
+    const b = await board([]);
+    b.engine.zoomAround(1e-6);
+    expect(b.store.get().zoom).toBe(0.02);
+    b.engine.zoomAround(1e9);
+    expect(b.store.get().zoom).toBe(8);
+  });
+
+  it('« tout afficher » montre les régions et les cadres, sans lire un objet de plus', async () => {
+    const b = await board([frame, stroke('loin', 9000, 7000, 'a5')]);
+    const reads = b.reads.length;
+    const view = b.engine.fitView()!;
+    expect(b.reads).toHaveLength(reads);
+    // Tout tient à l'écran : du cadre (-40, -40) au tracé lointain.
+    expect(-40 * view.zoom + view.tx).toBeGreaterThanOrEqual(0);
+    expect(9040 * view.zoom + view.tx).toBeLessThanOrEqual(WIDTH);
+    expect(7012 * view.zoom + view.ty).toBeLessThanOrEqual(HEIGHT);
+    expect((await board([])).engine.fitView()).toBeNull();
+  });
+
+  it('animations coupées : la vue saute ; sinon elle glisse jusqu’à la cible', async () => {
+    const b = await board([]);
+    const target = { tx: -3000, ty: 200, zoom: 0.5 };
+    b.engine.moveTo(target, 0);
+    expect(b.store.get()).toEqual(target);
+    // Avec une durée : des images intermédiaires, puis la cible.
+    b.engine.setView({ tx: 0, ty: 0, zoom: 1 });
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
+    b.engine.moveTo(target, 200);
+    expect(b.store.get()).toEqual({ tx: 0, ty: 0, zoom: 1 });
+    now.mockReturnValue(1100);
+    frames.run();
+    const half = b.store.get();
+    expect(half.zoom).toBeLessThan(1);
+    expect(half.zoom).toBeGreaterThan(0.5);
+    now.mockReturnValue(1300);
+    frames.run();
+    expect(b.store.get().zoom).toBeCloseTo(0.5);
+    expect(b.store.get().tx).toBeCloseTo(-3000);
+  });
+});
+
+describe('lecture seule (le tableau attend son journal)', () => {
+  it('rien ne se dessine, ne s’efface ni ne se choisit : le glisser déplace la vue', async () => {
+    for (const tool of ['pen', 'highlighter', 'eraser', 'lasso', 'select'] as const) {
+      const b = await board([stroke('s1', 300, 300, 'a1')], { tool, locked: true });
+      b.drag([
+        [290, 290],
+        [360, 330],
+      ]);
+      expect(b.writes, tool).toEqual([]);
+      expect(b.hooks.onSelect, tool).not.toHaveBeenCalled();
+      expect(b.store.get(), tool).toEqual({ tx: 70, ty: 40, zoom: 1 });
+    }
+  });
+});
+
+describe('gomme', () => {
+  const all = [
+    frame,
+    note,
+    sticker,
+    stroke('s1', 320, 320, 'a3', 80),
+    stroke('s2', 600, 600, 'a4'),
+  ];
+
+  it('par tracé : le tracé touché part en entier, au relâchement seulement', async () => {
+    const b = await board(all, { tool: 'eraser' });
+    b.engine.pointerDown(pointer(330, 322));
+    b.engine.pointerMove(pointer(350, 328));
+    expect(b.writes).toEqual([]);
+    b.engine.pointerUp(pointer(350, 328, { buttons: 0 }));
+    expect(b.writes).toEqual([{ items: [], removed: ['s1'] }]);
+  });
+
+  it('ne prend ni post-it, ni cadre, ni objet inconnu, même en passant dessus', async () => {
+    const b = await board(all, { tool: 'eraser' });
+    // De part en part du post-it (100 à 300), de l'objet inconnu (300 à 380) et du cadre.
+    b.drag([
+      [120, 150],
+      [200, 200],
+      [340, 340],
+      [370, 360],
+      [800, 500],
+    ]);
+    const removed = b.writes.flatMap((write) => write.removed ?? []);
+    expect(removed).toEqual(['s1']);
+    expect(b.writes.every((write) => written(write).every((item) => item.type === 'stroke'))).toBe(
+      true,
+    );
+    await tick();
+    const kept = (id: string) => b.all().find((item) => item.id === id);
+    expect(kept('x1')).toEqual(sticker);
+    expect(kept('n1')).toEqual(note);
+    expect(kept('c1')).toEqual(frame);
+    expect(kept('s2')).toBeDefined();
+  });
+
+  it('par zone : le tracé est coupé, le premier morceau garde son identifiant', async () => {
+    const b = await board([stroke('long', 100, 400, 'a3', 400)], {
+      tool: 'eraser',
+      eraser: 'area',
+    });
+    b.drag([
+      [300, 406],
+      [302, 406],
+    ]);
+    expect(b.writes).toHaveLength(1);
+    const pieces = written(b.writes[0]);
+    expect(b.writes[0].removed).toEqual([]);
+    expect(pieces).toHaveLength(2);
+    expect(pieces[0].id).toBe('long');
+    expect(pieces[1].id).not.toBe('long');
+    // Les deux morceaux gardent la place du tracé dans l'empilement.
+    expect(pieces.map((piece) => (piece as unknown as { z: string }).z)).toEqual(['a3', 'a3']);
+    expect(Math.max(...pieces[0].points.map((p) => p.x))).toBeLessThan(300);
+    expect(Math.min(...pieces[1].points.map((p) => p.x))).toBeGreaterThan(300);
+  });
+
+  it('un tracé dont un point est illisible n’est pris ni par la gomme ni par le lasso', async () => {
+    // Le réécrire perdrait le point que cette version ne sait pas lire.
+    const broken = {
+      ...stroke('abîmé', 320, 320, 'a3', 80),
+      points: [
+        { x: 320, y: 320, p: 0.5 },
+        { x: 'x', y: 0 },
+        { x: 400, y: 330, p: 0.5 },
+      ],
+    };
+    const b = await board([broken, stroke('sain', 320, 360, 'a4', 80)], { tool: 'eraser' });
+    b.drag([
+      [330, 300],
+      [360, 380],
+    ]);
+    expect(b.writes).toEqual([{ items: [], removed: ['sain'] }]);
+    await tick();
+    b.setTools({ tool: 'lasso' });
+    b.drag([
+      [300, 300],
+      [420, 300],
+      [420, 350],
+      [300, 350],
+    ]);
+    expect(b.hooks.onSelect).toHaveBeenLastCalledWith([]);
+    expect(b.all().map((item) => item.id)).toEqual(['abîmé']);
+  });
+
+  it('sans rien toucher, rien n’est écrit ; annulée, elle rend ce qu’elle cachait', async () => {
+    const b = await board(all, { tool: 'eraser' });
+    b.drag([
+      [900, 100],
+      [950, 120],
+    ]);
+    expect(b.writes).toEqual([]);
+    b.engine.pointerDown(pointer(330, 322));
+    b.engine.pointerUp(pointer(330, 322), true);
+    expect(b.writes).toEqual([]);
+    expect(b.session.strokesIn({ x0: 0, y0: 0, x1: 1000, y1: 1000 }).map((s) => s.id)).toEqual([
+      's1',
+      's2',
+    ]);
+  });
+});
+
+describe('lasso et sélection', () => {
+  const all = [
+    note,
+    sticker,
+    stroke('s1', 320, 320, 'a3'),
+    stroke('s2', 340, 350, 'a4'),
+    stroke('s3', 900, 600, 'a5'),
+  ];
+  const loop: [number, number][] = [
+    [80, 80],
+    [420, 80],
+    [420, 420],
+    [80, 420],
+    [80, 80],
+  ];
+
+  it('le lasso prend les tracés entourés, jamais les objets', async () => {
+    const b = await board(all, { tool: 'lasso' });
+    b.drag(loop);
+    // Le post-it et l'objet inconnu sont dans la boucle : seuls les tracés sont choisis.
+    expect(b.hooks.onSelect).toHaveBeenCalledWith(['s1', 's2']);
+    expect(b.writes).toEqual([]);
+  });
+
+  it('la sélection encadre les tracés dans un rectangle', async () => {
+    const b = await board(all, { tool: 'select' });
+    b.drag([
+      [300, 300],
+      [380, 340],
+    ]);
+    expect(b.hooks.onSelect).toHaveBeenCalledWith(['s1']);
+  });
+
+  it('un toucher prend le tracé dessous, ou vide la sélection', async () => {
+    const b = await board(all, { tool: 'select' });
+    b.drag([
+      [340, 325],
+      [341, 325],
+    ]);
+    expect(b.hooks.onSelect).toHaveBeenLastCalledWith(['s1']);
+    // Sur un post-it : rien (les objets ne se choisissent pas dans ce lot).
+    b.drag([
+      [150, 150],
+      [150, 151],
+    ]);
+    expect(b.hooks.onSelect).toHaveBeenLastCalledWith([]);
+  });
+
+  it('pendant un geste sur la sélection, ses tracés quittent les tuiles sans rien écrire', async () => {
+    const b = await board(all, { tool: 'lasso' });
+    const ids = new Set(['s1', 's2']);
+    const transform = { dx: 40, dy: 0, scale: 1, angle: 0, origin: { x: 350, y: 340 } };
+    const before = draws.length;
+    b.engine.previewSelection(ids, transform);
+    expect(draws.length).toBeGreaterThan(before);
+    expect(b.writes).toEqual([]);
+    b.engine.previewSelection(null, null);
+    expect(b.writes).toEqual([]);
+  });
+});
+
+describe('tuiles et régions', () => {
+  it('ne lit que les régions de l’écran et de sa couronne', async () => {
+    const b = await board([
+      stroke('ici', 100, 100, 'a1'),
+      stroke('voisin', 2100, 100, 'a2'),
+      stroke('loin', 9000, 9000, 'a3'),
+    ]);
+    const asked = b.reads
+      .flat()
+      .map((key) => `${key.rx},${key.ry}`)
+      .sort();
+    expect(asked).toEqual(['0,0', '1,0']);
+    // En s'approchant, la région lointaine est lue à son tour.
+    b.engine.setView({ tx: -8500, ty: -8500, zoom: 1 });
+    frames.run();
+    await tick();
+    expect(b.reads.flat().map((key) => `${key.rx},${key.ry}`)).toContain('4,4');
+  });
+
+  it('monte les objets près de l’écran, et aucun de loin', async () => {
+    const b = await board([frame, note, sticker, { ...note, id: 'ailleurs', x: 9000, y: 9000 }]);
+    const last = () => b.hooks.onVisible.mock.lastCall![0];
+    expect(last().objects.map((o) => o.id)).toEqual(['c1', 'n1', 'x1']);
+    // De loin (25 % et moins), les objets sont peints dans les tuiles : aucun élément monté.
+    b.engine.setView({ tx: 0, ty: 0, zoom: 0.2 });
+    frames.run();
+    expect(last().objects).toEqual([]);
+  });
+
+  it('`painted` attend que tout ce que montre la vue soit lu et peint', async () => {
+    const b = await board([stroke('s1', 100, 100, 'a1')]);
+    let done = false;
+    void b.engine.painted().then(() => (done = true));
+    frames.run(2);
+    await tick();
+    expect(done).toBe(true);
+    // Une vue sur une région pas encore lue : pas avant sa lecture.
+    done = false;
+    const far = await board([stroke('loin', 9000, 9000, 'a1')]);
+    far.engine.setView({ tx: -8500, ty: -8500, zoom: 1 });
+    void far.engine.painted().then(() => (done = true));
+    frames.run(2);
+    expect(done).toBe(false);
+    await tick();
+    frames.run(3);
+    await tick();
+    expect(done).toBe(true);
+  });
+
+  it('une tuile ne se peint pas avant la lecture de ce qu’elle montre', async () => {
+    const b = await board([stroke('loin', 9000, 9000, 'a1')]);
+    const tiles = vi.spyOn(b.session, 'strokesIn');
+    /** Tuiles peintes qui couvrent le tracé lointain. */
+    const over = () =>
+      tiles.mock.calls.filter(([r]) => r.x0 <= 9010 && r.x1 >= 9010 && r.y0 <= 9005 && r.y1 >= 9005)
+        .length;
+    b.engine.setView({ tx: -8500, ty: -8500, zoom: 1 });
+    frames.run(2);
+    // Les tuiles vides d'à côté sont peintes ; celle du tracé attend sa région.
+    expect(tiles).toHaveBeenCalled();
+    expect(over()).toBe(0);
+    await tick();
+    frames.run(2);
+    // Peinte une fois, complète : pas une première fois sans le tracé.
+    expect(over()).toBe(1);
+  });
+
+  it('suit la densité de l’écran quand la fenêtre change d’écran sans changer de taille', async () => {
+    const queries: { media: string; change?: () => void }[] = [];
+    vi.stubGlobal('matchMedia', (media: string) => {
+      const query: (typeof queries)[number] = { media };
+      queries.push(query);
+      return {
+        matches: true,
+        addEventListener: (_type: string, listener: () => void) => (query.change = listener),
+        removeEventListener: () => (query.change = undefined),
+      };
+    });
+    vi.stubGlobal('devicePixelRatio', 1);
+    const b = await board([stroke('s1', 100, 100, 'a1')]);
+    expect(b.els.composite.width).toBe(WIDTH);
+    expect(queries.at(-1)!.media).toBe('(resolution: 1dppx)');
+    // Écran dense : les canevas et les tuiles passent à sa densité, et l'écoute la suit.
+    vi.stubGlobal('devicePixelRatio', 2);
+    queries.at(-1)!.change!();
+    expect(b.els.composite.width).toBe(WIDTH * 2);
+    expect(b.els.live.height).toBe(HEIGHT * 2);
+    frames.run(2);
+    expect(b.engine.stats().tileBudget).toBe(2 * 96 * 1024 * 1024);
+    expect(queries.at(-1)!.media).toBe('(resolution: 2dppx)');
+    expect(queries.at(-2)!.change).toBeUndefined();
+    b.engine.destroy();
+    expect(queries.at(-1)!.change).toBeUndefined();
+  });
+
+  it('garde ses tuiles sous le plafond de la plateforme', async () => {
+    const b = await board([stroke('s1', 100, 100, 'a1')]);
+    const stats = b.engine.stats();
+    expect(stats.tiles).toBeGreaterThan(0);
+    expect(stats.tileBudget).toBe(96 * 1024 * 1024);
+    expect(stats.tileBytes).toBeLessThanOrEqual(stats.tileBudget);
+    expect(stats.evicted).toBe(0);
+  });
+});

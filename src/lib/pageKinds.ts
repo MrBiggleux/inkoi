@@ -23,13 +23,15 @@ export const currentSchema = (kind: string): number =>
  *   Depuis le lot 2, chaque écran qui dessine une page de carnet lit sa taille par `pageSize`
  *   (`features/ink/pageSize.ts`) : la ligne est retirée, le carnet au schéma 3 s'ouvre dans son
  *   éditeur.
- * - **Tableau blanc : 0, aucun.** Le cœur connaît le type depuis le lot W1.1 de l'ADR 0023
- *   (rangement par régions, fusion, synchronisation) ; l'interface n'en a encore aucune vue. Un
- *   tableau ne peut venir que d'un appareil plus récent ou d'une archive : il s'ouvre comme une
- *   page d'un type inconnu, sans éditeur, et rien ne propose d'en créer (`hasView`).
- *   **À lever par le lot W1.2 de l'ADR 0023**, avec la vue : la ligne se retire.
+ * - **Tableau blanc : plus de retard.** Le cœur connaît le type depuis le lot W1.1 de l'ADR 0023 ;
+ *   entre ce lot et le lot W1.2, l'interface n'en avait aucune vue (`whiteboard: 0`) : un tableau
+ *   reçu s'ouvrait comme une page d'un type inconnu, et rien ne proposait d'en créer. Depuis le
+ *   lot W1.2, `WhiteboardView` l'ouvre : la ligne est retirée.
+ *
+ * Aucun type n'est en retard aujourd'hui. La table reste : c'est par elle qu'un lot du cœur peut
+ * sortir avant sa vue sans que l'interface n'ouvre un éditeur qui ne sait pas dessiner le contenu.
  */
-const DRAWN_SCHEMAS: Partial<Record<PageKind, number>> = { whiteboard: 0 };
+const DRAWN_SCHEMAS: Partial<Record<PageKind, number>> = {};
 
 /** Dernier schéma de contenu que l'interface sait dessiner et modifier, par type. */
 export const drawnSchema = (kind: string): number =>
@@ -45,7 +47,7 @@ export function isKnownKind(kind: string): kind is PageKind {
 
 /**
  * L'interface a-t-elle une vue pour ce type ? Faux pour un type inconnu (#94), et pour un type que
- * seul le cœur connaît encore (`DRAWN_SCHEMAS` à 0). Une page d'un type sans vue se renomme, se
+ * seul le cœur connaîtrait encore (`DRAWN_SCHEMAS` à 0 ; aucun aujourd'hui). Une page d'un type sans vue se renomme, se
  * déplace et se met à la corbeille ; elle ne s'ouvre dans aucun éditeur, ne se copie pas, ne
  * s'exporte pas, ne devient pas un modèle, et rien ne propose d'en créer.
  */
@@ -67,8 +69,8 @@ export function isWritableByCore(page: Pick<Page, 'kind' | 'schema'>): boolean {
  * inconnu, ou schéma plus récent que celui qu'elle sait dessiner (`drawnSchema`).
  *
  * - Le plus souvent, le cœur refuserait de toute façon (`readOnlyContent`).
- * - Un type que le cœur sait écrire et que l'interface ne dessine pas encore fait exception
- *   (`DRAWN_SCHEMAS`) : aujourd'hui, le tableau blanc.
+ * - Un type que le cœur sait écrire et que l'interface ne dessine pas encore ferait exception
+ *   (`DRAWN_SCHEMAS`) : aucun aujourd'hui.
  */
 export function isReadOnlyPage(page: Pick<Page, 'kind' | 'schema'>): boolean {
   return !isKnownKind(page.kind) || page.schema > drawnSchema(page.kind);

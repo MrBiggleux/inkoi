@@ -27,7 +27,8 @@ const FILTER_KINDS: Record<Exclude<LibraryFilter, 'all'>, PageKind[]> = {
   notebook: ['notebook'],
   document: ['document'],
   data: ['database', 'spreadsheet'],
-  diagram: ['diagram'],
+  // Diagrammes et tableaux blancs : les pages où l'on dessine des schémas.
+  diagram: ['diagram', 'whiteboard'],
   project: ['project'],
   dashboard: ['dashboard'],
   portfolio: ['portfolio'],
@@ -43,6 +44,7 @@ const KIND_ORDER: PageKind[] = [
   'database',
   'spreadsheet',
   'diagram',
+  'whiteboard',
   'project',
   'dashboard',
   'portfolio',

@@ -931,8 +931,17 @@ export interface DemoOptions {
 
 export function createDemoBackend({
   pickFile: pick = pickFile,
-  awaiting = () => false,
+  awaiting: awaitingOption = () => false,
 }: DemoOptions = {}): Backend {
+  /*
+   * Tableaux blancs importés d'une archive (ADR 0023 § 4, #653) : ce moteur ne tient aucun état
+   * Yjs, donc aucun de ceux qu'une archive porte (#656). Comme dans le cœur devant une archive
+   * sans états, le tableau importé n'a pas été créé ici : il attend ses journaux, se lit sans
+   * s'écrire, et l'on en sort par « Faire une copie modifiable ». C'est ce qui montre l'avis de
+   * lecture seule dans `npm run dev`.
+   */
+  const importedBoards = new Set<string>();
+  const awaiting = (page: Page) => awaitingOption(page) || importedBoards.has(page.id);
   // Le schéma d'une page suit son contenu à chaque écriture, comme dans le cœur (ADR 0020 §7).
   const pages: Map<string, Page> = new DemoPages();
   // Espaces (E1.3), même règle que le cœur : une sous-page a l'espace de son parent. Seul
@@ -1408,6 +1417,18 @@ export function createDemoBackend({
       }),
     };
   };
+  /**
+   * Tableau blanc tel qu'il est gardé, sans copie : `getPage` copie toute la page à chaque appel,
+   * ce qui, pour un tableau de 20 000 tracés lu région par région, prendrait le fil de
+   * l'interface des centaines de millisecondes par lecture (le cœur, lui, ne lit que des régions
+   * rangées, hors de ce fil). Ses objets ne sont jamais modifiés sur place (`demoWhiteboard.ts`) ;
+   * ce qui en sort est copié par l'appelant.
+   */
+  const storedBoard = (id: string): Page | null => {
+    const page = pages.get(id);
+    if (!page) throw new BackendError('pageNotFound', id);
+    return page.kind === 'whiteboard' ? page : null;
+  };
   const lightPage = (page: Page): Page =>
     page.kind === 'database'
       ? { ...page, content: lightRows(page.content) }
@@ -1675,6 +1696,9 @@ export function createDemoBackend({
 
     getPage: async (id) => {
       if (closed(id)) throw new BackendError('journalLocked', id);
+      // Tableau blanc : seule sa page légère est copiée, pas tout le tableau (`storedBoard`).
+      const board = pages.has(id) ? storedBoard(id) : null;
+      if (board) return structuredClone({ ...board, content: lightWhiteboard(board.content) });
       return lightPage(await getPage(id));
     },
 
@@ -1775,6 +1799,8 @@ export function createDemoBackend({
       }
       // Tableau blanc : chaque objet a un identifiant, et une page légère n'écrit que l'enveloppe.
       if (patch.content !== undefined && current.kind === 'whiteboard') {
+        // Comme le cœur : rien ne s'écrit dans un tableau qui attend son journal.
+        if (awaiting(current)) throw new BackendError('awaitingJournal', id);
         const reason = whiteboardContentError(patch.content);
         if (reason) throw new BackendError('invalidContent', id, reason);
         const outside = lightOutsidePlane(current.content, patch.content);
@@ -1950,7 +1976,7 @@ export function createDemoBackend({
     // Pas d'autre appareil en démonstration : rien n'attend son journal, sauf une page mise en
     // attente par un essai (`awaiting`).
     async awaitsJournal(id) {
-      return awaiting(await getPage(id));
+      return awaiting(storedBoard(id) ?? (await getPage(id)));
     },
 
     // Comme le cœur (#649) : page sœur neuve juste après l'original, qui continue d'attendre.
@@ -2037,16 +2063,21 @@ export function createDemoBackend({
     },
 
     async getWhiteboardRegions(pageId, regions) {
-      const page = await getPage(pageId);
-      return page.kind === 'whiteboard' ? whiteboardRegions(page.content, regions) : [];
+      // Comme la réponse du cœur, qui arrive dans une tâche à part : sans cela, la lecture du
+      // texte des régions se ferait dans l'image qui les demande, et la retarderait.
+      await wait(0);
+      const page = storedBoard(pageId);
+      return page ? whiteboardRegions(page.content, regions) : [];
     },
 
     async writeWhiteboard(pageId, write) {
-      const page = await getPage(pageId);
+      const page = storedBoard(pageId);
       // Mêmes refus que le cœur : une autre page, un tableau d'une version plus récente.
-      if (page.kind !== 'whiteboard')
+      if (!page)
         throw new BackendError('invalidContent', pageId, 'cette page n’est pas un tableau blanc');
       if (!isWritableByCore(page)) throw new BackendError('readOnlyContent', pageId);
+      // Tableau qui attend son journal (importé d'une archive, ou mis en attente par un essai).
+      if (awaiting(page)) throw new BackendError('awaitingJournal', pageId);
       const { content, written } = writeWhiteboard(
         page.content,
         { items: [], removed: [], places: [], background: null, ...write },
@@ -2896,8 +2927,8 @@ export function createDemoBackend({
       const archive = readArchive(new Uint8Array(await file.arrayBuffer()));
       // Comme le cœur : rien n'est écrasé, les racines rejoignent un dossier d'import.
       // États Yjs des tableaux blancs (#656) : ce moteur n'en tient aucun. Il lit une archive
-      // qui en porte (version 2) et les laisse de côté ; un tableau importé s'y écrit comme tout
-      // tableau de la démonstration, où l'attente d'un journal ne se simule que par un essai.
+      // qui en porte (version 2) et les laisse de côté ; un tableau importé attend donc ses
+      // journaux, comme dans le cœur devant une archive sans états (`importedBoards`).
       const report: ImportReport = {
         pages: 0,
         skipped: 0,
@@ -2955,6 +2986,10 @@ export function createDemoBackend({
         }
         pages.set(page.id, { ...page, parentId });
         report.pages++;
+        if (page.kind === 'whiteboard') {
+          importedBoards.add(page.id);
+          report.whiteboardsAwaiting++;
+        }
       }
       // Comme le cœur : le choix de l'IA n'est pas repris, elle reste désactivée.
       for (const [key, value] of Object.entries(archive.settings))

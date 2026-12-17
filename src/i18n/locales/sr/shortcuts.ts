@@ -105,5 +105,12 @@ export const shortcuts: Messages['shortcuts'] = {
     boardHighlighter: 'Bela tabla: marker',
     boardEraser: 'Bela tabla: gumica',
     boardLasso: 'Bela tabla: laso',
+    whiteboardHand: 'Tabla: ruka (pomeranje prikaza)',
+    whiteboardPan: 'Tabla: pomeranje prikaza prevlačenjem dok je taster pritisnut',
+    whiteboardZoom: 'Tabla: uvećaj ili umanji',
+    whiteboardZoomReset: 'Tabla: nazad na 100%',
+    whiteboardFit: 'Tabla: prikaži sve',
+    whiteboardFitSelection: 'Tabla: zumiraj na izbor',
+    whiteboardNext: 'Tabla: sledeći ili prethodni objekat',
   },
 };
