@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.0-beta.18](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.17...v0.2.0-beta.18) (2026-12-17)
+
+
+### ✨ Nouveautés
+
+* **whiteboard:** connecteurs et bibliothèque de formes ([#687](https://github.com/MrBiggleux/inkoi/issues/687)) ([51510af](https://github.com/MrBiggleux/inkoi/commit/51510af2a2bf8576eea0f60e0972e238ae06d778))
+
+
+### 🐛 Corrections
+
+* **tree:** icône et titre alignés quelle que soit la police d'émojis ([#689](https://github.com/MrBiggleux/inkoi/issues/689)) ([c2c8764](https://github.com/MrBiggleux/inkoi/commit/c2c87648365f04b8981b4b0b5edac94cba506678))
+
 ## [0.2.0-beta.17](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.16...v0.2.0-beta.17) (2026-12-17)
 
 
