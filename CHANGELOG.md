@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.2.0-beta.16](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.15...v0.2.0-beta.16) (2026-12-17)
+
+
+### ✨ Nouveautés
+
+* **core:** l'archive emporte les états Yjs des tableaux blancs ([#680](https://github.com/MrBiggleux/inkoi/issues/680)) ([1966f57](https://github.com/MrBiggleux/inkoi/commit/1966f57de1f9f8ea60b56946737e456e0ddef756)), closes [#656](https://github.com/MrBiggleux/inkoi/issues/656)
+* **ink:** écriture de la taille des pages de carnet (ADR 0022, lot 4) ([#681](https://github.com/MrBiggleux/inkoi/issues/681)) ([35597df](https://github.com/MrBiggleux/inkoi/commit/35597df3e7f79a906d8a96da5203571abda718a7))
+
+
+### 🐛 Corrections
+
+* **app:** quitter le plein écran avant de cacher la fenêtre sur macOS ([#678](https://github.com/MrBiggleux/inkoi/issues/678)) ([95145e1](https://github.com/MrBiggleux/inkoi/commit/95145e1c0c355a371d76a1d183bf467ca152cb7b))
+* **core:** garder l'état Yjs d'une page quand une archive la remplace ([#682](https://github.com/MrBiggleux/inkoi/issues/682)) ([7909b06](https://github.com/MrBiggleux/inkoi/commit/7909b06ec11ba59c729f154d907bc30018741fab)), closes [#647](https://github.com/MrBiggleux/inkoi/issues/647)
+
 ## [0.2.0-beta.15](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.14...v0.2.0-beta.15) (2026-12-16)
 
 
