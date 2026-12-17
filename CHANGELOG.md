@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.0-beta.17](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.16...v0.2.0-beta.17) (2026-12-17)
+
+
+### ✨ Nouveautés
+
+* **ui:** des commandes faciles à toucher sur tablette et téléphone ([#685](https://github.com/MrBiggleux/inkoi/issues/685)) ([cf98cb1](https://github.com/MrBiggleux/inkoi/commit/cf98cb19c09ca37c21340c50a2a1cfa529222871))
+* **whiteboard:** canevas infini, déplacement, zoom et encre ([#683](https://github.com/MrBiggleux/inkoi/issues/683)) ([5df0648](https://github.com/MrBiggleux/inkoi/commit/5df06489ee060812b501c0775c5de9a52bf4db2d))
+* **whiteboard:** post-its, texte, formes, cadres et images ([#686](https://github.com/MrBiggleux/inkoi/issues/686)) ([2c51067](https://github.com/MrBiggleux/inkoi/commit/2c51067f69cc4c1e0cf9904e71f4fa6a28981e5d))
+
 ## [0.2.0-beta.16](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.15...v0.2.0-beta.16) (2026-12-17)
 
 
