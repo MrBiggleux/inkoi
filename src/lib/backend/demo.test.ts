@@ -594,6 +594,7 @@ describe('moteur de démonstration', () => {
       whiteboardsHeld: 0,
       whiteboardsAwaiting: 0,
       whiteboardsRealigned: 0,
+      pagesRealigned: 0,
       statesRejected: [],
     });
     const board = (await demo.listPages()).find((p) => p.kind === 'whiteboard')!;

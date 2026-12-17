@@ -302,7 +302,7 @@ impl SqliteStore {
                 }
                 // Page tenue en Yjs : elle revient au niveau de ses états, qui ont pu avancer
                 // pendant qu'elle était ici (journal des autres appareils).
-                s.catch_up_with_states(&page.id)?;
+                s.catch_up_with_states(&page.id, None)?;
                 s.reindex_links(&page.id)?;
                 s.reindex_tasks(&page.id)?;
                 s.reindex_search(&page.id)?;

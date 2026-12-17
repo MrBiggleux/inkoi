@@ -413,10 +413,15 @@ export const settings: Messages['settings'] = {
       one: '{count} whiteboard arrived without its sync states: it stays read-only',
       other: '{count} whiteboards arrived without their sync states: they stay read-only',
     },
-    whiteboardsRealigned: {
-      one: '{count} whiteboard follows its sync states, which differ from what the archive holds',
+    pagesRealigned: {
+      one: '{count} page went back to the content kept on this device; the archived content, which differs, is in its versions',
       other:
-        '{count} whiteboards follow their sync states, which differ from what the archive holds',
+        '{count} pages went back to the content kept on this device; the archived content, which differs, is in their versions',
+    },
+    whiteboardsRealigned: {
+      one: '{count} whiteboard went back to the content kept on this device; the archived content, which differs, is in its versions',
+      other:
+        '{count} whiteboards went back to the content kept on this device; the archived content, which differs, is in their versions',
     },
     statesRejected: {
       one: '{count} unreadable sync state was set aside',

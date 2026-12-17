@@ -26,6 +26,7 @@ use yrs::{Any, Doc, Map as _, MapRef, Out, ReadTxn, Transact, Update};
 use crate::error::{CoreError, Result};
 use crate::model::{PageKind, PagePatch};
 use crate::store::SqliteStore;
+use crate::versions::VersionOrigin;
 use crate::ydoc::{empty_update, random_client, seed_client};
 use crate::ynotebook::{align, encode_state, load_into, new_doc, read_order, read_strings};
 
@@ -307,7 +308,8 @@ impl SqliteStore {
     }
 
     /// Réécrit le diagramme d'après son état s'il en diffère ; vrai s'il a changé.
-    pub(crate) fn refresh_diagram(&self, id: &str, state: &[u8]) -> Result<bool> {
+    /// `keep` : origine de la version qui garde alors le contenu remplacé.
+    pub(crate) fn refresh_diagram(&self, id: &str, state: &[u8], keep: Option<VersionOrigin>) -> Result<bool> {
         let derived = diagram_from_state(state)?;
         let page = match self.get_page(id) {
             Ok(page) => page,
@@ -330,6 +332,9 @@ impl SqliteStore {
             || derived == page.content
         {
             return Ok(false);
+        }
+        if let Some(origin) = keep {
+            self.create_version(id, origin, None)?;
         }
         self.update_page_from_doc(
             id,

@@ -24,6 +24,7 @@ export const versions = {
     'before-sync': 'Avant une synchronisation',
     'before-convert': 'Avant une conversion',
     'before-repair': 'Avant une réparation',
+    'from-archive': 'Contenu d’une archive importée',
   },
   parts: {
     blocks: { one: '{count} bloc', other: '{count} blocs' },

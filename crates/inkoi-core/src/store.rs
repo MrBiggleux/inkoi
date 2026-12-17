@@ -1122,6 +1122,13 @@ impl SqliteStore {
     /// [`import_page`], qui rend le schéma écrit. Il peut dépasser celui de la page reçue : la
     /// synchronisation réexamine alors la page, pour publier ce qui est vraiment en base.
     pub fn import_page_stored(&self, page: &Page) -> Result<u16> {
+        self.import_page_with(page, true)
+    }
+
+    /// [`Self::import_page_stored`] ; `align` : l'état Yjs d'ici, s'il y en a un, suit le contenu
+    /// écrit. Faux quand la page doit ensuite rejoindre cet état, qui en sait plus qu'elle : page
+    /// d'une archive écrite par-dessus des états restés en base (#647).
+    pub(crate) fn import_page_with(&self, page: &Page, align: bool) -> Result<u16> {
         // Carnet d'une page reçu d'une version d'avant (#2) : il devient un carnet de pages.
         let upgraded;
         let page = if page.kind == PageKind::Notebook && page.schema < crate::notebook_pages::NOTEBOOK_SCHEMA {
@@ -1168,8 +1175,10 @@ impl SqliteStore {
             }
             s.store_notebook_pages(&page.id, &page.kind, schema, &page.content)?;
             s.store_whiteboard(&page.id, &page.kind, schema, &page.content)?;
-            // Archive, corbeille : l'état Yjs d'un document suit le contenu importé (#101).
-            s.reconcile_doc(page, None, None, false)?;
+            // L'état Yjs d'un document suit le contenu importé (#101).
+            if align {
+                s.reconcile_doc(page, None, None, false)?;
+            }
             // Base : ses lignes reçoivent leur contenu riche (#163), lu ensuite par les index.
             let content = if page.kind == PageKind::Database {
                 let mut content = page.content.clone();

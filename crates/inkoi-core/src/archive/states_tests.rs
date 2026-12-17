@@ -8,6 +8,7 @@ use serde_json::{json, Value};
 use zip::write::SimpleFileOptions;
 
 use super::*;
+use crate::versions::VersionOrigin;
 use crate::whiteboard::tests::{board, note, sample, stroke};
 use crate::whiteboard::WhiteboardWrite;
 use crate::ydoc;
@@ -597,6 +598,93 @@ fn a_board_brought_without_its_states_waits_and_joins_the_journals() {
     assert_eq!(item(&b, &id, "s1"), None);
 }
 
+/// Origine et contenu des versions d'une page, la plus récente d'abord.
+fn versions(store: &SqliteStore, id: &str) -> Vec<(VersionOrigin, Value)> {
+    let list = store.list_versions(id).unwrap();
+    list.iter()
+        .map(|v| (v.origin, store.get_version(&v.id).unwrap().page.content))
+        .collect()
+}
+
+/// Une archive **sans états**, importée alors que ceux du tableau sont restés ici (#647) : le
+/// tableau les rejoint, aucun ne bouge, et le contenu de l'archive est gardé en version.
+#[test]
+fn an_archive_without_states_never_aligns_the_states_kept_here() {
+    let (a, id) = held();
+    let archive = without_states(&exported(&a));
+    let archived = content(&a, &id);
+    // Depuis l'archive : un tracé ajouté, un autre effacé, un texte changé.
+    write(&a, &id, vec![stroke("sa", 320.0, 320.0)], &["s1"]);
+    let (after, kept) = (content(&a, &id), states(&a, &id));
+    a.trash_page(&id).unwrap();
+    assert_eq!(states(&a, &id), kept, "les états restent en base");
+
+    let report = imported(&a, &archive);
+    assert_eq!((report.pages, report.whiteboards_held), (1, 1));
+    assert_eq!((report.whiteboards_realigned, report.whiteboards_awaiting), (1, 0));
+    assert_eq!(content(&a, &id), after);
+    assert_eq!(states(&a, &id), kept, "aucun état ne suit l'archive");
+    assert_eq!(versions(&a, &id), [(VersionOrigin::FromArchive, archived)]);
+    write(&a, &id, vec![stroke("sb", 170.0, 170.0)], &[]);
+    assert!(item(&a, &id, "sa").is_some() && item(&a, &id, "s1").is_none());
+
+    // Au niveau de ses états : aucune version, rien à dire.
+    let (b, id) = held();
+    let archive = without_states(&exported(&b));
+    let (before, kept) = (content(&b, &id), states(&b, &id));
+    b.trash_page(&id).unwrap();
+    let report = imported(&b, &archive);
+    assert_eq!((report.whiteboards_held, report.whiteboards_realigned), (1, 0));
+    assert_eq!((content(&b, &id), states(&b, &id)), (before, kept));
+    assert!(versions(&b, &id).is_empty());
+}
+
+/// Seul le journal d'une région est arrivé avant l'archive : cette région suit son état, le reste
+/// vient de l'archive et attend.
+#[test]
+fn an_archive_without_states_joins_the_only_region_that_arrived() {
+    let (a, id) = held();
+    let archive = without_states(&exported(&a));
+    let archived = content(&a, &id);
+    write(&a, &id, vec![stroke("sa", 170.0, 170.0)], &[]);
+    let region = format!("{id}@0,0");
+    let b = SqliteStore::open_in_memory().unwrap();
+    b.apply_remote_doc(&region, &a.doc_state(&region).unwrap().state)
+        .unwrap();
+    let kept = b.doc_state(&region).unwrap().state;
+
+    let report = imported(&b, &archive);
+    assert_eq!((report.whiteboards_awaiting, report.whiteboards_realigned), (1, 1));
+    assert!(item(&b, &id, "sa").is_some(), "la région arrivée suit son état");
+    assert_eq!(b.doc_state(&region).unwrap().state, kept);
+    assert!(item(&b, &id, "n1").is_some(), "le reste vient de l'archive");
+    assert!(b.awaits_journal(&id).unwrap());
+    assert_eq!(versions(&b, &id), [(VersionOrigin::FromArchive, archived)]);
+}
+
+/// Un tableau d'un schéma que cette version ne sait pas écrire est gardé tel quel, et n'aligne
+/// aucun des états restés ici : ni par une archive, ni par une version reçue du coffre.
+#[test]
+fn a_board_of_a_newer_schema_never_aligns_the_states_kept_here() {
+    let (a, id) = held();
+    let archive = with_json(&without_states(&exported(&a)), "pages.json", |pages| {
+        pages[0]["schema"] = json!(99);
+    });
+    write(&a, &id, vec![stroke("sa", 170.0, 170.0)], &["s1"]);
+    let kept = states(&a, &id);
+    let mut received = a.get_page(&id).unwrap();
+    a.trash_page(&id).unwrap();
+    let report = imported(&a, &archive);
+    assert_eq!((report.pages, report.whiteboards_realigned), (1, 0));
+    assert_eq!(a.get_page(&id).unwrap().schema, 99);
+    assert_eq!(states(&a, &id), kept);
+
+    received.schema = 99;
+    received.content["items"] = json!([]);
+    a.import_whiteboard_received(&received).unwrap();
+    assert_eq!(states(&a, &id), kept);
+}
+
 // ---------------------------------------------------------------------------------------------
 // Par-dessus ce qui est déjà là
 
@@ -1154,6 +1242,11 @@ fn the_states_win_over_pages_json_and_the_report_says_so() {
     assert!(item(&b, &id, "ailleurs").is_some());
     assert_eq!(b.doc_awaiting(&format!("{id}@-2,0")).unwrap(), Some(true));
     assert!(refused(&b, &id, -3000.0, 150.0));
+    // Ce que disait le fichier reste dans une version de la page (#647).
+    let versions = versions(&b, &id);
+    assert_eq!(versions.len(), 1);
+    assert_eq!(versions[0].0, VersionOrigin::FromArchive);
+    assert_eq!(versions[0].1["background"], "grid");
     // Les états n'ont pas bougé : rien de retouché ne part vers les autres appareils.
     let kept: Vec<_> = states(&b, &id)
         .into_iter()

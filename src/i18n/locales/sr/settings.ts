@@ -452,11 +452,17 @@ export const settings: Messages['settings'] = {
       few: '{count} table su stigle bez stanja sinhronizacije: ostaju samo za čitanje',
       other: '{count} tabli je stiglo bez stanja sinhronizacije: ostaju samo za čitanje',
     },
-    whiteboardsRealigned: {
-      one: '{count} tabla prati svoja stanja sinhronizacije, koja se razlikuju od sadržaja arhive',
-      few: '{count} table prate svoja stanja sinhronizacije, koja se razlikuju od sadržaja arhive',
+    pagesRealigned: {
+      one: '{count} stranica je preuzela sadržaj sačuvan na ovom uređaju; drugačiji sadržaj iz arhive je u njenim verzijama',
+      few: '{count} stranice su preuzele sadržaj sačuvan na ovom uređaju; drugačiji sadržaj iz arhive je u njihovim verzijama',
       other:
-        '{count} tabli prati svoja stanja sinhronizacije, koja se razlikuju od sadržaja arhive',
+        '{count} stranica je preuzelo sadržaj sačuvan na ovom uređaju; drugačiji sadržaj iz arhive je u njihovim verzijama',
+    },
+    whiteboardsRealigned: {
+      one: '{count} tabla je preuzela sadržaj sačuvan na ovom uređaju; drugačiji sadržaj iz arhive je u njenim verzijama',
+      few: '{count} table su preuzele sadržaj sačuvan na ovom uređaju; drugačiji sadržaj iz arhive je u njihovim verzijama',
+      other:
+        '{count} tabli je preuzelo sadržaj sačuvan na ovom uređaju; drugačiji sadržaj iz arhive je u njihovim verzijama',
     },
     statesRejected: {
       one: '{count} nečitljivo stanje sinhronizacije je ostavljeno po strani',

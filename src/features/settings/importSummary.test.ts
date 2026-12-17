@@ -12,6 +12,7 @@ const report = (patch: Partial<ImportReport>): ImportReport => ({
   whiteboardsHeld: 0,
   whiteboardsAwaiting: 0,
   whiteboardsRealigned: 0,
+  pagesRealigned: 0,
   statesRejected: [],
   ...patch,
 });
@@ -43,8 +44,18 @@ describe('résumé de l’import d’une archive', () => {
     expect(summary.text).toBe(
       '2 pages importées. ' +
         '1 tableau blanc est arrivé sans ses états de synchronisation : il reste en lecture seule. ' +
-        "2 tableaux blancs suivent leurs états de synchronisation, qui ne disent pas ce que porte l'archive. " +
+        "2 tableaux blancs ont repris le contenu gardé sur cet appareil ; celui de l'archive, différent, est dans leurs versions. " +
         '1 état de synchronisation illisible a été laissé de côté',
     );
+  });
+
+  // #647 : la page ne montre pas ce que porte l'archive, et on dit où le retrouver.
+  it('dit une page qui a repris le contenu gardé ici', () => {
+    expect(importSummary(report({ pages: 2, pagesRealigned: 1 }), t)).toEqual({
+      text:
+        '2 pages importées. ' +
+        "1 page a repris le contenu gardé sur cet appareil ; celui de l'archive, différent, est dans ses versions",
+      quiet: false,
+    });
   });
 });

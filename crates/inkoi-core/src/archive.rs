@@ -45,9 +45,20 @@
 //!   celui de l'archive : ce sont deux moments du même document Yjs.
 //! - **Rien n'est reposé en silence** : un état écarté est nommé dans le bilan
 //!   ([`ImportReport::states_rejected`]), l'import continue, et le tableau garde ce qui a pu être
-//!   reposé. Sans aucun état reposé, il s'importe comme d'une archive sans états : il attend.
+//!   reposé. Sans aucun état reposé, il s'importe comme d'une archive sans états : il rejoint ceux
+//!   qui seraient restés ici, sinon il attend.
 //! - **Page déjà présente** : laissée telle quelle, états compris ; ceux de l'archive ne sont
 //!   pas lus.
+//!
+//! # États Yjs restés ici (#647)
+//!
+//! Une page absente d'ici peut y avoir laissé son état Yjs : à la corbeille, ou supprimée après un
+//! passage de synchronisation. Cet état a pu avancer depuis l'archive. Quel que soit son type
+//! (document, carnet, diagramme, tableau blanc), la page importée **rejoint son état**, comme au
+//! retour de la corbeille ; le contenu de l'archive, s'il en diffère, est gardé en version de la
+//! page, et le bilan le dit ([`ImportReport::pages_realigned`],
+//! [`ImportReport::whiteboards_realigned`]). Aligner l'état sur l'archive retirerait chez tous les
+//! appareils ce qui a été ajouté depuis.
 
 use std::collections::{HashMap, HashSet};
 use std::io::{Read, Seek, Write};
@@ -202,8 +213,12 @@ pub struct ImportReport {
     /// modifiable »).
     pub whiteboards_awaiting: usize,
     /// Tableaux blancs dont le contenu rangé n'est pas celui de `pages.json` : leurs états font
-    /// foi (archive retouchée, ou état déjà ici plus récent que l'archive).
+    /// foi (archive retouchée, ou état déjà ici plus récent que l'archive). Le contenu de
+    /// l'archive est gardé en version de la page.
     pub whiteboards_realigned: usize,
+    /// Documents, carnets et diagrammes revenus au niveau de leur état Yjs resté ici, qui ne disait
+    /// pas ce que porte l'archive (#647). Le contenu de l'archive est gardé en version de la page.
+    pub pages_realigned: usize,
     /// États Yjs de l'archive qui n'ont pas été reposés, chacun avec sa raison.
     pub states_rejected: Vec<RejectedState>,
 }
@@ -606,9 +621,10 @@ fn read_state<R: Read + Seek>(
         .ok_or(StateRejection::Mismatched)
 }
 
-/// Écrit une page de l'archive absente d'ici. Un tableau blanc reçoit d'abord ses états
-/// (#656), puis sa page, rangée d'après eux ; sans aucun état reposé, il s'écrit comme avant et
-/// attend ses journaux.
+/// Écrit une page de l'archive absente d'ici. Si elle a laissé ici un état Yjs, elle le rejoint
+/// (#647). Un tableau blanc reçoit d'abord les états de l'archive (#656), puis sa page, rangée
+/// d'après eux et d'après ceux d'ici ; sans aucun état, il s'écrit comme avant et attend ses
+/// journaux.
 fn write_page<R: Read + Seek>(
     store: &SqliteStore,
     page: &Page,
@@ -617,13 +633,15 @@ fn write_page<R: Read + Seek>(
     report: &mut ImportReport,
 ) -> crate::Result<()> {
     if page.kind != PageKind::Whiteboard {
-        return store.import_page(page);
+        if store.import_page_archived(page)? {
+            report.pages_realigned += 1;
+        }
+        return Ok(());
     }
     let entries = states.remove(&page.id).unwrap_or_default();
     // Schéma que cette version ne sait pas écrire : la page est gardée telle quelle, et ses états
     // ne sont pas reposés (elle ne saurait pas ranger ce qu'ils portent).
     let writable = crate::content::is_writable(&page.kind, page.schema);
-    let mut restored = 0;
     for entry in entries {
         let read = match writable {
             true => read_state(zip, &entry),
@@ -632,7 +650,6 @@ fn write_page<R: Read + Seek>(
         match read {
             Ok(state) => {
                 store.restore_archived_state(&entry.id, &state)?;
-                restored += 1;
             }
             Err(reason) => report.states_rejected.push(RejectedState {
                 state: entry.id,
@@ -641,14 +658,12 @@ fn write_page<R: Read + Seek>(
             }),
         }
     }
-    if restored == 0 {
+    // L'état fait foi, qu'il vienne de l'archive ou qu'il soit resté ici : le dire quand le
+    // tableau rangé n'est pas celui de `pages.json`.
+    if !store.whiteboard_has_states(&page.id)? {
         store.import_page(page)?;
-    } else {
-        store.import_whiteboard_archived(page)?;
-        // L'état fait foi : le dire quand le tableau rangé n'est pas celui de `pages.json`.
-        if store.get_page(&page.id)?.content != page.content {
-            report.whiteboards_realigned += 1;
-        }
+    } else if store.import_whiteboard_archived(page)? {
+        report.whiteboards_realigned += 1;
     }
     match store.doc_awaiting(&page.id)? {
         Some(false) => report.whiteboards_held += 1,

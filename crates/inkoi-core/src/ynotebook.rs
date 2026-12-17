@@ -27,6 +27,7 @@ use crate::error::{CoreError, Result};
 use crate::model::{PageKind, PagePatch};
 use crate::notebook_pages::NOTEBOOK_SCHEMA;
 use crate::store::SqliteStore;
+use crate::versions::VersionOrigin;
 use crate::ydoc::{any_to_json, empty_update, json_to_any, random_client, seed_client};
 
 const NB_META: &str = "nbMeta";
@@ -644,8 +645,9 @@ impl SqliteStore {
         Ok(Some(Value::Object(fields)))
     }
 
-    /// Réécrit le carnet d'après ses états s'il en diffère ; vrai s'il a changé.
-    pub(crate) fn refresh_notebook(&self, id: &str) -> Result<bool> {
+    /// Réécrit le carnet d'après ses états s'il en diffère ; vrai s'il a changé. `keep` : origine
+    /// de la version qui garde alors le contenu remplacé.
+    pub(crate) fn refresh_notebook(&self, id: &str, keep: Option<VersionOrigin>) -> Result<bool> {
         let page = match self.get_page(id) {
             Ok(page) => page,
             Err(CoreError::PageNotFound(_)) => return Ok(false),
@@ -677,6 +679,9 @@ impl SqliteStore {
         };
         if derived == page.content {
             return Ok(false);
+        }
+        if let Some(origin) = keep {
+            self.create_version(id, origin, None)?;
         }
         self.update_page_from_doc(
             id,

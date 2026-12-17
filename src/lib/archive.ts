@@ -59,6 +59,8 @@ export interface ImportReport {
   whiteboardsAwaiting: number;
   /** Tableaux blancs rangés d'après leurs états, qui ne disaient pas ce que dit `pages.json`. */
   whiteboardsRealigned: number;
+  /** Autres pages rangées d'après leur état Yjs resté ici ; le contenu de l'archive est en version. */
+  pagesRealigned: number;
   /** États Yjs de l'archive qui n'ont pas été reposés. */
   statesRejected: RejectedState[];
 }

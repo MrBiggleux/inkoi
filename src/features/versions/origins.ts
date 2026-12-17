@@ -1,4 +1,5 @@
 import {
+  Archive,
   Bot,
   Download,
   History,
@@ -21,4 +22,5 @@ export const ORIGIN_ICONS: Record<VersionOrigin, LucideIcon> = {
   'before-sync': RefreshCw,
   'before-convert': Shuffle,
   'before-repair': Wrench,
+  'from-archive': Archive,
 };

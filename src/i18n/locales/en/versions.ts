@@ -26,6 +26,7 @@ export const versions: Messages['versions'] = {
     'before-sync': 'Before a sync',
     'before-convert': 'Before a conversion',
     'before-repair': 'Before a repair',
+    'from-archive': 'Content of an imported archive',
   },
   parts: {
     blocks: { one: '{count} block', other: '{count} blocks' },

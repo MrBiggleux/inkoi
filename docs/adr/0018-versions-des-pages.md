@@ -52,7 +52,9 @@ relit seule, et une version abîmée n'entraîne pas les autres.
 
 - `page_versions (id, page_id, created_at, origin, label, pinned, kind, schema, title, icon, meta, manifest,
 bytes, hash)`, index `(page_id, created_at)` :
-  - `origin` : `auto`, `manual`, `before-restore`, `before-ai`, `before-import`, `before-sync`, `before-convert` ;
+  - `origin` : `auto`, `manual`, `before-restore`, `before-ai`, `before-import`, `before-sync`, `before-convert` ; ajoutés depuis :
+    `before-repair` (#638) et `from-archive` (#647 : contenu d'une archive dont la page importée a rejoint un état Yjs
+    resté ici) ;
   - `label` : nom donné par l'utilisateur, avec `pinned` (une version nommée n'est jamais purgée seule) ;
   - `meta` : couverture, apparence, étiquettes, espace (`page_meta`), pour restaurer la page telle qu'elle était ;
   - `manifest` : liste ordonnée des empreintes des morceaux, compressée ;

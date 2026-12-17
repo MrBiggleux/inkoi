@@ -37,6 +37,7 @@ use yrs::{
 use crate::error::{CoreError, Result};
 use crate::model::{Page, PageKind, PagePatch};
 use crate::store::SqliteStore;
+use crate::versions::VersionOrigin;
 
 /// Nom du fragment XML (option `field` de l'extension `Collaboration`, `default` par défaut).
 pub const FRAGMENT: &str = "default";
@@ -1602,7 +1603,7 @@ impl SqliteStore {
             let route = route_state(id);
             match route.part {
                 // Page d'un carnet (#109) : le carnet est réassemblé depuis ses états.
-                StatePart::NotebookPage(_) => return s.refresh_notebook(route.owner),
+                StatePart::NotebookPage(_) => return s.refresh_notebook(route.owner, None),
                 // Région d'un tableau blanc (ADR 0023 §4) : seule cette région est relue.
                 StatePart::WhiteboardRegion(key) => return s.refresh_whiteboard_region(route.owner, key),
                 // Partie inconnue : l'état est gardé, rien n'est relu.
@@ -1610,10 +1611,10 @@ impl SqliteStore {
                 StatePart::Whole => {}
             }
             if crate::ynotebook::is_notebook_state(&state) {
-                return s.refresh_notebook(id);
+                return s.refresh_notebook(id, None);
             }
             if crate::ydiagram::is_diagram_state(&state) {
-                return s.refresh_diagram(id, &state);
+                return s.refresh_diagram(id, &state, None);
             }
             // L'enveloppe d'un tableau blanc, reconnue à son état, ou au type de sa page : l'état
             // d'un tableau qui vient d'être créé est vide (#653), et ne porte rien à quoi le
@@ -1632,11 +1633,11 @@ impl SqliteStore {
             let incoming = to_json(state)?.to_string();
             self.version_before_shrink(id, &incoming, crate::versions::VersionOrigin::BeforeSync)?;
         }
-        self.refresh_doc_content(id, state)
+        self.refresh_doc_content(id, state, None)
     }
 
-    /// Retour de la corbeille d'une page tenue en Yjs : elle revient **au niveau de ses états**,
-    /// jamais derrière. Vrai si son contenu a été réécrit (index, tâches et relations compris).
+    /// Retour d'une page tenue en Yjs, de la corbeille ou d'une archive (#647) : elle revient
+    /// **au niveau de ses états**, jamais derrière. Vrai si son contenu a été réécrit (index, tâches et relations compris).
     ///
     /// Pendant qu'une page est à la corbeille, le journal des autres appareils continue
     /// d'arriver ([`Self::apply_remote_doc`]) : son état avance, sans page où ranger le résultat.
@@ -1655,7 +1656,11 @@ impl SqliteStore {
     /// - un document dont l'état garde des structures en attente d'une écriture manquante (page
     ///   touchée par #635 et laissée telle quelle, `ygaps`) : son contenu porte alors un texte
     ///   que l'état ne montre pas, et le relire de l'état l'effacerait. Elle revient comme avant.
-    pub(crate) fn catch_up_with_states(&self, id: &str) -> Result<bool> {
+    ///
+    /// `keep` : origine de la version qui garde le contenu remplacé, quel que soit l'écart. Sans
+    /// elle, une version n'est gardée que pour un document qui perd beaucoup, comme pour toute
+    /// mise à jour reçue.
+    pub(crate) fn catch_up_with_states(&self, id: &str, keep: Option<VersionOrigin>) -> Result<bool> {
         // Tableau blanc (ADR 0023 §4), reconnu au type de sa page, pas à son état : l'état de
         // l'enveloppe d'un tableau sans champ, ni cadre, ni objet autre qu'un tracé est vide, et
         // ses tracés sont dans les états de ses régions. Chaque partie rejoint son état ; le
@@ -1671,19 +1676,44 @@ impl SqliteStore {
             _ => return Ok(false),
         };
         if crate::ynotebook::is_notebook_state(&state) {
-            return self.refresh_notebook(id);
+            return self.refresh_notebook(id, keep);
         }
         if crate::ydiagram::is_diagram_state(&state) {
-            return self.refresh_diagram(id, &state);
+            return self.refresh_diagram(id, &state, keep);
         }
         if load(&state)?.transact().has_missing_updates() {
             return Ok(false);
         }
-        self.refresh_doc_from_others(id, &state)
+        match keep {
+            Some(_) => self.refresh_doc_content(id, &state, keep),
+            None => self.refresh_doc_from_others(id, &state),
+        }
     }
 
-    /// Réécrit le contenu d'une page d'après son état Yjs s'il en diffère.
-    pub(crate) fn refresh_doc_content(&self, id: &str, state: &[u8]) -> Result<bool> {
+    /// Écrit une page importée d'une archive, absente d'ici (#647). Vrai si elle ne montre pas ce
+    /// que porte l'archive.
+    ///
+    /// Supprimée ou à la corbeille, la page a pu laisser ici son état Yjs, que le journal des
+    /// autres appareils a continué de faire avancer. **L'état gagne** : la page le rejoint
+    /// ([`Self::catch_up_with_states`]), sinon ce que les autres ont ajouté depuis l'archive
+    /// serait retiré chez tous. Le contenu de l'archive, s'il en diffère, est gardé en version de
+    /// la page, que les versions automatiques soient actives ou non : c'est lui que l'on a demandé.
+    ///
+    /// Sans état tenu ici (aucun, ou en attente de son journal), la page s'importe telle quelle.
+    /// Un tableau blanc a le sien ([`Self::import_whiteboard_archived`]).
+    pub(crate) fn import_page_archived(&self, page: &Page) -> Result<bool> {
+        self.transaction(|s| {
+            if s.doc_awaiting(&page.id)? != Some(false) {
+                return s.import_page(page).map(|()| false);
+            }
+            s.import_page_with(page, false)?;
+            s.catch_up_with_states(&page.id, Some(VersionOrigin::FromArchive))
+        })
+    }
+
+    /// Réécrit le contenu d'une page d'après son état Yjs s'il en diffère. `keep` : origine de la
+    /// version qui garde alors le contenu remplacé.
+    pub(crate) fn refresh_doc_content(&self, id: &str, state: &[u8], keep: Option<VersionOrigin>) -> Result<bool> {
         let page = match self.get_page(id) {
             Ok(page) => page,
             Err(CoreError::PageNotFound(_)) => return Ok(false),
@@ -1706,6 +1736,9 @@ impl SqliteStore {
         let derived = to_json(state)?;
         if normalize(&derived) == normalize(&page.content) {
             return Ok(false);
+        }
+        if let Some(origin) = keep {
+            self.create_version(id, origin, None)?;
         }
         self.update_page_from_doc(
             id,

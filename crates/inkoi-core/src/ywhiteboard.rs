@@ -42,6 +42,7 @@ use yrs::{Any, Doc, GetString, Map as _, MapPrelim, MapRef, Out, ReadTxn, Text, 
 use crate::error::{CoreError, Result};
 use crate::model::{Page, PageKind, PagePatch};
 use crate::store::SqliteStore;
+use crate::versions::VersionOrigin;
 use crate::whiteboard::{self, is_stroke, item_id, item_type, RegionKey, LIGHT_KEY};
 use crate::ydoc::{empty_update, random_client, StatePart};
 use crate::ynotebook::{encode_state, load_into, new_doc};
@@ -722,21 +723,32 @@ impl SqliteStore {
     pub fn import_whiteboard_received(&self, page: &Page) -> Result<u16> {
         self.transaction(|s| {
             let board = page.id.as_str();
-            let envelope_row = s.whiteboard_state_row(board)?;
             // Tenu en Yjs ici : la version reçue n'apporte que ses métadonnées. Pas une version
             // d'un schéma plus récent, gardée telle quelle comme partout (plus bas).
             let writable = crate::content::is_writable(&page.kind, page.schema);
-            if envelope_row == Some(false) && writable {
+            if writable && s.whiteboard_state_row(board)? == Some(false) {
                 if let Some(schema) = s.import_page_metadata(page)? {
                     return Ok(schema);
                 }
             }
+            s.place_whiteboard(page)
+        })
+    }
+
+    /// Range un tableau d'après ses états et, pour les parties dont l'état n'est pas ici, d'après
+    /// `page` ; ces parties attendent leur journal. C'est la seconde moitié de
+    /// [`Self::import_whiteboard_received`], et l'écriture d'un tableau venu d'une archive.
+    fn place_whiteboard(&self, page: &Page) -> Result<u16> {
+        self.transaction(|s| {
+            let board = page.id.as_str();
+            let writable = crate::content::is_writable(&page.kind, page.schema);
             let region_states = s.whiteboard_region_states(board)?;
             // Version d'un schéma plus récent, ou tableau sans contenu : la page telle quelle.
             let frozen = match page.content.as_object() {
                 Some(frozen) if writable => frozen,
                 _ => {
-                    let schema = s.import_page_stored(page)?;
+                    // Un schéma que cette version ne sait pas écrire n'aligne aucun état d'ici.
+                    let schema = s.import_page_with(page, writable)?;
                     s.await_doc_state(board)?;
                     return Ok(schema);
                 }
@@ -855,21 +867,42 @@ impl SqliteStore {
         Ok(())
     }
 
-    /// Écrit un tableau importé d'une archive dont au moins un état vient d'être reposé
-    /// ([`Self::restore_archived_state`]) : comme une page reçue du coffre après ses journaux
-    /// ([`Self::import_whiteboard_received`]). Chaque partie est rangée d'après son état ; une
-    /// partie sans état est celle de `pages.json`, et attend son journal. **L'état fait foi** :
-    /// un état ne s'aligne jamais sur une table qui ne l'a pas absorbé.
+    /// Le tableau a-t-il au moins un état ici, tenu ou attendu ? Celui d'une région compte : son
+    /// journal peut être arrivé seul.
+    pub(crate) fn whiteboard_has_states(&self, board: &str) -> Result<bool> {
+        Ok(self.whiteboard_state_row(board)?.is_some() || !self.whiteboard_region_states(board)?.is_empty())
+    }
+
+    /// Écrit un tableau importé d'une archive, absent d'ici, dont au moins un état est en base :
+    /// reposé à l'instant depuis l'archive ([`Self::restore_archived_state`]) ou resté ici après
+    /// une suppression (#647). Chaque partie est rangée d'après son état ; une partie sans état
+    /// est celle de `pages.json`, et attend son journal. **L'état fait foi** : un état ne s'aligne
+    /// jamais sur une table qui ne l'a pas absorbé.
+    ///
+    /// Vrai si le tableau rangé n'est pas celui de `pages.json`, dont le contenu est alors gardé
+    /// en version de la page.
     ///
     /// Un tableau jamais écrit (contenu `null`) garde son contenu, et ses régions rejoignent
     /// leurs états s'il en a.
-    pub(crate) fn import_whiteboard_archived(&self, page: &Page) -> Result<()> {
-        self.transaction(|s| {
-            s.import_whiteboard_received(page)?;
+    pub(crate) fn import_whiteboard_archived(&self, page: &Page) -> Result<bool> {
+        let place = |s: &Self| -> Result<()> {
+            s.place_whiteboard(page)?;
             if !page.content.is_object() {
                 s.absorb_whiteboard_states(&page.id)?;
             }
             Ok(())
+        };
+        self.transaction(|s| {
+            place(s)?;
+            if s.get_page(&page.id)?.content == page.content {
+                return Ok(false);
+            }
+            // Cas rare, écrit trois fois : une version se prend sur les tables, qui reçoivent donc
+            // le contenu de l'archive le temps de la prendre, sans qu'aucun état ne le suive.
+            s.import_page_with(page, false)?;
+            s.create_version(&page.id, VersionOrigin::FromArchive, None)?;
+            place(s)?;
+            Ok(true)
         })
     }
 

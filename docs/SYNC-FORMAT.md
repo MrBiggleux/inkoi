@@ -390,6 +390,15 @@ sait lire. La trame est la même dans les quatre formats : seul le numéro chang
   - **Branche** : chaque page de la branche est traitée ainsi. Une sous-page revenue entre-temps par une version
     reçue garde sa version actuelle, lignes d'une base et pages d'un carnet comprises.
   - **Tests** : `tests/trash_restore_states.rs`, `trash.rs` et `ygaps.rs` dans le cœur.
+- **Page importée d'une archive** (#647) : une archive n'écrit que les pages absentes d'ici, mais une page absente
+  (à la corbeille, ou supprimée pour de bon) peut y avoir laissé son état. Elle suit la même règle que le retour de
+  la corbeille : écrite sans que l'état la suive, puis remise au niveau de son état
+  (`SqliteStore::import_page_archived`, `import_whiteboard_archived` pour un tableau blanc). Le contenu de
+  l'archive, s'il en diffère, est gardé en version de la page (origine `from-archive`), versions automatiques
+  coupées comprises, et le bilan de l'import le dit. Sans état tenu ici, la page s'importe telle quelle.
+  - **Conséquence** : supprimer une page synchronisée puis importer une archive ne ramène pas son ancien contenu à
+    l'écran ; il est dans les versions de la page, d'où il se restaure comme une écriture ordinaire.
+  - **Tests** : `tests/archive_states.rs`, `tests/whiteboard_archive.rs` et `archive/states_tests.rs` dans le cœur.
 - **Page supprimée pour de bon** : son état Yjs reste en base dès que l'appareil a commencé un passage. Rien
   dans le coffre ne dit qu'une suppression est définitive pour tous : la tombe est la même à la mise à la
   corbeille, et la page peut revenir (restaurée sur l'appareil qui l'a supprimée, version concurrente d'un

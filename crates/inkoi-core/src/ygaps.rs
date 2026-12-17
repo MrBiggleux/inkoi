@@ -413,7 +413,7 @@ impl SqliteStore {
         tests::fail_point(id)?;
         self.create_version(id, VersionOrigin::BeforeRepair, None)?;
         self.write_doc_state(id, filled)?;
-        self.refresh_doc_content(id, filled)?;
+        self.refresh_doc_content(id, filled, None)?;
         Ok(())
     }
 

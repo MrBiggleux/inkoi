@@ -1004,9 +1004,9 @@ Détail du format et des cas : `docs/formats/whiteboard.md`, « Archive » ; ess
 à vrais passages, `crates/inkoi-sync/tests/whiteboard_archive.rs` ; mesures : `docs/PERFORMANCE.md`, « L'archive
 emporte les états Yjs des tableaux blancs (#656) ».
 
-Ce que ce lot ne règle pas : une archive **sans états** importée par-dessus des états restés en base (page
-supprimée après un passage) aligne encore ces états sur le contenu de l'archive ; c'est le défaut de #647, pour un
-tableau comme pour un document, laissé à cette issue.
+Une archive **sans états** importée par-dessus des états restés en base (page supprimée après un passage) alignait
+encore ces états sur le contenu de l'archive. Corrigé par #647, pour un tableau comme pour un document, un carnet ou
+un diagramme : la page rejoint son état, et le contenu de l'archive, s'il en diffère, est gardé en version de la page.
 
 ## Ce qui n'a pas été vérifié
 

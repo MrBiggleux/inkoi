@@ -517,7 +517,7 @@ fn an_update_received_from_another_device_sets_schema_3() {
     // Écrite sur A comme si elle y était acceptée : ses états la portent.
     a.transaction(|s| {
         s.reconcile_notebook_states("carnet", &with(wide.clone()), None, true)?;
-        s.refresh_notebook("carnet").map(|_| ())
+        s.refresh_notebook("carnet", None).map(|_| ())
     })
     .unwrap();
     assert_eq!(a.get_page("carnet").unwrap().content["pages"][1]["size"], wide);

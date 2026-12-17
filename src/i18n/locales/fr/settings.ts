@@ -431,10 +431,15 @@ export const settings = {
       other:
         '{count} tableaux blancs sont arrivés sans leurs états de synchronisation : ils restent en lecture seule',
     },
-    whiteboardsRealigned: {
-      one: "{count} tableau blanc suit ses états de synchronisation, qui ne disent pas ce que porte l'archive",
+    pagesRealigned: {
+      one: "{count} page a repris le contenu gardé sur cet appareil ; celui de l'archive, différent, est dans ses versions",
       other:
-        "{count} tableaux blancs suivent leurs états de synchronisation, qui ne disent pas ce que porte l'archive",
+        "{count} pages ont repris le contenu gardé sur cet appareil ; celui de l'archive, différent, est dans leurs versions",
+    },
+    whiteboardsRealigned: {
+      one: "{count} tableau blanc a repris le contenu gardé sur cet appareil ; celui de l'archive, différent, est dans ses versions",
+      other:
+        "{count} tableaux blancs ont repris le contenu gardé sur cet appareil ; celui de l'archive, différent, est dans leurs versions",
     },
     statesRejected: {
       one: '{count} état de synchronisation illisible a été laissé de côté',

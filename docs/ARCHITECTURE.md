@@ -1578,6 +1578,9 @@ recopiées) : pièce jointe d'abord, `src` en secours, identifiant invalide jama
   `attachments.json` et `attachments/<id>`, `spaces.json` et `page_spaces.json`, `page_meta.json`,
   `quarantine.json` (contenus illisibles, gardés bruts, jamais relus). Le même format sort de l'application, du
   moteur de démonstration et de la récupération de l'ancienne version web (`src/lib/archive.ts`).
+  - **Page qui a laissé un état Yjs ici** (#647 ; corbeille, suppression) : elle rejoint cet état, quel que soit son
+    type, et le contenu de l'archive est gardé en version (`from-archive`) ; voir docs/SYNC-FORMAT.md, « Page importée
+    d'une archive ».
   - **États Yjs des tableaux blancs** (#656, décision de l'auteur du 9 décembre 2026, ADR 0023 § 4) : un tableau
     n'étant jamais amorcé, l'archive emporte ses états (`states.json`, `states/<n>.yjs`), et l'import les repose
     dans la transaction des pages, avant d'écrire la page d'après eux (`write_page`,

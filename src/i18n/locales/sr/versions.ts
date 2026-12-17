@@ -26,6 +26,7 @@ export const versions: Messages['versions'] = {
     'before-sync': 'Pre sinhronizacije',
     'before-convert': 'Pre pretvaranja',
     'before-repair': 'Pre popravke',
+    'from-archive': 'Sadržaj uvezene arhive',
   },
   parts: {
     blocks: { one: '{count} blok', few: '{count} bloka', other: '{count} blokova' },

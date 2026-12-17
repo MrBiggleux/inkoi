@@ -2907,6 +2907,7 @@ export function createDemoBackend({
         whiteboardsHeld: 0,
         whiteboardsAwaiting: 0,
         whiteboardsRealigned: 0,
+        pagesRealigned: 0,
         statesRejected: [],
       };
       for (const a of archive.attachments)

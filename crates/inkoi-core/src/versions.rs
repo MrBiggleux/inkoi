@@ -94,6 +94,9 @@ pub enum VersionOrigin {
     BeforeConvert,
     /// Avant la réparation d'une page touchée par #635 (#638).
     BeforeRepair,
+    /// Contenu d'une page importée d'une archive, quand la page a rejoint son état Yjs resté ici
+    /// (#647). Une version d'Inkoi qui ne la connaît pas la montre comme automatique.
+    FromArchive,
 }
 
 impl VersionOrigin {
@@ -107,6 +110,7 @@ impl VersionOrigin {
             Self::BeforeSync => "before-sync",
             Self::BeforeConvert => "before-convert",
             Self::BeforeRepair => "before-repair",
+            Self::FromArchive => "from-archive",
         }
     }
 
@@ -119,6 +123,7 @@ impl VersionOrigin {
             "before-sync" => Self::BeforeSync,
             "before-convert" => Self::BeforeConvert,
             "before-repair" => Self::BeforeRepair,
+            "from-archive" => Self::FromArchive,
             _ => Self::Auto,
         }
     }

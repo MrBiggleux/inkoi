@@ -287,10 +287,12 @@ states/<n>.yjs    un état entier : une mise à jour Yjs (encodage v1), compress
   l'application les donne toujours d'accord ; l'écart vient d'un fichier retouché, ou d'un état déjà présent ici
   (ci-dessous). Ce qu'un état reposé tient (l'enveloppe et tous les objets ; les tracés d'une région) est rangé
   d'après lui ; ce qu'aucun état ne tient vient de `pages.json`, et **attend son journal**. Un état ne s'aligne
-  jamais sur une table qui ne l'a pas absorbé. Le bilan compte ces tableaux (`whiteboardsRealigned`).
+  jamais sur une table qui ne l'a pas absorbé. Le contenu de `pages.json`, s'il diffère, est gardé en version de la
+  page (`from-archive`, #647), et le bilan compte ces tableaux (`whiteboardsRealigned`).
 - **Un état existe déjà ici pour ce tableau** (page supprimée après un passage de synchronisation, ou à la
   corbeille : ses états restent en base) : celui de l'archive et celui d'ici sont deux moments du même document
   Yjs, puisqu'un tableau n'est jamais amorcé. Ils sont fusionnés, et la page est rangée au niveau du résultat.
+  Même règle si l'archive n'apporte aucun état (#647) : le tableau rejoint ceux d'ici, qui ne bougent pas.
 - **Archive plus ancienne que ce que les autres appareils ont reçu** : même raison. L'appareil restauré rejoint
   le coffre avec un état antérieur du même document ; la fusion donne l'état du coffre, plus ce qu'il a écrit
   depuis la restauration. Ce qui a été effacé depuis l'archive ne revient pas, ce qui a été ajouté depuis ne se
