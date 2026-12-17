@@ -711,3 +711,10 @@
   padding: 0;
   list-style: none;
 }
+
+@media (pointer: coarse) {
+  .home-tasks li,
+  .home-task-title {
+    min-height: 44px;
+  }
+}

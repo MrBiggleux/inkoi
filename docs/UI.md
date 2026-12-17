@@ -353,3 +353,24 @@ Les deux couleurs des halos sont déclarées comme des couleurs (`@property`), p
 fond de la coque. Ni elles ni `--halos` ne sont héritées : un élément qui peint des halos les compose lui-même, par
 la règle de `themes.css` (la coque porte `data-shell` pour cela). Hérités, ils feraient recalculer le style de toute
 la page à chaque image du fondu.
+
+## 8. Au doigt
+
+Sur une tablette ou un téléphone, le pointeur principal est grossier : `@media (pointer: coarse)`. Avec une souris
+ou un étui-clavier branché, il redevient fin et l'interface reprend sa taille de bureau.
+
+- **Le socle s'en charge.** Dans `styles/base.css`, `--control-h` et `--control-h-sm` passent à 44 px, et avec eux
+  boutons, champs, listes, choix exclusifs et onglets de vue ; menus, pastilles, cases et petits boutons à icône
+  suivent. Une fonctionnalité n'écrit de règle tactile que pour ses éléments à elle (une poignée, une pastille de
+  couleur, une barre).
+- **Petit à l'œil, large au toucher.** Une case ou un interrupteur garde sa taille ; sa zone de toucher déborde par un
+  pseudo-élément (`.switch::before`, `.home-task-check::after`).
+- **Une barre trop large défile sur une ligne**, elle ne se replie pas en rangées qui mangent la page (carnet,
+  tableur). L'action la plus utile reste en vue par `position: sticky` (« Annuler » du carnet).
+- **Rien n'est réservé au survol** : ce qui apparaît au survol est affiché d'emblée avec `@media (hover: none)`, et
+  toute action d'un menu contextuel existe aussi dans un menu « … ».
+- **Clavier à l'écran** : `interactive-widget=resizes-content` (`index.html`) réduit la page au lieu de la recouvrir,
+  là où le moteur web le gère (Chromium ; Safari l'ignore).
+
+Avant de rendre un écran, l'ouvrir aussi en émulation tactile (1 180 × 820, 820 × 1 180 et 390 × 844) : aucune
+commande sous 44 px, rien de caché sans survol. Garde-fou : `src/styles/touch.test.ts`.

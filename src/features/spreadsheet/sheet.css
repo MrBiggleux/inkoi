@@ -583,3 +583,18 @@
     min-height: 44px;
   }
 }
+
+@media (pointer: coarse) {
+  /* Une barre trop large défile sur une ligne au lieu de prendre plusieurs rangées. */
+  .sheet-toolbar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .sheet-toolbar > * {
+    flex: none;
+  }
+  .formula-input input {
+    height: 44px;
+  }
+}

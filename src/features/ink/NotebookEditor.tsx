@@ -1632,24 +1632,26 @@ export function NotebookEditor({ page }: { page: Page }) {
         >
           <Plus size={16} />
         </button>
-        <button
-          className="icon-btn"
-          onClick={() => restore('undo')}
-          disabled={!history.undo.length}
-          title={t('ink.undo')}
-          aria-label={t('ink.undo')}
-        >
-          <Undo2 size={16} />
-        </button>
-        <button
-          className="icon-btn"
-          onClick={() => restore('redo')}
-          disabled={!history.redo.length}
-          title={t('ink.redo')}
-          aria-label={t('ink.redo')}
-        >
-          <Redo2 size={16} />
-        </button>
+        <span className="ink-history">
+          <button
+            className="icon-btn"
+            onClick={() => restore('undo')}
+            disabled={!history.undo.length}
+            title={t('ink.undo')}
+            aria-label={t('ink.undo')}
+          >
+            <Undo2 size={16} />
+          </button>
+          <button
+            className="icon-btn"
+            onClick={() => restore('redo')}
+            disabled={!history.redo.length}
+            title={t('ink.redo')}
+            aria-label={t('ink.redo')}
+          >
+            <Redo2 size={16} />
+          </button>
+        </span>
         <button
           className="icon-btn"
           onClick={clearPage}

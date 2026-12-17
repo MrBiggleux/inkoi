@@ -123,7 +123,9 @@ garde ses textes.
   (`src/bestiaire/confirm.ts`). ESLint refuse `<select>`, `<datalist>`, `confirm()`, `alert()` et `prompt()`.
   `src/bestiaire/` ne dépend de rien d'autre dans Inkoi (ADR 0001, règle ESLint).
 - **Accessibilité** : chaque nouvelle fonction est utilisable au clavier, respecte « réduire les
-  animations » et garde des zones de toucher d'au moins 44 px.
+  animations » et garde des zones de toucher d'au moins 44 px. Au doigt, les jetons `--control-h` passent
+  à 44 px dans `base.css` : une fonctionnalité n'écrit de règle tactile que pour ses éléments à elle
+  (docs/UI.md §8).
 - **Secrets** : clés et jetons uniquement dans le trousseau du système (crate `keyring`), jamais
   en base, dans un fichier ou dans l'interface. L'interface ne reçoit que des booléens (`hasToken`).
 - **IA** : désactivée par défaut. Seul le contenu choisi par l'utilisateur est envoyé. Le journal

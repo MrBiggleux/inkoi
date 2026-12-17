@@ -453,3 +453,9 @@
     transform: none;
   }
 }
+
+@media (pointer: coarse) {
+  .pf-chip {
+    min-height: 44px;
+  }
+}

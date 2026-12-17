@@ -154,7 +154,8 @@
   .tags-page {
     min-height: 44px;
   }
-  .page-tag,
+  /* `.page-tags` : l'emporte sur la hauteur de `.tag` (base.css), quel que soit l'ordre des feuilles. */
+  .page-tags .page-tag,
   .page-tag-add {
     height: 44px;
   }

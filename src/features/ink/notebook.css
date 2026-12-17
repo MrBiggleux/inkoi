@@ -487,3 +487,53 @@
 .ink-toolbar.awaiting {
   opacity: 0.5;
 }
+
+/* Au doigt : la barre défile sur une ligne au lieu de prendre plusieurs rangées. « Annuler » et
+   « Rétablir » restent à droite, visibles sans défiler. */
+.ink-history {
+  display: contents;
+}
+@media (pointer: coarse) {
+  .ink-toolbar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    /* Un bouton qui prend le focus s'arrête avant « Annuler » et « Rétablir ». */
+    scroll-padding-right: 108px;
+  }
+  .ink-toolbar > * {
+    flex: none;
+  }
+  .ink-toolbar > .spacer {
+    flex: 1 0 0;
+  }
+  .ink-toolbar .segmented button {
+    height: 40px;
+  }
+  /* Opaque et sur toute la hauteur de la barre : rien ne dépasse derrière elles. */
+  .ink-history {
+    position: sticky;
+    right: -8px;
+    z-index: 1;
+    display: flex;
+    margin-block: -6px;
+    padding: 6px 4px;
+    border-inline: var(--border-line);
+    background: var(--bg-elev);
+  }
+  /* Pastilles : 28 px à l'œil, 44 px au toucher. */
+  .ink-toolbar .swatches {
+    gap: 16px;
+    padding-inline: 8px;
+  }
+  .ink-toolbar .swatch {
+    position: relative;
+    width: 28px;
+    height: 28px;
+  }
+  .ink-toolbar .swatch::after {
+    content: '';
+    position: absolute;
+    inset: -10px;
+  }
+}

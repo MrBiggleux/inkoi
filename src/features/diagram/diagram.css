@@ -838,3 +838,11 @@ textarea.dg-editor {
 .dg-board-bar .segmented button {
   min-height: 28px;
 }
+@media (pointer: coarse) {
+  .dg-palette-title button,
+  .dg-tool,
+  .dg-import {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

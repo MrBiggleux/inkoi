@@ -741,3 +741,51 @@ input[type='range'] {
     min-height: 44px;
   }
 }
+
+/* --- Au doigt ---------------------------------------------------------------- */
+
+/*
+ * Pointeur principal grossier (tablette sans souris, téléphone) : chaque commande du système offre
+ * une zone de toucher d'au moins 44 px (docs/UI.md §8). Les jetons de hauteur y passent, et avec eux
+ * tout ce qui les suit : boutons, champs, listes, choix exclusifs, onglets de vue. Une
+ * fonctionnalité n'écrit de règle tactile que pour ses éléments à elle.
+ */
+@media (pointer: coarse) {
+  :root {
+    --control-h: 44px;
+    --control-h-sm: 44px;
+  }
+  .icon-btn.small {
+    width: 44px;
+    height: 44px;
+  }
+  .chip {
+    height: 44px;
+    padding: 0 14px;
+  }
+  .menu-item {
+    min-height: 44px;
+  }
+  input[type='checkbox'],
+  input[type='radio'] {
+    min-width: 22px;
+    min-height: 22px;
+  }
+  /* Le choix reste dans son cadre (2 px) ; sa zone de toucher le couvre aussi. */
+  .segmented button {
+    position: relative;
+    justify-content: center;
+    min-width: 44px;
+  }
+  .segmented button::after {
+    content: '';
+    position: absolute;
+    inset: -2px 0;
+  }
+  /* L'interrupteur garde sa taille : sa zone de toucher déborde autour de lui. */
+  .switch::before {
+    content: '';
+    position: absolute;
+    inset: -13px -6px;
+  }
+}

@@ -605,6 +605,18 @@
   .tree-row {
     height: 44px;
   }
+  .tree-toggle {
+    width: 32px;
+    height: 44px;
+  }
+  /* Une seule action par ligne : « Nouvelle sous-page » reste dans le menu « … ». */
+  .tree-row .tree-actions > .icon-btn:first-child {
+    display: none;
+  }
+  /* En-tête du panneau Pages : boutons moins larges, pour que le nom de l'espace reste lisible. */
+  .side-head .icon-btn {
+    width: 36px;
+  }
 }
 
 /* --- Agenda --------------------------------------------------------------------- */
@@ -712,6 +724,19 @@
 @media (pointer: coarse) {
   .agenda-lists .chip {
     height: 44px;
+  }
+  .agenda-main {
+    min-height: 44px;
+  }
+  .agenda-item .check {
+    position: relative;
+    width: 22px;
+    height: 22px;
+  }
+  .agenda-item .check::before {
+    content: '';
+    position: absolute;
+    inset: -11px -8px;
   }
 }
 .agenda-list-empty {
@@ -2007,6 +2032,7 @@
   /* « Nouveau », réduit à son icône, serait un bloc plein de 44 px : il garde son visuel à la
      hauteur des commandes, dans une zone de toucher de 44 px. */
   .titlebar .new-btn {
+    --control-h: 32px;
     position: relative;
     min-width: 0;
     min-height: 0;
