@@ -11,7 +11,8 @@
   états Yjs des tableaux, et l'import les repose ; aucune décision de cette ADR n'en est changée. **Amendement de la
   décision 10 accepté** le 17 décembre 2026 (« Oui, tableau d'abord ») : le tableau blanc passe avant la suite de
   la reprise GoodNotes. **Constats du lot W1.2** (#620, 17 décembre 2026) : la vue, ses choix et ses mesures, en fin
-  de fichier.
+  de fichier. **Constats du lot W1.3** (#621, 17 décembre 2026) : les objets, la règle « l'encre au-dessus des
+  objets » et ce qu'elle change au § 3, à confirmer par l'auteur.
 - Épique : aucune encore. Les lots du § 9 entreront à part dans `scripts/github/backlog.mjs` et la
   [ROADMAP](../ROADMAP.md), avec l'accord de l'auteur, sous un code libre (`W1` est proposé).
 - Révise : l'ADR [0008](0008-bibliotheques-de-diagrammes.md) pour son tableau blanc (« React Flow pour tout, encre et
@@ -1116,6 +1117,162 @@ fois de plus.
 banc de mesure reste (`prototype/PrototypeWindow.tsx`, `spikes/whiteboard/measure.mjs`) : il ouvre maintenant le
 tableau de référence dans la vraie vue, à côté du mode `board`.
 
+## Constats du lot W1.3 (17 décembre 2026)
+
+Le lot W1.3 (#621) pose les objets : post-its, textes, formes de base, cadres et images, leur sélection et ses
+gestes, la barre flottante, le collage et le dépôt, l'onglet Insérer. Il ne touche ni au cœur ni au format : tout
+ce qu'il écrit passe par `whiteboards_write`, objet entier. Ce constat dit ce que les § 3, 4, 6, 7 et 8 sont devenus
+dans le code, les règles que ces paragraphes ne donnaient pas, et ce qui reste à trancher (repris dans la PR du
+lot, « À décider »).
+
+**Ce qui est fait comme écrit.** Outils post-it, forme et texte dans la palette (§ 7 ; le connecteur est au lot
+W1.4) ; objets créés, déplacés, redimensionnés, tournés, replacés dans l'empilement, teintés (`DiagramHue`,
+`--hue-*`, effacées en contraste élevé), mis en gras, à la taille de texte voulue ; images en pièces jointes
+(ADR 0020), jamais dans le contenu ; collage (§ 8) et dépôt de fichiers venus d'ailleurs ; barre flottante près
+de la sélection, seulement pendant une sélection ; onglets Insérer et Infos sans onglet de plus ; Tab d'un objet à
+l'autre, cadres d'abord, flèches pour déplacer l'objet choisi ; état vide à deux actions ; suppression explicite
+de la boîte d'un objet inconnu, que rien d'autre ne modifie ; **écriture à la fin du geste seulement** (décision
+de l'auteur, #621) ; **clé `z` calculée par le cœur** : l'interface n'envoie qu'une place (`front`, `back`) et
+montre l'ordre attendu sous une clé provisoire, que la réponse remplace ; déplacement arrêté au bord du plan
+avant d'écrire.
+
+### L'encre au-dessus des objets : la règle de la version 1, à confirmer
+
+Le lot W1.2 avait laissé la question ouverte (« l'écart est à trancher avant le lot W1.3 »). Elle a été annoncée
+à l'auteur comme la règle de la version 1, sans objection ; **ce lot la garde et l'écrit, et la laisse à
+confirmer**.
+
+- **La règle.** L'encre se dessine toujours au-dessus des objets, quelle que soit sa clé `z` : c'est la chaîne de
+  rendu du § 2 (tuiles de canevas pour l'encre, éléments HTML pour les objets, sous le canevas). Entre objets,
+  l'empilement est celui des clés ; entre tracés aussi.
+- **Ce qu'elle change au § 3.** Le § 3 décrit un seul empilement pour tous les objets (« chaque objet porte `z` »).
+  Le format ne change pas : chaque objet garde sa clé, le cœur la calcule toujours sur tout le tableau. C'est la
+  **lecture** qui change : à l'écran, il y a deux plans, et une clé ne se compare qu'à celles de son plan. « Tout
+  devant » donné à un post-it le met devant les autres objets, pas devant un trait.
+- **Ce que l'interface en dit.** « Devant » et « Derrière » ne sont proposés que pour des objets, et leurs noms
+  le disent (« Devant les autres objets (l'encre reste au-dessus) ») ; une sélection de tracés seuls n'a ni l'un
+  ni l'autre. L'outil Sélection prend le tracé avant l'objet qu'il recouvre, puisque c'est lui que l'on voit.
+- **Ce que coûterait l'autre voie** (un seul empilement) : peindre les objets dans les tuiles, ou découper
+  l'encre en couches autour de chaque objet. C'est le premier remède gardé en option à l'amendement du § 2, avec
+  un coût de rendu que rien ne demande encore.
+
+### Défauts du lot W1.2 corrigés dans le tableau ouvert (`session.ts`)
+
+Relevés par la relecture du lot W1.2 avec des gestes tirés au hasard ; l'essai est gardé
+(`session.fuzz.test.ts`, graine fixe) et étendu aux objets.
+
+- **Deux écritures du même tracé refusées coup sur coup** laissaient à l'écran un tracé que le cœur n'avait pas
+  (84 suites sur 600 dans cet essai, toujours un tracé de trop). La première, refusée, laissait la seconde
+  décider ; la seconde, refusée à son tour, rendait pour « avant » ce que la première avait montré, que le cœur
+  n'avait jamais eu. La règle : pour chaque objet dont une écriture est en route, le tableau garde **ce que le
+  cœur en a** au dernier retour (`Flight.core`) ; une écriture refusée y ramène l'écran, quand plus aucune autre
+  écriture en route ne nomme l'objet.
+- **« Annuler » puis « Rétablir » enchaînés, refusés tous les deux** : même cause, même remède. La place d'un
+  geste dans l'historique se décide quand toutes ses écritures sont revenues, d'après ce que le cœur a : à annuler
+  s'il a son « après », à rétablir s'il l'a eu et qu'aucun geste neuf n'a vidé ce qui pouvait l'être, hors de
+  l'historique s'il ne l'a jamais eu. Un geste que le cœur n'a jamais eu n'a pas eu lieu pour les gestes faits
+  depuis : leur « avant » est celui d'avant lui. Les règles du lot W1.2 (un « Annuler » refusé reste à annuler, un
+  « Rétablir » refusé reste à rétablir) en sont des cas.
+- **`count()` faux, et un tracé effacé de l'écran, sans aucun refus** : la page relue par la vue après un
+  journal pouvait avoir été lue **avant** une écriture dont la réponse était déjà venue. Ses résumés ne comptaient
+  pas le tracé ; repris tels quels, ils l'effaçaient de l'écran et du compte. La règle : **l'enveloppe et les
+  résumés ne sont repris que d'une lecture qui n'a croisé aucune écriture, et c'est le tableau qui la fait**
+  (`refresh` ne reçoit plus la page ; il la relit une fois les écritures revenues, et recommence si une autre est
+  partie avant le retour). Une lecture de plus par journal reçu (page légère : 0,4 à 1,1 ms dans le cœur, #621).
+  C'est la règle des régions (« lecture et écriture croisées », lot W1.2) étendue à l'enveloppe.
+
+**Les objets passent par les mêmes règles que les tracés** : lecture croisée avec une écriture, refus, « Annuler »
+refusé, journal reçu pendant un geste ou une frappe, objet neuf gardé quand le tableau attend son journal. Un seul
+chemin les porte (`commit`, `send`, `refused`). Une différence, voulue : un objet n'a qu'une place sur le tableau
+(§ 4, amendement du 8 décembre), alors qu'un tracé peut être dans deux régions ; un objet relu dans une région
+quitte donc celle où il était ici.
+
+### Règles que ni l'ADR ni l'issue n'écrivent
+
+Le plus simple a été choisi à chaque fois ; chacune est dans « À décider » de la PR.
+
+- **Texte écrit en différé** (suggestion de la relecture, #621) : 400 ms après la dernière frappe, comme dans
+  les documents, et une frappe écrite en plusieurs fois ne fait qu'un geste à annuler. Rien ne se perd pendant
+  l'attente : la frappe part quand le champ est quitté, avant de changer de page ou d'onglet et avant de fermer
+  l'application (`usePendingEdit`), et au démontage. Coût : une écriture par rafale au lieu d'une par touche (16 à
+  34 ms chacune de 5 000 à 10 000 objets, #621).
+- **Texte reçu pendant la frappe** (§ 4) : le cœur fusionne les deux frappes dans son `Y.Text` ; l'écran aussi.
+  Le champ fusionne à trois (dernier texte connu du cœur, texte tapé, texte reçu), chaque côté lu comme un seul
+  remplacement : à deux endroits, les deux sont gardés ; au même endroit, les deux ajouts sont gardés, celui d'ici
+  d'abord. Le curseur reste devant le même caractère. Ce n'est pas une règle d'intégrité réécrite ici (ADR 0006) :
+  le cœur refait sa propre différence sur le texte entier que le champ lui envoie ensuite.
+- **Un cadre** ne tourne pas (le § 3 ne lui donne pas de `rotate`), se prend par son bord ou son titre (son
+  intérieur reste libre pour encadrer ce qu'il contient), n'est pris par le lasso qu'en entier, et **se déplace
+  seul** : il « ne possède rien » (§ 3), son contenu ne le suit pas.
+- **Sélection** : un objet est pris quand son centre est dans la boucle (lasso ou rectangle), comme dans un
+  carnet. Un objet inconnu n'est jamais pris avec d'autres ; touché, il est choisi seul, pour supprimer sa boîte.
+  De loin (25 % et moins), les objets ne sont que des aplats dans les tuiles : seuls les tracés se prennent.
+- **Redimensionner** : libre pour un objet seul (huit poignées, Maj garde les proportions) ; une image garde
+  toujours les siennes (le format ne porte que sa largeur) ; les côtés d'un texte changent sa largeur, ses coins
+  son échelle. Plusieurs choses à la fois : l'échelle unique du lasso des carnets, taille du texte comprise.
+- **Collage d'un texte** (§ 8 : « post-it ou texte ») : un post-it ; au-delà de 280 caractères ou de 8 lignes, un
+  texte libre.
+- **Objets copiés** : dans le presse-papiers du système sous un type à nous, avec le texte des objets en clair
+  pour les autres applications. Un moteur qui ne rend pas ce type : ce qui a été copié ici n'est retrouvé que si
+  le presse-papiers le désigne vraiment, par ce texte s'il n'est pas vide, sinon (tracés, image, forme sans
+  texte) parce qu'il ne porte rien d'autre. Une image du presse-papiers passe avant ce repli.
+- **Formes de base** (§ 8) : rectangle, rectangle arrondi, ellipse, losange, triangle, hexagone, étoile, nuage,
+  des identifiants de la bibliothèque des diagrammes. Le cadre se pose depuis l'outil Forme (touche `F`) et
+  l'onglet Insérer.
+- **Barre de la sélection** (§ 7) : « contour, remplissage » règle le champ `fill` d'une forme ; « police », le
+  champ `font` d'un texte ; « aligner » aligne entre elles au moins deux choses choisies (le format n'a pas
+  d'alignement du texte). Chaque commande n'apparaît que si un objet choisi a le champ qu'elle règle.
+- **Clavier** : Tab **choisit** l'objet atteint (son cadre prend le focus), les flèches le déplacent de 5 unités,
+  20 avec Maj (les pas du lasso des carnets) ; Entrée ouvre son texte ; Alt + F10 va à la barre de la sélection,
+  où les flèches passent d'une commande à l'autre. Lettres des outils : `N`, `R`, `F`, `T`.
+- **Un texte laissé vide** part avec son champ. Poser un objet et écrire dedans ne font qu'un geste à annuler ;
+  un texte posé puis abandonné vide ne laisse donc rien dans l'historique, et un texte vidé revient avec son
+  texte, jamais vide.
+- **Ce qu'un texte occupe à l'écran.** Le cœur ne range qu'une ligne pour un texte (§ 3), et c'est cette ligne
+  qui juge du bord du plan. Pour savoir si un texte touche l'écran (montage, toucher, sélection), la vue lui
+  donne une hauteur crédible : celle que l'écran a mesurée quand il est monté, et jamais moins qu'une estimation
+  d'après son texte, sa largeur et sa taille (une lettre comptée à 0,6 de sa hauteur). Sa région, elle, est
+  lue par la couronne du § 3 : un texte de plus de 2 048 unités de haut n'apparaît que lorsqu'elle y entre.
+- **La barre de la sélection** se pose au-dessus de la sélection, sinon dessous, sinon en haut du canevas, et
+  jamais sur la palette ni sur annuler et le zoom. Trop large, elle défile sur une ligne, comme la palette
+  (docs/UI.md § 8).
+- **Un fichier déposé qui n'est pas une image** n'est pas importé, et c'est dit ; le dépôt est pris dans tous
+  les cas, pour que le moteur n'ouvre pas le fichier.
+
+### Relecture du lot (17 décembre 2026)
+
+La relecture sur un Mac (Chromium et WebKit) a relevé neuf défauts, tous corrigés dans le lot, chacun avec son
+essai :
+
+- un tracé copié ici était recollé à la place d'une image copiée ensuite ailleurs (les deux sans texte) ;
+- la zone de toucher de la poignée du haut recouvrait la moitié de la poignée de rotation, centre compris ;
+- ⌘/Ctrl + D ne dupliquait pas un objet seul ;
+- un texte plus haut que l'écran disparaissait quand on descendait dedans, et n'était pas pris par un rectangle
+  de sélection qui contenait son centre (même cause : une seule ligne pour savoir s'il touche l'écran) ;
+- le cadre de sélection d'un cadre couvrait son intérieur : ses objets ne se prenaient plus. Il laisse
+  maintenant passer le pointeur, sauf sur ses bords, son titre et ses poignées ;
+- la barre de la sélection recouvrait la palette devant une grande sélection ;
+- un texte posé puis abandonné vide laissait deux gestes à annuler, dont un texte vide et invisible ;
+- un fichier qui n'est pas une image, déposé sur le tableau, n'était pas arrêté.
+
+### Ce que le lot ne fait pas, et pourquoi
+
+- **Le dernier point connu des bouts d'un connecteur n'est pas réécrit** quand son objet bouge : ce lot n'écrit
+  aucun connecteur. Tant que l'objet est lu, le connecteur le suit à l'écran ; son `point` enregistré, lui, date
+  d'avant le déplacement. À régler au lot W1.4, qui écrit les connecteurs.
+- **Ni guides d'alignement ni aimantation**, ni groupes, ni verrouillage : hors de l'issue.
+- **L'onglet Insérer ne se glisse pas** sur le tableau : un clic pose au milieu de la vue.
+- **Un objet entier part à chaque écriture** (c'est le contrat du § 3) : un champ changé ailleurs entre la
+  lecture et l'écriture d'ici est réécrit avec sa valeur d'ici. Le cœur fusionne champ par champ ce qui arrive de
+  deux appareils (§ 4) ; il ne peut pas savoir qu'un champ renvoyé tel quel n'était pas voulu. Sans effet à un
+  seul appareil à la fois ; à revoir si la synchronisation en direct le montre.
+- **Les deux remèdes du rendu sur un poste lent** : toujours pas pris.
+
+**Ce que les mesures disent** (conteneur Linux sans GPU, Chromium en rendu logiciel, moteur de démonstration ;
+détail dans `docs/PERFORMANCE.md`, « Tableau blanc : objets (lot W1.3) »). Les objets restent montés seulement près
+de l'écran : sur le tableau de référence, les mesures du lot W1.2 sont les mêmes avant et après ce lot, à la
+variation près d'un passage à l'autre. Rien de cela ne vaut pour l'application.
+
 ## Ce qui n'a pas été vérifié
 
 - **La vue dans l'application** (#620) : tout ce qui est mesuré l'est dans un navigateur sans interface (Chromium
@@ -1150,8 +1307,14 @@ tableau de référence dans la vraie vue, à côté du mode `board`.
 - **Le coût d'un retour sur une zone dont les tuiles ont été oubliées**, une fois le plafond de mémoire atteint :
   mesuré au lot W1.2 dans le conteneur (33 à 67 ms), pas dans une WebView.
 - **La carte de champs par objet et le `Y.Text` des post-its** : essayés et mesurés au lot W1.1 (« Constats du lot
-  W1.1 », plus haut). Reste non vérifié : leur comportement avec une vraie interface qui envoie le texte à chaque
-  frappe (lot W1.3).
+  W1.1 », plus haut). Le lot W1.3 envoie le texte entier après chaque rafale de frappes, devant le moteur de
+  démonstration, qui n'a ni `Y.Text` ni autre appareil. Reste non vérifié : deux appareils qui tapent dans le
+  même post-it, avec le cœur et un vrai coffre.
+- **Les objets dans l'application** (#621) : créés, déplacés, écrits et collés dans Chromium sans interface,
+  devant le moteur de démonstration. Ni WKWebView, ni WebView2, ni WebKitGTK, ni un stylet ou un doigt sur les
+  poignées (zones de 44 px lues dans le CSS, pas touchées), ni le presse-papiers du système dans ces WebView (le
+  type à nous peut ne pas y être rendu : le repli est essayé, pas le moteur), ni un fichier glissé depuis le
+  Finder ou l'Explorateur.
 - **Ce qu'une version d'avant fait d'un état Yjs reçu pour une page de type inconnu** : essayé au lot W1.1 (point 3
   de l'essai sur le code d'avant).
 - **Une vraie version publiée d'avant** devant un tableau : la sonde du lot W1.1 fait tourner le cœur du commit

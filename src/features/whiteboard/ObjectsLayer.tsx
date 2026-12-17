@@ -1,4 +1,4 @@
-import { memo, type CSSProperties } from 'react';
+import { memo, type CSSProperties, type ReactNode } from 'react';
 import { shapeGeometry } from '@/features/diagram/shapes';
 import { FONT_STACKS, type FontStack } from '@/features/theme/tokens';
 import { useT } from '@/i18n';
@@ -6,33 +6,25 @@ import { isAttachmentId } from '@/lib/attachmentId';
 import { useAttachmentUrl } from '@/lib/useAttachmentUrl';
 import {
   byStack,
-  DEFAULT_FONT_SIZE,
+  fontSizeOf,
   objectBox,
   type BoardConnector,
   type BoardObject,
   type ConnectorEnd,
 } from './model';
+import { useObjectName } from './objectName';
 
 /*
  * Objets d'un tableau blanc, montés seulement près de l'écran (ADR 0023 § 6) : post-its, formes,
- * textes, images, cadres, connecteurs, et la boîte en pointillés d'un objet inconnu (§ 3). Ce lot
- * (W1.2) les affiche à leur place et ne les modifie pas : ils se créent et se changent au lot
- * W1.3. Tab passe de l'un à l'autre (§ 6), chacun dit ce qu'il est à un lecteur d'écran.
+ * textes, images, cadres, connecteurs, et la boîte en pointillés d'un objet inconnu (§ 3). Cette
+ * couche les montre à leur place, sous l'encre, sans recevoir le pointeur : la sélection et ses
+ * gestes sont au-dessus (`SelectionTools.tsx`), et l'objet en cours d'écriture y est monté à part
+ * (`ObjectView` avec son champ). Chacun dit ce qu'il est à un lecteur d'écran.
  *
  * Astuce React : chaque vue est en `memo` avec l'objet lu pour seule prop qui change (le même
  * objet tant que sa région n'est pas relue) ; un objet déjà monté ne se redessine pas quand
- * d'autres entrent à l'écran.
+ * d'autres entrent à l'écran, ni quand un autre est déplacé.
  */
-
-/** Taille du texte d'un objet qui n'en porte pas, en unités du plan (14 : celle d'un diagramme). */
-const FONT_SIZES: Record<BoardObject['kind'], number> = {
-  note: 20,
-  shape: 14,
-  text: DEFAULT_FONT_SIZE,
-  image: 14,
-  frame: 16,
-  unknown: 14,
-};
 
 const hueStyle = (hue: string | null) =>
   (hue ? { '--wb-hue': `var(--hue-${hue})` } : {}) as CSSProperties;
@@ -48,12 +40,15 @@ function Picture({ id }: { id: string }) {
   return url ? <img src={url} alt="" draggable={false} /> : null;
 }
 
-const ObjectView = memo(function ObjectView({
+export const ObjectView = memo(function ObjectView({
   object,
   label,
+  editor,
 }: {
   object: BoardObject;
   label: string;
+  /** Champ de saisie du texte (ou du titre d'un cadre), à la place du texte affiché. */
+  editor?: ReactNode;
 }) {
   const { kind } = object;
   const style: CSSProperties = {
@@ -62,23 +57,30 @@ const ObjectView = memo(function ObjectView({
     width: object.width,
     height: object.height ?? undefined,
     // Taille du contenu, en unités du plan (comme `style.fontSize` d'un diagramme).
-    fontSize: object.fontSize ?? FONT_SIZES[kind],
+    fontSize: fontSizeOf(object),
     fontFamily: kind === 'text' ? fontOf(object.raw.font) : undefined,
     transform: object.rotate ? `rotate(${object.rotate}deg)` : undefined,
     ...hueStyle(object.hue),
   };
-  const classes = `wb-object ${kind}${object.hue ? ' tinted' : ''}${object.bold ? ' bold' : ''}`;
+  const classes = `wb-object ${kind}${object.hue ? ' tinted' : ''}${object.bold ? ' bold' : ''}${editor ? ' editing' : ''}`;
   const common = {
     className: classes,
     style,
-    'data-id': object.id,
-    tabIndex: -1,
+    // L'objet en cours d'écriture est monté une seconde fois, au-dessus : un seul porte le nom.
+    'data-id': editor ? undefined : object.id,
+    tabIndex: editor ? undefined : -1,
     role: 'group',
     'aria-label': label,
   };
   if (kind === 'frame')
     return (
-      <div {...common}>{object.text && <span className="wb-frame-title">{object.text}</span>}</div>
+      <div {...common}>
+        {editor ? (
+          <span className="wb-frame-title">{editor}</span>
+        ) : (
+          object.text && <span className="wb-frame-title">{object.text}</span>
+        )}
+      </div>
     );
   if (kind === 'image')
     return (
@@ -103,12 +105,12 @@ const ObjectView = memo(function ObjectView({
           {geometry.solid && <path className="wb-solid" d={geometry.solid} />}
           {geometry.detail && <path className="wb-detail" d={geometry.detail} />}
         </svg>
-        <span className="wb-text">{object.text}</span>
+        <span className="wb-text">{editor ?? object.text}</span>
       </div>
     );
   }
   // Post-it, texte, et la boîte en pointillés d'un objet inconnu.
-  return <div {...common}>{kind === 'unknown' ? null : object.text}</div>;
+  return <div {...common}>{kind === 'unknown' ? null : (editor ?? object.text)}</div>;
 });
 
 interface Anchor {
@@ -217,15 +219,29 @@ interface Props {
   connectors: readonly BoardConnector[];
   /** Objet connu ici par son identifiant (bout d'un connecteur) ; `null` s'il n'est pas lu. */
   find: (id: string) => BoardObject | null;
+  /**
+   * Objets montrés autrement qu'ils ne sont enregistrés, le temps d'un geste (déplacement,
+   * redimensionnement, rotation) : rien n'est écrit avant sa fin.
+   */
+  moving?: ReadonlyMap<string, BoardObject> | null;
+  /** Objet en cours d'écriture, monté au-dessus de l'encre : il n'est pas répété ici. */
+  editing?: string | null;
 }
 
-export function ObjectsLayer({ objects, connectors, find }: Props) {
+export function ObjectsLayer({ objects, connectors, find, moving, editing }: Props) {
   const t = useT();
-  /** Nom d'un objet pour un lecteur d'écran : son genre, suivi de son texte s'il en a un. */
+  const name = useObjectName();
   const named = (label: string, text: string) =>
     text ? t('whiteboard.objects.withText', { label, text }) : label;
+  const shown = (object: BoardObject) => moving?.get(object.id) ?? object;
+  const findShown = (id: string) => {
+    const object = find(id);
+    return object && shown(object);
+  };
   const items = [
-    ...objects.map((object) => ({ object, connector: null, z: object.z, id: object.id })),
+    ...objects
+      .filter((object) => object.id !== editing)
+      .map((object) => ({ object: shown(object), connector: null, z: object.z, id: object.id })),
     ...connectors.map((connector) => ({
       object: null,
       connector,
@@ -236,16 +252,9 @@ export function ObjectsLayer({ objects, connectors, find }: Props) {
   return (
     <>
       {items.map(({ object, connector }) => {
-        if (object)
-          return (
-            <ObjectView
-              key={object.id}
-              object={object}
-              label={named(t(`whiteboard.objects.${object.kind}`), object.text)}
-            />
-          );
-        const from = anchor(connector.from, find);
-        const to = anchor(connector.to, find);
+        if (object) return <ObjectView key={object.id} object={object} label={name(object)} />;
+        const from = anchor(connector.from, findShown);
+        const to = anchor(connector.to, findShown);
         // Un bout sans objet connu ni dernier point : rien à tracer.
         if (!from || !to) return null;
         return (

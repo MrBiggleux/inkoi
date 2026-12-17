@@ -30,6 +30,7 @@ const TOOLS: ToolState = {
   shapes: false,
   penOnly: false,
   locked: false,
+  frame: false,
 };
 
 let frames: ReturnType<typeof stubFrames>;
@@ -54,6 +55,8 @@ async function board(items: unknown[], tools: Partial<ToolState> = {}) {
     onPen: vi.fn(),
     onStrokeTime: vi.fn(),
     onDrawn: vi.fn(),
+    onPlace: vi.fn(),
+    onDrag: vi.fn<(dx: number, dy: number, done: boolean) => void>(),
   };
   let engine: CanvasEngine | null = null;
   const session = new BoardSession('tableau', fake.backend, {
@@ -547,34 +550,86 @@ describe('lasso et sélection', () => {
     [80, 80],
   ];
 
-  it('le lasso prend les tracés entourés, jamais les objets', async () => {
+  it('le lasso prend les tracés et les objets entourés, jamais un objet inconnu', async () => {
     const b = await board(all, { tool: 'lasso' });
     b.drag(loop);
-    // Le post-it et l'objet inconnu sont dans la boucle : seuls les tracés sont choisis.
-    expect(b.hooks.onSelect).toHaveBeenCalledWith(['s1', 's2']);
+    // Le post-it et l'objet inconnu sont dans la boucle : le post-it est pris, l'inconnu non
+    // (aucun outil ne le modifie, § 3).
+    expect(b.hooks.onSelect).toHaveBeenCalledWith(['s1', 's2', 'n1']);
     expect(b.writes).toEqual([]);
   });
 
-  it('la sélection encadre les tracés dans un rectangle', async () => {
+  it('la sélection, partie du vide, encadre dans un rectangle', async () => {
     const b = await board(all, { tool: 'select' });
     b.drag([
-      [300, 300],
-      [380, 340],
+      [306, 292],
+      [390, 345],
     ]);
+    // Le centre de l'objet inconnu est dans le rectangle : il n'est pas pris.
     expect(b.hooks.onSelect).toHaveBeenCalledWith(['s1']);
+    expect(b.hooks.onDrag).not.toHaveBeenCalled();
   });
 
-  it('un toucher prend le tracé dessous, ou vide la sélection', async () => {
+  it('un toucher prend ce qui est dessous, le tracé avant l’objet, ou vide la sélection', async () => {
     const b = await board(all, { tool: 'select' });
+    // Le tracé passe sur l'objet inconnu : l'encre est au-dessus, c'est elle qui est prise.
     b.drag([
       [340, 325],
       [341, 325],
     ]);
     expect(b.hooks.onSelect).toHaveBeenLastCalledWith(['s1']);
-    // Sur un post-it : rien (les objets ne se choisissent pas dans ce lot).
     b.drag([
       [150, 150],
       [150, 151],
+    ]);
+    expect(b.hooks.onSelect).toHaveBeenLastCalledWith(['n1']);
+    // Un objet inconnu se prend seul, pour que sa boîte puisse être supprimée.
+    b.drag([
+      [310, 370],
+      [310, 371],
+    ]);
+    expect(b.hooks.onSelect).toHaveBeenLastCalledWith(['x1']);
+    b.drag([
+      [700, 600],
+      [700, 601],
+    ]);
+    expect(b.hooks.onSelect).toHaveBeenLastCalledWith([]);
+    // Un toucher n'est pas un déplacement.
+    expect(b.hooks.onDrag).not.toHaveBeenCalled();
+  });
+
+  it('outil Sélection sur un objet : il est pris, tiré sans rien écrire, puis rendu à la vue', async () => {
+    const b = await board(all, { tool: 'select' });
+    b.engine.pointerDown(pointer(150, 150));
+    expect(b.hooks.onSelect).toHaveBeenLastCalledWith(['n1']);
+    b.engine.pointerMove(pointer(170, 160));
+    b.engine.pointerMove(pointer(250, 190));
+    expect(b.hooks.onDrag).toHaveBeenLastCalledWith(100, 40, false);
+    expect(b.writes).toEqual([]);
+    b.engine.pointerUp(pointer(250, 190, { buttons: 0 }));
+    // La vue écrit le déplacement, une fois : le moteur, lui, n'écrit jamais un objet.
+    expect(b.hooks.onDrag).toHaveBeenLastCalledWith(100, 40, true);
+    expect(b.hooks.onDrag.mock.calls.filter(([, , done]) => done)).toHaveLength(1);
+    expect(b.writes).toEqual([]);
+  });
+
+  it('geste abandonné pendant qu’un objet est tiré : il revient, rien n’est écrit', async () => {
+    const b = await board(all, { tool: 'select' });
+    b.engine.pointerDown(pointer(150, 150));
+    b.engine.pointerMove(pointer(250, 190));
+    b.engine.pointerUp(pointer(250, 190, { buttons: 0 }), true);
+    expect(b.hooks.onDrag).toHaveBeenLastCalledWith(0, 0, false);
+    expect(b.writes).toEqual([]);
+  });
+
+  it('de loin, les objets ne sont que des aplats : seuls les tracés se prennent', async () => {
+    const b = await board(all, { tool: 'select' });
+    b.engine.setView({ zoom: 0.2, tx: 0, ty: 0 });
+    frames.run(2);
+    // Le post-it (100 à 300) est à 20 à 60 px à l'écran.
+    b.drag([
+      [40, 40],
+      [40, 41],
     ]);
     expect(b.hooks.onSelect).toHaveBeenLastCalledWith([]);
   });
@@ -694,5 +749,184 @@ describe('tuiles et régions', () => {
     expect(stats.tileBudget).toBe(96 * 1024 * 1024);
     expect(stats.tileBytes).toBeLessThanOrEqual(stats.tileBudget);
     expect(stats.evicted).toBe(0);
+  });
+});
+
+describe('outils qui posent un objet', () => {
+  it('post-it : un clic donne le point, un glisser le rectangle ; le moteur n’écrit rien', async () => {
+    const b = await board([], { tool: 'note' });
+    b.drag([
+      [200, 150],
+      [201, 150],
+    ]);
+    expect(b.hooks.onPlace).toHaveBeenLastCalledWith('note', { x: 200, y: 150 });
+    b.drag([
+      [500, 300],
+      [420, 240],
+      [300, 200],
+    ]);
+    expect(b.hooks.onPlace).toHaveBeenLastCalledWith('note', {
+      x0: 300,
+      y0: 200,
+      x1: 500,
+      y1: 300,
+    });
+    expect(b.writes).toEqual([]);
+    expect(b.hooks.onDrawn).not.toHaveBeenCalled();
+  });
+
+  it('forme, ou cadre quand l’outil Forme en pose un ; un texte se pose d’un clic', async () => {
+    const b = await board([], { tool: 'shape' });
+    b.drag([
+      [100, 100],
+      [300, 220],
+    ]);
+    expect(b.hooks.onPlace).toHaveBeenLastCalledWith('shape', expect.objectContaining({ x1: 300 }));
+    b.setTools({ tool: 'shape', frame: true });
+    b.drag([
+      [100, 100],
+      [300, 220],
+    ]);
+    expect(b.hooks.onPlace).toHaveBeenLastCalledWith('frame', expect.objectContaining({ y1: 220 }));
+    b.setTools({ tool: 'text' });
+    b.drag([
+      [100, 100],
+      [300, 220],
+    ]);
+    // Un texte n'a pas de hauteur à tirer : il part du point d'appui.
+    expect(b.hooks.onPlace).toHaveBeenLastCalledWith('text', { x: 100, y: 100 });
+  });
+
+  it('en lecture seule, l’outil ne pose rien : le geste déplace la vue', async () => {
+    const b = await board([], { tool: 'note', locked: true });
+    b.drag([
+      [200, 150],
+      [260, 190],
+    ]);
+    expect(b.hooks.onPlace).not.toHaveBeenCalled();
+    expect(b.store.get()).toMatchObject({ tx: 60, ty: 40 });
+  });
+});
+
+describe('texte plus haut que l’écran', () => {
+  const tall = {
+    id: 't9',
+    type: 'text',
+    z: 'a1',
+    x: 100,
+    y: 0,
+    width: 300,
+    fontSize: 20,
+    text: Array(90).fill('Une ligne de texte').join('\n'),
+  };
+  /** La vue au milieu du texte : sa première ligne est 1 000 unités plus haut. */
+  const inside = { zoom: 1, tx: 0, ty: -1000 };
+
+  it('il reste monté quand on descend dedans', async () => {
+    const b = await board([tall]);
+    b.engine.setView(inside);
+    frames.run(2);
+    expect(b.hooks.onVisible.mock.lastCall![0].objects.map((o) => o.id)).toEqual(['t9']);
+    // Bien plus bas que sa dernière ligne (2 340) : il n'est plus monté.
+    b.engine.setView({ zoom: 1, tx: 0, ty: -4000 });
+    frames.run(2);
+    expect(b.hooks.onVisible.mock.lastCall![0].objects).toEqual([]);
+  });
+
+  it('tableau rouvert au milieu du texte : sa région d’origine est lue, il est monté', async () => {
+    const fake = core([tall]);
+    const els = {
+      root: sized(document.createElement('div'), WIDTH, HEIGHT),
+      live: sized(document.createElement('canvas'), WIDTH, HEIGHT),
+      composite: document.createElement('canvas'),
+      layer: document.createElement('div'),
+      overlay: document.createElement('div'),
+      pattern: document.createElement('div'),
+    };
+    const onVisible = vi.fn<(visible: Visible) => void>();
+    const session = new BoardSession('tableau', fake.backend);
+    session.open(fake.light());
+    // La vue de départ est déjà plus bas que la région du texte ne le laisse voir par sa ligne.
+    const engine = new CanvasEngine(session, new ViewStore(inside), els, {
+      onVisible,
+      onSelect: vi.fn(),
+    });
+    engine.setTools(TOOLS);
+    frames.run();
+    await tick();
+    frames.run(2);
+    expect(fake.reads.flat()).toContainEqual({ rx: 0, ry: 0 });
+    expect(onVisible.mock.lastCall![0].objects.map((o) => o.id)).toEqual(['t9']);
+  });
+
+  it('encadré du milieu au bas, son centre compris : il est pris', async () => {
+    const b = await board([tall], { tool: 'select' });
+    b.engine.setView(inside);
+    frames.run(2);
+    // Du plan (50, 1 050) à (450, 1 700) : le centre du texte (250, 1 170) est dedans.
+    b.drag([
+      [50, 50],
+      [250, 400],
+      [450, 700],
+    ]);
+    expect(b.hooks.onSelect).toHaveBeenLastCalledWith(['t9']);
+  });
+
+  it('touché au milieu : il est pris, comme par sa première ligne', async () => {
+    const b = await board([tall], { tool: 'select' });
+    b.engine.setView(inside);
+    frames.run(2);
+    b.drag([
+      [200, 300],
+      [200, 301],
+    ]);
+    expect(b.hooks.onSelect).toHaveBeenLastCalledWith(['t9']);
+  });
+});
+
+describe('objets et encre', () => {
+  it('la gomme ne prend que de l’encre : passée sur un post-it, elle n’écrit rien', async () => {
+    const b = await board([note, stroke('s1', 600, 600, 'a3')], { tool: 'eraser' });
+    b.drag([
+      [120, 120],
+      [200, 200],
+      [280, 280],
+    ]);
+    await tick();
+    expect(b.writes).toEqual([]);
+    expect(b.session.object('n1')).toBeDefined();
+  });
+
+  it('un objet écrit est donné à la vue dans le même tour, sans attendre une image', async () => {
+    const b = await board([note]);
+    b.hooks.onVisible.mockClear();
+    const moved = { ...b.session.object('n1')!, x: 400 };
+    void b.session.commit({ remove: [], put: [moved] });
+    // Aucune image n'a été jouée : la liste montée suit déjà le tableau.
+    expect(b.hooks.onVisible).toHaveBeenCalled();
+    expect(b.hooks.onVisible.mock.lastCall![0].objects.map((o) => o.x)).toEqual([400]);
+  });
+
+  it('la hauteur d’un texte est celle que l’écran lui a donnée', async () => {
+    const text = {
+      id: 't1',
+      type: 'text',
+      z: 'a1',
+      x: 50,
+      y: 50,
+      width: 200,
+      text: 'Long',
+      fontSize: 20,
+    };
+    const b = await board([text, note]);
+    const object = b.session.object('t1')!;
+    expect(b.engine.heightOf(object)).toBeNull();
+    const element = document.createElement('div');
+    element.dataset.id = 't1';
+    Object.defineProperty(element, 'offsetHeight', { value: 78 });
+    b.els.layer.append(element);
+    expect(b.engine.heightOf(object)).toBe(78);
+    // Un objet qui porte sa hauteur ne demande rien à l'écran.
+    expect(b.engine.heightOf(b.session.object('n1')!)).toBe(200);
   });
 });

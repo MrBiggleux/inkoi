@@ -8,11 +8,15 @@ import {
   MousePointer2,
   PenLine,
   Redo2,
+  Shapes,
   SlidersHorizontal,
+  StickyNote,
+  Type,
   Undo2,
   type LucideIcon,
 } from 'lucide-react';
 import {
+  Fragment,
   memo,
   useSyncExternalStore,
   type CSSProperties,
@@ -29,6 +33,7 @@ import { shortcutText, type ShortcutName } from '@/lib/shortcuts';
 import type { WhiteboardRegionSummary } from '@/lib/types';
 import type { BoardTool, ViewStore } from './engine';
 import { fromBounds, union, viewRect, type Rect } from './geometry';
+import { SHAPE_CHOICES, SHAPE_ICONS } from './shapeChoices';
 
 /*
  * Commandes posées sur le canevas du tableau blanc (ADR 0023 § 7) : la palette d'outils, en bas au
@@ -37,8 +42,8 @@ import { fromBounds, union, viewRect, type Rect } from './geometry';
  */
 
 /**
- * Outils de ce lot (W1.2). Post-it, forme, texte et connecteur viennent avec les lots W1.3 et
- * W1.4 : aucun bouton qui ne ferait rien d'ici là.
+ * Outils de la palette (§ 7) : ceux de l'encre (lot W1.2), puis post-it, forme et texte (lot
+ * W1.3). Le connecteur vient avec le lot W1.4 : aucun bouton qui ne ferait rien d'ici là.
  */
 const TOOLS: [BoardTool, LucideIcon, ShortcutName][] = [
   ['select', MousePointer2, 'boardSelect'],
@@ -47,7 +52,13 @@ const TOOLS: [BoardTool, LucideIcon, ShortcutName][] = [
   ['highlighter', Highlighter, 'boardHighlighter'],
   ['eraser', Eraser, 'boardEraser'],
   ['lasso', Lasso, 'boardLasso'],
+  ['note', StickyNote, 'whiteboardNote'],
+  ['shape', Shapes, 'whiteboardShape'],
+  ['text', Type, 'whiteboardText'],
 ];
+/** Rang du premier outil qui pose un objet : un trait le sépare des outils de l'encre. */
+const FIRST_OBJECT_TOOL = 6;
+
 const SIZES = [3, 6, 12];
 /** Encres du tableau : celle du texte du thème, puis `DRAWING_INKS` (ADR 0023 § 3, lot W1.2). */
 const BOARD_INKS = [AUTO_COLOR, ...DRAWING_INKS];
@@ -65,6 +76,9 @@ export interface PaletteProps {
   onEraser: (mode: EraserMode) => void;
   shapes: boolean;
   onShapes: (on: boolean) => void;
+  /** Ce que pose l'outil Forme : une forme de base, ou `frame`. */
+  shape: string;
+  onShape: (shape: string) => void;
   penOnly: boolean;
   onPenOnly: (on: boolean) => void;
   /** Tableau en lecture seule : seuls la main et le zoom servent. */
@@ -114,23 +128,28 @@ export const Palette = memo(function Palette(props: PaletteProps) {
 
   return (
     <div className="wb-palette" role="toolbar" aria-label={t('whiteboard.tools.label')}>
-      {TOOLS.map(([id, Icon, shortcut]) => {
+      {TOOLS.map(([id, Icon, shortcut], index) => {
         const disabled = props.locked && id !== 'hand';
         const label = t(`whiteboard.tools.${id}`);
+        // L'outil déjà choisi ouvre ses réglages (couleur, épaisseur, forme), comme le dit le § 7.
+        const settings = drawing || id === 'shape';
         return (
-          <button
-            key={id}
-            type="button"
-            className={`icon-btn${tool === id ? ' active' : ''}`}
-            title={t('common.withShortcut', { label, keys: shortcutText(shortcut, t) })}
-            aria-label={label}
-            aria-pressed={tool === id}
-            disabled={disabled}
-            // L'outil déjà choisi ouvre ses réglages (couleur, épaisseur), comme le dit le § 7.
-            onClick={(event) => (tool === id && drawing ? options.toggle(event) : props.onTool(id))}
-          >
-            <Icon size={16} aria-hidden />
-          </button>
+          <Fragment key={id}>
+            {index === FIRST_OBJECT_TOOL && <span className="wb-sep" aria-hidden />}
+            <button
+              type="button"
+              className={`icon-btn${tool === id ? ' active' : ''}`}
+              title={t('common.withShortcut', { label, keys: shortcutText(shortcut, t) })}
+              aria-label={label}
+              aria-pressed={tool === id}
+              disabled={disabled}
+              onClick={(event) =>
+                tool === id && settings ? options.toggle(event) : props.onTool(id)
+              }
+            >
+              <Icon size={16} aria-hidden />
+            </button>
+          </Fragment>
         );
       })}
       <span className="wb-sep" aria-hidden />
@@ -188,6 +207,34 @@ export const Palette = memo(function Palette(props: PaletteProps) {
           <div className="wb-options-row" title={t('ink.shapes.hint')}>
             <span>{t('ink.shapes.label')}</span>
             <Switch on={props.shapes} onChange={props.onShapes} label={t('ink.shapes.label')} />
+          </div>
+        )}
+        {tool === 'shape' && (
+          <div className="wb-options-column">
+            <span>{t('whiteboard.tools.shapeKind')}</span>
+            <div
+              className="wb-shape-choices"
+              role="group"
+              aria-label={t('whiteboard.tools.shapeKind')}
+            >
+              {SHAPE_CHOICES.map((id) => {
+                const Icon = SHAPE_ICONS[id];
+                const label = t(`whiteboard.shapes.${id}`);
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    className={`icon-btn${props.shape === id ? ' active' : ''}`}
+                    title={label}
+                    aria-label={label}
+                    aria-pressed={props.shape === id}
+                    onClick={() => props.onShape(id)}
+                  >
+                    <Icon size={16} aria-hidden />
+                  </button>
+                );
+              })}
+            </div>
           </div>
         )}
         {tool === 'eraser' && (

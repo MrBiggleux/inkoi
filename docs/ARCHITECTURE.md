@@ -2810,10 +2810,11 @@ Le bouton gomme des stylets (Surface Pen, Wacom) est reconnu via `event.buttons 
     reprise par le même rectangle (`sheetBox`). Images : à la résolution d'impression de la page la plus large.
     Décorations (#664) : dessinées après l'encre dans chaque sortie (« Décorations », plus bas).
 
-### Tableau blanc infini (ADR 0023, lots W1.1 et W1.2)
+### Tableau blanc infini (ADR 0023, lots W1.1 à W1.3)
 
 Type de page `whiteboard` (`PageKind::Whiteboard`) : un plan sans pages. Le lot W1.1 a posé **tout le cœur** ; le
-lot W1.2 (#620) la **vue** (« Vue », en fin de section). Format : [formats/whiteboard.md](formats/whiteboard.md) ;
+lot W1.2 (#620) la **vue** (« Vue », en fin de section), le lot W1.3 (#621) les **objets** dans cette vue, sans
+toucher au cœur. Format : [formats/whiteboard.md](formats/whiteboard.md) ;
 synchronisation : [SYNC-FORMAT.md](SYNC-FORMAT.md) § 5, « Tableaux blancs ».
 
 - **Contenu** (`WhiteboardContent`, schéma 1, `content.rs`) : `background` et `items`. Le cœur ne vérifie d'un
@@ -2882,26 +2883,45 @@ synchronisation : [SYNC-FORMAT.md](SYNC-FORMAT.md) § 5, « Tableaux blancs ».
   de fait ; sauvegarde `backups/notylus-<date>-<n°>-before-whiteboard-regions.db` d'abord, rien de rangé sans
   elle ; base ouverte quoi qu'il arrive ; ni la date ni le contenu ne changent. Ces tableaux sont cherchés dans
   le parcours de `pages` qui trouvait déjà les carnets à ranger (`notebooks_to_settle`), sans second parcours.
-- **Vue** (`src/features/whiteboard/`, lot W1.2) : chargée par `React.lazy` depuis `PageView` (son moteur est
-  dans son propre morceau), page large, en-tête de la page gardé, aucune barre au-dessus. Trois pièces hors de
-  React, reliées par `WhiteboardView.tsx` :
+- **Vue** (`src/features/whiteboard/`, lots W1.2 et W1.3) : chargée par `React.lazy` depuis `PageView` (son
+  moteur est dans son propre morceau), page large, en-tête de la page gardé, aucune barre au-dessus. Trois pièces
+  hors de React, reliées par `WhiteboardView.tsx` :
   - `session.ts`, le tableau ouvert : enveloppe et résumés, régions lues par lots à l'approche de l'écran et
     oubliées au-delà de 120 000 objets, écritures à la fin de chaque geste (`whiteboards_write`), annulation,
-    écriture refusée défaite et dite, tracé gardé quand sa région attend son journal, journal reçu repris sans
-    toucher à la vue ni au geste en cours. La région d'un tracé neuf n'est pas devinée : il attend la réponse du
-    cœur (ADR 0006) ;
+    écriture refusée défaite et dite, objet neuf gardé quand le tableau attend son journal, journal reçu repris
+    sans toucher à la vue ni au geste en cours. **Tracés et objets y passent par le même chemin.** La région d'un
+    objet neuf n'est pas devinée : il attend la réponse du cœur (ADR 0006), et une place demandée dans
+    l'empilement se montre sous une clé provisoire. Pour chaque objet dont une écriture est en route, il garde ce
+    que le cœur en a (`Flight`) : une écriture refusée y ramène l'écran, quand plus aucune autre ne nomme l'objet.
+    L'enveloppe et les résumés ne sont repris que d'une lecture de la page qui n'a croisé aucune écriture, faite
+    par lui (`refresh`, `pull`) ;
   - `engine.ts`, le canevas : encre en tuiles de 256 px à des paliers de zoom en puissances de deux, mémoire
     bornée (`tiles.ts` : 96 Mo × densité sur ordinateur, la moitié au doigt ou sous 4 Go, jamais moins d'une fois
     et demie la vue), tuile périmée gardée à l'écran jusqu'à son redessin, tracé en cours sur un canevas à part
     par le code des carnets, objets en HTML montés près de l'écran et peints en aplats dans les tuiles à 25 % et
     moins, gestes (stylet, doigt, pincement, paume, barre d'espace) ;
-  - `geometry.ts` et `model.ts`, purs : vue, bornes du zoom (2 % à 800 %) et du plan, régions à lire, lecteurs
-    des objets (ceux du tableau, pas ceux des carnets).
+  - `geometry.ts`, `model.ts` et `objects.ts`, purs : vue, bornes du zoom (2 % à 800 %) et du plan, régions à
+    lire, lecteurs des objets (ceux du tableau, pas ceux des carnets), création et gestes des objets (toujours à
+    partir de l'objet enregistré, qui repart entier), toucher et lasso, fusion du texte tapé avec un texte reçu,
+    place de la barre de la sélection (`placeBar`). Deux boîtes pour un objet : `objectBox`, la règle de
+    rangement du cœur (une ligne pour un texte), qui juge du bord du plan ; `reachBox`, ce qu'il occupe à l'écran
+    (un texte à sa hauteur mesurée ou estimée), qui décide du montage, du toucher et de la sélection.
+
+  **Objets** (lot W1.3). Le canevas de l'encre est au-dessus de la couche des objets (`ObjectsLayer.tsx`, sans
+  pointeur) : l'outil Sélection et le lasso trouvent ce qui est dessous par le calcul (`engine.pick`, tracés
+  d'abord), la gomme ne prend que de l'encre, et les outils post-it, forme et texte donnent à la vue un point ou
+  un rectangle (`onPlace`). Au-dessus de l'encre, `SelectionTools.tsx` pose le cadre d'un objet seul (huit
+  poignées, rotation) et la barre flottante ; plusieurs choses gardent le cadre du lasso des carnets. Un geste se
+  montre sans rien écrire (table `moving` pour les objets, canevas du dessus pour les tracés) et s'écrit une fois.
+  Le texte d'un objet s'écrit dans l'objet même, monté au-dessus de l'encre (`ObjectEditor.tsx` : champ non
+  contrôlé, écriture en différé, fusion à trois d'un texte reçu). Presse-papiers et dépôt sont pris sur la scène
+  (`copy`, `cut`, `paste`, `drop`), images par `importPageImage` des carnets (pièces jointes).
 
   `PageView` garde la vue montée quand la page est relue après une synchronisation (clé de l'article sans la
   révision, pour ce type seulement) : le nouveau contenu arrive par la prop `page`. Les panneaux de la coque
   lisent le tableau ouvert par `activeBoard.ts` (fond dans l'onglet Style, plan des cadres et nombre d'objets
-  dans l'onglet Infos), sans charger le moteur. La dernière vue est gardée dans `localStorage`
+  dans l'onglet Infos, objets à poser dans l'onglet Insérer : `InsertPanel.tsx` et `shapeChoices.ts`), sans
+  charger le moteur. La dernière vue est gardée dans `localStorage`
   (`viewMemory.ts`). `DRAWN_SCHEMAS` (`src/lib/pageKinds.ts`) n'a plus de ligne pour le tableau : entre les lots
   W1.1 et W1.2, elle valait 0 et le tableau s'ouvrait sans éditeur, comme une page d'un type inconnu. Le menu
   d'une page Tableau blanc ne propose ni export, ni impression, ni modèle (lots W1.5 et W1.8) ; la copie passe
@@ -2916,7 +2936,9 @@ synchronisation : [SYNC-FORMAT.md](SYNC-FORMAT.md) § 5, « Tableaux blancs ».
 - **Tests** : `whiteboard/tests.rs`, `ywhiteboard/tests.rs`, `archive/states_tests.rs`, `citations/tests.rs`,
   `search.rs` (cœur) ; `tests/whiteboard_sync.rs`, `tests/whiteboard_archive.rs` (synchronisation) ; `demoWhiteboard.test.ts`,
   `seedWhiteboard.test.ts`, `src/app/whiteboardView.test.tsx` et `src/features/whiteboard/*.test.ts(x)`
-  (interface : géométrie, tuiles, modèle, session, moteur, vue).
+  (interface : géométrie, tuiles, modèle, objets, session, moteur, vue, objets dans la vue), dont
+  `session.fuzz.test.ts` : des gestes tirés au hasard (graine fixe) devant un cœur lent et qui refuse, où l'écran
+  doit finir par dire ce que le cœur contient (`FUZZ_SUITES=600` pour la relecture).
 
 ## IA
 

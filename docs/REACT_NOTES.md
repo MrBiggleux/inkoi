@@ -441,6 +441,33 @@ Côté Angular, c'est la différence entre un `PUT` de toute la ressource et un 
 applique à son état ; le `pending` joue le rôle d'un `switchMap` qui ignore les réponses dépassées, sans annuler les
 requêtes, qui doivent toutes aboutir.
 
+### Un champ que l'on tape n'est pas contrôlé, et un geste ne s'écrit qu'à sa fin (#621)
+
+Les objets du tableau blanc (`features/whiteboard/`, lot W1.3) ont posé trois questions qu'Angular règle autrement.
+
+- **Le champ d'un post-it n'est pas contrôlé** (`ObjectEditor.tsx`). Un `<textarea value={…} onChange={…}>`
+  redessinerait l'objet à chaque frappe et replacerait le curseur dès que la valeur vient d'ailleurs. Ici le champ
+  porte `defaultValue`, ce qui est tapé vit dans une ref (`draft`), et React ne touche à `element.value` que pour y
+  fusionner un texte reçu d'un autre appareil, en replaçant lui-même le curseur (`setSelectionRange`). L'écriture
+  part 400 ms après la dernière frappe ; `usePendingEdit` la fait partir avant un changement de page. Côté Angular,
+  c'est un `FormControl` avec `{ emitEvent: false }` et un `debounceTime` ; côté C#, un `Timer` relancé à chaque
+  touche.
+- **Un geste se montre par un état, et s'écrit une fois.** Tirer un post-it ne passe pas par le magasin du
+  tableau : la vue tient une table `moving` (identifiant → objet déplacé), que la couche des objets lit à la place
+  de l'objet enregistré. Seuls les objets tirés changent de prop, donc seuls eux se redessinent (`memo` sur les
+  autres). Au relâchement, un seul `session.commit`. Pour qu'il n'y ait pas une image où l'objet revient à son
+  ancienne place, la liste des objets montés suit le magasin **dans le même rendu** que la fin de l'aperçu : le
+  moteur s'abonne au tableau et rappelle `onVisible` tout de suite, au lieu d'attendre son image suivante. Deux
+  `setState` faits dans le même évènement sont rendus ensemble.
+- **Le focus ne survit pas à l'élément qui le porte.** Quand l'objet choisi est supprimé, annulé ou retiré par un
+  autre appareil, son cadre est démonté : le navigateur rend le focus à `<body>`, sans évènement fiable. La vue
+  retient donc si le focus était chez elle (`focusin`, et `pointerdown` ailleurs pour l'oublier) et, après chaque
+  rendu (`useLayoutEffect` sans dépendances), le rend au canevas s'il est retombé sur `<body>`. Ce garde-fou vaut
+  mieux qu'un `focus()` ajouté à chaque endroit qui retire une sélection : il couvre ceux que l'on n'a pas prévus.
+- **Une référence « à rappel » rangée dans un état** (`const [el, setEl] = useState(null)` puis `ref={setEl}`)
+  relance un effet quand l'élément apparaît ou disparaît, ce qu'un `useRef` ne fait pas : la barre flottante s'en
+  sert pour poser un `ResizeObserver` sur elle-même et rester dans le canevas.
+
 ## Notions qui arriveront avec la refonte (phase 1 et suivantes)
 
 - **`useSyncExternalStore`** : la bonne façon de s'abonner à une source extérieure à React

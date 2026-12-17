@@ -1,6 +1,7 @@
 /**
- * Tableau blanc (ADR 0023) : la vue du lot W1.2 (canevas, outils, zoom), et le banc de mesure du
- * lot W1.0 (#618), qui compare cette vue au mode tableau des diagrammes.
+ * Tableau blanc (ADR 0023) : la vue du lot W1.2 (canevas, outils, zoom), les objets du lot W1.3
+ * (post-its, formes, textes, cadres, images, barre de la sélection), et le banc de mesure du lot
+ * W1.0 (#618), qui compare cette vue au mode tableau des diagrammes.
  */
 export const whiteboard = {
   canvas: 'Tableau blanc',
@@ -9,15 +10,20 @@ export const whiteboard = {
   empty: {
     title: 'Un plan sans bord, à vous de le remplir',
     draw: 'Dessiner',
+    note: 'Ajouter un post-it',
   },
   tools: {
     label: 'Outils du tableau',
-    select: 'Sélection : encadrer des tracés pour les déplacer',
+    select: 'Sélection : prendre un objet ou un tracé, ou en encadrer plusieurs, pour les déplacer',
     hand: 'Main : déplacer la vue',
     pen: 'Stylo',
     highlighter: 'Surligneur',
     eraser: 'Gomme',
-    lasso: 'Lasso : entourer des tracés pour les modifier',
+    lasso: 'Lasso : entourer des tracés et des objets pour les modifier',
+    note: 'Post-it',
+    shape: 'Forme',
+    text: 'Texte',
+    shapeKind: 'Forme à poser',
     options: 'Réglages de l’outil',
     ink: 'Encre',
     highlight: 'Couleur du surligneur',
@@ -50,8 +56,76 @@ export const whiteboard = {
     untitledFrame: 'Cadre sans titre',
     goTo: 'Aller au cadre « {title} »',
   },
+  shapes: {
+    rectangle: 'Rectangle',
+    rounded: 'Rectangle arrondi',
+    ellipse: 'Ellipse',
+    diamond: 'Losange',
+    triangle: 'Triangle',
+    hexagon: 'Hexagone',
+    star: 'Étoile',
+    cloud: 'Nuage',
+    frame: 'Cadre',
+  },
+  hues: {
+    none: 'Sans teinte',
+    yellow: 'Jaune',
+    orange: 'Orange',
+    red: 'Rouge',
+    pink: 'Rose',
+    purple: 'Violet',
+    blue: 'Bleu',
+    green: 'Vert',
+    brown: 'Brun',
+    gray: 'Gris',
+  },
+  bar: {
+    label: 'Sélection',
+    hue: 'Teinte',
+    fill: 'Contour ou remplissage',
+    outline: 'Contour',
+    filled: 'Rempli',
+    font: 'Police',
+    smaller: 'Texte plus petit',
+    larger: 'Texte plus grand',
+    bold: 'Gras',
+    align: 'Aligner',
+    front: 'Devant les autres objets (l’encre reste au-dessus)',
+    back: 'Derrière les autres objets',
+    delete: 'Supprimer',
+  },
+  align: {
+    left: 'Aligner à gauche',
+    centre: 'Centrer horizontalement',
+    right: 'Aligner à droite',
+    top: 'Aligner en haut',
+    middle: 'Centrer verticalement',
+    bottom: 'Aligner en bas',
+  },
+  selection: {
+    keyboard:
+      'Flèches pour déplacer (avec Maj, plus loin), plus et moins pour la taille, crochets pour pivoter, Entrée pour écrire, Suppr pour effacer, Échap pour désélectionner.',
+    unknownHelp:
+      'Cet objet vient d’une version plus récente d’Inkoi : il ne se modifie pas ici. Suppr supprime sa boîte, Échap désélectionne.',
+  },
+  insert: {
+    title: 'Poser sur le tableau',
+    basics: 'Notes et texte',
+    note: 'Post-it',
+    noteHint: 'Une note de couleur',
+    text: 'Texte',
+    textHint: 'Du texte libre, sans cadre',
+    frame: 'Cadre',
+    frameHint: 'Une zone titrée, qui entre dans le plan',
+    shapes: 'Formes',
+    media: 'Images',
+    image: 'Image',
+    imageHint: 'Depuis un fichier',
+    locked: 'Ce tableau attend ses dernières modifications : rien ne s’y pose encore.',
+  },
   objects: {
     withText: '{label} : {text}',
+    editor: 'Texte de : {label}',
     note: 'Post-it',
     shape: 'Forme',
     text: 'Texte',
@@ -60,15 +134,16 @@ export const whiteboard = {
     unknown: 'Objet créé par une version plus récente d’Inkoi',
     connector: 'Connecteur',
   },
+  imagesOnly: 'Seules les images se déposent sur un tableau blanc.',
   edge: 'Bord du tableau atteint : la sélection ne peut pas aller plus loin.',
   held: {
-    one: 'Ce tracé n’est pas encore enregistré : sa partie du tableau attend ses dernières modifications. Il le sera à leur arrivée, tant que cette page reste ouverte.',
+    one: 'Cet ajout n’est pas encore enregistré : sa partie du tableau attend ses dernières modifications. Il le sera à leur arrivée, tant que cette page reste ouverte.',
     other:
-      'Ces {n} tracés ne sont pas encore enregistrés : leur partie du tableau attend ses dernières modifications. Ils le seront à leur arrivée, tant que cette page reste ouverte.',
+      'Ces {n} ajouts ne sont pas encore enregistrés : leur partie du tableau attend ses dernières modifications. Ils le seront à leur arrivée, tant que cette page reste ouverte.',
   },
   heldLost: {
-    one: 'Un tracé n’a pas pu être enregistré avant de quitter le tableau.',
-    other: '{n} tracés n’ont pas pu être enregistrés avant de quitter le tableau.',
+    one: 'Un ajout n’a pas pu être enregistré avant de quitter le tableau.',
+    other: '{n} ajouts n’ont pas pu être enregistrés avant de quitter le tableau.',
   },
   stats: 'tuiles {tiles} · {used} / {budget} Mo · oubliées {evicted} · régions {regions}',
   prototype: {

@@ -19,6 +19,7 @@ import {
   tileWorld,
   viewRect,
   zoomAt,
+  placeBar,
 } from './geometry';
 
 // Géométrie du tableau blanc (ADR 0023 § 3 et § 6) : zoom sous le pointeur, bornes du zoom et du
@@ -171,5 +172,58 @@ describe('tuiles', () => {
   it('couvre la vue de tuiles', () => {
     const view = { tx: 640, ty: 400, zoom: 1 };
     expect(tilesFor(viewRect(view, 1280, 800), 0)).toHaveLength(6 * 4);
+  });
+});
+
+describe('place de la barre de la sélection', () => {
+  const canvas = { width: 634, height: 510 };
+  const bar = { width: 300, height: 40 };
+  // Haut de la palette et du coin : rien ne se pose dessous.
+  const floor = 450;
+  const at = (top: number, bottom: number, centre = 300) =>
+    placeBar({ top, bottom, centre }, canvas, bar, floor, 12, 50);
+
+  it('au-dessus de la sélection, en laissant la place de la poignée de rotation', () => {
+    expect(at(200, 300)).toEqual({ left: 150, top: 200 - 50 - 12 - 40 });
+  });
+
+  it('dessous quand il n’y a pas la place au-dessus', () => {
+    expect(at(60, 200)).toEqual({ left: 150, top: 212 });
+  });
+
+  it('ni au-dessus ni dessous : en haut du canevas, jamais sur la palette', () => {
+    // Un cadre qui remplit l'écran.
+    expect(at(20, 480)).toEqual({ left: 150, top: 8 });
+    // Dessous, elle tiendrait dans le canevas mais couvrirait les outils.
+    const low = at(60, 400);
+    expect(low.top).toBe(8);
+    expect(low.top + bar.height).toBeLessThanOrEqual(floor - 12);
+    // Sélection sous la palette : la place « au-dessus » serait sur elle.
+    expect(at(505, 600).top).toBe(8);
+  });
+
+  it('sa hauteur réelle compte : deux rangées ne tiennent pas où une tenait', () => {
+    expect(at(110, 300).top).toBe(8);
+    expect(placeBar({ top: 110, bottom: 300, centre: 300 }, canvas, bar, floor, 12, 0).top).toBe(
+      58,
+    );
+    const tall = { width: 300, height: 90 };
+    expect(placeBar({ top: 100, bottom: 300, centre: 300 }, canvas, tall, floor, 12, 0).top).toBe(
+      312,
+    );
+    expect(placeBar({ top: 100, bottom: 340, centre: 300 }, canvas, tall, floor, 12, 0).top).toBe(
+      8,
+    );
+  });
+
+  it('ne sort ni à gauche ni à droite', () => {
+    expect(at(200, 300, 20).left).toBe(8);
+    expect(at(200, 300, 630).left).toBe(634 - 8 - 300);
+  });
+
+  it('sans commandes connues en bas, la limite est le bas du canevas', () => {
+    expect(placeBar({ top: 60, bottom: 440, centre: 300 }, canvas, bar, Infinity, 12, 50).top).toBe(
+      452,
+    );
   });
 });

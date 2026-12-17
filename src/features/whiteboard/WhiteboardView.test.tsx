@@ -1,6 +1,7 @@
 // La vue du tableau blanc (ADR 0023, lot W1.2) montée pour de bon devant le moteur de
 // démonstration : ouverture sans écriture, outils du lot, objets à leur place, clavier, dernière
-// vue gardée sur l'appareil, attente d'un journal, journal reçu pendant un tracé.
+// vue gardée sur l'appareil, attente d'un journal, journal reçu pendant un tracé. Les objets du
+// lot W1.3 (création, sélection, texte, collage, dépôt) : `WhiteboardObjects.test.tsx`.
 //
 // jsdom ne fait ni mise en page ni dessin : le canevas reçoit une taille posée à la main, les
 // images (`requestAnimationFrame`) sont jouées par l'essai, et le contexte 2D est un simulacre.
@@ -198,15 +199,20 @@ describe('ouvrir un tableau', () => {
     expect(view()).toEqual({ zoom: 1, tx: WIDTH / 2 - 410, ty: HEIGHT / 2 - 260 });
   });
 
-  it('propose les six outils du lot, et rien qui ne fasse rien', async () => {
+  it('propose les outils de l’encre puis ceux des objets, et rien qui ne fasse rien', async () => {
     await mount(await makeBoard(FULL));
+    // § 7 : sélection, main, stylo, surligneur, gomme, lasso, post-it, forme, texte. Le
+    // connecteur vient au lot W1.4 : pas de bouton d'ici là.
     expect(tools().map((button) => button.getAttribute('aria-label'))).toEqual([
-      'Sélection : encadrer des tracés pour les déplacer',
+      'Sélection : prendre un objet ou un tracé, ou en encadrer plusieurs, pour les déplacer',
       'Main : déplacer la vue',
       'Stylo',
       'Surligneur',
       'Gomme',
-      'Lasso : entourer des tracés pour les modifier',
+      'Lasso : entourer des tracés et des objets pour les modifier',
+      'Post-it',
+      'Forme',
+      'Texte',
       'Réglages de l’outil',
     ]);
     // Le stylo est choisi ; le zoom : pourcentage, tout afficher, mini-carte.
@@ -245,13 +251,13 @@ describe('ouvrir un tableau', () => {
     expect($('.wb-object[data-id="ailleurs"]')).toBeNull();
   });
 
-  it('tableau vide : une phrase et une action, « Dessiner »', async () => {
+  it('tableau vide : une phrase et deux actions, « Dessiner » et « Ajouter un post-it »', async () => {
     await mount(await makeBoard(null));
     expect($('.wb-empty .empty-title')!.textContent).toBe(
       'Un plan sans bord, à vous de le remplir',
     );
     const actions = all('.wb-empty button');
-    expect(actions.map((b) => b.textContent)).toEqual(['Dessiner']);
+    expect(actions.map((b) => b.textContent)).toEqual(['Dessiner', 'Ajouter un post-it']);
     key(canvas(), { key: 'v' });
     act(() => actions[0].click());
     expect($('.wb-empty')).toBeNull();
@@ -353,25 +359,27 @@ describe('dessiner', () => {
     expect(spies.write).toHaveBeenCalledTimes(calls);
   });
 
-  it('lasso puis Suppr : les tracés choisis partent, les objets restent', async () => {
+  it('lasso puis Suppr : tracés et objets choisis partent, l’objet inconnu reste', async () => {
     const page = await makeBoard(FULL);
     await mount(page);
     key(canvas(), { key: 'l' });
-    // Une boucle autour du tracé s1 (420 à 500), qui englobe aussi le bas du post-it.
+    // Une boucle autour du tracé s1 (420 à 500), du post-it et de l'objet inconnu.
     const { tx, ty } = view();
     const at = (x: number, y: number): [number, number] => [x + tx, y + ty];
     drag([at(90, 90), at(540, 90), at(540, 470), at(90, 470), at(90, 90)]);
     const box = $('.lasso-box')!;
-    expect(box.getAttribute('aria-label')).toBe('Sélection : 1 élément');
+    expect(box.getAttribute('aria-label')).toBe('Sélection : 2 éléments');
     expect(document.activeElement).toBe(box);
     key(box, { key: 'Delete' });
     await settle();
-    expect(written()).toMatchObject({ removed: ['s1'], items: [] });
+    expect(written()).toMatchObject({ removed: ['s1', 'n1'], items: [] });
     expect($('.lasso-box')).toBeNull();
     expect(document.activeElement).toBe(canvas());
     const { items } = (await backend.getPage(page.id)).content as { items: { id: string }[] };
     expect(items.map((item) => item.id)).toEqual(['c1', 'c2', 'k1']);
-    expect($('.wb-object[data-id="n1"]')).not.toBeNull();
+    expect($('.wb-object[data-id="n1"]')).toBeNull();
+    // Entouré lui aussi, l'objet d'une version plus récente n'a pas été pris (§ 3).
+    expect($('.wb-object[data-id="x1"]')).not.toBeNull();
   });
 
   it('une sélection dupliquée part sans clé d’empilement : le cœur pose la copie devant', async () => {
@@ -539,7 +547,8 @@ describe('clavier', () => {
     expect(spies.write).toHaveBeenCalledTimes(1);
   });
 
-  const focused = () => (document.activeElement as HTMLElement).dataset.id;
+  // L'objet atteint est choisi : c'est son cadre qui a le focus.
+  const focused = () => (document.activeElement as HTMLElement).dataset.selected;
   const tab = (shiftKey = false) => {
     const event = key(document.activeElement!, { key: 'Tab', shiftKey });
     act(() => frames.run(2));
@@ -559,6 +568,7 @@ describe('clavier', () => {
     // Maj + Tab revient en arrière.
     tab(true);
     expect(focused()).toBe('i1');
+    expect(document.activeElement!.className).toContain('lasso-box');
     // Rien ne s'écrit en parcourant les objets.
     expect(spies.write).not.toHaveBeenCalled();
     // Échap rend le focus au canevas, d'où Maj + Tab sort sans être retenu.
@@ -678,6 +688,9 @@ describe('tableau qui attend ses journaux', () => {
       true,
       true,
       true,
+      true,
+      true,
+      true,
       false,
     ]);
     expect(tools()[1].getAttribute('aria-pressed')).toBe('true');
@@ -747,7 +760,7 @@ describe('tableau qui attend ses journaux', () => {
     act(() => root.unmount());
     root = createRoot(host);
     expect(useToasts.getState().toasts.map((toast) => toast.message)).toEqual([
-      'Un tracé n’a pas pu être enregistré avant de quitter le tableau.',
+      'Un ajout n’a pas pu être enregistré avant de quitter le tableau.',
     ]);
   });
 });

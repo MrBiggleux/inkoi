@@ -32,11 +32,12 @@ import {
 } from './geometry';
 import {
   boardStroke,
-  objectBox,
+  reachBox,
   type BoardConnector,
   type BoardObject,
   type BoardStroke,
 } from './model';
+import { objectAt, objectsInLoop, type Placeable } from './objects';
 import type { BoardSession, StrokePatch } from './session';
 import {
   TileCache,
@@ -65,9 +66,18 @@ import {
  * Gestes : le stylet dessine ; le doigt déplace la vue quand « stylet seulement » est actif ; un
  * second contact abandonne le tracé et pince (zoom) ; barre d'espace, bouton du milieu ou outil
  * Main : déplacement. Rien ne s'écrit pendant un geste : `session.commit` à sa fin.
+ *
+ * Objets (lot W1.3) : le canevas de l'encre est au-dessus d'eux, c'est donc lui qui reçoit le
+ * pointeur. L'outil Sélection et le lasso cherchent ce qui est dessous par le calcul (`pick`),
+ * tracés d'abord puisqu'ils sont dessinés au-dessus ; la gomme ne prend que de l'encre. Les
+ * outils post-it, forme et texte tirent un rectangle (ou un simple clic) que la vue remplit.
  */
 
-export type BoardTool = 'select' | 'hand' | 'pen' | 'highlighter' | 'eraser' | 'lasso';
+export type BoardTool =
+  'select' | 'hand' | 'pen' | 'highlighter' | 'eraser' | 'lasso' | 'note' | 'shape' | 'text';
+
+/** Outils qui posent un objet. */
+const PLACING: Partial<Record<BoardTool, true>> = { note: true, shape: true, text: true };
 
 export interface ToolState {
   tool: BoardTool;
@@ -83,6 +93,8 @@ export interface ToolState {
   penOnly: boolean;
   /** Tableau en lecture seule (il attend son journal) : la vue bouge, rien ne se dessine. */
   locked: boolean;
+  /** Ce que pose l'outil Forme : une forme de la bibliothèque, ou un cadre. */
+  frame: boolean;
 }
 
 export interface EngineElements {
@@ -113,6 +125,13 @@ export interface EngineHooks {
   onFirstFrame?: () => void;
   /** Un tracé vient d'être écrit (l'état vide disparaît, la vue reprend le focus). */
   onDrawn?: () => void;
+  /** Outil post-it, forme ou texte : le rectangle tiré, ou le point d'un simple clic. */
+  onPlace?: (kind: Placeable, at: Rect | Point) => void;
+  /**
+   * Outil Sélection : ce qui vient d'être pris sous le pointeur est tiré. `done` : au
+   * relâchement. Pendant le geste, la vue le montre sans rien écrire.
+   */
+  onDrag?: (dx: number, dy: number, done: boolean) => void;
 }
 
 export interface EngineStats {
@@ -139,6 +158,8 @@ const HOLD_MS = 550;
 const HOLD_TOLERANCE = 4;
 /** Geste plus petit que ça (pixels) : un toucher, qui prend le tracé dessous. */
 const TAP = 6;
+/** Marge du toucher autour d'un objet, en unités du plan : le titre d'un cadre, au-dessus de lui. */
+const TITLE_REACH = 48;
 /** Pas du motif du fond, en unités du plan. */
 const PATTERN_STEP = 32;
 
@@ -185,6 +206,22 @@ type Gesture =
       shape: 'lasso' | 'box';
       points: Point[];
     }
+  | {
+      kind: 'place';
+      pointerId: number;
+      pointerType: string;
+      what: Placeable;
+      from: Point;
+      to: Point;
+    }
+  | {
+      kind: 'drag';
+      pointerId: number;
+      pointerType: string;
+      from: Point;
+      /** Le pointeur a assez bougé : c'est un déplacement, plus un simple toucher. */
+      moved: boolean;
+    }
   | { kind: 'pinch'; distance: number; zoom: number; x: number; y: number };
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -216,10 +253,13 @@ export class CanvasEngine {
   private transform: Transform | null = null;
   private sizes: ResizeObserver;
   private theme: MutationObserver;
+  private unsubscribe: () => void;
   private tween = 0;
   private destroyed = false;
   /** Barre d'espace tenue : le glisser déplace la vue, quel que soit l'outil. */
   private space = false;
+  /** Dernier déplacement d'un geste de l'outil Sélection : celui qui s'écrit au relâchement. */
+  private lastDrag: Point | null = null;
   private tools: ToolState = {
     tool: 'pen',
     ink: AUTO_COLOR,
@@ -229,6 +269,7 @@ export class CanvasEngine {
     shapes: true,
     penOnly: false,
     locked: false,
+    frame: false,
   };
 
   constructor(
@@ -249,6 +290,9 @@ export class CanvasEngine {
     if (look) this.theme.observe(look, { attributes: true });
     this.resize();
     this.watchDensity();
+    // Objet créé, déplacé ou retiré : la liste montée suit dans le même rendu que le geste, sans
+    // attendre l'image suivante (un objet déplacé ne repasse pas par son ancienne place).
+    this.unsubscribe = session.subscribe(() => this.syncVisible());
   }
 
   /**
@@ -285,6 +329,7 @@ export class CanvasEngine {
     this.stopHold();
     this.sizes.disconnect();
     this.theme.disconnect();
+    this.unsubscribe();
     this.density?.();
     cancelAnimationFrame(this.frame);
     cancelAnimationFrame(this.tween);
@@ -398,7 +443,7 @@ export class CanvasEngine {
     const colors = this.colors;
     if (level <= FAR_LEVEL)
       for (const object of this.session.objectsIn(rect)) {
-        const box = objectBox(object);
+        const box = reachBox(object);
         const width = box.x1 - box.x0;
         const height = box.y1 - box.y0;
         if (object.kind === 'frame' || object.kind === 'unknown') {
@@ -604,12 +649,33 @@ export class CanvasEngine {
     const far = level <= FAR_LEVEL;
     const margin = Math.max(rect.x1 - rect.x0, rect.y1 - rect.y0) * 0.25;
     const around = grown(rect, margin);
+    // Un texte compte pour toute sa hauteur : il reste monté quand on descend dedans. Par son
+    // estimation seule : à chaque image, on ne demande pas sa hauteur à l'écran (mise en page).
     const objects = far ? [] : this.session.objectsIn(around);
     const key = far ? 'far' : `${this.session.snapshot()}|${objects.map((o) => o.id).join(',')}`;
     if (key === this.visibleKey) return;
     this.visibleKey = key;
     this.hooks.onVisible({ objects, connectors: far ? [] : this.session.connectors });
   }
+
+  /** Liste des objets à monter, recalculée tout de suite (le tableau vient de changer). */
+  private syncVisible() {
+    if (this.destroyed || !this.width || !this.height) return;
+    const view = this.store.get();
+    this.emitVisible(levelFor(view.zoom), viewRect(view, this.width, this.height));
+  }
+
+  /**
+   * Hauteur affichée d'un objet, en unités du plan : celle qu'il porte, sinon celle que l'écran
+   * a donnée à son texte (un texte grandit vers le bas, § 3). `null` : pas monté.
+   */
+  heightOf = (object: BoardObject): number | null => {
+    if (object.height !== null) return object.height;
+    const element = this.els.layer.querySelector<HTMLElement>(
+      `[data-id="${CSS.escape(object.id)}"]`,
+    );
+    return element && element.offsetHeight > 0 ? element.offsetHeight : null;
+  };
 
   /** Se résout à l'image qui suit celle où tout ce que montre la vue est lu et peint. */
   painted() {
@@ -801,6 +867,9 @@ export class CanvasEngine {
     const g = this.gesture;
     this.gesture = null;
     if (g?.kind === 'erase') this.dropOverlay();
+    // Déplacement abandonné : ce qui était tiré revient à sa place, rien n'est écrit.
+    if (g?.kind === 'drag' && g.moved) this.hooks.onDrag?.(0, 0, false);
+    this.lastDrag = null;
     this.liveContext();
     this.drawPreview();
   }
@@ -880,6 +949,22 @@ export class CanvasEngine {
       this.drawEraser(point);
       return;
     }
+    if (PLACING[tools.tool]) {
+      const what: Placeable =
+        tools.tool === 'shape' && tools.frame ? 'frame' : (tools.tool as Placeable);
+      this.gesture = { kind: 'place', pointerId, pointerType, what, from: point, to: point };
+      return;
+    }
+    if (tools.tool === 'select') {
+      // Sur un tracé ou un objet : il est pris, et le geste le déplace. Dans le vide : un
+      // rectangle de sélection.
+      const hit = this.pick(point);
+      if (hit) {
+        this.hooks.onSelect([hit]);
+        this.gesture = { kind: 'drag', pointerId, pointerType, from: point, moved: false };
+        return;
+      }
+    }
     if (tools.tool === 'lasso' || tools.tool === 'select') {
       const shape = tools.tool === 'lasso' ? 'lasso' : 'box';
       this.gesture = { kind: 'loop', pointerId, pointerType, shape, points: [point] };
@@ -945,6 +1030,21 @@ export class CanvasEngine {
       if (g.shape === 'lasso') for (const e of events) g.points.push(this.toPoint(e));
       else g.points[1] = point;
       this.drawLoop(g.shape === 'lasso' ? g.points : boxLoop(g.points[0], point));
+      return;
+    }
+    if (g.kind === 'place') {
+      g.to = this.toPoint(event);
+      // Un texte se pose d'un clic : il n'a pas de hauteur à tirer.
+      if (g.what !== 'text') this.drawLoop(boxLoop(g.from, g.to));
+      return;
+    }
+    if (g.kind === 'drag') {
+      const point = this.toPoint(event);
+      const zoom = this.store.get().zoom;
+      if (!g.moved && Math.hypot(point.x - g.from.x, point.y - g.from.y) * zoom < TAP) return;
+      g.moved = true;
+      this.lastDrag = { x: point.x - g.from.x, y: point.y - g.from.y };
+      this.hooks.onDrag?.(this.lastDrag.x, this.lastDrag.y, false);
       return;
     }
     if (g.kind === 'erase') {
@@ -1018,6 +1118,25 @@ export class CanvasEngine {
       this.drawPreview();
       return this.hooks.onSelect(this.loopSelection(g.shape, g.points));
     }
+    if (g.kind === 'place') {
+      this.liveContext();
+      const zoom = this.store.get().zoom;
+      const tap =
+        g.what === 'text' ||
+        (Math.abs(g.to.x - g.from.x) * zoom < TAP && Math.abs(g.to.y - g.from.y) * zoom < TAP);
+      const rect = {
+        x0: Math.min(g.from.x, g.to.x),
+        y0: Math.min(g.from.y, g.to.y),
+        x1: Math.max(g.from.x, g.to.x),
+        y1: Math.max(g.from.y, g.to.y),
+      };
+      return this.hooks.onPlace?.(g.what, tap ? { x: g.from.x, y: g.from.y } : rect);
+    }
+    if (g.kind === 'drag') {
+      if (g.moved && this.lastDrag) this.hooks.onDrag?.(this.lastDrag.x, this.lastDrag.y, true);
+      this.lastDrag = null;
+      return;
+    }
     if (g.kind === 'erase') {
       const patch: StrokePatch = { remove: [], put: [...this.extra.values()] };
       for (const id of this.hidden) if (!this.extra.has(id)) patch.remove.push(id);
@@ -1060,6 +1179,31 @@ export class CanvasEngine {
     if (box) this.inkChanged(box, true);
   }
 
+  /**
+   * Ce qui est sous un point : le tracé du dessus d'abord (l'encre est dessinée au-dessus des
+   * objets), sinon l'objet du dessus. Un tracé illisible en partie n'est pas pris.
+   */
+  pick(point: Point): string | null {
+    const zoom = this.store.get().zoom;
+    const reach = 4 / zoom;
+    const around = {
+      x0: point.x - reach,
+      y0: point.y - reach,
+      x1: point.x + reach,
+      y1: point.y + reach,
+    };
+    const under = this.session
+      .strokesIn(around)
+      .filter((s) => s.intact && strokeHit(s, { ...point, p: 0.5 }, reach));
+    const top = under[under.length - 1];
+    if (top) return top.id;
+    // De loin, les objets ne sont que des aplats dans les tuiles : rien à prendre.
+    if (levelFor(zoom) <= FAR_LEVEL) return null;
+    // Marge : le titre d'un cadre est posé au-dessus de sa boîte.
+    const objects = this.session.objectsIn(grown(around, TITLE_REACH), this.heightOf);
+    return objectAt(objects, point, this.heightOf, reach)?.id ?? null;
+  }
+
   private loopSelection(shape: 'lasso' | 'box', points: Point[]): string[] {
     const zoom = this.store.get().zoom;
     const loop = shape === 'lasso' ? points : boxLoop(points[0], points[1] ?? points[0]);
@@ -1068,18 +1212,21 @@ export class CanvasEngine {
     if (!box) return [];
     const tap = (box.x1 - box.x0) * zoom < TAP && (box.y1 - box.y0) * zoom < TAP;
     if (tap) {
-      // Un toucher prend le tracé dessous, celui du dessus d'abord.
-      const reach = 4 / zoom;
-      const under = this.session
-        .strokesIn(grown(box, reach))
-        .filter((s) => s.intact && strokeHit(s, { ...points[0], p: 0.5 }, reach));
-      const top = under[under.length - 1];
-      return top ? [top.id] : [];
+      // Un toucher prend ce qui est dessous, celui du dessus d'abord.
+      const hit = this.pick(points[0]);
+      return hit ? [hit] : [];
     }
-    return strokesInLasso(
+    const strokes = strokesInLasso(
       this.session.strokesIn(box).filter((s) => s.intact),
       loop,
     );
+    if (levelFor(zoom) <= FAR_LEVEL) return strokes;
+    // Par ce que chaque objet occupe (`objectsIn`), comme le toucher : un texte haut encadré du
+    // milieu au bas est pris, son centre étant dans la boucle.
+    return [
+      ...strokes,
+      ...objectsInLoop(this.session.objectsIn(box, this.heightOf), loop, this.heightOf),
+    ];
   }
 
   /* ------------------------------------------------------------------- Sélection */

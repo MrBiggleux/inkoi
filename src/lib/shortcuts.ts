@@ -251,6 +251,18 @@ const DEFS = {
   whiteboardFit: { combo: { shift: true, key: '1' } },
   whiteboardFitSelection: { combo: { shift: true, key: '2' } },
   whiteboardNext: { combo: { key: 'Tab' }, also: { shift: true, key: 'Tab' } },
+  /**
+   * Objets du tableau (ADR 0023 § 6 et § 7, lot W1.3) : une lettre par outil de pose, les flèches
+   * pour déplacer l'objet choisi (Maj : grand pas), Entrée pour écrire dedans, et Alt + F10 pour
+   * aller à la barre de la sélection (Tab, lui, passe à l'objet suivant).
+   */
+  whiteboardNote: { combo: { key: 'N' } },
+  whiteboardShape: { combo: { key: 'R' } },
+  whiteboardFrame: { combo: { key: 'F' } },
+  whiteboardText: { combo: { key: 'T' } },
+  whiteboardMove: { combo: { key: 'ArrowRight' }, also: { shift: true, key: 'ArrowRight' } },
+  whiteboardEdit: { combo: { key: 'Enter' } },
+  whiteboardBar: { combo: { alt: true, key: 'F10' } },
   /** Note rapide (#298) : aussi raccourci global si le réglage l'active (`quick_note.rs`). */
   quickNote: { combo: { mod: true, alt: true, key: 'N' } },
 } satisfies Record<string, ShortcutDef>;
@@ -373,6 +385,13 @@ export const SHORTCUT_GROUPS: {
       'whiteboardFit',
       'whiteboardFitSelection',
       'whiteboardNext',
+      'whiteboardNote',
+      'whiteboardShape',
+      'whiteboardFrame',
+      'whiteboardText',
+      'whiteboardMove',
+      'whiteboardEdit',
+      'whiteboardBar',
     ],
   },
   { id: 'tree', names: ['rename', 'pageMenu', 'movePage', 'nestPage'] },

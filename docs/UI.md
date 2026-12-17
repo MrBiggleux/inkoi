@@ -116,8 +116,12 @@ une **surface de contenu** (`.main`). Tout est dans `styles/shell.css`.
   commandes sur lui, pas dans une barre au-dessus : outils en bas au centre, zoom en bas à droite, à 16 px du bord,
   en `.icon-btn` et `.segmented`, portés par `--shadow-md`. Les réglages d'un outil s'ouvrent en popover depuis
   l'outil. Les replis (outils à gauche, zoom au-dessus) se règlent sur la largeur du canevas (requête de
-  conteneur), pas sur celle de la fenêtre : un panneau ouvert le réduit autant. Modèle :
-  `features/whiteboard/whiteboard.css`.
+  conteneur), pas sur celle de la fenêtre : un panneau ouvert le réduit autant. Une palette plus large que le
+  canevas défile sur une ligne (§ 8), sans se replier en rangées. Une **barre flottante** près de ce qui est
+  choisi (`.wb-bar`) reprend la carte de la palette, n'existe que pendant une sélection, ne montre que les
+  commandes que la sélection accepte, se pose au-dessus de la sélection, sinon dessous, sinon en haut du canevas,
+  **jamais sur les commandes du bas**, et défile elle aussi sur une ligne. Modèle :
+  `features/whiteboard/whiteboard.css`, `placeBar` (`geometry.ts`).
 - **En-tête de section.** Bas de casse, `0.75rem` / `600`, `var(--text-muted)`. **Jamais de capitales**
   (`text-transform: uppercase`) : DESIGN §3 proscrit les en-têtes d'outil de développeur. Dans un panneau,
   `.panel-heading` ; une section repliable reprend `.info-heading` / `.info-toggle` (`panels.css`).

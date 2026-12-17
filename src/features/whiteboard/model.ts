@@ -10,9 +10,10 @@ export { BACKGROUNDS, readBackground, type Background } from './background';
  *
  * Rien n'est perdu ni réécrit par surprise :
  * - chaque objet lu garde l'objet enregistré tel quel (`raw`) ; un tracé que l'on modifie repart
- *   avec tous ses champs, connus ou non (`strokeItem`) ;
+ *   avec tous ses champs, connus ou non (`strokeItem`) ; un objet aussi (`objects.ts` part
+ *   toujours de `raw`) ;
  * - un objet d'un type inconnu qui a une boîte se dessine en pointillés ; sans boîte, il n'est pas
- *   dessiné ; dans les deux cas aucun outil de ce lot ne l'écrit ;
+ *   dessiné ; dans les deux cas aucun outil ne l'écrit, et seule sa boîte se supprime ;
  * - un tracé dont un point est illisible se dessine avec les autres, et aucun outil ne le prend
  *   (`intact` faux) : le réécrire perdrait ce point.
  */
@@ -238,6 +239,14 @@ export function readConnector(item: unknown): BoardConnector | null {
   };
 }
 
+/** Tout ce qui se pose sur le tableau et s'écrit par `whiteboards_write` : un tracé ou un objet. */
+export type BoardItem = BoardStroke | BoardObject;
+
+export const isStroke = (item: BoardItem): item is BoardStroke => 'points' in item;
+
+/** L'objet JSON à écrire (entier, champs inconnus compris). */
+export const itemRaw = (item: BoardItem): RawItem => (isStroke(item) ? strokeItem(item) : item.raw);
+
 /** Ordre d'empilement : par clé `z`, comparée comme un texte, puis par identifiant. */
 export const byStack = (a: { z: string; id: string }, b: { z: string; id: string }) =>
   a.z < b.z ? -1 : a.z > b.z ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
@@ -265,6 +274,55 @@ export function objectBox(object: BoardObject): Rect {
   const halfHeight = (object.width / 2) * sin + (height / 2) * cos;
   return { x0: cx - halfWidth, y0: cy - halfHeight, x1: cx + halfWidth, y1: cy + halfHeight };
 }
+
+/**
+ * Hauteur crédible d'un texte, sans le mesurer : assez de lignes pour ses paragraphes, à sa
+ * largeur et à sa taille. Volontairement large (une lettre comptée à 0,6 de sa hauteur) : elle
+ * sert à savoir si le texte touche l'écran, pas à le dessiner.
+ */
+export function estimatedTextHeight(text: string, width: number, fontSize: number): number {
+  const perLine = Math.max(1, Math.floor(width / (fontSize * 0.6)));
+  let lines = 0;
+  for (const paragraph of text.split('\n'))
+    lines += Math.max(1, Math.ceil(paragraph.length / perLine));
+  return lines * fontSize * LINE_HEIGHT;
+}
+
+/**
+ * Ce qu'un objet occupe à l'écran, pour savoir s'il touche un rectangle (montage, toucher,
+ * sélection). `objectBox` suit la règle de rangement du cœur, qui ne donne qu'une ligne à un
+ * texte (§ 3) : un texte de quatre-vingt-dix lignes y tient en une, et serait démonté dès que sa
+ * première ligne sort de l'écran. Ici, sa hauteur est celle que l'écran a mesurée si elle est
+ * connue, et jamais moins que l'estimation.
+ */
+/** Hauteur estimée d'un texte, calculée une fois par objet lu (le même tant qu'il n'est pas relu). */
+const estimates = new WeakMap<BoardObject, number>();
+
+export function reachBox(object: BoardObject, measured?: number | null): Rect {
+  if (object.height !== null) return objectBox(object);
+  const size = fontSizeOf(object);
+  let estimated = estimates.get(object);
+  if (estimated === undefined) {
+    estimated = Math.max(estimatedTextHeight(object.text, object.width, size), size * LINE_HEIGHT);
+    estimates.set(object, estimated);
+  }
+  return objectBox({ ...object, height: Math.max(estimated, measured ?? 0) });
+}
+
+/** Boîte d'un tracé ou d'un objet dans le plan. */
+export const itemBox = (item: BoardItem): Rect => (isStroke(item) ? item.box : objectBox(item));
+
+/** Taille du texte d'un objet qui n'en porte pas, en unités du plan (14 : celle d'un diagramme). */
+const FONT_SIZES: Record<ObjectKind, number> = {
+  note: 20,
+  shape: 14,
+  text: DEFAULT_FONT_SIZE,
+  image: 14,
+  frame: 16,
+  unknown: 14,
+};
+export const fontSizeOf = (object: Pick<BoardObject, 'kind' | 'fontSize'>) =>
+  object.fontSize ?? FONT_SIZES[object.kind];
 
 /** Objets d'une région ou de l'enveloppe, triés par empilement. */
 export function readItems(items: readonly unknown[]): {

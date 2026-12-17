@@ -112,5 +112,12 @@ export const shortcuts: Messages['shortcuts'] = {
     whiteboardFit: 'Tabla: prikaži sve',
     whiteboardFitSelection: 'Tabla: zumiraj na izbor',
     whiteboardNext: 'Tabla: sledeći ili prethodni objekat',
+    whiteboardNote: 'Tabla: samolepljiva beleška',
+    whiteboardShape: 'Tabla: oblik',
+    whiteboardFrame: 'Tabla: okvir',
+    whiteboardText: 'Tabla: tekst',
+    whiteboardMove: 'Tabla: pomeranje izabranog objekta (strelice; sa Shift, veći korak)',
+    whiteboardEdit: 'Tabla: pisanje u izabranom objektu',
+    whiteboardBar: 'Tabla: prelazak na traku izbora',
   },
 };

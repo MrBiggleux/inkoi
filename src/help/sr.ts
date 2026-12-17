@@ -350,7 +350,7 @@ export const sr: HelpContent = {
       summary:
         'Platno bez ivica za crtanje olovkom, mišem ili prstom: pomeranje, zum, mastilo, gumica i laso.',
       keywords:
-        'tabla bela tabla whiteboard beskonačno platno crtanje olovka mastilo marker gumica laso zum pomeranje ruka mini-mapa okvir beleška pozadina tačke mreža linije prikaži sve dlan',
+        'tabla bela tabla whiteboard beskonačno platno crtanje olovka mastilo marker gumica laso zum pomeranje ruka mini-mapa okvir beleška oblik tekst slika nalepi nijansa poravnaj ispred iza pozadina tačke mreža linije prikaži sve dlan',
       blocks: [
         {
           type: 'p',
@@ -363,13 +363,16 @@ export const sr: HelpContent = {
             '**Zum**, od 2% do 800%: {key:mod} + točkić ili štipanje, pod pokazivačem; {key:whiteboardZoom} na tastaturi. {key:whiteboardZoomReset} vraća na 100%, {key:whiteboardFit} prikazuje celu tablu, {key:whiteboardFitSelection} izbor. **Mini-mapa** se otvara pored zuma.',
             '**Crtanje**: {key:boardPen} olovka, {key:boardHighlighter} marker, {key:boardEraser} gumica (po potezu ili po oblasti), {key:boardLasso} laso, {key:boardSelect} izbor pravougaonikom. Kliknite ponovo na olovku ili marker za boju i debljinu. Zadržan na mestu, potez postaje čista linija, strelica, pravougaonik ili krug.',
             '**Olovkom**: pri prvom potezu olovke uključuje se „Samo olovka”; dlan se zanemaruje, a prst pomera prikaz.',
-            '**Izbor**: prevucite ga da ga pomerite, njegove ručke da mu promenite veličinu ili ga okrenete; Del ga briše, {key:duplicate} ga duplira. {key:undo} i {key:redo} poništavaju i vraćaju.',
+            '**Objekti**: {key:whiteboardNote} samolepljiva beleška, {key:whiteboardShape} oblik (kliknite ponovo na alatku da izaberete koji), {key:whiteboardFrame} okvir, {key:whiteboardText} tekst. Klik postavlja objekat, prevlačenje mu daje veličinu; kursor je odmah u njegovom tekstu. Kartica **Umetni** nudi isto, i **slike**. Mastilo se uvek crta iznad objekata.',
+            '**Nalepljivanje** ({key:paste}): slika postaje slika, tekst samolepljiva beleška (dug tekst, slobodan tekst), objekti kopirani sa table ostaju objekti. Datoteka slike može i da se spusti na tablu.',
+            '**Izbor**: alatka {key:boardSelect} uzima ono što dodirnete, ili uokviruje više stvari kada krenete iz praznog; laso zaokružuje poteze i objekte. Prevucite ga da ga pomerite, njegove ručke da mu promenite veličinu ili ga okrenete; Del ga briše, {key:duplicate} ga duplira. Strelice pomeraju izabrani objekat ({key:whiteboardMove}), {key:whiteboardEdit} otvara njegov tekst. {key:undo} i {key:redo} poništavaju i vraćaju.',
+            '**Traka izbora**: nijansa, kontura ili ispuna, font, veličina teksta, podebljano, poravnanje, ispred ili iza ostalih objekata, brisanje. {key:whiteboardBar} vodi tastaturu do nje.',
             '**Pozadina** (bez pozadine, tačke, mreža, linije): kartica **Stil**. **Pregled** okvira i broj objekata: kartica **Info**; klik na okvir vodi prikaz do njega. {key:whiteboardNext} prelazi sa objekta na objekat, prvo okviri.',
           ],
         },
         {
           type: 'p',
-          text: 'Poslednji prikaz (položaj i zum) čuva se samo na ovom uređaju: pomeranje ne menja tablu. Samolepljive beleške, tekstovi, oblici, okviri, slike i spojnice primljene table prikazuju se na svom mestu; njihovo pravljenje i izvoz table stižu u nekoj od narednih verzija. Bele table već napravljene u [dijagramu](#diagrams) i dalje se menjaju kao ranije.',
+          text: 'Poslednji prikaz (položaj i zum) čuva se samo na ovom uređaju: pomeranje ne menja tablu. Spojnice primljene table prikazuju se na svom mestu; njihovo pravljenje i izvoz table stižu u nekoj od narednih verzija. Bele table već napravljene u [dijagramu](#diagrams) i dalje se menjaju kao ranije.',
         },
       ],
     },

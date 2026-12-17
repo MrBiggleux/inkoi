@@ -349,7 +349,7 @@ export const fr: HelpContent = {
       summary:
         'Un plan sans bord pour dessiner au stylet, à la souris ou au doigt : déplacement, zoom, encre, gomme et lasso.',
       keywords:
-        'tableau blanc whiteboard canevas infini plan sans bord dessiner stylet encre stylo surligneur gomme lasso zoom déplacer main mini-carte cadre post-it fond points quadrillage lignes tout afficher paume',
+        'tableau blanc whiteboard canevas infini plan sans bord dessiner stylet encre stylo surligneur gomme lasso zoom déplacer main mini-carte cadre post-it note forme texte image coller teinte aligner devant derrière fond points quadrillage lignes tout afficher paume',
       blocks: [
         {
           type: 'p',
@@ -362,13 +362,16 @@ export const fr: HelpContent = {
             '**Zoomer**, de 2 % à 800 % : {key:mod} + molette ou pincement, sous le pointeur ; {key:whiteboardZoom} au clavier. {key:whiteboardZoomReset} revient à 100 %, {key:whiteboardFit} montre tout le tableau, {key:whiteboardFitSelection} la sélection. La **mini-carte** s’ouvre à côté du zoom.',
             '**Dessiner** : {key:boardPen} stylo, {key:boardHighlighter} surligneur, {key:boardEraser} gomme (par tracé ou par zone), {key:boardLasso} lasso, {key:boardSelect} sélection par un rectangle. Cliquez de nouveau sur le stylo ou le surligneur pour sa couleur et son épaisseur. Tenu immobile, un trait devient une ligne, une flèche, un rectangle ou un cercle nets.',
             '**Au stylet** : dès le premier stylet, « Stylet seul » s’active ; la paume est ignorée et le doigt déplace la vue.',
-            '**Sélection** : glissez-la pour la déplacer, ses poignées pour la redimensionner ou la faire pivoter ; Suppr l’efface, {key:duplicate} la duplique. {key:undo} et {key:redo} annulent et rétablissent.',
+            '**Objets** : {key:whiteboardNote} post-it, {key:whiteboardShape} forme (cliquez de nouveau sur l’outil pour choisir laquelle), {key:whiteboardFrame} cadre, {key:whiteboardText} texte. Un clic pose l’objet, un glisser lui donne sa taille ; le curseur est aussitôt dans son texte. L’onglet **Insérer** propose les mêmes, et les **images**. L’encre se dessine toujours au-dessus des objets.',
+            '**Coller** ({key:paste}) : une image devient une image, un texte un post-it (un texte long, un texte libre), des objets copiés d’un tableau restent des objets. Un fichier d’image se dépose aussi sur le tableau.',
+            '**Sélection** : l’outil {key:boardSelect} prend ce que l’on touche, ou encadre plusieurs choses en partant du vide ; le lasso entoure tracés et objets. Glissez-la pour la déplacer, ses poignées pour la redimensionner ou la faire pivoter ; Suppr l’efface, {key:duplicate} la duplique. Les flèches déplacent l’objet choisi ({key:whiteboardMove}), {key:whiteboardEdit} ouvre son texte. {key:undo} et {key:redo} annulent et rétablissent.',
+            '**Barre de la sélection** : teinte, contour ou remplissage, police, taille du texte, gras, aligner, devant ou derrière les autres objets, supprimer. {key:whiteboardBar} y amène le clavier.',
             '**Fond** (aucun, points, quadrillage, lignes) : onglet **Style**. **Plan** des cadres et nombre d’objets : onglet **Infos** ; un clic sur un cadre y amène la vue. {key:whiteboardNext} passe d’un objet à l’autre, cadres d’abord.',
           ],
         },
         {
           type: 'p',
-          text: 'La dernière vue (position et zoom) est gardée sur cet appareil seulement : se déplacer ne modifie pas le tableau. Les post-its, textes, formes, cadres, images et connecteurs d’un tableau reçu s’affichent à leur place ; les créer, et exporter un tableau, viendra dans une prochaine version. Les tableaux blancs déjà créés dans un [diagramme](#diagrams) restent modifiables comme avant.',
+          text: 'La dernière vue (position et zoom) est gardée sur cet appareil seulement : se déplacer ne modifie pas le tableau. Les connecteurs d’un tableau reçu s’affichent à leur place ; les créer, et exporter un tableau, viendra dans une prochaine version. Les tableaux blancs déjà créés dans un [diagramme](#diagrams) restent modifiables comme avant.',
         },
       ],
     },

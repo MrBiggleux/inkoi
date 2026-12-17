@@ -111,5 +111,12 @@ export const shortcuts = {
     whiteboardFit: 'Tableau blanc : tout afficher',
     whiteboardFitSelection: 'Tableau blanc : zoom sur la sélection',
     whiteboardNext: 'Tableau blanc : objet suivant ou précédent',
+    whiteboardNote: 'Tableau blanc : post-it',
+    whiteboardShape: 'Tableau blanc : forme',
+    whiteboardFrame: 'Tableau blanc : cadre',
+    whiteboardText: 'Tableau blanc : texte',
+    whiteboardMove: 'Tableau blanc : déplacer l’objet choisi (flèches ; avec Maj, grand pas)',
+    whiteboardEdit: 'Tableau blanc : écrire dans l’objet choisi',
+    whiteboardBar: 'Tableau blanc : aller à la barre de la sélection',
   },
 };

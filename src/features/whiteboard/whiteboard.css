@@ -179,7 +179,8 @@
 }
 .wb-frame-title {
   position: absolute;
-  bottom: 100%;
+  /* Un peu au-dessus du bord : le trait d'un cadre choisi ne barre pas son titre. */
+  bottom: calc(100% + 4px);
   left: 0;
   max-width: 100%;
   overflow: hidden;
@@ -188,6 +189,39 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Objet en cours d'écriture : monté au-dessus de l'encre, à l'échelle de la vue, avec son champ
+   à la place du texte. Le champ prend la police, la taille et la couleur de l'objet. */
+.wb-editing {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+.wb-object.editing {
+  overflow: visible;
+  user-select: text;
+}
+.wb-editor {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  text-align: inherit;
+  resize: none;
+}
+.wb-frame-title:has(.wb-editor) {
+  width: 100%;
+  overflow: visible;
+}
+
 /* Objet d'un type que cette version ne connaît pas (ADR 0023 § 3) : sa boîte, en pointillés. */
 .wb-object.unknown {
   border: var(--border-width) dashed var(--text-muted);
@@ -219,8 +253,9 @@
 }
 
 /* Contraste élevé : les teintes s'effacent, les traits restent nets. */
+/* `!important` : la teinte d'un objet est posée en style sur l'élément, qui l'emporterait. */
 [data-palette^='contraste'] :is(.wb-object, .wb-connector) {
-  --wb-hue: var(--text);
+  --wb-hue: var(--text) !important;
 }
 [data-palette^='contraste'] .wb-object.note {
   border: var(--border-line);
@@ -228,6 +263,210 @@
 }
 [data-palette^='contraste'] .wb-outline:not(.ghost, .hollow) {
   fill: var(--bg);
+}
+
+/* Cadre d'un objet seul : celui du lasso des carnets (`.lasso-box`, `.lasso-handle`), sans voile
+   sur l'objet, avec une poignée par côté et par coin. */
+.wb-object-box {
+  background: transparent;
+}
+.wb-object-box.fixed {
+  border-style: dotted;
+  cursor: default;
+}
+/* Un cadre choisi : le trait suit le sien, et son intérieur laisse passer le pointeur vers ce
+   qu'il contient. Seuls ses bords, son titre et ses poignées le prennent. */
+.wb-object-box.hollow {
+  pointer-events: none;
+}
+.wb-object-box.hollow:focus-visible {
+  outline-offset: 0;
+}
+.wb-object-box.hollow > .lasso-handle,
+.wb-edge {
+  pointer-events: auto;
+}
+.wb-edge {
+  position: absolute;
+  cursor: move;
+  touch-action: none;
+}
+.wb-edge:is(.top, .bottom) {
+  right: 0;
+  left: 0;
+  height: 16px;
+}
+.wb-edge:is(.left, .right) {
+  top: 0;
+  bottom: 0;
+  width: 16px;
+}
+.wb-edge.top {
+  top: -8px;
+}
+.wb-edge.bottom {
+  bottom: -8px;
+}
+.wb-edge.left {
+  left: -8px;
+}
+.wb-edge.right {
+  right: -8px;
+}
+.wb-edge.title {
+  right: 0;
+  bottom: 100%;
+  left: 0;
+}
+/* La poignée de rotation passe avant celle du haut : la zone de toucher de l'une recouvrirait
+   l'autre. Remontée, chacune garde sa zone utile, au doigt aussi. */
+.wb-object-box .lasso-rotate {
+  top: -44px;
+  z-index: 2;
+}
+.wb-handle {
+  z-index: 1;
+  width: 14px;
+  height: 14px;
+}
+/* Zone de toucher de 44 px autour de chaque poignée. */
+.wb-handle::after {
+  inset: -15px;
+}
+.wb-handle:is(.nw, .n, .ne) {
+  top: -8px;
+}
+.wb-handle:is(.sw, .s, .se) {
+  bottom: -8px;
+}
+.wb-handle:is(.nw, .w, .sw) {
+  left: -8px;
+}
+.wb-handle:is(.ne, .e, .se) {
+  right: -8px;
+}
+.wb-handle:is(.n, .s) {
+  left: calc(50% - 7px);
+  cursor: ns-resize;
+}
+.wb-handle:is(.e, .w) {
+  top: calc(50% - 7px);
+  cursor: ew-resize;
+}
+/* Objet petit à l'écran : seules les poignées des coins restent, pour ne pas se chevaucher. */
+.wb-object-box.narrow .wb-handle:is(.n, .s),
+.wb-object-box.flat .wb-handle:is(.e, .w) {
+  display: none;
+}
+.wb-handle:is(.nw, .se) {
+  cursor: nwse-resize;
+}
+.wb-handle:is(.ne, .sw) {
+  cursor: nesw-resize;
+}
+
+/* Barre flottante de la sélection (§ 7) : la carte de la palette, posée près de ce qui est
+   choisi. Elle passe sur deux rangées quand le canevas est étroit. */
+.wb-bar-place {
+  position: absolute;
+  z-index: 6;
+  width: max-content;
+  max-width: calc(100% - 16px);
+}
+.wb-bar {
+  --control-h: var(--wb-control);
+  display: flex;
+  /* Trop large pour le canevas : elle défile sur une ligne (docs/UI.md § 8), sans se replier en
+     rangées qui couvriraient le tableau. */
+  flex-wrap: nowrap;
+  align-items: center;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  gap: 2px;
+  padding: 4px;
+  border: var(--border-line);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-md);
+}
+.wb-bar > * {
+  flex: none;
+}
+.wb-bar .segmented button {
+  font-size: 0.75rem;
+}
+.wb-bar-font {
+  min-width: 96px;
+}
+/* Pastille de la teinte choisie, et pastilles à choisir : les teintes du thème (`--hue-*`). */
+.wb-hue-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--wb-hue);
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+.wb-hues,
+.wb-aligns {
+  display: grid;
+  grid-template-columns: repeat(5, auto);
+  gap: 6px;
+  padding: 8px;
+}
+.wb-aligns {
+  grid-template-columns: repeat(3, auto);
+  gap: 2px;
+}
+.wb-hue {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 2px solid var(--bg-elev);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--wb-hue, var(--bg-elev)) 70%, var(--bg-elev));
+  box-shadow: 0 0 0 1px var(--border-strong);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.wb-hue.active {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.wb-hue:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.wb-hue-name {
+  display: none;
+}
+/* Contraste élevé : les teintes s'effacent, leur nom reste. */
+[data-palette^='contraste'] .wb-hues {
+  grid-template-columns: repeat(2, auto);
+}
+[data-palette^='contraste'] .wb-hue:not(.none) {
+  width: auto;
+  height: var(--control-h);
+  padding: 0 10px;
+  border: var(--border-line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  box-shadow: none;
+  color: var(--text);
+}
+[data-palette^='contraste'] .wb-hue.active {
+  border-color: var(--accent);
+}
+[data-palette^='contraste'] .wb-hue-name {
+  display: inline;
+  font-size: 0.8125rem;
+}
+[data-palette^='contraste'] .wb-hue-dot {
+  --wb-hue: var(--text) !important;
+}
+.wb-stage.importing {
+  cursor: progress;
 }
 
 /* Commandes posées sur le canevas : outils en bas au centre, zoom en bas à droite. */
@@ -247,7 +486,15 @@
   bottom: 16px;
   left: 50%;
   z-index: 5;
+  /* Plus large que le canevas (dix commandes sur un téléphone) : elle défile sur une ligne
+     (docs/UI.md § 8), sans se replier en rangées. */
+  max-width: calc(100% - 32px);
+  overflow-x: auto;
+  scrollbar-width: none;
   transform: translateX(-50%);
+}
+.wb-palette > * {
+  flex: none;
 }
 .wb-palette .icon-btn,
 .wb-history .icon-btn {
@@ -322,7 +569,7 @@
   vector-effect: non-scaling-stroke;
 }
 
-/* État vide : une phrase et une action ; il laisse passer le stylet. */
+/* État vide : une phrase et deux actions ; il laisse passer le stylet. */
 .wb-empty {
   position: absolute;
   inset: 0;
@@ -350,10 +597,25 @@
   justify-content: space-between;
   gap: 12px;
 }
-.wb-options-row > span {
+.wb-options-row > span,
+.wb-options-column > span {
   color: var(--text-muted);
   font-size: 0.75rem;
   font-weight: 600;
+}
+.wb-options-column {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.wb-shape-choices {
+  display: grid;
+  grid-template-columns: repeat(5, var(--wb-control));
+  gap: 2px;
+}
+.wb-shape-choices .icon-btn {
+  width: var(--wb-control);
+  height: var(--wb-control);
 }
 .wb-swatch-auto {
   background: var(--text);
@@ -406,10 +668,37 @@
       bottom: calc(16px + (var(--wb-control) + 16px) * 2);
     }
   }
+  /* Bords d'un cadre choisi : plus larges au doigt. */
+  .wb-edge:is(.top, .bottom) {
+    height: 28px;
+  }
+  .wb-edge:is(.left, .right) {
+    width: 28px;
+  }
+  .wb-edge.top {
+    top: -14px;
+  }
+  .wb-edge.bottom {
+    bottom: -14px;
+  }
+  .wb-edge.left {
+    left: -14px;
+  }
+  .wb-edge.right {
+    right: -14px;
+  }
   .wb-zoom button,
-  .wb-options .segmented button {
+  .wb-options .segmented button,
+  .wb-bar .segmented button {
     min-width: 44px;
     min-height: 44px;
+  }
+  .wb-hue {
+    width: 44px;
+    height: 44px;
+  }
+  .wb-bar-font {
+    height: 44px;
   }
   .wb-options .swatch {
     width: 32px;

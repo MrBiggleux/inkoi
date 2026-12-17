@@ -63,6 +63,9 @@ export function core(items: unknown[], background = 'dots') {
   /** Refus de la prochaine écriture, et réponse retouchée (identifiant renommé). */
   const next: { error?: unknown; patch?: (written: WhiteboardWritten) => WhiteboardWritten } = {};
   const backend: BoardBackend = {
+    async getPage() {
+      return { content: lightWhiteboard(content) };
+    },
     async getWhiteboardRegions(_id, keys) {
       reads.push(keys);
       return whiteboardRegions(content, keys);

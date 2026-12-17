@@ -3,8 +3,8 @@
 Contenu JSON d'une page de type `whiteboard` (ADR 0023 § 3, lot W1.1, #619) : un plan sans pages, où l'on pose
 des tracés, des post-its, des formes, des textes, des images, des cadres et des connecteurs. Le cœur Rust en est
 la source de vérité : il valide le contenu, range les objets, tient l'empilement et les bornes
-(`crates/inkoi-core/src/whiteboard.rs`, `content.rs`). La vue (`src/features/whiteboard/`, lot W1.2, #620) le lit
-par régions et l'écrit objet par objet (« Ce que fait la vue », plus bas).
+(`crates/inkoi-core/src/whiteboard.rs`, `content.rs`). La vue (`src/features/whiteboard/`, lots W1.2 et W1.3, #620
+et #621) le lit par régions et l'écrit objet par objet (« Ce que fait la vue », plus bas).
 
 ```jsonc
 {
@@ -327,38 +327,74 @@ Une version d'Inkoi qui ne connaît pas le type garde la page telle quelle, enti
 réécrire. Une fois à jour, la base range ces tableaux à l'ouverture (`settle_inline_whiteboards`), après une
 sauvegarde étiquetée `before-whiteboard-regions`, sans changer ni leur date ni leur contenu.
 
-## Ce que fait la vue (lot W1.2)
+## Ce que fait la vue (lots W1.2 et W1.3)
 
-La vue (`src/features/whiteboard/`, #620) ouvre une page Tableau blanc sur un canevas infini. Ce qu'elle lit et
-écrit du format :
+La vue (`src/features/whiteboard/`, #620 et #621) ouvre une page Tableau blanc sur un canevas infini. Ce qu'elle
+lit et écrit du format :
 
 - **Lecture** : la page légère (enveloppe et résumé des régions), puis `whiteboards_regions` pour les régions de
   l'écran et de leur couronne, par lots. « Tout afficher » et la mini-carte ne lisent que les bornes des résumés et
   des cadres.
-- **Écriture** : `whiteboards_write`, à la fin de chaque geste, jamais pendant. Ce lot n'écrit que des **tracés**
-  (`items` : le tracé entier, avec tous ses champs, connus ou non ; `removed`) et le **fond** (`background`).
-  Un tracé neuf part sans `z` : le cœur le pose devant et rend sa clé et sa région. Un tracé coupé par la gomme
-  garde son identifiant pour son premier morceau ; les suivants en reçoivent un, avec la même clé `z`.
-- **Objets** (post-it, forme, texte, image, cadre, connecteur) : affichés à leur place, montés seulement près de
-  l'écran, jamais écrits par ce lot. Ils se créent et se modifient au lot W1.3.
-- **Objet d'un type inconnu** : une boîte en pointillés s'il a `x`, `y`, `width` et `height`, rien sinon. Jamais
-  écrit. Un type connu auquel il manque un champ de sa boîte se dessine de même.
+- **Écriture** : `whiteboards_write`, à la fin de chaque geste, jamais pendant (décision de l'auteur, #621) : un
+  déplacement, un redimensionnement, une rotation ou une sélection déplacée se dessinent à l'écran sans passer
+  par le cœur, et s'écrivent une fois. `items` porte l'objet **entier**, avec tous ses champs, connus ou non ;
+  `removed`, les identifiants retirés ; `background`, le fond.
+- **Tracés** : un tracé neuf part sans `z` : le cœur le pose devant et rend sa clé et sa région. Un tracé coupé
+  par la gomme garde son identifiant pour son premier morceau ; les suivants en reçoivent un, avec la même clé `z`.
+  La gomme ne prend que de l'encre.
+- **Objets** (post-it, forme, texte, image, cadre ; lot W1.3) : créés, déplacés, redimensionnés, tournés, teintés,
+  réécrits. Ce que la vue écrit, par type :
+
+  | Type    | Champs écrits à la création                                                                          | Remarques                                                                        |
+  | ------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+  | `note`  | `x`, `y`, `width`, `height`, `rotate`, `hue` (`yellow`), `text`, `fontSize` (20), `bold`             | 200 × 200 d'un clic                                                              |
+  | `shape` | `shape`, `x`, `y`, `width`, `height`, `rotate`, `hue` (`blue`), `fill`, `text`, `bold`               | `shape` : une forme de base, identifiant de `diagram/library.ts` ; 160 × 90      |
+  | `text`  | `x`, `y`, `width` (320), `text`, `fontSize` (24), `font` (`inter`), `hue` (`null`), `rotate`, `bold` | pas de `height` : il grandit vers le bas ; laissé vide, il est retiré            |
+  | `frame` | `x`, `y`, `width`, `height`, `title`, `hue` (`null`)                                                 | pas de `rotate` : un cadre ne tourne pas ; il ne possède rien et se déplace seul |
+  | `image` | `ref`, `x`, `y` (centre), `width`, `ratio`, `rotate`                                                 | `ref` : une pièce jointe (ADR 0020), jamais l'image elle-même                    |
+
+  `fontSize` s'écrit sur une forme quand on change la taille de son texte ; `font` ne s'écrit que sur un texte.
+  Les nombres sont arrondis au dixième. Une valeur que la barre de la sélection ne sait pas régler pour un type
+  n'est jamais écrite dans cet objet.
+
+- **Empilement** : la vue ne calcule aucune clé. Un objet neuf part sans `z` (le cœur le pose devant). « Devant »
+  et « Derrière » envoient l'objet sans `z`, avec une place (`places` : `front` ou `back`) ; en attendant la
+  réponse, l'objet se montre à la place demandée sous une clé provisoire, qui n'est jamais écrite. La place
+  `above` n'est pas demandée par cette version. **L'encre se dessine au-dessus des objets**, quelle que soit sa
+  clé `z` (tuiles de canevas pour l'encre, éléments HTML pour les objets) : une clé ne se compare qu'entre objets,
+  ou entre tracés (ADR 0023, « Constats du lot W1.3 », à confirmer par l'auteur).
+- **Texte** (`text`, ou `title` d'un cadre) : envoyé entier, 400 ms après la dernière frappe ; le cœur en déduit
+  la différence pour son `Y.Text`. Ce qui est tapé part aussi quand le champ est quitté, avant de changer de page
+  ou d'onglet et avant de fermer l'application. Un texte reçu d'un autre appareil pendant la frappe est fusionné
+  avec ce qui est tapé, dans le champ, avant d'être renvoyé.
+- **Collage** (ADR 0023 § 8) : une image devient un objet `image` (pièce jointe) ; un texte, un `note`, ou un
+  `text` au-delà de 280 caractères ou de 8 lignes ; des objets copiés d'un tableau (type
+  `application/x-inkoi-whiteboard` du presse-papiers : `{ "items": [...] }`, objets entiers sans `z`) sont posés
+  sous de nouveaux identifiants. Un fichier d'image déposé depuis une autre application devient une image ; un
+  autre fichier n'est pas importé, et un glisser parti de la fenêtre n'importe jamais rien.
+- **Objet d'un type inconnu** : une boîte en pointillés s'il a `x`, `y`, `width` et `height`, rien sinon. Aucun
+  outil ne l'écrit : il ne se déplace pas, ne se teinte pas, n'est pas pris par le lasso ni copié. Touché, il est
+  choisi seul, et seule sa boîte se supprime (`removed`) ; « Annuler » le rend tel quel. Un type connu auquel il
+  manque un champ de sa boîte se dessine et se traite de même.
+- **Connecteurs** : affichés, jamais écrits par cette version (lot W1.4). Le `point` de leurs bouts n'est donc
+  pas réécrit quand l'objet relié bouge ; tant que cet objet est lu, le connecteur le suit à l'écran.
 - **Tracé dont un point est illisible** : dessiné avec ses autres points ; ni la gomme ni le lasso ne le prennent,
   le réécrire perdrait ce point.
-- **Empilement** : l'encre se dessine au-dessus des objets, quelle que soit sa clé `z` (tuiles de canevas pour
-  l'encre, éléments HTML pour les objets). Entre tracés, et entre objets, l'ordre est celui des clés.
 - **Encres** : `currentColor` (l'encre du texte du thème) et `DRAWING_INKS`, surligneurs `HIGHLIGHTERS`
-  (`contentColors.ts`), celles du mode tableau des diagrammes.
-- **Bornes du plan** : un tracé s'arrête au bord, une sélection déplacée aussi ; rien n'est envoyé au cœur pour être
-  refusé (`whiteboardOutOfBounds`).
+  (`contentColors.ts`), celles du mode tableau des diagrammes. **Teintes** des objets : `DiagramHue` (`--hue-*`),
+  effacées en contraste élevé.
+- **Bornes du plan** : un tracé s'arrête au bord, une sélection déplacée aussi ; un objet seul qui en sortirait
+  n'est pas écrit. Rien n'est envoyé au cœur pour être refusé (`whiteboardOutOfBounds`).
 - **Attente d'un journal** : `pages_awaits_journal` vrai (enveloppe ou région), la vue est en lecture seule, avec
   l'avis et « Faire une copie modifiable ». Une écriture refusée entre-temps (`awaitingJournal`) est défaite à
-  l'écran et dite ; un tracé neuf reste affiché et repart quand l'attente est levée.
-- **« Annuler » ou « Rétablir » refusé** : l'écran revient à ce qu'il était avant lui, rien n'est gardé pour plus
-  tard, et le geste garde sa place dans l'historique (un geste neuf refusé, lui, en sort).
-- **Lecture et écriture croisées** : pour les tracés d'une écriture partie ou revenue pendant qu'une lecture de
-  région était en route, ce qui est à l'écran fait foi, quel que soit l'ordre des réponses ; la région est relue
-  ensuite.
+  l'écran et dite ; un tracé ou un objet neuf reste affiché et repart quand l'attente est levée.
+- **Écriture refusée** : l'écran revient à ce que le cœur a, pour chaque objet qu'aucune autre écriture en route
+  ne nomme (deux écritures du même objet refusées coup sur coup ne laissent rien que le cœur n'a pas). Un geste
+  est à annuler si le cœur l'a, à rétablir s'il l'a eu, et sort de l'historique s'il ne l'a jamais eu.
+- **Lecture et écriture croisées** : pour les tracés et les objets d'une écriture partie ou revenue pendant
+  qu'une lecture de région était en route, ce qui est à l'écran fait foi, quel que soit l'ordre des réponses ; la
+  région est relue ensuite. L'enveloppe et les résumés ne sont repris que d'une lecture de la page qui n'a croisé
+  aucune écriture, faite par la vue une fois ses écritures revenues.
 - **Identifiant renommé** (`renamed`) : les régions concernées sont relues.
 - **Dernière vue** : hors du contenu, dans le stockage local de l'appareil (`notylus.whiteboard.views`).
 - **Page entière** (copie, « Dupliquer ») : l'enveloppe plus les objets de toutes les régions, sans `regions`

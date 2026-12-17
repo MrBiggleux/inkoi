@@ -2,8 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { lightWhiteboard, whiteboardRegions, writeWhiteboard } from '@/lib/backend/demoWhiteboard';
 import { BackendError } from '@/lib/backend/errors';
 import type { RegionKey, WhiteboardWrite, WhiteboardWritten } from '@/lib/types';
-import type { Rect } from './geometry';
+import { IDENTITY } from '@/features/ink/lasso';
+import { regionsToRead, type Rect } from './geometry';
 import { boardStroke, type BoardStroke } from './model';
+import { newObject, retextObject, transformObject } from './objects';
 import { BoardSession, type BoardBackend } from './session';
 
 // Le tableau ouvert (`session.ts`) devant un cœur imité par le moteur de démonstration
@@ -59,6 +61,8 @@ function core(items: unknown[], background = 'dots') {
   let content: unknown = { schema: 1, background, items };
   const reads: RegionKey[][] = [];
   const writes: Partial<WhiteboardWrite>[] = [];
+  /** Lectures de la page légère (l'enveloppe relue par le tableau). */
+  const pages = { count: 0 };
   /** Refus de la prochaine écriture, et réponse retouchée (identifiant renommé). */
   const next: { error?: unknown; patch?: (written: WhiteboardWritten) => WhiteboardWritten } = {};
   /**
@@ -67,6 +71,11 @@ function core(items: unknown[], background = 'dots') {
    */
   const gate = { held: false, waiting: [] as (() => void)[] };
   const backend: BoardBackend = {
+    async getPage() {
+      pages.count++;
+      if (gate.held) await new Promise<void>((resolve) => gate.waiting.push(resolve));
+      return { content: lightWhiteboard(content) };
+    },
     async getWhiteboardRegions(_id, keys) {
       reads.push(keys);
       const found = whiteboardRegions(content, keys);
@@ -97,6 +106,7 @@ function core(items: unknown[], background = 'dots') {
     backend,
     reads,
     writes,
+    pages,
     next,
     holdReads: () => void (gate.held = true),
     releaseReads: async () => {
@@ -106,7 +116,8 @@ function core(items: unknown[], background = 'dots') {
     },
     light: () => lightWhiteboard(content),
     all: () => (content as { items: { id: string }[] }).items,
-    set: (items: unknown[]) => (content = { schema: 1, background, items }),
+    set: (items: unknown[], fond = background) =>
+      (content = { schema: 1, background: fond, items }),
   };
 }
 
@@ -543,7 +554,7 @@ describe('écriture refusée', () => {
 });
 
 describe('journal reçu pendant que le tableau est ouvert', () => {
-  it('reprend l’enveloppe et relit les régions, sans perdre ce qui attend sa réponse', async () => {
+  it('relit l’enveloppe et les régions, sans perdre ce qui attend sa réponse', async () => {
     const fake = core([frame, stroke('s1', 10, 10, 'a1')]);
     const onInk = vi.fn();
     const session = new BoardSession('tableau', fake.backend, { onInk });
@@ -554,26 +565,79 @@ describe('journal reçu pendant que le tableau est ouvert', () => {
     const pending = session.commit({ remove: [], put: [fresh('ici', 400, 400)] });
     // Un autre appareil a ajouté un tracé, retiré le cadre et changé le fond.
     const remote = [stroke('s1', 10, 10, 'a1'), stroke('ailleurs', 700, 80, 'a5')];
-    session.refresh(lightWhiteboard({ schema: 1, background: 'lines', items: remote }));
-    expect(session.background).toBe('lines');
-    expect(session.frames).toEqual([]);
+    fake.set([...remote, ...fake.all().filter((i) => i.id === 'ici')], 'lines');
+    session.refresh();
     expect(onInk).toHaveBeenLastCalledWith(null, false);
     // En attendant la relecture, ce qui était lu reste affiché, et le tracé d'ici aussi.
     expect(ids(session).sort()).toEqual(['ici', 's1']);
+    await session.settled();
     await pending;
-    fake.set([...remote, ...fake.all().filter((i) => i.id === 'ici')]);
+    expect(session.background).toBe('lines');
+    expect(session.frames).toEqual([]);
     session.need([ORIGIN]);
     await tick();
     expect(ids(session).sort()).toEqual(['ailleurs', 'ici', 's1']);
     expect(fake.reads).toHaveLength(2);
+    expect(session.count()).toBe(3);
+  });
+
+  it('l’enveloppe n’est reprise que d’une lecture qui ne croise aucune écriture', async () => {
+    // La page est lue avant l'écriture et revient après sa réponse : ses résumés ne comptent
+    // pas le tracé que le cœur a bien. Repris tels quels, ils l'effaceraient de l'écran.
+    const fake = core([stroke('s1', 10, 10, 'a1')]);
+    const session = new BoardSession('tableau', fake.backend);
+    session.open(fake.light());
+    session.need([ORIGIN]);
+    await tick();
+    const stale = fake.light();
+    const page = fake.backend.getPage;
+    let release: () => void = () => {};
+    fake.backend.getPage = () =>
+      new Promise((resolve) => (release = () => resolve({ content: stale })));
+    session.refresh();
+    await tick();
+    await session.commit({ remove: [], put: [fresh('loin', 5000, 50)] });
+    fake.backend.getPage = page;
+    release();
+    await session.settled();
+    expect(ids(session).sort()).toEqual(['loin', 's1']);
+    expect(session.count()).toBe(2);
+    // Relue une seconde fois, sans écriture en route cette fois.
+    expect(fake.pages.count).toBe(1);
+  });
+
+  it('une lecture manquée de l’enveloppe est refaite', async () => {
+    vi.useFakeTimers();
+    try {
+      const fake = core([stroke('s1', 10, 10, 'a1')]);
+      const session = new BoardSession('tableau', fake.backend);
+      session.open(fake.light());
+      const page = fake.backend.getPage;
+      fake.backend.getPage = () => Promise.reject(new Error('lecture manquée'));
+      fake.set([stroke('s1', 10, 10, 'a1')], 'grid');
+      session.refresh();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(session.background).toBe('dots');
+      fake.backend.getPage = page;
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(session.background).toBe('grid');
+      session.close();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('une région disparue chez l’autre appareil disparaît ici', async () => {
-    const { session } = await opened([stroke('s1', 10, 10, 'a1'), stroke('loin', 5000, 10, 'a2')]);
+    const { session, set } = await opened([
+      stroke('s1', 10, 10, 'a1'),
+      stroke('loin', 5000, 10, 'a2'),
+    ]);
     session.need([ORIGIN, { rx: 2, ry: 0 }]);
     await tick();
     expect(ids(session)).toEqual(['s1', 'loin']);
-    session.refresh(lightWhiteboard({ schema: 1, items: [stroke('s1', 10, 10, 'a1')] }));
+    set([stroke('s1', 10, 10, 'a1')]);
+    session.refresh();
+    await session.settled();
     expect(ids(session)).toEqual(['s1']);
     expect(session.loadedRegions).toBe(1);
   });
@@ -590,7 +654,7 @@ describe('journal reçu pendant que le tableau est ouvert', () => {
     let release: () => void = () => {};
     fake.backend.getWhiteboardRegions = () =>
       new Promise((resolve) => (release = () => resolve(stale)));
-    session.refresh(fake.light());
+    session.refresh();
     session.need([ORIGIN]);
     const old = session.stroke('s1')!;
     const moved = boardStroke(
@@ -663,13 +727,13 @@ describe('lecture partie avant une écriture, revenue après elle', () => {
   });
 
   it('relecture après un journal : le tracé gommé entre-temps ne revient pas', async () => {
-    const { session, reads, light, holdReads, releaseReads } = await opened([
+    const { session, reads, holdReads, releaseReads } = await opened([
       stroke('s1', 10, 10, 'a1'),
       stroke('s2', 90, 90, 'a2'),
     ]);
     session.need([ORIGIN]);
     await tick();
-    session.refresh(light());
+    session.refresh();
     holdReads();
     session.need([ORIGIN]);
     await session.commit({ remove: ['s1'], put: [] });
@@ -682,13 +746,13 @@ describe('lecture partie avant une écriture, revenue après elle', () => {
   });
 
   it('relecture après un journal : le tracé déplacé garde sa place, dans sa région', async () => {
-    const { session, light, holdReads, releaseReads } = await opened([
+    const { session, holdReads, releaseReads } = await opened([
       stroke('s1', 10, 10, 'a1'),
       stroke('s2', 90, 90, 'a2'),
     ]);
     session.need([ORIGIN]);
     await tick();
-    session.refresh(light());
+    session.refresh();
     holdReads();
     session.need([ORIGIN]);
     await session.commit({ remove: [], put: [shifted(session.stroke('s1')!, 100)] });
@@ -698,14 +762,14 @@ describe('lecture partie avant une écriture, revenue après elle', () => {
   });
 
   it('relecture de la région qu’un tracé quitte et de celle où il arrive : il n’est qu’à sa place', async () => {
-    const { session, light, holdReads, releaseReads } = await opened([
+    const { session, holdReads, releaseReads } = await opened([
       stroke('s1', 10, 10, 'a1'),
       stroke('s2', 90, 90, 'a2'),
       stroke('loin', 5000, 10, 'a3'),
     ]);
     session.need([ORIGIN, FAR]);
     await tick();
-    session.refresh(light());
+    session.refresh();
     holdReads();
     session.need([ORIGIN, FAR]);
     await session.commit({ remove: [], put: [shifted(session.stroke('s1')!, 5100)] });
@@ -731,7 +795,7 @@ describe('lecture partie avant une écriture, revenue après elle', () => {
     fake.backend.writeWhiteboard = (id, patch) =>
       new Promise((resolve) => (answer = () => void write(id, patch).then(resolve)));
     const done = session.commit({ remove: ['s1'], put: [] });
-    session.refresh(fake.light());
+    session.refresh();
     session.need([ORIGIN]);
     await tick();
     expect(ids(session)).toEqual(['s2']);
@@ -756,13 +820,13 @@ describe('lecture partie avant une écriture, revenue après elle', () => {
   });
 
   it('un journal reçu pendant une lecture en demande une autre', async () => {
-    const { session, reads, light, set, holdReads, releaseReads } = await opened([
+    const { session, reads, set, holdReads, releaseReads } = await opened([
       stroke('s1', 10, 10, 'a1'),
     ]);
     holdReads();
     session.need([ORIGIN]);
     set([stroke('s1', 10, 10, 'a1'), stroke('ailleurs', 700, 80, 'a5')]);
-    session.refresh(light());
+    session.refresh();
     await releaseReads();
     // La lecture date d'avant le journal : la région reste à relire.
     expect(ids(session)).toEqual(['s1']);
@@ -781,7 +845,7 @@ describe('lecture partie avant une écriture, revenue après elle', () => {
       session.need([ORIGIN]);
       await vi.advanceTimersByTimeAsync(0);
       fake.set([stroke('s1', 10, 10, 'a1'), stroke('ailleurs', 700, 80, 'a5')]);
-      session.refresh(fake.light());
+      session.refresh();
       const read = fake.backend.getWhiteboardRegions;
       fake.backend.getWhiteboardRegions = () => Promise.reject(new Error('lecture manquée'));
       session.need([ORIGIN]);
@@ -839,5 +903,467 @@ describe('fermeture', () => {
     await session.settled();
     expect(onInk).not.toHaveBeenCalled();
     expect(onError).not.toHaveBeenCalled();
+  });
+});
+
+/** Écritures retenues : chacune ne part au cœur imité qu'à `answer`, dans l'ordre. */
+function heldWrites(fake: ReturnType<typeof core>) {
+  const write = fake.backend.writeWhiteboard;
+  const waiting: (() => void)[] = [];
+  fake.backend.writeWhiteboard = (id, patch) =>
+    new Promise((resolve, reject) =>
+      waiting.push(() => void write(id, patch).then(resolve, reject)),
+    );
+  return {
+    /** Répond à la plus ancienne ; `refuse` : par un refus. */
+    async answer(refuse = false) {
+      if (refuse) fake.next.error = new BackendError('database', 'tableau');
+      waiting.shift()?.();
+      await tick();
+    },
+  };
+}
+
+describe('écritures enchaînées sur le même tracé, refusées', () => {
+  const at = (session: BoardSession, id: string) => session.stroke(id)?.box.x0;
+  const shifted = (old: BoardStroke, dx: number) =>
+    boardStroke({ ...old, points: old.points.map((p) => ({ ...p, x: p.x + dx })) }, old);
+
+  it('deux déplacements refusés : le tracé revient où le cœur l’a, pas où le premier le mettait', async () => {
+    const fake = core([stroke('s1', 10, 10, 'a1')]);
+    const onError = vi.fn();
+    const session = new BoardSession('tableau', fake.backend, { onError });
+    session.open(fake.light());
+    session.need([ORIGIN]);
+    await tick();
+    const writes = heldWrites(fake);
+    void session.commit({ remove: [], put: [shifted(session.stroke('s1')!, 100)] });
+    void session.commit({ remove: [], put: [shifted(session.stroke('s1')!, 100)] });
+    expect(at(session, 's1')).toBe(208);
+    await writes.answer(true);
+    // La seconde écriture décide encore de son sort : rien ne bouge.
+    expect(at(session, 's1')).toBe(208);
+    await writes.answer(true);
+    expect(at(session, 's1')).toBe(8);
+    expect(session.canUndo).toBe(false);
+    expect(onError).toHaveBeenCalledTimes(2);
+  });
+
+  it('tracé neuf refusé, puis déplacé et refusé : il ne reste pas à l’écran', async () => {
+    const fake = core([stroke('s1', 10, 10, 'a1')]);
+    const session = new BoardSession('tableau', fake.backend);
+    session.open(fake.light());
+    session.need([ORIGIN]);
+    await tick();
+    const writes = heldWrites(fake);
+    void session.commit({ remove: [], put: [fresh('neuf', 50, 50)] });
+    void session.commit({ remove: [], put: [shifted(session.stroke('neuf')!, 100)] });
+    await writes.answer(true);
+    expect(ids(session)).toEqual(['s1', 'neuf']);
+    await writes.answer(true);
+    expect(ids(session)).toEqual(['s1']);
+    expect(session.count()).toBe(1);
+    expect(fake.all().map((i) => i.id)).toEqual(['s1']);
+  });
+
+  it('tracé neuf refusé, puis déplacé et accepté : le cœur l’a, et « Annuler » le retire', async () => {
+    const fake = core([stroke('s1', 10, 10, 'a1')]);
+    const session = new BoardSession('tableau', fake.backend);
+    session.open(fake.light());
+    session.need([ORIGIN]);
+    await tick();
+    const writes = heldWrites(fake);
+    void session.commit({ remove: [], put: [fresh('neuf', 50, 50)] });
+    void session.commit({ remove: [], put: [shifted(session.stroke('neuf')!, 100)] });
+    await writes.answer(true);
+    await writes.answer();
+    expect(at(session, 'neuf')).toBe(148);
+    expect(
+      fake
+        .all()
+        .map((i) => i.id)
+        .sort(),
+    ).toEqual(['neuf', 's1']);
+    // Le geste refusé n'a pas eu lieu : l'« avant » du déplacement est un tableau sans ce tracé.
+    void session.undo();
+    await writes.answer();
+    expect(ids(session)).toEqual(['s1']);
+    expect(fake.all().map((i) => i.id)).toEqual(['s1']);
+    expect(session.canUndo).toBe(false);
+  });
+
+  it('gomme refusée puis déplacement refusé : le tracé revient dans sa région, à sa place', async () => {
+    const fake = core([stroke('s1', 10, 10, 'a1'), stroke('s2', 90, 90, 'a2')]);
+    const session = new BoardSession('tableau', fake.backend);
+    session.open(fake.light());
+    session.need([ORIGIN]);
+    await tick();
+    const writes = heldWrites(fake);
+    const moved = shifted(session.stroke('s1')!, 5000);
+    void session.commit({ remove: ['s1'], put: [] });
+    void session.commit({ remove: [], put: [moved] });
+    await writes.answer(true);
+    await writes.answer(true);
+    expect(ids(session)).toEqual(['s1', 's2']);
+    expect(at(session, 's1')).toBe(8);
+    expect(session.count()).toBe(2);
+  });
+
+  it('« Annuler » refusé puis « Rétablir » refusé : le geste est fait dans le cœur, il reste à annuler', async () => {
+    const fake = core([stroke('s1', 10, 10, 'a1')]);
+    const session = new BoardSession('tableau', fake.backend);
+    session.open(fake.light());
+    session.need([ORIGIN]);
+    await tick();
+    await session.commit({ remove: [], put: [shifted(session.stroke('s1')!, 100)] });
+    const writes = heldWrites(fake);
+    void session.undo();
+    void session.redo();
+    await writes.answer(true);
+    await writes.answer(true);
+    // Aucune des deux écritures n'a changé le cœur : le tracé y est déplacé, et à l'écran aussi.
+    expect(at(session, 's1')).toBe(108);
+    expect(session.canUndo).toBe(true);
+    expect(session.canRedo).toBe(false);
+    void session.undo();
+    await writes.answer();
+    expect(at(session, 's1')).toBe(8);
+    expect((fake.all()[0] as unknown as { points: { x: number }[] }).points[0].x).toBe(10);
+  });
+
+  it('« Annuler » accepté puis « Rétablir » refusé : le geste reste à rétablir', async () => {
+    const fake = core([stroke('s1', 10, 10, 'a1')]);
+    const session = new BoardSession('tableau', fake.backend);
+    session.open(fake.light());
+    session.need([ORIGIN]);
+    await tick();
+    await session.commit({ remove: [], put: [shifted(session.stroke('s1')!, 100)] });
+    const writes = heldWrites(fake);
+    void session.undo();
+    void session.redo();
+    await writes.answer();
+    await writes.answer(true);
+    expect(at(session, 's1')).toBe(8);
+    expect(session.canUndo).toBe(false);
+    expect(session.canRedo).toBe(true);
+  });
+
+  it('geste refusé, déjà annulé puis rétabli entre-temps : ce que le cœur finit par avoir décide', async () => {
+    const fake = core([stroke('s1', 10, 10, 'a1')]);
+    const session = new BoardSession('tableau', fake.backend);
+    session.open(fake.light());
+    session.need([ORIGIN]);
+    await tick();
+    const writes = heldWrites(fake);
+    void session.commit({ remove: [], put: [fresh('neuf', 50, 50)] });
+    void session.undo();
+    void session.redo();
+    await writes.answer(true);
+    await writes.answer();
+    await writes.answer();
+    // Le « Rétablir » a écrit le tracé : le cœur l'a, il peut s'annuler.
+    expect(ids(session)).toEqual(['s1', 'neuf']);
+    expect(
+      fake
+        .all()
+        .map((i) => i.id)
+        .sort(),
+    ).toEqual(['neuf', 's1']);
+    expect(session.canUndo).toBe(true);
+    expect(session.canRedo).toBe(false);
+  });
+});
+
+describe('objets : mêmes règles que les tracés', () => {
+  const shown = (session: BoardSession) => session.objectsIn(ALL).map((o) => o.id);
+  const far = { ...note, id: 'n2', z: 'a3', x: 5000, text: 'Loin' };
+
+  async function ready(
+    items: unknown[],
+    hooks: ConstructorParameters<typeof BoardSession>[2] = {},
+  ) {
+    const fake = core(items);
+    const session = new BoardSession('tableau', fake.backend, hooks);
+    session.open(fake.light());
+    session.need(regionsToRead(ALL, session.regionSummaries));
+    await tick();
+    return { ...fake, session };
+  }
+
+  it('un post-it neuf se montre devant, part entier et sans clé, et se range où le cœur le dit', async () => {
+    const { session, writes, all } = await ready([note, frame]);
+    const made = newObject('note', { x: 5000, y: 100 }, { id: 'neuf', text: 'Nouveau' });
+    const sent = { ...made.raw };
+    const done = session.commit({ remove: [], put: [made] });
+    // Devant tout le reste, avant même la réponse : sa clé d'ici est provisoire.
+    expect(shown(session)).toEqual(['c1', 'n1', 'neuf']);
+    expect(session.count()).toBe(3);
+    await done;
+    expect(writes).toHaveLength(1);
+    expect(writes[0].items).toEqual([sent]);
+    expect('z' in (writes[0].items![0] as object)).toBe(false);
+    expect(writes[0].places).toBeUndefined();
+    // La clé du cœur a remplacé la provisoire, sur l'objet même.
+    const stored = all().find((i) => i.id === 'neuf') as unknown as { z: string };
+    expect(session.object('neuf')!.z).toBe(stored.z);
+    expect(session.object('neuf')!.raw.z).toBe(stored.z);
+    expect(session.count()).toBe(3);
+    expect(session.bounds()!.x1).toBe(5100);
+  });
+
+  it('un cadre va dans l’enveloppe : il entre dans le plan, et « Annuler » l’en retire', async () => {
+    const { session, light } = await ready([note]);
+    const made = newObject(
+      'frame',
+      { x0: 0, y0: 0, x1: 600, y1: 400 },
+      { id: 'cadre', text: 'Plan' },
+    );
+    await session.commit({ remove: [], put: [made] });
+    expect(session.frames.map((f) => f.id)).toEqual(['cadre']);
+    expect((light() as { items: { id: string }[] }).items.map((i) => i.id)).toEqual(['cadre']);
+    expect(session.count()).toBe(2);
+    await session.undo();
+    expect(session.frames).toEqual([]);
+    expect(session.count()).toBe(1);
+    await session.redo();
+    expect(session.frames.map((f) => f.id)).toEqual(['cadre']);
+  });
+
+  it('un objet déplacé change de région avec la réponse du cœur, en un seul exemplaire', async () => {
+    const { session, all } = await ready([note, far]);
+    const moved = transformObject(session.object('n1')!, { ...IDENTITY, dx: 5000, dy: 0 });
+    await session.commit({ remove: [], put: [moved] });
+    expect(shown(session)).toEqual(['n1', 'n2']);
+    expect(session.object('n1')!.x).toBe(5100);
+    expect((all().find((i) => i.id === 'n1') as unknown as { x: number }).x).toBe(5100);
+    // La région quittée n'a plus rien : son résumé est parti, et le compte est juste.
+    expect([...session.regionSummaries].map((s) => `${s.rx},${s.ry}`)).toEqual(['2,0']);
+    expect(session.count()).toBe(2);
+  });
+
+  it('écriture refusée : l’objet neuf part, l’objet déplacé revient où le cœur l’a', async () => {
+    const onError = vi.fn();
+    const { session, next } = await ready([note], { onError });
+    next.error = new BackendError('database', 'tableau');
+    await session.commit({
+      remove: [],
+      put: [
+        newObject('note', { x: 600, y: 600 }, { id: 'neuf' }),
+        transformObject(session.object('n1')!, { ...IDENTITY, dx: 40, dy: 0 }),
+      ],
+    });
+    expect(shown(session)).toEqual(['n1']);
+    expect(session.object('n1')!.x).toBe(100);
+    expect(session.canUndo).toBe(false);
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(session.count()).toBe(1);
+  });
+
+  it('deux écritures du même objet refusées coup sur coup : il revient à ce que le cœur a', async () => {
+    const fake = core([note]);
+    const session = new BoardSession('tableau', fake.backend);
+    session.open(fake.light());
+    session.need([ORIGIN]);
+    await tick();
+    const writes = heldWrites(fake);
+    void session.commit({ remove: [], put: [retextObject(session.object('n1')!, 'Un')] });
+    void session.commit({ remove: [], put: [retextObject(session.object('n1')!, 'Un deux')] });
+    await writes.answer(true);
+    expect(session.object('n1')!.text).toBe('Un deux');
+    await writes.answer(true);
+    expect(session.object('n1')!.text).toBe('Idée');
+  });
+
+  it('une frappe écrite en plusieurs fois ne fait qu’un geste à annuler', async () => {
+    const { session, all, writes } = await ready([note]);
+    const type = (text: string) =>
+      session.commit(
+        { remove: [], put: [retextObject(session.object('n1')!, text)] },
+        { merge: 'texte:n1:1' },
+      );
+    await type('Idée n');
+    await type('Idée neuve');
+    await type('Idée neuve, à creuser');
+    expect(writes).toHaveLength(3);
+    const stored = () => (all()[0] as unknown as { text: string }).text;
+    expect(stored()).toBe('Idée neuve, à creuser');
+    await session.undo();
+    expect(stored()).toBe('Idée');
+    expect(session.canUndo).toBe(false);
+    await session.redo();
+    expect(stored()).toBe('Idée neuve, à creuser');
+    // Une autre frappe (une autre marque) est un autre geste.
+    await session.commit(
+      { remove: [], put: [retextObject(session.object('n1')!, 'Autre')] },
+      { merge: 'texte:n1:2' },
+    );
+    await session.undo();
+    expect(stored()).toBe('Idée neuve, à creuser');
+  });
+
+  it('frappe prolongée puis refusée : « Rétablir » rend ce que le cœur a eu, pas ce qu’il a refusé', async () => {
+    const { session, all, next } = await ready([note]);
+    const type = (text: string) =>
+      session.commit(
+        { remove: [], put: [retextObject(session.object('n1')!, text)] },
+        { merge: 'texte:n1:1' },
+      );
+    const stored = () => (all()[0] as unknown as { text: string }).text;
+    await type('Idée neuve');
+    next.error = new BackendError('database', 'tableau');
+    await type('Idée neuve, refusée');
+    // L'écran est revenu à ce que le cœur a, et le geste est toujours à annuler.
+    expect(session.object('n1')!.text).toBe('Idée neuve');
+    await session.undo();
+    expect(stored()).toBe('Idée');
+    await session.redo();
+    expect(stored()).toBe('Idée neuve');
+    expect(session.object('n1')!.text).toBe('Idée neuve');
+  });
+
+  it('objet posé puis retiré dans le même geste : rien ne reste à annuler', async () => {
+    const { session, all } = await ready([note]);
+    const made = newObject('text', { x: 600, y: 600 }, { id: 'vide' });
+    await session.commit({ remove: [], put: [made] }, { merge: 'texte:vide:1' });
+    expect(session.canUndo).toBe(true);
+    await session.commit({ remove: ['vide'], put: [] }, { merge: 'texte:vide:1' });
+    // Posé puis abandonné vide : le cœur ne l'a plus, et « Annuler » ne le ferait pas revenir.
+    expect(all().map((i) => i.id)).toEqual(['n1']);
+    expect(session.canUndo).toBe(false);
+    expect(session.canRedo).toBe(false);
+    // Un objet qui existait, vidé puis retiré dans le même geste : il revient avec son texte.
+    await session.commit(
+      { remove: [], put: [retextObject(session.object('n1')!, '')] },
+      { merge: 'texte:n1:2' },
+    );
+    await session.commit({ remove: ['n1'], put: [] }, { merge: 'texte:n1:2' });
+    expect(session.canUndo).toBe(true);
+    await session.undo();
+    expect((all()[0] as unknown as { text: string }).text).toBe('Idée');
+    expect(session.canUndo).toBe(false);
+  });
+
+  it('un texte compte pour toute sa hauteur, pas pour la ligne que le cœur lui range', async () => {
+    const tall = {
+      id: 't9',
+      type: 'text',
+      z: 'a9',
+      x: 0,
+      y: 0,
+      width: 300,
+      fontSize: 20,
+      text: Array(90).fill('Une ligne').join('\n'),
+    };
+    const { session } = await ready([tall, note]);
+    // 512 plus bas que sa première ligne : il touche toujours l'écran.
+    const below = { x0: -100, y0: 512, x1: 900, y1: 1300 };
+    expect(session.objectsIn(below).map((o) => o.id)).toEqual(['t9']);
+    // Plus bas que son estimation (2 340) : seulement si l'écran l'a mesuré plus haut.
+    const lower = { x0: -100, y0: 2400, x1: 900, y1: 2600 };
+    expect(session.objectsIn(lower)).toEqual([]);
+    expect(session.objectsIn(lower, () => 2500).map((o) => o.id)).toEqual(['t9']);
+  });
+
+  it('devant, derrière : la place est demandée au cœur, l’ordre attendu se montre en attendant', async () => {
+    const lower = { ...note, id: 'bas', z: 'a0', x: 110 };
+    const upper = { ...note, id: 'haut', z: 'a5', x: 120 };
+    const fake = core([note, lower, upper, sticker]);
+    const session = new BoardSession('tableau', fake.backend);
+    session.open(fake.light());
+    session.need([ORIGIN]);
+    await tick();
+    expect(shown(session)).toEqual(['bas', 'n1', 'x1', 'haut']);
+    const writes = heldWrites(fake);
+    void session.restack(['bas', 'n1'], 'front');
+    // Avant la réponse : devant, dans leur ordre d'avant.
+    expect(shown(session)).toEqual(['x1', 'haut', 'bas', 'n1']);
+    await writes.answer();
+    expect(fake.writes[0].places).toEqual([
+      { id: 'bas', at: 'front', item: null },
+      { id: 'n1', at: 'front', item: null },
+    ]);
+    // L'interface ne calcule aucune clé : elle n'en envoie pas, et prend celles du cœur.
+    expect(fake.writes[0].items!.every((item) => !('z' in (item as object)))).toBe(true);
+    expect(shown(session)).toEqual(['x1', 'haut', 'bas', 'n1']);
+    const keys = Object.fromEntries(
+      fake.all().map((i) => [i.id, (i as unknown as { z: string }).z]),
+    );
+    expect(session.object('n1')!.z).toBe(keys.n1);
+    expect(keys.bas > keys.haut && keys.n1 > keys.bas).toBe(true);
+    void session.restack(['haut', 'n1'], 'back');
+    expect(shown(session)).toEqual(['haut', 'n1', 'x1', 'bas']);
+    await writes.answer();
+    expect(shown(session)).toEqual(['haut', 'n1', 'x1', 'bas']);
+    // « Annuler » rend à chacun sa clé d'avant, telle quelle.
+    void session.undo();
+    await writes.answer();
+    expect(shown(session)).toEqual(['x1', 'haut', 'bas', 'n1']);
+    expect(session.object('n1')!.z).toBe(keys.n1);
+    // Un objet inconnu n'est pas replacé : aucun outil ne l'écrit.
+    void session.restack(['x1'], 'front');
+    await writes.answer();
+    expect(fake.writes).toHaveLength(3);
+  });
+
+  it('région relue pendant qu’un objet attend sa réponse : celui d’ici fait foi', async () => {
+    const fake = core([note]);
+    const session = new BoardSession('tableau', fake.backend);
+    session.open(fake.light());
+    session.need([ORIGIN]);
+    await tick();
+    const writes = heldWrites(fake);
+    void session.commit({ remove: [], put: [retextObject(session.object('n1')!, 'Tapé ici')] });
+    // Un journal arrive : la région est relue, avec le texte d'avant.
+    session.refresh();
+    session.need([ORIGIN]);
+    await tick();
+    expect(session.object('n1')!.text).toBe('Tapé ici');
+    await writes.answer();
+    await session.settled();
+    session.need([ORIGIN]);
+    await tick();
+    expect(session.object('n1')!.text).toBe('Tapé ici');
+    expect(session.count()).toBe(1);
+  });
+
+  it('objet déplacé par un autre appareil vers une autre région : il n’est qu’à sa nouvelle place', async () => {
+    const { session, set } = await ready([note, sticker, far]);
+    set([{ ...note, x: 5200 }, sticker, far]);
+    session.refresh();
+    await session.settled();
+    // Seule la région d'arrivée est relue d'abord : l'objet y entre, et quitte l'ancienne, qui
+    // est toujours là (elle porte un autre objet) et pas encore relue.
+    session.need([{ rx: 2, ry: 0 }]);
+    await tick();
+    expect(shown(session)).toEqual(['n1', 'x1', 'n2']);
+    expect(session.object('n1')!.x).toBe(5200);
+  });
+
+  it('objet neuf refusé faute de journal : gardé à l’écran, puis écrit quand l’attente est levée', async () => {
+    const onError = vi.fn();
+    const { session, next, all } = await ready([note], { onError });
+    next.error = new BackendError('awaitingJournal', 'tableau');
+    await session.commit({
+      remove: [],
+      put: [newObject('note', { x: 700, y: 700 }, { id: 'neuf' })],
+    });
+    expect(shown(session)).toEqual(['n1', 'neuf']);
+    expect(session.held.map((item) => item.id)).toEqual(['neuf']);
+    expect(onError).toHaveBeenCalledWith(expect.objectContaining({ code: 'awaitingJournal' }), 1);
+    await session.retryHeld();
+    expect(session.held).toEqual([]);
+    expect(
+      all()
+        .map((i) => i.id)
+        .sort(),
+    ).toEqual(['n1', 'neuf']);
+  });
+
+  it('un objet inconnu supprimé part du cœur, et « Annuler » le rend à l’identique', async () => {
+    const { session, all } = await ready([note, sticker]);
+    await session.commit({ remove: ['x1'], put: [] });
+    expect(all().map((i) => i.id)).toEqual(['n1']);
+    await session.undo();
+    expect(all().find((i) => i.id === 'x1')).toEqual(sticker);
   });
 });

@@ -185,6 +185,36 @@ export const insidePlane = (r: Rect) =>
 export const clampToPlane = (value: number, margin = 0) =>
   Math.min(PLANE_LIMIT - margin, Math.max(-PLANE_LIMIT + margin, value));
 
+/**
+ * Place de la barre flottante de la sélection, en pixels du canevas (§ 7). Au-dessus de la
+ * sélection ; sinon dessous ; sinon en haut du canevas. Dans tous les cas elle reste dans le
+ * canevas et **au-dessus de `floor`** : le haut des commandes posées en bas (palette, annuler,
+ * zoom), qu'elle ne recouvre jamais.
+ *
+ * `selection` : haut, bas et milieu de la sélection à l'écran. `lift` : place gardée au-dessus
+ * de la sélection (poignée de rotation).
+ */
+export function placeBar(
+  selection: { top: number; bottom: number; centre: number },
+  canvas: { width: number; height: number },
+  bar: { width: number; height: number },
+  floor: number,
+  gap = 12,
+  lift = 0,
+  edge = 8,
+): { left: number; top: number } {
+  const half = bar.width / 2 + edge;
+  const left =
+    Math.min(Math.max(selection.centre, half), Math.max(half, canvas.width - half)) - bar.width / 2;
+  // Le plus bas où la barre tient sans toucher les commandes du bas.
+  const lowest = Math.min(floor, canvas.height) - gap - bar.height;
+  const above = selection.top - lift - gap - bar.height;
+  if (above >= edge && above <= lowest) return { left, top: above };
+  const below = selection.bottom + gap;
+  if (below >= edge && below <= lowest) return { left, top: below };
+  return { left, top: edge };
+}
+
 /* ------------------------------------------------------------------------ Tuiles */
 
 /** Côté d'une tuile, en pixels CSS à son palier. */

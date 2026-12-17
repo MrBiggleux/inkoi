@@ -112,5 +112,12 @@ export const shortcuts: Messages['shortcuts'] = {
     whiteboardFit: 'Whiteboard: show everything',
     whiteboardFitSelection: 'Whiteboard: zoom to the selection',
     whiteboardNext: 'Whiteboard: next or previous object',
+    whiteboardNote: 'Whiteboard: sticky note',
+    whiteboardShape: 'Whiteboard: shape',
+    whiteboardFrame: 'Whiteboard: frame',
+    whiteboardText: 'Whiteboard: text',
+    whiteboardMove: 'Whiteboard: move the selected object (arrows; with Shift, bigger step)',
+    whiteboardEdit: 'Whiteboard: type in the selected object',
+    whiteboardBar: 'Whiteboard: go to the selection bar',
   },
 };

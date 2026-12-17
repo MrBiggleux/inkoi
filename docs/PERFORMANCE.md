@@ -734,6 +734,69 @@ le zoom. Le premier « tout afficher » reste au-dessus de 200 ms ici.
 modeste avec GPU ; le stylet ; le cœur et l'IPC derrière la vue (ouverture, lecture d'une région, premier « tout
 afficher », écriture d'un tracé vue de l'interface) ; la mémoire de la WebView entière.
 
+## Tableau blanc : objets (lot W1.3, #621, 17 décembre 2026)
+
+Le lot W1.3 pose les objets (post-its, textes, formes, cadres, images), leur sélection et la barre flottante. Le
+critère : **les objets ne sont montés qu'à l'écran, et les cibles du lot #620 tiennent toujours** sur le tableau de
+référence (graine 618 : 1 000 post-its, 400 formes, 300 textes, 100 images, 50 cadres, 150 connecteurs, 20 000
+tracés, 308 régions). Comme au lot W1.2, **aucune cible n'est déclarée tenue pour l'application**.
+
+**Méthode.** Le script du lot W1.2 (`spikes/whiteboard/measure.mjs --engines canvas`), sans y toucher, sur deux
+builds de production servis par `vite preview` : `main` à `5df06489` (avant) et la branche du lot (après), l'un
+après l'autre sur la même machine, sans rien d'autre en cours. Fenêtre de 1 280 × 800, page neuve par passage.
+Densité 1 : trois passages de chaque. Densité 2 : neuf passages de chaque, en alternant avant et après (la
+première série avait deux passages hauts après le lot, qui ne se sont pas reproduits).
+
+**Machine** : celle du lot W1.2, le conteneur Linux de la session (Xeon 2,3 GHz, 4 cœurs, 15 Go, **sans GPU** ni
+écran), Chromium 158 sans interface en rendu logiciel (WebGL annonce SwiftShader). C'est un pire cas, pas un poste
+visé.
+
+| Mesure (cible de l'ADR 0023 § 6)                     | Densité 1, avant | Densité 1, après | Densité 2, avant | Densité 2, après                              |
+| ---------------------------------------------------- | ---------------- | ---------------- | ---------------- | --------------------------------------------- |
+| Ouverture, premier rendu (< 400 ms)                  | 50–68 ms         | 60–65 ms         | 61–81 ms         | 66–94 ms                                      |
+| Ouverture, vue lue et peinte                         | 83–101 ms        | 100 ms           | 151–168 ms       | 127–152 ms                                    |
+| Déplacement : intervalle p95, images > 50 ms         | 16,7–16,8 ms, 0  | 16,7–16,8 ms, 0  | 16,7–16,8 ms, 0  | 16,7–16,8 ms, 0                               |
+| Zoom : intervalle p95, images > 50 ms                | 16,7–16,8 ms, 0  | 16,7–16,8 ms, 0  | 33,4 ms, 0 à 4   | 33,4 ms, 0 à 4                                |
+| « Tout afficher », première fois (< 200 ms)          | 405–428 ms       | 413–422 ms       | 445–537 ms       | 464–684 ms (sept passages sur neuf : 464–514) |
+| « Tout afficher », régions déjà lues                 | 28–30 ms         | 21–27 ms         | 35–41 ms         | 36–45 ms                                      |
+| Latence du trait, p95 (< 16 ms)                      | 5,0–6,1 ms       | 5,2–5,3 ms       | 14,5–17,1 ms     | 13,6–17,2 ms                                  |
+| Traitement d'un point, p95                           | 0,4 ms           | 0,5 ms           | 0,4–0,5 ms       | 0,5–0,6 ms                                    |
+| Retour sur une zone dont les tuiles ont été oubliées | 33 ms            | 33–34 ms         | 30–49 ms         | 33–37 ms                                      |
+| Nœuds du DOM, vue de départ                          | 1 147            | 1 167            | 1 147            | 1 167                                         |
+
+Ce que disent ces chiffres :
+
+- **Rien ne bouge au-delà de la variation d'un passage à l'autre.** Les objets restent montés seulement près de
+  l'écran (vingt nœuds de plus : les trois outils de la palette et leurs séparateurs), et de loin (25 % et moins)
+  ils sont toujours peints en aplats dans les tuiles, sans un seul élément HTML.
+- **Les écarts à la cible sont ceux du lot W1.2**, sans changement : le premier « tout afficher », qui lit les 308
+  régions, ne tient pas 200 ms sur cette machine (il les tenait sur le Mac de la relecture du lot W1.2), et à
+  densité 2 sans GPU le zoom perd des images et la latence du trait est au bord des 16 ms.
+- **Deux passages hauts** du premier « tout afficher » à densité 2 après le lot (623 et 684 ms, dans la première
+  série de trois) : non reproduits dans les six passages suivants (464 à 514 ms, contre 445 à 537 ms avant). Écrits
+  tels quels ; rien dans le code ne les explique, et la série d'avant n'en a pas.
+
+**Après la relecture du lot** (un texte compte pour toute sa hauteur quand la vue cherche ce qui touche l'écran,
+par une estimation gardée par objet, sans demander sa hauteur à l'écran à chaque image) : mesure de contrôle à
+densité 1, trois passages. Ouverture 55 à 70 ms, déplacement et zoom sans image de plus de 50 ms, premier « tout
+afficher » 351 à 469 ms (29 à 31 ms une fois lu), latence du trait 5,9 à 6,3 ms au 95ᵉ centile. La densité 2 n'a
+pas été rejouée.
+
+**Poids.** Le morceau de la vue (`WhiteboardView`, chargé à l'ouverture d'un tableau) passe de 19,0 à 29,7 Ko
+gzip pour le script (54 à 87 Ko minifiés) et de 1,8 à 2,7 Ko gzip pour le style. L'onglet Insérer ne charge pas
+ce morceau.
+
+**Ce qui n'est pas mesuré.**
+
+- **Les gestes du lot eux-mêmes** : tirer une sélection de 200 objets, redimensionner, taper dans un post-it. Le
+  script ne les joue pas. Pendant un geste, rien ne passe par le cœur : seuls les objets choisis se redessinent
+  (React, `memo` sur les autres), et les tracés choisis sont dessinés sur le canevas du dessus. Le coût d'une
+  écriture d'objet dans le cœur est celui du commentaire de #621 (7 à 34 ms de 2 000 à 10 000 objets, 35 à 51 ms
+  pour 200 objets déplacés).
+- **L'application** : ni WKWebView, ni WebView2, ni WebKitGTK, ni le cœur et l'IPC derrière la vue. Conteneur
+  sans GPU ; le WebKit de Playwright n'y est pas installé.
+- **Un poste modeste avec GPU**, et un écran tactile.
+
 ## Tableau blanc : cœur (lot W1.1, 8 décembre 2026)
 
 Le cœur du type de page « Tableau blanc » (ADR 0023, lot W1.1), sans rien à l'écran. Conteneur Linux d'une session
