@@ -1141,7 +1141,8 @@ textes (`reminders_configure`), gardés pour le lancement suivant. **Zone de not
 actif par défaut) : fermer la fenêtre la cache, l'icône la rouvre, son menu quitte Inkoi. Sans icône, la fenêtre
 principale n'est cachée que si quelque chose montre encore qu'Inkoi tourne : sous macOS, où il reste dans le Dock
 (`background::dock_shows_app`, un clic sur le Dock la rouvre par `RunEvent::Reopen`, ⌘Q quitte) ; ailleurs, la
-fermeture quitte l'application (décidé le 1er décembre 2026). **Lancement avec la
+fermeture quitte l'application (décidé le 1er décembre 2026). Sous macOS, une fenêtre en plein écran en sort avant
+d'être cachée (`src-tauri/src/fullscreen.rs`), sinon son bureau resterait affiché, tout noir. **Lancement avec la
 session** : `tauri-plugin-autostart`, fenêtre cachée (`--hidden`) ; `tauri-plugin-single-instance` montre la fenêtre
 déjà ouverte au lieu d'en lancer une seconde. Réglages › Général › Arrière-plan. **Taille et position de la
 fenêtre** (comme Gitsune) : `tauri-plugin-window-state` les enregistre à la fermeture (et en quittant) et les rétablit

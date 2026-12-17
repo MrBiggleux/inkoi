@@ -13,6 +13,7 @@ mod connector_updates;
 mod craft;
 mod data;
 mod db;
+mod fullscreen;
 mod github;
 mod manuscript;
 mod mcp_server;

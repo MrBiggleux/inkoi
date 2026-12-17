@@ -13,6 +13,8 @@
 //!   encore qu'Inkoi tourne, c'est-à-dire sous macOS, où il reste dans le Dock (un clic l'y
 //!   rouvre, ⌘Q le quitte), comme les autres applications. Ailleurs, rien ne le montrerait : la
 //!   fermeture quitte l'application.
+//! - **Plein écran** (macOS) : la fenêtre en sort avant d'être cachée (`fullscreen.rs`), sinon son
+//!   bureau resterait affiché, tout noir.
 //! - **Lancement avec la session** : greffon `autostart`, fenêtre cachée (`--hidden`).
 //! - **Note rapide** (#298, `quick_note.rs`) : double-clic sur l'icône (deux clics rapprochés,
 //!   Windows et macOS), entrée du menu (tous systèmes, Linux n'envoyant pas les clics de l'icône)
@@ -31,7 +33,7 @@ use tauri_plugin_autostart::ManagerExt as _;
 use tauri_plugin_notification::NotificationExt;
 
 use crate::error::Result as CmdResult;
-use crate::{db, quick_note, AppState};
+use crate::{db, fullscreen, quick_note, AppState};
 
 /// Réglage : garder Inkoi dans la zone de notification quand la fenêtre se ferme.
 const TRAY_KEY: &str = "system.tray";
@@ -188,7 +190,7 @@ pub fn on_close_requested(window: &tauri::Window, api: &tauri::CloseRequestApi) 
     match on_close(window.label(), tray_kept, dock_shows_app()) {
         OnClose::Hide => {
             api.prevent_close();
-            let _ = window.hide();
+            fullscreen::hide(window);
         }
         OnClose::Quit => {
             api.prevent_close();
@@ -201,6 +203,7 @@ pub fn on_close_requested(window: &tauri::Window, api: &tauri::CloseRequestApi) 
 /// Affiche la fenêtre principale (icône, menu, second lancement, clic sur le Dock).
 pub fn show_main(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
+        fullscreen::keep(window.label());
         let _ = window.show();
         let _ = window.unminimize();
         let _ = window.set_focus();
@@ -277,7 +280,7 @@ fn on_icon_click(app: &AppHandle, rect: tauri::Rect) {
             drop(last);
             if !main_was_visible {
                 if let Some(window) = app.get_webview_window("main") {
-                    let _ = window.hide();
+                    fullscreen::hide(&window.as_ref().window());
                 }
             }
             quick_note::show(app, Some(rect));

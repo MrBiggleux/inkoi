@@ -86,6 +86,7 @@ pub fn show(app: &AppHandle, anchor: Option<Rect>) {
                 let _ = window.center();
             }
         }
+        crate::fullscreen::keep(LABEL);
         let _ = window.show();
         let _ = window.unminimize();
         let _ = window.set_focus();
@@ -150,7 +151,7 @@ pub fn set_shortcut(app: &AppHandle, enabled: bool) -> Result<(), String> {
 #[tauri::command]
 pub async fn quick_note_hide(window: WebviewWindow) -> CmdResult<()> {
     if window.label() == LABEL {
-        let _ = window.hide();
+        crate::fullscreen::hide(&window.as_ref().window());
     }
     Ok(())
 }
