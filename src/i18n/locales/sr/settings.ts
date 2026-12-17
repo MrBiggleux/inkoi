@@ -447,6 +447,22 @@ export const settings: Messages['settings'] = {
       other: '{count} već postoji',
     },
     nothingToImport: 'Nema šta da se uveze: sve ove stranice već postoje',
+    whiteboardsAwaiting: {
+      one: '{count} tabla je stigla bez stanja sinhronizacije: ostaje samo za čitanje',
+      few: '{count} table su stigle bez stanja sinhronizacije: ostaju samo za čitanje',
+      other: '{count} tabli je stiglo bez stanja sinhronizacije: ostaju samo za čitanje',
+    },
+    whiteboardsRealigned: {
+      one: '{count} tabla prati svoja stanja sinhronizacije, koja se razlikuju od sadržaja arhive',
+      few: '{count} table prate svoja stanja sinhronizacije, koja se razlikuju od sadržaja arhive',
+      other:
+        '{count} tabli prati svoja stanja sinhronizacije, koja se razlikuju od sadržaja arhive',
+    },
+    statesRejected: {
+      one: '{count} nečitljivo stanje sinhronizacije je ostavljeno po strani',
+      few: '{count} nečitljiva stanja sinhronizacije su ostavljena po strani',
+      other: '{count} nečitljivih stanja sinhronizacije je ostavljeno po strani',
+    },
     notionTitle: 'Uvoz iz Notiona',
     notionHint:
       'U Notionu otvorite meni ⋯ stranice ili radnog prostora, izaberite „Export“, format „Markdown & CSV“ sa podstranicama, a zatim ovde izaberite preuzeti ZIP (veliki izvoz podeljen na više delova prihvata se takav kakav je). Bez naloga i bez mreže: sve se dešava na ovom uređaju.',

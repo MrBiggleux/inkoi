@@ -38,3 +38,15 @@ démonstration doit donner les mêmes réponses (`src/lib/backend/demoWhiteboard
 
 `search_cases.json` : texte cherché d'une page selon son type, suite partagée entre le cœur (`search.rs`) et le
 moteur de démonstration (`src/lib/searchText.test.ts`) ; le cas `whiteboard` y tient que l'encre ne se cherche pas.
+
+`archive-avant-656.zip` : archive « toutes mes données » **réelle** écrite par le cœur d'avant #656 (commit
+`7ebb19d`, version 0.2.0-beta.15) avec `generer_archive_avant_656.rs` : un dossier, un document, un carnet et un
+tableau blanc tenu en Yjs là où elle a été faite, dont elle ne porte que la page. `archive/states_tests.rs` vérifie
+qu'elle s'importe comme avant (le tableau attend et se copie) et `src/lib/archive.test.ts` la lit. Ne jamais la
+régénérer avec une version plus récente : elle représente les archives des versions publiées.
+
+`archive-avec-etats.zip` : archive à la version 2, **écrite par le cœur** de #656 (`INKOI_BLESS=1 cargo test -p
+inkoi-core --lib -- the_archive_shared_with_the_interface`) : un document et un tableau blanc avec ses trois états
+Yjs. Les clients Yjs y sont tirés au hasard : elle n'est pas comparée octet pour octet, mais importée par le cœur,
+lue par l'interface (`src/lib/archive.test.ts`, `src/lib/backend/demo.test.ts`) et donnée au code d'avant par
+`sonde_archive_avant_656.rs`, qui la refuse.

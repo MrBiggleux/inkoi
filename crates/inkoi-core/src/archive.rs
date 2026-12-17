@@ -6,7 +6,9 @@
 //! - `pages.json` : toutes les pages avec leur contenu (même forme que l'interface, camelCase) ;
 //! - `settings.json` : réglages de l'interface (thème, modèles personnels…), **jamais de secret** ;
 //! - `attachments.json` et `attachments/<id>` : les pièces jointes, telles quelles ;
-//! - `spaces.json` et `page_spaces.json` (E1.3, ADR 0017) : les espaces et l'espace de chaque page.
+//! - `spaces.json` et `page_spaces.json` (E1.3, ADR 0017) : les espaces et l'espace de chaque page ;
+//! - `states.json` et `states/<n>.yjs` (#656, ADR 0023 § 4) : les états Yjs des tableaux blancs,
+//!   voir « États Yjs des tableaux blancs » plus bas.
 //!
 //! À l'import, chaque espace de l'archive est recréé s'il manque (même identifiant) et ses pages
 //! arrivent dans son propre dossier « Données importées ». Une archive d'avant les espaces
@@ -16,7 +18,38 @@
 //! (récupération d'IndexedDB, `src/lib/archive.ts`) ; l'application l'importe sans rien écraser :
 //! les pages arrivent dans un dossier « Données importées », une page déjà présente (même
 //! identifiant) est laissée telle quelle, un réglage déjà choisi n'est pas remplacé.
+//!
+//! # États Yjs des tableaux blancs (#656)
+//!
+//! Un tableau blanc est tenu en Yjs dès sa création et n'est jamais amorcé (ADR 0023 § 4,
+//! amendement du 9 décembre 2026) : arrivé sans ses états, il attend, en lecture seule. L'archive
+//! les emporte donc, et l'import les repose avec la page.
+//!
+//! - **Export** : pour chaque tableau de `pages.json`, l'état de son enveloppe et celui de chaque
+//!   région, **s'il est tenu ici** (un état qui attend son journal est vide : il n'est pas
+//!   exporté), fusionné avec ses mises à jour en attente. Un fichier par état, `states/<n>.yjs`
+//!   (mise à jour Yjs, encodage v1, tout l'état), écrit l'un après l'autre : un seul état est en
+//!   mémoire à la fois. `states.json` les liste : `[{ "id": "<tableau>" ou "<tableau>@<rx>,<ry>",
+//!   "file": "states/1.yjs", "size": <octets> }]`. Rien pour les autres types de page.
+//! - **Version** : [`STATES_VERSION`] (2) dès que l'archive porte un état, [`FIRST_VERSION`] (1)
+//!   sinon, sans `states.json`. Une archive sans tableau tenu reste donc lisible par toutes les
+//!   versions publiées ; devant une archive qui en porte un, une version d'avant refuse tout
+//!   l'import (« créée par une version plus récente ») au lieu d'importer un tableau sans ses
+//!   états, qu'elle laisserait en lecture seule pour toujours ou, pire, amorcerait (0.2.0-beta.13).
+//! - **Import** : dans la transaction des pages. Les états d'un tableau à écrire sont lus un à
+//!   un, vérifiés (fichier présent, taille dite, mise à jour lisible, racines d'un état de
+//!   tableau), reposés, puis la page est écrite **d'après eux** : l'état fait foi, `pages.json`
+//!   n'apporte que ce qu'aucun état reposé ne tient, et cette partie-là attend son journal
+//!   ([`SqliteStore::import_whiteboard_archived`]). Un état qui existe déjà ici pour ce tableau
+//!   (page supprimée après un passage de synchronisation, ou à la corbeille) est fusionné avec
+//!   celui de l'archive : ce sont deux moments du même document Yjs.
+//! - **Rien n'est reposé en silence** : un état écarté est nommé dans le bilan
+//!   ([`ImportReport::states_rejected`]), l'import continue, et le tableau garde ce qui a pu être
+//!   reposé. Sans aucun état reposé, il s'importe comme d'une archive sans états : il attend.
+//! - **Page déjà présente** : laissée telle quelle, états compris ; ceux de l'archive ne sont
+//!   pas lus.
 
+use std::collections::{HashMap, HashSet};
 use std::io::{Read, Seek, Write};
 use std::path::Path;
 
@@ -26,10 +59,22 @@ use serde_json::Value;
 use zip::write::SimpleFileOptions;
 
 use crate::import::{self, ImportFolder, ImportedPage};
-use crate::{is_attachment_id, CoreError, Database, PageKind, SqliteStore};
+use crate::ydoc::route_state;
+use crate::{is_attachment_id, ywhiteboard, CoreError, Database, Page, PageKind, SqliteStore};
 
 pub const FORMAT: &str = "notylus-archive";
-pub const VERSION: u32 = 1;
+/// Dernière version de l'archive que cette version d'Inkoi sait lire.
+pub const VERSION: u32 = STATES_VERSION;
+/// Version d'une archive sans état Yjs : celle de toutes les versions publiées avant #656, que
+/// toutes savent lire.
+pub const FIRST_VERSION: u32 = 1;
+/// Version d'une archive qui porte au moins un état Yjs (`states.json`, #656).
+pub const STATES_VERSION: u32 = 2;
+/// Index des états Yjs de l'archive.
+const STATES_INDEX: &str = "states.json";
+/// État Yjs lu d'une archive, au plus (gardé en mémoire, un à la fois). L'enveloppe du tableau
+/// de référence pèse moins d'un mégaoctet.
+const MAX_IMPORTED_STATE: u64 = 256 * 1024 * 1024;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ArchiveError {
@@ -60,6 +105,27 @@ pub struct Manifest {
     pub generator: String,
     pub pages: usize,
     pub attachments: usize,
+    /// États Yjs emportés (#656). Absent d'une archive qui n'en porte pas, donc de toute archive
+    /// à la version 1.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub states: usize,
+}
+
+fn is_zero(count: &usize) -> bool {
+    *count == 0
+}
+
+/// Entrée de `states.json` : un état Yjs de l'archive.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ArchiveState {
+    /// Identifiant de l'état : `<tableau>` (l'enveloppe) ou `<tableau>@<rx>,<ry>` (une région).
+    id: String,
+    /// Son fichier dans l'archive.
+    file: String,
+    /// Sa taille en octets, avant compression.
+    #[serde(default)]
+    size: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -128,6 +194,46 @@ pub struct ImportReport {
     pub settings: usize,
     /// Dossier « Données importées » qui reçoit les pages racines de l'archive.
     pub folder_id: Option<String>,
+    /// Tableaux blancs importés avec l'état de leur enveloppe (#656) : tenus en Yjs, ils
+    /// s'écrivent.
+    pub whiteboards_held: usize,
+    /// Tableaux blancs importés sans l'état de leur enveloppe (archive sans états, état écarté) :
+    /// ils attendent leurs journaux, en lecture seule, et se copient (« Faire une copie
+    /// modifiable »).
+    pub whiteboards_awaiting: usize,
+    /// Tableaux blancs dont le contenu rangé n'est pas celui de `pages.json` : leurs états font
+    /// foi (archive retouchée, ou état déjà ici plus récent que l'archive).
+    pub whiteboards_realigned: usize,
+    /// États Yjs de l'archive qui n'ont pas été reposés, chacun avec sa raison.
+    pub states_rejected: Vec<RejectedState>,
+}
+
+/// État Yjs d'une archive laissé de côté à l'import : jamais reposé, jamais en silence.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RejectedState {
+    /// Identifiant de l'état, ou `states.json` si c'est l'index qui ne se lit pas.
+    pub state: String,
+    /// Page dont il dit être l'état, lue dans son identifiant.
+    pub page: Option<String>,
+    pub reason: StateRejection,
+}
+
+/// Pourquoi un état Yjs d'une archive n'a pas été reposé.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum StateRejection {
+    /// Fichier absent, tronqué ou abîmé, taille qui n'est pas celle de l'index, mise à jour Yjs
+    /// qui ne se décode pas.
+    Unreadable,
+    /// Lisible, mais ce n'est pas l'état de cette partie d'un tableau : d'autres racines Yjs
+    /// (état d'un document, d'un carnet…), ou une partie que cette version ne connaît pas.
+    Mismatched,
+    /// Sa page n'est pas dans l'archive, ou n'y est pas un tableau blanc.
+    NoWhiteboard,
+    /// Son tableau est d'un schéma que cette version ne sait pas écrire : gardé tel quel, sans
+    /// état, comme avant.
+    NewerSchema,
 }
 
 fn date(value: Option<&str>) -> Option<DateTime<Utc>> {
@@ -174,6 +280,12 @@ pub fn export<W: Write + Seek>(
     writer: W,
 ) -> Result<Manifest> {
     let pages = store.all_pages()?;
+    // États Yjs des tableaux blancs (#656) : seuls leurs identifiants sont lus ici, pour le
+    // manifeste. Rien pour les autres types de page.
+    let mut states: Vec<String> = Vec::new();
+    for page in pages.iter().filter(|page| page.kind == PageKind::Whiteboard) {
+        states.extend(store.whiteboard_held_states(&page.id)?);
+    }
     let mut attachments = Vec::new();
     if attachments_dir.is_dir() {
         for entry in std::fs::read_dir(attachments_dir)? {
@@ -192,11 +304,17 @@ pub fn export<W: Write + Seek>(
 
     let manifest = Manifest {
         format: FORMAT.into(),
-        version: VERSION,
+        // Sans état, l'archive est celle d'avant #656, que toute version publiée sait lire.
+        version: if states.is_empty() {
+            FIRST_VERSION
+        } else {
+            STATES_VERSION
+        },
         exported_at: Utc::now().to_rfc3339(),
         generator: generator.into(),
         pages: pages.len(),
         attachments: attachments.len(),
+        states: states.len(),
     };
     let mut zip = zip::ZipWriter::new(writer);
     let deflated = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
@@ -252,6 +370,27 @@ pub fn export<W: Write + Seek>(
             .collect();
         zip.start_file("quarantine.json", deflated)?;
         zip.write_all(&serde_json::to_vec_pretty(&entries)?)?;
+    }
+    // États Yjs (#656) : lus et écrits un par un, jamais tous en mémoire. L'index vient après eux.
+    if !states.is_empty() {
+        let mut index = Vec::with_capacity(states.len());
+        for (rank, id) in states.iter().enumerate() {
+            // Fusionné avec ses mises à jour en attente. Un état disparu depuis la liste
+            // (impossible dans la transaction de lecture de l'export) serait passé.
+            let Some(state) = store.read_doc_state(id)? else {
+                continue;
+            };
+            let file = format!("states/{}.yjs", rank + 1);
+            zip.start_file(file.as_str(), deflated)?;
+            zip.write_all(&state.state)?;
+            index.push(ArchiveState {
+                id: id.clone(),
+                file,
+                size: state.state.len() as u64,
+            });
+        }
+        zip.start_file(STATES_INDEX, deflated)?;
+        zip.write_all(&serde_json::to_vec_pretty(&index)?)?;
     }
     for attachment in &attachments {
         zip.start_file(format!("attachments/{}", attachment.id), stored)?;
@@ -313,6 +452,20 @@ pub fn import<R: Read + Seek>(
     let page_spaces: std::collections::HashMap<String, String> =
         read_json(&mut zip, "page_spaces.json")?.unwrap_or_default();
     let mut report = ImportReport::default();
+    // États Yjs des tableaux blancs (#656), par tableau. Un index illisible n'annule pas
+    // l'import : aucun état n'est reposé, et le bilan le dit.
+    let index: Vec<ArchiveState> = match read_json(&mut zip, STATES_INDEX) {
+        Ok(index) => index.unwrap_or_default(),
+        Err(_) => {
+            report.states_rejected.push(RejectedState {
+                state: STATES_INDEX.into(),
+                page: None,
+                reason: StateRejection::Unreadable,
+            });
+            Vec::new()
+        }
+    };
+    let mut states = states_by_board(index, &pages, &mut report);
 
     // 1. Pièces jointes d'abord : un fichier sans page ne gêne pas, une page sans son fichier si.
     for index in 0..zip.len() {
@@ -368,7 +521,7 @@ pub fn import<R: Read + Seek>(
                     _ => None,
                 },
             };
-            let written = import::write_pages(
+            let written = import::write_pages_with(
                 s,
                 pages,
                 ImportFolder {
@@ -376,6 +529,8 @@ pub fn import<R: Read + Seek>(
                     icon: "📦",
                     space: target.as_deref(),
                 },
+                false,
+                &mut |s, page| write_page(s, page, &mut zip, &mut states, &mut report),
             )?;
             report.pages += written.pages;
             report.skipped += written.skipped;
@@ -404,10 +559,111 @@ pub fn import<R: Read + Seek>(
     Ok(report)
 }
 
+/// Range les entrées de `states.json` par tableau. Une entrée dont la page n'est pas un tableau
+/// blanc de `pages.json` est écartée ici, et dite ; celles d'un tableau déjà présent dans la base
+/// ne seront jamais lues ([`write_page`] ne reçoit que les pages à écrire).
+fn states_by_board(
+    index: Vec<ArchiveState>,
+    pages: &[ArchivePage],
+    report: &mut ImportReport,
+) -> HashMap<String, Vec<ArchiveState>> {
+    let boards: HashSet<&str> = pages
+        .iter()
+        .filter(|page| PageKind::parse(&page.kind) == PageKind::Whiteboard)
+        .map(|page| page.id.as_str())
+        .collect();
+    let mut by_board: HashMap<String, Vec<ArchiveState>> = HashMap::new();
+    for entry in index {
+        let owner = route_state(&entry.id).owner.to_owned();
+        if boards.contains(owner.as_str()) {
+            by_board.entry(owner).or_default().push(entry);
+        } else {
+            report.states_rejected.push(RejectedState {
+                state: entry.id,
+                page: Some(owner),
+                reason: StateRejection::NoWhiteboard,
+            });
+        }
+    }
+    by_board
+}
+
+/// L'état `entry` tel qu'il est dans l'archive, vérifié et prêt à être reposé.
+fn read_state<R: Read + Seek>(
+    zip: &mut zip::ZipArchive<R>,
+    entry: &ArchiveState,
+) -> std::result::Result<Vec<u8>, StateRejection> {
+    // Fichier absent, somme de contrôle fausse, archive tronquée, taille qui n'est pas la sienne.
+    let data = zip
+        .by_name(&entry.file)
+        .ok()
+        .and_then(|mut file| import::read_limited(&mut file, MAX_IMPORTED_STATE).ok())
+        .filter(|data| data.len() as u64 == entry.size)
+        .ok_or(StateRejection::Unreadable)?;
+    // Une mise à jour Yjs qui ne se décode pas, puis un état qui n'est pas celui de cette partie.
+    ywhiteboard::archived_state(route_state(&entry.id).part, &data)
+        .map_err(|_| StateRejection::Unreadable)?
+        .ok_or(StateRejection::Mismatched)
+}
+
+/// Écrit une page de l'archive absente d'ici. Un tableau blanc reçoit d'abord ses états
+/// (#656), puis sa page, rangée d'après eux ; sans aucun état reposé, il s'écrit comme avant et
+/// attend ses journaux.
+fn write_page<R: Read + Seek>(
+    store: &SqliteStore,
+    page: &Page,
+    zip: &mut zip::ZipArchive<R>,
+    states: &mut HashMap<String, Vec<ArchiveState>>,
+    report: &mut ImportReport,
+) -> crate::Result<()> {
+    if page.kind != PageKind::Whiteboard {
+        return store.import_page(page);
+    }
+    let entries = states.remove(&page.id).unwrap_or_default();
+    // Schéma que cette version ne sait pas écrire : la page est gardée telle quelle, et ses états
+    // ne sont pas reposés (elle ne saurait pas ranger ce qu'ils portent).
+    let writable = crate::content::is_writable(&page.kind, page.schema);
+    let mut restored = 0;
+    for entry in entries {
+        let read = match writable {
+            true => read_state(zip, &entry),
+            false => Err(StateRejection::NewerSchema),
+        };
+        match read {
+            Ok(state) => {
+                store.restore_archived_state(&entry.id, &state)?;
+                restored += 1;
+            }
+            Err(reason) => report.states_rejected.push(RejectedState {
+                state: entry.id,
+                page: Some(page.id.clone()),
+                reason,
+            }),
+        }
+    }
+    if restored == 0 {
+        store.import_page(page)?;
+    } else {
+        store.import_whiteboard_archived(page)?;
+        // L'état fait foi : le dire quand le tableau rangé n'est pas celui de `pages.json`.
+        if store.get_page(&page.id)?.content != page.content {
+            report.whiteboards_realigned += 1;
+        }
+    }
+    match store.doc_awaiting(&page.id)? {
+        Some(false) => report.whiteboards_held += 1,
+        _ => report.whiteboards_awaiting += 1,
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod states_tests;
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{NewPage, Page};
+    use crate::NewPage;
     use serde_json::json;
     use std::io::Cursor;
 

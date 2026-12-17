@@ -1572,6 +1572,39 @@ recopiées) : pièce jointe d'abord, `src` en secours, identifiant invalide jama
   gardée telle quelle, les pages racines arrivent dans un dossier créé pour l'occasion (seulement si une page y
   arrive), tout s'écrit dans une transaction, et une pièce jointe n'est jamais remplacée (fichier `.partiel` renommé
   à la fin, identifiant vérifié par `is_attachment_id`). Utilisée par l'archive « toutes mes données » et par Notion.
+- **Archive « toutes mes données »** (`inkoi_core::archive`, commandes `data_export` et `data_import`) : un ZIP
+  lisible sans Inkoi. `manifest.json` (format `notylus-archive`, version, compte des pages, des pièces jointes et
+  des états), `pages.json` (chaque page dans sa forme d'échange), `settings.json` (jamais de secret),
+  `attachments.json` et `attachments/<id>`, `spaces.json` et `page_spaces.json`, `page_meta.json`,
+  `quarantine.json` (contenus illisibles, gardés bruts, jamais relus). Le même format sort de l'application, du
+  moteur de démonstration et de la récupération de l'ancienne version web (`src/lib/archive.ts`).
+  - **États Yjs des tableaux blancs** (#656, décision de l'auteur du 9 décembre 2026, ADR 0023 § 4) : un tableau
+    n'étant jamais amorcé, l'archive emporte ses états (`states.json`, `states/<n>.yjs`), et l'import les repose
+    dans la transaction des pages, avant d'écrire la page d'après eux (`write_page`,
+    `SqliteStore::restore_archived_state`, `import_whiteboard_archived`). Rien pour les autres types de page :
+    leur amorce tardive reste.
+  - **Version** : `VERSION` (2) est la dernière que cette version sait lire ; une archive n'est écrite à la
+    version 2 (`STATES_VERSION`) que si elle porte au moins un état, à la version 1 (`FIRST_VERSION`) sinon,
+    identique fichier pour fichier à celle d'avant. Une version publiée d'avant refuse la version 2 en entier
+    (`Unsupported`, « créée par une version plus récente »), et lit toujours une archive sans tableau tenu.
+  - **Bilan** (`ImportReport`) : pages, pages déjà présentes, pièces jointes, réglages, dossier d'accueil ; et
+    pour les tableaux : `whiteboardsHeld` (importés avec l'état de leur enveloppe, ils s'écrivent),
+    `whiteboardsAwaiting` (sans lui : lecture seule, copie modifiable), `whiteboardsRealigned` (rangés d'après
+    leurs états, qui ne disaient pas ce que dit `pages.json`), `statesRejected` (états écartés, avec leur
+    raison). L'interface les dit dans le message de fin d'import (`features/settings/importSummary.ts`), dans
+    les trois langues.
+  - **Règles** (détail et tableau des raisons dans [formats/whiteboard.md](formats/whiteboard.md), « Archive ») :
+    l'état fait foi sur `pages.json` ; un état déjà en base pour ce tableau est fusionné avec celui de
+    l'archive ; un état illisible, tronqué ou d'une autre forme est écarté et nommé, sans annuler l'import ; une
+    page déjà présente garde ses états ; une archive sans états s'importe comme avant, son tableau attend.
+  - **Moteur de démonstration** : il ne tient aucun état Yjs. Il lit les deux versions, laisse les états de
+    côté, et son archive reste à la version 1 (un tableau qu'elle porte attend, une fois importé dans
+    l'application). Il n'écrit jamais un état qu'il aurait lu : après une modification, cet état serait en
+    retard sur le contenu, et l'application, pour qui l'état fait foi, la perdrait.
+  - **Tests** : `archive/states_tests.rs` (aller et retour, version, corbeille, mises à jour en attente, tableau
+    qui attendait, archive d'avant ce lot `tests/fixtures/archive-avant-656.zip`, états écartés un par un),
+    `crates/inkoi-sync/tests/whiteboard_archive.rs` (appareil restauré qui rejoint le coffre, archive plus
+    ancienne que le coffre), `src/lib/archive.test.ts` (l'archive au format 2 écrite par le cœur).
 - **Export Notion « Markdown & CSV »** (`inkoi_core::notion`, commande `data_import_notion`) :
   - `export.rs` lit le ZIP et ses parties imbriquées (copiées dans un fichier temporaire), noms en UTF-8 même sans
     l'indicateur du ZIP. Arborescence d'après les chemins : `Page <id>.md` et son dossier `Page <id>/`, base
@@ -2814,11 +2847,13 @@ l'écran** ; la vue arrive au lot W1.2. Format : [formats/whiteboard.md](formats
   - un tableau est **tenu en Yjs dès sa création** (#653, ADR 0023 § 4, amendement du 9 décembre 2026) :
     `create_page` écrit sa page et l'état vide de son enveloppe dans la même transaction
     (`hold_new_whiteboard`). Un tableau sans état d'enveloppe n'a pas été créé ici : il attend ses journaux, et
-    rien ne l'amorce (`whiteboard_awaiting`, `await_unheld_whiteboard`) ;
+    rien ne l'amorce (`whiteboard_awaiting`, `await_unheld_whiteboard`). Seule une archive qui porte ses états
+    le rend tenu sans l'avoir créé ici (`restore_archived_state`, `import_whiteboard_archived`, #656) ;
   - une écriture sans effet ne change pas la date du tableau.
 - **Ce qui suit** : la corbeille garde les régions telles qu'elles sont rangées et les rend à l'identique, puis
   au niveau de leurs états Yjs si des journaux sont arrivés entre-temps ;
-  l'archive passe par la forme d'échange ; les versions (ADR 0018) stockent un morceau par région (rangement
+  l'archive passe par la forme d'échange et emporte ses états Yjs (#656, « Imports », plus bas) ; les versions
+  (ADR 0018) stockent un morceau par région (rangement
   `Layout::Regions`, enregistrement au format 2 d'un appareil à l'autre) ; la recherche indexe les textes, pas
   l'encre (blocs `w:<identifiant>`, réindexés objet par objet à l'écriture) ; les images comptent comme des
   citations de pièces jointes, dans l'enveloppe comme dans les régions.
@@ -2857,8 +2892,8 @@ l'écran** ; la vue arrive au lot W1.2. Format : [formats/whiteboard.md](formats
   (`crates/inkoi-core/tests/fixtures/whiteboard_rules.json`, écrit par le cœur avec `INKOI_BLESS=1`). Un tableau
   d'exemple (`src/features/whiteboard/samples.ts`) n'est semé que par le moteur de démonstration, jamais dans
   l'application.
-- **Tests** : `whiteboard/tests.rs`, `ywhiteboard/tests.rs`, `citations/tests.rs`, `search.rs` (cœur) ;
-  `tests/whiteboard_sync.rs` (synchronisation) ; `demoWhiteboard.test.ts`, `whiteboardWithoutView.test.tsx`,
+- **Tests** : `whiteboard/tests.rs`, `ywhiteboard/tests.rs`, `archive/states_tests.rs`, `citations/tests.rs`,
+  `search.rs` (cœur) ; `tests/whiteboard_sync.rs`, `tests/whiteboard_archive.rs` (synchronisation) ; `demoWhiteboard.test.ts`, `whiteboardWithoutView.test.tsx`,
   `seedWhiteboard.test.ts` (interface).
 
 ## IA

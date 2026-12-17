@@ -426,6 +426,20 @@ export const settings = {
     imported: { one: '{count} page importée', other: '{count} pages importées' },
     alreadyThere: { one: '{count} déjà présente', other: '{count} déjà présentes' },
     nothingToImport: 'Rien à importer : toutes ces pages sont déjà là',
+    whiteboardsAwaiting: {
+      one: '{count} tableau blanc est arrivé sans ses états de synchronisation : il reste en lecture seule',
+      other:
+        '{count} tableaux blancs sont arrivés sans leurs états de synchronisation : ils restent en lecture seule',
+    },
+    whiteboardsRealigned: {
+      one: "{count} tableau blanc suit ses états de synchronisation, qui ne disent pas ce que porte l'archive",
+      other:
+        "{count} tableaux blancs suivent leurs états de synchronisation, qui ne disent pas ce que porte l'archive",
+    },
+    statesRejected: {
+      one: '{count} état de synchronisation illisible a été laissé de côté',
+      other: '{count} états de synchronisation illisibles ont été laissés de côté',
+    },
     notionTitle: 'Importer depuis Notion',
     notionHint:
       "Dans Notion, ouvrez le menu ⋯ d'une page ou de l'espace, choisissez « Exporter », format « Markdown & CSV » avec les sous-pages, puis choisissez ici le ZIP téléchargé (un gros export découpé en plusieurs parties est accepté tel quel). Aucun compte ni réseau : tout se passe sur cet appareil.",

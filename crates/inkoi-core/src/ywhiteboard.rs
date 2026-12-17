@@ -421,6 +421,30 @@ pub fn is_whiteboard_state(state: &[u8]) -> bool {
     txn.get_map(WB_ITEMS).is_some() || txn.get_map(WB_META).is_some()
 }
 
+/// État d'un tableau apporté par une archive (#656), prêt à être reposé. Une erreur si `state`
+/// n'est pas une mise à jour Yjs lisible ; `None` si ce n'est pas l'état de cette partie d'un
+/// tableau.
+///
+/// Un état Yjs ne dit pas de quelle page il vient. Ce qui se vérifie, c'est sa forme : ses racines
+/// sont celles de la partie (`wbMeta` et `wbItems` pour l'enveloppe, `wbItems` pour une région),
+/// et aucune autre. L'état d'un document, d'un carnet ou d'un diagramme rangé sous l'identifiant
+/// d'un tableau est ainsi écarté ; l'état vide d'un tableau qui vient d'être créé n'a aucune
+/// racine, et passe. Rendu réencodé depuis un document, la forme gardée en base.
+pub(crate) fn archived_state(part: StatePart, state: &[u8]) -> Result<Option<Vec<u8>>> {
+    let doc = Doc::new();
+    load_into(&doc, &[state])?;
+    let roots: &[&str] = match part {
+        StatePart::Whole => &[WB_META, WB_ITEMS],
+        StatePart::WhiteboardRegion(_) => &[WB_ITEMS],
+        StatePart::NotebookPage(_) | StatePart::Other(_) => return Ok(None),
+    };
+    let txn = doc.transact();
+    if !txn.root_refs().all(|(name, _)| roots.contains(&name)) {
+        return Ok(None);
+    }
+    Ok(Some(txn.encode_state_as_update_v1(&yrs::StateVector::default())))
+}
+
 /// Champs et objets de l'enveloppe telle qu'elle est en base (`pages.content`).
 fn envelope_parts(content: &Value) -> (Map<String, Value>, Vec<Value>) {
     let mut fields = content.as_object().cloned().unwrap_or_default();
@@ -765,6 +789,87 @@ impl SqliteStore {
                 content: envelope_value(fields, all),
                 ..page.clone()
             })
+        })
+    }
+
+    /// Identifiants des états **tenus** d'un tableau, pour l'archive (#656) : celui de son
+    /// enveloppe, puis ceux de ses régions. Un état qui attend son journal n'en est pas : il est
+    /// vide, et l'archive ne doit pas le donner pour l'état du tableau. Lu par la plage de clés
+    /// du tableau, sans parcourir la table des états.
+    pub(crate) fn whiteboard_held_states(&self, board: &str) -> Result<Vec<String>> {
+        let low = format!("{board}{REGION_SEPARATOR}");
+        let high = format!("{board}{}", (REGION_SEPARATOR as u8 + 1) as char);
+        let mut stmt = self.conn.prepare_cached(
+            "SELECT page_id FROM doc_states
+             WHERE awaiting = 0 AND (page_id = ?1 OR (page_id >= ?2 AND page_id < ?3))
+             ORDER BY page_id",
+        )?;
+        let ids = stmt
+            .query_map(params![board, low, high], |r| r.get::<_, String>(0))?
+            .collect::<rusqlite::Result<Vec<String>>>()?;
+        Ok(ids
+            .into_iter()
+            .filter(|id| {
+                matches!(
+                    crate::ydoc::route_state(id).part,
+                    StatePart::Whole | StatePart::WhiteboardRegion(_)
+                )
+            })
+            .collect())
+    }
+
+    /// Repose un état de tableau apporté par une archive (#656), déjà vérifié
+    /// ([`archived_state`]), avant que sa page soit écrite.
+    ///
+    /// - **Aucun état ici** : celui de l'archive, tel quel, à publier en entier. Cette base ne
+    ///   sait pas ce qu'un coffre en a déjà : publier deux fois une mise à jour Yjs ne change rien.
+    /// - **Un état ici** (page supprimée après un passage de synchronisation, ou à la corbeille :
+    ///   ses états restent) : c'est le même document Yjs à deux moments, puisqu'un tableau n'est
+    ///   jamais amorcé. Les deux se fusionnent : une archive plus ancienne que l'état d'ici n'en
+    ///   retire rien, et ce qui a été effacé depuis ne revient pas.
+    /// - **Un état attendu ici** : celui de l'archive lève l'attente, comme le ferait le journal.
+    ///
+    /// L'état ne s'aligne sur aucune table : c'est la page, écrite ensuite, qui est rangée
+    /// d'après lui ([`Self::import_whiteboard_archived`]).
+    pub(crate) fn restore_archived_state(&self, doc_id: &str, archived: &[u8]) -> Result<()> {
+        match self.read_doc_state(doc_id)? {
+            None => {
+                self.conn.execute(
+                    "INSERT INTO doc_states (page_id, state, shared, dirty) VALUES (?1, ?2, ?3, 1)",
+                    params![doc_id, archived, empty_update()],
+                )?;
+            }
+            Some(here) if here.awaiting => {
+                self.conn.execute(
+                    "UPDATE doc_states SET state = ?2, awaiting = 0, dirty = dirty + 1 WHERE page_id = ?1",
+                    params![doc_id, archived],
+                )?;
+            }
+            Some(here) => {
+                let merged = crate::ydoc::apply(&here.state, &[archived])?;
+                if merged != here.state {
+                    self.write_doc_state(doc_id, &merged)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Écrit un tableau importé d'une archive dont au moins un état vient d'être reposé
+    /// ([`Self::restore_archived_state`]) : comme une page reçue du coffre après ses journaux
+    /// ([`Self::import_whiteboard_received`]). Chaque partie est rangée d'après son état ; une
+    /// partie sans état est celle de `pages.json`, et attend son journal. **L'état fait foi** :
+    /// un état ne s'aligne jamais sur une table qui ne l'a pas absorbé.
+    ///
+    /// Un tableau jamais écrit (contenu `null`) garde son contenu, et ses régions rejoignent
+    /// leurs états s'il en a.
+    pub(crate) fn import_whiteboard_archived(&self, page: &Page) -> Result<()> {
+        self.transaction(|s| {
+            s.import_whiteboard_received(page)?;
+            if !page.content.is_object() {
+                s.absorb_whiteboard_states(&page.id)?;
+            }
+            Ok(())
         })
     }
 

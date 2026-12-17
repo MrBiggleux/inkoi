@@ -409,6 +409,19 @@ export const settings: Messages['settings'] = {
     imported: { one: '{count} page imported', other: '{count} pages imported' },
     alreadyThere: { one: '{count} already there', other: '{count} already there' },
     nothingToImport: 'Nothing to import: all these pages are already there',
+    whiteboardsAwaiting: {
+      one: '{count} whiteboard arrived without its sync states: it stays read-only',
+      other: '{count} whiteboards arrived without their sync states: they stay read-only',
+    },
+    whiteboardsRealigned: {
+      one: '{count} whiteboard follows its sync states, which differ from what the archive holds',
+      other:
+        '{count} whiteboards follow their sync states, which differ from what the archive holds',
+    },
+    statesRejected: {
+      one: '{count} unreadable sync state was set aside',
+      other: '{count} unreadable sync states were set aside',
+    },
     notionTitle: 'Import from Notion',
     notionHint:
       'In Notion, open the ⋯ menu of a page or of the workspace, choose “Export”, the “Markdown & CSV” format with subpages, then choose the downloaded ZIP here (a large export split into several parts is accepted as is). No account and no network: everything happens on this device.',

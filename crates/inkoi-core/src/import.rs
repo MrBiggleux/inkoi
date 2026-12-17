@@ -97,6 +97,19 @@ pub(crate) fn write_pages_inner(
     folder: ImportFolder<'_>,
     track: bool,
 ) -> Result<Written> {
+    write_pages_with(store, pages, folder, track, &mut |store, page| store.import_page(page))
+}
+
+/// Comme [`write_pages_inner`] ; `write` écrit chaque page retenue (absente d'ici, parent décidé),
+/// à la place de [`SqliteStore::import_page`] : l'archive y repose les états Yjs d'un tableau
+/// blanc avec sa page (#656). Une page déjà présente n'y passe jamais.
+pub(crate) fn write_pages_with(
+    store: &SqliteStore,
+    pages: Vec<ImportedPage>,
+    folder: ImportFolder<'_>,
+    track: bool,
+    write: &mut dyn FnMut(&SqliteStore, &Page) -> Result<()>,
+) -> Result<Written> {
     let mut written = Written::default();
     let mut imported: HashSet<String> = HashSet::new();
     let now = Utc::now();
@@ -132,19 +145,22 @@ pub(crate) fn write_pages_inner(
             },
         };
         let hash = (track && page.kind != PageKind::Folder).then(|| reimport::fingerprint(&page.title, &page.content));
-        store.import_page(&Page {
-            id: page.id.clone(),
-            parent_id: Some(parent_id),
-            title: page.title,
-            icon: page.icon,
-            cover: page.cover,
-            kind: page.kind,
-            content: page.content,
-            schema: page.schema,
-            position: page.position,
-            created_at: page.created_at.unwrap_or(now),
-            updated_at: page.updated_at.unwrap_or(now),
-        })?;
+        write(
+            store,
+            &Page {
+                id: page.id.clone(),
+                parent_id: Some(parent_id),
+                title: page.title,
+                icon: page.icon,
+                cover: page.cover,
+                kind: page.kind,
+                content: page.content,
+                schema: page.schema,
+                position: page.position,
+                created_at: page.created_at.unwrap_or(now),
+                updated_at: page.updated_at.unwrap_or(now),
+            },
+        )?;
         if track {
             store.record_import(&page.id, hash.as_ref(), source_parent.as_deref())?;
         }

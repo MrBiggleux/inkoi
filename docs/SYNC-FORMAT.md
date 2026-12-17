@@ -714,8 +714,8 @@ sans `@` ni `#`.
   page et l'état de son enveloppe, vide, dans la même transaction (`create_page`, `hold_new_whiteboard`),
   synchronisation configurée ou non. Il n'y a **pas d'amorce** : ni un passage, ni une écriture, ni le retour de
   la corbeille ne crée l'état d'enveloppe d'un tableau qui n'en a pas.
-  - **Un tableau sans état d'enveloppe n'a pas été créé ici** (page du coffre, archive, base ou corbeille d'avant
-    ce lot) : il attend ses journaux (`whiteboard_awaiting`, `awaits_journal`), en lecture seule, et rejoint ses
+  - **Un tableau sans état d'enveloppe n'a pas été créé ici** (page du coffre, archive sans états, base ou
+    corbeille d'avant ce lot) : il attend ses journaux (`whiteboard_awaiting`, `awaits_journal`), en lecture seule, et rejoint ses
     états au premier journal reçu (`await_unheld_whiteboard` pose alors l'attente de ce qui n'est pas arrivé).
     Aucune migration : la règle se lit à l'absence de la ligne.
   - **Publié `yjs` dès sa première version** : l'instantané d'un passage tient tout tableau pour `yjs`, qu'il ait
@@ -725,6 +725,14 @@ sans `@` ni `#`.
     et copie modifiable créent un tableau ici ; l'import d'une archive et la page reçue du coffre n'en créent
     pas, et n'amorcent rien à la place du journal attendu. Le retour de la corbeille rend au tableau ses états ;
     sans état, il revient en attente.
+  - **Archive « toutes mes données »** (#656) : elle emporte les états tenus d'un tableau, et l'import les
+    repose avant d'écrire la page, rangée d'après eux comme une page reçue après ses journaux. Ce n'est pas une
+    amorce : ce sont les états de l'appareil qui a exporté, le même document Yjs. Un état déjà ici est fusionné
+    avec celui de l'archive ; l'état reposé part en entier au passage suivant (`shared` vide), ce qui ne double
+    rien. Un appareil restauré d'une archive, même plus ancienne que le coffre, le rejoint donc par une simple
+    fusion : ce qui a été effacé depuis ne revient pas. Sans états (archive d'avant, moteur de démonstration),
+    le tableau attend, comme ci-dessus. Format et cas d'erreur : `docs/formats/whiteboard.md`, « Archive » ;
+    essais à vrais passages : `tests/whiteboard_archive.rs`.
   - Avant ce lot : « comme pour un carnet, après un passage, un tableau déjà à jour reçoit ses états », au nom
     d'un client dérivé de son identifiant et de son contenu. Un appareil qui ne lisait que la copie figée d'un
     appareil d'avant amorçait ainsi des états rivaux.

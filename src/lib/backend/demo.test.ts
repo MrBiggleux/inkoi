@@ -578,6 +578,32 @@ describe('moteur de démonstration', () => {
     });
   });
 
+  // #656 : l'archive de l'application porte les états Yjs de ses tableaux blancs (version 2).
+  // Ce moteur n'en tient aucun : il la lit, importe ses pages et laisse ses états de côté.
+  it('import d’une archive du cœur avec des états Yjs : lue, ses pages importées', async () => {
+    const bytes = readFileSync(
+      join(__dirname, '../../../crates/inkoi-core/tests/fixtures/archive-avec-etats.zip'),
+    );
+    const demo = createDemoBackend({
+      pickFile: async () => new Blob([new Uint8Array(bytes)]),
+    });
+    const report = (await demo.dataImport('Données importées'))!;
+    expect(report).toMatchObject({
+      pages: 2,
+      skipped: 0,
+      whiteboardsHeld: 0,
+      whiteboardsAwaiting: 0,
+      whiteboardsRealigned: 0,
+      statesRejected: [],
+    });
+    const board = (await demo.listPages()).find((p) => p.kind === 'whiteboard')!;
+    expect(board.parentId).toBe(report.folderId);
+    // Un tableau importé s'y écrit, comme tout tableau de la démonstration.
+    expect(await demo.awaitsJournal(board.id)).toBe(false);
+    // Importée de nouveau : rien n'est écrasé.
+    expect(await demo.dataImport('Données importées')).toMatchObject({ pages: 0, skipped: 2 });
+  });
+
   it('import d’un export Notion : rien d’écrasé, dossier d’import, rapport', async () => {
     const bytes = zipSync(
       notionExport(join(__dirname, '../../../crates/inkoi-core/tests/fixtures/notion-export')),

@@ -992,6 +992,51 @@ l'avoir prouvé autrement. Elle reste au-dessus de sa cible dans tous les cas, c
 Ce que ces mesures ne couvrent pas : la vue (#620), donc aucune latence de trait ; un tableau de plus de 2 000
 objets ; l'écriture d'un objet dans un tableau sans états, que l'outil ne mesurait pas avant ; macOS et Windows.
 
+### L'archive emporte les états Yjs des tableaux blancs (#656, 17 décembre 2026)
+
+Décision de l'auteur du 9 décembre 2026 : l'archive « toutes mes données » porte les états Yjs des tableaux blancs
+(un fichier par état, `states/<n>.yjs`), et l'import les repose avant de ranger la page d'après eux. Ce que cela
+coûte : le poids de l'archive, la durée de l'export et celle de l'import.
+
+Conteneur Linux d'une session cloud (Intel Xeon à 2,10 GHz, 4 cœurs, 15 Go, machine partagée, bruyante), build
+`--release`. L'outil reçoit deux lignes : l'export puis l'import de l'archive d'une base qui ne tient **que le
+tableau de référence** (22 000 objets dont 20 000 tracés, 320 régions, 19,2 Mo de JSON, 321 états Yjs de 20,5 Mo en
+base), celle de l'appareil qui l'a reçu par ses journaux dans la mesure d'avant. **Avant** : `main` au commit
+`7ebb19d`, avec ces seules deux lignes ajoutées à l'outil. **Après** : la branche. Une seule base, générée une fois
+(`--generate`, que le lot ne change pas), et trois passages de `--run` pour chacun, sur une copie neuve de la base
+à chaque passage, ceux d'avant d'abord, ceux d'après ensuite (non alternés), sans autre travail sur la machine.
+
+| Mesure                                                         | Avant (`main`)                        | Après                                             |
+| -------------------------------------------------------------- | ------------------------------------- | ------------------------------------------------- |
+| Version de l'archive                                           | 1                                     | 2                                                 |
+| Poids de l'archive                                             | 3,79 Mo                               | 7,82 Mo                                           |
+| dont `pages.json`                                              | 3,79 Mo                               | 3,79 Mo                                           |
+| dont les états Yjs                                             | aucun                                 | 3,99 Mo en 321 fichiers (20,46 Mo non compressés) |
+| Export (froid / chaud, ms)                                     | 1 200 à 1 217 / 1 197 à 1 226         | 1 746 à 1 815 / 1 769 à 1 863                     |
+| Import dans une base neuve (deux bases neuves par passage, ms) | 1 751 à 1 913                         | 3 747 à 4 235                                     |
+| Le tableau importé                                             | attend ses journaux, en lecture seule | est tenu en Yjs et s'écrit                        |
+| Contenu importé                                                | identique                             | identique                                         |
+
+- **Poids** : l'archive de ce tableau double (3,79 → 7,82 Mo). Les états pèsent 20,46 Mo en base et 3,99 Mo une
+  fois compressés par le ZIP, à peu près autant que `pages.json`, qui porte les mêmes objets en JSON. Une archive
+  sans tableau tenu ne change pas d'un octet de structure : mêmes fichiers, version 1.
+- **Export** : environ 0,6 s de plus. Chaque état est relu de la base (fusionné avec ses mises à jour en attente quand il
+  en a) et compressé, l'un après l'autre : un seul état est en mémoire à la fois, 716 ko pour le plus gros
+  (l'enveloppe). L'export reste dans la transaction de lecture d'un lecteur du pool : il ne retient aucun
+  enregistrement.
+- **Import** : 2,1 à 2,3 fois plus long (1,75 à 1,91 s → 3,75 à 4,24 s), dans la transaction de l'import. Ce n'est
+  plus le même travail : avant, la page était rangée telle quelle et le tableau restait en attente ; maintenant ses
+  321 états sont lus, vérifiés, reposés, et la page est rangée d'après eux par le chemin d'une page reçue après
+  ses journaux. Ce chemin seul coûte 2,95 à 3,25 s dans la même mesure (« Tableau reçu : sa page rangée d'après ses
+  états », inchangé par le lot) : chaque état y est décodé, puis comparé de nouveau à ce qui vient d'être rangé.
+  S'y ajoutent la lecture et la vérification des fichiers d'états et une lecture complète du tableau importé (160
+  à 190 ms à chaud), comparée à `pages.json` pour dire si l'état a fait foi contre lui. Un import est une
+  opération rare, hors du fil de l'interface (`db::write`) ; elle tient l'écrivain pendant ce temps, comme avant.
+- **Ce qui n'est pas mesuré** : l'archive de la base de référence entière (5 000 pages et le tableau), dont le
+  tableau n'est qu'une page ; un tableau dessiné au stylet par une vraie vue (#620), dont les états peuvent peser
+  autrement que ceux d'un tableau fabriqué ; les autres lignes de l'outil, que le lot ne touche pas (aucun chemin
+  d'écriture ni de lecture d'un tableau n'est changé hors de l'archive).
+
 ## Carnets synchronisés tracé par tracé (#109)
 
 Mesuré le 22 novembre 2026 (même machine, `--release`, deux passages) sur le carnet de 200 pages et 50 000 tracés.

@@ -2170,32 +2170,40 @@ fn a_board_duplicated_or_made_from_a_template_is_a_new_board_held_from_its_creat
     }
 }
 
-/// Import d'archive : la page arrive sans ses états. Le tableau n'est pas amorcé à la place du
-/// journal de l'appareil qui le tient : il attend, et rejoint ses états quand ils arrivent.
+/// Import d'archive (#656) : la page arrive avec ses états, ceux de l'appareil qui l'a exportée.
+/// Le tableau n'est pas amorcé : il est tenu par ces états-là, s'écrit aussitôt, et ce que
+/// l'appareil d'origine écrit ensuite s'y fusionne sans rien doubler. Les essais de l'archive,
+/// dont celle qui n'a pas d'états (le tableau attend), sont dans `archive/states_tests.rs`.
 #[test]
-fn a_board_brought_by_an_archive_awaits_and_is_never_seeded() {
+fn a_board_brought_by_an_archive_is_held_by_the_states_of_the_device_that_made_it() {
     let (a, id) = held(one_note("Idée"));
     let files = tempfile::tempdir().unwrap();
     let mut archive = std::io::Cursor::new(Vec::new());
     crate::archive::export(&a, &[], files.path(), "Inkoi test", &mut archive).unwrap();
+    archive.set_position(0);
     let b = SqliteStore::open_in_memory().unwrap();
     let report = crate::archive::import(&b, files.path(), &|_| true, "Données importées", None, archive).unwrap();
-    assert_eq!(report.pages, 1);
+    assert_eq!((report.pages, report.whiteboards_held), (1, 1));
     assert_eq!(b.get_page(&id).unwrap().kind, PageKind::Whiteboard);
     assert_eq!(content(&b, &id), content(&a, &id), "il se lit");
-    assert!(all_states(&b, &id).is_empty(), "aucun état n'est amorcé");
-    assert!(b.awaits_journal(&id).unwrap());
-    assert!(refused(&b, &id, vec![stroke("sb", 160.0, 160.0)]));
-    assert!(b.doc_pushes().unwrap().is_empty());
-    // L'appareil qui le tient a continué : ses journaux arrivent, le tableau est le sien.
-    write(&a, &id, vec![stroke("sa", 320.0, 320.0)]);
-    send(&a, &b);
+    assert_eq!(
+        all_states(&b, &id),
+        all_states(&a, &id),
+        "les mêmes états, aucun amorcé ici"
+    );
     assert!(!b.awaits_journal(&id).unwrap());
-    assert_eq!(content(&b, &id)["items"], content(&a, &id)["items"]);
+    // Les deux appareils continuent chacun de son côté, puis s'échangent leurs journaux.
     write(&b, &id, vec![stroke("sb", 160.0, 160.0)]);
-    send(&b, &a);
+    write(&a, &id, vec![stroke("sa", 320.0, 320.0)]);
+    remove(&a, &id, "s1");
+    exchange(&a, &b);
     assert_eq!(content(&a, &id)["items"], content(&b, &id)["items"]);
-    assert_eq!(items_named(&a, &id, "s1").len(), 1, "rien n'est doublé");
+    assert!(item(&b, &id, "sa").is_some() && item(&a, &id, "sb").is_some());
+    assert!(
+        items_named(&b, &id, "s1").is_empty(),
+        "ce que A a effacé l'est ici aussi"
+    );
+    assert_eq!(items_named(&a, &id, "n1").len(), 1, "rien n'est doublé");
 }
 
 /// Retour de la corbeille d'un tableau créé ici : ses états l'ont attendu, aucun n'est amorcé

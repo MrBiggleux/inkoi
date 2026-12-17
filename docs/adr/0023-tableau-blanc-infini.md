@@ -6,7 +6,9 @@
   poste lent gardés comme des options. **Deux amendements du § 4 acceptés** le 8 décembre 2026, après les constats du
   lot W1.1 : les objets qui ne sont pas des tracés vivent dans l'état de l'enveloppe, et la copie figée qu'un appareil
   resté en arrière republie n'apporte que ses métadonnées. **Troisième amendement du § 4 accepté** le 9 décembre 2026
-  (#653) : un tableau est tenu en Yjs dès sa création, et la synchronisation ne l'amorce plus jamais.
+  (#653) : un tableau est tenu en Yjs dès sa création, et la synchronisation ne l'amorce plus jamais. **Constat du
+  17 décembre 2026** (#656, décision de l'auteur du 9 décembre 2026) : l'archive « toutes mes données » emporte les
+  états Yjs des tableaux, et l'import les repose ; aucune décision de cette ADR n'en est changée.
 - Épique : aucune encore. Les lots du § 9 entreront à part dans `scripts/github/backlog.mjs` et la
   [ROADMAP](../ROADMAP.md), avec l'accord de l'auteur, sous un code libre (`W1` est proposé).
 - Révise : l'ADR [0008](0008-bibliotheques-de-diagrammes.md) pour son tableau blanc (« React Flow pour tout, encre et
@@ -606,6 +608,10 @@ v0.1) :
   - **quand les journaux ne viennent pas** (tableau d'une archive, appareil d'origine disparu), le tableau reste
     lisible, son titre et sa place se changent, et l'on en sort par une copie : « Faire une copie modifiable »
     (#649, étendue au tableau par ce lot) ou une version restaurée comme copie. La copie est un tableau créé ici.
+    _Constat du 17 décembre 2026 (#656)_ : l'archive emporte maintenant les états du tableau ; restauré d'elle, il
+    est tenu comme sur l'appareil d'origine, sans attendre. Seul le tableau d'une archive **sans états** (version
+    d'avant, moteur de démonstration, état écarté à l'import) attend encore ainsi. Voir « Constat du 17 décembre
+    2026 », plus bas.
 
   Ce que l'amendement coûte : les états d'un tableau sont en base même sans synchronisation (leur poids s'ajoute à
   celui des régions rangées), et chaque tracé est reporté dans l'état de sa région dès le premier. Chiffres dans
@@ -962,12 +968,53 @@ Ce qui change autour :
 - **tableau d'une archive** : l'archive ne porte pas les états (`archive.rs`). Un tableau importé attend donc, même
   sur un appareil sans synchronisation, et l'on en sort par une copie. L'amorcer à l'import referait le défaut :
   l'archive ne dit pas si un autre appareil tient ce tableau. À revoir avec la vue (#620), question laissée à
-  l'auteur dans la PR du lot ;
+  l'auteur dans la PR du lot. _Tranchée par l'auteur le 9 décembre 2026 et livrée par #656_ : l'archive emporte
+  les états (« Constat du 17 décembre 2026 », plus bas) ;
 - **version 0.2.0-beta.13** (cœur du tableau sans vue, amorce tardive) : aucun tableau n'y est créé par
   l'interface. Devant un tableau d'un appareil à jour, toujours `yjs`, elle attend les journaux ; elle garde le
   défaut si elle ne lit que la copie figée d'un appareil d'avant, jusqu'à sa mise à jour.
 
+### Constat du 17 décembre 2026 : l'archive emporte les états (#656)
+
+Ce constat ne change aucune décision de cette ADR : il dit ce que la décision de l'auteur du 9 décembre 2026 (PR du
+lot #653, « À décider » n° 1, réponse **a**) est devenue dans le code. Écartées ce jour-là : faire de chaque tableau
+importé un tableau créé ici (états rivaux dès que l'archive vient d'un appareil qui synchronise) ; garder « il
+attend » pour toute restauration (une sauvegarde restaurée rendrait tous ses tableaux en lecture seule).
+
+La règle du § 4 reste entière : un tableau n'est jamais amorcé, et un tableau sans état d'enveloppe attend. Ce qui
+change, c'est qu'une archive n'est plus un tableau arrivé sans ses états :
+
+- **l'archive porte les états tenus** de chaque tableau (enveloppe et régions, mises à jour en attente fusionnées),
+  un fichier par état, lus et écrits un par un ; rien pour les autres types de page, dont l'amorce tardive reste ;
+- **l'import les repose avec la page**, dans la même transaction, puis range la page d'après eux, par le chemin
+  d'une page reçue après ses journaux. Ce n'est pas une amorce : ce sont les états de l'appareil qui a exporté, le
+  même document Yjs. Un appareil restauré rejoint donc le coffre par une fusion, même si l'archive est plus
+  ancienne que le coffre : ce qui a été effacé depuis ne revient pas ;
+- **l'état fait foi** quand `pages.json` et lui diffèrent, comme partout dans le § 4 (« un état ne s'aligne jamais
+  sur une table qui ne l'a pas absorbé ») ; ce qu'aucun état reposé ne tient vient de `pages.json` et attend ;
+- **format** : l'archive passe à la version 2 quand elle porte un état, et reste à la version 1 sinon. Une version
+  publiée refuse la version 2 en entier, et lit toujours une archive sans tableau tenu. Constaté sur le code de la
+  0.2.0-beta.15 (commit `7ebb19d`, `crates/inkoi-core/tests/fixtures/sonde_archive_avant_656.rs`) : la version 2
+  est refusée sans rien écrire ; la même archive ramenée à la version 1 aurait été importée, états ignorés, et son
+  tableau laissé en attente ;
+- **rien en silence** : un état illisible, tronqué ou d'une autre forme est écarté, nommé dans le bilan de
+  l'import, et n'annule l'import d'aucune page ; le tableau garde ce qui a pu être reposé.
+
+Détail du format et des cas : `docs/formats/whiteboard.md`, « Archive » ; essais : `archive/states_tests.rs` et,
+à vrais passages, `crates/inkoi-sync/tests/whiteboard_archive.rs` ; mesures : `docs/PERFORMANCE.md`, « L'archive
+emporte les états Yjs des tableaux blancs (#656) ».
+
+Ce que ce lot ne règle pas : une archive **sans états** importée par-dessus des états restés en base (page
+supprimée après un passage) aligne encore ces états sur le contenu de l'archive ; c'est le défaut de #647, pour un
+tableau comme pour un document, laissé à cette issue.
+
 ## Ce qui n'a pas été vérifié
+
+- **Une vraie version publiée devant une archive à la version 2** (#656) : le refus est constaté en faisant tourner
+  le cœur du commit `7ebb19d`, pas l'application installée ; le message affiché (« créée par une version plus
+  récente d'Inkoi ») est lu dans son code.
+- **L'archive d'un tableau dessiné par une vraie vue** (#656) : la vue n'existe pas encore (#620). Les tableaux des
+  essais et de la mesure sont fabriqués ; le poids des états d'un tableau dessiné au stylet n'est pas connu.
 
 - **Les deux moteurs dans une vraie WebView** : le prototype W1.0 (§ 2) a été mesuré dans Chromium et WebKit sans
   interface, sur un conteneur Linux lent sans GPU et sur un Mac rapide (Chromium avec et sans GPU ; WebKit de macOS,

@@ -850,6 +850,12 @@ AttachmentsDialog.tsx`, M2.2). Des milliers de boutons tabulables rendraient la 
   d'arrêt) reste dans des variables de la fermeture du magasin, hors de l'état. Côté Angular, c'est un service
   `providedIn: 'root'` qui expose un `BehaviorSubject` : le composant s'y abonne, le service survit à sa
   destruction.
+- **Un texte composé hors du composant** (`features/settings/importSummary.ts`, #656). Le message de fin d'import
+  d'une archive dépend de six compteurs. Plutôt que de l'assembler dans le gestionnaire de clic, `importSummary`
+  le compose dans une fonction pure qui reçoit le bilan et `t` : le composant n'a plus qu'à l'afficher, et
+  l'essai la passe sans rien rendre (ni `render`, ni moteur simulé). `t` est passé en argument, pas lu par un
+  hook : une fonction qui appelle `useT()` ne peut s'exécuter que pendant un rendu. Côté Angular : une fonction
+  ou un service sans dépendance au `TestBed`, à qui l'on donne le `TranslateService`.
 - **Un bouton éteint qui s'explique : `aria-disabled`, pas `disabled`** (`features/ink/NotebookEditor.tsx`, choix
   du papier d'une page que son PDF remplit, ADR 0022 §6). `disabled` sort le bouton du parcours de Tab, lui fait
   perdre le focus s'il l'avait, et la plupart des navigateurs n'affichent plus son `title` : on ne peut ni

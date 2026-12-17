@@ -2510,6 +2510,82 @@ fn run(dir: &Path) {
             None,
             "les régions reviennent, puis chaque partie suit son état : tous les états relus, rien de réécrit",
         );
+        // Archive « toutes mes données » d'une base qui ne tient que ce tableau (#656) : son
+        // poids, ce qu'y pèsent les états Yjs, l'export, puis l'import dans une base neuve.
+        let archived = tempfile::tempdir().expect("dossier temporaire");
+        let archive_path = archived.path().join("archive.zip");
+        let no_files = archived.path().join("pieces-jointes");
+        let (cold, warm, manifest) = twice(|| {
+            let file = std::fs::File::create(&archive_path).expect("archive");
+            inkoi_core::archive::export(&receiver, &[], &no_files, "Inkoi perf", std::io::BufWriter::new(file))
+                .expect("archive exportée")
+        });
+        let weight = std::fs::metadata(&archive_path).map_or(0, |m| m.len());
+        let (mut pages_weight, mut states_weight, mut states_raw, mut state_files) = (0, 0, 0, 0);
+        {
+            let file = std::fs::File::open(&archive_path).expect("archive");
+            let mut zip = zip::ZipArchive::new(std::io::BufReader::new(file)).expect("archive relue");
+            for index in 0..zip.len() {
+                let entry = zip.by_index(index).expect("fichier de l'archive");
+                if entry.name() == "pages.json" {
+                    pages_weight = entry.compressed_size();
+                } else if entry.name().starts_with("states/") {
+                    states_weight += entry.compressed_size();
+                    states_raw += entry.size();
+                    state_files += 1;
+                }
+            }
+        }
+        add(
+            "Export de l'archive d'une base qui ne tient que le tableau",
+            (cold, warm),
+            None,
+            note(format!(
+                "format {} ; {:.2} Mo en tout, dont `pages.json` {:.2} Mo et {state_files} états Yjs {:.2} Mo \
+                 ({:.2} Mo avant compression)",
+                manifest.version,
+                weight as f64 / 1e6,
+                pages_weight as f64 / 1e6,
+                states_weight as f64 / 1e6,
+                states_raw as f64 / 1e6,
+            )),
+        );
+        let import = || {
+            let dir = tempfile::tempdir().expect("dossier temporaire");
+            let target = SqliteStore::open(dir.path().join(DB)).expect("base neuve");
+            let file = std::fs::File::open(&archive_path).expect("archive");
+            let start = Instant::now();
+            inkoi_core::archive::import(
+                &target,
+                &dir.path().join("pieces-jointes"),
+                &|_| true,
+                "Données importées",
+                None,
+                std::io::BufReader::new(file),
+            )
+            .expect("archive importée");
+            let elapsed = start.elapsed().as_secs_f64() * 1e3;
+            let awaiting = target.awaits_journal(board).expect("attente");
+            let same = target.get_page(board).expect("tableau importé").content
+                == receiver.get_page(board).expect("tableau").content;
+            (elapsed, awaiting, same)
+        };
+        let (cold, awaiting, same) = import();
+        let (warm, ..) = import();
+        add(
+            "Import de cette archive dans une base neuve",
+            (cold, warm),
+            None,
+            note(format!(
+                "le tableau importé {} ; contenu {}",
+                if awaiting {
+                    "attend ses journaux, en lecture seule"
+                } else {
+                    "est tenu en Yjs et s'écrit"
+                },
+                if same { "identique" } else { "différent" },
+            )),
+        );
         board_summary = format!(
             "Tableau blanc de référence : {} objets dont {strokes} tracés, sur {} régions ; contenu JSON {:.1} Mo ; \
              états Yjs {:.1} Mo en {} états (enveloppe {:.0} ko, région médiane {:.0} ko, la plus lourde {:.0} ko).\n",

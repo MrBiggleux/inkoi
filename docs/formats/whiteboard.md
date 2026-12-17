@@ -230,11 +230,12 @@ bounds }`, sans ses objets. `bounds` (`minX`, `minY`, `maxX`, `maxY`) est absent
   journaux dans le désordre »).
 - **Tenu en Yjs dès sa création** (ADR 0023 § 4, amendement du 9 décembre 2026, #653) : créer un tableau écrit sa
   page et l'état Yjs de son enveloppe, vide, dans la même transaction, synchronisation configurée ou non. Un
-  tableau **sans état d'enveloppe** n'a pas été créé sur cet appareil (page reçue du coffre, archive importée,
-  base ou corbeille d'avant ce lot) : il attend ses journaux, donc se lit sans s'écrire (`awaitingJournal`), et
-  rien ne l'amorce. Son titre, son icône et sa place se changent toujours. On en sort par l'arrivée des journaux,
-  ou par une copie, qui est un tableau créé ici : « Faire une copie modifiable » (`pages_copy_awaiting`) ou une
-  version restaurée comme copie.
+  tableau **sans état d'enveloppe** n'a pas été créé sur cet appareil (page reçue du coffre, archive qui ne
+  porte pas ses états, base ou corbeille d'avant ce lot) : il attend ses journaux, donc se lit sans s'écrire
+  (`awaitingJournal`), et rien ne l'amorce. Son titre, son icône et sa place se changent toujours. On en sort par
+  l'arrivée des journaux, ou par une copie, qui est un tableau créé ici : « Faire une copie modifiable »
+  (`pages_copy_awaiting`) ou une version restaurée comme copie. Un tableau importé d'une archive **avec ses
+  états** (#656, « Archive », plus bas) n'est pas dans ce cas : il est tenu, comme sur l'appareil qui l'a exporté.
 
 ## Ce qui suit le tableau
 
@@ -243,12 +244,80 @@ bounds }`, sans ses objets. `bounds` (`minX`, `minY`, `maxX`, `maxY`) est absent
 - **Pièces jointes** : le `ref` d'une image compte comme une citation, dans l'enveloppe comme dans les régions ;
   une version et la corbeille la gardent.
 - **Corbeille** : les régions partent et reviennent avec la page, à l'identique.
-- **Archive** : la forme d'échange, donc un aller-retour à l'identique.
+- **Archive** : la forme d'échange dans `pages.json`, donc un aller-retour à l'identique, **et ses états Yjs**
+  (#656) : voir « Archive », plus bas.
 - **Versions** (ADR 0018) : un morceau par région, plus l'enveloppe. Deux versions qui ne diffèrent que d'un
   tracé ne stockent qu'une région de plus.
 - **Synchronisation** : un état Yjs pour l'enveloppe et tous les objets qui ne sont pas des tracés, un état par
   région pour ses tracés, journal au format 4 (`docs/SYNC-FORMAT.md` § 5, « Tableaux blancs »). Ce découpage
   n'est pas celui du rangement en base : une région rangée porte ses tracés et ses objets.
+
+## Archive « toutes mes données » (#656, 17 décembre 2026)
+
+Décision de l'auteur du 9 décembre 2026 : **l'archive emporte les états Yjs des tableaux blancs, et l'import les
+repose**. Sans eux, un tableau restauré d'une archive attendait des journaux que personne n'avait peut-être plus.
+Rien ne change pour les autres types de page. Code : `crates/inkoi-core/src/archive.rs`, `ywhiteboard.rs`.
+
+```text
+manifest.json     "version": 2, "states": 3      (1 et pas de "states" sans état)
+pages.json        la page du tableau, sa forme d'échange            (inchangé)
+states.json       [{ "id": "<tableau>",        "file": "states/1.yjs", "size": 512 },
+                   { "id": "<tableau>@0,0",    "file": "states/2.yjs", "size": 311 },
+                   { "id": "<tableau>@2,-2",   "file": "states/3.yjs", "size": 290 }]
+states/<n>.yjs    un état entier : une mise à jour Yjs (encodage v1), compressée par le ZIP
+```
+
+- **Ce qui est exporté** : pour chaque tableau de `pages.json`, l'état de son enveloppe (`<tableau>`) et celui
+  de chacune de ses régions (`<tableau>@<rx>,<ry>`), **s'il est tenu ici**, fusionné avec ses mises à jour en
+  attente. Un état qui attend son journal est vide : il n'est pas exporté. Un tableau à la corbeille n'est pas
+  dans l'archive, ni sa page ni ses états. Les états sont lus et écrits un par un, dans la transaction de
+  lecture de l'export.
+- **Version de l'archive** : `2` dès qu'elle porte un état, `1` sinon, sans `states.json` ni champ `states` : une
+  archive sans tableau tenu est, fichier pour fichier, celle d'avant ce lot, et toutes les versions publiées la
+  lisent. Devant la version 2, une version d'avant refuse tout l'import (« créée par une version plus récente
+  d'Inkoi ») et n'écrit rien. C'est voulu : elle aurait importé le tableau sans ses états, en lecture seule pour
+  toujours (0.2.0-beta.14 et 15 : une page déjà présente n'est jamais reprise d'une archive, même après la mise
+  à jour), ou l'aurait amorcé à son premier passage (0.2.0-beta.13), avec des états rivaux.
+- **Import** : dans la transaction des pages. Pour un tableau à écrire, chaque état est lu, vérifié (fichier
+  présent, taille dite par l'index, mise à jour lisible, racines Yjs d'une enveloppe ou d'une région), reposé,
+  puis la page est rangée **d'après ses états**, par le chemin d'une page reçue du coffre après ses journaux
+  (`import_whiteboard_received`). Le tableau importé n'attend pas : il s'écrit aussitôt, avec les mêmes états que
+  l'appareil d'origine, à publier en entier au prochain passage (cette base ne sait pas ce qu'un coffre en a).
+- **`pages.json` et un état ne disent pas la même chose : l'état fait foi.** Une archive écrite par
+  l'application les donne toujours d'accord ; l'écart vient d'un fichier retouché, ou d'un état déjà présent ici
+  (ci-dessous). Ce qu'un état reposé tient (l'enveloppe et tous les objets ; les tracés d'une région) est rangé
+  d'après lui ; ce qu'aucun état ne tient vient de `pages.json`, et **attend son journal**. Un état ne s'aligne
+  jamais sur une table qui ne l'a pas absorbé. Le bilan compte ces tableaux (`whiteboardsRealigned`).
+- **Un état existe déjà ici pour ce tableau** (page supprimée après un passage de synchronisation, ou à la
+  corbeille : ses états restent en base) : celui de l'archive et celui d'ici sont deux moments du même document
+  Yjs, puisqu'un tableau n'est jamais amorcé. Ils sont fusionnés, et la page est rangée au niveau du résultat.
+- **Archive plus ancienne que ce que les autres appareils ont reçu** : même raison. L'appareil restauré rejoint
+  le coffre avec un état antérieur du même document ; la fusion donne l'état du coffre, plus ce qu'il a écrit
+  depuis la restauration. Ce qui a été effacé depuis l'archive ne revient pas, ce qui a été ajouté depuis ne se
+  perd pas. Essais à vrais passages : `crates/inkoi-sync/tests/whiteboard_archive.rs`.
+- **État qui ne se repose pas** : il ne fait ni échouer l'import ni annuler celui des autres pages, il n'est
+  jamais reposé, et le bilan le nomme (`statesRejected` : identifiant, page, raison).
+
+  | Raison         | Quand                                                                                                  |
+  | -------------- | ------------------------------------------------------------------------------------------------------ |
+  | `unreadable`   | fichier absent, tronqué ou abîmé, taille qui n'est pas celle de l'index, mise à jour illisible         |
+  | `mismatched`   | autres racines Yjs (état d'un document, d'un carnet, d'une enveloppe sous une région), partie inconnue |
+  | `noWhiteboard` | sa page n'est pas dans l'archive, ou n'y est pas un tableau blanc                                      |
+  | `newerSchema`  | son tableau est d'un schéma que cette version ne sait pas écrire : page gardée telle quelle            |
+
+  Ce que devient le tableau : il garde ce qui a pu être reposé. Sans l'état de son enveloppe, il attend en
+  entier (`whiteboardsAwaiting`), en lecture seule, et se copie. Avec lui, il s'écrit (`whiteboardsHeld`), sauf
+  les tracés d'une région dont l'état manque, qui attendent leur journal. Un index illisible (`states.json`)
+  vaut une archive sans états. Dans tous les cas le contenu de `pages.json` est là, et rien n'est amorcé.
+
+- **Page déjà présente** (même identifiant) : laissée telle quelle, états compris ; ceux de l'archive ne sont
+  pas lus. La règle de l'archive ne change pas.
+- **Archive sans états** (version d'avant, moteur de démonstration, ancienne version web) : elle s'importe comme
+  avant ; son tableau attend, par l'absence de ligne d'état, et se copie.
+- **Ce que l'on ne vérifie pas** : un état Yjs ne dit pas de quel tableau il vient. Deux états d'enveloppe
+  échangés à la main entre deux tableaux d'une même archive seraient reposés, et chaque tableau rangé d'après
+  l'état reçu (le bilan le compte dans `whiteboardsRealigned`). La somme de contrôle du ZIP couvre un fichier
+  abîmé, pas un fichier remplacé.
 
 ## Tableau reçu par une version d'avant
 

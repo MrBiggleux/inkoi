@@ -1,7 +1,8 @@
 // @vitest-environment node
 // En jsdom, `TextEncoder` rend un `Uint8Array` d'un autre royaume que celui de la page : fflate le
 // prendrait pour un dossier. Le navigateur n'a qu'un royaume, le test tourne donc sous Node.
-import { strToU8, zipSync } from 'fflate';
+import { readFileSync } from 'node:fs';
+import { strToU8, unzipSync, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import {
   archiveFileName,
@@ -11,6 +12,12 @@ import {
   withoutSecrets,
 } from './archive';
 import type { Page } from './types';
+
+/** Archive écrite par le cœur Rust (`crates/inkoi-core/tests/fixtures/`). */
+const fromCore = (name: string) =>
+  new Uint8Array(
+    readFileSync(new URL(`../../crates/inkoi-core/tests/fixtures/${name}`, import.meta.url)),
+  );
 
 const page = (id: string, parentId: string | null): Page =>
   ({
@@ -62,11 +69,65 @@ describe('archive « toutes mes données »', () => {
       expect.objectContaining({ code: 'notAnArchive' }),
     );
     const future = zipSync({
-      'manifest.json': strToU8(JSON.stringify({ format: 'notylus-archive', version: 2 })),
+      'manifest.json': strToU8(JSON.stringify({ format: 'notylus-archive', version: 3 })),
     });
     expect(() => readArchive(future)).toThrow(
-      expect.objectContaining({ code: 'unsupportedArchive', subject: '2' }),
+      expect.objectContaining({ code: 'unsupportedArchive', subject: '3' }),
     );
+  });
+
+  // États Yjs des tableaux blancs (#656) : l'application les met dans son archive, qui passe à la
+  // version 2. Les deux archives lues ici sont écrites par le cœur Rust.
+  it('lit l’archive au format 2 du cœur, et l’index de ses états', () => {
+    const archive = readArchive(fromCore('archive-avec-etats.zip'));
+    expect(archive.manifest).toMatchObject({ version: 2, pages: 2, states: 3 });
+    const board = archive.pages.find((p) => p.kind === 'whiteboard')!;
+    expect(archive.pages.map((p) => p.kind).sort()).toEqual(['document', 'whiteboard']);
+    // L'enveloppe, puis une région par état : `<tableau>` et `<tableau>@<rx>,<ry>`.
+    expect(archive.states?.map((s) => s.id)).toEqual([
+      board.id,
+      `${board.id}@0,0`,
+      `${board.id}@2,-2`,
+    ]);
+    const files = unzipSync(fromCore('archive-avec-etats.zip'));
+    for (const state of archive.states ?? [])
+      expect(files[state.file]?.byteLength, state.file).toBe(state.size);
+  });
+
+  it('lit l’archive d’une version d’avant : version 1, aucun état', () => {
+    const archive = readArchive(fromCore('archive-avant-656.zip'));
+    expect(archive.manifest.version).toBe(1);
+    expect(archive.manifest.states).toBeUndefined();
+    expect(archive.states).toEqual([]);
+    expect(archive.pages.some((p) => p.kind === 'whiteboard')).toBe(true);
+  });
+
+  it('n’écrit jamais d’état : son archive reste à la version 1, celle des versions publiées', () => {
+    const board = { ...page('t', null), kind: 'whiteboard', content: { schema: 1, items: [] } };
+    const { bytes, manifest } = buildArchive(
+      { pages: [board as unknown as Page], settings: {}, attachments: [] },
+      'test',
+    );
+    expect(manifest.version).toBe(1);
+    expect('states' in manifest).toBe(false);
+    expect(Object.keys(unzipSync(bytes)).sort()).toEqual([
+      'attachments.json',
+      'manifest.json',
+      'pages.json',
+      'settings.json',
+    ]);
+    expect(readArchive(bytes).states).toEqual([]);
+  });
+
+  it('un index des états illisible n’empêche pas de lire les pages', () => {
+    const broken = zipSync({
+      'manifest.json': strToU8(JSON.stringify({ format: 'notylus-archive', version: 2 })),
+      'pages.json': strToU8(JSON.stringify([page('a', null)])),
+      'states.json': strToU8('[{ "id": '),
+    });
+    const archive = readArchive(broken);
+    expect(archive.pages).toHaveLength(1);
+    expect(archive.states).toEqual([]);
   });
 
   it('noms de fichiers sûrs', () => {

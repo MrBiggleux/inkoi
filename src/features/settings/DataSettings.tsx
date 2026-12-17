@@ -11,6 +11,7 @@ import { currentSpace } from '@/store/spaces';
 import { useUiStore } from '@/store/ui';
 import { AttachmentsSettings } from '@/features/attachments/AttachmentsSettings';
 import { LightenSettings } from '@/features/lighten/LightenSettings';
+import { importSummary } from './importSummary';
 import { StorageSettings } from './StorageSettings';
 import { VersionSettings } from './VersionSettings';
 
@@ -69,15 +70,10 @@ export function DataSettings() {
       if (!report) return;
       await useWorkspace.getState().refresh([]);
       if (report.folderId) useWorkspace.getState().open(report.folderId);
-      toast(
-        report.pages
-          ? t('settings.data.imported', { count: report.pages }) +
-              (report.skipped
-                ? `, ${t('settings.data.alreadyThere', { count: report.skipped })}`
-                : '')
-          : t('settings.data.nothingToImport'),
-        'success',
-      );
+      // Astuce React : le texte se compose dans une fonction pure, hors du composant
+      // (`importSummary`). Elle se teste sans rien rendre, comme un service Angular sans TestBed.
+      const summary = importSummary(report, t);
+      toast(summary.text, summary.quiet ? 'success' : 'info');
     });
 
   const recoverLegacy = () =>

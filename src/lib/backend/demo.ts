@@ -2895,12 +2895,19 @@ export function createDemoBackend({
       if (!file) return null;
       const archive = readArchive(new Uint8Array(await file.arrayBuffer()));
       // Comme le cœur : rien n'est écrasé, les racines rejoignent un dossier d'import.
+      // États Yjs des tableaux blancs (#656) : ce moteur n'en tient aucun. Il lit une archive
+      // qui en porte (version 2) et les laisse de côté ; un tableau importé s'y écrit comme tout
+      // tableau de la démonstration, où l'attente d'un journal ne se simule que par un essai.
       const report: ImportReport = {
         pages: 0,
         skipped: 0,
         attachments: 0,
         settings: 0,
         folderId: null,
+        whiteboardsHeld: 0,
+        whiteboardsAwaiting: 0,
+        whiteboardsRealigned: 0,
+        statesRejected: [],
       };
       for (const a of archive.attachments)
         if (!attachments.has(a.id)) {

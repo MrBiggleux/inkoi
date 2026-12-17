@@ -9,10 +9,19 @@ import type { Page } from './types';
  * récupération des données de l'ancienne version web (`legacyWeb.ts`). Ce module ne dépend que de
  * `fflate`, des erreurs et de la règle des identifiants : le moteur démo peut l'importer
  * (scripts/check-bundle.mjs).
+ *
+ * États Yjs des tableaux blancs (#656, ADR 0023 § 4) : l'application les met dans son archive
+ * (`states.json` et `states/<n>.yjs`), qui passe alors à la version 2. Ni le moteur de
+ * démonstration ni l'ancienne version web ne tiennent d'état Yjs : ce module n'en écrit jamais,
+ * son archive reste à la version 1, et un tableau qu'elle porte attend ses journaux une fois
+ * importé dans l'application. Il lit en revanche les deux versions.
  */
 
 export const ARCHIVE_FORMAT = 'notylus-archive';
+/** Version écrite ici : une archive sans état Yjs, que toutes les versions publiées lisent. */
 export const ARCHIVE_VERSION = 1;
+/** Dernière version lue : celle d'une archive de l'application qui porte des états Yjs. */
+export const ARCHIVE_STATES_VERSION = 2;
 
 export interface ArchiveManifest {
   format: string;
@@ -21,6 +30,19 @@ export interface ArchiveManifest {
   generator: string;
   pages: number;
   attachments: number;
+  /** États Yjs emportés ; absent d'une archive qui n'en porte pas (version 1). */
+  states?: number;
+}
+
+/** Pourquoi un état Yjs d'une archive n'a pas été reposé (miroir de `StateRejection`). */
+export type StateRejection = 'unreadable' | 'mismatched' | 'noWhiteboard' | 'newerSchema';
+
+/** État Yjs d'une archive laissé de côté à l'import (miroir de `RejectedState`). */
+export interface RejectedState {
+  /** Identifiant de l'état, ou `states.json` si c'est l'index qui ne se lit pas. */
+  state: string;
+  page: string | null;
+  reason: StateRejection;
 }
 
 /** Bilan d'un import (miroir de `ImportReport` côté Rust). */
@@ -31,6 +53,22 @@ export interface ImportReport {
   attachments: number;
   settings: number;
   folderId: string | null;
+  /** Tableaux blancs importés avec l'état de leur enveloppe : tenus en Yjs, ils s'écrivent. */
+  whiteboardsHeld: number;
+  /** Tableaux blancs importés sans cet état : ils attendent leurs journaux, en lecture seule. */
+  whiteboardsAwaiting: number;
+  /** Tableaux blancs rangés d'après leurs états, qui ne disaient pas ce que dit `pages.json`. */
+  whiteboardsRealigned: number;
+  /** États Yjs de l'archive qui n'ont pas été reposés. */
+  statesRejected: RejectedState[];
+}
+
+/** Entrée de `states.json` : un état Yjs de l'archive et son fichier (`states/<n>.yjs`). */
+export interface ArchiveState {
+  /** `<tableau>` (l'enveloppe) ou `<tableau>@<rx>,<ry>` (une région). */
+  id: string;
+  file: string;
+  size: number;
 }
 
 export interface ArchiveAttachment {
@@ -56,6 +94,11 @@ export interface ArchiveContent {
   /** Espaces et espace de chaque page (E1.3) ; absents d'une archive plus ancienne. */
   spaces?: ArchiveSpace[];
   pageSpaces?: Record<string, string>;
+  /**
+   * États Yjs que l'archive porte (#656), d'après son index ; vide pour une archive à la
+   * version 1. Lu seulement : le moteur de démonstration ne tient aucun état, il les laisse.
+   */
+  states?: ArchiveState[];
 }
 
 /** `inkoi-2026-10-30.zip` */
@@ -107,8 +150,16 @@ export function readArchive(bytes: Uint8Array): ArchiveContent {
     files[name] ? (JSON.parse(strFromU8(files[name])) as T) : fallback;
   const manifest = parse<ArchiveManifest | null>('manifest.json', null);
   if (!manifest || manifest.format !== ARCHIVE_FORMAT) throw new BackendError('notAnArchive');
-  if (manifest.version > ARCHIVE_VERSION)
+  if (manifest.version > ARCHIVE_STATES_VERSION)
     throw new BackendError('unsupportedArchive', String(manifest.version));
+  // Index des états : illisible, il n'empêche pas de lire les pages (comme dans le cœur).
+  let states: ArchiveState[] = [];
+  try {
+    const index = parse<unknown>('states.json', []);
+    if (Array.isArray(index)) states = index as ArchiveState[];
+  } catch {
+    states = [];
+  }
   const names = new Map(
     parse<{ id: string; name: string }[]>('attachments.json', []).map((a) => [a.id, a.name]),
   );
@@ -126,6 +177,7 @@ export function readArchive(bytes: Uint8Array): ArchiveContent {
     attachments,
     spaces: parse<ArchiveSpace[]>('spaces.json', []),
     pageSpaces: parse<Record<string, string>>('page_spaces.json', {}),
+    states,
   };
 }
 
