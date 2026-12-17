@@ -9,6 +9,9 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
 import { EmptyState } from '@/components/Illustration';
+import { shapeDefaultText } from '@/features/diagram/labels';
+import { isShapeId, SHAPE_DRAG_TYPE, shapeDef } from '@/features/diagram/library';
+import { rememberShape } from '@/features/diagram/recentShapes';
 import { AUTO_COLOR } from '@/features/ink/drawingSvg';
 import type { EraserMode } from '@/features/ink/eraser';
 import { LATENCY_TARGET, useInkLatency } from '@/features/ink/inkLatency';
@@ -37,32 +40,68 @@ import { useWorkspace } from '@/store/workspace';
 // Cadre de la sélection, pastilles d'encre et épaisseurs : les classes des carnets.
 import '@/features/ink/notebook.css';
 import { clearActiveBoard, useActiveBoard, type BoardInsert } from './activeBoard';
-import { Corner, Minimap, Palette } from './controls';
-import { CanvasEngine, ViewStore, type BoardTool, type EngineStats, type Visible } from './engine';
 import {
+  connectorAnchors,
+  connectorLink,
+  copyConnector,
+  linkPolyline,
+  newConnector,
+  otherEnd,
+  reattachConnector,
+  relabelConnector,
+  restyleConnector,
+  sideNear,
+  transformConnector,
+  type ConnectorStyle,
+  type EndName,
+} from './connectors';
+import { ConnectorBox, LinkGhost, type EndDrag } from './ConnectorTools';
+import { Corner, Minimap, Palette } from './controls';
+import {
+  CanvasEngine,
+  ViewStore,
+  type BoardTool,
+  type EngineStats,
+  type LinkGesture,
+  type Visible,
+} from './engine';
+import {
+  barFits,
   centredOn,
   clampMove,
+  controlsLayout,
   fitRect,
+  grown,
   insidePlane,
+  intersects,
   placeBar,
   union,
+  viewRect,
   zoomAt,
+  type ControlsLayout,
   type Rect,
   type View,
 } from './geometry';
 import {
   boardStroke,
+  byStack,
+  connectorBox,
+  isConnector,
+  isObject,
   isStroke,
   itemBox,
   itemRaw,
   objectBox,
+  readConnector,
   readingOrder,
   readObject,
   readStroke,
+  type BoardConnector,
   type BoardItem,
   type BoardObject,
   type BoardStroke,
   type RawItem,
+  type Side,
 } from './model';
 import { ObjectEditor } from './ObjectEditor';
 import {
@@ -78,7 +117,7 @@ import {
   type ObjectStyle,
   type Placeable,
 } from './objects';
-import { useObjectName } from './objectName';
+import { useConnectorName, useObjectName } from './objectName';
 import { ObjectsLayer, ObjectView } from './ObjectsLayer';
 import { ObjectBox, SelectionBar } from './SelectionTools';
 import { BoardSession } from './session';
@@ -95,6 +134,12 @@ import './whiteboard.css';
  * Objets (lot W1.3) : une sélection mêle tracés et objets. Un geste sur elle se montre sans rien
  * écrire (les tracés sur le canevas du dessus, les objets par `moving`), et s'écrit une fois, à
  * sa fin. Le texte d'un objet s'écrit en différé (`ObjectEditor`).
+ *
+ * Connecteurs (lot W1.4) : ils se choisissent, se copient et se suppriment comme un objet, mais
+ * n'ont pas de place à eux : ils suivent leurs objets. Un lien se fait par l'outil Connecteur
+ * (glisser d'un objet à l'autre, ou toucher l'un puis l'autre), par une poignée de bout, ou au
+ * clavier ; ces trois chemins passent par le même état (`linking`) et la même fin
+ * (`completeLink`). Lâché dans le vide, un lien n'est pas créé.
  *
  * Astuce React : le déplacement et le zoom ne passent pas par un état. Le moteur dessine par
  * `requestAnimationFrame` et ne prévient React que lorsque la liste des objets à monter change ;
@@ -120,6 +165,17 @@ const NOTE_PASTE = 280;
 const NOTE_PASTE_LINES = 8;
 /** Décalage entre deux images posées ensemble, en unités du plan. */
 const IMAGE_STEP = 30;
+/** Distance à une accroche (pixels) en deçà de laquelle un bout lâché choisit ce côté. */
+const SIDE_REACH = 14;
+
+/**
+ * Lien en train de se faire : un connecteur neuf parti d'un objet, ou un bout d'un connecteur que
+ * l'on rattache. `target` : l'objet visé pour l'instant ; `point` : le pointeur pendant un
+ * glisser (`null` au clavier, ou entre deux touchers).
+ */
+type Linking = { target: string | null; side: Side | null; point: Point | null } & (
+  { kind: 'new'; from: string } | { kind: 'end'; connector: string; end: EndName }
+);
 
 interface Board {
   session: BoardSession;
@@ -167,16 +223,49 @@ function freshCopy(copy: InkStroke, from: BoardStroke): BoardStroke {
   return boardStroke(copy, { ...from, z: '', raw });
 }
 
-/** Boîte commune de tracés et d'objets (un texte, à sa hauteur affichée) ; `null` : rien. */
-function selectionBox(
-  items: readonly BoardItem[],
-  measure: (object: BoardObject) => number | null,
-): Rect | null {
+/** Clé de la session (onglet ou fenêtre) où le message d'aide d'un lien a déjà été montré. */
+const LINK_HINT_KEY = 'notylus.whiteboard.linkHint';
+
+/** Montre le message d'aide d'un lien au clavier, une fois par session au plus. */
+function showLinkHint(t: ReturnType<typeof useT>) {
+  try {
+    if (sessionStorage.getItem(LINK_HINT_KEY)) return;
+    sessionStorage.setItem(LINK_HINT_KEY, '1');
+  } catch {
+    // Stockage indisponible : le message se montre, sans rien retenir.
+  }
+  toast(t('whiteboard.link.start'), 'info');
+}
+
+/** Retire le message d'aide d'un lien, s'il est encore là : le lien vient de finir. */
+function hideLinkHint(t: ReturnType<typeof useT>) {
+  const hint = t('whiteboard.link.start');
+  const toasts = useToasts.getState();
+  for (const shown of toasts.toasts) if (shown.message === hint) toasts.dismiss(shown.id);
+}
+
+/** Boîte de ce qu'une chose occupe à l'écran ; `null` : rien à en dire. */
+type BoxOf = (item: BoardItem) => Rect | null;
+
+/** Boîte commune de tracés, d'objets et de connecteurs ; `null` : rien. */
+function selectionBox(items: readonly BoardItem[], boxOf: BoxOf): Rect | null {
   let box: Rect | null = null;
-  for (const item of items)
-    box = union(box, isStroke(item) ? item.box : shownBox(item, measure(item)));
+  for (const item of items) {
+    const own = boxOf(item);
+    if (own) box = union(box, own);
+  }
   return box;
 }
+
+/** Boîte d'une chose qui n'est pas dans le tableau (presse-papiers) : rien à mesurer. */
+const copiedBox: BoxOf = (item) =>
+  isStroke(item) ? item.box : isObject(item) ? shownBox(item, null) : connectorBox(item);
+
+/** La chose tient-elle dans le plan ? Un connecteur sans point n'a rien qui en sorte. */
+const inPlane = (item: BoardItem) => {
+  const box = itemBox(item);
+  return !box || insidePlane(box);
+};
 
 const inField = (target: EventTarget | null) =>
   !!(target as HTMLElement | null)?.closest?.('input, textarea, [contenteditable="true"]');
@@ -227,6 +316,7 @@ export function WhiteboardView({ page, onProbe }: Props) {
   const t = useT();
   const locale = useLocale();
   const name = useObjectName();
+  const connectorName = useConnectorName();
   const stage = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const pattern = useRef<HTMLDivElement>(null);
@@ -252,6 +342,14 @@ export function WhiteboardView({ page, onProbe }: Props) {
   const [editing, setEditing] = useState<string | null>(null);
   // Objets montrés déplacés le temps d'un geste : rien n'est écrit avant sa fin.
   const [moving, setMoving] = useState<ReadonlyMap<string, BoardObject> | null>(null);
+  // Connecteurs dont un bout sans objet suit la sélection, le temps du même geste.
+  const [movingLinks, setMovingLinks] = useState<ReadonlyMap<string, BoardConnector> | null>(null);
+  // Lien en train de se faire (outil Connecteur, poignée de bout, clavier).
+  const [linking, setLinking] = useState<Linking | null>(null);
+  // Ce qu'un lecteur d'écran entend pendant un lien fait au clavier.
+  const [status, setStatus] = useState('');
+  // Place des commandes du bas : la palette au centre, à gauche, ou sous le zoom.
+  const [controls, setControls] = useState<ControlsLayout>('centre');
   const [minimap, setMinimap] = useState(false);
   // « Dessiner » choisi sur un tableau vide : l'état vide s'efface avant le premier tracé.
   const [started, setStarted] = useState(false);
@@ -308,6 +406,8 @@ export function WhiteboardView({ page, onProbe }: Props) {
   const gestures = useRef({
     place: (_kind: Placeable, _at: Rect | Point) => {},
     drag: (_dx: number, _dy: number, _done: boolean) => {},
+    tap: (_id: string) => {},
+    link: (_gesture: LinkGesture) => {},
   });
 
   // Astuce React : le tableau et son moteur vivent dans un effet, créés une fois les éléments
@@ -363,9 +463,13 @@ export function WhiteboardView({ page, onProbe }: Props) {
         onFirstFrame: () => shown(),
         onPlace: (kind, at) => gestures.current.place(kind, at),
         onDrag: (dx, dy, done) => gestures.current.drag(dx, dy, done),
+        onTap: (id) => gestures.current.tap(id),
+        onLink: (gesture) => gestures.current.link(gesture),
       },
       { coarse: window.matchMedia?.('(pointer: coarse)').matches ?? false, deviceMemory: memory },
     );
+    // Le dernier point connu d'un bout se pose sur le côté d'un texte tel qu'il est affiché.
+    session.measure = engine.heightOf;
     // Vue de départ : la dernière sur cet appareil ; sinon ce que le tableau a de plus parlant,
     // ou l'origine au centre d'un tableau neuf.
     const { width, height } = engine.size;
@@ -400,6 +504,8 @@ export function WhiteboardView({ page, onProbe }: Props) {
     setSelected([]);
     setEditing(null);
     setMoving(null);
+    setMovingLinks(null);
+    setLinking(null);
     const probe: BoardProbe = {
       firstFrame,
       painted: () => created.painted(),
@@ -436,6 +542,32 @@ export function WhiteboardView({ page, onProbe }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page.id]);
 
+  // Le lien fini, abandonné, ou défait par la lecture seule : son message d'aide part avec lui.
+  useEffect(() => {
+    if (!linking) hideLinkHint(t);
+  }, [linking, t]);
+
+  // Commandes du bas : leur place suit les largeurs mesurées du canevas, de la palette et du zoom
+  // (`controlsLayout`), pas un seuil écrit dans le CSS qu'un outil de plus rendrait faux.
+  useEffect(() => {
+    const host = stage.current;
+    if (!board || !host) return;
+    const read = () => {
+      const palette = host.querySelector<HTMLElement>('.wb-palette');
+      const corner = host.querySelector<HTMLElement>('.wb-corner');
+      if (!palette || !corner) return;
+      // Largeur entière de la palette, même quand elle défile : son contenu et ses bords.
+      const full = palette.scrollWidth + palette.offsetWidth - palette.clientWidth;
+      setControls(controlsLayout(host.clientWidth, full, corner.offsetWidth));
+    };
+    const observer = new ResizeObserver(read);
+    observer.observe(host);
+    for (const element of host.querySelectorAll('.wb-palette, .wb-corner'))
+      observer.observe(element);
+    read();
+    return () => observer.disconnect();
+  }, [board]);
+
   // Page relue après une synchronisation (journal reçu) ou une version restaurée : le tableau
   // relit son enveloppe et ses régions, sans toucher à la vue ni au geste en cours. Il relit
   // lui-même plutôt que de reprendre cette page : elle a pu être lue avant une écriture d'ici.
@@ -465,6 +597,7 @@ export function WhiteboardView({ page, onProbe }: Props) {
       locked,
       frame: shape === 'frame',
     });
+    board?.engine.setSelection(selected);
   });
 
   // Quitter la page en plein tracé (changement d'onglet au clavier) : il est écrit d'abord.
@@ -490,15 +623,53 @@ export function WhiteboardView({ page, onProbe }: Props) {
     [session, selected, version],
   );
   const chosenStrokes = useMemo(() => chosen.filter(isStroke), [chosen]);
-  const chosenObjects = useMemo(
-    () => chosen.filter((item): item is BoardObject => !isStroke(item)),
-    [chosen],
-  );
+  const chosenObjects = useMemo(() => chosen.filter(isObject), [chosen]);
+  const chosenConnectors = useMemo(() => chosen.filter(isConnector), [chosen]);
   // Tracés de la sélection, pour l'aperçu du moteur : le même ensemble tant qu'elle ne change pas.
   const strokeIds = useMemo(() => new Set(chosenStrokes.map((s) => s.id)), [chosenStrokes]);
   // Un objet seul a son cadre à lui (poignées) ; le reste, celui du lasso.
-  const single = chosenObjects.length === 1 && !chosenStrokes.length ? chosenObjects[0] : null;
+  const single = chosenObjects.length === 1 && chosen.length === 1 ? chosenObjects[0] : null;
+  // Un connecteur seul a le sien aussi : une poignée par bout.
+  const singleLink =
+    chosenConnectors.length === 1 && chosen.length === 1 ? chosenConnectors[0] : null;
   const edited = editing && session ? (session.object(editing) ?? null) : null;
+  const editedLink = editing && session ? (session.connector(editing) ?? null) : null;
+
+  const findObject = useCallback((id: string) => session?.object(id) ?? null, [session]);
+  /**
+   * Un connecteur seul : sa boîte et celle de ses objets montés. La barre se pose autour, pour
+   * ne pas couvrir l'objet qu'il relie, quand elle y tient.
+   */
+  const linkAround = useMemo((): Rect | null => {
+    if (!singleLink) return null;
+    const mounted = new Set(visible.objects.map((object) => object.id));
+    let box: Rect | null = null;
+    for (const end of [singleLink.from, singleLink.to]) {
+      const object = end.item && mounted.has(end.item) ? findObject(end.item) : null;
+      if (object) box = union(box, shownBox(object, measure(object)));
+    }
+    return box;
+  }, [singleLink, visible, findObject, measure]);
+  const isLoose = useCallback(
+    (end: { item: string | null }) => !!session && session.isLoose(end),
+    // `version` : un bout disparaît ou revient avec une réponse du cœur.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [session, version],
+  );
+  /** Ce qu'une chose du tableau occupe : un texte à sa hauteur affichée, un connecteur par son tracé. */
+  const boxOf = useCallback<BoxOf>(
+    (item) => {
+      if (isStroke(item)) return item.box;
+      if (isObject(item)) return shownBox(item, measure(item));
+      const link = connectorLink(item, findObject, measure);
+      if (!link) return connectorBox(item);
+      let box: Rect | null = null;
+      for (const p of linkPolyline(link, item.path))
+        box = union(box, { x0: p.x, y0: p.y, x1: p.x, y1: p.y });
+      return box;
+    },
+    [findObject, measure],
+  );
 
   const focusCanvas = useCallback(() => root.current?.focus({ preventScroll: true }), []);
   /*
@@ -526,11 +697,18 @@ export function WhiteboardView({ page, onProbe }: Props) {
     if (focusHere.current && document.activeElement === document.body) focusCanvas();
   });
   const focusSelection = useCallback(
-    () => overlay.current?.querySelector<HTMLElement>('.lasso-box')?.focus({ preventScroll: true }),
+    () =>
+      overlay.current
+        ?.querySelector<HTMLElement>('.lasso-box, .wb-connector-box')
+        ?.focus({ preventScroll: true }),
     [],
   );
 
-  /** Tracés et objets de la sélection, transformés (un objet inconnu ne se modifie pas, § 3). */
+  /**
+   * Tracés et objets de la sélection, transformés (un objet inconnu ne se modifie pas, § 3). Un
+   * connecteur n'a pas de place à lui : seul le dernier point d'un bout sans objet suit la
+   * sélection ; un bout relié suit son objet, que le tableau réécrit avec lui (`session.commit`).
+   */
   const transformed = useCallback(
     (transform: Transform): BoardItem[] => [
       ...transformStrokes(chosenStrokes, strokeIds, transform).map((s, i) =>
@@ -539,8 +717,11 @@ export function WhiteboardView({ page, onProbe }: Props) {
       ...chosenObjects
         .filter((o) => o.kind !== 'unknown')
         .map((o) => transformObject(o, transform, measure(o))),
+      ...chosenConnectors
+        .map((c) => transformConnector(c, transform, isLoose))
+        .filter((c, i) => c !== chosenConnectors[i]),
     ],
-    [chosenStrokes, chosenObjects, strokeIds, measure],
+    [chosenStrokes, chosenObjects, chosenConnectors, strokeIds, measure, isLoose],
   );
 
   /** Montre la sélection transformée, sans rien écrire ; `null` : fin de l'aperçu. */
@@ -548,34 +729,43 @@ export function WhiteboardView({ page, onProbe }: Props) {
     (transform: Transform | null) => {
       if (!board) return;
       board.engine.previewSelection(transform ? strokeIds : null, transform);
-      if (!transform) return setMoving(null);
+      if (!transform) {
+        setMovingLinks(null);
+        return setMoving(null);
+      }
       const shown = new Map<string, BoardObject>();
       for (const object of chosenObjects)
         if (object.kind !== 'unknown')
           shown.set(object.id, transformObject(object, transform, measure(object)));
       setMoving(shown);
+      const links = new Map<string, BoardConnector>();
+      for (const connector of chosenConnectors) {
+        const moved = transformConnector(connector, transform, isLoose);
+        if (moved !== connector) links.set(connector.id, moved);
+      }
+      setMovingLinks(links.size ? links : null);
     },
-    [board, chosenObjects, strokeIds, measure],
+    [board, chosenObjects, chosenConnectors, strokeIds, measure, isLoose],
   );
 
   /** Écrit la sélection transformée, à la fin du geste. */
   const transformSelection = useCallback(
     (transform: Transform) => {
       if (!session || !chosen.length) return;
-      const before = selectionBox(chosen, measure);
+      const before = selectionBox(chosen, boxOf);
       let moved = transformed(transform);
       if (!before || !moved.length) return;
       // Au bord du plan, un déplacement s'arrête ; une autre transformation qui en sortirait
       // n'est pas faite. Rien n'est envoyé au cœur pour être refusé (ADR 0023 § 3).
-      if (!moved.every((item) => insidePlane(itemBox(item)))) {
+      if (!moved.every(inPlane)) {
         if (transform.scale !== 1 || transform.angle !== 0) return toast(t('whiteboard.edge'));
         moved = transformed({ ...transform, ...clampMove(before, transform.dx, transform.dy) });
         toast(t('whiteboard.edge'));
-        if (!moved.every((item) => insidePlane(itemBox(item)))) return;
+        if (!moved.every(inPlane)) return;
       }
       void session.commit({ remove: [], put: moved });
     },
-    [session, chosen, transformed, measure, t],
+    [session, chosen, transformed, boxOf, t],
   );
 
   /** Un objet seul, changé par son cadre (déplacé, redimensionné, tourné) : écrit s'il tient dans le plan. */
@@ -592,23 +782,44 @@ export function WhiteboardView({ page, onProbe }: Props) {
     [],
   );
 
-  /** Pose des objets copiés (tracés et objets), décalés, sous de nouveaux identifiants. */
+  /**
+   * Pose des choses copiées (tracés, objets, connecteurs), décalées, sous de nouveaux
+   * identifiants. Un connecteur copié avec ses objets relie les copies, pas les originaux ; copié
+   * avec un seul, son autre bout reste sur l'objet d'origine. `here` : la copie vient de ce
+   * tableau. Venue d'un autre, un bout sans copie n'y vise plus rien : il suit la copie, jusqu'à
+   * son dernier point, et le cœur le dira disparu.
+   */
   const paste = useCallback(
-    (items: readonly BoardItem[], dx: number, dy: number) => {
+    (items: readonly BoardItem[], dx: number, dy: number, here: boolean) => {
       if (!session || !items.length) return;
+      const offset = { x: dx, y: dy };
       const strokes = items.filter(isStroke);
-      const ids = new Set(strokes.map((s) => s.id));
+      const strokeCopies = copyStrokes(strokes, new Set(strokes.map((s) => s.id)), offset);
+      // Dans l'ordre de leur empilement : le cœur pose chacun devant le précédent.
+      const others = items
+        .filter(
+          (item): item is BoardObject | BoardConnector =>
+            !isStroke(item) && (isConnector(item) || item.kind !== 'unknown'),
+        )
+        .sort(byStack);
+      const ids = new Map<string, string>();
+      for (const item of others) if (isObject(item)) ids.set(item.id, crypto.randomUUID());
+      const stays = (id: string) => here && !session.isLost(id);
+      // Un connecteur copié sans aucun de ses objets, dont chaque bout reste sur un objet de ce
+      // tableau, se dessinerait exactement sur l'original : il n'est pas recréé.
+      const doubled = (connector: BoardConnector) =>
+        [connector.from, connector.to].every(
+          (end) => !!end.item && !ids.has(end.item) && stays(end.item),
+        );
       const copies: BoardItem[] = [
-        ...copyStrokes(strokes, ids, { x: dx, y: dy }).map((copy, i) =>
-          freshCopy(copy, strokes[i]),
-        ),
-        // Dans l'ordre de leur empilement : le cœur pose chacun devant le précédent.
-        ...items
-          .filter((item): item is BoardObject => !isStroke(item) && item.kind !== 'unknown')
-          .map((object) => copyObject(object, { x: dx, y: dy })),
+        ...strokeCopies.map((copy, i) => freshCopy(copy, strokes[i])),
+        ...others.flatMap((item): BoardItem[] => {
+          if (isObject(item)) return [copyObject(item, offset, ids.get(item.id))];
+          return doubled(item) ? [] : [copyConnector(item, ids, offset, stays)];
+        }),
       ];
       if (!copies.length) return;
-      if (!copies.every((item) => insidePlane(itemBox(item)))) return toast(t('whiteboard.edge'));
+      if (!copies.every(inPlane)) return toast(t('whiteboard.edge'));
       void session.commit({ remove: [], put: copies });
       setEditing(null);
       setSelected(copies.map((item) => item.id));
@@ -632,7 +843,8 @@ export function WhiteboardView({ page, onProbe }: Props) {
       const zoom = board.store.get().zoom;
       // Copier passe par le presse-papiers du système (`onCopy`).
       if (action === 'copy') return;
-      if (action === 'duplicate') return paste(chosen, COPY_OFFSET / zoom, COPY_OFFSET / zoom);
+      if (action === 'duplicate')
+        return paste(chosen, COPY_OFFSET / zoom, COPY_OFFSET / zoom, true);
       if (action === 'delete') return removeSelection();
       setSelected([]);
       setEditing(null);
@@ -660,11 +872,16 @@ export function WhiteboardView({ page, onProbe }: Props) {
 
   /** Pose un objet neuf, le choisit, et ouvre son texte : le focus y est (docs/UI.md § 4). */
   const place = useCallback(
-    (kind: Placeable, at: Rect | Point, options: { shape?: string; text?: string } = {}) => {
+    (
+      kind: Placeable,
+      at: Rect | Point,
+      options: { shape?: string; text?: string; size?: readonly [number, number] } = {},
+    ) => {
       if (!session || locked) return;
       const object = newObject(kind, at, {
         shape: options.shape ?? (shape === 'frame' ? 'rounded' : shape),
         text: options.text,
+        size: options.size,
       });
       if (!insidePlane(objectBox(object))) return toast(t('whiteboard.edge'));
       // Poser un objet et écrire dedans ne font qu'un geste à annuler (`editKey`).
@@ -678,17 +895,38 @@ export function WhiteboardView({ page, onProbe }: Props) {
     [session, locked, shape, t],
   );
 
+  /**
+   * Pose une forme de la bibliothèque des diagrammes, centrée sur un point, à la taille que la
+   * bibliothèque lui donne et avec son texte de départ. Trois d'entre elles ont leur objet à
+   * elles sur un tableau (§ 5, la même correspondance que la conversion d'un diagramme) : la
+   * note est un post-it, le conteneur un cadre, le texte un texte.
+   */
+  const placeShape = useCallback(
+    (id: string, centre: Point) => {
+      const def = shapeDef(id);
+      if (id === 'note') return place('note', centre);
+      if (id === 'container') return place('frame', centre);
+      // Un texte se pose par son coin : centré sur le point à sa largeur par défaut.
+      if (id === 'text') return place('text', { x: centre.x - 160, y: centre.y - 16 });
+      place('shape', centre, {
+        shape: id,
+        size: [def.width, def.height],
+        text: shapeDefaultText(t, id),
+      });
+    },
+    [place, t],
+  );
+
   const insert = useCallback(
     (what: BoardInsert) => {
       const centre = viewCentre();
       if (typeof what === 'string') {
-        // Un texte se pose par son coin : centré sur la vue à sa largeur par défaut.
         const at = what === 'text' ? { x: centre.x - 160, y: centre.y - 16 } : centre;
         return place(what, at);
       }
-      place('shape', centre, { shape: what.shape });
+      placeShape(what.shape, centre);
     },
-    [place, viewCentre],
+    [place, placeShape, viewCentre],
   );
 
   const [importing, setImporting] = useState(false);
@@ -722,13 +960,16 @@ export function WhiteboardView({ page, onProbe }: Props) {
     [session, locked, viewCentre, t],
   );
 
-  /** Écrit le texte tapé dans un objet : les écritures d'une même frappe font un seul geste. */
+  /**
+   * Écrit le texte tapé dans un objet, ou l'étiquette d'un connecteur : les écritures d'une même
+   * frappe font un seul geste.
+   */
   const writeText = useCallback(
     (id: string, text: string) => {
-      const object = session?.object(id);
-      if (!session || !object) return undefined;
-      const next = retextObject(object, text);
-      if (next === object) return undefined;
+      const item = session?.item(id);
+      if (!session || !item || isStroke(item)) return undefined;
+      const next = isConnector(item) ? relabelConnector(item, text) : retextObject(item, text);
+      if (next === item) return undefined;
       return session.commit({ remove: [], put: [next] }, { merge: editKey(id) });
     },
     [session],
@@ -759,20 +1000,41 @@ export function WhiteboardView({ page, onProbe }: Props) {
   const restyle = useCallback(
     (style: ObjectStyle) => {
       if (!session) return;
-      const put = chosenObjects
+      const put: BoardItem[] = chosenObjects
         .map((object) => restyleObject(object, style))
         .filter((object, i) => object !== chosenObjects[i]);
+      // La teinte est la seule commande commune aux objets et aux connecteurs.
+      if (style.hue !== undefined)
+        put.push(
+          ...chosenConnectors
+            .map((connector) => restyleConnector(connector, { hue: style.hue }))
+            .filter((connector, i) => connector !== chosenConnectors[i]),
+        );
       if (put.length) void session.commit({ remove: [], put });
     },
-    [session, chosenObjects],
+    [session, chosenObjects, chosenConnectors],
+  );
+
+  /** Tracé, flèche ou pointillés des connecteurs choisis. */
+  const restyleLinks = useCallback(
+    (style: ConnectorStyle) => {
+      if (!session) return;
+      const put = chosenConnectors
+        .map((connector) => restyleConnector(connector, style))
+        .filter((connector, i) => connector !== chosenConnectors[i]);
+      if (put.length) void session.commit({ remove: [], put });
+    },
+    [session, chosenConnectors],
   );
 
   const alignSelection = useCallback(
     (how: Alignment) => {
-      const all = selectionBox(chosen, measure);
+      // Un connecteur ne s'aligne pas : il suit les objets qu'il relie.
+      const placed = chosen.filter((item): item is BoardStroke | BoardObject => !isConnector(item));
+      const all = selectionBox(placed, boxOf);
       if (!session || !all) return;
       const put: BoardItem[] = [];
-      for (const item of chosen) {
+      for (const item of placed) {
         if (!isStroke(item) && item.kind === 'unknown') continue;
         const box = isStroke(item) ? item.box : shownBox(item, measure(item));
         const { x, y } = alignShift(box, all, how);
@@ -785,18 +1047,124 @@ export function WhiteboardView({ page, onProbe }: Props) {
       }
       if (put.length) void session.commit({ remove: [], put });
     },
-    [session, chosen, measure],
+    [session, chosen, measure, boxOf],
   );
 
   const stack = useCallback(
     (at: 'front' | 'back') => {
       if (session)
         void session.restack(
-          chosenObjects.map((o) => o.id),
+          [...chosenObjects, ...chosenConnectors].map((item) => item.id),
           at,
         );
     },
-    [session, chosenObjects],
+    [session, chosenObjects, chosenConnectors],
+  );
+
+  /* ── Connecteurs (lot W1.4) ───────────────────────────────────────────── */
+
+  /** L'objet de l'autre bout d'un lien en cours : celui que le lien ne peut pas viser. */
+  const fixedEnd = useCallback(
+    (link: Linking): string | null =>
+      link.kind === 'new'
+        ? link.from
+        : (session?.connector(link.connector)?.[otherEnd(link.end)].item ?? null),
+    [session],
+  );
+
+  /** Côté choisi par un bout lâché sur une accroche de l'objet ; `null` : celui qui fait face. */
+  const sideAt = useCallback(
+    (object: BoardObject, point: Point): Side | null => {
+      const zoom = board?.store.get().zoom ?? 1;
+      return sideNear(object, point, SIDE_REACH / zoom, measure(object));
+    },
+    [board, measure],
+  );
+
+  /**
+   * Fin d'un lien sur un objet : le connecteur est créé, ou son bout rattaché, en une écriture.
+   * Un connecteur ne relie jamais un objet à lui-même : dans ce cas rien n'est écrit.
+   */
+  const completeLink = useCallback(
+    (link: Linking, target: string, side: Side | null) => {
+      setLinking(null);
+      setStatus('');
+      if (!session || locked) return;
+      if (link.kind === 'new') {
+        const made = newConnector({ item: link.from }, { item: target, side });
+        if (!made) return;
+        void session.commit({ remove: [], put: [made] });
+        // Le connecteur posé est choisi : sa barre règle son tracé, Entrée ouvre son étiquette.
+        setTool('select');
+        setEditing(null);
+        setSelected([made.id]);
+        setStarted(true);
+        return;
+      }
+      const connector = session.connector(link.connector);
+      if (!connector) return;
+      const next = reattachConnector(connector, link.end, target, side);
+      if (next !== connector) void session.commit({ remove: [], put: [next] });
+      setEditing(null);
+      setSelected([connector.id]);
+    },
+    [session, locked],
+  );
+
+  const cancelLink = useCallback(() => {
+    setLinking(null);
+    setStatus('');
+  }, []);
+
+  /** Commence un lien au clavier ou depuis la barre : Tab choisit l'objet, Entrée relie. */
+  const startLink = useCallback(
+    (link: Linking) => {
+      setLinking(link);
+      setEditing(null);
+      // Lu à chaque fois par un lecteur d'écran ; affiché une fois par session au plus, et retiré
+      // quand le lien finit ou s'abandonne (docs/UI.md § 3 : pas de phrase d'aide permanente).
+      setStatus(t('whiteboard.link.start'));
+      showLinkHint(t);
+      focusCanvas();
+    },
+    [t, focusCanvas],
+  );
+
+  /** Appui sans glisser sur une poignée de bout : ce qui est dessous est choisi, comme au canevas. */
+  const tapThrough = useCallback(
+    (at: { clientX: number; clientY: number; pointerType: string }) => {
+      if (!board) return;
+      const hit = board.engine.pick(board.engine.pointAt(at), at.pointerType === 'touch');
+      setEditing(null);
+      setSelected(hit ? [hit] : []);
+    },
+    [board],
+  );
+
+  /** Poignée d'un bout tirée : le bout suit le pointeur, puis se rattache à l'objet où il est lâché. */
+  const dragEnd = useCallback(
+    (end: EndName, phase: EndDrag, at: { clientX: number; clientY: number } | null) => {
+      if (!board || !singleLink) return;
+      if (phase === 'cancel' || !at) return cancelLink();
+      const point = board.engine.pointAt(at);
+      const over = board.engine.objectUnder(point);
+      // L'autre bout est déjà sur cet objet : ce n'est pas une cible.
+      const target = over && over.id !== singleLink[otherEnd(end)].item ? over : null;
+      const side = target ? sideAt(target, point) : null;
+      const link: Linking = {
+        kind: 'end',
+        connector: singleLink.id,
+        end,
+        target: target?.id ?? null,
+        side,
+        point,
+      };
+      if (phase === 'move') return setLinking(link);
+      // Lâché dans le vide : le bout revient où il était, rien n'est écrit.
+      if (target) completeLink(link, target.id, side);
+      else cancelLink();
+    },
+    [board, singleLink, sideAt, completeLink, cancelLink],
   );
 
   // Gestes du moteur : l'outil Sélection tire ce qu'il vient de prendre, les outils de pose
@@ -810,6 +1178,30 @@ export function WhiteboardView({ page, onProbe }: Props) {
         transformSelection(transform);
         previewSelection(null);
       },
+      // Un connecteur déjà choisi, touché de nouveau : on écrit son étiquette (un objet, lui,
+      // reçoit ce toucher par son cadre).
+      tap: (id) => {
+        if (!locked && session?.connector(id)) startEdit(id);
+      },
+      // Outil Connecteur. Glisser d'un objet à un autre les relie ; toucher un objet le prend
+      // pour départ, et le prochain objet touché sera l'arrivée ; lâcher dans le vide ne crée
+      // rien.
+      link: (g) => {
+        if (g.phase === 'cancel' || locked) return cancelLink();
+        const over = g.over && g.over !== g.from ? session?.object(g.over) : undefined;
+        const side = over ? sideAt(over, g.point) : null;
+        const link: Linking = {
+          kind: 'new',
+          from: g.from,
+          target: over?.id ?? null,
+          side,
+          point: g.moved ? g.point : null,
+        };
+        if (g.phase === 'move') return setLinking(link);
+        if (over) return completeLink(link, over.id, side);
+        if (g.moved) return cancelLink();
+        setLinking({ ...link, target: null, side: null, point: null });
+      },
     };
   });
 
@@ -817,12 +1209,17 @@ export function WhiteboardView({ page, onProbe }: Props) {
 
   const onCopy = (event: React.ClipboardEvent, cut = false) => {
     if (inField(event.target) || !chosen.length) return;
-    const items = chosen.filter((item) => isStroke(item) || item.kind !== 'unknown');
+    const items = chosen.filter((item) => !isObject(item) || item.kind !== 'unknown');
     if (!items.length) return;
-    const data = JSON.stringify({ items: items.map(itemRaw) });
-    // Le texte des objets, pour le coller ailleurs que dans un tableau.
+    // `board` : le tableau d'où vient la copie. Recollé ici, un connecteur copié sans l'un de ses
+    // objets reste relié à l'original.
+    const data = JSON.stringify({ board: page.id, items: items.map(itemRaw) });
+    // Le texte des objets et des étiquettes, pour le coller ailleurs que dans un tableau.
     const text = items
-      .flatMap((item) => (!isStroke(item) && item.text ? [item.text] : []))
+      .flatMap((item) => {
+        const own = isObject(item) ? item.text : isConnector(item) ? item.label : '';
+        return own ? [own] : [];
+      })
       .join('\n');
     event.clipboardData.setData(CLIPBOARD_TYPE, data);
     event.clipboardData.setData('text/plain', text);
@@ -833,21 +1230,27 @@ export function WhiteboardView({ page, onProbe }: Props) {
 
   /** Objets copiés d'un tableau → objets, au milieu de ce que l'on voit. */
   const pasteCopied = (data: string): boolean => {
-    let raws: unknown;
+    let copied: { board?: unknown; items?: unknown };
     try {
-      raws = (JSON.parse(data) as { items?: unknown }).items;
+      copied = JSON.parse(data) as { board?: unknown; items?: unknown };
     } catch {
       return false;
     }
+    const raws = copied?.items;
     if (!Array.isArray(raws)) return false;
     const items = raws.flatMap((raw): BoardItem[] => {
-      const item = readStroke(raw) ?? readObject(raw as RawItem);
+      const item = readStroke(raw) ?? readConnector(raw) ?? readObject(raw as RawItem);
       return item ? [item] : [];
     });
-    const box = selectionBox(items, () => null);
+    const box = selectionBox(items, copiedBox);
     if (!box) return false;
     const centre = viewCentre();
-    paste(items, centre.x - (box.x0 + box.x1) / 2, centre.y - (box.y0 + box.y1) / 2);
+    paste(
+      items,
+      centre.x - (box.x0 + box.x1) / 2,
+      centre.y - (box.y0 + box.y1) / 2,
+      copied.board === page.id,
+    );
     return true;
   };
 
@@ -896,20 +1299,24 @@ export function WhiteboardView({ page, onProbe }: Props) {
     // Le dépôt est toujours pris : `onDragOver` l'a accepté, et le moteur ouvrirait sinon le
     // fichier à la place de l'application.
     event.preventDefault();
-    // Un glisser parti de la fenêtre n'est jamais un import (`dragOrigin.ts`) ; en lecture
-    // seule, le fichier n'est pas ajouté.
-    if (draggedFromApp() || locked || !board) return;
+    if (locked || !board) return;
+    const point = board.engine.pointAt(event);
+    // Forme glissée depuis l'onglet Insérer : posée là où on la lâche. C'est le seul glisser
+    // parti de la fenêtre qui pose quelque chose, et il se reconnaît à son type, pas à ses
+    // fichiers : une image de l'application glissée ici n'en porte pas.
+    const dragged = event.dataTransfer.getData(SHAPE_DRAG_TYPE);
+    if (isShapeId(dragged)) {
+      rememberShape(dragged);
+      return placeShape(dragged, point);
+    }
+    // Un autre glisser parti de la fenêtre n'est jamais un import (`dragOrigin.ts`).
+    if (draggedFromApp()) return;
     const dropped = [...event.dataTransfer.files];
     const files = imageFiles(dropped);
     // Autre chose qu'une image (PDF, document) : dit, pas ignoré en silence.
     if (files.length < dropped.length) toast(t('whiteboard.imagesOnly'), 'info');
     if (!files.length) return;
-    const box = root.current!.getBoundingClientRect();
-    const view = board.store.get();
-    void addImages(files, {
-      x: (event.clientX - box.left - view.tx) / view.zoom,
-      y: (event.clientY - box.top - view.ty) / view.zoom,
-    });
+    void addImages(files, point);
   };
 
   /* ── Vue ──────────────────────────────────────────────────────────────── */
@@ -974,18 +1381,52 @@ export function WhiteboardView({ page, onProbe }: Props) {
   }, [focusId, visible]);
 
   /**
-   * Tab et Maj + Tab : d'un objet à l'autre dans l'ordre de lecture, cadres d'abord (§ 6).
-   * L'objet atteint est choisi : son cadre prend le focus, les flèches le déplacent. En lecture
-   * seule, il prend seulement le focus, pour être lu.
+   * Ce que Tab parcourt, dans l'ordre de lecture (§ 6) : les cadres, puis les objets près de
+   * l'écran, puis les connecteurs qui touchent l'un d'eux ou l'écran. Tous les connecteurs sont
+   * dans l'enveloppe : sans ce tri, Tab passerait par ceux de tout le tableau.
+   */
+  const walkOrder = (): { id: string; box: Rect; object: boolean }[] => {
+    if (!board) return [];
+    const others = visible.objects.filter((o) => o.kind !== 'frame');
+    const objects = readingOrder([...board.session.frames, ...others]);
+    const known = new Set(objects.map((o) => o.id));
+    const { width, height } = board.engine.size;
+    const seen = viewRect(board.store.get(), width, height);
+    const around = grown(seen, Math.max(seen.x1 - seen.x0, seen.y1 - seen.y0) * 0.25);
+    const links = visible.connectors
+      .flatMap((connector) => {
+        const box = boxOf(connector);
+        const near =
+          !!box &&
+          ((!!connector.from.item && known.has(connector.from.item)) ||
+            (!!connector.to.item && known.has(connector.to.item)) ||
+            intersects(box, around));
+        return box && near ? [{ id: connector.id, box, object: false }] : [];
+      })
+      .sort((a, b) => a.box.y0 - b.box.y0 || a.box.x0 - b.box.x0 || (a.id < b.id ? -1 : 1));
+    return [...objects.map((o) => ({ id: o.id, box: objectBox(o), object: true })), ...links];
+  };
+
+  /** Amène la vue sur une boîte si elle n'y est pas en entier. */
+  const reveal = (box: Rect) => {
+    if (!board) return;
+    const { width, height } = board.engine.size;
+    const seen = viewRect(board.store.get(), width, height);
+    const inside = box.x0 >= seen.x0 && box.y0 >= seen.y0 && box.x1 <= seen.x1 && box.y1 <= seen.y1;
+    if (!inside) showRect(box);
+  };
+
+  /**
+   * Tab et Maj + Tab : d'un objet à l'autre dans l'ordre de lecture, cadres d'abord, connecteurs
+   * ensuite (§ 6). Ce qui est atteint est choisi : son cadre prend le focus, les flèches le
+   * déplacent. En lecture seule, il prend seulement le focus, pour être lu.
    */
   const walk = (backwards: boolean): boolean => {
     if (!board) return false;
-    const frames = board.session.frames;
-    const others = visible.objects.filter((o) => o.kind !== 'frame');
-    const order = readingOrder([...frames, ...others]);
+    const order = walkOrder();
     const at = locked ? focusId : selected.length === 1 ? selected[0] : null;
     const current = order.findIndex((o) => o.id === at);
-    const next: BoardObject | undefined =
+    const next =
       current < 0 ? (backwards ? undefined : order[0]) : order[current + (backwards ? -1 : 1)];
     if (!next) {
       // Au bout de la liste : Tab quitte le canevas. L'objet reste choisi, et son cadre garde
@@ -999,22 +1440,53 @@ export function WhiteboardView({ page, onProbe }: Props) {
       }
       return false;
     }
-    const box = objectBox(next);
-    const { width, height } = board.engine.size;
-    const view = board.store.get();
-    const seen = {
-      x0: -view.tx / view.zoom,
-      y0: -view.ty / view.zoom,
-      x1: (width - view.tx) / view.zoom,
-      y1: (height - view.ty) / view.zoom,
-    };
-    const inside = box.x0 >= seen.x0 && box.y0 >= seen.y0 && box.x1 <= seen.x1 && box.y1 <= seen.y1;
-    if (!inside) showRect(box);
+    reveal(next.box);
     if (locked) setFocusId(next.id);
     else {
       setEditing(null);
       setSelected([next.id]);
     }
+    return true;
+  };
+
+  /**
+   * Lien en cours, au clavier : Tab et Maj + Tab passent d'un objet à l'autre (en boucle : on ne
+   * quitte pas le canevas au milieu d'un lien), les flèches choisissent le côté de l'objet visé,
+   * Suppr revient au côté qui fait face, Entrée relie, Échap abandonne.
+   */
+  const onLinkKey = (event: ReactKeyboardEvent, link: Linking): boolean => {
+    if (!board || event.ctrlKey || event.metaKey || event.altKey) return false;
+    const sides: Record<string, Side> = {
+      ArrowUp: 'top',
+      ArrowRight: 'right',
+      ArrowDown: 'bottom',
+      ArrowLeft: 'left',
+    };
+    if (event.key === 'Escape') cancelLink();
+    else if (event.key === 'Enter') {
+      if (link.target) completeLink(link, link.target, link.side);
+    } else if (event.key === 'Tab') {
+      const fixed = fixedEnd(link);
+      const order = walkOrder().filter((o) => o.object && o.id !== fixed);
+      if (!order.length) return true;
+      const current = order.findIndex((o) => o.id === link.target);
+      const step = event.shiftKey ? -1 : 1;
+      const next =
+        current < 0
+          ? order[event.shiftKey ? order.length - 1 : 0]
+          : order[(current + step + order.length) % order.length];
+      reveal(next.box);
+      const object = board.session.object(next.id);
+      setLinking({ ...link, target: next.id, side: null, point: null });
+      if (object) setStatus(t('whiteboard.link.target', { to: name(object) }));
+    } else if (sides[event.key]) {
+      if (!link.target) return true;
+      setLinking({ ...link, side: sides[event.key] });
+      setStatus(t(`whiteboard.link.sides.${sides[event.key]}`));
+    } else if (event.key === 'Delete' || event.key === 'Backspace') {
+      setLinking({ ...link, side: null });
+      setStatus(t('whiteboard.link.sides.auto'));
+    } else return false;
     return true;
   };
 
@@ -1025,6 +1497,7 @@ export function WhiteboardView({ page, onProbe }: Props) {
       setShape((current) => (frame ? 'frame' : current === 'frame' ? 'rounded' : current));
     setSelected([]);
     setEditing(null);
+    setLinking(null);
   }, []);
 
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -1048,7 +1521,7 @@ export function WhiteboardView({ page, onProbe }: Props) {
       setFocusId(null);
       focusCanvas();
     } else if (event.code === 'Digit1' && event.shiftKey) fit();
-    else if (event.code === 'Digit2' && event.shiftKey) showRect(selectionBox(chosen, measure));
+    else if (event.code === 'Digit2' && event.shiftKey) showRect(selectionBox(chosen, boxOf));
     else if (matchesShortcut(event, 'boardSelect')) pickTool('select');
     else if (matchesShortcut(event, 'whiteboardHand')) pickTool('hand');
     else if (locked) return;
@@ -1060,7 +1533,13 @@ export function WhiteboardView({ page, onProbe }: Props) {
     else if (matchesShortcut(event, 'whiteboardShape')) pickTool('shape', false);
     else if (matchesShortcut(event, 'whiteboardFrame')) pickTool('shape', true);
     else if (matchesShortcut(event, 'whiteboardText')) pickTool('text');
-    else return void onViewKey(event, engine);
+    else if (matchesShortcut(event, 'whiteboardConnector')) {
+      // Un objet choisi seul : il devient le départ d'un lien, que Tab et Entrée finissent.
+      // Sinon l'outil est pris, pour relier au pointeur.
+      if (single)
+        startLink({ kind: 'new', from: single.id, target: null, side: null, point: null });
+      else pickTool('connector');
+    } else return void onViewKey(event, engine);
     event.preventDefault();
   };
 
@@ -1103,6 +1582,7 @@ export function WhiteboardView({ page, onProbe }: Props) {
     event.preventDefault();
     setSelected([]);
     setEditing(null);
+    setLinking(null);
     void (undo ? board.session.undo() : board.session.redo());
   };
 
@@ -1112,6 +1592,12 @@ export function WhiteboardView({ page, onProbe }: Props) {
    * alors `copy` ou `cut`, que le tableau remplit (`onCopy`).
    */
   const onStageKeyDownCapture = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    // Un lien en cours prend ses touches où que soit le focus (canevas, palette).
+    if (linking && !inField(event.target) && onLinkKey(event, linking)) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     const mod = isMac ? event.metaKey : event.ctrlKey;
     if (!mod || event.altKey || event.shiftKey || inField(event.target)) return;
     const key = event.key.toLowerCase();
@@ -1120,12 +1606,16 @@ export function WhiteboardView({ page, onProbe }: Props) {
 
   // Lecture seule : l'outil revient à la main, le seul qui serve, et rien n'est choisi.
   if (awaiting === true && tool !== 'hand') setTool('hand');
-  if (locked && (selected.length || editing)) {
+  if (locked && (selected.length || editing || linking)) {
     setSelected([]);
     setEditing(null);
+    setLinking(null);
+    setStatus('');
   }
 
   const empty = !!session && session.empty && !started && !locked;
+  // Bout d'un connecteur choisi tiré au pointeur.
+  const dragged = linking?.kind === 'end' && !!linking.point;
   const frameRects = useMemo(
     () => (session ? session.frames.map(objectBox) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1150,13 +1640,18 @@ export function WhiteboardView({ page, onProbe }: Props) {
       <div
         ref={stage}
         className={`wb-stage${importing ? ' importing' : ''}`}
+        data-controls={controls}
         onKeyDownCapture={onStageKeyDownCapture}
         onKeyDown={onStageKeyDown}
         onCopy={onCopy}
         onCut={(event) => onCopy(event, true)}
         onPaste={onPaste}
         onDragOver={(event) => {
-          if ([...event.dataTransfer.items].some((item) => item.kind === 'file'))
+          // Un fichier venu d'ailleurs, ou une forme de la bibliothèque (onglet Insérer).
+          if (
+            event.dataTransfer.types.includes(SHAPE_DRAG_TYPE) ||
+            [...event.dataTransfer.items].some((item) => item.kind === 'file')
+          )
             event.preventDefault();
         }}
         onDrop={onDrop}
@@ -1184,10 +1679,16 @@ export function WhiteboardView({ page, onProbe }: Props) {
             {session && (
               <ObjectsLayer
                 objects={visible.objects}
-                connectors={visible.connectors}
+                connectors={
+                  movingLinks
+                    ? visible.connectors.map((c) => movingLinks.get(c.id) ?? c)
+                    : visible.connectors
+                }
                 find={(id) => session.objectById(id)}
+                measure={measure}
+                loose={isLoose}
                 moving={moving}
-                editing={edited?.id}
+                editing={edited?.id ?? editedLink?.id}
               />
             )}
           </div>
@@ -1199,6 +1700,19 @@ export function WhiteboardView({ page, onProbe }: Props) {
             onPointerDown={(event) => {
               // Le focus vient au canevas (raccourcis), sauf s'il est déjà sur la sélection.
               if (!root.current?.contains(document.activeElement)) focusCanvas();
+              // Un lien attend son autre bout (objet touché à l'outil Connecteur, bout à
+              // rattacher) : l'objet touché le finit, le vide l'abandonne. Seul l'appui principal
+              // compte : le clic du milieu déplace la vue, le clic droit ne fait rien, et un doigt
+              // quand seul le stylet dessine déplace la vue, sans toucher au lien.
+              const primary = event.button === 0 && !(event.pointerType === 'touch' && penOnly);
+              if (linking && board && !board.engine.busy && primary) {
+                const point = board.engine.pointAt(event);
+                const over = board.engine.objectUnder(point);
+                if (over && over.id !== fixedEnd(linking))
+                  completeLink(linking, over.id, sideAt(over, point));
+                else cancelLink();
+                return;
+              }
               if (selected.length && tool !== 'select' && tool !== 'lasso') {
                 setSelected([]);
                 setEditing(null);
@@ -1210,16 +1724,44 @@ export function WhiteboardView({ page, onProbe }: Props) {
             onPointerCancel={(event) => board?.engine.pointerUp(event.nativeEvent, true)}
           />
           <div ref={overlay} className="wb-overlay">
-            {board && chosen.length > 0 && !locked && (
+            {board && linking && !locked && (
+              <LinkLayer
+                board={board}
+                linking={linking}
+                find={findObject}
+                measure={measure}
+                loose={isLoose}
+              />
+            )}
+            {/* Pendant un lien fait au clavier, la sélection s'efface : Tab et Entrée sont au
+                lien. Un bout tiré au pointeur garde le cadre monté : sa poignée tient le geste. */}
+            {board && chosen.length > 0 && !locked && (!linking || dragged) && (
               <SelectionLayer
                 key={selected.join('|')}
                 board={board}
                 items={chosen}
                 single={single}
-                label={single ? name(single) : ''}
+                link={singleLink}
+                label={
+                  single
+                    ? name(single)
+                    : singleLink
+                      ? connectorName(singleLink, findObject, isLoose)
+                      : ''
+                }
                 measure={measure}
+                boxOf={boxOf}
+                find={findObject}
+                loose={isLoose}
                 edited={edited}
-                editorLabel={edited ? t('whiteboard.objects.editor', { label: name(edited) }) : ''}
+                editedLink={editedLink}
+                editorLabel={
+                  edited
+                    ? t('whiteboard.objects.editor', { label: name(edited) })
+                    : editedLink
+                      ? t('whiteboard.connector.editor')
+                      : ''
+                }
                 onPreview={previewSelection}
                 onCommit={transformSelection}
                 onPreviewObject={previewObject}
@@ -1228,22 +1770,53 @@ export function WhiteboardView({ page, onProbe }: Props) {
                 onText={writeText}
                 onEndEdit={endEdit}
                 onAction={onSelectionAction}
+                onEndDrag={dragEnd}
+                onTapThrough={tapThrough}
+                dragging={dragged}
               />
             )}
           </div>
         </div>
-        {board && chosen.length > 0 && !locked && !moving && (
-          <BarPlace board={board} stage={stage} items={chosen} measure={measure}>
+        {board && chosen.length > 0 && !locked && !moving && !movingLinks && !linking && (
+          <BarPlace
+            board={board}
+            stage={stage}
+            items={chosen}
+            boxOf={boxOf}
+            lift={!!single}
+            around={linkAround}
+          >
             <SelectionBar
               objects={chosenObjects}
-              count={chosen.length}
+              connectors={chosenConnectors}
+              // Aligner se fait entre tracés et objets : un connecteur suit les siens.
+              count={chosen.length - chosenConnectors.length}
               onStyle={restyle}
+              onConnector={restyleLinks}
+              onLabel={singleLink ? () => startEdit(singleLink.id) : undefined}
+              onRelink={
+                singleLink
+                  ? (end) =>
+                      startLink({
+                        kind: 'end',
+                        connector: singleLink.id,
+                        end,
+                        target: null,
+                        side: null,
+                        point: null,
+                      })
+                  : undefined
+              }
               onAlign={alignSelection}
               onStack={stack}
               onDelete={removeSelection}
             />
           </BarPlace>
         )}
+        {/* Lien fait au clavier : ce qu'un lecteur d'écran en entend. */}
+        <p className="sr-only wb-link-status" role="status">
+          {status}
+        </p>
         {empty && (
           <div className="wb-empty">
             <EmptyState kind="board" title={t('whiteboard.empty.title')}>
@@ -1294,11 +1867,13 @@ export function WhiteboardView({ page, onProbe }: Props) {
               onUndo={() => {
                 setSelected([]);
                 setEditing(null);
+                setLinking(null);
                 void board.session.undo();
               }}
               onRedo={() => {
                 setSelected([]);
                 setEditing(null);
+                setLinking(null);
                 void board.session.redo();
               }}
               onReset={resetZoom}
@@ -1371,9 +1946,14 @@ function SelectionLayer({
   board,
   items,
   single,
+  link,
   label,
   measure,
+  boxOf,
+  find,
+  loose,
   edited,
+  editedLink,
   editorLabel,
   onPreview,
   onCommit,
@@ -1383,15 +1963,25 @@ function SelectionLayer({
   onText,
   onEndEdit,
   onAction,
+  onEndDrag,
+  onTapThrough,
+  dragging,
 }: {
   board: Board;
   items: readonly BoardItem[];
   /** L'objet choisi, s'il est seul. */
   single: BoardObject | null;
+  /** Le connecteur choisi, s'il est seul. */
+  link: BoardConnector | null;
   label: string;
   measure: (object: BoardObject) => number | null;
+  boxOf: BoxOf;
+  find: (id: string) => BoardObject | null;
+  loose: (end: { item: string | null }) => boolean;
   /** Objet dont le texte est en cours d'écriture. */
   edited: BoardObject | null;
+  /** Connecteur dont l'étiquette est en cours d'écriture. */
+  editedLink: BoardConnector | null;
   editorLabel: string;
   onPreview: (transform: Transform | null) => void;
   onCommit: (transform: Transform) => void;
@@ -1401,6 +1991,13 @@ function SelectionLayer({
   onText: (id: string, text: string) => unknown;
   onEndEdit: (id: string, text: string, byKey: boolean) => void;
   onAction: (action: SelectionAction) => void;
+  onEndDrag: (
+    end: EndName,
+    phase: EndDrag,
+    at: { clientX: number; clientY: number } | null,
+  ) => void;
+  onTapThrough: (at: { clientX: number; clientY: number; pointerType: string }) => void;
+  dragging: boolean;
 }) {
   const zoom = useSyncExternalStore(board.store.subscribe, () => board.store.get().zoom);
   // La sélection se démonte (outil changé, annulation) en plein geste : l'aperçu s'arrête.
@@ -1411,7 +2008,8 @@ function SelectionLayer({
   useEffect(() => {
     return () => stop.current(null);
   }, []);
-  const box = selectionBox(items, measure);
+  const box = selectionBox(items, boxOf);
+  const anchors = link && connectorAnchors(link, find, measure);
   return (
     <>
       {single ? (
@@ -1426,6 +2024,37 @@ function SelectionLayer({
           onEdit={() => onEdit(single.id)}
           onAction={onAction}
         />
+      ) : link ? (
+        anchors && (
+          <ConnectorBox
+            connector={link}
+            anchors={anchors}
+            scale={zoom}
+            label={label}
+            writing={editedLink?.id === link.id}
+            movable={loose(link.from) || loose(link.to)}
+            onNudge={(dx, dy) => onCommit({ ...IDENTITY, dx, dy })}
+            onEdit={() => onEdit(link.id)}
+            onAction={onAction}
+            onEndDrag={onEndDrag}
+            onTapThrough={onTapThrough}
+            dragging={dragging}
+            editor={
+              editedLink?.id === link.id && (
+                // Écrite sur place, au milieu du tracé : même champ que le texte d'un objet.
+                <ObjectEditor
+                  key={link.id}
+                  text={link.label}
+                  single
+                  className="wb-label-editor"
+                  label={editorLabel}
+                  onText={(text) => onText(link.id, text)}
+                  onDone={(text, byKey) => onEndEdit(link.id, text, byKey)}
+                />
+              )
+            }
+          />
+        )
       ) : (
         box && (
           <SelectionBox
@@ -1448,7 +2077,8 @@ function SelectionLayer({
             editor={
               <ObjectEditor
                 key={edited.id}
-                object={edited}
+                text={edited.text}
+                single={edited.kind === 'frame'}
                 label={editorLabel}
                 onText={(text) => onText(edited.id, text)}
                 onDone={(text, byKey) => onEndEdit(edited.id, text, byKey)}
@@ -1458,6 +2088,61 @@ function SelectionLayer({
         </div>
       )}
     </>
+  );
+}
+
+/**
+ * Lien en train de se faire, au-dessus de l'encre : le tracé qu'aurait le connecteur, l'objet d'où
+ * il part et celui qu'il vise. Comme la sélection, cette couche seule suit le zoom par React.
+ */
+function LinkLayer({
+  board,
+  linking,
+  find,
+  measure,
+  loose,
+}: {
+  board: Board;
+  linking: Linking;
+  find: (id: string) => BoardObject | null;
+  measure: (object: BoardObject) => number | null;
+  loose: (end: { item: string | null }) => boolean;
+}) {
+  const zoom = useSyncExternalStore(board.store.subscribe, () => board.store.get().zoom);
+  // Le bout qui bouge : sur l'objet visé, sinon au pointeur ; rien au clavier avant le premier Tab.
+  const moving = linking.target
+    ? { item: linking.target, side: linking.side, point: null }
+    : { item: null, side: null, point: linking.point };
+  const existing = linking.kind === 'end' ? board.session.connector(linking.connector) : null;
+  const base: BoardConnector | null =
+    linking.kind === 'new'
+      ? {
+          id: '',
+          z: '',
+          from: { item: linking.from, side: null, point: null },
+          to: moving,
+          path: 'curve',
+          arrow: 'end',
+          dashed: false,
+          hue: null,
+          label: '',
+          raw: {},
+        }
+      : existing
+        ? { ...existing, [linking.end]: moving }
+        : null;
+  // L'autre bout, qui ne bouge pas : l'objet d'où part un lien neuf, ou celui du bout gardé.
+  const fixed = base && base[linking.kind === 'end' ? otherEnd(linking.end) : 'from'];
+  const source = fixed?.item && !loose(fixed) ? find(fixed.item) : null;
+  return (
+    <LinkGhost
+      link={base && connectorLink(base, find, measure)}
+      source={source}
+      target={linking.target ? find(linking.target) : null}
+      side={linking.side}
+      measure={measure}
+      scale={zoom}
+    />
   );
 }
 
@@ -1475,13 +2160,19 @@ function BarPlace({
   board,
   stage,
   items,
-  measure,
+  boxOf,
+  lift,
+  around,
   children,
 }: {
   board: Board;
   stage: React.RefObject<HTMLDivElement | null>;
   items: readonly BoardItem[];
-  measure: (object: BoardObject) => number | null;
+  boxOf: BoxOf;
+  /** Boîte à laisser libre elle aussi si la barre y tient (les objets d'un connecteur seul). */
+  around?: Rect | null;
+  /** Un objet seul a une poignée de rotation au-dessus de lui : la barre lui laisse sa place. */
+  lift: boolean;
   children: React.ReactNode;
 }) {
   const view = useSyncExternalStore(board.store.subscribe, board.store.get);
@@ -1511,14 +2202,19 @@ function BarPlace({
     if (stage.current) observer.observe(stage.current);
     return () => observer.disconnect();
   }, [place, stage]);
-  const box = selectionBox(items, measure);
+  const box = selectionBox(items, boxOf);
   if (!box) return null;
   const size = board.engine.size;
-  const selection = {
-    top: box.y0 * view.zoom + view.ty,
-    bottom: box.y1 * view.zoom + view.ty,
-    centre: ((box.x0 + box.x1) / 2) * view.zoom + view.tx,
-  };
+  const onScreen = (rect: Rect) => ({
+    top: rect.y0 * view.zoom + view.ty,
+    bottom: rect.y1 * view.zoom + view.ty,
+    centre: ((rect.x0 + rect.x1) / 2) * view.zoom + view.tx,
+  });
+  const lifted = lift ? BAR_ROTATE : 0;
+  const wider = around ? onScreen(union(box, around)) : null;
+  // La boîte élargie si la barre tient au-dessus ou au-dessous d'elle ; sinon la sélection seule.
+  const selection =
+    wider && barFits(wider, size, bar, floor, BAR_GAP, lifted) ? wider : onScreen(box);
   // Sélection hors de l'écran : pas de barre qui flotterait seule.
   if (
     selection.bottom < 0 ||
@@ -1531,7 +2227,7 @@ function BarPlace({
     <div
       ref={setPlace}
       className="wb-bar-place"
-      style={placeBar(selection, size, bar, floor, BAR_GAP, BAR_ROTATE)}
+      style={placeBar(selection, size, bar, floor, BAR_GAP, lifted)}
     >
       {children}
     </div>

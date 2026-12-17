@@ -115,13 +115,18 @@ une **surface de contenu** (`.main`). Tout est dans `styles/shell.css`.
 - **Commandes posées sur un canevas.** Un canevas qui occupe la page (tableau blanc, ADR 0023 § 7) porte ses
   commandes sur lui, pas dans une barre au-dessus : outils en bas au centre, zoom en bas à droite, à 16 px du bord,
   en `.icon-btn` et `.segmented`, portés par `--shadow-md`. Les réglages d'un outil s'ouvrent en popover depuis
-  l'outil. Les replis (outils à gauche, zoom au-dessus) se règlent sur la largeur du canevas (requête de
-  conteneur), pas sur celle de la fenêtre : un panneau ouvert le réduit autant. Une palette plus large que le
+  l'outil. Les replis (outils à gauche, zoom au-dessus) se règlent sur la largeur du canevas, pas sur celle de
+  la fenêtre (un panneau ouvert le réduit autant), et sur les largeurs mesurées des commandes : pas de seuil écrit
+  dans la feuille, qu'un outil de plus ou les 44 px au doigt rendraient faux (`controlsLayout`, `geometry.ts`). Une palette plus large que le
   canevas défile sur une ligne (§ 8), sans se replier en rangées. Une **barre flottante** près de ce qui est
   choisi (`.wb-bar`) reprend la carte de la palette, n'existe que pendant une sélection, ne montre que les
   commandes que la sélection accepte, se pose au-dessus de la sélection, sinon dessous, sinon en haut du canevas,
   **jamais sur les commandes du bas**, et défile elle aussi sur une ligne. Modèle :
-  `features/whiteboard/whiteboard.css`, `placeBar` (`geometry.ts`).
+  `features/whiteboard/whiteboard.css`, `placeBar` (`geometry.ts`). Une chose choisie qui n'a pas de boîte (un
+  connecteur) n'a pas de cadre : son tracé est souligné, chacun de ses bouts a une poignée de 14 px dont la zone
+  de toucher (44 px) se réduit quand les deux bouts sont proches à l'écran, pour ne jamais recouvrir l'autre, et
+  rien d'autre n'y prend le pointeur. Au doigt, on la prend à 22 px de son tracé, mais seulement là où il n'y a
+  pas d'objet : elle ne prend jamais la place de l'objet qu'elle traverse.
 - **En-tête de section.** Bas de casse, `0.75rem` / `600`, `var(--text-muted)`. **Jamais de capitales**
   (`text-transform: uppercase`) : DESIGN §3 proscrit les en-têtes d'outil de développeur. Dans un panneau,
   `.panel-heading` ; une section repliable reprend `.info-heading` / `.info-toggle` (`panels.css`).

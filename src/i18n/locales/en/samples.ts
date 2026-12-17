@@ -579,6 +579,7 @@ export const samples: Messages['samples'] = {
       heading: 'What we keep',
       leadsTo: 'leads to',
       later: 'Later: the tablet version',
+      launch: 'Go live',
     },
     byStatus: 'By status',
     notes: {

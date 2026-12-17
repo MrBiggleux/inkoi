@@ -3,7 +3,9 @@ import type { TemplatePage } from '@/features/templates/builders';
 
 /**
  * Tableau blanc d'exemple du moteur de démonstration (ADR 0023, lot W1.1) : un cadre, des
- * post-its, une forme, un texte, un connecteur et quelques tracés, sur trois régions du plan.
+ * post-its, une forme de base et une de la bibliothèque des diagrammes (lot W1.4), un texte, deux
+ * connecteurs (une courbe étiquetée, un tracé à angles droits) et quelques tracés, sur trois
+ * régions du plan.
  * Sert aux essais du contrat (`getWhiteboardRegions`, `writeWhiteboard`) en attendant la vue du
  * lot W1.2 ; il n'est créé qu'en démo (`seedWorkspace({ demo: true })`).
  *
@@ -12,7 +14,16 @@ import type { TemplatePage } from '@/features/templates/builders';
  */
 export function whiteboardSample(): TemplatePage {
   const text = (
-    key: 'frame' | 'idea' | 'question' | 'decision' | 'step' | 'heading' | 'leadsTo' | 'later',
+    key:
+      | 'frame'
+      | 'idea'
+      | 'question'
+      | 'decision'
+      | 'step'
+      | 'heading'
+      | 'leadsTo'
+      | 'later'
+      | 'launch',
   ) => t(`samples.demo.whiteboard.${key}`);
   // Un trait d'encre ondulé de `from` vers la droite : assez de points pour ressembler à un geste.
   const stroke = (id: string, z: string, x: number, y: number, length: number) => ({
@@ -104,6 +115,34 @@ export function whiteboardSample(): TemplatePage {
           hue: null,
           rotate: 0,
           bold: true,
+        },
+        // Une forme de la bibliothèque des diagrammes, reliée à angles droits.
+        {
+          id: 'demo-launch',
+          type: 'shape',
+          z: 'aC',
+          shape: 'flowTerminator',
+          x: 620,
+          y: 300,
+          width: 150,
+          height: 56,
+          rotate: 0,
+          hue: 'green',
+          fill: true,
+          text: text('launch'),
+          bold: false,
+        },
+        {
+          id: 'demo-next',
+          type: 'connector',
+          z: 'aD',
+          from: { item: 'demo-step', side: 'right', point: { x: 460, y: 325 } },
+          to: { item: 'demo-launch', point: { x: 620, y: 328 } },
+          path: 'step',
+          arrow: 'end',
+          dashed: false,
+          hue: null,
+          label: '',
         },
         stroke('demo-underline', 'a7', -40, -120, 300),
         stroke('demo-circle', 'a8', 520, 260, 180),

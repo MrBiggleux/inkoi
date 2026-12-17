@@ -18,7 +18,12 @@
 //!   même champ changé des deux côtés suit le dernier écrivain ;
 //! - le champ `text` d'un post-it, d'une forme ou d'un texte est un **`Y.Text`** : l'interface
 //!   envoie le texte entier, le cœur en déduit la différence (préfixe et suffixe communs) et
-//!   l'applique. Deux frappes à deux endroits du même post-it se gardent toutes les deux.
+//!   l'applique. Deux frappes à deux endroits du même post-it se gardent toutes les deux ;
+//! - le dernier point connu de chaque bout d'un connecteur a son champ à lui, `from.point` et
+//!   `to.point` (lot W1.4) : un bout rattaché sur un appareil et le point du même bout réécrit sur
+//!   l'autre (son ancien objet déplacé) se gardent tous les deux. `from` et `to` portent encore un
+//!   point, celui du dernier changement d'objet ou de côté, pour une version d'avant qui ne lit
+//!   pas `from.point`. Le cœur recompose le bout à la lecture : rien de cela ne sort de lui.
 //!
 //! Un objet supprimé d'un côté et modifié de l'autre est supprimé : la carte retirée emporte ses
 //! champs. Un objet qui change de région ne change pas d'état : ce n'est qu'un changement de ses
@@ -104,11 +109,77 @@ fn write_text(text: &TextRef, txn: &mut yrs::TransactionMut, new: &str) -> bool 
     true
 }
 
+/// Bouts d'un connecteur.
+const CONNECTOR_ENDS: [&str; 2] = ["from", "to"];
+
+/// Champ de l'état Yjs qui porte le dernier point connu d'un bout (`from.point`, `to.point`).
+fn point_field(end: &str) -> String {
+    format!("{end}.point")
+}
+
+/// Le bout sans son point.
+fn bare_end(end: &Map<String, Value>) -> Map<String, Value> {
+    let mut bare = end.clone();
+    bare.remove("point");
+    bare
+}
+
+/// Champs d'un objet tels qu'ils s'écrivent dans sa carte. Pour un connecteur, le point de chaque
+/// bout part dans un champ à lui ; le bout ne se réécrit que si son objet, son côté ou un autre de
+/// ses champs change. Il garde alors le point du moment, pour une version d'avant ; sinon, il
+/// reste tel qu'il est dans l'état, son ancien point compris.
+fn stored_fields<T: ReadTxn>(map: &MapRef, txn: &T, item: &Map<String, Value>) -> Map<String, Value> {
+    let mut fields = item.clone();
+    if item.get("type").and_then(Value::as_str) != Some("connector") {
+        return fields;
+    }
+    for end in CONNECTOR_ENDS {
+        let Some(Value::Object(value)) = item.get(end) else {
+            continue;
+        };
+        let Some(point) = value.get("point") else {
+            continue;
+        };
+        fields.insert(point_field(end), point.clone());
+        let stored = match map.get(txn, end) {
+            Some(Out::Any(Any::String(json))) => serde_json::from_str::<Value>(&json).ok(),
+            _ => None,
+        };
+        if let Some(Value::Object(stored)) = stored {
+            if bare_end(&stored) == bare_end(value) {
+                fields.insert(end.to_owned(), Value::Object(stored));
+            }
+        }
+    }
+    fields
+}
+
+/// Le connecteur lu dans sa carte, ses bouts recomposés : le point de `from.point` (`to.point`)
+/// l'emporte sur celui que `from` (`to`) garde pour une version d'avant. Un bout qui n'est pas un
+/// objet JSON laisse le champ du point tel quel, gardé comme un champ inconnu.
+fn recompose_connector(item: &mut Map<String, Value>) {
+    if item.get("type").and_then(Value::as_str) != Some("connector") {
+        return;
+    }
+    for end in CONNECTOR_ENDS {
+        let key = point_field(end);
+        if !matches!(item.get(end), Some(Value::Object(_))) {
+            continue;
+        }
+        if let Some(point) = item.remove(&key) {
+            if let Some(Value::Object(value)) = item.get_mut(end) {
+                value.insert("point".into(), point);
+            }
+        }
+    }
+}
+
 /// Aligne la carte de champs d'un objet sur `item` : champs retirés, valeurs changées seulement.
 fn write_object(map: &MapRef, txn: &mut yrs::TransactionMut, item: &Value) -> bool {
-    let Some(fields) = item.as_object() else {
+    let Some(item_fields) = item.as_object() else {
         return false;
     };
+    let fields = &stored_fields(map, txn, item_fields);
     let text = merged_text(item);
     let mut changed = false;
     let mut gone: Vec<String> = map
@@ -266,6 +337,7 @@ fn read_items<T: ReadTxn>(map: &MapRef, txn: &T) -> Vec<Value> {
                     item.insert(key.to_owned(), value);
                 }
                 item.insert("id".into(), Value::String(id.to_owned()));
+                recompose_connector(&mut item);
                 Some(Value::Object(item))
             }
             _ => None,

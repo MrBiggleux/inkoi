@@ -2810,11 +2810,12 @@ Le bouton gomme des stylets (Surface Pen, Wacom) est reconnu via `event.buttons 
     reprise par le même rectangle (`sheetBox`). Images : à la résolution d'impression de la page la plus large.
     Décorations (#664) : dessinées après l'encre dans chaque sortie (« Décorations », plus bas).
 
-### Tableau blanc infini (ADR 0023, lots W1.1 à W1.3)
+### Tableau blanc infini (ADR 0023, lots W1.1 à W1.4)
 
 Type de page `whiteboard` (`PageKind::Whiteboard`) : un plan sans pages. Le lot W1.1 a posé **tout le cœur** ; le
 lot W1.2 (#620) la **vue** (« Vue », en fin de section), le lot W1.3 (#621) les **objets** dans cette vue, sans
-toucher au cœur. Format : [formats/whiteboard.md](formats/whiteboard.md) ;
+toucher au cœur ; le lot W1.4 (#622) les **connecteurs** et la bibliothèque de formes, avec une seule chose de
+plus au cœur : dire quels bouts de connecteur ont disparu. Format : [formats/whiteboard.md](formats/whiteboard.md) ;
 synchronisation : [SYNC-FORMAT.md](SYNC-FORMAT.md) § 5, « Tableaux blancs ».
 
 - **Contenu** (`WhiteboardContent`, schéma 1, `content.rs`) : `background` et `items`. Le cœur ne vérifie d'un
@@ -2839,10 +2840,15 @@ synchronisation : [SYNC-FORMAT.md](SYNC-FORMAT.md) § 5, « Tableaux blancs ».
   - `get_page` assemble la forme d'échange (enveloppe, puis objets de chaque région) : synchronisation, archive,
     corbeille, export ;
   - `get_page_light` (commande `pages_get`) rend l'enveloppe et, dans `regions`, le nombre d'objets et les bornes
-    de chaque région, sans leurs objets ;
+    de chaque région, sans leurs objets ; dans `lostEnds`, les objets visés par un bout de connecteur que le
+    tableau n'a plus (`lost_ends` : une recherche par bout dans l'index `whiteboard_items`, aucune région lue),
+    calculés à la lecture et jamais enregistrés ;
   - `whiteboards_regions` lit les objets des régions demandées ; `whiteboards_write` écrit des objets, en retire,
     les replace dans l'empilement et change le fond, en une transaction qui ne relit et ne réécrit que les régions
-    touchées (une seule pour un tracé). Les deux commandes sont `async` et passent par `db::read` / `db::write` ;
+    touchées (une seule pour un tracé). Sa réponse dit aussi, dans `ends`, l'état des bouts de connecteur que
+    l'écriture a pu faire disparaître ou revenir (objets écrits ou retirés qu'un connecteur vise, bouts des
+    connecteurs écrits) ; sans connecteur concerné, aucune recherche. Les deux commandes sont `async` et passent
+    par `db::read` / `db::write` ;
   - `update_page` avec la forme d'échange remplace tout le tableau (version restaurée, import) ; avec la page
     légère (`regions` présent), il n'écrit que l'enveloppe, et refuse un objet de région qui y serait perdu ;
   - un tableau qui attend un journal d'un autre appareil est en lecture seule (`AwaitingJournal`, comme toute page
@@ -2917,11 +2923,31 @@ synchronisation : [SYNC-FORMAT.md](SYNC-FORMAT.md) § 5, « Tableaux blancs ».
   contrôlé, écriture en différé, fusion à trois d'un texte reçu). Presse-papiers et dépôt sont pris sur la scène
   (`copy`, `cut`, `paste`, `drop`), images par `importPageImage` des carnets (pièces jointes).
 
+  **Connecteurs** (lot W1.4). Une seule géométrie de connecteur dans l'application :
+  `features/diagram/edgeGeometry.ts` (`linkPath`), que `edgePath` des diagrammes appelle aussi. Le tableau y ajoute
+  ce qui lui est propre dans `connectors.ts`, pur : accroches d'un objet tourné ou d'un texte à sa hauteur
+  affichée, côté qui fait face, bout sans objet connu ici (son dernier point), prise par le tracé, et l'objet JSON
+  de chaque commande, toujours à partir de l'objet enregistré. `session.ts` les écrit par le chemin des objets ;
+  un geste qui écrit ou retire un objet relié réécrit le dernier point connu de ses connecteurs **dans la même
+  écriture** (`withConnectors`), donc dans le même geste à annuler, et la vue montre ce que le cœur dit des bouts
+  disparus (`lostEnds`, `ends`, `isLost`). Le moteur prend un connecteur par son tracé (`pick` : de près avant
+  l'objet qu'il traverse, au doigt de plus loin là où il n'y a pas d'objet) et mène l'outil Connecteur
+  (`onLink`) ; `ConnectorTools.tsx` pose le cadre d'un connecteur choisi (poignées de bout, étiquette écrite sur
+  place) et le lien en cours. Pointeur, poignée et clavier passent par le même état de la vue (`linking`).
+  Dans l'état Yjs, le point de chaque bout a son champ à lui (`from.point`, `to.point`, recomposés par le cœur à
+  la lecture) : un bout rattaché sur un appareil n'est pas effacé par son ancien objet déplacé sur l'autre.
+
+  **Bibliothèque de formes** (lot W1.4) : `ShapePalette` des diagrammes, posée dans l'onglet Insérer par
+  `ShapeLibrary.tsx`, chargée à la demande (sa feuille, `shapePalette.css`, est à elle pour ne pas tirer
+  `diagram.css`). Un clic pose la forme au milieu de la vue, un glisser là où on la lâche : `SHAPE_DRAG_TYPE`
+  (`diagram/library.ts`) est le seul glisser parti de la fenêtre que le dépôt du tableau accepte. `ObjectsLayer`
+  dessine chaque forme avec la disposition de texte de la bibliothèque, et un identifiant inconnu en rectangle.
+
   `PageView` garde la vue montée quand la page est relue après une synchronisation (clé de l'article sans la
   révision, pour ce type seulement) : le nouveau contenu arrive par la prop `page`. Les panneaux de la coque
   lisent le tableau ouvert par `activeBoard.ts` (fond dans l'onglet Style, plan des cadres et nombre d'objets
-  dans l'onglet Infos, objets à poser dans l'onglet Insérer : `InsertPanel.tsx` et `shapeChoices.ts`), sans
-  charger le moteur. La dernière vue est gardée dans `localStorage`
+  dans l'onglet Infos, objets à poser dans l'onglet Insérer : `InsertPanel.tsx`, `shapeChoices.ts` et
+  `ShapeLibrary.tsx`), sans charger le moteur. La dernière vue est gardée dans `localStorage`
   (`viewMemory.ts`). `DRAWN_SCHEMAS` (`src/lib/pageKinds.ts`) n'a plus de ligne pour le tableau : entre les lots
   W1.1 et W1.2, elle valait 0 et le tableau s'ouvrait sans éditeur, comme une page d'un type inconnu. Le menu
   d'une page Tableau blanc ne propose ni export, ni impression, ni modèle (lots W1.5 et W1.8) ; la copie passe
@@ -2929,14 +2955,15 @@ synchronisation : [SYNC-FORMAT.md](SYNC-FORMAT.md) § 5, « Tableaux blancs ».
   référence dans cette vue (`spikes/whiteboard/`).
 
 - **Moteur de démonstration** (`src/lib/backend/demoWhiteboard.ts`) : page légère, lecture par régions,
-  `writeWhiteboard`, bornes du plan et clés d'empilement, sur les mêmes cas que le cœur
-  (`crates/inkoi-core/tests/fixtures/whiteboard_rules.json`, écrit par le cœur avec `INKOI_BLESS=1`). Un tableau
+  `writeWhiteboard`, bornes du plan, clés d'empilement et bouts disparus (`lostEnds`, `ends`), sur les mêmes cas
+  que le cœur (`crates/inkoi-core/tests/fixtures/whiteboard_rules.json`, écrit par le cœur avec `INKOI_BLESS=1`). Un tableau
   d'exemple (`src/features/whiteboard/samples.ts`) n'est semé que par le moteur de démonstration, jamais dans
   l'application.
 - **Tests** : `whiteboard/tests.rs`, `ywhiteboard/tests.rs`, `archive/states_tests.rs`, `citations/tests.rs`,
   `search.rs` (cœur) ; `tests/whiteboard_sync.rs`, `tests/whiteboard_archive.rs` (synchronisation) ; `demoWhiteboard.test.ts`,
   `seedWhiteboard.test.ts`, `src/app/whiteboardView.test.tsx` et `src/features/whiteboard/*.test.ts(x)`
-  (interface : géométrie, tuiles, modèle, objets, session, moteur, vue, objets dans la vue), dont
+  (interface : géométrie, tuiles, modèle, objets, connecteurs, session, moteur, vue, objets et connecteurs dans
+  la vue), dont
   `session.fuzz.test.ts` : des gestes tirés au hasard (graine fixe) devant un cœur lent et qui refuse, où l'écran
   doit finir par dire ce que le cœur contient (`FUZZ_SUITES=600` pour la relecture).
 

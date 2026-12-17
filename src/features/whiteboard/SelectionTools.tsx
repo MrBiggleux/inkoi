@@ -8,12 +8,23 @@ import {
   AlignHorizontalJustifyCenter,
   AlignStartHorizontal,
   AlignStartVertical,
+  ArrowLeftFromLine,
+  ArrowRightToLine,
   Ban,
   Bold,
   BringToFront,
+  CircleDashed,
+  CornerDownRight,
+  Minus,
+  MoveHorizontal,
+  MoveLeft,
+  MoveRight,
   Palette as PaletteIcon,
   RotateCw,
   SendToBack,
+  Slash,
+  Spline,
+  TextCursorInput,
   Trash2,
   type LucideIcon,
 } from 'lucide-react';
@@ -33,7 +44,15 @@ import type { SelectionAction } from '@/features/ink/SelectionBox';
 import { useT } from '@/i18n';
 import { isMac } from '@/lib/platform';
 import { matchesShortcut } from '@/lib/shortcuts';
-import { fontSizeOf, LINE_HEIGHT, type BoardObject } from './model';
+import type { ConnectorStyle, EndName } from './connectors';
+import {
+  fontSizeOf,
+  LINE_HEIGHT,
+  type BoardConnector,
+  type BoardObject,
+  type ConnectorArrow,
+  type ConnectorPath,
+} from './model';
 import {
   centreOf,
   FONT_STEPS,
@@ -319,12 +338,34 @@ const ALIGNMENTS: readonly [Alignment, LucideIcon][] = [
   ['bottom', AlignEndHorizontal],
 ];
 
+const PATHS: readonly [ConnectorPath, LucideIcon][] = [
+  ['straight', Slash],
+  ['step', CornerDownRight],
+  ['curve', Spline],
+];
+const ARROWS: readonly [ConnectorArrow, LucideIcon][] = [
+  ['none', Minus],
+  ['start', MoveLeft],
+  ['end', MoveRight],
+  ['both', MoveHorizontal],
+];
+const END_ICONS: readonly [EndName, LucideIcon][] = [
+  ['from', ArrowLeftFromLine],
+  ['to', ArrowRightToLine],
+];
+
 export interface SelectionBarProps {
   /** Objets choisis (les tracés n'ont pas de style à régler ici). */
   objects: readonly BoardObject[];
-  /** Nombre de choses choisies, tracés compris : aligner demande au moins deux. */
+  /** Connecteurs choisis : tracé, flèche, pointillés, teinte. */
+  connectors: readonly BoardConnector[];
+  /** Nombre de choses à aligner (tracés et objets) : aligner en demande au moins deux. */
   count: number;
   onStyle: (style: ObjectStyle) => void;
+  onConnector: (style: ConnectorStyle) => void;
+  /** Un connecteur seul : écrire son étiquette, rattacher un bout à un autre objet. */
+  onLabel?: () => void;
+  onRelink?: (end: EndName) => void;
   onAlign: (how: Alignment) => void;
   onStack: (at: 'front' | 'back') => void;
   onDelete: () => void;
@@ -336,13 +377,21 @@ export interface SelectionBarProps {
  * champ qu'elle règle. « Devant » et « Derrière » ne jouent qu'entre objets : l'encre se dessine
  * toujours au-dessus d'eux, et leurs noms le disent.
  *
+ * Connecteurs (lot W1.4) : tracé (droit, à angles droits, courbe), flèche (aucune, au départ, à
+ * l'arrivée, les deux), pointillés et teinte dès qu'un connecteur est choisi ; son étiquette et
+ * ses deux bouts quand il est choisi seul.
+ *
  * Une seule étape de tabulation pour toute la barre : les flèches passent d'une commande à
  * l'autre (motif « barre d'outils »).
  */
 export function SelectionBar({
   objects,
+  connectors,
   count,
   onStyle,
+  onConnector,
+  onLabel,
+  onRelink,
   onAlign,
   onStack,
   onDelete,
@@ -358,7 +407,8 @@ export function SelectionBar({
   const sized = can('fontSize');
   const bolds = can('bold');
   const fonts = can('font');
-  const hue = tinted[0]?.hue ?? null;
+  const linked = connectors[0];
+  const hue = (tinted[0] ?? linked)?.hue ?? null;
   const size = sized.length ? fontSizeOf(sized[0]) : 0;
   const stepSize = (by: 1 | -1) => {
     const next =
@@ -376,10 +426,12 @@ export function SelectionBar({
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     const target = event.target as HTMLElement;
     if (target.closest('input, textarea')) return;
-    const items = [
-      ...(bar.current?.querySelectorAll<HTMLElement>(':scope > button, :scope > div > button') ??
-        []),
-    ].filter((el) => !(el as HTMLButtonElement).disabled);
+    // Dans l'ordre du document : un bouton de la barre, ou celui d'un groupe (`.segmented`).
+    const items = [...(bar.current?.querySelectorAll<HTMLElement>('button') ?? [])].filter(
+      (el) =>
+        !(el as HTMLButtonElement).disabled &&
+        (el.parentElement === bar.current || el.parentElement?.parentElement === bar.current),
+    );
     const index = items.indexOf(target.closest('button') as HTMLElement);
     const next = items[index + (event.key === 'ArrowRight' ? 1 : -1)];
     if (index < 0 || !next) return;
@@ -398,7 +450,7 @@ export function SelectionBar({
       // La barre ne dessine pas : un clic sur elle ne commence aucun geste du canevas.
       onPointerDown={(event) => event.stopPropagation()}
     >
-      {tinted.length > 0 && (
+      {(tinted.length > 0 || linked) && (
         <>
           <button
             type="button"
@@ -450,6 +502,74 @@ export function SelectionBar({
           </Popover>
         </>
       )}
+      {linked && (
+        <>
+          <div className="segmented" role="group" aria-label={t('whiteboard.bar.path')}>
+            {PATHS.map(([path, Icon]) => (
+              <button
+                key={path}
+                type="button"
+                className={linked.path === path ? 'active' : ''}
+                title={t(`whiteboard.paths.${path}`)}
+                aria-label={t(`whiteboard.paths.${path}`)}
+                aria-pressed={linked.path === path}
+                onClick={() => onConnector({ path })}
+              >
+                <Icon size={16} aria-hidden />
+              </button>
+            ))}
+          </div>
+          <div className="segmented" role="group" aria-label={t('whiteboard.bar.arrow')}>
+            {ARROWS.map(([arrow, Icon]) => (
+              <button
+                key={arrow}
+                type="button"
+                className={linked.arrow === arrow ? 'active' : ''}
+                title={t(`whiteboard.arrows.${arrow}`)}
+                aria-label={t(`whiteboard.arrows.${arrow}`)}
+                aria-pressed={linked.arrow === arrow}
+                onClick={() => onConnector({ arrow })}
+              >
+                <Icon size={16} aria-hidden />
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            className={`icon-btn${linked.dashed ? ' active' : ''}`}
+            title={t('whiteboard.bar.dashed')}
+            aria-label={t('whiteboard.bar.dashed')}
+            aria-pressed={linked.dashed}
+            onClick={() => onConnector({ dashed: !linked.dashed })}
+          >
+            <CircleDashed size={16} aria-hidden />
+          </button>
+        </>
+      )}
+      {onLabel && (
+        <button
+          type="button"
+          className="icon-btn"
+          title={t('whiteboard.bar.connectorLabel')}
+          aria-label={t('whiteboard.bar.connectorLabel')}
+          onClick={onLabel}
+        >
+          <TextCursorInput size={16} aria-hidden />
+        </button>
+      )}
+      {onRelink &&
+        END_ICONS.map(([end, Icon]) => (
+          <button
+            key={end}
+            type="button"
+            className="icon-btn"
+            title={t(`whiteboard.bar.relink.${end}`)}
+            aria-label={t(`whiteboard.bar.relink.${end}`)}
+            onClick={() => onRelink(end)}
+          >
+            <Icon size={16} aria-hidden />
+          </button>
+        ))}
       {shapes.length > 0 && (
         <div className="segmented" role="group" aria-label={t('whiteboard.bar.fill')}>
           {([false, true] as const).map((fill) => (
@@ -541,7 +661,7 @@ export function SelectionBar({
           </Popover>
         </>
       )}
-      {known.length > 0 && (
+      {(known.length > 0 || linked) && (
         <>
           <button
             type="button"

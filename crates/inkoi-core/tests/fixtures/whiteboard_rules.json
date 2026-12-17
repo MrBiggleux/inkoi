@@ -111,6 +111,326 @@
       "key": "a1"
     }
   ],
+  "ends": {
+    "content": {
+      "items": [
+        {
+          "height": 900,
+          "hue": null,
+          "id": "c",
+          "title": "Atelier",
+          "type": "frame",
+          "width": 1600,
+          "x": -40,
+          "y": -40,
+          "z": "a0"
+        },
+        {
+          "bold": false,
+          "fontSize": 20,
+          "height": 200,
+          "hue": "yellow",
+          "id": "n1",
+          "rotate": 0,
+          "text": "Ici",
+          "type": "note",
+          "width": 200,
+          "x": 0.0,
+          "y": 0.0,
+          "z": "a1"
+        },
+        {
+          "bold": false,
+          "fontSize": 20,
+          "height": 200,
+          "hue": "yellow",
+          "id": "n2",
+          "rotate": 0,
+          "text": "Plus loin",
+          "type": "note",
+          "width": 200,
+          "x": 5000.0,
+          "y": -3000.0,
+          "z": "a2"
+        },
+        {
+          "arrow": "end",
+          "dashed": false,
+          "from": {
+            "item": "n1",
+            "point": {
+              "x": 200,
+              "y": 100
+            },
+            "side": "right"
+          },
+          "hue": null,
+          "id": "k1",
+          "label": "mène à",
+          "path": "curve",
+          "to": {
+            "item": "n2",
+            "point": {
+              "x": 5000,
+              "y": -2900
+            }
+          },
+          "type": "connector",
+          "z": "a3"
+        },
+        {
+          "arrow": "end",
+          "dashed": false,
+          "from": {
+            "item": "c",
+            "point": {
+              "x": 0,
+              "y": 0
+            }
+          },
+          "hue": null,
+          "id": "k2",
+          "label": "",
+          "path": "curve",
+          "to": {
+            "item": "parti",
+            "point": {
+              "x": 0,
+              "y": 0
+            }
+          },
+          "type": "connector",
+          "z": "a4"
+        },
+        {
+          "color": "currentColor",
+          "id": "s1",
+          "points": [
+            {
+              "p": 0.5,
+              "x": 120.0,
+              "y": 80.0
+            },
+            {
+              "p": 0.6,
+              "x": 130.0,
+              "y": 90.0
+            }
+          ],
+          "size": 4,
+          "tool": "pen",
+          "type": "stroke",
+          "z": "a5"
+        }
+      ],
+      "schema": 1
+    },
+    "lost": [
+      "parti"
+    ],
+    "steps": [
+      {
+        "ends": [],
+        "lost": [
+          "parti"
+        ],
+        "write": {
+          "background": null,
+          "items": [
+            {
+              "color": "currentColor",
+              "id": "s2",
+              "points": [
+                {
+                  "p": 0.5,
+                  "x": 10.0,
+                  "y": 10.0
+                },
+                {
+                  "p": 0.6,
+                  "x": 20.0,
+                  "y": 20.0
+                }
+              ],
+              "size": 4,
+              "tool": "pen",
+              "type": "stroke"
+            }
+          ],
+          "places": [],
+          "removed": []
+        }
+      },
+      {
+        "ends": [
+          {
+            "item": "n2",
+            "present": false
+          }
+        ],
+        "lost": [
+          "n2",
+          "parti"
+        ],
+        "write": {
+          "background": null,
+          "items": [],
+          "places": [],
+          "removed": [
+            "n2"
+          ]
+        }
+      },
+      {
+        "ends": [
+          {
+            "item": "n2",
+            "present": true
+          }
+        ],
+        "lost": [
+          "parti"
+        ],
+        "write": {
+          "background": null,
+          "items": [
+            {
+              "bold": false,
+              "fontSize": 20,
+              "height": 200,
+              "hue": "yellow",
+              "id": "n2",
+              "rotate": 0,
+              "text": "Plus loin",
+              "type": "note",
+              "width": 200,
+              "x": 5000.0,
+              "y": -3000.0,
+              "z": "a2"
+            }
+          ],
+          "places": [],
+          "removed": []
+        }
+      },
+      {
+        "ends": [
+          {
+            "item": "ailleurs",
+            "present": false
+          },
+          {
+            "item": "n1",
+            "present": true
+          }
+        ],
+        "lost": [
+          "ailleurs",
+          "parti"
+        ],
+        "write": {
+          "background": null,
+          "items": [
+            {
+              "arrow": "end",
+              "dashed": false,
+              "from": {
+                "item": "n1",
+                "point": {
+                  "x": 0,
+                  "y": 0
+                }
+              },
+              "hue": null,
+              "id": "k3",
+              "label": "",
+              "path": "curve",
+              "to": {
+                "item": "ailleurs",
+                "point": {
+                  "x": 0,
+                  "y": 0
+                }
+              },
+              "type": "connector"
+            }
+          ],
+          "places": [],
+          "removed": []
+        }
+      },
+      {
+        "ends": [
+          {
+            "item": "n1",
+            "present": false
+          }
+        ],
+        "lost": [
+          "ailleurs",
+          "n1",
+          "parti"
+        ],
+        "write": {
+          "background": null,
+          "items": [],
+          "places": [],
+          "removed": [
+            "n1",
+            "k1"
+          ]
+        }
+      },
+      {
+        "ends": [
+          {
+            "item": "parti",
+            "present": true
+          }
+        ],
+        "lost": [
+          "ailleurs",
+          "n1"
+        ],
+        "write": {
+          "background": null,
+          "items": [
+            {
+              "bold": false,
+              "fontSize": 20,
+              "height": 200,
+              "hue": "yellow",
+              "id": "parti",
+              "rotate": 0,
+              "text": "Revenu",
+              "type": "note",
+              "width": 200,
+              "x": 300.0,
+              "y": 300.0
+            }
+          ],
+          "places": [],
+          "removed": []
+        }
+      },
+      {
+        "ends": [],
+        "lost": [
+          "ailleurs",
+          "n1"
+        ],
+        "write": {
+          "background": null,
+          "items": [],
+          "places": [],
+          "removed": [
+            "s1",
+            "inconnu"
+          ]
+        }
+      }
+    ]
+  },
   "place": [
     {
       "bounds": {

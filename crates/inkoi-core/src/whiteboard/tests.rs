@@ -1235,6 +1235,168 @@ fn the_search_finds_the_texts_of_a_board_never_its_ink() {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Connecteurs : bouts disparus (ADR 0023 §3, lot W1.4)
+
+fn lost(store: &SqliteStore, id: &str) -> Vec<String> {
+    serde_json::from_value(store.get_page_light(id).unwrap().content[LOST_ENDS_KEY].clone()).unwrap()
+}
+
+fn ends(written: &WhiteboardWritten) -> Vec<(&str, bool)> {
+    written
+        .ends
+        .iter()
+        .map(|end| (end.item.as_str(), end.present))
+        .collect()
+}
+
+fn link(id: &str, from: Value, to: Value) -> Value {
+    json!({ "id": id, "type": "connector", "from": from, "to": to, "path": "curve", "arrow": "end",
+            "dashed": false, "hue": null, "label": "" })
+}
+
+#[test]
+fn the_light_page_names_the_ends_that_are_gone() {
+    let store = SqliteStore::open_in_memory().unwrap();
+    let id = board(&store);
+    set(&store, &id, sample());
+    // `k1` relie n1 (région 0, 0) à n2 (région 2, -2) : les deux sont là, rien n'a disparu, et
+    // aucune des deux régions n'a été lue pour le savoir.
+    assert_eq!(lost(&store, &id), Vec::<String>::new());
+    // Un bout vers un cadre (enveloppe), vers un objet inconnu, vers un tracé, vers lui-même, vers
+    // rien, et deux bouts vers le même objet absent : seul l'absent est nommé, une fois.
+    let point = json!({ "x": 0, "y": 0 });
+    write(
+        &store,
+        &id,
+        vec![
+            link(
+                "k2",
+                json!({ "item": "c1", "point": point }),
+                json!({ "item": "x1", "point": point }),
+            ),
+            link(
+                "k3",
+                json!({ "item": "s1", "point": point }),
+                json!({ "item": "k3", "point": point }),
+            ),
+            link("k4", json!({ "point": point }), json!({ "item": "", "point": point })),
+            link(
+                "k5",
+                json!({ "item": "parti", "point": point }),
+                json!({ "item": "parti", "point": point }),
+            ),
+            link("k6", json!({ "item": 7 }), json!("abîmé")),
+        ],
+    );
+    assert_eq!(lost(&store, &id), ["parti"]);
+    // Calculé à la lecture, jamais enregistré : ni en base, ni dans la forme d'échange.
+    let raw: String = store
+        .conn
+        .query_row("SELECT content FROM pages WHERE id = ?1", [&id], |r| r.get(0))
+        .unwrap();
+    assert!(!raw.contains(LOST_ENDS_KEY), "{raw}");
+    assert_eq!(store.get_page(&id).unwrap().content.get(LOST_ENDS_KEY), None);
+    // Une page légère renvoyée par l'interface ne l'écrit pas non plus.
+    let light = store.get_page_light(&id).unwrap().content;
+    assert_eq!(light[LOST_ENDS_KEY], json!(["parti"]));
+    set(&store, &id, light);
+    let raw: String = store
+        .conn
+        .query_row("SELECT content FROM pages WHERE id = ?1", [&id], |r| r.get(0))
+        .unwrap();
+    assert!(!raw.contains(LOST_ENDS_KEY), "{raw}");
+    // Les connecteurs abîmés sont gardés tels quels.
+    assert_eq!(by_id(&store.get_page(&id).unwrap().content)["k6"]["to"], json!("abîmé"));
+    // Dans un contenu entier, ce nom reste un champ inconnu comme un autre : gardé.
+    let other = board(&store);
+    set(
+        &store,
+        &other,
+        json!({ "schema": 1, "lostEnds": "d'une autre version", "items": [] }),
+    );
+    assert_eq!(
+        store.get_page(&other).unwrap().content["lostEnds"],
+        "d'une autre version"
+    );
+}
+
+#[test]
+fn a_write_tells_which_ends_it_lost_and_which_came_back() {
+    let store = SqliteStore::open_in_memory().unwrap();
+    let id = board(&store);
+    set(&store, &id, sample());
+    let n2 = by_id(&store.get_page(&id).unwrap().content)["n2"].clone();
+    let remove = |item: &str| {
+        store
+            .whiteboard_write_counted(
+                &id,
+                WhiteboardWrite {
+                    removed: vec![item.to_owned()],
+                    ..WhiteboardWrite::default()
+                },
+            )
+            .unwrap()
+    };
+    // Ni un tracé, ni un objet que rien ne relie, ni un cadre renommé ne demandent de recherche.
+    assert_eq!(ends(&write(&store, &id, vec![stroke("s9", 10.0, 10.0)])), []);
+    assert_eq!(ends(&write(&store, &id, vec![note("n9", 900.0, 900.0, "Seul")])), []);
+    assert_eq!(ends(&write(&store, &id, vec![frame("c1", "Renommé")])), []);
+    assert_eq!(ends(&remove("s9").0), []);
+    // Un objet relié est supprimé : son bout a disparu, le connecteur reste, tel quel. Seule la
+    // région de l'objet a été relue, pas celle de l'autre bout.
+    let k1 = by_id(&store.get_page(&id).unwrap().content)["k1"].clone();
+    let (written, read) = remove("n2");
+    assert_eq!(ends(&written), [("n2", false)]);
+    assert_eq!(read, 1);
+    assert_eq!(by_id(&store.get_page(&id).unwrap().content)["k1"], k1);
+    assert_eq!(lost(&store, &id), ["n2"]);
+    assert_eq!(found(&store, "mène"), ["w:k1"], "son étiquette se cherche toujours");
+    // « Annuler » : l'objet revient, le bout aussi.
+    assert_eq!(ends(&write(&store, &id, vec![n2.clone()])), [("n2", true)]);
+    assert_eq!(lost(&store, &id), Vec::<String>::new());
+    // Les deux bouts supprimés ensemble, puis l'objet et le connecteur ensemble.
+    let written = store
+        .whiteboard_write(
+            &id,
+            WhiteboardWrite {
+                removed: vec!["n1".into(), "n2".into()],
+                ..WhiteboardWrite::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(ends(&written), [("n1", false), ("n2", false)]);
+    assert_eq!(lost(&store, &id), ["n1", "n2"]);
+    assert!(by_id(&store.get_page(&id).unwrap().content).contains_key("k1"));
+    write(&store, &id, vec![n2]);
+    let written = store
+        .whiteboard_write(
+            &id,
+            WhiteboardWrite {
+                removed: vec!["n2".into(), "k1".into()],
+                ..WhiteboardWrite::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(ends(&written), [], "plus aucun connecteur ne vise n2");
+    assert_eq!(lost(&store, &id), Vec::<String>::new());
+    // Un connecteur écrit : l'état de ses deux bouts, présents ou non ; son étiquette se cherche.
+    let point = json!({ "x": 1, "y": 2 });
+    let mut k7 = link(
+        "k7",
+        json!({ "item": "f1", "point": point }),
+        json!({ "item": "ailleurs", "point": point }),
+    );
+    k7["label"] = json!("dépend de");
+    assert_eq!(ends(&write(&store, &id, vec![k7])), [("ailleurs", false), ("f1", true)]);
+    assert_eq!(found(&store, "dépend"), ["w:k7"]);
+    // Un objet d'un autre type écrit sous l'identifiant visé : le bout est là.
+    assert_eq!(
+        ends(&write(&store, &id, vec![stroke("ailleurs", 0.0, 0.0)])),
+        [("ailleurs", true)]
+    );
+}
+
+// ---------------------------------------------------------------------------------------------
 // Tableau gardé entier par une version qui ne connaissait pas ce type
 
 fn backups(dir: &std::path::Path) -> Vec<String> {
@@ -1773,7 +1935,61 @@ fn shared_rules() -> Value {
     .into_iter()
     .map(|key| json!({ "key": key, "valid": zkey::is_valid(key) }))
     .collect();
-    json!({ "regionSize": REGION_SIZE, "planeLimit": PLANE_LIMIT, "place": place, "between": between, "valid": valid })
+    json!({ "regionSize": REGION_SIZE, "planeLimit": PLANE_LIMIT, "place": place, "between": between, "valid": valid,
+            "ends": shared_ends() })
+}
+
+/// Bouts de connecteur disparus (lot W1.4) : un tableau, une suite d'écritures, et pour chacune
+/// ce que le cœur répond (`ends`) puis ce que dit la page légère (`lostEnds`). Le moteur de
+/// démonstration rejoue la même suite.
+fn shared_ends() -> Value {
+    let store = SqliteStore::open_in_memory().unwrap();
+    let id = board(&store);
+    let z = |mut item: Value, z: &str| {
+        item["z"] = json!(z);
+        item
+    };
+    let point = json!({ "x": 0, "y": 0 });
+    let content = json!({ "schema": 1, "items": [
+        z(frame("c", "Atelier"), "a0"),
+        z(note("n1", 0.0, 0.0, "Ici"), "a1"),
+        z(note("n2", 5000.0, -3000.0, "Plus loin"), "a2"),
+        z(connector("k1", "n1", "n2", "mène à"), "a3"),
+        z(link("k2", json!({ "item": "c", "point": point }), json!({ "item": "parti", "point": point })), "a4"),
+        z(stroke("s1", 120.0, 80.0), "a5"),
+    ] });
+    set(&store, &id, content.clone());
+    let first = lost(&store, &id);
+    let n2 = by_id(&store.get_page(&id).unwrap().content)["n2"].clone();
+    let removing = |ids: &[&str]| WhiteboardWrite {
+        removed: ids.iter().map(|id| (*id).to_owned()).collect(),
+        ..WhiteboardWrite::default()
+    };
+    let writing = |items: Vec<Value>| WhiteboardWrite {
+        items,
+        ..WhiteboardWrite::default()
+    };
+    let writes = vec![
+        writing(vec![stroke("s2", 10.0, 10.0)]),
+        removing(&["n2"]),
+        writing(vec![n2]),
+        writing(vec![link(
+            "k3",
+            json!({ "item": "n1", "point": point }),
+            json!({ "item": "ailleurs", "point": point }),
+        )]),
+        removing(&["n1", "k1"]),
+        writing(vec![note("parti", 300.0, 300.0, "Revenu")]),
+        removing(&["s1", "inconnu"]),
+    ];
+    let steps: Vec<Value> = writes
+        .into_iter()
+        .map(|write| {
+            let written = store.whiteboard_write(&id, write.clone()).unwrap();
+            json!({ "write": write, "ends": written.ends, "lost": lost(&store, &id) })
+        })
+        .collect();
+    json!({ "content": content, "lost": first, "steps": steps })
 }
 
 #[test]

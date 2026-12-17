@@ -1,6 +1,7 @@
 import type {
   Bounds,
   RegionKey,
+  WhiteboardEnd,
   WhiteboardItemWritten,
   WhiteboardPlace,
   WhiteboardRegion,
@@ -28,6 +29,8 @@ export const REGION_SIZE = 2048;
 export const PLANE_LIMIT = 1_000_000;
 /** Clé qui marque une page légère : le résumé des régions. */
 const LIGHT_KEY = 'regions';
+/** Second champ de la page légère : les objets visés par un bout de connecteur et absents. */
+const LOST_ENDS_KEY = 'lostEnds';
 const LINE_HEIGHT = 1.3;
 const DEFAULT_FONT_SIZE = 16;
 
@@ -311,13 +314,21 @@ const label = (key: RegionKey) => `${key.rx},${key.ry}`;
 type Regions = Map<string, { key: RegionKey; items: unknown[] }>;
 /** Régions déjà calculées d'un contenu : le même objet tant que le tableau n'est pas réécrit. */
 const regionsOf = new WeakMap<object, Regions>();
+/**
+ * Identifiants de tous les objets d'un contenu, relevés par le même parcours que ses régions :
+ * dire les bouts disparus ne coûte pas un second passage sur un grand tableau.
+ */
+const idsOf = new WeakMap<object, Set<string>>();
 
 /** Objets des régions, par région (`<rx>,<ry>`), dans l'ordre canonique. */
 function byRegion(content: unknown): Regions {
   const known = isRecord(content) ? regionsOf.get(content) : undefined;
   if (known) return known;
   const regions: Regions = new Map();
+  const ids = new Set<string>();
   for (const item of itemsOf(content)) {
+    const id = itemId(item);
+    if (id !== null) ids.add(id);
     const { region } = placeItem(item);
     if (!region) continue;
     const found = regions.get(label(region)) ?? { key: region, items: [] };
@@ -325,7 +336,10 @@ function byRegion(content: unknown): Regions {
     regions.set(label(region), found);
   }
   for (const region of regions.values()) region.items = sortItems(region.items);
-  if (isRecord(content)) regionsOf.set(content, regions);
+  if (isRecord(content)) {
+    regionsOf.set(content, regions);
+    idsOf.set(content, ids);
+  }
   return regions;
 }
 
@@ -341,15 +355,54 @@ function summary(key: RegionKey, items: unknown[]): WhiteboardRegionSummary {
 const sortedSummaries = (summaries: WhiteboardRegionSummary[]) =>
   [...summaries].sort((a, b) => a.rx - b.rx || a.ry - b.ry);
 
-/** Tableau tel que l'interface l'ouvre : son enveloppe, et le résumé de chaque région. */
+/** Objets que vise un connecteur : `from.item` et `to.item`, quand ce sont des textes non vides. */
+function connectorEnds(item: unknown): string[] {
+  if (!isRecord(item) || itemType(item) !== 'connector') return [];
+  return [item.from, item.to].flatMap((end) =>
+    isRecord(end) && typeof end.item === 'string' && end.item ? [end.item] : [],
+  );
+}
+
+/** Identifiants de tous les objets d'un contenu : le même ensemble tant qu'il n'est pas réécrit. */
+function allIds(content: unknown): Set<string> {
+  byRegion(content);
+  return (
+    (isRecord(content) && idsOf.get(content)) ||
+    new Set(itemsOf(content).flatMap((item) => itemId(item) ?? []))
+  );
+}
+
+/**
+ * Objets visés par un bout de connecteur et absents du tableau, triés (`lost_ends` du cœur) : le
+ * bout a disparu. Calculé à la lecture, jamais enregistré. `envelope` : les objets de l'enveloppe,
+ * où sont tous les connecteurs (par défaut, relevés dans le contenu).
+ */
+export function lostEnds(
+  content: unknown,
+  envelope: readonly unknown[] = itemsOf(content).filter(inEnvelope),
+): string[] {
+  const lost = new Set<string>();
+  const ends = envelope.flatMap(connectorEnds);
+  if (!ends.length) return [];
+  const ids = allIds(content);
+  for (const end of ends) if (!ids.has(end)) lost.add(end);
+  return [...lost].sort();
+}
+
+/**
+ * Tableau tel que l'interface l'ouvre : son enveloppe, le résumé de chaque région, et les bouts
+ * de connecteur disparus.
+ */
 export function lightWhiteboard(content: unknown): unknown {
   if (!isRecord(content)) return content;
+  const envelope = sortItems(itemsOf(content).filter(inEnvelope));
   return {
     ...content,
-    items: sortItems(itemsOf(content).filter(inEnvelope)),
+    items: envelope,
     [LIGHT_KEY]: sortedSummaries(
       [...byRegion(content).values()].map(({ key, items }) => summary(key, items)),
     ),
+    [LOST_ENDS_KEY]: lostEnds(content, envelope),
   };
 }
 
@@ -429,8 +482,10 @@ export function lightOutsidePlane(previous: unknown, next: unknown): string | nu
  */
 export function mergeWhiteboard(previous: unknown, next: unknown): unknown {
   if (!isRecord(next)) return next;
-  const { [LIGHT_KEY]: light, ...rest } = next;
-  if (light === undefined) return rest;
+  const { [LIGHT_KEY]: light, ...whole } = next;
+  if (light === undefined) return whole;
+  // Calculé à la lecture de la page légère : ce n'est pas un champ du tableau.
+  const { [LOST_ENDS_KEY]: _lost, ...rest } = whole;
   return {
     ...rest,
     items: [...itemsOf(rest), ...itemsOf(previous).filter((item) => !inEnvelope(item))],
@@ -548,6 +603,18 @@ export function writeWhiteboard(
   });
   const changed =
     !isRecord(content) || rewritten.length > 0 || !sameJson(envelope(content), envelope(next));
+  // Bouts dont l'état a pu changer, comme le cœur : les objets nommés par l'écriture qu'un
+  // connecteur vise, et ceux que visent les connecteurs écrits.
+  const named = new Set([...ids, ...(write.removed ?? [])]);
+  const asked = new Set<string>();
+  for (const item of items) {
+    const writtenHere = ids.has(itemId(item) ?? '');
+    for (const end of connectorEnds(item)) if (writtenHere || named.has(end)) asked.add(end);
+  }
+  const present = asked.size ? allIds(next) : new Set<string>();
+  const ends: WhiteboardEnd[] = [...asked]
+    .sort()
+    .map((item) => ({ item, present: present.has(item) }));
   return {
     content: next,
     written: {
@@ -556,6 +623,7 @@ export function writeWhiteboard(
         rewritten.map((key) => summary(key, regions.get(label(key))?.items ?? [])),
       ),
       renamed: [],
+      ends,
       updatedAt: changed ? new Date().toISOString() : updatedAt,
     },
   };

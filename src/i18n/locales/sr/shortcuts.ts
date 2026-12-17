@@ -116,6 +116,8 @@ export const shortcuts: Messages['shortcuts'] = {
     whiteboardShape: 'Tabla: oblik',
     whiteboardFrame: 'Tabla: okvir',
     whiteboardText: 'Tabla: tekst',
+    whiteboardConnector:
+      'Tabla: spojnica (sa izabranim objektom: povezivanje sa drugim, Tab pa Enter)',
     whiteboardMove: 'Tabla: pomeranje izabranog objekta (strelice; sa Shift, veći korak)',
     whiteboardEdit: 'Tabla: pisanje u izabranom objektu',
     whiteboardBar: 'Tabla: prelazak na traku izbora',

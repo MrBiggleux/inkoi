@@ -215,6 +215,48 @@ export function placeBar(
   return { left, top: edge };
 }
 
+/**
+ * La barre tient-elle au-dessus ou au-dessous de cette sélection, sans sortir du canevas ni
+ * toucher les commandes du bas ? Mêmes règles que `placeBar`, qui sinon la pose en haut du
+ * canevas, au risque de couvrir ce qui est choisi.
+ */
+export function barFits(
+  selection: { top: number; bottom: number },
+  canvas: { height: number },
+  bar: { height: number },
+  floor: number,
+  gap = 12,
+  lift = 0,
+  edge = 8,
+): boolean {
+  const lowest = Math.min(floor, canvas.height) - gap - bar.height;
+  const above = selection.top - lift - gap - bar.height;
+  const below = selection.bottom + gap;
+  return (above >= edge && above <= lowest) || (below >= edge && below <= lowest);
+}
+
+/**
+ * Place des commandes du bas du canevas (§ 7) : la palette au centre, le zoom à droite ; la
+ * palette à gauche quand, centrée, elle toucherait le zoom ; le zoom au-dessus d'elle quand même
+ * à gauche ils ne tiennent pas côte à côte. En pixels : largeur du canevas, largeur entière de la
+ * palette (ce qu'elle occuperait sans défiler) et du zoom ; `edge`, la marge au bord ; `gap`,
+ * l'écart gardé entre les deux. Un canevas pas encore mesuré garde la palette au centre.
+ */
+export type ControlsLayout = 'centre' | 'left' | 'stacked';
+export function controlsLayout(
+  canvas: number,
+  palette: number,
+  corner: number,
+  edge = 16,
+  gap = 8,
+): ControlsLayout {
+  if (!canvas) return 'centre';
+  const room = canvas - edge - corner - gap;
+  if (canvas / 2 + palette / 2 <= room) return 'centre';
+  if (edge + palette <= room) return 'left';
+  return 'stacked';
+}
+
 /* ------------------------------------------------------------------------ Tuiles */
 
 /** Côté d'une tuile, en pixels CSS à son palier. */

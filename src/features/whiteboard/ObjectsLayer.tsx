@@ -1,18 +1,19 @@
 import { memo, type CSSProperties, type ReactNode } from 'react';
+import { linkPath } from '@/features/diagram/edgeGeometry';
+import { compartments, shapeDef } from '@/features/diagram/library';
 import { shapeGeometry } from '@/features/diagram/shapes';
 import { FONT_STACKS, type FontStack } from '@/features/theme/tokens';
-import { useT } from '@/i18n';
 import { isAttachmentId } from '@/lib/attachmentId';
 import { useAttachmentUrl } from '@/lib/useAttachmentUrl';
+import { connectorAnchors, shownLabel, type Measure } from './connectors';
 import {
   byStack,
   fontSizeOf,
-  objectBox,
   type BoardConnector,
   type BoardObject,
   type ConnectorEnd,
 } from './model';
-import { useObjectName } from './objectName';
+import { useConnectorName, useObjectName } from './objectName';
 
 /*
  * Objets d'un tableau blanc, montés seulement près de l'écran (ADR 0023 § 6) : post-its, formes,
@@ -21,9 +22,18 @@ import { useObjectName } from './objectName';
  * gestes sont au-dessus (`SelectionTools.tsx`), et l'objet en cours d'écriture y est monté à part
  * (`ObjectView` avec son champ). Chacun dit ce qu'il est à un lecteur d'écran.
  *
+ * Formes (lot W1.4) : toute la bibliothèque des diagrammes (`diagram/library.ts`), avec la
+ * disposition de texte de chaque forme (centré, sous la forme, en bandeau, en compartiments) et
+ * son pictogramme. Un identifiant inconnu garde son repli : un rectangle.
+ *
+ * Connecteurs (lot W1.4) : le tracé des diagrammes (`linkPath`), entre les accroches de ses deux
+ * objets tels qu'ils sont montrés (déplacés pendant un geste : le connecteur suit). Un bout dont
+ * l'objet n'est pas lu ici va à son dernier point connu ; **disparu**, en pointillés (§ 3).
+ *
  * Astuce React : chaque vue est en `memo` avec l'objet lu pour seule prop qui change (le même
  * objet tant que sa région n'est pas relue) ; un objet déjà monté ne se redessine pas quand
- * d'autres entrent à l'écran, ni quand un autre est déplacé.
+ * d'autres entrent à l'écran, ni quand un autre est déplacé. Un connecteur reçoit ses accroches en
+ * nombres : seuls ceux de l'objet déplacé se redessinent.
  */
 
 const hueStyle = (hue: string | null) =>
@@ -89,23 +99,72 @@ export const ObjectView = memo(function ObjectView({
       </div>
     );
   if (kind === 'shape' && object.height !== null) {
+    // Forme de la bibliothèque des diagrammes : son contour, son pictogramme et la place de son
+    // texte (`ShapeNode` fait de même pour un diagramme). Un identifiant inconnu : un rectangle.
+    const def = shapeDef(object.shape);
     const geometry = shapeGeometry(object.shape, object.width, object.height);
+    const Icon = def.layout === 'icon' ? def.icon : undefined;
+    const pad = geometry.pad ?? {
+      top: geometry.inset.y,
+      right: geometry.inset.x,
+      bottom: geometry.inset.y,
+      left: geometry.inset.x,
+    };
+    const box = geometry.textBox;
     const outline = [
       'wb-outline',
       geometry.ghost && 'ghost',
       geometry.dashed && 'dashed',
+      geometry.thick && 'thick',
       !object.fill && 'hollow',
     ]
       .filter(Boolean)
       .join(' ');
+    const sections = def.layout === 'compartments' && !editor ? compartments(object.text) : null;
+    const content = sections ? (
+      <span className="wb-compartments">
+        {sections.map((section, n) => (
+          <span key={n} className={`wb-compartment${n ? '' : ' title'}`}>
+            {section}
+          </span>
+        ))}
+      </span>
+    ) : (
+      (editor ?? object.text)
+    );
     return (
-      <div {...common}>
+      <div
+        {...common}
+        className={`${classes} layout-${def.layout}${def.underline ? ' underline' : ''}`}
+        style={{ ...style, padding: `${pad.top}px ${pad.right}px ${pad.bottom}px ${pad.left}px` }}
+      >
         <svg className="wb-shape" width={object.width} height={object.height} aria-hidden>
           <path className={outline} d={geometry.outline} />
           {geometry.solid && <path className="wb-solid" d={geometry.solid} />}
           {geometry.detail && <path className="wb-detail" d={geometry.detail} />}
         </svg>
-        <span className="wb-text">{editor ?? object.text}</span>
+        {Icon && (
+          <Icon
+            className="wb-pictogram"
+            size={Math.max(16, Math.min(object.width, object.height) * 0.86)}
+            strokeWidth={1.5}
+            aria-hidden
+          />
+        )}
+        {def.layout === 'below' || def.layout === 'icon' ? (
+          <span className="wb-below">{content}</span>
+        ) : box ? (
+          <span
+            className={`wb-slot${def.layout === 'band' ? ' vertical' : ''}`}
+            style={{ left: box.x, top: box.y, width: box.width, height: box.height }}
+          >
+            {content}
+          </span>
+        ) : sections ? (
+          content
+        ) : (
+          <span className="wb-text">{content}</span>
+        )}
       </div>
     );
   }
@@ -113,101 +172,76 @@ export const ObjectView = memo(function ObjectView({
   return <div {...common}>{kind === 'unknown' ? null : (editor ?? object.text)}</div>;
 });
 
-interface Anchor {
-  x: number;
-  y: number;
-}
-
-/** Bout d'un connecteur : le côté dit de l'objet s'il est lu ici, sinon son dernier point connu. */
-function anchor(end: ConnectorEnd, find: (id: string) => BoardObject | null): Anchor | null {
-  const object = end.item ? find(end.item) : null;
-  if (!object) return end.point;
-  const box = objectBox(object);
-  const cx = (box.x0 + box.x1) / 2;
-  const cy = (box.y0 + box.y1) / 2;
-  switch (end.side) {
-    case 'top':
-      return { x: cx, y: box.y0 };
-    case 'bottom':
-      return { x: cx, y: box.y1 };
-    case 'left':
-      return { x: box.x0, y: cy };
-    case 'right':
-      return { x: box.x1, y: cy };
-    default:
-      return end.point ?? { x: cx, y: cy };
-  }
-}
-
-/** Direction d'un côté, pour courber ou couder le tracé en sortant de l'objet. */
-const DIRECTION: Record<string, [number, number]> = {
-  top: [0, -1],
-  bottom: [0, 1],
-  left: [-1, 0],
-  right: [1, 0],
-};
-
-function connectorPath(connector: BoardConnector, a: Anchor, b: Anchor): string {
-  if (connector.path === 'straight') return `M${a.x},${a.y} L${b.x},${b.y}`;
-  if (connector.path === 'step') {
-    const mx = (a.x + b.x) / 2;
-    return `M${a.x},${a.y} L${mx},${a.y} L${mx},${b.y} L${b.x},${b.y}`;
-  }
-  const reach = Math.max(24, Math.hypot(b.x - a.x, b.y - a.y) / 3);
-  const [ax, ay] = DIRECTION[connector.from.side ?? ''] ?? [0, 0];
-  const [bx, by] = DIRECTION[connector.to.side ?? ''] ?? [0, 0];
-  return `M${a.x},${a.y} C${a.x + ax * reach},${a.y + ay * reach} ${b.x + bx * reach},${b.y + by * reach} ${b.x},${b.y}`;
-}
-
 const ConnectorView = memo(function ConnectorView({
   connector,
   fx,
   fy,
+  fdx,
+  fdy,
   tx,
   ty,
+  tdx,
+  tdy,
+  lost,
   label,
+  editing,
 }: {
   connector: BoardConnector;
-  /** Bouts du tracé, en nombres : des props stables pour `memo`. */
+  /** Accroches du tracé et leur direction, en nombres : des props stables pour `memo`. */
   fx: number;
   fy: number;
+  fdx: number;
+  fdy: number;
   tx: number;
   ty: number;
+  tdx: number;
+  tdy: number;
+  /** Un bout a disparu (§ 3) : en pointillés, jusqu'à son dernier point connu. */
+  lost: boolean;
   label: string;
+  /** Son étiquette est en cours d'écriture, au-dessus de l'encre : elle n'est pas répétée ici. */
+  editing: boolean;
 }) {
-  const from = { x: fx, y: fy };
-  const to = { x: tx, y: ty };
+  const link = linkPath(
+    { x: fx, y: fy, dx: fdx, dy: fdy },
+    { x: tx, y: ty, dx: tdx, dy: tdy },
+    connector.path,
+  );
   const marker = `wb-arrow-${connector.id}`;
   const start = connector.arrow === 'start' || connector.arrow === 'both';
   const end = connector.arrow === 'end' || connector.arrow === 'both';
   return (
     <svg
-      className={`wb-connector${connector.dashed ? ' dashed' : ''}`}
+      className={`wb-connector${connector.dashed ? ' dashed' : ''}${lost ? ' lost' : ''}`}
       style={hueStyle(connector.hue)}
       role="img"
       aria-label={label}
+      data-id={connector.id}
+      tabIndex={-1}
     >
-      <defs>
-        <marker
-          id={marker}
-          viewBox="0 0 10 10"
-          refX="9"
-          refY="5"
-          markerWidth="8"
-          markerHeight="8"
-          orient="auto-start-reverse"
-        >
-          <path d="M0,0 L10,5 L0,10 Z" />
-        </marker>
-      </defs>
+      {(start || end) && (
+        <defs>
+          <marker
+            id={marker}
+            viewBox="0 0 10 10"
+            refX="9"
+            refY="5"
+            markerWidth="8"
+            markerHeight="8"
+            orient="auto-start-reverse"
+          >
+            <path d="M0,0 L10,5 L0,10 Z" />
+          </marker>
+        </defs>
+      )}
       <path
-        d={connectorPath(connector, from, to)}
+        d={link.d}
         markerStart={start ? `url(#${marker})` : undefined}
         markerEnd={end ? `url(#${marker})` : undefined}
       />
-      {connector.label && (
-        <text x={(from.x + to.x) / 2} y={(from.y + to.y) / 2} textAnchor="middle" dy="-6">
-          {connector.label}
+      {connector.label && !editing && (
+        <text x={link.mid.x} y={link.mid.y} textAnchor="middle" dominantBaseline="central">
+          {shownLabel(connector.label)}
         </text>
       )}
     </svg>
@@ -219,20 +253,30 @@ interface Props {
   connectors: readonly BoardConnector[];
   /** Objet connu ici par son identifiant (bout d'un connecteur) ; `null` s'il n'est pas lu. */
   find: (id: string) => BoardObject | null;
+  /** Hauteur affichée d'un texte : l'accroche de son côté du bas. */
+  measure: Measure;
+  /** Le bout n'a pas d'objet à suivre : il n'en vise aucun, ou le cœur dit qu'il a disparu. */
+  loose: (end: ConnectorEnd) => boolean;
   /**
    * Objets montrés autrement qu'ils ne sont enregistrés, le temps d'un geste (déplacement,
    * redimensionnement, rotation) : rien n'est écrit avant sa fin.
    */
   moving?: ReadonlyMap<string, BoardObject> | null;
-  /** Objet en cours d'écriture, monté au-dessus de l'encre : il n'est pas répété ici. */
+  /** Objet ou connecteur en cours d'écriture, monté au-dessus de l'encre : il n'est pas répété ici. */
   editing?: string | null;
 }
 
-export function ObjectsLayer({ objects, connectors, find, moving, editing }: Props) {
-  const t = useT();
+export function ObjectsLayer({
+  objects,
+  connectors,
+  find,
+  measure,
+  loose,
+  moving,
+  editing,
+}: Props) {
   const name = useObjectName();
-  const named = (label: string, text: string) =>
-    text ? t('whiteboard.objects.withText', { label, text }) : label;
+  const connectorName = useConnectorName();
   const shown = (object: BoardObject) => moving?.get(object.id) ?? object;
   const findShown = (id: string) => {
     const object = find(id);
@@ -253,19 +297,24 @@ export function ObjectsLayer({ objects, connectors, find, moving, editing }: Pro
     <>
       {items.map(({ object, connector }) => {
         if (object) return <ObjectView key={object.id} object={object} label={name(object)} />;
-        const from = anchor(connector.from, findShown);
-        const to = anchor(connector.to, findShown);
+        const anchors = connectorAnchors(connector, findShown, measure);
         // Un bout sans objet connu ni dernier point : rien à tracer.
-        if (!from || !to) return null;
+        if (!anchors) return null;
         return (
           <ConnectorView
             key={connector.id}
             connector={connector}
-            fx={from.x}
-            fy={from.y}
-            tx={to.x}
-            ty={to.y}
-            label={named(t('whiteboard.objects.connector'), connector.label)}
+            fx={anchors.from.x}
+            fy={anchors.from.y}
+            fdx={anchors.from.dx}
+            fdy={anchors.from.dy}
+            tx={anchors.to.x}
+            ty={anchors.to.y}
+            tdx={anchors.to.dx}
+            tdy={anchors.to.dy}
+            lost={loose(connector.from) || loose(connector.to)}
+            label={connectorName(connector, findShown, loose)}
+            editing={connector.id === editing}
           />
         );
       })}

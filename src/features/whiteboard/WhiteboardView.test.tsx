@@ -201,8 +201,7 @@ describe('ouvrir un tableau', () => {
 
   it('propose les outils de l’encre puis ceux des objets, et rien qui ne fasse rien', async () => {
     await mount(await makeBoard(FULL));
-    // § 7 : sélection, main, stylo, surligneur, gomme, lasso, post-it, forme, texte. Le
-    // connecteur vient au lot W1.4 : pas de bouton d'ici là.
+    // § 7 : sélection, main, stylo, surligneur, gomme, lasso, post-it, forme, texte, connecteur.
     expect(tools().map((button) => button.getAttribute('aria-label'))).toEqual([
       'Sélection : prendre un objet ou un tracé, ou en encadrer plusieurs, pour les déplacer',
       'Main : déplacer la vue',
@@ -213,6 +212,7 @@ describe('ouvrir un tableau', () => {
       'Post-it',
       'Forme',
       'Texte',
+      'Connecteur : glisser d’un objet à un autre pour les relier, ou toucher l’un puis l’autre',
       'Réglages de l’outil',
     ]);
     // Le stylo est choisi ; le zoom : pourcentage, tout afficher, mini-carte.
@@ -238,15 +238,19 @@ describe('ouvrir un tableau', () => {
     expect(object('x1').className).toContain('unknown');
     expect(object('x1').textContent).toBe('');
     expect(object('x1').getAttribute('aria-label')).toMatch(/version plus récente/);
-    expect($('.wb-connector')!.getAttribute('aria-label')).toBe('Connecteur : mène à');
+    // Il dit ce qu'il relie, puis son étiquette.
+    expect($('.wb-connector')!.getAttribute('aria-label')).toBe(
+      'Connecteur de Post-it : Idée à Objet créé par une version plus récente d’Inkoi : mène à',
+    );
     // Le connecteur part du milieu du côté droit du post-it (100 à 300, 100 à 300), en s'en
-    // écartant, et arrive au dernier point connu de l'autre bout.
+    // écartant. L'autre bout n'a pas de côté choisi : il s'accroche au côté de son objet (300 à
+    // 380) qui fait face au post-it, ici celui du haut.
     const path = $('.wb-connector > path')!.getAttribute('d')!;
     const [, startX, startY, pullX, pullY] = path.match(/^M(\S+),(\S+) C(\S+),(\S+) /)!.map(Number);
     expect([startX, startY]).toEqual([300, 200]);
     expect(pullX).toBeGreaterThan(300);
     expect(pullY).toBe(200);
-    expect(path.endsWith(' 340,340')).toBe(true);
+    expect(path.endsWith(' 340,300')).toBe(true);
     // Loin de l'écran : rien n'est monté.
     expect($('.wb-object[data-id="ailleurs"]')).toBeNull();
   });
@@ -363,20 +367,21 @@ describe('dessiner', () => {
     const page = await makeBoard(FULL);
     await mount(page);
     key(canvas(), { key: 'l' });
-    // Une boucle autour du tracé s1 (420 à 500), du post-it et de l'objet inconnu.
+    // Une boucle autour du tracé s1 (420 à 500), du post-it, de l'objet inconnu, et du milieu du
+    // connecteur qui les relie : il est pris avec eux.
     const { tx, ty } = view();
     const at = (x: number, y: number): [number, number] => [x + tx, y + ty];
     drag([at(90, 90), at(540, 90), at(540, 470), at(90, 470), at(90, 90)]);
     const box = $('.lasso-box')!;
-    expect(box.getAttribute('aria-label')).toBe('Sélection : 2 éléments');
+    expect(box.getAttribute('aria-label')).toBe('Sélection : 3 éléments');
     expect(document.activeElement).toBe(box);
     key(box, { key: 'Delete' });
     await settle();
-    expect(written()).toMatchObject({ removed: ['s1', 'n1'], items: [] });
+    expect(written()).toMatchObject({ removed: ['s1', 'n1', 'k1'], items: [] });
     expect($('.lasso-box')).toBeNull();
     expect(document.activeElement).toBe(canvas());
     const { items } = (await backend.getPage(page.id)).content as { items: { id: string }[] };
-    expect(items.map((item) => item.id)).toEqual(['c1', 'c2', 'k1']);
+    expect(items.map((item) => item.id)).toEqual(['c1', 'c2']);
     expect($('.wb-object[data-id="n1"]')).toBeNull();
     // Entouré lui aussi, l'objet d'une version plus récente n'a pas été pris (§ 3).
     expect($('.wb-object[data-id="x1"]')).not.toBeNull();
@@ -684,6 +689,7 @@ describe('tableau qui attend ses journaux', () => {
     expect(tools().map((b) => (b as HTMLButtonElement).disabled)).toEqual([
       true,
       false,
+      true,
       true,
       true,
       true,

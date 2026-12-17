@@ -7,8 +7,11 @@ import type {
   WhiteboardWritten,
 } from '@/lib/types';
 import { boardBounds, fromBounds, intersects, regionLabel, union, type Rect } from './geometry';
+import { unstackedConnector, withPoints, type Measure } from './connectors';
 import {
   byStack,
+  isConnector,
+  isObject,
   isStroke,
   itemBox,
   itemRaw,
@@ -27,8 +30,8 @@ import { unstacked } from './objects';
 /*
  * Un tableau blanc ouvert, hors de React et hors du DOM (ADR 0023 § 3) : ce que le cœur en a
  * rendu (enveloppe, résumé des régions, régions lues à l'approche de l'écran), ce que l'on vient
- * d'y écrire, et de quoi annuler. Tracés et objets (post-its, formes, textes, images, cadres)
- * passent par les mêmes règles.
+ * d'y écrire, et de quoi annuler. Tracés, objets (post-its, formes, textes, images, cadres) et
+ * connecteurs passent par les mêmes règles.
  *
  * - **Lire** : `need` demande au cœur les régions qui approchent de l'écran, par lots ; la vue les
  *   dessine quand elles arrivent. Loin de l'écran, les régions les moins récemment vues sont
@@ -51,6 +54,13 @@ import { unstacked } from './objects';
  *   autre que lui a pu partir avant une écriture déjà confirmée ici.
  * - **Journal reçu** : `refresh` relit l'enveloppe et les régions à l'écran, et garde ce qui n'a
  *   pas encore reçu sa réponse. Ni la vue ni le geste en cours n'y passent.
+ * - **Connecteurs** (lot W1.4) : ils sont dans l'enveloppe, donc tous lus à l'ouverture, et
+ *   s'écrivent comme un objet. Deux choses leur sont propres. Le **dernier point connu** de leurs
+ *   bouts suit les objets : un geste qui écrit ou retire un objet relié réécrit aussi ses
+ *   connecteurs, dans la même écriture et le même geste à annuler (`commit`). Et un **bout
+ *   disparu** (`lost`) : c'est le cœur qui le dit, à la lecture de l'enveloppe et dans la réponse
+ *   d'une écriture ; la vue ne peut pas distinguer seule un objet supprimé d'un objet dont la
+ *   région n'est pas lue.
  *
  * Le cœur reste la source de vérité du rangement (ADR 0006) : la région d'un objet neuf n'est
  * pas devinée ici, il attend la réponse dans `pending`.
@@ -79,6 +89,12 @@ interface LoadedRegion {
   /** Passage de `need` où la région a servi pour la dernière fois. */
   used: number;
 }
+
+/** La boîte, agrandie de celle de l'objet s'il en a une (un connecteur sans point n'en a pas). */
+const grownBy = (box: Rect | null, item: BoardItem): Rect | null => {
+  const own = itemBox(item);
+  return own ? union(box, own) : box;
+};
 
 const inkOf = (strokes: readonly BoardStroke[]): Rect | null => {
   let box: Rect | null = null;
@@ -177,7 +193,16 @@ export class BoardSession {
   background: Background = 'none';
   /** Cadres de l'enveloppe, par empilement. */
   frames: BoardObject[] = [];
+  /** Connecteurs de l'enveloppe, par empilement ; ceux qui attendent leur réponse n'y sont pas. */
   connectors: BoardConnector[] = [];
+  /**
+   * Objets visés par un bout de connecteur que le tableau n'a plus, d'après le cœur (`lostEnds`
+   * de la page légère, `ends` d'une réponse). Un objet retiré ici y entre aussitôt, en attendant
+   * la réponse.
+   */
+  private lost = new Set<string>();
+  /** Hauteur affichée d'un texte (le moteur du canevas la donne) : l'accroche de son côté du bas. */
+  measure: Measure = () => null;
   /** Objets de l'enveloppe qui ne sont ni un cadre ni un connecteur (inconnus à boîte). */
   private envelopeObjects: BoardObject[] = [];
   private summaries = new Map<string, WhiteboardRegionSummary>();
@@ -277,8 +302,12 @@ export class BoardSession {
     for (const [id, label] of this.where) if (label === ENVELOPE) this.where.delete(id);
     this.frames = read.objects.filter((o) => o.kind === 'frame');
     this.envelopeObjects = read.objects.filter((o) => o.kind !== 'frame');
-    for (const object of read.objects) this.where.set(object.id, ENVELOPE);
     this.connectors = read.connectors;
+    for (const item of [...read.objects, ...read.connectors]) this.where.set(item.id, ENVELOPE);
+    // Bouts disparus : la liste du cœur remplace celle d'ici, cette lecture n'a croisé aucune
+    // écriture. Une page sans cette liste (tableau resté entier dans son JSON) n'en dit rien.
+    const lost = Array.isArray(fields.lostEnds) ? fields.lostEnds : [];
+    this.lost = new Set(lost.filter((id): id is string => typeof id === 'string'));
     this.summaries.clear();
     const regions = Array.isArray(fields.regions) ? fields.regions : [];
     for (const summary of regions as WhiteboardRegionSummary[])
@@ -355,7 +384,9 @@ export class BoardSession {
   /** Bornes de tout le tableau, sans lire les objets : « tout afficher ». */
   bounds(): Rect | null {
     let bounds = boardBounds(this.summaries.values(), this.frames.map(objectBox));
-    for (const item of [...this.pending, ...this.held]) bounds = union(bounds, itemBox(item));
+    // Un connecteur n'entre dans aucune borne (§ 3).
+    for (const item of [...this.pending, ...this.held])
+      if (!isConnector(item)) bounds = grownBy(bounds, item);
     return bounds;
   }
 
@@ -468,7 +499,7 @@ export class BoardSession {
   private setRegion(key: RegionKey, items: unknown[], guard: ReadonlySet<string>): LoadedRegion {
     const label = regionLabel(key);
     const old = this.regions.get(label);
-    const kept = new Map<string, BoardItem>();
+    const kept = new Map<string, BoardStroke | BoardObject>();
     for (const item of [...(old?.strokes ?? []), ...(old?.objects ?? [])]) {
       if (this.where.get(item.id) !== label) continue;
       if (guard.has(item.id)) kept.set(item.id, item);
@@ -476,7 +507,7 @@ export class BoardSession {
     }
     const read = readItems(items);
     const region: LoadedRegion = { key, strokes: [], objects: [], ink: null, used: this.clock };
-    const push = (item: BoardItem) =>
+    const push = (item: BoardStroke | BoardObject) =>
       isStroke(item) ? region.strokes.push(item) : region.objects.push(item);
     for (const item of [...read.strokes, ...read.objects]) {
       if (guard.has(item.id)) {
@@ -557,8 +588,31 @@ export class BoardSession {
     for (const region of this.regions.values())
       for (const object of region.objects) if (touches(object)) found.push(object);
     for (const item of [...this.pending, ...this.held])
-      if (!isStroke(item) && touches(item)) found.push(item);
+      if (isObject(item) && touches(item)) found.push(item);
     return found.sort(byStack);
+  }
+
+  /**
+   * Connecteurs à dessiner, dans l'ordre d'empilement : ceux de l'enveloppe, et ceux qui attendent
+   * leur réponse ou leur journal, à la place demandée.
+   */
+  shownConnectors(): BoardConnector[] {
+    const waiting = [...this.pending, ...this.held].filter(isConnector);
+    return waiting.length ? [...this.connectors, ...waiting].sort(byStack) : this.connectors;
+  }
+
+  /**
+   * Le bout qui vise cet objet a-t-il **disparu** (§ 3) ? Vrai quand le cœur dit que le tableau
+   * ne l'a plus et qu'il n'est pas revenu ici entre-temps. Faux pour un objet simplement pas lu :
+   * sa région est peut-être hors de l'écran.
+   */
+  isLost(id: string): boolean {
+    return this.lost.has(id) && !this.item(id);
+  }
+
+  /** Un bout sans objet à suivre : il n'en vise aucun, ou celui qu'il vise a disparu. */
+  isLoose(end: { item: string | null }): boolean {
+    return !end.item || this.isLost(end.item);
   }
 
   /** Un tracé ou un objet connu ici ; `undefined` s'il n'est pas lu. */
@@ -567,7 +621,11 @@ export class BoardSession {
     if (label === undefined) return this.held.find((item) => item.id === id);
     if (label === PENDING) return this.pending.find((item) => item.id === id);
     if (label === ENVELOPE)
-      return this.frames.find((o) => o.id === id) ?? this.envelopeObjects.find((o) => o.id === id);
+      return (
+        this.frames.find((o) => o.id === id) ??
+        this.connectors.find((c) => c.id === id) ??
+        this.envelopeObjects.find((o) => o.id === id)
+      );
     const region = this.regions.get(label);
     return region?.strokes.find((s) => s.id === id) ?? region?.objects.find((o) => o.id === id);
   }
@@ -579,7 +637,12 @@ export class BoardSession {
 
   object(id: string): BoardObject | undefined {
     const item = this.item(id);
-    return item && !isStroke(item) ? item : undefined;
+    return item && isObject(item) ? item : undefined;
+  }
+
+  connector(id: string): BoardConnector | undefined {
+    const item = this.item(id);
+    return item && isConnector(item) ? item : undefined;
   }
 
   /** Boîte d'un objet connu ici, pour le bout d'un connecteur ; `null` s'il n'est pas lu. */
@@ -598,9 +661,12 @@ export class BoardSession {
     }
     if (label === ENVELOPE) {
       const old =
-        this.frames.find((o) => o.id === id) ?? this.envelopeObjects.find((o) => o.id === id);
+        this.frames.find((o) => o.id === id) ??
+        this.connectors.find((c) => c.id === id) ??
+        this.envelopeObjects.find((o) => o.id === id);
       // Listes neuves : React suit le plan des cadres par leur identité.
       this.frames = this.frames.filter((o) => o.id !== id);
+      this.connectors = this.connectors.filter((c) => c.id !== id);
       this.envelopeObjects = this.envelopeObjects.filter((o) => o.id !== id);
       return old;
     }
@@ -634,9 +700,12 @@ export class BoardSession {
     if (label === PENDING) this.pending.push(item);
     else if (label === ENVELOPE) {
       if (isStroke(item)) return;
-      if (item.kind === 'frame') this.frames = [...this.frames, item].sort(byStack);
+      if (isConnector(item)) this.connectors = [...this.connectors, item].sort(byStack);
+      else if (item.kind === 'frame') this.frames = [...this.frames, item].sort(byStack);
       else this.envelopeObjects = [...this.envelopeObjects, item].sort(byStack);
     } else {
+      // Un connecteur n'est rangé dans aucune région (§ 3).
+      if (isConnector(item)) return;
       let region = this.regions.get(label);
       if (!region) {
         if (!key) return;
@@ -682,18 +751,21 @@ export class BoardSession {
     let ink: Rect | null = null;
     for (const id of patch.remove) {
       const old = this.takeLocal(id);
-      if (old) ink = union(ink, itemBox(old));
+      if (!old) continue;
+      ink = grownBy(ink, old);
+      // Le bout qui le visait a disparu : montré tout de suite, confirmé par la réponse du cœur.
+      if (!isStroke(old)) this.lost.add(id);
     }
     for (const item of patch.put) {
       // Objet sans clé : le cœur le posera devant, il s'y montre déjà.
       if (!isStroke(item) && !item.z) item.z = this.provisionalKey('front');
       const old = this.swap(item);
-      if (old) ink = union(ink, itemBox(old));
+      if (old) ink = grownBy(ink, old);
       else {
         this.held = this.held.filter((other) => other.id !== item.id);
         this.place(PENDING, null, item);
       }
-      ink = union(ink, itemBox(item));
+      ink = grownBy(ink, item);
     }
     return ink;
   }
@@ -707,11 +779,12 @@ export class BoardSession {
     const before = new Map<string, BoardItem | null>();
     const after = new Map<string, BoardItem | null>();
     const remove = patch.remove.filter((id) => this.item(id));
+    const put = this.withConnectors(remove, patch.put);
     for (const id of remove) {
       before.set(id, this.item(id) ?? null);
       after.set(id, null);
     }
-    for (const item of patch.put) {
+    for (const item of put) {
       if (!before.has(item.id)) before.set(item.id, this.item(item.id) ?? null);
       after.set(item.id, item);
     }
@@ -757,7 +830,44 @@ export class BoardSession {
         this.redoEpoch++;
       }
     }
-    return this.send({ remove, put: patch.put, places }, entry, 'commit');
+    return this.send({ remove, put, places }, entry, 'commit');
+  }
+
+  /**
+   * Ce qu'un geste écrit, connecteurs compris (§ 3 : le dernier point connu d'un bout est
+   * « réécrit à chaque écriture du connecteur »). Un connecteur suit ses objets : quand un geste
+   * écrit ou retire un objet relié, ses connecteurs sont réécrits avec lui, **dans la même
+   * écriture**, donc dans le même geste à annuler. Sans cela le point enregistré daterait d'avant
+   * le déplacement, et c'est lui que l'on voit dès que l'objet n'est pas lu ici : de loin, bout
+   * hors de l'écran, objet supprimé sur un autre appareil.
+   *
+   * - objet écrit (déplacé, redimensionné, tourné) : le point suit sa nouvelle accroche ;
+   * - objet retiré : le point reste là où était son accroche, pour que le connecteur ne bouge
+   *   pas. Rien d'autre n'est changé du connecteur : il garde l'objet qu'il vise, et redevient
+   *   plein si l'objet revient ;
+   * - connecteur écrit par le geste : ses points sont posés de la même façon.
+   *
+   * Un connecteur dont aucun point ne change n'est pas écrit.
+   */
+  private withConnectors(remove: readonly string[], put: readonly BoardItem[]): BoardItem[] {
+    const written = new Map(put.map((item) => [item.id, item]));
+    const gone = new Set(remove);
+    const touched = (id: string | null) => !!id && (written.has(id) || gone.has(id));
+    // L'objet tel que le geste le laisse ; un objet retiré, tel qu'il était juste avant.
+    const find = (id: string) => {
+      const item = written.get(id) ?? this.item(id);
+      return item && isObject(item) ? item : null;
+    };
+    const next = put.map((item) =>
+      isConnector(item) ? withPoints(item, find, this.measure) : item,
+    );
+    for (const connector of this.shownConnectors()) {
+      if (written.has(connector.id) || gone.has(connector.id)) continue;
+      if (!touched(connector.from.item) && !touched(connector.to.item)) continue;
+      const followed = withPoints(connector, find, this.measure);
+      if (followed !== connector) next.push(followed);
+    }
+    return next;
   }
 
   /**
@@ -766,12 +876,17 @@ export class BoardSession {
    */
   restack(ids: readonly string[], at: 'front' | 'back'): Promise<void> {
     const objects = ids
-      .map((id) => this.object(id))
-      .filter((object): object is BoardObject => !!object && object.kind !== 'unknown')
+      .map((id) => this.item(id))
+      .filter(
+        (item): item is BoardObject | BoardConnector =>
+          !!item && !isStroke(item) && (isConnector(item) || item.kind !== 'unknown'),
+      )
       .sort(byStack);
     // Derrière : le cœur pose chaque clé sous la précédente, donc celui du dessus d'abord.
     if (at === 'back') objects.reverse();
-    const put = objects.map((object) => unstacked(object, ''));
+    const put = objects.map((item) =>
+      isConnector(item) ? unstackedConnector(item) : unstacked(item, ''),
+    );
     return this.commit({
       remove: [],
       put,
@@ -852,6 +967,10 @@ export class BoardSession {
       // avant. Elle ne défera rien (`guard`), et la région sera relue.
       if (summary.count > 0 && this.loading.has(label)) this.staleRegions.add(label);
     }
+    // Bouts de connecteur disparus ou revenus par cette écriture : le cœur le dit.
+    for (const end of written.ends)
+      if (end.present) this.lost.delete(end.item);
+      else this.lost.add(end.item);
     for (const at of written.items) {
       // Retiré depuis l'envoi : rien à ranger. Changé depuis : rangé où le cœur vient de le
       // mettre, la réponse de l'écriture suivante le replacera s'il le faut.
@@ -865,7 +984,7 @@ export class BoardSession {
       item.raw = { ...item.raw, z: at.z };
       this.takeLocal(at.id);
       this.place(label, at.region, item);
-      ink = union(ink, itemBox(item));
+      ink = grownBy(ink, item);
     }
     // Doublon renommé par le cœur (même identifiant dans deux régions après une fusion) : la
     // région qui le porte est relue, pour suivre son nouvel identifiant.
@@ -905,7 +1024,7 @@ export class BoardSession {
       this.flights.delete(id);
       if (this.closed) continue;
       const now = this.item(id);
-      if (now) ink = union(ink, itemBox(now));
+      if (now) ink = grownBy(ink, now);
       // Objet neuf dont la région attend son journal : il reste à l'écran, gardé pour plus tard.
       // Annulé ou rétabli, il est déjà dans l'historique : seul un geste neuf est gardé.
       if (awaiting && sent === 'commit' && !flight.core && now && now === value) {
@@ -920,7 +1039,7 @@ export class BoardSession {
         const region = flight.label === undefined ? undefined : this.regions.get(flight.label);
         if (flight.label === ENVELOPE || region)
           this.place(flight.label as string, region?.key ?? null, flight.core);
-        ink = union(ink, itemBox(flight.core));
+        ink = grownBy(ink, flight.core);
       }
       // Frappe prolongée puis refusée : le geste garde ce que le cœur a, pas ce qu'il a refusé.
       if (sent === 'commit' && entry.known) entry.after.set(id, flight.core);

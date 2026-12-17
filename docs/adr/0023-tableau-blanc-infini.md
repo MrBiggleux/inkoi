@@ -12,7 +12,8 @@
   décision 10 accepté** le 17 décembre 2026 (« Oui, tableau d'abord ») : le tableau blanc passe avant la suite de
   la reprise GoodNotes. **Constats du lot W1.2** (#620, 17 décembre 2026) : la vue, ses choix et ses mesures, en fin
   de fichier. **Constats du lot W1.3** (#621, 17 décembre 2026) : les objets, la règle « l'encre au-dessus des
-  objets » et ce qu'elle change au § 3, à confirmer par l'auteur.
+  objets » et ce qu'elle change au § 3, à confirmer par l'auteur. **Constats du lot W1.4** (#622, 17 décembre 2026) : les connecteurs, le bout disparu dit par le cœur sans rien enregistrer, le dernier point connu réécrit
+  avec ses objets, la bibliothèque de formes.
 - Épique : aucune encore. Les lots du § 9 entreront à part dans `scripts/github/backlog.mjs` et la
   [ROADMAP](../ROADMAP.md), avec l'accord de l'auteur, sous un code libre (`W1` est proposé).
 - Révise : l'ADR [0008](0008-bibliotheques-de-diagrammes.md) pour son tableau blanc (« React Flow pour tout, encre et
@@ -1273,7 +1274,183 @@ détail dans `docs/PERFORMANCE.md`, « Tableau blanc : objets (lot W1.3) »). Le
 de l'écran : sur le tableau de référence, les mesures du lot W1.2 sont les mêmes avant et après ce lot, à la
 variation près d'un passage à l'autre. Rien de cela ne vaut pour l'application.
 
+## Constats du lot W1.4 (17 décembre 2026)
+
+Le lot W1.4 (#622) écrit les connecteurs et pose la bibliothèque de formes des diagrammes dans l'onglet Insérer.
+Ce constat ne change aucune décision ; il dit ce que les § 3, 7 et 8 sont devenus dans le code, règle les deux
+points que les lots W1.2 et W1.3 lui avaient laissés, et ce qui reste à trancher (repris dans la PR du lot, « À
+décider »).
+
+**Ce qui est fait comme écrit.** Outil connecteur dans la palette (§ 7), lettre `C` ; connecteurs entre objets,
+tracé droit, à angles droits ou courbe **comme `edgePath` des diagrammes** (§ 8 : c'est le même code, voir plus
+bas), flèche (aucune, au départ, à l'arrivée, les deux), pointillés, teinte du thème, étiquette ; réglages dans
+la barre flottante, chaque commande seulement quand elle a un sens ; connecteur dont un bout disparaît **gardé,
+dessiné en pointillés jusqu'au dernier point connu, sélectionnable et supprimable, rien ne le supprime d'office,
+les deux bouts disparus entre ses deux points** (§ 3) ; bibliothèque de formes des diagrammes dans l'onglet
+Insérer, sans onglet de plus (§ 7), posée par clic ou par glisser ; écriture à la fin du geste seulement ; clé `z`
+calculée par le cœur.
+
+### Bout disparu : le cœur le dit, rien n'est enregistré
+
+Le lot W1.2 avait laissé la question (« la vue ne sait pas distinguer un bout disparu d'un bout dont la région
+n'est pas encore lue »). La vue ne lit que les régions de l'écran et de sa couronne : un objet qu'elle n'a pas
+lu peut aussi bien avoir été supprimé que se trouver plus loin. C'est donc au cœur de le dire (ADR 0006).
+
+- **La règle** : le cœur rend, dans la page légère, `lostEnds`, les identifiants que vise un bout de connecteur
+  et que le tableau n'a plus ; et dans la réponse d'une écriture, `ends`, l'état (`present`) des bouts que cette
+  écriture a pu changer : les objets qu'elle écrit ou retire et qu'un connecteur vise, et les deux bouts des
+  connecteurs qu'elle écrit. Le journal reçu passe par la page légère, que la vue relit.
+- **Calculé, jamais enregistré.** Rien ne change dans le format : ni champ, ni schéma, ni migration ; une version
+  d'avant ne voit rien de nouveau, et il n'y a pas d'état périmé à réparer quand l'objet revient d'un autre
+  appareil. Une page légère renvoyée telle quelle par la vue ne l'écrit pas ; dans un contenu entier, `lostEnds`
+  reste un champ inconnu comme un autre, gardé.
+- **Coût** : une recherche dans l'index `whiteboard_items` (clé primaire `(board_id, item_id, …)`) par bout dont
+  l'objet n'est pas dans l'enveloppe, à l'ouverture ; à l'écriture, seulement pour les objets que l'écriture
+  nomme et qu'un connecteur vise. Aucune région n'est lue, et une écriture sans connecteur concerné (un tracé,
+  un objet que rien ne relie) ne fait aucune recherche. Mesures : `docs/PERFORMANCE.md`, « Tableau blanc :
+  connecteurs (lot W1.4) ».
+- **Écartées** : un champ `lost` écrit dans le connecteur (il partirait au coffre et deviendrait faux sur
+  l'appareil où l'objet revient) ; une commande à part (un aller-retour de plus à chaque ouverture et à chaque
+  journal) ; lire toutes les régions (contraire au § 6).
+- **Ce que la vue en fait** : un objet retiré ici rend tout de suite son bout disparu, sans attendre la réponse ;
+  un objet présent ici n'est jamais dit disparu, quoi que dise la dernière liste reçue. « Annuler », un journal
+  qui rend l'objet ou une écriture qui le recrée font redevenir le connecteur plein.
+
+### Dernier point connu : réécrit avec ses objets
+
+Le lot W1.3 avait laissé la question (« le dernier point connu des bouts d'un connecteur n'est pas réécrit quand
+son objet bouge »). Un point périmé se voit dès que l'objet n'est pas lu ici : de loin, où les connecteurs sont
+des traits entre leurs points (`FAR_LEVEL`), quand un bout est hors de l'écran, et quand l'objet est supprimé
+ailleurs.
+
+- **La règle** : chaque geste qui écrit ou retire un objet relié réécrit aussi ses connecteurs, **dans la même
+  écriture**, donc dans le même geste à annuler. Objet déplacé, redimensionné ou tourné : le point suit sa
+  nouvelle accroche. Objet supprimé : le point est posé là où était son accroche, pour que le connecteur ne
+  bouge pas. Un connecteur écrit pour lui-même (créé, réglé, rattaché) pose ses deux points. Un bout dont l'objet
+  n'est pas lu ici garde son point. Un connecteur dont aucun point ne change n'est pas écrit.
+- **Coût** : un objet relié à cinquante connecteurs écrit cinquante et un objets à la fin du geste, en une
+  transaction, l'état de l'enveloppe amendé une fois. Mesuré dans le cœur et dans la vue (`PERFORMANCE.md`).
+  L'autre voie, ne réécrire le point qu'à la suppression, laissait un point faux de loin et hors de l'écran.
+- **Ce que le cœur ne fait pas** : recalculer un point. Ce serait de la géométrie d'affichage (accroche d'un
+  objet tourné, hauteur affichée d'un texte), que l'ADR 0006 laisse à la vue.
+- **Deux appareils, et le champ du point.** Dans l'état Yjs, un objet est une carte de champs (§ 4), et `from`
+  comme `to` étaient chacun **un seul champ**, objet visé, côté et point ensemble. La relecture du lot l'a montré :
+  un appareil rattache le départ d'un connecteur à un autre objet ; l'autre, au même moment, déplace l'ancien
+  objet, ce qui réécrit `from` en entier avec l'ancien objet visé. Le dernier écrivain l'emportait, et le
+  rattachement, un geste voulu, était perdu une fois sur trois environ par une réécriture automatique (essai entre
+  deux bases, 8 fois sur 22). La règle retenue : **dans l'état Yjs seulement, le point de chaque bout a son champ
+  à lui** (`from.point`, `to.point`) ; `from` et `to` ne se réécrivent que si l'objet visé, le côté ou un autre de
+  leurs champs change. Le rattachement et le point se fusionnent donc séparément : le rattachement est toujours
+  gardé ; le point est celui du dernier écrivain de ce seul champ, périmé peut-être (l'ancien objet déplacé), et
+  remis à jour à la prochaine écriture du connecteur. Le cœur recompose le bout à la lecture : la table, la forme
+  d'échange, l'archive et l'interface ne changent pas, et rien n'est migré (aucune version publiée n'écrit de
+  connecteur). Essai : `a_relinked_end_survives_a_move_of_its_former_object_elsewhere`, dans les deux ordres.
+- **Ce que voit une version d'avant** (la 0.2.0-beta.17, lots W1.2 et W1.3) : elle lit l'état sans connaître
+  `from.point`, qu'elle garde comme un champ inconnu. Pour qu'elle trouve encore un point, `from` et `to` portent
+  aussi celui du moment de leur dernier changement (objet visé ou côté). Elle dessine donc le connecteur vers ses
+  objets quand elle les a lus, et sinon jusqu'à ce point-là, qui peut dater d'avant le dernier déplacement ; de
+  loin aussi. Rien n'est perdu : elle n'écrit aucun connecteur, et une page qu'elle réécrirait en entier (version
+  restaurée) emporte ce champ tel quel, que cette version recompose.
+- **Un appareil aux lots W1.2 ou W1.3** qui déplace puis supprime un objet relié ne réécrit pas le point de ses
+  connecteurs : supprimé ensuite, l'objet laisse le connecteur aller jusqu'au point d'avant son déplacement. Un
+  trait au mauvais endroit, rien de perdu ; le point est remis à jour à la prochaine écriture du connecteur ou de
+  son autre objet.
+
+### Une seule géométrie de connecteur
+
+`edgePath` des diagrammes est devenu une enveloppe de `linkPath` (`features/diagram/edgeGeometry.ts`, sans
+dépendance), que le tableau appelle aussi : pour deux objets droits, le tableau dessine exactement le tracé d'un
+diagramme (essai à l'appui, sur trois tracés et six placements). La géométrie que le tableau avait à lui
+(`connectorPath`, `ObjectsLayer.tsx`) est retirée. Ce qui reste propre au tableau, dans `connectors.ts` : l'accroche
+d'un objet tourné (elle tourne avec lui ; à angles droits, sa direction est ramenée à l'axe le plus proche), celle
+d'un texte (à sa hauteur affichée), un bout sans objet connu ici (son dernier point, tourné vers son côté
+enregistré ou vers l'autre bout), et la prise par le tracé (une courbe découpée en 24 segments).
+
+### Règles que ni l'ADR ni l'issue n'écrivent
+
+Le plus simple à chaque fois ; chacune est dans « À décider » de la PR.
+
+- **Créer** : avec l'outil Connecteur, glisser d'un objet à un autre, ou toucher l'un puis l'autre (au doigt,
+  sans glisser). Le connecteur neuf est une courbe avec une flèche à l'arrivée, et il est choisi. Lâché sur une
+  des quatre accroches de l'objet visé, le bout prend ce côté (`side`) ; ailleurs sur l'objet, aucun : il suit le
+  côté qui fait face à l'autre bout, comme `facingSides` des diagrammes.
+- **Cas simples** : un connecteur ne relie jamais un objet à lui-même ; deux connecteurs entre les mêmes objets
+  sont permis ; un cadre et un objet d'un type inconnu se relient comme un autre (sur leur boîte) ; un bout
+  lâché dans le vide ne crée ni ne rattache rien ; un tracé d'encre ne se relie pas. Un connecteur reçu d'ailleurs
+  qui ne suit pas ces règles est gardé et dessiné tel quel.
+- **Choisir** : par son tracé, à 6 px à la souris ; au doigt, à 22 px (44 px de zone), mais seulement là où il
+  n'y a pas d'objet : il passe avant l'objet qu'il traverse quand on le touche de près, jamais quand on touche
+  l'objet à côté de lui. Le lasso et le rectangle le prennent par le milieu de son tracé. La gomme ne prend que de
+  l'encre. Tab passe aux connecteurs après les objets, ceux qui touchent l'écran ou un objet atteint.
+- **Choisi** : pas de cadre, son tracé souligné, une poignée par bout (14 px, zone de toucher de 44 px qui se
+  réduit quand les deux bouts sont proches à l'écran, pour ne jamais recouvrir l'autre). Une poignée tirée sur un
+  autre objet y rattache le bout ; lâchée dans le vide, rien ne change. Entrée ou un second toucher ouvrent
+  l'étiquette, écrite sur place au milieu du tracé, en différé comme le texte d'un objet. Il ne s'aligne pas et
+  ne se déplace pas seul : il suit ses objets ; seul le point d'un bout sans objet suit une sélection déplacée
+  (et les flèches).
+- **Au clavier** : un objet choisi, `C` commence un lien depuis lui ; Tab et Maj + Tab passent d'un objet à
+  l'autre (en boucle, sans quitter le canevas), les flèches choisissent un côté, Suppr revient au côté qui fait
+  face, Entrée relie, Échap abandonne. « Changer l'objet de départ » ou « d'arrivée », dans la barre d'un
+  connecteur choisi, mènent au même choix. Ce qu'il faut faire est lu une fois (annonce et message), pas affiché
+  en permanence.
+- **Nom pour un lecteur d'écran** : « Connecteur de A à B », chaque bout par le nom de son objet (« un objet hors
+  de l'écran » s'il n'est pas lu, « un objet disparu »), suivi de l'étiquette.
+- **Copier, coller, dupliquer** : un connecteur copié avec ses deux objets relie les copies ; avec un seul, son
+  autre bout reste sur l'objet d'origine ; seul, ses deux objets restant ici, il n'est pas recréé (son double
+  tomberait exactement sur lui). Le presse-papiers porte le
+  tableau d'où vient la copie : collé dans un autre, un bout sans copie garde ce qu'il visait, son point suit la
+  copie, et le cœur le dit disparu.
+- **De loin** (25 % et moins) : un connecteur est un trait entre ses deux derniers points connus, en pointillés
+  fins si un bout a disparu ; rien ne se prend.
+- **Bibliothèque de formes** : la palette des diagrammes (recherche, formes récentes, catégories), sans son repli
+  ni sa phrase d'aide dans un panneau. Une forme posée prend la taille que la bibliothèque lui donne et son texte
+  de départ (classe UML, table) ; trois formes ont leur objet sur un tableau et deviennent cet objet, comme à la
+  conversion du § 5 : la note un post-it, le conteneur un cadre, le texte un texte. Chaque forme est dessinée avec
+  sa disposition de texte (centré, sous la forme, en bandeau, en compartiments) et son pictogramme ; un
+  identifiant inconnu garde son repli, le rectangle, et se nomme par son identifiant.
+- **Dépôt** : une forme glissée depuis l'onglet Insérer est le seul glisser parti de la fenêtre que le tableau
+  accepte ; il se reconnaît à son type (`application/x-inkoi-shape`), pas à des fichiers. Une image de
+  l'application glissée sur le tableau n'importe toujours rien.
+
+### Relecture du lot (17 décembre 2026)
+
+La relecture sur un Mac (Chromium et WebKit) a relevé neuf défauts, tous corrigés dans le lot, chacun avec son
+essai :
+
+- un bout rattaché sur un appareil pouvait être effacé par le déplacement de son ancien objet sur l'autre
+  (« Deux appareils, et le champ du point », plus haut) ;
+- un connecteur caché sous un objet lui prenait le clic : un connecteur touché de près ne passe avant un objet
+  que s'il est dessiné au-dessus de lui (clé `z`) ;
+- avec le onzième outil, la palette recouvrait annuler, rétablir et le zoom, panneaux ouverts, de 1 180 à 1 440 px
+  de large. Les seuils des requêtes de conteneur ne suivaient plus sa largeur. La vue mesure maintenant la palette
+  et le zoom et choisit leur place (`controlsLayout`, essayée de 280 à 2 000 px de large, à la souris et au doigt) ;
+- les icônes des choix segmentés de la barre n'étaient pas centrées ;
+- le message d'aide d'un lien au clavier s'empilait à chaque lien et couvrait la palette : il est lu à chaque fois,
+  affiché une fois par session au plus, et retiré quand le lien finit ;
+- un clic du milieu ou un clic droit finissait un lien en cours ; seul l'appui principal compte, et un doigt quand
+  seul le stylet dessine déplace la vue ;
+- dupliquer ou recoller seul un connecteur dont les deux objets restent en créait un double exactement superposé,
+  invisible : rien n'est créé dans ce cas ;
+- la barre d'un connecteur choisi couvrait l'objet qu'il relie : elle se pose autour du connecteur et de ses
+  objets montés quand elle y tient ;
+- une étiquette longue débordait sur les objets reliés : sur le tracé, elle finit par des points de suspension
+  au-delà de trente caractères, le texte entier restant dans son champ et dans le nom lu.
+
+### Ce que le lot ne fait pas, et pourquoi
+
+- **Ni points de passage, ni évitement d'obstacles, ni guides d'alignement** : hors du lot.
+- **L'étiquette est au milieu du tracé**, sans réglage de sa place.
+- **Le cœur ne recalcule aucun point** : un objet déplacé par une version d'avant ce lot laisse un point périmé
+  (plus haut).
+- **Un connecteur vers un objet d'une région qui attend son journal** n'est pas distingué : l'objet est dans
+  l'index, le bout est plein.
+
 ## Ce qui n'a pas été vérifié
+
+- **Les connecteurs dans l'application** (#622) : créés, rattachés, étiquetés et suivis dans Chromium sans
+  interface, devant le moteur de démonstration ; le bout disparu par le cœur, dans ses essais et entre deux
+  bases. Ni WKWebView, ni WebView2, ni WebKitGTK, ni le doigt ou le stylet sur les poignées de bout (zones lues
+  dans le CSS, prise au doigt essayée par des évènements simulés), ni deux vrais appareils avec un coffre.
 
 - **La vue dans l'application** (#620) : tout ce qui est mesuré l'est dans un navigateur sans interface (Chromium
   en rendu logiciel dans le conteneur ; Chromium avec le GPU et WebKit de Playwright sur un Mac, à la relecture),

@@ -797,6 +797,93 @@ ce morceau.
   sans GPU ; le WebKit de Playwright n'y est pas installé.
 - **Un poste modeste avec GPU**, et un écran tactile.
 
+## Tableau blanc : connecteurs (lot W1.4, #622, 17 décembre 2026)
+
+Le lot W1.4 écrit les connecteurs et pose la bibliothèque de formes. Ce qu'il ajoute sur un chemin chaud : le cœur
+dit les bouts disparus à chaque lecture de la page légère (`lost_ends`) et dans la réponse d'une écriture
+(`ends`) ; un geste qui écrit ou retire un objet relié réécrit ses connecteurs dans la même écriture ; la vue ne
+monte plus que les connecteurs près de l'écran. Comme aux lots W1.2 et W1.3, **aucune cible n'est déclarée tenue
+pour l'application**.
+
+**Machine** : le conteneur Linux des lots précédents (Xeon 2,3 GHz, 4 cœurs, 15 Go, sans GPU ni écran), Chromium
+sans interface en rendu logiciel (SwiftShader). Un pire cas.
+
+### Vue : le tableau de référence (150 connecteurs)
+
+`spikes/whiteboard/measure.mjs --engines canvas`, sans y toucher, sur deux builds de production servis par `vite
+preview` : `main` à `2c51067` (avant) et la branche du lot (après). Densité 1, fenêtre de 1 280 × 800, six passages
+de chaque, en alternant avant et après par séries de trois.
+
+| Mesure (cible de l'ADR 0023 § 6)                     | Avant           | Après           |
+| ---------------------------------------------------- | --------------- | --------------- |
+| Ouverture, premier rendu (< 400 ms)                  | 58–92 ms        | 52–80 ms        |
+| Ouverture, vue lue et peinte                         | 84–150 ms       | 83–117 ms       |
+| Déplacement : intervalle p95, images > 50 ms         | 16,7–16,8 ms, 0 | 16,7–16,8 ms, 0 |
+| Zoom : intervalle p95, images > 50 ms                | 16,7–16,8 ms, 0 | 16,7–16,8 ms, 0 |
+| « Tout afficher », première fois (< 200 ms)          | 413–548 ms      | 233–344 ms      |
+| « Tout afficher », régions déjà lues                 | 19–27 ms        | 29–35 ms        |
+| Latence du trait, p95 (< 16 ms)                      | 5,3–16,7 ms     | 4,9–17,5 ms     |
+| Traitement d'un point, p95                           | 0,5–0,6 ms      | 0,5–0,6 ms      |
+| Retour sur une zone dont les tuiles ont été oubliées | 33–34 ms        | 33–34 ms        |
+| Nœuds du DOM, vue de départ                          | 1 167           | 432             |
+
+- **Les 150 connecteurs du tableau étaient tous montés**, à l'écran ou non (lots W1.2 et W1.3) : ils sont dans
+  l'enveloppe, lue en entier à l'ouverture. La vue ne monte plus que ceux dont un objet est monté, ou dont les
+  derniers points connus encadrent les alentours de l'écran (`connectorsNear`, `engine.ts`) : 735 nœuds de moins.
+  C'est ce qui fait gagner 100 à 200 ms au premier « tout afficher » (les connecteurs démontés en passant de
+  loin). Le second « tout afficher » gagne 10 ms, sans cause isolée.
+- **Latence du trait** : la même plage avant et après, très dispersée sur cette machine d'un passage à l'autre
+  (5 à 17 ms des deux côtés) ; le traitement d'un point ne bouge pas.
+- **Ouverture** : un premier jet faisait dire les bouts disparus au moteur de démonstration par un second
+  parcours des 22 000 objets (lecture de la page à 14–18 ms au lieu de 5–7) ; il relève maintenant les
+  identifiants dans le parcours qu'il fait déjà pour les régions. Le cœur, lui, ne parcourt rien (plus bas).
+
+### Vue : un post-it relié à 50 connecteurs, tiré
+
+Banc à part (hors du dépôt, sur le build de production du lot) : un post-it et cinquante autres, reliés à lui
+par cinquante courbes, collés par le presse-papiers ; zoom sur eux (27 %, au-dessus du palier où les objets
+deviennent des aplats), puis le post-it est tiré à la souris pendant soixante pas (une seconde). Trois passages,
+et trois sans connecteur pour comparer.
+
+| Mesure                                        | 50 connecteurs  | Sans connecteur |
+| --------------------------------------------- | --------------- | --------------- |
+| Images pendant le geste : p95, > 50 ms        | 16,7–16,8 ms, 0 | 16,7–16,8 ms, 0 |
+| Tâches longues pendant le geste et l'écriture | aucune          | aucune          |
+| Connecteurs montés                            | 50              | 0               |
+
+Pendant le geste, seuls se redessinent le post-it et les connecteurs dont une accroche bouge (React, `memo` sur
+leurs nombres) ; rien ne passe par le cœur. À la fin, une écriture de 51 objets.
+
+### Cœur
+
+`cargo run --release -p inkoi-core --example perf` sur le jeu de référence, `main` puis la branche, deux fois
+chacun. Deux lignes nouvelles, mesurées en dernier pour ne rien changer aux autres.
+
+| Mesure                                                    | Avant      | Après      | Cible |
+| --------------------------------------------------------- | ---------- | ---------- | ----- |
+| Ouverture du tableau de référence (page légère), à chaud  | 1,4–1,6 ms | 2,9–3,6 ms | 400   |
+| Post-it déplacé dans la région voisine                    | 19–23 ms   | 17–25 ms   | 50    |
+| Frappe dans un post-it                                    | 17–30 ms   | 15–20 ms   | 50    |
+| Post-it relié à 50 connecteurs déplacé (51 objets écrits) | —          | 22–44 ms   | 50    |
+| Ouverture, 200 connecteurs (le tableau et ces 50)         | —          | 1,6–3,7 ms | 400   |
+
+- **Bouts disparus à l'ouverture** : 1,5 à 2 ms de plus pour les 150 connecteurs du tableau de référence, soit
+  300 recherches dans l'index `whiteboard_items` (leurs objets sont tous dans des régions). Aucune région lue.
+- **Un objet relié à 50 connecteurs** : 22 à 44 ms pour l'écriture entière (le post-it, ses cinquante connecteurs
+  dans l'état de l'enveloppe, la réponse qui dit cinquante et un bouts), sous la cible de 50 ms, de peu dans le
+  second passage, plus chargé (une suite d'essais tournait en même temps). Le coût suit le nombre de connecteurs
+  de l'objet, pas celui du tableau.
+- Les autres lignes du tableau blanc bougent dans la variation d'un passage à l'autre, déjà forte sur cette
+  machine (la sélection de 200 objets : 84 à 120 ms avant, 84 à 149 ms après ; elle ne tenait pas la cible avant
+  ce lot).
+
+**Poids.** Le morceau de la vue passe de 29,3 à 36,4 Ko gzip pour le script (87 à 108 Ko minifiés) et de 2,7 à
+3,3 Ko pour le style. La bibliothèque de formes de l'onglet Insérer est un morceau à part, chargé à sa première
+ouverture devant un tableau (la palette des diagrammes, 1,8 Ko gzip, plus la bibliothèque, déjà partagée).
+
+**Ce qui n'est pas mesuré** : l'application et ses WebView, l'IPC entre la vue et le cœur, un poste avec GPU, le
+doigt et le stylet, deux appareils qui déplacent et suppriment le même objet relié.
+
 ## Tableau blanc : cœur (lot W1.1, 8 décembre 2026)
 
 Le cœur du type de page « Tableau blanc » (ADR 0023, lot W1.1), sans rien à l'écran. Conteneur Linux d'une session

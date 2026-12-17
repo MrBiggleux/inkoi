@@ -20,6 +20,8 @@ import {
   viewRect,
   zoomAt,
   placeBar,
+  barFits,
+  controlsLayout,
 } from './geometry';
 
 // Géométrie du tableau blanc (ADR 0023 § 3 et § 6) : zoom sous le pointeur, bornes du zoom et du
@@ -225,5 +227,49 @@ describe('place de la barre de la sélection', () => {
     expect(placeBar({ top: 60, bottom: 440, centre: 300 }, canvas, bar, Infinity, 12, 50).top).toBe(
       452,
     );
+  });
+});
+
+describe('controlsLayout : la palette ne recouvre jamais le zoom', () => {
+  // Largeurs mesurées dans Chromium : la palette de onze commandes et le zoom, à la souris
+  // (32 px) et au doigt (44 px) ; et une palette plus large, pour un outil de plus.
+  const cases = [
+    { palette: 396, corner: 211 },
+    { palette: 528, corner: 253 },
+    { palette: 470, corner: 211 },
+  ];
+  it.each(cases)(
+    'palette $palette px, zoom $corner px : de 280 à 2 000 px de large',
+    ({ palette, corner }) => {
+      for (let width = 280; width <= 2000; width += 2) {
+        const layout = controlsLayout(width, palette, corner);
+        // Bord gauche et droit de la palette, bord gauche du zoom, comme le CSS les pose.
+        const left = layout === 'centre' ? width / 2 - palette / 2 : 16;
+        const right = Math.min(left + palette, width - 16);
+        const zoom = width - 16 - corner;
+        if (layout !== 'stacked') expect(right, `${width} px`).toBeLessThanOrEqual(zoom - 8);
+        expect(left, `${width} px`).toBeGreaterThanOrEqual(16);
+      }
+    },
+  );
+
+  it('centre tant que ça tient, puis à gauche, puis le zoom au-dessus', () => {
+    expect(controlsLayout(1400, 404, 214)).toBe('centre');
+    expect(controlsLayout(860, 404, 214)).toBe('left');
+    expect(controlsLayout(600, 404, 214)).toBe('stacked');
+    // Pas encore mesuré : rien ne bouge.
+    expect(controlsLayout(0, 0, 0)).toBe('centre');
+  });
+});
+
+describe('barFits', () => {
+  const canvas = { height: 800 };
+  const bar = { height: 40 };
+  it('au-dessus ou au-dessous, sans toucher les commandes du bas', () => {
+    expect(barFits({ top: 300, bottom: 400 }, canvas, bar, 700)).toBe(true);
+    // Collée en haut : dessous.
+    expect(barFits({ top: 10, bottom: 300 }, canvas, bar, 700)).toBe(true);
+    // Toute la hauteur prise : ni au-dessus, ni au-dessous.
+    expect(barFits({ top: 20, bottom: 680 }, canvas, bar, 700)).toBe(false);
   });
 });

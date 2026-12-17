@@ -585,11 +585,23 @@ region: RegionKey | null, };
 
 export type WhiteboardRenamed = { from: string, to: string, region: RegionKey, };
 
+export type WhiteboardEnd = { item: string, 
+/**
+ * Faux : le bout a disparu (ADR 0023 §3), le connecteur va jusqu'à son dernier point connu.
+ */
+present: boolean, };
+
 export type WhiteboardWritten = { items: Array<WhiteboardItemWritten>, 
 /**
  * Régions réécrites, avec leur nombre d'objets et leurs bornes d'après l'écriture.
  */
-regions: Array<WhiteboardRegionSummary>, renamed: Array<WhiteboardRenamed>, updatedAt: string, };
+regions: Array<WhiteboardRegionSummary>, renamed: Array<WhiteboardRenamed>, 
+/**
+ * Bouts de connecteur que cette écriture a pu faire disparaître ou revenir : les objets
+ * qu'elle écrit ou retire et qu'un connecteur vise, et ceux que visent les connecteurs
+ * qu'elle écrit. Les autres bouts du tableau n'ont pas changé d'état.
+ */
+ends: Array<WhiteboardEnd>, updatedAt: string, };
 
 /** Types de page connus de cette version, dans l'ordre du menu « Nouveau ». */
 export const PAGE_KINDS: readonly PageKind[] = ["document", "notebook", "database", "spreadsheet", "folder", "diagram", "whiteboard", "portfolio", "book", "project", "dashboard"];

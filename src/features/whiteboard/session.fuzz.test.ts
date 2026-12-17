@@ -7,6 +7,7 @@ import type { RegionKey, WhiteboardWrite } from '@/lib/types';
 import { IDENTITY } from '@/features/ink/lasso';
 import { regionsToRead, type Rect } from './geometry';
 import { boardStroke, isStroke, type BoardItem, type BoardStroke } from './model';
+import { newConnector, relabelConnector, restyleConnector } from './connectors';
 import { newObject, retextObject, transformObject } from './objects';
 import { BoardSession } from './session';
 
@@ -23,6 +24,11 @@ import { BoardSession } from './session';
  * - Objets (lot W1.3) : post-its et cadres créés, déplacés d'une région à l'autre, réécrits
  *   (texte), replacés dans l'empilement, supprimés. Ils passent par les mêmes règles que les
  *   tracés : c'est ce que la seconde série vérifie.
+ * - Connecteurs (lot W1.4, troisième série) : créés entre deux objets, réglés, étiquetés,
+ *   supprimés, et surtout réécrits avec les objets qu'ils relient (déplacés, supprimés, revenus
+ *   par « Annuler » ou par un autre appareil). À la fin, chacun doit être à l'écran comme dans le
+ *   cœur, avec le dernier point connu de ses bouts, et un bout n'est dit disparu que si le cœur
+ *   n'a plus son objet.
  *
  * À la fin de chaque suite, tout est attendu, les régions sont relues, et l'écran doit dire ce
  * que le cœur contient : mêmes identifiants, mêmes positions, mêmes textes, même ordre
@@ -116,6 +122,8 @@ interface Mode {
   awaited: boolean;
   /** Les gestes portent aussi des objets (post-its, cadres), pas seulement des tracés. */
   objects?: boolean;
+  /** Et des connecteurs entre ces objets. */
+  connectors?: boolean;
 }
 
 /** Ce qui se compare entre l'écran et le cœur, pour un tracé ou un objet. */
@@ -124,6 +132,13 @@ const describeItem = (raw: Raw): string => {
   if (raw.type === 'stroke') {
     const [first] = raw.points as { x: number; y: number }[];
     return `${round(first.x)},${round(first.y)}`;
+  }
+  if (raw.type === 'connector') {
+    const end = (value: unknown) => {
+      const { item, point } = (value ?? {}) as { item?: string; point?: { x: number; y: number } };
+      return `${item}@${point ? `${round(point.x)},${round(point.y)}` : '-'}`;
+    };
+    return `${end(raw.from)}>${end(raw.to)}|${String(raw.path)}|${String(raw.label)}|${String(raw.z)}`;
   }
   return `${round(raw.x)},${round(raw.y)}|${String(raw.text ?? raw.title ?? '')}|${String(raw.z)}`;
 };
@@ -144,6 +159,16 @@ async function suite(seed: number, mode: Mode): Promise<string | null> {
             { ...newObject('note', { x: -2000, y: 0 }, { id: 'p0', text: 'un' }).raw, z: 'b1' },
             { ...newObject('note', { x: 2500, y: 900 }, { id: 'p1', text: 'deux' }).raw, z: 'b2' },
             { ...newObject('frame', { x: 0, y: 0 }, { id: 'c0', text: 'Plan' }).raw, z: 'b3' },
+          ]
+        : []),
+      ...(mode.connectors
+        ? [
+            {
+              ...newConnector({ item: 'p0' }, { item: 'p1' }, 'k0')!.raw,
+              from: { item: 'p0', point: { x: -1900, y: 0 } },
+              to: { item: 'p1', point: { x: 2400, y: 900 } },
+              z: 'b4',
+            },
           ]
         : []),
     ],
@@ -188,6 +213,35 @@ async function suite(seed: number, mode: Mode): Promise<string | null> {
 
   let made = 0;
   let remote = 0;
+  /** Objets supprimés par l'autre appareil, qu'il remettra peut-être (son « Annuler »). */
+  const remoteBack: Raw[] = [];
+  /** Un geste sur un connecteur (troisième série) ; faux s'il n'y avait rien à faire. */
+  const connectorGesture = (): boolean => {
+    const objects = session.objectsIn(ALL);
+    const links = session.shownConnectors();
+    const dice = rnd();
+    if ((dice < 0.4 || !links.length) && objects.length >= 2) {
+      const from = pick(objects);
+      const to = pick(objects.filter((o) => o.id !== from.id));
+      const made_ = newConnector({ item: from.id }, { item: to.id }, `k${made++}`);
+      if (made_) void session.commit({ remove: [], put: [made_] });
+      return true;
+    }
+    if (!links.length) return false;
+    const link = pick(links);
+    if (dice < 0.6)
+      void session.commit({
+        remove: [],
+        put: [restyleConnector(link, { path: pick(['straight', 'step', 'curve'] as const) })],
+      });
+    else if (dice < 0.8)
+      void session.commit(
+        { remove: [], put: [relabelConnector(link, `${link.label}+${made++}`)] },
+        { merge: rnd() < 0.5 ? `texte:${link.id}` : undefined },
+      );
+    else void session.commit({ remove: [link.id], put: [] });
+    return true;
+  };
   /** Un geste sur un objet (seconde série) ; faux s'il n'y avait rien à faire. */
   const objectGesture = (): boolean => {
     const objects = session.objectsIn(ALL);
@@ -223,7 +277,8 @@ async function suite(seed: number, mode: Mode): Promise<string | null> {
   for (let n = 0; n < GESTURES; n++) {
     const strokes = session.strokesIn(ALL);
     const dice = rnd();
-    if (mode.objects && dice < 0.6 && rnd() < 0.6) objectGesture();
+    if (mode.connectors && dice < 0.3 && rnd() < 0.5) connectorGesture();
+    else if (mode.objects && dice < 0.6 && rnd() < 0.6) objectGesture();
     else if (dice < 0.3) {
       void session.commit({
         remove: [],
@@ -245,7 +300,17 @@ async function suite(seed: number, mode: Mode): Promise<string | null> {
       const items = (content as { items: Raw[] }).items;
       const theirs = items.filter((item) => String(item.id).startsWith('r'));
       const notes = items.filter((item) => item.type === 'note');
-      if (mode.objects && notes.length && rnd() < 0.4) {
+      const objects = items.filter((item) => item.type === 'note' || item.type === 'frame');
+      if (mode.connectors && objects.length && rnd() < 0.25) {
+        // Un objet supprimé ailleurs, puis peut-être revenu : aucun connecteur ne doit partir.
+        const gone = pick(objects);
+        content = { ...(content as Raw), items: items.filter((item) => item !== gone) };
+        if (rnd() < 0.5) remoteBack.push(gone);
+      } else if (mode.connectors && remoteBack.length && rnd() < 0.5) {
+        const back = remoteBack.splice(0, 1)[0];
+        if (!items.some((item) => item.id === back.id))
+          content = { ...(content as Raw), items: [...items, back] };
+      } else if (mode.objects && notes.length && rnd() < 0.4) {
         const changed = pick(notes).id;
         content = {
           ...(content as Raw),
@@ -282,20 +347,32 @@ async function suite(seed: number, mode: Mode): Promise<string | null> {
   };
   /** Écarts entre l'écran et le cœur ; `null` : aucun. */
   const compare = (when: string): string | null => {
-    const core = ((content as { items: Raw[] }).items ?? []).filter((i) => i.type !== 'connector');
+    const core = ((content as { items: Raw[] }).items ?? []).filter(
+      (i) => mode.connectors || i.type !== 'connector',
+    );
     const inCore = new Map(core.map((item) => [String(item.id), describeItem(item)]));
     const onScreen = new Map(
-      shown().map((item) => [
+      [...shown(), ...(mode.connectors ? session.shownConnectors() : [])].map((item) => [
         item.id,
         describeItem(isStroke(item) ? item.raw : { ...item.raw, z: item.z }),
       ]),
     );
+    // Un bout n'est dit disparu que si le cœur n'a plus son objet, et l'inverse.
+    const ids = new Set(core.map((item) => String(item.id)));
+    const wrongEnds = mode.connectors
+      ? session
+          .shownConnectors()
+          .flatMap((k) => [k.from, k.to])
+          .filter((end) => end.item && session.isLoose(end) === ids.has(end.item))
+          .map((end) => end.item)
+      : [];
     const extra = [...onScreen.keys()].filter((id) => !inCore.has(id));
     const missing = [...inCore.keys()].filter((id) => !onScreen.has(id));
     const different = [...onScreen].filter(([id, at]) => inCore.has(id) && inCore.get(id) !== at);
     const count = session.count() === core.length;
-    if (!extra.length && !missing.length && !different.length && count) return null;
-    return `graine ${seed}, ${when} : en trop [${extra}] manquants [${missing}] différents [${different.map(([id]) => id)}] count ${session.count()} / ${core.length}`;
+    if (!extra.length && !missing.length && !different.length && count && !wrongEnds.length)
+      return null;
+    return `graine ${seed}, ${when} : en trop [${extra}] manquants [${missing}] différents [${different.map(([id]) => id)}] bouts [${wrongEnds}] count ${session.count()} / ${core.length}`;
   };
 
   await quiet();
@@ -327,27 +404,34 @@ async function run(mode: Mode, base: number) {
 }
 
 describe.each([
-  ['tracés', false, 0],
-  ['tracés et objets', true, 10_000],
+  ['tracés', false, false, 0],
+  ['tracés et objets', true, false, 10_000],
+  ['tracés, objets et connecteurs', true, true, 20_000],
 ] as const)(
   'gestes tirés au hasard (%s) : l’écran dit ce que le cœur contient',
-  (_, objects, base) => {
+  (_, objects, connectors, base) => {
     it('sans refus', async () => {
-      expect(await run({ refuse: 0, awaited: false, objects }, base + 1000)).toEqual([]);
-    });
-
-    it('un seul refus dans la suite', async () => {
-      expect(await run({ refuse: 0, once: true, awaited: false, objects }, base + 2000)).toEqual(
+      expect(await run({ refuse: 0, awaited: false, objects, connectors }, base + 1000)).toEqual(
         [],
       );
     });
 
+    it('un seul refus dans la suite', async () => {
+      expect(
+        await run({ refuse: 0, once: true, awaited: false, objects, connectors }, base + 2000),
+      ).toEqual([]);
+    });
+
     it('20 % de refus, chaque réponse attendue', async () => {
-      expect(await run({ refuse: 0.2, awaited: true, objects }, base + 3000)).toEqual([]);
+      expect(await run({ refuse: 0.2, awaited: true, objects, connectors }, base + 3000)).toEqual(
+        [],
+      );
     });
 
     it('20 % de refus, gestes enchaînés', async () => {
-      expect(await run({ refuse: 0.2, awaited: false, objects }, base + 4000)).toEqual([]);
+      expect(await run({ refuse: 0.2, awaited: false, objects, connectors }, base + 4000)).toEqual(
+        [],
+      );
     });
   },
 );

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InkPoint } from '@/lib/types';
-import { CanvasEngine, ViewStore, type ToolState, type Visible } from './engine';
+import { CanvasEngine, ViewStore, type LinkGesture, type ToolState, type Visible } from './engine';
 import { PLANE_LIMIT } from './geometry';
 import { BoardSession } from './session';
 import {
@@ -57,6 +57,8 @@ async function board(items: unknown[], tools: Partial<ToolState> = {}) {
     onDrawn: vi.fn(),
     onPlace: vi.fn(),
     onDrag: vi.fn<(dx: number, dy: number, done: boolean) => void>(),
+    onTap: vi.fn<(id: string) => void>(),
+    onLink: vi.fn<(gesture: LinkGesture) => void>(),
   };
   let engine: CanvasEngine | null = null;
   const session = new BoardSession('tableau', fake.backend, {
@@ -928,5 +930,162 @@ describe('objets et encre', () => {
     expect(b.engine.heightOf(object)).toBe(78);
     // Un objet qui porte sa hauteur ne demande rien à l'écran.
     expect(b.engine.heightOf(b.session.object('n1')!)).toBe(200);
+  });
+});
+
+describe('connecteurs (lot W1.4)', () => {
+  const shape = {
+    ...note,
+    id: 'f1',
+    type: 'shape',
+    shape: 'rounded',
+    x: 500,
+    y: 100,
+    width: 160,
+    height: 90,
+  };
+  // Du côté droit du post-it (300, 200) au côté gauche de la forme (500, 145), en ligne droite.
+  const link = {
+    id: 'k1',
+    type: 'connector',
+    z: 'a9',
+    from: { item: 'n1', point: { x: 300, y: 200 } },
+    to: { item: 'f1', point: { x: 500, y: 145 } },
+    path: 'straight',
+  };
+  const onLine = (x: number) => ({ x, y: 200 - ((x - 300) * 55) / 200 });
+
+  it('se prend par son tracé ; au doigt, de plus loin, sans prendre la place d’un objet', async () => {
+    const { engine } = await board([note, shape, link]);
+    const mid = onLine(400);
+    expect(engine.pick(mid)).toBe('k1');
+    // À 12 unités du trait (zoom 100 %) : pas à la souris, oui au doigt (44 px de zone en tout).
+    expect(engine.pick({ x: mid.x, y: mid.y + 12 })).toBeNull();
+    expect(engine.pick({ x: mid.x, y: mid.y + 12 }, true)).toBe('k1');
+    expect(engine.pick({ x: mid.x, y: mid.y + 30 }, true)).toBeNull();
+    // Dans le post-it, à 14 unités du bout du trait : c'est le post-it, même au doigt.
+    expect(engine.pick({ x: 290, y: 190 }, true)).toBe('n1');
+    // Tout près du trait, c'est le connecteur, qui passe devant l'objet qu'il touche.
+    expect(engine.pick({ x: 297, y: 200 }, true)).toBe('k1');
+  });
+
+  it('un connecteur caché sous un objet ne lui prend pas le clic ; dessiné dessus, si', async () => {
+    // Un post-it posé par-dessus le trait (clé plus haute) : là où passe le trait invisible,
+    // c'est le post-it.
+    const cover = { ...note, id: 'dessus', z: 'b0', x: 350, y: 120, width: 100, height: 100 };
+    const under = { ...link, z: 'a5' };
+    const hidden = await board([note, shape, under, cover]);
+    expect(hidden.engine.pick(onLine(400))).toBe('dessus');
+    // Le même trait au-dessus du post-it (clé plus haute) : c'est lui.
+    const shown = await board([note, shape, { ...link, z: 'c0' }, cover]);
+    expect(shown.engine.pick(onLine(400))).toBe('k1');
+  });
+
+  it('outil Sélection : un connecteur déjà choisi seul, touché de nouveau, s’ouvre', async () => {
+    const { engine, hooks } = await board([note, shape, link], { tool: 'select' });
+    const mid = onLine(400);
+    const touch = () => {
+      engine.pointerDown(pointer(mid.x, mid.y));
+      engine.pointerUp(pointer(mid.x, mid.y, { buttons: 0 }));
+    };
+    touch();
+    expect(hooks.onTap).not.toHaveBeenCalled();
+    engine.setSelection(['k1']);
+    touch();
+    expect(hooks.onTap).toHaveBeenCalledWith('k1');
+  });
+
+  it('outil Sélection : toucher le tracé le choisit ; le lasso le prend par son milieu', async () => {
+    const { engine, hooks, setTools } = await board([note, shape, link], { tool: 'select' });
+    const mid = onLine(400);
+    engine.pointerDown(pointer(mid.x, mid.y));
+    engine.pointerUp(pointer(mid.x, mid.y, { buttons: 0 }));
+    expect(hooks.onSelect).toHaveBeenLastCalledWith(['k1']);
+    setTools({ tool: 'lasso' });
+    const loop: [number, number][] = [
+      [350, 130],
+      [450, 130],
+      [450, 230],
+      [350, 230],
+      [350, 130],
+    ];
+    const [[x0, y0], ...rest] = loop;
+    engine.pointerDown(pointer(x0, y0));
+    for (const [x, y] of rest) engine.pointerMove(pointer(x, y));
+    engine.pointerUp(pointer(x0, y0, { buttons: 0 }));
+    expect(hooks.onSelect).toHaveBeenLastCalledWith(['k1']);
+  });
+
+  it('outil Connecteur : d’un objet à l’autre, sans rien écrire lui-même', async () => {
+    const { engine, hooks, writes } = await board([note, shape], { tool: 'connector' });
+    const onLink = hooks.onLink;
+    engine.pointerDown(pointer(150, 150));
+    engine.pointerMove(pointer(400, 150));
+    engine.pointerMove(pointer(580, 150));
+    engine.pointerUp(pointer(580, 150, { buttons: 0 }));
+    expect(onLink.mock.calls.map(([g]) => [g.phase, g.from, g.over, g.moved])).toEqual([
+      ['move', 'n1', 'n1', false],
+      ['move', 'n1', null, true],
+      ['move', 'n1', 'f1', true],
+      ['end', 'n1', 'f1', true],
+    ]);
+    // Parti du vide : rien ne commence.
+    onLink.mockClear();
+    engine.pointerDown(pointer(1000, 700));
+    engine.pointerUp(pointer(1000, 700, { buttons: 0 }));
+    expect(onLink).not.toHaveBeenCalled();
+    expect(writes).toEqual([]);
+  });
+
+  it('ne monte que les connecteurs près de l’écran : un objet monté, ou un trait qui le traverse', async () => {
+    const far = (id: string, x: number) => ({ ...note, id, x, y: 9000 });
+    const across = {
+      ...link,
+      id: 'k-traverse',
+      from: { item: 'g', point: { x: -9000, y: 300 } },
+      to: { item: 'd', point: { x: 9000, y: 300 } },
+    };
+    const away = {
+      ...link,
+      id: 'k-loin',
+      from: { item: 'g', point: { x: -9000, y: 9000 } },
+      to: { item: 'd', point: { x: 9000, y: 9000 } },
+    };
+    const b = await board([note, shape, far('g', -9000), far('d', 9000), link, across, away]);
+    const last = () => b.hooks.onVisible.mock.lastCall![0];
+    expect(
+      last()
+        .connectors.map((c) => c.id)
+        .sort(),
+    ).toEqual(['k-traverse', 'k1']);
+    // De loin, aucun : ils sont des traits sur le canevas.
+    b.engine.setView({ tx: 0, ty: 0, zoom: 0.2 });
+    frames.run();
+    expect(last().connectors).toEqual([]);
+  });
+
+  it('un lien abandonné en plein geste le dit (second contact, pointeur annulé)', async () => {
+    const { engine, hooks } = await board([note, shape], { tool: 'connector' });
+    engine.pointerDown(pointer(150, 150));
+    engine.pointerMove(pointer(400, 150));
+    engine.cancel();
+    expect(hooks.onLink.mock.lastCall![0]).toMatchObject({ phase: 'cancel', from: 'n1' });
+  });
+
+  it('de loin, un trait par connecteur ; en pointillés seulement si un bout a disparu', async () => {
+    const lost = { ...link, id: 'k2', to: { item: 'parti', point: { x: 900, y: 900 } } };
+    const b = await board([note, shape, link, lost]);
+    b.engine.setView({ tx: 0, ty: 0, zoom: 0.2 });
+    draws.length = 0;
+    frames.run(2);
+    // Deux passes (plein, puis pointillé), chacune ne trace que les siens : un trait chacun.
+    expect(draws.filter((call) => call === 'lineTo')).toHaveLength(2);
+    expect(draws.filter((call) => call === 'setLineDash').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('de loin, il n’est plus qu’un trait : rien à prendre', async () => {
+    const { engine, store } = await board([note, shape, link]);
+    store.set({ tx: 0, ty: 0, zoom: 0.2 });
+    expect(engine.pick(onLine(400), true)).toBeNull();
   });
 });

@@ -13,9 +13,9 @@ import {
 
 /*
  * Formes de base du tableau blanc (ADR 0023 § 8 : « formes de base d'abord, bibliothèque des
- * diagrammes ensuite », lot W1.4) : des identifiants de la bibliothèque des diagrammes
- * (`diagram/library.ts`), et leur icône. Sans dépendance vers le moteur du tableau : la palette
- * (morceau du tableau) et l'onglet Insérer (morceau de la coque) lisent la même liste.
+ * diagrammes ensuite ») : des identifiants de la bibliothèque des diagrammes
+ * (`diagram/library.ts`), et leur icône, que propose l'outil Forme de la palette. Toute la
+ * bibliothèque est dans l'onglet Insérer depuis le lot W1.4 (`ShapeLibrary.tsx`).
  */
 
 export const BASIC_SHAPES = [

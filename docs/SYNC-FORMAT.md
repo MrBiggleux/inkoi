@@ -698,6 +698,12 @@ Dans `wbItems`, une entrée par objet, sous son identifiant :
 - le champ `text` d'un post-it, d'une forme ou d'un texte est un **`Y.Text`** : le cœur reçoit le texte entier,
   en déduit la différence (préfixe et suffixe communs, coupés entre deux caractères) et l'applique. Deux frappes
   à deux endroits du même post-it se gardent toutes les deux ;
+- un **connecteur** garde le dernier point connu de chaque bout dans un champ à lui, `from.point` et `to.point`
+  (lot W1.4, #622) : un bout rattaché à un autre objet sur un appareil et le point du même bout réécrit sur l'autre
+  (son ancien objet déplacé) se gardent tous les deux. `from` et `to` (objet visé, côté, champs inconnus) ne se
+  réécrivent que si l'un d'eux change, et portent alors aussi le point du moment, pour une version d'avant ce lot
+  qui ne lit pas `from.point`. Le cœur recompose le bout à la lecture (`from.point` l'emporte) : ni la table, ni la
+  forme d'échange, ni l'interface ne voient ces champs ;
 - un objet supprimé d'un côté et modifié de l'autre est supprimé : la carte retirée emporte ses champs.
 
 **Identifiants d'état.** Le séparateur d'une région est `@`, pas le `#` des pages de carnet. Tout ce qui lit un

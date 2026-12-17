@@ -30,8 +30,11 @@ import {
   type Rect,
   type View,
 } from './geometry';
+import { connectorAt, connectorsInLoop } from './connectors';
 import {
   boardStroke,
+  byStack,
+  connectorBox,
   reachBox,
   type BoardConnector,
   type BoardObject,
@@ -71,10 +74,35 @@ import {
  * pointeur. L'outil Sélection et le lasso cherchent ce qui est dessous par le calcul (`pick`),
  * tracés d'abord puisqu'ils sont dessinés au-dessus ; la gomme ne prend que de l'encre. Les
  * outils post-it, forme et texte tirent un rectangle (ou un simple clic) que la vue remplit.
+ *
+ * Connecteurs (lot W1.4) : l'outil Connecteur part d'un objet et va vers un autre (`onLink`) ; la
+ * vue dessine le lien en cours et le crée. Un connecteur se prend par son tracé : de près avant
+ * l'objet qu'il traverse, de plus loin seulement là où il n'y a pas d'objet (`pick`). De loin, il
+ * est un trait entre ses deux derniers points connus, en pointillés si un bout a disparu.
  */
 
 export type BoardTool =
-  'select' | 'hand' | 'pen' | 'highlighter' | 'eraser' | 'lasso' | 'note' | 'shape' | 'text';
+  | 'select'
+  | 'hand'
+  | 'pen'
+  | 'highlighter'
+  | 'eraser'
+  | 'lasso'
+  | 'note'
+  | 'shape'
+  | 'text'
+  | 'connector';
+
+/** Geste de l'outil Connecteur : parti de l'objet `from`, le pointeur est en `point`. */
+export interface LinkGesture {
+  phase: 'move' | 'end' | 'cancel';
+  from: string;
+  point: Point;
+  /** Objet sous le pointeur ; `null` : le vide. */
+  over: string | null;
+  /** Le pointeur a assez bougé pour que ce soit un glisser, pas un toucher. */
+  moved: boolean;
+}
 
 /** Outils qui posent un objet. */
 const PLACING: Partial<Record<BoardTool, true>> = { note: true, shape: true, text: true };
@@ -132,6 +160,10 @@ export interface EngineHooks {
    * relâchement. Pendant le geste, la vue le montre sans rien écrire.
    */
   onDrag?: (dx: number, dy: number, done: boolean) => void;
+  /** Outil Sélection : toucher, sans déplacement, de ce qui était déjà choisi seul. */
+  onTap?: (id: string) => void;
+  /** Outil Connecteur : le lien en cours, puis sa fin ou son abandon. */
+  onLink?: (gesture: LinkGesture) => void;
 }
 
 export interface EngineStats {
@@ -158,6 +190,9 @@ const HOLD_MS = 550;
 const HOLD_TOLERANCE = 4;
 /** Geste plus petit que ça (pixels) : un toucher, qui prend le tracé dessous. */
 const TAP = 6;
+/** Prise d'un connecteur, en pixels de part et d'autre de son tracé : précise, puis au doigt. */
+const LINE_REACH = 6;
+const LINE_REACH_COARSE = 22;
 /** Marge du toucher autour d'un objet, en unités du plan : le titre d'un cadre, au-dessus de lui. */
 const TITLE_REACH = 48;
 /** Pas du motif du fond, en unités du plan. */
@@ -220,6 +255,17 @@ type Gesture =
       pointerType: string;
       from: Point;
       /** Le pointeur a assez bougé : c'est un déplacement, plus un simple toucher. */
+      moved: boolean;
+      /** Ce qui est pris, s'il était déjà choisi seul avant ce geste (un toucher l'ouvre). */
+      again: string | null;
+    }
+  | {
+      kind: 'link';
+      pointerId: number;
+      pointerType: string;
+      from: string;
+      start: Point;
+      point: Point;
       moved: boolean;
     }
   | { kind: 'pinch'; distance: number; zoom: number; x: number; y: number };
@@ -591,20 +637,29 @@ export class CanvasEngine {
         if (tile) ctx.drawImage(tile.canvas, dx, dy, screen, screen);
         else this.standIn(ctx, level, tx, ty, dx, dy, screen);
       }
-      // De loin, les connecteurs sont des traits droits, avec l'encre ; de près, du SVG.
-      if (level <= FAR_LEVEL && this.session.connectors.length) {
+      // De loin, les connecteurs sont des traits droits, avec l'encre ; de près, du SVG. Entre
+      // leurs derniers points connus, que chaque écriture d'un objet relié tient à jour
+      // (`session.commit`) ; en pointillés quand un bout a disparu (§ 3), en un second chemin.
+      const connectors = level <= FAR_LEVEL ? this.session.shownConnectors() : [];
+      if (connectors.length) {
         ctx.setTransform(r * view.zoom, 0, 0, r * view.zoom, r * view.tx, r * view.ty);
         ctx.strokeStyle = this.colors.muted;
         ctx.lineWidth = 1 / view.zoom;
-        ctx.beginPath();
-        for (const connector of this.session.connectors) {
-          const a = connector.from.point;
-          const b = connector.to.point;
-          if (!a || !b) continue;
-          ctx.moveTo(a.x, a.y);
-          ctx.lineTo(b.x, b.y);
+        for (const lost of [false, true]) {
+          ctx.setLineDash(lost ? [2 / view.zoom, 4 / view.zoom] : []);
+          ctx.beginPath();
+          for (const connector of connectors) {
+            const a = connector.from.point;
+            const b = connector.to.point;
+            if (!a || !b) continue;
+            const gone = this.session.isLoose(connector.from) || this.session.isLoose(connector.to);
+            if (gone !== lost) continue;
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(b.x, b.y);
+          }
+          ctx.stroke();
         }
-        ctx.stroke();
+        ctx.setLineDash([]);
       }
     }
     this.tiles.evict(keep);
@@ -652,10 +707,30 @@ export class CanvasEngine {
     // Un texte compte pour toute sa hauteur : il reste monté quand on descend dedans. Par son
     // estimation seule : à chaque image, on ne demande pas sa hauteur à l'écran (mise en page).
     const objects = far ? [] : this.session.objectsIn(around);
-    const key = far ? 'far' : `${this.session.snapshot()}|${objects.map((o) => o.id).join(',')}`;
+    const connectors = far ? [] : this.connectorsNear(around, objects);
+    const key = far
+      ? 'far'
+      : `${this.session.snapshot()}|${objects.map((o) => o.id).join(',')}|${connectors.map((c) => c.id).join(',')}`;
     if (key === this.visibleKey) return;
     this.visibleKey = key;
-    this.hooks.onVisible({ objects, connectors: far ? [] : this.session.connectors });
+    this.hooks.onVisible({ objects, connectors });
+  }
+
+  /**
+   * Connecteurs à monter : ceux dont un objet est monté, et ceux dont les derniers points connus
+   * encadrent une partie des alentours de l'écran (un trait qui le traverse, ses deux objets
+   * plus loin). Tous sont dans l'enveloppe : sans ce tri, un grand tableau monterait les siens
+   * partout, à l'écran ou non.
+   */
+  private connectorsNear(around: Rect, objects: readonly BoardObject[]): BoardConnector[] {
+    const all = this.session.shownConnectors();
+    if (!all.length) return all;
+    const shown = new Set(objects.map((o) => o.id));
+    return all.filter((connector) => {
+      if (shown.has(connector.from.item ?? '') || shown.has(connector.to.item ?? '')) return true;
+      const box = connectorBox(connector);
+      return !!box && intersects(box, around);
+    });
   }
 
   /** Liste des objets à monter, recalculée tout de suite (le tableau vient de changer). */
@@ -869,6 +944,7 @@ export class CanvasEngine {
     if (g?.kind === 'erase') this.dropOverlay();
     // Déplacement abandonné : ce qui était tiré revient à sa place, rien n'est écrit.
     if (g?.kind === 'drag' && g.moved) this.hooks.onDrag?.(0, 0, false);
+    if (g?.kind === 'link') this.emitLink(g, 'cancel');
     this.lastDrag = null;
     this.liveContext();
     this.drawPreview();
@@ -955,13 +1031,30 @@ export class CanvasEngine {
       this.gesture = { kind: 'place', pointerId, pointerType, what, from: point, to: point };
       return;
     }
+    if (tools.tool === 'connector') {
+      // Parti d'un objet : le lien se tire vers un autre. Dans le vide : rien ne commence.
+      const from = this.objectUnder(point);
+      if (!from) return;
+      this.gesture = {
+        kind: 'link',
+        pointerId,
+        pointerType,
+        from: from.id,
+        start: point,
+        point,
+        moved: false,
+      };
+      this.emitLink(this.gesture, 'move');
+      return;
+    }
     if (tools.tool === 'select') {
-      // Sur un tracé ou un objet : il est pris, et le geste le déplace. Dans le vide : un
-      // rectangle de sélection.
-      const hit = this.pick(point);
+      // Sur un tracé, un connecteur ou un objet : il est pris, et le geste le déplace. Dans le
+      // vide : un rectangle de sélection.
+      const hit = this.pick(point, touch);
       if (hit) {
+        const again = this.selection.length === 1 && this.selection[0] === hit ? hit : null;
         this.hooks.onSelect([hit]);
-        this.gesture = { kind: 'drag', pointerId, pointerType, from: point, moved: false };
+        this.gesture = { kind: 'drag', pointerId, pointerType, from: point, moved: false, again };
         return;
       }
     }
@@ -1047,6 +1140,13 @@ export class CanvasEngine {
       this.hooks.onDrag?.(this.lastDrag.x, this.lastDrag.y, false);
       return;
     }
+    if (g.kind === 'link') {
+      g.point = this.toPoint(event);
+      const zoom = this.store.get().zoom;
+      if (Math.hypot(g.point.x - g.start.x, g.point.y - g.start.y) * zoom >= TAP) g.moved = true;
+      this.emitLink(g, 'move');
+      return;
+    }
     if (g.kind === 'erase') {
       // La gomme passe par tous les points entre deux positions du pointeur : un geste rapide
       // ne saute pas par-dessus un tracé.
@@ -1116,7 +1216,7 @@ export class CanvasEngine {
     if (g.kind === 'loop') {
       this.liveContext();
       this.drawPreview();
-      return this.hooks.onSelect(this.loopSelection(g.shape, g.points));
+      return this.hooks.onSelect(this.loopSelection(g.shape, g.points, g.pointerType === 'touch'));
     }
     if (g.kind === 'place') {
       this.liveContext();
@@ -1134,9 +1234,11 @@ export class CanvasEngine {
     }
     if (g.kind === 'drag') {
       if (g.moved && this.lastDrag) this.hooks.onDrag?.(this.lastDrag.x, this.lastDrag.y, true);
+      else if (!g.moved && g.again) this.hooks.onTap?.(g.again);
       this.lastDrag = null;
       return;
     }
+    if (g.kind === 'link') return this.emitLink(g, 'end');
     if (g.kind === 'erase') {
       const patch: StrokePatch = { remove: [], put: [...this.extra.values()] };
       for (const id of this.hidden) if (!this.extra.has(id)) patch.remove.push(id);
@@ -1179,11 +1281,55 @@ export class CanvasEngine {
     if (box) this.inkChanged(box, true);
   }
 
+  /** Sélection du moment, que la vue recopie : un toucher de ce qui est déjà choisi seul l'ouvre. */
+  private selection: readonly string[] = [];
+  setSelection(ids: readonly string[]) {
+    this.selection = ids;
+  }
+
+  private emitLink(g: Extract<Gesture, { kind: 'link' }>, phase: LinkGesture['phase']) {
+    this.hooks.onLink?.({
+      phase,
+      from: g.from,
+      point: g.point,
+      over: phase === 'cancel' ? null : (this.objectUnder(g.point)?.id ?? null),
+      moved: g.moved,
+    });
+  }
+
+  /** Objet du dessus sous un point du plan, sans regarder l'encre : ce qu'un connecteur relie. */
+  objectUnder(point: Point): BoardObject | null {
+    const zoom = this.store.get().zoom;
+    if (levelFor(zoom) <= FAR_LEVEL) return null;
+    const reach = 4 / zoom;
+    const around = {
+      x0: point.x - reach,
+      y0: point.y - reach,
+      x1: point.x + reach,
+      y1: point.y + reach,
+    };
+    const objects = this.session.objectsIn(grown(around, TITLE_REACH), this.heightOf);
+    return objectAt(objects, point, this.heightOf, reach);
+  }
+
+  /** Point du plan sous un évènement du pointeur. */
+  pointAt(event: { clientX: number; clientY: number }): Point {
+    const rect = this.els.live.getBoundingClientRect();
+    const { tx, ty, zoom } = this.store.get();
+    return {
+      x: (event.clientX - rect.left - tx) / zoom,
+      y: (event.clientY - rect.top - ty) / zoom,
+    };
+  }
+
   /**
    * Ce qui est sous un point : le tracé du dessus d'abord (l'encre est dessinée au-dessus des
-   * objets), sinon l'objet du dessus. Un tracé illisible en partie n'est pas pris.
+   * objets) ; puis un connecteur touché de près ; puis l'objet du dessus ; puis, là où il n'y a
+   * pas d'objet, un connecteur touché de plus loin au doigt (`coarse`) : sa zone de prise fait
+   * 44 px sans empêcher de prendre l'objet qu'il traverse. Un tracé illisible en partie n'est pas
+   * pris.
    */
-  pick(point: Point): string | null {
+  pick(point: Point, coarse = false): string | null {
     const zoom = this.store.get().zoom;
     const reach = 4 / zoom;
     const around = {
@@ -1199,12 +1345,23 @@ export class CanvasEngine {
     if (top) return top.id;
     // De loin, les objets ne sont que des aplats dans les tuiles : rien à prendre.
     if (levelFor(zoom) <= FAR_LEVEL) return null;
+    const connectors = this.session.shownConnectors();
+    const line = (pixels: number) =>
+      connectorAt(connectors, point, pixels / zoom, this.findObject, this.heightOf);
+    const near = line(LINE_REACH);
     // Marge : le titre d'un cadre est posé au-dessus de sa boîte.
     const objects = this.session.objectsIn(grown(around, TITLE_REACH), this.heightOf);
-    return objectAt(objects, point, this.heightOf, reach)?.id ?? null;
+    const object = objectAt(objects, point, this.heightOf, reach);
+    // Un connecteur touché de près passe avant l'objet qu'il traverse s'il est dessiné au-dessus
+    // de lui ; caché dessous (clé `z` plus basse), il laisse l'objet se prendre.
+    if (near && (!object || byStack(near, object) > 0)) return near.id;
+    if (object) return object.id;
+    return coarse ? (line(LINE_REACH_COARSE)?.id ?? null) : null;
   }
 
-  private loopSelection(shape: 'lasso' | 'box', points: Point[]): string[] {
+  private findObject = (id: string) => this.session.object(id) ?? null;
+
+  private loopSelection(shape: 'lasso' | 'box', points: Point[], coarse: boolean): string[] {
     const zoom = this.store.get().zoom;
     const loop = shape === 'lasso' ? points : boxLoop(points[0], points[1] ?? points[0]);
     let box: Rect | null = null;
@@ -1213,7 +1370,7 @@ export class CanvasEngine {
     const tap = (box.x1 - box.x0) * zoom < TAP && (box.y1 - box.y0) * zoom < TAP;
     if (tap) {
       // Un toucher prend ce qui est dessous, celui du dessus d'abord.
-      const hit = this.pick(points[0]);
+      const hit = this.pick(points[0], coarse);
       return hit ? [hit] : [];
     }
     const strokes = strokesInLasso(
@@ -1222,10 +1379,12 @@ export class CanvasEngine {
     );
     if (levelFor(zoom) <= FAR_LEVEL) return strokes;
     // Par ce que chaque objet occupe (`objectsIn`), comme le toucher : un texte haut encadré du
-    // milieu au bas est pris, son centre étant dans la boucle.
+    // milieu au bas est pris, son centre étant dans la boucle. Un connecteur, par le milieu de
+    // son tracé.
     return [
       ...strokes,
       ...objectsInLoop(this.session.objectsIn(box, this.heightOf), loop, this.heightOf),
+      ...connectorsInLoop(this.session.shownConnectors(), loop, this.findObject, this.heightOf),
     ];
   }
 

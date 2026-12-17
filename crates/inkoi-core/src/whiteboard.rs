@@ -52,6 +52,11 @@ pub const PLANE_LIMIT: f64 = 1_000_000.0;
 /// champ ne touche pas aux objets des régions.
 pub const LIGHT_KEY: &str = "regions";
 
+/// Second champ de la page légère : les objets visés par un bout de connecteur que le tableau n'a
+/// plus ([`SqliteStore::lost_ends`]). Calculé à la lecture, jamais enregistré : une page légère
+/// écrite le perd avec `regions`.
+pub const LOST_ENDS_KEY: &str = "lostEnds";
+
 /// Hauteur d'une ligne de texte, en proportion de la taille de la police : les bornes d'un texte
 /// sont approchées à une ligne (sa hauteur réelle se mesure à l'affichage).
 const LINE_HEIGHT: f64 = 1.3;
@@ -379,6 +384,17 @@ fn outside_plane(item: &Value) -> bool {
     item_box(item).is_some_and(|bounds| !bounds.is_finite() || bounds.outside_plane())
 }
 
+/// Objets que vise un connecteur : `from.item` et `to.item`, quand ce sont des textes non vides.
+fn connector_ends(item: &Value) -> impl Iterator<Item = &str> {
+    let linked = item_type(item) == "connector";
+    ["from", "to"].into_iter().filter_map(move |end| {
+        linked
+            .then(|| item.get(end)?.get("item")?.as_str())
+            .flatten()
+            .filter(|id| !id.is_empty())
+    })
+}
+
 /// Ordre canonique des objets d'un conteneur : par clé d'empilement, puis par identifiant. Deux
 /// appareils qui tiennent les mêmes objets enregistrent le même texte.
 pub(crate) fn sort_items(items: &mut [Value]) {
@@ -453,6 +469,10 @@ pub(crate) fn split(content: &Value) -> Option<Split> {
     let object = content.as_object()?;
     let mut fields = object.clone();
     let light = fields.remove(LIGHT_KEY).is_some();
+    if light {
+        // Calculé à la lecture de la page légère : ce n'est pas un champ du tableau.
+        fields.remove(LOST_ENDS_KEY);
+    }
     let items = match fields.remove("items") {
         Some(Value::Array(items)) => items,
         _ => Vec::new(),
@@ -588,6 +608,15 @@ pub struct WhiteboardItemWritten {
     pub region: Option<RegionKey>,
 }
 
+/// Objet visé par un bout de connecteur, et s'il est dans le tableau une fois l'écriture faite.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct WhiteboardEnd {
+    pub item: String,
+    /// Faux : le bout a disparu (ADR 0023 §3), le connecteur va jusqu'à son dernier point connu.
+    pub present: bool,
+}
+
 /// Objet d'un doublon (même identifiant dans deux régions après une fusion) qui a reçu un nouvel
 /// identifiant.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -606,6 +635,11 @@ pub struct WhiteboardWritten {
     /// Régions réécrites, avec leur nombre d'objets et leurs bornes d'après l'écriture.
     pub regions: Vec<WhiteboardRegionSummary>,
     pub renamed: Vec<WhiteboardRenamed>,
+    /// Bouts de connecteur que cette écriture a pu faire disparaître ou revenir : les objets
+    /// qu'elle écrit ou retire et qu'un connecteur vise, et ceux que visent les connecteurs
+    /// qu'elle écrit. Les autres bouts du tableau n'ont pas changé d'état.
+    #[serde(default)]
+    pub ends: Vec<WhiteboardEnd>,
     #[cfg_attr(test, ts(type = "string"))]
     pub updated_at: DateTime<Utc>,
 }
@@ -986,8 +1020,49 @@ impl SqliteStore {
             }
             page.content = unwritten_envelope(page.schema);
         }
+        let lost = match page.content.get("items").and_then(Value::as_array) {
+            Some(envelope) => self.lost_ends(&page.id, envelope)?,
+            None => Vec::new(),
+        };
         page.content[LIGHT_KEY] = serde_json::to_value(summaries)?;
+        page.content[LOST_ENDS_KEY] = serde_json::to_value(lost)?;
         Ok(true)
+    }
+
+    /// L'objet `id` est-il rangé dans une région du tableau ? Une recherche dans l'index des
+    /// objets, sans lire aucune région.
+    fn item_is_stored(&self, board: &str, id: &str) -> Result<bool> {
+        Ok(self
+            .conn
+            .prepare_cached("SELECT 1 FROM whiteboard_items WHERE board_id = ?1 AND item_id = ?2 LIMIT 1")?
+            .query_row(params![board, id], |_| Ok(()))
+            .optional()?
+            .is_some())
+    }
+
+    /// Objets visés par un bout de connecteur et absents du tableau, triés : le bout a **disparu**
+    /// (ADR 0023 §3). La vue ne peut pas le savoir seule : elle ne lit que les régions de l'écran,
+    /// et un objet qu'elle n'a pas lu peut aussi bien être plus loin.
+    ///
+    /// `envelope` : les objets de l'enveloppe, connecteurs compris (ils y sont tous). Chaque bout
+    /// coûte une recherche dans l'enveloppe en mémoire, puis une dans l'index des objets : rien
+    /// n'est lu des régions, et le nombre de recherches suit celui des connecteurs, pas la taille
+    /// du tableau. Ce n'est pas enregistré : un objet qui revient (« Annuler », journal d'un autre
+    /// appareil) sort de la liste à la lecture suivante.
+    pub(crate) fn lost_ends(&self, board: &str, envelope: &[Value]) -> Result<Vec<String>> {
+        let here = ids_of(envelope);
+        let mut lost = Vec::new();
+        let mut asked = HashSet::new();
+        for id in envelope.iter().flat_map(connector_ends) {
+            if !asked.insert(id) || here.contains(id) {
+                continue;
+            }
+            if !self.item_is_stored(board, id)? {
+                lost.push(id.to_owned());
+            }
+        }
+        lost.sort();
+        Ok(lost)
     }
 
     /// Objets des régions demandées (celles de l'écran et leur couronne). Une région sans objet
@@ -1612,6 +1687,35 @@ impl SqliteStore {
             searched.extend(envelope.iter().filter(is_named).cloned());
             objects.extend(envelope.iter().filter(is_named).cloned());
         }
+        // Bouts de connecteur dont l'état a pu changer : les objets nommés par l'écriture qu'un
+        // connecteur vise, et ceux que visent les connecteurs écrits. Sans connecteur concerné
+        // (un tracé, un post-it que rien ne relie), aucune recherche.
+        let ends = {
+            let touched_ids: HashSet<&str> = written_ids
+                .iter()
+                .copied()
+                .chain(write.removed.iter().map(String::as_str))
+                .collect();
+            let here = ids_of(&envelope);
+            let touched_ids = &touched_ids;
+            let mut asked: Vec<&str> = envelope
+                .iter()
+                .flat_map(|item| {
+                    let written = item_id(item).is_some_and(|id| written_ids.contains(id));
+                    connector_ends(item).filter(move |end| written || touched_ids.contains(end))
+                })
+                .collect();
+            asked.sort_unstable();
+            asked.dedup();
+            let mut ends = Vec::with_capacity(asked.len());
+            for id in asked {
+                ends.push(WhiteboardEnd {
+                    item: id.to_owned(),
+                    present: here.contains(id) || self.item_is_stored(board, id)?,
+                });
+            }
+            ends
+        };
         if content_changed {
             let mut content = fields.clone();
             content.insert("items".into(), Value::Array(envelope));
@@ -1641,6 +1745,7 @@ impl SqliteStore {
                 items: items_written,
                 regions: summaries,
                 renamed,
+                ends,
                 updated_at: now,
             },
             read,

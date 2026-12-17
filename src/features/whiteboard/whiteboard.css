@@ -123,13 +123,81 @@
 .wb-object.text.tinted {
   color: var(--wb-hue);
 }
+/* Forme de la bibliothèque des diagrammes : son contour en SVG, son texte placé selon sa
+   disposition (`diagram/library.ts`). La marge du texte vient de la forme, posée en style. */
 .wb-object.shape {
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: visible;
-  padding: 8px;
   text-align: center;
+}
+.wb-object.shape.layout-start {
+  justify-content: flex-start;
+  text-align: left;
+}
+.wb-object.shape.layout-compartments {
+  align-items: stretch;
+  justify-content: flex-start;
+}
+.wb-object.shape.underline .wb-text {
+  text-decoration: underline;
+}
+.wb-compartments {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.wb-compartment {
+  padding: 4px 8px;
+  text-align: left;
+}
+.wb-compartment + .wb-compartment {
+  border-top: 1.5px solid var(--wb-hue, var(--text-muted));
+}
+.wb-compartment.title {
+  font-weight: 600;
+  text-align: center;
+}
+.wb-compartment:last-child {
+  flex: 1;
+}
+/* Texte posé sous la forme (évènement, acteur, pictogramme). */
+.wb-below {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 50%;
+  width: max-content;
+  min-width: 100%;
+  max-width: 220px;
+  transform: translateX(-50%);
+}
+.wb-object.editing .wb-below {
+  min-width: 160px;
+}
+.wb-pictogram {
+  position: relative;
+  color: var(--wb-hue, var(--text-muted));
+}
+/* Texte dans un bandeau de la forme (en-tête, piscine). */
+.wb-slot {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 8px;
+  overflow: hidden;
+}
+.wb-slot.vertical {
+  padding: 8px 4px;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+.wb-slot .wb-editor {
+  writing-mode: horizontal-tb;
 }
 .wb-shape {
   position: absolute;
@@ -153,6 +221,9 @@
 }
 .wb-outline.dashed {
   stroke-dasharray: 6 4;
+}
+.wb-outline.thick {
+  stroke-width: 3.5;
 }
 .wb-detail {
   fill: none;
@@ -243,13 +314,33 @@
 .wb-connector.dashed path {
   stroke-dasharray: 6 4;
 }
-.wb-connector marker path {
+/* Un bout a disparu (ADR 0023 § 3) : jusqu'à son dernier point connu, en pointillés fins. Après
+   `.dashed` : un connecteur déjà en pointillés change d'allure lui aussi. */
+.wb-connector.lost path {
+  stroke-dasharray: 2 5;
+  stroke-linecap: round;
+}
+.wb-connector marker path,
+.wb-connector.lost marker path {
   fill: var(--wb-hue, var(--text-muted));
   stroke: none;
+  stroke-dasharray: none;
 }
+/* Étiquette : sur le tracé, détourée par le fond pour rester lisible dessus. */
 .wb-connector text {
-  fill: var(--text-muted);
+  fill: var(--text);
   font-size: 0.75rem;
+  paint-order: stroke;
+  stroke: var(--look-bg-now, var(--bg));
+  stroke-linejoin: round;
+  stroke-width: 4px;
+}
+.wb-connector:focus-visible {
+  outline: none;
+}
+.wb-connector:focus-visible path {
+  stroke: var(--accent);
+  stroke-width: 2.5;
 }
 
 /* Contraste élevé : les teintes s'effacent, les traits restent nets. */
@@ -365,6 +456,104 @@
   cursor: nesw-resize;
 }
 
+/* Connecteur choisi (lot W1.4) : il n'a pas de boîte. Son tracé est souligné, chaque bout a sa
+   poignée, et seuls les poignées et le champ de l'étiquette prennent le pointeur : ce qui est
+   sous le tracé reste à portée. */
+.wb-connector-box,
+.wb-link-ghost {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  width: 0;
+  height: 0;
+  outline: none;
+  pointer-events: none;
+}
+.wb-connector-trace {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+}
+.wb-connector-trace path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-linecap: round;
+  stroke-opacity: 0.45;
+  stroke-width: 5;
+  vector-effect: non-scaling-stroke;
+}
+.wb-connector-box:focus-visible .wb-connector-trace path {
+  stroke-opacity: 0.8;
+}
+/* Bout tiré : le lien en cours le montre ; le cadre reste là, invisible, pour tenir le geste. */
+.wb-connector-box.dragging {
+  opacity: 0;
+}
+/* Poignée d'un bout : centrée sur l'accroche. Sa zone de toucher (44 px) se réduit quand les deux
+   bouts sont proches à l'écran, pour ne pas recouvrir celle de l'autre (`endReach`). */
+.wb-end {
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  cursor: grab;
+  pointer-events: auto;
+}
+.wb-end::after {
+  inset: calc(-1 * var(--wb-end-reach, 15px));
+}
+.wb-label-edit {
+  position: absolute;
+  min-width: 140px;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+}
+.wb-editor.wb-label-editor {
+  padding: 2px 8px;
+  border: var(--border-line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-sm);
+  color: var(--text);
+  font-size: 0.8125rem;
+  text-align: center;
+  user-select: text;
+}
+.wb-editor.wb-label-editor:focus-visible {
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+/* Lien en train de se faire : son tracé, l'objet d'où il part, celui qu'il vise et ses quatre
+   accroches. */
+.wb-link-ghost .wb-connector-trace path {
+  stroke-dasharray: 6 5;
+  stroke-opacity: 0.9;
+  stroke-width: 2;
+}
+.wb-link-object {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid var(--accent);
+  border-radius: var(--radius-sm);
+}
+.wb-link-object.source {
+  border-style: dashed;
+}
+.wb-link-dot {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--bg-elev);
+}
+.wb-link-dot.active {
+  background: var(--accent);
+}
+
 /* Barre flottante de la sélection (§ 7) : la carte de la palette, posée près de ce qui est
    choisi. Elle passe sur deux rangées quand le canevas est étroit. */
 .wb-bar-place {
@@ -395,6 +584,12 @@
 }
 .wb-bar .segmented button {
   font-size: 0.75rem;
+}
+/* Choix à icônes (tracé et flèche d'un connecteur) : la largeur d'un bouton d'icône. */
+.wb-bar .segmented button:has(svg) {
+  justify-content: center;
+  min-width: var(--control-h);
+  padding: 0;
 }
 .wb-bar-font {
   min-width: 96px;
@@ -634,39 +829,22 @@
 }
 
 /* Canevas étroit (fenêtre étroite ou panneaux ouverts) : les outils passent à gauche pour ne pas
-   toucher le zoom ; plus étroit encore, le zoom monte au-dessus d'eux. */
-@container wb (max-width: 740px) {
-  .wb-palette {
-    left: 16px;
-    transform: none;
-  }
+   toucher le zoom ; plus étroit encore, le zoom monte au-dessus d'eux. La vue le décide en
+   mesurant la palette et le zoom (`controlsLayout`, `geometry.ts`) : un seuil écrit ici ne
+   suivrait ni un outil de plus, ni les commandes de 44 px au doigt. */
+.wb-stage:is([data-controls='left'], [data-controls='stacked']) .wb-palette {
+  left: 16px;
+  transform: none;
 }
-@container wb (max-width: 520px) {
-  .wb-corner {
-    bottom: calc(16px + var(--wb-control) + 16px);
-  }
-  .wb-minimap {
-    bottom: calc(16px + (var(--wb-control) + 16px) * 2);
-  }
+.wb-stage[data-controls='stacked'] .wb-corner {
+  bottom: calc(16px + var(--wb-control) + 16px);
+}
+.wb-stage[data-controls='stacked'] .wb-minimap {
+  bottom: calc(16px + (var(--wb-control) + 16px) * 2);
 }
 @media (pointer: coarse) {
   .wb-shell {
     --wb-control: 44px;
-  }
-  /* Commandes de 44 px : les mêmes replis, plus tôt. */
-  @container wb (max-width: 900px) {
-    .wb-palette {
-      left: 16px;
-      transform: none;
-    }
-  }
-  @container wb (max-width: 680px) {
-    .wb-corner {
-      bottom: calc(16px + var(--wb-control) + 16px);
-    }
-    .wb-minimap {
-      bottom: calc(16px + (var(--wb-control) + 16px) * 2);
-    }
   }
   /* Bords d'un cadre choisi : plus larges au doigt. */
   .wb-edge:is(.top, .bottom) {

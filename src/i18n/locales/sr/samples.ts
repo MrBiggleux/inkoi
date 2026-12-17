@@ -577,6 +577,7 @@ export const samples: Messages['samples'] = {
       heading: 'Šta zadržavamo',
       leadsTo: 'vodi do',
       later: 'Kasnije: verzija za tablet',
+      launch: 'Puštanje u rad',
     },
     byStatus: 'Po statusu',
     notes: {

@@ -23,6 +23,8 @@ export const whiteboard = {
     note: 'Post-it',
     shape: 'Forme',
     text: 'Texte',
+    connector:
+      'Connecteur : glisser d’un objet à un autre pour les relier, ou toucher l’un puis l’autre',
     shapeKind: 'Forme à poser',
     options: 'Réglages de l’outil',
     ink: 'Encre',
@@ -93,6 +95,14 @@ export const whiteboard = {
     front: 'Devant les autres objets (l’encre reste au-dessus)',
     back: 'Derrière les autres objets',
     delete: 'Supprimer',
+    path: 'Tracé du connecteur',
+    arrow: 'Flèche',
+    dashed: 'Pointillés',
+    connectorLabel: 'Écrire l’étiquette',
+    relink: {
+      from: 'Changer l’objet de départ',
+      to: 'Changer l’objet d’arrivée',
+    },
   },
   align: {
     left: 'Aligner à gauche',
@@ -118,6 +128,7 @@ export const whiteboard = {
     frame: 'Cadre',
     frameHint: 'Une zone titrée, qui entre dans le plan',
     shapes: 'Formes',
+    library: 'Bibliothèque de formes',
     media: 'Images',
     image: 'Image',
     imageHint: 'Depuis un fichier',
@@ -133,6 +144,37 @@ export const whiteboard = {
     frame: 'Cadre',
     unknown: 'Objet créé par une version plus récente d’Inkoi',
     connector: 'Connecteur',
+  },
+  paths: {
+    straight: 'Droit',
+    step: 'À angles droits',
+    curve: 'Courbe',
+  },
+  arrows: {
+    none: 'Sans flèche',
+    start: 'Flèche au départ',
+    end: 'Flèche à l’arrivée',
+    both: 'Flèche aux deux bouts',
+  },
+  connector: {
+    name: 'Connecteur de {from} à {to}',
+    away: 'un objet hors de l’écran',
+    gone: 'un objet disparu',
+    editor: 'Étiquette du connecteur',
+    keyboard:
+      'Entrée pour écrire l’étiquette, Suppr pour effacer, Échap pour désélectionner. Le tracé, la flèche et les objets reliés se changent dans la barre de la sélection.',
+  },
+  link: {
+    start:
+      'Relier : Tab pour choisir l’autre objet, les flèches pour choisir un côté, Entrée pour relier, Échap pour abandonner.',
+    target: 'Vers : {to}',
+    sides: {
+      top: 'Côté du haut',
+      right: 'Côté droit',
+      bottom: 'Côté du bas',
+      left: 'Côté gauche',
+      auto: 'Côté qui fait face à l’autre objet',
+    },
   },
   imagesOnly: 'Seules les images se déposent sur un tableau blanc.',
   edge: 'Bord du tableau atteint : la sélection ne peut pas aller plus loin.',

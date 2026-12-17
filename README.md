@@ -143,9 +143,12 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   textes, formes de base, cadres et images** (en pièces jointes) à poser, déplacer, redimensionner, faire pivoter
   et empiler, teintes du thème, gras et taille du texte, **barre flottante** de la sélection (teinte, contour ou
   remplissage, police, aligner, devant ou derrière, supprimer), **collage** d'une image, d'un texte ou d'objets
-  copiés d'un tableau, dépôt d'un fichier d'image, onglet Insérer ; la dernière vue est gardée sur l'appareil, le
-  tableau est rangé par régions et synchronisé région par région, le texte d'un objet fusionné comme celui d'un
-  document
+  copiés d'un tableau, dépôt d'un fichier d'image, onglet Insérer avec **toute la bibliothèque de formes** des
+  diagrammes (clic ou glisser) ; **connecteurs** entre objets (droits, à angles droits ou courbes, flèches,
+  pointillés, teinte, étiquette écrite sur place), qui suivent leurs objets, se rattachent par leurs bouts, se
+  créent au clavier, et restent, en pointillés, quand un objet relié est supprimé ; la dernière vue est gardée
+  sur l'appareil, le tableau est rangé par régions et synchronisé région par région, le texte d'un objet fusionné
+  comme celui d'un document
 - 📊 **Tableur** : formules type Excel (`=SOMME(B2:B7)`, `SI`, `NB.SI`, `ARRONDI`… en français ou en anglais, séparateur `;` ou `,`),
   formats monétaire / pourcentage, copier-coller avec Excel, annulation, graphiques (barres, courbes, aires, anneau),
   **classeurs de plusieurs feuilles** (onglets à renommer, déplacer, supprimer ; formules entre feuilles `=Ventes!B3`),

@@ -2586,6 +2586,76 @@ fn run(dir: &Path) {
                 if same { "identique" } else { "différent" },
             )),
         );
+        // Lot W1.4 : un post-it relié à cinquante connecteurs, déplacé. Mesuré en dernier : les lignes
+        // d'avant lui se mesurent sur le même tableau qu'avant ce lot. La vue écrit le post-it et
+        // ses cinquante connecteurs (le dernier point connu de leurs bouts) en une écriture.
+        let hub = json!({ "id": "mesure-moyeu", "type": "note", "x": 100.0, "y": 100.0, "width": 200,
+                          "height": 200, "text": "Moyeu", "fontSize": 20 });
+        let spokes: Vec<serde_json::Value> = (0..50)
+            .map(|n| {
+                json!({ "id": format!("mesure-rayon-{n}"), "type": "connector",
+                        "from": { "item": "mesure-moyeu", "point": { "x": 300.0, "y": 200.0 } },
+                        "to": { "item": format!("mesure-bout-{n}"), "point": { "x": 600.0, "y": 100.0 * n as f64 } },
+                        "path": "curve", "arrow": "end", "dashed": false, "hue": null, "label": "" })
+            })
+            .collect();
+        let ends: Vec<serde_json::Value> = (0..50)
+            .map(|n| {
+                json!({ "id": format!("mesure-bout-{n}"), "type": "note", "x": 600.0,
+                        "y": 100.0 * n as f64, "width": 100, "height": 80, "text": "", "fontSize": 20 })
+            })
+            .collect();
+        store
+            .whiteboard_write(
+                board,
+                WhiteboardWrite {
+                    items: [vec![hub.clone()], ends, spokes.clone()].concat(),
+                    ..Default::default()
+                },
+            )
+            .expect("moyeu");
+        let mut step = 0.0;
+        let (cold, warm, linked) = twice(|| {
+            step += 40.0;
+            let mut items = vec![hub.clone()];
+            items[0]["y"] = json!(100.0 + step);
+            for spoke in &spokes {
+                let mut spoke = spoke.clone();
+                spoke["from"]["point"]["y"] = json!(200.0 + step);
+                items.push(spoke);
+            }
+            let written = store
+                .whiteboard_write(
+                    board,
+                    WhiteboardWrite {
+                        items,
+                        ..Default::default()
+                    },
+                )
+                .expect("déplacement relié");
+            written.ends.len()
+        });
+        add(
+            "Post-it relié à 50 connecteurs déplacé (51 objets écrits)",
+            (cold, warm),
+            Some(50.0),
+            note(format!(
+                "le post-it et ses connecteurs en une écriture, l'état de l'enveloppe amendé une fois ; {linked} bouts dits à la réponse"
+            )),
+        );
+        let (cold, warm, lost) = twice(|| {
+            store.get_page_light(board).expect("tableau").content["lostEnds"]
+                .as_array()
+                .map_or(0, Vec::len)
+        });
+        add(
+            "Ouverture du tableau de référence, connecteurs du moyeu compris",
+            (cold, warm),
+            Some(400.0),
+            note(format!(
+                "page légère et bouts disparus ({lost}) de 200 connecteurs : l'index, aucune région"
+            )),
+        );
         board_summary = format!(
             "Tableau blanc de référence : {} objets dont {strokes} tracés, sur {} régions ; contenu JSON {:.1} Mo ; \
              états Yjs {:.1} Mo en {} états (enveloppe {:.0} ko, région médiane {:.0} ko, la plus lourde {:.0} ko).\n",

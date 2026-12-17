@@ -107,6 +107,10 @@ fn content(store: &SqliteStore, id: &str) -> Value {
     store.get_page(id).unwrap().content
 }
 
+fn content_of(store: &SqliteStore, id: &str) -> Value {
+    content(store, id)
+}
+
 fn one_note(text: &str) -> Value {
     let mut n1 = note("n1", 0.0, 0.0, text);
     n1["z"] = json!("a0");
@@ -734,6 +738,148 @@ fn frames_connectors_and_the_background_merge_in_the_envelope() {
         assert!(store.search("mène", 10).unwrap().is_empty());
     }
     assert_eq!(content(&a, &id), content(&b, &id));
+}
+
+/// ADR 0023 §3, critère du lot W1.4 : « un objet supprimé sur un autre appareil ne fait perdre
+/// aucun connecteur ». Le connecteur reste, son bout est dit disparu, et redevient présent quand
+/// l'objet revient.
+#[test]
+fn an_item_removed_on_another_device_loses_no_connector() {
+    let lost = |store: &SqliteStore, id: &str| store.get_page_light(id).unwrap().content["lostEnds"].clone();
+    let (a, b, id) = twins(sample());
+    exchange(&a, &b);
+    let k1 = item(&a, &id, "k1").unwrap();
+    let n2 = item(&b, &id, "n2").unwrap();
+    assert_eq!(lost(&a, &id), json!([]));
+    // B supprime le post-it du bout d'arrivée ; A, hors ligne, renomme le connecteur.
+    remove(&b, &id, "n2");
+    write(&a, &id, vec![with(k1.clone(), "label", json!("mène toujours à"))]);
+    exchange(&a, &b);
+    for store in [&a, &b] {
+        let kept = item(store, &id, "k1").expect("le connecteur est gardé");
+        assert_eq!(kept["label"], "mène toujours à");
+        assert_eq!(kept["to"], k1["to"], "son dernier point connu aussi");
+        assert_eq!(item(store, &id, "n2"), None);
+        assert_eq!(lost(store, &id), json!(["n2"]));
+    }
+    // B annule sa suppression : le bout revient sur les deux appareils.
+    write(&b, &id, vec![n2]);
+    exchange(&a, &b);
+    for store in [&a, &b] {
+        assert_eq!(lost(store, &id), json!([]));
+    }
+    // Les deux bouts supprimés, chacun sur un appareil : le connecteur reste entre ses deux points.
+    remove(&a, &id, "n1");
+    remove(&b, &id, "n2");
+    exchange(&a, &b);
+    for store in [&a, &b] {
+        assert_eq!(lost(store, &id), json!(["n1", "n2"]));
+        assert_eq!(item(store, &id, "k1").unwrap()["from"], k1["from"]);
+    }
+    assert_eq!(content(&a, &id), content(&b, &id));
+}
+
+/// Relecture du lot W1.4 : un appareil rattache le bout d'un connecteur à un autre objet ; l'autre,
+/// au même moment, déplace l'ancien objet, ce qui réécrit le dernier point connu de ce bout. Le
+/// rattachement est un geste voulu, le point une réécriture automatique : le premier ne doit
+/// jamais être effacé par la seconde, quel que soit l'appareil qui écrit en dernier. Dans l'état
+/// Yjs, le point d'un bout est donc un champ à lui (`from.point`), à côté de `item` et `side`.
+#[test]
+fn a_relinked_end_survives_a_move_of_its_former_object_elsewhere() {
+    let content = || {
+        let mut k1 = json!({ "id": "k1", "type": "connector", "z": "a9",
+            "from": { "item": "n1", "point": { "x": 200, "y": 100 } },
+            "to": { "item": "n2", "point": { "x": 5000, "y": -2900 } },
+            "path": "curve", "arrow": "end", "dashed": false, "hue": null, "label": "" });
+        k1["futur"] = json!(1);
+        let mut items = sample()["items"].as_array().unwrap().clone();
+        items.retain(|item| item["id"] != "k1");
+        items.push(k1);
+        json!({ "schema": 1, "items": items })
+    };
+    // Les deux rôles, échangés : le dernier écrivain de chaque champ change.
+    for relinker_first in [true, false] {
+        let (a, b, id) = twins(content());
+        exchange(&a, &b);
+        let (relinker, mover) = if relinker_first { (&a, &b) } else { (&b, &a) };
+        let k1 = item(relinker, &id, "k1").unwrap();
+        // Rattaché à la forme `f1`, côté gauche, son point posé sur elle.
+        let mut relinked = k1.clone();
+        relinked["from"] = json!({ "item": "f1", "side": "left", "point": { "x": 300, "y": 45 } });
+        write(relinker, &id, vec![relinked]);
+        // De l'autre côté, `n1` déplacé : le connecteur est réécrit, son point avec lui.
+        let mut moved = item(mover, &id, "n1").unwrap();
+        moved["y"] = json!(400);
+        let mut followed = item(mover, &id, "k1").unwrap();
+        followed["from"]["point"] = json!({ "x": 200, "y": 500 });
+        write(mover, &id, vec![moved, followed]);
+        exchange(&a, &b);
+        exchange(&a, &b);
+        for store in [&a, &b] {
+            let merged = item(store, &id, "k1").unwrap();
+            assert_eq!(merged["from"]["item"], "f1", "rattachement perdu ({relinker_first})");
+            assert_eq!(merged["from"]["side"], "left");
+            // Le point est celui du dernier écrivain de ce seul champ : périmé peut-être, jamais
+            // absent, et remis à jour à la prochaine écriture du connecteur.
+            assert!(merged["from"]["point"].is_object(), "{merged}");
+            assert_eq!(merged["futur"], 1, "champ inconnu gardé");
+            assert!(
+                merged.get("from.point").is_none(),
+                "le champ de l'état ne sort pas du cœur"
+            );
+        }
+        assert_eq!(content_of(&a, &id), content_of(&b, &id));
+    }
+}
+
+/// Le dernier point connu reste aussi dans `from` à chaque changement de l'objet ou du côté : une
+/// version d'avant ce lot, qui ne connaît pas `from.point`, garde un point pour dessiner le bout.
+/// Seul le point qui suit un déplacement ne réécrit plus `from`.
+#[test]
+fn an_older_reader_still_finds_a_point_in_the_end() {
+    let (a, _, id) = twins(sample());
+    let raw = |store: &SqliteStore, end: &str| -> Value {
+        let state = store.read_doc_state(&id).unwrap().unwrap().state;
+        let doc = Doc::new();
+        load_into(&doc, &[&state]).unwrap();
+        let map = doc.get_or_insert_map(WB_ITEMS);
+        let txn = doc.transact();
+        let Some(Out::YMap(fields)) = map.get(&txn, "k1") else {
+            panic!("carte de champs attendue");
+        };
+        match fields.get(&txn, end) {
+            Some(Out::Any(Any::String(json))) => serde_json::from_str(&json).unwrap(),
+            _ => Value::Null,
+        }
+    };
+    let mut k1 = item(&a, &id, "k1").unwrap();
+    k1["from"]["point"] = json!({ "x": 210, "y": 110 });
+    write(&a, &id, vec![k1.clone()]);
+    // Le point a changé, pas l'objet : `from` garde le point d'avant, `from.point` le nouveau.
+    assert_eq!(
+        raw(&a, "from"),
+        json!({ "item": "n1", "side": "right", "point": { "x": 200, "y": 100 } })
+    );
+    assert_eq!(raw(&a, "from.point"), json!({ "x": 210, "y": 110 }));
+    assert_eq!(
+        item(&a, &id, "k1").unwrap()["from"]["point"],
+        json!({ "x": 210, "y": 110 })
+    );
+    // Rattaché : `from` est réécrit en entier, point du moment compris.
+    k1["from"] = json!({ "item": "f1", "point": { "x": 300, "y": 45 } });
+    write(&a, &id, vec![k1.clone()]);
+    assert_eq!(raw(&a, "from"), json!({ "item": "f1", "point": { "x": 300, "y": 45 } }));
+    // Un bout sans point : aucun champ de point ; un bout abîmé reste tel quel.
+    k1["from"] = json!({ "item": "f1" });
+    k1["to"] = json!("abîmé");
+    write(&a, &id, vec![k1]);
+    assert_eq!(raw(&a, "from.point"), Value::Null);
+    assert_eq!(raw(&a, "to"), json!("abîmé"));
+    let read = item(&a, &id, "k1").unwrap();
+    assert_eq!(
+        (&read["from"], &read["to"]),
+        (&json!({ "item": "f1" }), &json!("abîmé"))
+    );
 }
 
 #[test]

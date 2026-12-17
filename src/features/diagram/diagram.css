@@ -315,154 +315,7 @@ textarea.dg-editor {
   stroke: var(--dg-edge);
 }
 
-/* Bibliothèque des formes (ShapePalette.tsx) */
-.dg-palette {
-  display: flex;
-  flex: 0 0 216px;
-  flex-direction: column;
-  min-height: 0;
-  border: var(--border-line);
-  border-radius: var(--radius);
-  background: var(--bg-elev);
-}
-.dg-palette.collapsed {
-  flex-basis: auto;
-  padding: 4px;
-}
-.dg-palette-head {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 6px;
-  border-bottom: var(--border-line);
-}
-.dg-palette-search {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  padding-left: 6px;
-  color: var(--text-faint);
-}
-.dg-palette-search .input {
-  flex: 1;
-  min-width: 0;
-  min-height: 36px;
-}
-.dg-palette-scroll {
-  flex: 1;
-  min-height: 0;
-  padding: 4px 6px 8px;
-  overflow-y: auto;
-}
-.dg-palette-section + .dg-palette-section {
-  margin-top: 2px;
-}
-.dg-palette-title {
-  margin: 0;
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-.dg-palette-title button,
-.dg-palette-title.static {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  width: 100%;
-  min-height: 36px;
-  padding: 0 4px;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--text-muted);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.dg-palette-title.static {
-  cursor: default;
-}
-.dg-palette-title button:hover {
-  background: var(--bg-hover);
-  color: var(--text);
-}
-.dg-palette-title button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-.dg-palette-title .chevron {
-  flex: none;
-  transition: transform 0.15s ease;
-}
-.dg-palette-title button[aria-expanded='true'] .chevron {
-  transform: rotate(90deg);
-}
-.dg-palette-title .count {
-  margin-left: auto;
-  color: var(--text-faint);
-  font-weight: 400;
-}
-.dg-palette-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, 44px);
-  gap: 2px;
-  padding: 2px 0 6px;
-}
-.dg-palette-empty,
-.dg-palette-hint {
-  margin: 0;
-  padding: 8px;
-  color: var(--text-faint);
-  font-size: 0.75rem;
-}
-.dg-palette-hint {
-  border-top: var(--border-line);
-}
-.dg-palette-item {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--text-muted);
-  cursor: grab;
-}
-.dg-palette-item:hover {
-  background: var(--bg-hover);
-  color: var(--text);
-}
-.dg-palette-item:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-.dg-icon .dg-outline {
-  fill: var(--bg);
-  stroke: currentColor;
-}
-.dg-icon .dg-outline,
-.dg-icon .dg-detail,
-.dg-icon .dg-solid {
-  vector-effect: non-scaling-stroke;
-}
-.dg-icon .dg-detail {
-  stroke: currentColor;
-}
-.dg-icon .dg-solid {
-  fill: currentColor;
-}
-.dg-icon .dg-outline.ghost {
-  fill: none;
-  stroke: none;
-}
-.dg-icon text {
-  fill: currentColor;
-  font-size: 1.875rem;
-  font-weight: 700;
-}
+/* La bibliothèque des formes (`ShapePalette.tsx`) a sa feuille : `shapePalette.css`. */
 
 .dg-empty {
   position: absolute;
@@ -613,21 +466,8 @@ textarea.dg-editor {
     flex-direction: column;
     height: calc(100vh - 180px);
   }
-  .dg-palette {
-    flex: 0 0 auto;
-    max-height: 38%;
-  }
-  .dg-palette.collapsed {
-    align-self: flex-start;
-  }
   .dg-hint {
     display: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .dg-palette-title .chevron {
-    transition: none;
   }
 }
 
@@ -839,7 +679,6 @@ textarea.dg-editor {
   min-height: 28px;
 }
 @media (pointer: coarse) {
-  .dg-palette-title button,
   .dg-tool,
   .dg-import {
     min-width: 44px;

@@ -345,7 +345,7 @@ export const en: HelpContent = {
       summary:
         'An endless canvas to draw on with a pen, a mouse or a finger: panning, zoom, ink, eraser and lasso.',
       keywords:
-        'whiteboard infinite canvas endless plane draw pen stylus ink highlighter eraser lasso zoom pan hand minimap frame sticky note shape text image paste tint align front back background dots grid lines show everything palm',
+        'whiteboard infinite canvas endless plane draw pen stylus ink highlighter eraser lasso zoom pan hand minimap frame sticky note shape text image paste tint align front back connector arrow link label shape library background dots grid lines show everything palm',
       blocks: [
         {
           type: 'p',
@@ -358,7 +358,8 @@ export const en: HelpContent = {
             '**Zooming**, from 2% to 800%: {key:mod} + wheel or pinch, under the pointer; {key:whiteboardZoom} on the keyboard. {key:whiteboardZoomReset} goes back to 100%, {key:whiteboardFit} shows the whole board, {key:whiteboardFitSelection} the selection. The **minimap** opens next to the zoom.',
             '**Drawing**: {key:boardPen} pen, {key:boardHighlighter} highlighter, {key:boardEraser} eraser (by stroke or by area), {key:boardLasso} lasso, {key:boardSelect} box selection. Click the pen or the highlighter again for its colour and thickness. Held still, a stroke becomes a clean line, arrow, rectangle or circle.',
             '**With a pen**: at the first pen stroke, “Pen only” turns on; the palm is ignored and a finger moves the view.',
-            '**Objects**: {key:whiteboardNote} sticky note, {key:whiteboardShape} shape (click the tool again to choose which one), {key:whiteboardFrame} frame, {key:whiteboardText} text. A click places the object, a drag gives it its size; the cursor is in its text straight away. The **Insert** tab offers the same, plus **images**. Ink is always drawn on top of objects.',
+            '**Objects**: {key:whiteboardNote} sticky note, {key:whiteboardShape} shape (click the tool again to choose which one), {key:whiteboardFrame} frame, {key:whiteboardText} text. A click places the object, a drag gives it its size; the cursor is in its text straight away. The **Insert** tab offers the same, plus **images** and the whole **shape library** of diagrams (flowchart, UML, network, pictograms…): a click places the shape in the middle of the view, a drag where you drop it. Ink is always drawn on top of objects.',
+            '**Connectors**: with the {key:whiteboardConnector} tool, drag from one object to another, or tap one then the other. A connector follows its objects when they move. Once selected, it has a handle at each end that you drag to another object (dropped on one of the four anchors, it picks that side); its bar sets the path (straight, right angles, curved), the arrow, dashes and tint, and Enter opens its label. On the keyboard: select an object, {key:whiteboardConnector}, Tab to the other one, Enter. If one of its objects is deleted, here or on another device, the connector stays, dashed up to where the object was.',
             '**Pasting** ({key:paste}): an image becomes an image, text a sticky note (long text, free text), objects copied from a board stay objects. An image file can also be dropped onto the board.',
             '**Selection**: the {key:boardSelect} tool picks what you touch, or boxes several things when you start from an empty spot; the lasso circles strokes and objects. Drag it to move it, its handles to resize or rotate it; Del removes it, {key:duplicate} duplicates it. The arrows move the selected object ({key:whiteboardMove}), {key:whiteboardEdit} opens its text. {key:undo} and {key:redo} undo and redo.',
             '**Selection bar**: tint, outline or fill, font, text size, bold, align, in front of or behind the other objects, delete. {key:whiteboardBar} takes the keyboard there.',
@@ -367,7 +368,7 @@ export const en: HelpContent = {
         },
         {
           type: 'p',
-          text: 'The last view (position and zoom) is kept on this device only: moving around does not change the board. Connectors of a board you received are shown in place; creating them, and exporting a board, will come in a later version. Whiteboards already created in a [diagram](#diagrams) can still be edited as before.',
+          text: 'The last view (position and zoom) is kept on this device only: moving around does not change the board. Exporting a board will come in a later version. Whiteboards already created in a [diagram](#diagrams) can still be edited as before.',
         },
       ],
     },

@@ -80,10 +80,17 @@ function reread(raw: RawItem, from?: BoardObject): BoardObject {
 export function newObject(
   kind: Placeable,
   at: Point | Rect,
-  options: { shape?: string; hue?: DiagramHue | null; text?: string; id?: string } = {},
+  options: {
+    shape?: string;
+    hue?: DiagramHue | null;
+    text?: string;
+    id?: string;
+    /** Taille d'un simple clic, à la place de celle du type (une forme de la bibliothèque). */
+    size?: readonly [number, number];
+  } = {},
 ): BoardObject {
   const id = options.id ?? crypto.randomUUID();
-  const [w, h] = SIZES[kind];
+  const [w, h] = options.size ?? SIZES[kind];
   const drawn = 'x0' in at && at.x1 - at.x0 >= MIN_SIDE && at.y1 - at.y0 >= MIN_SIDE;
   const point = 'x0' in at ? { x: (at.x0 + at.x1) / 2, y: (at.y0 + at.y1) / 2 } : at;
   const width = round(drawn ? (at as Rect).x1 - (at as Rect).x0 : w);

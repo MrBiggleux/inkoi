@@ -1,15 +1,24 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { RegionKey, WhiteboardBounds, WhiteboardRegionSummary } from '../types';
+import type {
+  RegionKey,
+  WhiteboardBounds,
+  WhiteboardRegionSummary,
+  WhiteboardWrite,
+} from '../types';
 import { createDemoBackend } from './demo';
 import {
   isValidKey,
   keyBetween,
+  lightWhiteboard,
+  lostEnds,
+  mergeWhiteboard,
   outsidePlane,
   placeItem,
   PLANE_LIMIT,
   REGION_SIZE,
+  writeWhiteboard,
 } from './demoWhiteboard';
 
 /**
@@ -33,6 +42,11 @@ const rules = JSON.parse(
   }[];
   between: { below: string | null; above: string | null; key: string }[];
   valid: { key: string; valid: boolean }[];
+  ends: {
+    content: unknown;
+    lost: string[];
+    steps: { write: WhiteboardWrite; ends: { item: string; present: boolean }[]; lost: string[] }[];
+  };
 };
 
 const close = (a: WhiteboardBounds | null, b: WhiteboardBounds | null) => {
@@ -57,6 +71,27 @@ describe('tableau blanc : règles du cœur imitées par le moteur de démonstrat
       ).toBe(true);
       expect(outsidePlane(expected.item), name).toBe(expected.outsidePlane);
     }
+  });
+
+  it('dit les mêmes bouts de connecteur disparus, à la lecture et après chaque écriture', () => {
+    // Lot W1.4 : le cœur rejoue une suite d'écritures et note ce qu'il répond (`ends`) et ce que
+    // dit ensuite la page légère (`lostEnds`). Le moteur de démonstration doit dire la même chose.
+    const light = (content: unknown) =>
+      (lightWhiteboard(content) as { lostEnds: string[] }).lostEnds;
+    let content = rules.ends.content;
+    expect(rules.ends.steps.length).toBeGreaterThan(5);
+    expect(light(content)).toEqual(rules.ends.lost);
+    for (const step of rules.ends.steps) {
+      const name = JSON.stringify(step.write);
+      const done = writeWhiteboard(content, step.write, 'tableau', 1, 'avant');
+      expect(done.written.ends, name).toEqual(step.ends);
+      content = done.content;
+      expect(light(content), name).toEqual(step.lost);
+    }
+    // Jamais enregistré : ni dans le contenu, ni par une page légère renvoyée telle quelle.
+    expect(content).not.toHaveProperty('lostEnds');
+    expect(mergeWhiteboard(content, lightWhiteboard(content))).not.toHaveProperty('lostEnds');
+    expect(lostEnds(content)).toEqual(rules.ends.steps.at(-1)!.lost);
   });
 
   it('calcule les mêmes clés d’empilement', () => {

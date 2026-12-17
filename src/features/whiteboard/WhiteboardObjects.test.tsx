@@ -1016,7 +1016,9 @@ describe('presse-papiers et dépôt', () => {
     Object.defineProperties(drop, {
       clientX: { value: x },
       clientY: { value: y },
-      dataTransfer: { value: { files: [photo()], items: [{ kind: 'file' }] } },
+      dataTransfer: {
+        value: { files: [photo()], items: [{ kind: 'file' }], types: ['Files'], getData: () => '' },
+      },
     });
     act(() => void live().dispatchEvent(drop));
     await settle();
@@ -1041,7 +1043,14 @@ describe('presse-papiers et dépôt', () => {
     Object.defineProperties(both, {
       clientX: { value: 600 },
       clientY: { value: 400 },
-      dataTransfer: { value: { files: [photo(), pdf], items: [{ kind: 'file' }] } },
+      dataTransfer: {
+        value: {
+          files: [photo(), pdf],
+          items: [{ kind: 'file' }],
+          types: ['Files'],
+          getData: () => '',
+        },
+      },
     });
     act(() => void live().dispatchEvent(both));
     await settle();
@@ -1083,7 +1092,15 @@ describe('panneaux et état vide', () => {
     key(editor()!, { key: 'Escape' });
     act(() => board().insert({ shape: 'star' }));
     await settle();
-    expect(written().items![0]).toMatchObject({ type: 'shape', shape: 'star', x: 330, y: 215 });
+    // Une forme de la bibliothèque prend la taille que la bibliothèque lui donne (110 × 104).
+    expect(written().items![0]).toMatchObject({
+      type: 'shape',
+      shape: 'star',
+      x: 355,
+      y: 208,
+      width: 110,
+      height: 104,
+    });
     key(editor()!, { key: 'Escape' });
     act(() => board().insert('frame'));
     await settle();

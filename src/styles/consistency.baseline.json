@@ -73,8 +73,8 @@
   },
   "features/diagram/diagram.css": {
     "fontWeight": 4,
-    "motion": 2,
-    "border": 1
+    "border": 1,
+    "motion": 1
   },
   "features/diagram/diagramAi.css": {
     "radius": 6,

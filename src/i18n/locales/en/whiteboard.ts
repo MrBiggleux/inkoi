@@ -20,6 +20,7 @@ export const whiteboard: Messages['whiteboard'] = {
     note: 'Sticky note',
     shape: 'Shape',
     text: 'Text',
+    connector: 'Connector: drag from one object to another to link them, or tap one then the other',
     shapeKind: 'Shape to place',
     options: 'Tool settings',
     ink: 'Ink',
@@ -91,6 +92,14 @@ export const whiteboard: Messages['whiteboard'] = {
     front: 'In front of the other objects (ink stays on top)',
     back: 'Behind the other objects',
     delete: 'Delete',
+    path: 'Connector path',
+    arrow: 'Arrow',
+    dashed: 'Dashed',
+    connectorLabel: 'Write the label',
+    relink: {
+      from: 'Change the start object',
+      to: 'Change the end object',
+    },
   },
   align: {
     left: 'Align left',
@@ -116,6 +125,7 @@ export const whiteboard: Messages['whiteboard'] = {
     frame: 'Frame',
     frameHint: 'A titled area, listed in the outline',
     shapes: 'Shapes',
+    library: 'Shape library',
     media: 'Images',
     image: 'Image',
     imageHint: 'From a file',
@@ -131,6 +141,37 @@ export const whiteboard: Messages['whiteboard'] = {
     frame: 'Frame',
     unknown: 'Object created by a newer version of Inkoi',
     connector: 'Connector',
+  },
+  paths: {
+    straight: 'Straight',
+    step: 'Right angles',
+    curve: 'Curved',
+  },
+  arrows: {
+    none: 'No arrow',
+    start: 'Arrow at the start',
+    end: 'Arrow at the end',
+    both: 'Arrow at both ends',
+  },
+  connector: {
+    name: 'Connector from {from} to {to}',
+    away: 'an off-screen object',
+    gone: 'a deleted object',
+    editor: 'Connector label',
+    keyboard:
+      'Enter to write the label, Delete to remove, Escape to deselect. The path, the arrow and the linked objects are changed in the selection bar.',
+  },
+  link: {
+    start:
+      'Link: Tab to choose the other object, arrows to choose a side, Enter to link, Escape to cancel.',
+    target: 'To: {to}',
+    sides: {
+      top: 'Top side',
+      right: 'Right side',
+      bottom: 'Bottom side',
+      left: 'Left side',
+      auto: 'Side facing the other object',
+    },
   },
   imagesOnly: 'Only images can be dropped onto a whiteboard.',
   edge: 'Edge of the board reached: the selection cannot go any further.',

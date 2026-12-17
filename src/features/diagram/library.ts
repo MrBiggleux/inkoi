@@ -263,6 +263,12 @@ const SPECS = {
 
 export type ShapeId = keyof typeof SPECS;
 
+/**
+ * Type de donnée d'une forme glissée de la bibliothèque vers un canevas (diagramme, tableau
+ * blanc) : sa valeur est l'identifiant de la forme.
+ */
+export const SHAPE_DRAG_TYPE = 'application/x-inkoi-shape';
+
 export interface ShapeDef extends ShapeSpec {
   id: ShapeId;
   layout: ShapeLayout;

@@ -260,6 +260,11 @@ const DEFS = {
   whiteboardShape: { combo: { key: 'R' } },
   whiteboardFrame: { combo: { key: 'F' } },
   whiteboardText: { combo: { key: 'T' } },
+  /**
+   * Connecteur (lot W1.4) : la lettre prend l'outil ; avec un objet choisi seul, elle commence un
+   * lien depuis lui, que Tab (l'autre objet) et Entrée finissent.
+   */
+  whiteboardConnector: { combo: { key: 'C' } },
   whiteboardMove: { combo: { key: 'ArrowRight' }, also: { shift: true, key: 'ArrowRight' } },
   whiteboardEdit: { combo: { key: 'Enter' } },
   whiteboardBar: { combo: { alt: true, key: 'F10' } },
@@ -389,6 +394,7 @@ export const SHORTCUT_GROUPS: {
       'whiteboardShape',
       'whiteboardFrame',
       'whiteboardText',
+      'whiteboardConnector',
       'whiteboardMove',
       'whiteboardEdit',
       'whiteboardBar',

@@ -2,13 +2,15 @@ import { ChevronRight, PanelLeftClose, PanelLeftOpen, Search, Type } from 'lucid
 import { memo, useMemo, useState, type DragEvent } from 'react';
 import { useT } from '@/i18n';
 import { shapeLabel } from './labels';
-import { CATEGORIES, SHAPE_IDS, shapeDef, type ShapeId } from './library';
+import { CATEGORIES, SHAPE_DRAG_TYPE, SHAPE_IDS, shapeDef, type ShapeId } from './library';
 import { rememberShape, setLibraryOpen, toggleCategory, useLibraryState } from './recentShapes';
 import { shapeGeometry } from './shapes';
 import { foldedIncludes, foldQuery } from '@/lib/fold';
+import './shapePalette.css';
 
-/** Type de donnée d'un glisser-déposer de forme vers le canevas. */
-export const SHAPE_DRAG_TYPE = 'application/x-inkoi-shape';
+// Type de donnée d'un glisser-déposer de forme vers le canevas : défini avec la bibliothèque,
+// pour qu'un canevas le lise sans charger ce panneau.
+export { SHAPE_DRAG_TYPE };
 
 /** Aperçu d'une forme (même géométrie que sur le canevas, réduite à la vignette). */
 const ShapeIcon = memo(function ShapeIcon({ shape }: { shape: ShapeId }) {
@@ -80,11 +82,17 @@ const ShapeTile = memo(function ShapeTile({ shape, label, addLabel, onAdd }: Til
  * Bibliothèque des formes, façon Visio / draw.io : recherche, formes récentes, catégories
  * repliables par type de diagramme. Un clic ajoute la forme au centre de la vue (et ouvre la
  * saisie de son texte) ; un glisser la pose où on la lâche.
+ *
+ * `embedded` : posée dans un panneau de la coque (onglet Insérer d'un tableau blanc, ADR 0023
+ * § 7) plutôt qu'à côté d'un canevas. Elle ne se replie pas (le panneau a déjà ses onglets) et
+ * n'affiche pas de phrase d'aide en permanence (docs/UI.md § 3).
  */
 export const ShapePalette = memo(function ShapePalette({
   onAdd,
+  embedded = false,
 }: {
   onAdd: (shape: ShapeId) => void;
+  embedded?: boolean;
 }) {
   const t = useT();
   const { recent, open, panelOpen } = useLibraryState();
@@ -110,7 +118,7 @@ export const ShapePalette = memo(function ShapePalette({
     </div>
   );
 
-  if (!panelOpen)
+  if (!panelOpen && !embedded)
     return (
       <div className="dg-palette collapsed">
         <button
@@ -127,7 +135,7 @@ export const ShapePalette = memo(function ShapePalette({
     );
 
   return (
-    <aside className="dg-palette" aria-label={t('diagram.library')}>
+    <aside className={`dg-palette${embedded ? ' embedded' : ''}`} aria-label={t('diagram.library')}>
       <div className="dg-palette-head">
         <label className="dg-palette-search">
           <Search size={14} aria-hidden />
@@ -146,16 +154,18 @@ export const ShapePalette = memo(function ShapePalette({
             }}
           />
         </label>
-        <button
-          type="button"
-          className="icon-btn dg-tool"
-          title={t('diagram.hideLibrary')}
-          aria-label={t('diagram.hideLibrary')}
-          aria-expanded
-          onClick={() => setLibraryOpen(false)}
-        >
-          <PanelLeftClose size={17} aria-hidden />
-        </button>
+        {!embedded && (
+          <button
+            type="button"
+            className="icon-btn dg-tool"
+            title={t('diagram.hideLibrary')}
+            aria-label={t('diagram.hideLibrary')}
+            aria-expanded
+            onClick={() => setLibraryOpen(false)}
+          >
+            <PanelLeftClose size={17} aria-hidden />
+          </button>
+        )}
       </div>
       <div className="dg-palette-scroll">
         {found ? (
@@ -196,7 +206,7 @@ export const ShapePalette = memo(function ShapePalette({
           </>
         )}
       </div>
-      <p className="dg-palette-hint">{t('diagram.dragHint')}</p>
+      {!embedded && <p className="dg-palette-hint">{t('diagram.dragHint')}</p>}
     </aside>
   );
 });

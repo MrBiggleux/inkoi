@@ -1,16 +1,19 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { usePendingEdit } from '@/lib/hooks';
 import { isMac } from '@/lib/platform';
-import type { BoardObject } from './model';
 import { mergeText } from './objects';
 
 /** Attente après la dernière frappe avant de l'écrire : une rafale fait une seule écriture. */
 export const TEXT_DELAY = 400;
 
 interface Props {
-  /** L'objet tel que le tableau l'a : son texte change quand un autre appareil l'écrit. */
-  object: BoardObject;
+  /** Le texte tel que le tableau l'a : il change quand un autre appareil l'écrit. */
+  text: string;
+  /** Une seule ligne (titre d'un cadre, étiquette d'un connecteur) : Entrée termine. */
+  single: boolean;
   label: string;
+  /** Classe de plus sur le champ (l'étiquette d'un connecteur a sa place à elle). */
+  className?: string;
   /** Écrit le texte tapé (une écriture du tableau, hors du geste). */
   onText: (text: string) => unknown;
   /**
@@ -21,7 +24,8 @@ interface Props {
 }
 
 /**
- * Texte d'un objet en cours d'écriture (ADR 0023 § 4). L'interface envoie le texte entier, le
+ * Texte d'un objet, ou étiquette d'un connecteur, en cours d'écriture (ADR 0023 § 4).
+ * L'interface envoie le texte entier, le
  * cœur en déduit la différence pour son `Y.Text`.
  *
  * - **Écrit en différé** : `TEXT_DELAY` ms après la dernière frappe, comme dans les documents.
@@ -34,15 +38,14 @@ interface Props {
  * l'objet à chaque frappe et replacerait le curseur ; ici React ne touche à sa valeur que pour
  * y fusionner un texte venu d'ailleurs.
  */
-export function ObjectEditor({ object, label, onText, onDone }: Props) {
+export function ObjectEditor({ text, single, label, className, onText, onDone }: Props) {
   const ref = useRef<HTMLTextAreaElement & HTMLInputElement>(null);
   /** Ce qui est tapé, gardé hors du DOM : lu encore quand le champ disparaît. */
-  const draft = useRef(object.text);
+  const draft = useRef(text);
   /** Le texte que le tableau a : celui d'ici une fois écrit, ou celui d'un autre appareil. */
-  const known = useRef(object.text);
+  const known = useRef(text);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const done = useRef(false);
-  const single = object.kind === 'frame';
 
   const write = useRef(onText);
   const finished = useRef(onDone);
@@ -79,7 +82,7 @@ export function ObjectEditor({ object, label, onText, onDone }: Props) {
   // Texte changé hors d'ici (journal d'un autre appareil, écriture refusée) : fusionné avec ce
   // qui est tapé. Le texte écrit d'ici revient à l'identique : rien à faire.
   useLayoutEffect(() => {
-    const remote = object.text;
+    const remote = text;
     if (remote === known.current) return;
     const element = ref.current;
     const cursor = element?.selectionStart ?? draft.current.length;
@@ -125,8 +128,8 @@ export function ObjectEditor({ object, label, onText, onDone }: Props) {
 
   const props = {
     ref,
-    className: 'wb-editor',
-    defaultValue: object.text,
+    className: className ? `wb-editor ${className}` : 'wb-editor',
+    defaultValue: text,
     'aria-label': label,
     spellCheck: true,
     onInput: (event: React.FormEvent<HTMLTextAreaElement | HTMLInputElement>) => {

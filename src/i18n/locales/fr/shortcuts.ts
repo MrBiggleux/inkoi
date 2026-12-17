@@ -115,6 +115,8 @@ export const shortcuts = {
     whiteboardShape: 'Tableau blanc : forme',
     whiteboardFrame: 'Tableau blanc : cadre',
     whiteboardText: 'Tableau blanc : texte',
+    whiteboardConnector:
+      'Tableau blanc : connecteur (avec un objet choisi : le relier à un autre, Tab puis Entrée)',
     whiteboardMove: 'Tableau blanc : déplacer l’objet choisi (flèches ; avec Maj, grand pas)',
     whiteboardEdit: 'Tableau blanc : écrire dans l’objet choisi',
     whiteboardBar: 'Tableau blanc : aller à la barre de la sélection',

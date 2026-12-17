@@ -2,9 +2,9 @@
 
 Contenu JSON d'une page de type `whiteboard` (ADR 0023 § 3, lot W1.1, #619) : un plan sans pages, où l'on pose
 des tracés, des post-its, des formes, des textes, des images, des cadres et des connecteurs. Le cœur Rust en est
-la source de vérité : il valide le contenu, range les objets, tient l'empilement et les bornes
-(`crates/inkoi-core/src/whiteboard.rs`, `content.rs`). La vue (`src/features/whiteboard/`, lots W1.2 et W1.3, #620
-et #621) le lit par régions et l'écrit objet par objet (« Ce que fait la vue », plus bas).
+la source de vérité : il valide le contenu, range les objets, tient l'empilement et les bornes, et dit quels bouts
+de connecteur ont disparu (`crates/inkoi-core/src/whiteboard.rs`, `content.rs`). La vue (`src/features/whiteboard/`,
+lots W1.2 à W1.4, #620 à #622) le lit par régions et l'écrit objet par objet (« Ce que fait la vue », plus bas).
 
 ```jsonc
 {
@@ -196,7 +196,8 @@ fois ; le second reçoit ce nouvel identifiant à la prochaine écriture qui nom
 
 - **Ouvrir** (`pages_get`, `get_page_light` dans le cœur) rend l'enveloppe, plus `regions` : pour chaque région, `{ rx, ry, count,
 bounds }`, sans ses objets. `bounds` (`minX`, `minY`, `maxX`, `maxY`) est absent si aucun objet de la région
-  n'a de boîte.
+  n'a de boîte. Et `lostEnds` (lot W1.4) : les identifiants, triés, que vise un bout de connecteur (`from.item`,
+  `to.item`) et que le tableau n'a plus, ni dans l'enveloppe ni dans une région (« Connecteurs », plus bas).
 - **Lire** : `whiteboards_regions(pageId, regions)` rend les objets des régions demandées (l'écran et sa
   couronne). Une région vide ou inconnue rend une liste vide.
 - **Écrire** : `whiteboards_write(pageId, write)`, en une transaction.
@@ -216,11 +217,12 @@ bounds }`, sans ses objets. `bounds` (`minX`, `minY`, `maxX`, `maxY`) est absent
   ne réécrit que les régions touchées, tient leurs bornes, le texte cherché et les états Yjs. Un objet qui change
   de région en change dans la même transaction. La réponse : `items` (`id`, `z`, `region` ; absente pour un cadre
   ou un connecteur), `regions` (résumé des régions réécrites ; `count` à 0 pour une région vidée), `renamed`,
-  `updatedAt`. Une écriture sans effet (objet renvoyé tel quel, retrait d'un objet absent, écriture vide) ne
+  `ends` (lot W1.4 : `{ item, present }` pour chaque objet visé par un bout de connecteur dont l'écriture a pu
+  changer l'état, voir « Connecteurs »), `updatedAt`. Une écriture sans effet (objet renvoyé tel quel, retrait d'un objet absent, écriture vide) ne
   réécrit aucune région et rend la date que le tableau avait : elle ne change pas.
 
 - **Écrire la page** (`pages_update`) avec un contenu qui porte `regions` n'écrit que l'enveloppe : les objets
-  des régions restent ceux de la table. Un tel contenu qui porterait un objet de région est refusé
+  des régions restent ceux de la table, et `lostEnds`, qui n'est pas un champ du tableau, n'est pas écrit. Un tel contenu qui porterait un objet de région est refusé
   (`invalidContent`), il y serait perdu sans bruit. Sans `regions`, c'est la forme d'échange : tout le tableau
   est remplacé (version restaurée, import, synchronisation).
 - **Refus** : une page qui n'est pas un tableau, un objet sans identifiant ou nommé deux fois (`invalidContent`) ;
@@ -236,6 +238,49 @@ bounds }`, sans ses objets. `bounds` (`minX`, `minY`, `maxX`, `maxY`) est absent
   l'arrivée des journaux, ou par une copie, qui est un tableau créé ici : « Faire une copie modifiable »
   (`pages_copy_awaiting`) ou une version restaurée comme copie. Un tableau importé d'une archive **avec ses
   états** (#656, « Archive », plus bas) n'est pas dans ce cas : il est tenu, comme sur l'appareil qui l'a exporté.
+
+## Connecteurs (lot W1.4, #622)
+
+Un connecteur est dans l'enveloppe, comme un cadre : tous sont lus à l'ouverture. Chaque bout vise un objet par
+son identifiant (`item`), sur un côté choisi (`side` : `top`, `right`, `bottom`, `left`) ou, sans `side`, sur le
+côté qui fait face à l'autre bout. `point` est la **dernière position connue** du bout (ADR 0023 § 3).
+
+- **Bout disparu** : l'objet qu'il vise n'est plus dans le tableau (supprimé ici ou sur un autre appareil). Le
+  connecteur est gardé, avec son `item` : rien ne le supprime d'office, et si l'objet revient (« Annuler », journal
+  d'un autre appareil), le bout le retrouve. Il se dessine jusqu'à `point`, en pointillés ; les deux bouts
+  disparus, entre ses deux points.
+- **Qui le dit : le cœur** (ADR 0006). La vue ne lit que les régions de l'écran : un objet qu'elle n'a pas lu peut
+  être supprimé ou simplement plus loin. Le cœur le dit à la lecture de la page légère (`lostEnds`) et dans la
+  réponse d'une écriture (`ends`). Ce n'est pas enregistré : rien dans le format, rien à synchroniser, rien de
+  périmé à réparer. Coût : une recherche dans l'index `whiteboard_items` par bout dont l'objet n'est pas dans
+  l'enveloppe, à l'ouverture ; à l'écriture, seulement pour les objets que l'écriture nomme et qu'un connecteur
+  vise, et pour les bouts des connecteurs qu'elle écrit. Aucune région n'est lue pour cela.
+- **Dernier point connu** : réécrit à chaque écriture du connecteur, et **chaque fois qu'un geste écrit ou retire
+  un objet relié**, dans la même écriture que l'objet (un seul geste à annuler). Un objet déplacé emmène donc le
+  point de ses connecteurs ; un objet supprimé laisse le point là où était son accroche, pour que le connecteur
+  ne bouge pas. Un bout dont l'objet n'est pas lu ici garde le point enregistré. Le cœur ne recalcule aucun point
+  (ce serait de la géométrie d'affichage) : un objet déplacé par un autre appareil laisse le point de ses
+  connecteurs tel que cet appareil l'a écrit.
+- **Règles de la vue** :
+
+  | Cas                                          | Règle                                                                                                  |
+  | -------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+  | Connecteur d'un objet vers lui-même          | jamais créé ni rattaché ; reçu d'ailleurs, gardé et dessiné tel quel                                   |
+  | Deux connecteurs entre les mêmes objets      | permis : chacun est un objet                                                                           |
+  | Vers un cadre, ou un objet d'un type inconnu | permis, comme vers un autre objet (accroches sur sa boîte)                                             |
+  | Bout lâché dans le vide                      | rien n'est créé ni rattaché : un connecteur relie deux objets                                          |
+  | Objet tourné                                 | l'accroche tourne avec lui ; `side` est un côté de l'objet, pas de l'écran                             |
+  | Texte                                        | accroches à sa hauteur affichée, pas à la ligne du rangement                                           |
+  | `path`, `arrow` ou `side` inconnus           | dessinés au plus proche (courbe, flèche à l'arrivée, côté qui fait face), jamais réécrits sans réglage |
+
+- **Dans l'état Yjs** (`docs/SYNC-FORMAT.md`, « Tableaux blancs ») : le point de chaque bout a son champ à lui,
+  pour qu'un bout rattaché sur un appareil ne soit pas effacé par son ancien objet déplacé sur l'autre. Le cœur
+  recompose le bout à la lecture : la forme ci-dessus ne change pas.
+- **Copier, coller, dupliquer** : un connecteur copié avec ses deux objets relie les copies ; avec un seul, son
+  autre bout reste sur l'objet d'origine ; seul, ses deux objets restant ici, il n'est pas recréé (son double
+  tomberait exactement sur lui). Collé dans un autre tableau (le presse-papiers porte `board`, le
+  tableau d'où vient la copie), un bout sans copie garde ce qu'il visait, son point suit la copie, et le cœur le
+  dit disparu.
 
 ## Ce qui suit le tableau
 
@@ -327,9 +372,9 @@ Une version d'Inkoi qui ne connaît pas le type garde la page telle quelle, enti
 réécrire. Une fois à jour, la base range ces tableaux à l'ouverture (`settle_inline_whiteboards`), après une
 sauvegarde étiquetée `before-whiteboard-regions`, sans changer ni leur date ni leur contenu.
 
-## Ce que fait la vue (lots W1.2 et W1.3)
+## Ce que fait la vue (lots W1.2 à W1.4)
 
-La vue (`src/features/whiteboard/`, #620 et #621) ouvre une page Tableau blanc sur un canevas infini. Ce qu'elle
+La vue (`src/features/whiteboard/`, #620 à #622) ouvre une page Tableau blanc sur un canevas infini. Ce qu'elle
 lit et écrit du format :
 
 - **Lecture** : la page légère (enveloppe et résumé des régions), puis `whiteboards_regions` pour les régions de
@@ -345,13 +390,14 @@ lit et écrit du format :
 - **Objets** (post-it, forme, texte, image, cadre ; lot W1.3) : créés, déplacés, redimensionnés, tournés, teintés,
   réécrits. Ce que la vue écrit, par type :
 
-  | Type    | Champs écrits à la création                                                                          | Remarques                                                                        |
-  | ------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-  | `note`  | `x`, `y`, `width`, `height`, `rotate`, `hue` (`yellow`), `text`, `fontSize` (20), `bold`             | 200 × 200 d'un clic                                                              |
-  | `shape` | `shape`, `x`, `y`, `width`, `height`, `rotate`, `hue` (`blue`), `fill`, `text`, `bold`               | `shape` : une forme de base, identifiant de `diagram/library.ts` ; 160 × 90      |
-  | `text`  | `x`, `y`, `width` (320), `text`, `fontSize` (24), `font` (`inter`), `hue` (`null`), `rotate`, `bold` | pas de `height` : il grandit vers le bas ; laissé vide, il est retiré            |
-  | `frame` | `x`, `y`, `width`, `height`, `title`, `hue` (`null`)                                                 | pas de `rotate` : un cadre ne tourne pas ; il ne possède rien et se déplace seul |
-  | `image` | `ref`, `x`, `y` (centre), `width`, `ratio`, `rotate`                                                 | `ref` : une pièce jointe (ADR 0020), jamais l'image elle-même                    |
+  | Type        | Champs écrits à la création                                                                                                    | Remarques                                                                                                                        |
+  | ----------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+  | `note`      | `x`, `y`, `width`, `height`, `rotate`, `hue` (`yellow`), `text`, `fontSize` (20), `bold`                                       | 200 × 200 d'un clic                                                                                                              |
+  | `shape`     | `shape`, `x`, `y`, `width`, `height`, `rotate`, `hue` (`blue`), `fill`, `text`, `bold`                                         | `shape` : un identifiant de `diagram/library.ts` ; 160 × 90 depuis l'outil, la taille de la bibliothèque depuis l'onglet Insérer |
+  | `text`      | `x`, `y`, `width` (320), `text`, `fontSize` (24), `font` (`inter`), `hue` (`null`), `rotate`, `bold`                           | pas de `height` : il grandit vers le bas ; laissé vide, il est retiré                                                            |
+  | `frame`     | `x`, `y`, `width`, `height`, `title`, `hue` (`null`)                                                                           | pas de `rotate` : un cadre ne tourne pas ; il ne possède rien et se déplace seul                                                 |
+  | `image`     | `ref`, `x`, `y` (centre), `width`, `ratio`, `rotate`                                                                           | `ref` : une pièce jointe (ADR 0020), jamais l'image elle-même                                                                    |
+  | `connector` | `from` et `to` (`item`, `side` s'il est choisi, `point`), `path` (`curve`), `arrow` (`end`), `dashed`, `hue` (`null`), `label` | lot W1.4 ; `point` réécrit avec ses objets (« Connecteurs »)                                                                     |
 
   `fontSize` s'écrit sur une forme quand on change la taille de son texte ; `font` ne s'écrit que sur un texte.
   Les nombres sont arrondis au dixième. Une valeur que la barre de la sélection ne sait pas régler pour un type
@@ -369,15 +415,20 @@ lit et écrit du format :
   avec ce qui est tapé, dans le champ, avant d'être renvoyé.
 - **Collage** (ADR 0023 § 8) : une image devient un objet `image` (pièce jointe) ; un texte, un `note`, ou un
   `text` au-delà de 280 caractères ou de 8 lignes ; des objets copiés d'un tableau (type
-  `application/x-inkoi-whiteboard` du presse-papiers : `{ "items": [...] }`, objets entiers sans `z`) sont posés
-  sous de nouveaux identifiants. Un fichier d'image déposé depuis une autre application devient une image ; un
-  autre fichier n'est pas importé, et un glisser parti de la fenêtre n'importe jamais rien.
+  `application/x-inkoi-whiteboard` du presse-papiers : `{ "board": "<tableau>", "items": [...] }`, objets
+  entiers sans `z`, connecteurs compris) sont posés sous de nouveaux identifiants. Un fichier d'image déposé
+  depuis une autre application devient une image ; un autre fichier n'est pas importé. Un glisser parti de la
+  fenêtre n'importe jamais rien ; seule une forme de la bibliothèque (type `application/x-inkoi-shape`, son
+  identifiant) se pose, là où on la lâche. Les trois formes qui ont leur objet sur un tableau deviennent cet
+  objet : `note` un post-it, `container` un cadre, `text` un texte.
 - **Objet d'un type inconnu** : une boîte en pointillés s'il a `x`, `y`, `width` et `height`, rien sinon. Aucun
   outil ne l'écrit : il ne se déplace pas, ne se teinte pas, n'est pas pris par le lasso ni copié. Touché, il est
   choisi seul, et seule sa boîte se supprime (`removed`) ; « Annuler » le rend tel quel. Un type connu auquel il
   manque un champ de sa boîte se dessine et se traite de même.
-- **Connecteurs** : affichés, jamais écrits par cette version (lot W1.4). Le `point` de leurs bouts n'est donc
-  pas réécrit quand l'objet relié bouge ; tant que cet objet est lu, le connecteur le suit à l'écran.
+- **Connecteurs** (lot W1.4) : créés, réglés, rattachés, étiquetés et supprimés ; ils suivent leurs objets et
+  disent leurs bouts disparus (« Connecteurs », plus haut). Les versions des lots W1.2 et W1.3 les affichaient
+  sans les écrire : le `point` d'un connecteur qu'elles ont vu bouger date d'avant ; il est remis à jour à la
+  prochaine écriture du connecteur ou de l'un de ses objets.
 - **Tracé dont un point est illisible** : dessiné avec ses autres points ; ni la gomme ni le lasso ne le prennent,
   le réécrire perdrait ce point.
 - **Encres** : `currentColor` (l'encre du texte du thème) et `DRAWING_INKS`, surligneurs `HIGHLIGHTERS`

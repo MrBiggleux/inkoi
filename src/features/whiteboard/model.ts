@@ -64,22 +64,33 @@ export interface BoardObject {
   raw: RawItem;
 }
 
+export type Side = 'top' | 'right' | 'bottom' | 'left';
+export const SIDES: readonly Side[] = ['top', 'right', 'bottom', 'left'];
+
 export interface ConnectorEnd {
+  /** Objet relié ; `null` : le bout n'en vise aucun. */
   item: string | null;
-  side: string | null;
+  /** Côté choisi de l'objet ; `null` : celui qui fait face à l'autre bout. */
+  side: Side | null;
+  /** Dernière position connue du bout (§ 3), réécrite à chaque écriture du connecteur. */
   point: { x: number; y: number } | null;
 }
+
+export type ConnectorPath = 'straight' | 'step' | 'curve';
+export type ConnectorArrow = 'none' | 'end' | 'start' | 'both';
 
 export interface BoardConnector {
   id: string;
   z: string;
   from: ConnectorEnd;
   to: ConnectorEnd;
-  path: 'straight' | 'step' | 'curve';
-  arrow: 'none' | 'end' | 'start' | 'both';
+  path: ConnectorPath;
+  arrow: ConnectorArrow;
   dashed: boolean;
   hue: string | null;
   label: string;
+  /** L'objet tel qu'il est enregistré : ses champs inconnus repartent avec lui. */
+  raw: RawItem;
 }
 
 export const strokeBox = (points: readonly InkPoint[], size: number): Rect => {
@@ -215,14 +226,19 @@ function readEnd(value: unknown): ConnectorEnd {
   const y = point && num(point, 'y');
   return {
     item: typeof end.item === 'string' && end.item ? end.item : null,
-    side: typeof end.side === 'string' ? end.side : null,
+    side: SIDES.includes(end.side as Side) ? (end.side as Side) : null,
     point: typeof x === 'number' && typeof y === 'number' ? { x, y } : null,
   };
 }
 
-/** Un connecteur de l'enveloppe ; `null` si ce n'en est pas un. */
+/**
+ * Un connecteur de l'enveloppe ; `null` si ce n'en est pas un. Un tracé ou une flèche que cette
+ * version ne connaît pas se dessine au plus proche (courbe, flèche à l'arrivée) ; le champ
+ * enregistré n'est réécrit que si on le règle.
+ */
 export function readConnector(item: unknown): BoardConnector | null {
-  if (!isRecord(item) || item.type !== 'connector' || typeof item.id !== 'string') return null;
+  if (!isRecord(item) || item.type !== 'connector' || typeof item.id !== 'string' || !item.id)
+    return null;
   const path = item.path === 'straight' || item.path === 'step' ? item.path : 'curve';
   const arrow =
     item.arrow === 'none' || item.arrow === 'start' || item.arrow === 'both' ? item.arrow : 'end';
@@ -236,13 +252,19 @@ export function readConnector(item: unknown): BoardConnector | null {
     dashed: item.dashed === true,
     hue: typeof item.hue === 'string' && /^[a-z]+$/.test(item.hue) ? item.hue : null,
     label: text(item, 'label'),
+    raw: item,
   };
 }
 
-/** Tout ce qui se pose sur le tableau et s'écrit par `whiteboards_write` : un tracé ou un objet. */
-export type BoardItem = BoardStroke | BoardObject;
+/**
+ * Tout ce qui se pose sur le tableau et s'écrit par `whiteboards_write` : un tracé, un objet ou
+ * un connecteur.
+ */
+export type BoardItem = BoardStroke | BoardObject | BoardConnector;
 
 export const isStroke = (item: BoardItem): item is BoardStroke => 'points' in item;
+export const isConnector = (item: BoardItem): item is BoardConnector => 'from' in item;
+export const isObject = (item: BoardItem): item is BoardObject => 'kind' in item;
 
 /** L'objet JSON à écrire (entier, champs inconnus compris). */
 export const itemRaw = (item: BoardItem): RawItem => (isStroke(item) ? strokeItem(item) : item.raw);
@@ -309,8 +331,20 @@ export function reachBox(object: BoardObject, measured?: number | null): Rect {
   return objectBox({ ...object, height: Math.max(estimated, measured ?? 0) });
 }
 
-/** Boîte d'un tracé ou d'un objet dans le plan. */
-export const itemBox = (item: BoardItem): Rect => (isStroke(item) ? item.box : objectBox(item));
+/**
+ * Boîte des derniers points connus d'un connecteur ; `null` sans aucun point. Il n'entre dans
+ * aucune borne du tableau (§ 3) : elle ne sert qu'à savoir ce qu'il faut redessiner.
+ */
+export function connectorBox(connector: BoardConnector): Rect | null {
+  let box: Rect | null = null;
+  for (const point of [connector.from.point, connector.to.point])
+    if (point) box = union(box, { x0: point.x, y0: point.y, x1: point.x, y1: point.y });
+  return box;
+}
+
+/** Boîte d'un tracé, d'un objet ou d'un connecteur dans le plan ; `null` : rien à en dire. */
+export const itemBox = (item: BoardItem): Rect | null =>
+  isStroke(item) ? item.box : isConnector(item) ? connectorBox(item) : objectBox(item);
 
 /** Taille du texte d'un objet qui n'en porte pas, en unités du plan (14 : celle d'un diagramme). */
 const FONT_SIZES: Record<ObjectKind, number> = {

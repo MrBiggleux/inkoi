@@ -41,17 +41,23 @@ describe('premier lancement et tableau blanc (ADR 0023, lot W1.1)', () => {
       items: { id: string; type: string }[];
       regions: { rx: number; ry: number; count: number }[];
     };
-    // L'enveloppe : le cadre et le connecteur ; le reste se lit par régions.
-    expect(content.items.map((item) => item.type).sort()).toEqual(['connector', 'frame']);
+    // L'enveloppe : le cadre et les deux connecteurs ; le reste se lit par régions.
+    expect(content.items.map((item) => item.type).sort()).toEqual([
+      'connector',
+      'connector',
+      'frame',
+    ]);
+    // Aucun bout disparu : chaque connecteur relie deux objets du tableau.
+    expect((content as { lostEnds?: string[] }).lostEnds).toEqual([]);
     expect(content.regions.map((r) => [r.rx, r.ry, r.count])).toEqual([
       [-2, -2, 1],
       [-1, -1, 1],
       [0, -1, 1],
-      [0, 0, 5],
+      [0, 0, 6],
       [1, 0, 2],
     ]);
     const read = await backend.getWhiteboardRegions(board.id, content.regions);
-    expect(read.flatMap((region) => region.items)).toHaveLength(10);
+    expect(read.flatMap((region) => region.items)).toHaveLength(11);
     // Son texte se cherche ; ses tracés, non.
     const hits = await backend.searchPages(page.title);
     expect(hits.map((hit) => [hit.pageId, hit.block])).toContainEqual([board.id, '']);

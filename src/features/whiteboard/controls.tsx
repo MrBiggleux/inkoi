@@ -10,6 +10,7 @@ import {
   Redo2,
   Shapes,
   SlidersHorizontal,
+  Spline,
   StickyNote,
   Type,
   Undo2,
@@ -43,7 +44,7 @@ import { SHAPE_CHOICES, SHAPE_ICONS } from './shapeChoices';
 
 /**
  * Outils de la palette (§ 7) : ceux de l'encre (lot W1.2), puis post-it, forme et texte (lot
- * W1.3). Le connecteur vient avec le lot W1.4 : aucun bouton qui ne ferait rien d'ici là.
+ * W1.3), puis le connecteur (lot W1.4).
  */
 const TOOLS: [BoardTool, LucideIcon, ShortcutName][] = [
   ['select', MousePointer2, 'boardSelect'],
@@ -55,6 +56,7 @@ const TOOLS: [BoardTool, LucideIcon, ShortcutName][] = [
   ['note', StickyNote, 'whiteboardNote'],
   ['shape', Shapes, 'whiteboardShape'],
   ['text', Type, 'whiteboardText'],
+  ['connector', Spline, 'whiteboardConnector'],
 ];
 /** Rang du premier outil qui pose un objet : un trait le sépare des outils de l'encre. */
 const FIRST_OBJECT_TOOL = 6;

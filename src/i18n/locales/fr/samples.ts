@@ -583,6 +583,7 @@ export const samples = {
       heading: 'Ce que l’on retient',
       leadsTo: 'mène à',
       later: 'Plus tard : la version tablette',
+      launch: 'Mise en ligne',
     },
     /** Vue Tableau regroupée de la base « Contacts » de la démo. */
     byStatus: 'Par statut',

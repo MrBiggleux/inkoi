@@ -84,6 +84,7 @@ fn generated() -> String {
         crate::whiteboard::WhiteboardWrite::decl(&cfg),
         crate::whiteboard::WhiteboardItemWritten::decl(&cfg),
         crate::whiteboard::WhiteboardRenamed::decl(&cfg),
+        crate::whiteboard::WhiteboardEnd::decl(&cfg),
         crate::whiteboard::WhiteboardWritten::decl(&cfg),
     ] {
         out.push_str("\nexport ");

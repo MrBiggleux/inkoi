@@ -2,6 +2,7 @@ import { AUTO_COLOR, strokePath } from '@/features/ink/drawingSvg';
 import { paintOrder } from '@/features/ink/strokes';
 import { DIAGRAM_PRINT } from '@/features/theme/contentColors';
 import { readInk } from './board';
+import { linkPath, type Anchor, type Link } from './edgeGeometry';
 import { compartments, shapeDef } from './library';
 import { facingSides } from './layout';
 import { hiddenNodes, mindTree } from './mindmap';
@@ -234,7 +235,7 @@ function nodeSvg(node: DiagramNode, c: Colors): string {
 }
 
 /** Point d'accroche d'un côté d'une forme, et direction sortante. */
-function anchor(node: DiagramNode, side: Side): { x: number; y: number; dx: number; dy: number } {
+function anchor(node: DiagramNode, side: Side): Anchor {
   switch (side) {
     case 'top':
       return { x: node.x + node.width / 2, y: node.y, dx: 0, dy: -1 };
@@ -247,58 +248,17 @@ function anchor(node: DiagramNode, side: Side): { x: number; y: number; dx: numb
   }
 }
 
-/** Tracé d'un connecteur : droit, à angles droits ou courbe ; renvoie aussi le milieu et la fin. */
-export function edgePath(
-  edge: DiagramEdge,
-  from: DiagramNode,
-  to: DiagramNode,
-): {
-  d: string;
-  mid: { x: number; y: number };
-  end: { x: number; y: number; angle: number };
-  start: { x: number; y: number; angle: number };
-} {
+/**
+ * Tracé d'un connecteur : droit, à angles droits ou courbe ; renvoie aussi le milieu et la fin.
+ * La géométrie elle-même est dans `edgeGeometry.ts`, partagée avec le tableau blanc.
+ */
+export function edgePath(edge: DiagramEdge, from: DiagramNode, to: DiagramNode): Link {
   const sides = facingSides(from, to);
-  const a = anchor(from, edge.sourceSide ?? sides.sourceSide);
-  const b = anchor(to, edge.targetSide ?? sides.targetSide);
-  const angleOf = (dx: number, dy: number) => Math.atan2(dy, dx);
-  if (edge.path === 'straight') {
-    const angle = angleOf(b.x - a.x, b.y - a.y);
-    return {
-      d: `M${n2(a.x)},${n2(a.y)} L${n2(b.x)},${n2(b.y)}`,
-      mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
-      end: { x: b.x, y: b.y, angle },
-      start: { x: a.x, y: a.y, angle: angle + Math.PI },
-    };
-  }
-  if (edge.path === 'curve') {
-    const reach = Math.max(40, Math.hypot(b.x - a.x, b.y - a.y) / 3);
-    const c1 = { x: a.x + a.dx * reach, y: a.y + a.dy * reach };
-    const c2 = { x: b.x + b.dx * reach, y: b.y + b.dy * reach };
-    return {
-      d: `M${n2(a.x)},${n2(a.y)} C${n2(c1.x)},${n2(c1.y)} ${n2(c2.x)},${n2(c2.y)} ${n2(b.x)},${n2(b.y)}`,
-      mid: {
-        x: (a.x + 3 * c1.x + 3 * c2.x + b.x) / 8,
-        y: (a.y + 3 * c1.y + 3 * c2.y + b.y) / 8,
-      },
-      end: { x: b.x, y: b.y, angle: angleOf(-b.dx, -b.dy) },
-      start: { x: a.x, y: a.y, angle: angleOf(-a.dx, -a.dy) },
-    };
-  }
-  // À angles droits : on sort de chaque forme de 20 px, puis on se rejoint à mi-chemin.
-  const out = 20;
-  const p1 = { x: a.x + a.dx * out, y: a.y + a.dy * out };
-  const p2 = { x: b.x + b.dx * out, y: b.y + b.dy * out };
-  const horizontalFirst = a.dx !== 0;
-  const points = horizontalFirst
-    ? [a, p1, { x: (p1.x + p2.x) / 2, y: p1.y }, { x: (p1.x + p2.x) / 2, y: p2.y }, p2, b]
-    : [a, p1, { x: p1.x, y: (p1.y + p2.y) / 2 }, { x: p2.x, y: (p1.y + p2.y) / 2 }, p2, b];
-  return {
-    d: `M${points.map((p) => `${n2(p.x)},${n2(p.y)}`).join(' L')}`,
-    mid: { x: (points[2].x + points[3].x) / 2, y: (points[2].y + points[3].y) / 2 },
-    end: { x: b.x, y: b.y, angle: angleOf(-b.dx, -b.dy) },
-    start: { x: a.x, y: a.y, angle: angleOf(-a.dx, -a.dy) },
-  };
+  return linkPath(
+    anchor(from, edge.sourceSide ?? sides.sourceSide),
+    anchor(to, edge.targetSide ?? sides.targetSide),
+    edge.path,
+  );
 }
 
 /** Pointe de flèche pleine en `(x, y)`, orientée selon `angle`. */

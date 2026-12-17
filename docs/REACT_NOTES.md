@@ -914,3 +914,15 @@ AttachmentsDialog.tsx`, M2.2). Des milliers de boutons tabulables rendraient la 
   pendant le rendu (`if (paperLocked && paperMenu.anchor) paperMenu.close()`), encore le troisième cas de « Vous
   n'avez peut-être pas besoin d'un effet ». Côté Angular : `[attr.aria-disabled]` plutôt que `[disabled]`, et
   le même garde dans le `(click)`.
+- **Un élément qui tient un geste ne se démonte pas pendant ce geste** (`features/whiteboard/ConnectorTools.tsx`,
+  lot W1.4). La poignée d'un bout de connecteur prend le pointeur (`setPointerCapture`) : tant que le bouton est
+  enfoncé, c'est elle qui reçoit `pointermove` et `pointerup`. Le premier jet retirait tout le cadre de la
+  sélection dès que le lien en cours apparaissait (`{!linking && <SelectionLayer …/>}`) : l'élément qui tenait le
+  geste disparaissait au premier mouvement, `pointerup` n'arrivait plus nulle part, et le lien restait affiché à
+  l'écran. React ne sait rien de la capture du pointeur ; démonter un élément la libère sans rien dire. Le cadre
+  reste donc monté pendant un bout tiré, seulement invisible (`opacity: 0` : il garde le pointeur, ce que
+  `display: none` ou `visibility: hidden` ne garantissent pas). Même famille : une touche tapée dans un champ
+  posé à l'intérieur d'un cadre qui écoute `onKeyDown` remonte jusqu'à lui ; le cadre ignore ce qui vient d'un
+  champ (`target.closest('input, textarea')`), sinon Retour arrière dans l'étiquette supprimerait le
+  connecteur. Côté Angular : la même chose avec un `*ngIf` sur l'élément qui a la capture, et un
+  `(keydown)` d'un parent qui ne filtre pas `event.target`.

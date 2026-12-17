@@ -1,15 +1,18 @@
 import { Frame, ImagePlus, Search, StickyNote, Table2, Type } from 'lucide-react';
-import { useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { EmptyState } from '@/components/Illustration';
 import { useActiveEditor } from '@/features/editor/activeEditor';
 import { INSERT_MIME, insertById, insertTableSized } from '@/features/editor/insertBlocks';
 import { filterItems } from '@/features/editor/slashCommands';
 import { TableGrid } from '@/features/editor/tableGrid';
 import { useActiveBoard, type BoardInsert } from '@/features/whiteboard/activeBoard';
-import { BASIC_SHAPES, SHAPE_ICONS } from '@/features/whiteboard/shapeChoices';
 import { useT } from '@/i18n';
 import { useWorkspace } from '@/store/workspace';
 import './panels.css';
+
+// Astuce React : `lazy` charge la bibliothèque de formes à la première ouverture de l'onglet
+// devant un tableau, pas avec la coque (comme une vue lourde de `PageView`).
+const ShapeLibrary = lazy(() => import('@/features/whiteboard/ShapeLibrary'));
 
 /** Flèches haut et bas : d'un élément à l'autre dans tout le panneau. */
 function moveBetweenItems(e: KeyboardEvent<HTMLElement>) {
@@ -24,9 +27,9 @@ function moveBetweenItems(e: KeyboardEvent<HTMLElement>) {
 }
 
 /**
- * Onglet « Insérer » devant un tableau blanc (ADR 0023 § 7, lot W1.3) : post-its, texte, cadre,
- * formes de base et images. Un clic pose l'objet au milieu de ce que l'on voit, et le focus va
- * dans son texte. La bibliothèque de formes des diagrammes s'y ajoute au lot W1.4.
+ * Onglet « Insérer » devant un tableau blanc (ADR 0023 § 7) : post-its, texte, cadre, images, et
+ * la bibliothèque de formes des diagrammes (lot W1.4). Un clic pose l'objet au milieu de ce que
+ * l'on voit, et le focus va dans son texte ; une forme se glisse aussi sur le tableau.
  */
 function BoardInsertPanel() {
   const t = useT();
@@ -67,15 +70,6 @@ function BoardInsertPanel() {
           {basic('text', <Type size={16} />)}
           {basic('frame', <Frame size={16} />)}
         </section>
-        <section aria-label={t('whiteboard.insert.shapes')}>
-          <h4 className="panel-heading">{t('whiteboard.insert.shapes')}</h4>
-          {BASIC_SHAPES.map((shape) => {
-            const Icon = SHAPE_ICONS[shape];
-            return item(shape, <Icon size={16} />, t(`whiteboard.shapes.${shape}`), null, () =>
-              board.insert({ shape }),
-            );
-          })}
-        </section>
         <section aria-label={t('whiteboard.insert.media')}>
           <h4 className="panel-heading">{t('whiteboard.insert.media')}</h4>
           {item(
@@ -87,6 +81,13 @@ function BoardInsertPanel() {
           )}
         </section>
       </nav>
+      <section aria-label={t('whiteboard.insert.library')}>
+        <h4 className="panel-heading">{t('whiteboard.insert.library')}</h4>
+        {/* Rien à la place pendant le chargement : la section se remplit, le panneau ne saute pas. */}
+        <Suspense fallback={null}>
+          <ShapeLibrary />
+        </Suspense>
+      </section>
     </div>
   );
 }

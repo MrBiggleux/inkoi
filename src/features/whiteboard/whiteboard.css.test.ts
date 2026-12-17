@@ -70,3 +70,36 @@ describe('barres posées sur le canevas', () => {
     expect(value(html, selector, 'flex-wrap', true) || 'nowrap').toBe('nowrap');
   });
 });
+
+describe('commandes du bas du canevas', () => {
+  const STAGE = (layout: string) =>
+    `<div class="wb-stage" data-controls="${layout}"><div class="wb-palette"></div><div class="wb-corner"></div><div class="wb-minimap"></div></div>`;
+  it('la palette passe à gauche et le zoom au-dessus d’elle selon la place mesurée', () => {
+    expect(value(STAGE('centre'), '.wb-palette', 'transform')).toBe('translateX(-50%)');
+    for (const layout of ['left', 'stacked']) {
+      expect(value(STAGE(layout), '.wb-palette', 'left')).toBe('16px');
+      expect(value(STAGE(layout), '.wb-palette', 'transform')).toBe('none');
+    }
+    expect(value(STAGE('left'), '.wb-corner', 'bottom')).toBe('16px');
+    expect(value(STAGE('stacked'), '.wb-corner', 'bottom')).toBe(
+      'calc(16px + var(--wb-control) + 16px)',
+    );
+    // Au doigt aussi : aucune règle de seuil ne la déplace plus.
+    expect(value(STAGE('centre'), '.wb-palette', 'transform', true)).toBe('translateX(-50%)');
+  });
+
+  it('aucun seuil de largeur écrit dans la feuille', () => {
+    expect(read('whiteboard/whiteboard.css')).not.toMatch(/@container\s+wb/);
+  });
+});
+
+describe('barre de la sélection', () => {
+  it('l’icône d’un choix segmenté est centrée dans son bouton, à la souris et au doigt', () => {
+    const html =
+      '<div class="wb-bar"><div class="segmented"><button><svg></svg></button></div></div>';
+    for (const touch of [false, true]) {
+      expect(value(html, 'button', 'justify-content', touch)).toBe('center');
+      expect(value(html, 'button', 'padding', touch)).toBe('0');
+    }
+  });
+});

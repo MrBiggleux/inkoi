@@ -20,6 +20,8 @@ export const whiteboard: Messages['whiteboard'] = {
     note: 'Samolepljiva beleška',
     shape: 'Oblik',
     text: 'Tekst',
+    connector:
+      'Spojnica: prevucite od jednog objekta do drugog da ih povežete, ili dodirnite jedan pa drugi',
     shapeKind: 'Oblik koji se postavlja',
     options: 'Podešavanja alatke',
     ink: 'Mastilo',
@@ -91,6 +93,14 @@ export const whiteboard: Messages['whiteboard'] = {
     front: 'Ispred ostalih objekata (mastilo ostaje iznad)',
     back: 'Iza ostalih objekata',
     delete: 'Obriši',
+    path: 'Putanja spojnice',
+    arrow: 'Strelica',
+    dashed: 'Isprekidano',
+    connectorLabel: 'Napiši oznaku',
+    relink: {
+      from: 'Promeni početni objekat',
+      to: 'Promeni krajnji objekat',
+    },
   },
   align: {
     left: 'Poravnaj levo',
@@ -116,6 +126,7 @@ export const whiteboard: Messages['whiteboard'] = {
     frame: 'Okvir',
     frameHint: 'Naslovljena oblast, koja ulazi u pregled',
     shapes: 'Oblici',
+    library: 'Biblioteka oblika',
     media: 'Slike',
     image: 'Slika',
     imageHint: 'Iz datoteke',
@@ -131,6 +142,37 @@ export const whiteboard: Messages['whiteboard'] = {
     frame: 'Okvir',
     unknown: 'Objekat napravljen novijom verzijom Inkoi-ja',
     connector: 'Spojnica',
+  },
+  paths: {
+    straight: 'Prava',
+    step: 'Pod pravim uglom',
+    curve: 'Zakrivljena',
+  },
+  arrows: {
+    none: 'Bez strelice',
+    start: 'Strelica na početku',
+    end: 'Strelica na kraju',
+    both: 'Strelica na oba kraja',
+  },
+  connector: {
+    name: 'Spojnica od {from} do {to}',
+    away: 'objekat van ekrana',
+    gone: 'obrisan objekat',
+    editor: 'Oznaka spojnice',
+    keyboard:
+      'Enter za pisanje oznake, Delete za brisanje, Escape za poništavanje izbora. Putanja, strelica i povezani objekti menjaju se u traci izbora.',
+  },
+  link: {
+    start:
+      'Povezivanje: Tab za izbor drugog objekta, strelice za izbor strane, Enter za povezivanje, Escape za odustajanje.',
+    target: 'Ka: {to}',
+    sides: {
+      top: 'Gornja strana',
+      right: 'Desna strana',
+      bottom: 'Donja strana',
+      left: 'Leva strana',
+      auto: 'Strana okrenuta ka drugom objektu',
+    },
   },
   imagesOnly: 'Na tablu mogu da se spuste samo slike.',
   edge: 'Dostignuta je ivica table: izbor ne može dalje.',

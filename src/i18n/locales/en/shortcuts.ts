@@ -116,6 +116,8 @@ export const shortcuts: Messages['shortcuts'] = {
     whiteboardShape: 'Whiteboard: shape',
     whiteboardFrame: 'Whiteboard: frame',
     whiteboardText: 'Whiteboard: text',
+    whiteboardConnector:
+      'Whiteboard: connector (with an object selected: link it to another, Tab then Enter)',
     whiteboardMove: 'Whiteboard: move the selected object (arrows; with Shift, bigger step)',
     whiteboardEdit: 'Whiteboard: type in the selected object',
     whiteboardBar: 'Whiteboard: go to the selection bar',
