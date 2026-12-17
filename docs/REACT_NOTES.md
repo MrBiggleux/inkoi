@@ -850,3 +850,15 @@ AttachmentsDialog.tsx`, M2.2). Des milliers de boutons tabulables rendraient la 
   d'arrêt) reste dans des variables de la fermeture du magasin, hors de l'état. Côté Angular, c'est un service
   `providedIn: 'root'` qui expose un `BehaviorSubject` : le composant s'y abonne, le service survit à sa
   destruction.
+- **Un bouton éteint qui s'explique : `aria-disabled`, pas `disabled`** (`features/ink/NotebookEditor.tsx`, choix
+  du papier d'une page que son PDF remplit, ADR 0022 §6). `disabled` sort le bouton du parcours de Tab, lui fait
+  perdre le focus s'il l'avait, et la plupart des navigateurs n'affichent plus son `title` : on ne peut ni
+  l'atteindre ni savoir pourquoi il est éteint. Avec `aria-disabled`, React laisse le bouton tel quel dans le
+  DOM : c'est au gestionnaire de ne rien ouvrir (`onClick={locked ? dire : ouvrir}`) et à la feuille de style
+  de lui donner l'allure d'un bouton éteint. Le motif est donné trois fois, à trois publics : `title` (souris),
+  `aria-describedby` vers un `<span className="sr-only">` (lecteur d'écran ; l'identifiant vient de `useId`,
+  unique même si deux carnets sont ouverts côte à côte), et un message à l'appui (doigt et stylet, où aucune
+  info-bulle ne s'affiche). Le sélecteur resté ouvert quand la page en cours devient une page remplie est fermé
+  pendant le rendu (`if (paperLocked && paperMenu.anchor) paperMenu.close()`), encore le troisième cas de « Vous
+  n'avez peut-être pas besoin d'un effet ». Côté Angular : `[attr.aria-disabled]` plutôt que `[disabled]`, et
+  le même garde dans le `(click)`.

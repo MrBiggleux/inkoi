@@ -430,6 +430,50 @@ ROADMAP après l'acceptation.
    taille de la page, choix du papier désactivé sur une page remplie par son PDF.
    - Tests : opérations pures de `notebookPages.ts` ; papiers à 707 unités de haut.
    - Captures, dont un planificateur en paysage sur un écran en paysage.
+   - **Résultat du lot 4** (17 décembre 2026) :
+     - **Deux fonctions écrivent `size`**, dans le module qui la lit (`pageSize.ts`) : `sizeForPdf` pour la page
+       créée depuis une page de PDF, `sizeToCopy` pour la page vierge. Tout PDF passe par `insertPdfPages`
+       (import en carnets des Réglages, bouton PDF, PDF déposé) et toute page vierge par `insertPage` ; carnet
+       neuf, modèles, journal et carnet converti du schéma 1 ne posent aucune taille.
+     - **Import** : la taille affichée de la page du PDF, rotation comprise, toujours (décision 8). Une page aux
+       proportions d'un A4 en portrait reste sans `size` et s'écrit comme avant le lot, au caractère près
+       (relevé pris sur `main`, `notebookWrites.before.test.ts`) : son carnet reste au schéma 2.
+     - **Page vierge** : la taille de la page qu'elle suit (la dernière quand on ajoute à la fin), dans un objet
+       à elle.
+     - **Papiers** : le storyboard dessine autant de rangées que la page en contient (trois sur un A4, une sur
+       un A4 en paysage) ; sur un A4, les seize papiers sortent au caractère près comme avant.
+     - **Choix du papier** : éteint sur une page que son PDF remplit, atteignable au clavier, son motif en
+       info-bulle, en description pour un lecteur d'écran et en message à l'appui.
+     - **Toujours acceptée par le cœur** : une suite de cas est lue des deux côtés
+       (`crates/inkoi-core/tests/fixtures/pdf_page_size_cases.json`), et ce que l'interface écrit après un
+       import et une page vierge (`importedPdf.json`) est rejoué par le cœur et entre deux appareils
+       (`crates/inkoi-sync/tests/notebook_pdf_sizes.rs`). Le moteur de démonstration refuse désormais les
+       mêmes tailles que le cœur.
+     - **Ce que le lot précise, et que cet ADR ne disait pas** (à confirmer ou à amender, comme les lectures du
+       lot 2) :
+       - « À 2 unités près » (§ 1) est compté depuis la hauteur de la page sans taille, 1 414 unités, bornes
+         comprises : de 1 412 à 1 416. Un A4 arrondi au point (595 × 842, 1 415,1 unités) et un A3 (1 414,1)
+         restent sans taille ; un A5 (148 × 210 mm, 1 418,9 unités) et un B5 en reçoivent une.
+       - « Une page à la borne » (§ 1) est la plus petite page à la borne qui contient le PDF **à sa taille
+         réelle** : un PDF trop haut garde sa hauteur et reçoit une page plus large que lui, où il est centré ;
+         un PDF trop large garde sa largeur et reçoit une page plus haute, où il est posé en haut. Le côté
+         calculé est arrondi au centième de point, vers le haut : arrondi au plus proche, il repasserait la
+         borne pour certaines tailles. L'autre lecture, garder la largeur du PDF et réduire celui-ci dans une
+         page de 2 828 unités, change son échelle à l'export.
+       - Une page vierge qui suit une page à la taille hors bornes (tolérée sur un contenu reçu, § 1) prend la
+         taille **dessinée**, à la borne (lecture du lot 2) : elle a la hauteur de sa voisine à l'écran, et le
+         carnet s'enregistre. Après une page à la taille illisible, lue comme un A4, elle n'en reçoit aucune.
+       - « Une page que son PDF remplit » (§ 6) : plus aucune bande de papier de plus d'une demi-unité autour
+         du PDF, la règle que les exports suivent déjà. Une page partiellement remplie (PDF en paysage
+         d'avant le lot, posé en haut d'un A4 ; PDF plus étiré que les bornes ; PDF à une ou deux unités d'un
+         A4) garde son papier dans les bandes libres, et son choix.
+       - « Un papier fait de cadres doit suivre la hauteur » (§ 6) a été appliqué à la page Cornell aussi : son
+         résumé de 260 unités remontait au-dessus de l'en-tête sur une page de moins de 380 unités ; il prend
+         au plus la moitié de la place sous l'en-tête. Sur une page trop basse pour un cadre (moins de 488
+         unités), le storyboard ne garde que son en-tête.
+     - Mesures (`docs/PERFORMANCE.md`, « Écriture de la taille des pages ») : import d'un PDF fabriqué de 200
+       pages en paysage, ouverture et défilement dans les mêmes plages qu'avant le lot ; la colonne des pages
+       est moitié moins haute.
 5. **Pages existantes.** Actions « Ajuster les pages au PDF » et « Revenir à une page A4 », version d'avant,
    compte rendu, textes dans les trois langues.
    - Tests : une page avec des notes sous le PDF est laissée ; aller et retour rendent la page à l'identique ;
@@ -490,6 +534,11 @@ L'auteur a tranché les trois le même jour (« Oui, les trois »).
   surface qu'un canevas de Chromium peut avoir (268 435 456 px) ; à l'échelle 1,274, l'onglet se ferme faute de
   mémoire dès un A4 à la densité 3, avant le lot comme après. Le lot 2 ne plafonne pas la résolution des
   canevas. Restent non mesurés : WebKit sur iPad et sur macOS, WebKitGTK, et la mémoire d'un vrai appareil.
+  **Ce que le lot 4 y change** (calcul, `docs/PERFORMANCE.md`) : jusqu'à lui, seule une page fabriquée ou
+  reçue pouvait être plus haute qu'un A4 ; importer un PDF plus haut qu'un A4 en proportion crée désormais une
+  page jusqu'à deux fois plus haute, et ses canevas avec elle. La question laissée ouverte au lot 2 devient
+  donc atteignable par un geste ordinaire ; le lot 4 ne plafonne toujours rien. Une page en paysage, elle,
+  demande des canevas moitié moins grands qu'avant.
 - **L'impression de feuilles d'orientations différentes** dans un même travail : elle repose sur les pages
   nommées de CSS, à essayer dans les trois WebView. À défaut, une page en paysage s'imprime ajustée dans une
   feuille en portrait. **Essayé au lot 3** (`docs/PERFORMANCE.md`) :
@@ -515,3 +564,10 @@ L'auteur a tranché les trois le même jour (« Oui, les trois »).
   pour ramener les 200 feuilles d'un PDF de 70 Mo à leur page, soit 1,5 % environ des 16,6 à 18,1 s de pdfmake ;
   il ne redessine rien (une translation autour de chaque flux, une boîte à l'origine, 1 ko de plus pour le
   fichier). Il ne se fait que si une page porte sa taille.
+- **L'écriture de la taille dans l'application elle-même** (lot 4) : les essais passent par les opérations
+  pures, par l'éditeur monté dans jsdom avec le moteur de démonstration, par le cœur et par la synchronisation
+  de deux appareils, qui rejouent ce que l'interface écrit ; les mesures et les captures sont prises dans
+  Chromium, avec le moteur de démonstration. N'ont pas été essayés : un import dans l'application Tauri (WebKit
+  sur macOS et iPad, WebView2, WebKitGTK), un vrai planificateur du commerce, un PDF dont les pages portent une
+  boîte de recadrage différente de leur boîte de page (pdf.js rend la taille affichée ; le PDF fabriqué n'a
+  qu'une boîte), et la lecture du motif du choix du papier par un vrai lecteur d'écran (VoiceOver, NVDA).

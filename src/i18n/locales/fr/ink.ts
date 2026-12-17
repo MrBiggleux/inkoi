@@ -26,6 +26,8 @@ export const ink = {
   size: 'Épaisseur {size}',
   paper: 'Papier',
   choosePaper: 'Choisir le papier',
+  /** Motif du choix du papier éteint (ADR 0022 §6) : info-bulle, lecteur d'écran, message à l'appui. */
+  paperLocked: 'Le PDF remplit cette page : son papier ne se voit pas, il n’y a rien à choisir.',
   penOnly: 'Stylet seul',
   penOnlyHint:
     'Ignore le doigt et la paume : seul le stylet écrit, le doigt fait défiler. S’active de lui-même au premier stylet.',

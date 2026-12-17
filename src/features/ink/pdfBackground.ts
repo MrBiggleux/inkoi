@@ -92,6 +92,21 @@ export function outsideFrame(frame: Rect, page: PageBox = PLAIN_PAGE): Rect[] {
 }
 
 /**
+ * Le PDF d'une page la remplit-il (ADR 0022 §6) ? Vrai quand plus rien du papier ne se voit
+ * autour de lui : aucune bande de plus d'une demi-unité, la règle des exports (`outsideFrame`),
+ * pour que l'écran et le PDF annoté disent la même chose. C'est le cas d'une page à la taille de
+ * son PDF, et d'un PDF en A4 portrait sur une page sans taille. Une page **partiellement**
+ * remplie (PDF en paysage posé en haut d'un A4, page Letter d'avant, PDF plus étiré que les
+ * bornes) garde son papier dans les bandes libres, et son choix.
+ */
+export function pdfFillsPage(page: { pdf?: unknown; size?: unknown }): boolean {
+  const bg = readPdfBackground(page.pdf);
+  if (!bg) return false;
+  const size = pageSize(page);
+  return outsideFrame(pdfFrame(bg, size), size).length === 0;
+}
+
+/**
  * Dessin d'une page PDF d'origine (non tournée, `width` × `height`) dans un rectangle de la page
  * de sortie, en points et origine en bas à gauche (pdf-lib). La page d'origine peut porter une
  * rotation (`/Rotate`, dans le sens horaire) : on la dessine tournée d'autant, pdf-lib tournant

@@ -168,7 +168,8 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
       `content::as_version_knowing`), suite partagée `tests/fixtures/content_schema_cases.json`.
   - **Schéma 3 d'un carnet** (ADR 0022 §4, lot 1 « garde-fou ») : la même fonction fait passer un carnet du
     schéma 2 au 3 dès que le contenu écrit porte une page avec `size` (taille propre, absente ou nulle pour un A4
-    en portrait). Rien n'écrit encore `size` à l'écran ; le garde-fou précède les lots qui le feront.
+    en portrait). Le garde-fou a précédé toute écriture : l'interface ne pose `size` que depuis le lot 4 (import
+    d'un PDF, page vierge ; « Taille des pages », plus bas).
     - **Interface, entre le lot 1 et le lot 2** (ADR 0022 §4, amendement du 8 décembre 2026) : le cœur savait
       ranger le schéma 3, l'interface ne savait pas encore dessiner une page à sa taille et l'aurait montrée en
       A4. Une version publiée dans cet intervalle ouvre donc un carnet au schéma 3 en lecture seule :
@@ -2579,8 +2580,8 @@ Le bouton gomme des stylets (Surface Pen, Wacom) est reconnu via `event.buttons 
 - **Format (schéma 2)** : `{ paper, paperColor, pages: [{ id, paper?, paperColor?, strokes, decorations? }] }` ; le
   papier du carnet sert aux pages ajoutées. **Schéma 3** (ADR 0022) : la même forme, où une page au moins porte sa
   taille (`size: { width, height }`, en points) ; posé et validé par le cœur (« Contenu typé et versionné », plus
-  haut), rangé de la même façon. L'écran lit `size` depuis le lot 2 (« Taille des pages », plus bas) et ne l'écrit
-  pas encore (lot 4) : il la renvoie telle quelle. Un carnet d'une page (schéma 1, tracés à la racine) devient sa première page
+  haut), rangé de la même façon. L'écran lit `size` depuis le lot 2 et l'écrit depuis le lot 4 (« Taille des
+  pages », plus bas) ; une page qui la porte déjà la renvoie telle quelle. Un carnet d'une page (schéma 1, tracés à la racine) devient sa première page
   (`notebook_pages::upgrade_v1`, `lib/notebook.ts` côté interface) : à l'ouverture de la base (migration n° 13, après
   sauvegarde, en transaction), à l'import (synchronisation, archive) et au retour de la corbeille. Une version d'avant
   ouvre ces carnets en lecture seule (#94).
@@ -2594,6 +2595,21 @@ Le bouton gomme des stylets (Surface Pen, Wacom) est reconnu via `event.buttons 
   plage se calcule depuis le défilement et la table des positions), `NotebookPageView` (une page : papier,
   tracés, tracé en cours, décorations), `PageStrip` (miniatures, dnd-kit), opérations pures dans `notebookPages.ts`.
   Zoom : Ctrl/⌘ + molette sous le pointeur, pincer à deux doigts (un tracé commencé est abandonné), boutons.
+- **Aller à une page** (`goTo` : miniature, page ajoutée, PDF importé ; `pageArrival.ts`) : défilement animé,
+  immédiat si l'on a demandé moins d'animations. Le haut de la page arrive **sous la barre collée du carnet**, à
+  12 px d'elle. La barre peut ne pas être collée au départ (haut du carnet) : sa place une fois collée se calcule
+  (`stuckBarBottom` : la boîte intérieure de la zone de défilement, d'où `position: sticky` compte, le décalage
+  `top` de la barre et sa hauteur, qui fait plusieurs lignes sur un écran étroit), et la cible est juste dès le
+  départ : un seul mouvement, sans correction après coup. Le navigateur borne le défilement en bas du carnet.
+  - **Page annoncée.** La page en cours est celle du milieu de l'écran, sauf juste après « aller à une page » :
+    c'est alors la page d'arrivée (`Arrival`, `nextArrival`), tant que l'on s'approche de la cible ou que l'on y
+    est. Sur une fenêtre haute, ou en bas du carnet, la page choisie est en haut et une autre occupe le milieu :
+    sans cela, la barre annonçait cette autre page, et « + » insérait après elle. Dès que l'on défile soi-même,
+    la règle du milieu reprend.
+  - **Le saut d'un lien** (`jumpTo`, plus bas) n'est pas concerné : il saute sans animation, mesure la barre une
+    fois collée, puis corrige. Il lâche seulement une arrivée en cours.
+  - Mesures dans [PERFORMANCE.md](PERFORMANCE.md) (« Écriture de la taille des pages ») ; essais :
+    `pageArrival.test.ts`, `NotebookArrival.test.tsx`.
 - **Dupliquer une page** (#666, menu d'une miniature : « Dupliquer la page », « Dupliquer vierge ») : la copie est
   placée juste après sa page, affichée, et reçoit le focus. Elle est faite par l'interface (`duplicatePage`,
   `notebookPages.ts`) et part au cœur par l'enregistrement ordinaire, comme une page insérée : **aucune commande de
@@ -2602,7 +2618,7 @@ Le bouton gomme des stylets (Surface Pen, Wacom) est reconnu via `event.buttons 
     décorations. Vierge : le papier, la taille et le fond PDF, pour réutiliser la page d'un planificateur. La liste
     est fermée : un champ que cette version ne connaît pas n'est pas recopié (il pourrait porter des identifiants).
     Les champs sont repris tels que la page les porte : un papier hérité du carnet le reste, et `size` n'est jamais
-    inventé (son écriture relève du lot 4 de l'ADR 0022).
+    inventé (seul l'import d'un PDF en pose une : `sizeForPdf`, « Taille des pages », plus bas).
   - **Identifiants.** La page, ses tracés, ses images, ses textes et ses décorations en reçoivent de nouveaux
     (`crypto.randomUUID`). Le PDF de fond est **cité, pas recopié** : même pièce jointe, même page. L'inventaire des
     pièces jointes lit chaque ligne de `notebook_pages` : le fichier reste « cité » tant que l'une des deux pages le
@@ -2669,8 +2685,57 @@ Le bouton gomme des stylets (Surface Pen, Wacom) est reconnu via `event.buttons 
     « contenu »), `PageStrip` (même largeur, hauteur selon la page), `CompareView` (miniature à la taille de la
     page de chaque côté, `notebookThumb.ts`), collage (`keepInside` : un collage plus haut que la page d'arrivée
     se cale en haut, sans être réduit), pose d'une image ou d'une décoration (gardée dans la hauteur de la page).
-  - **Ce qui reste en A4** : le journal et les modèles (leurs pages n'ont pas de `size`) ; la page vierge
-    ajoutée (lot 4).
+  - **Écriture** (ADR 0022 §1 et §6, lot 4) : deux fonctions de `pageSize.ts`, et elles seules, écrivent `size`.
+    - **`sizeForPdf(pdf)`**, appelée par `insertPdfPages` : la page créée depuis une page de PDF prend sa taille
+      affichée, en points (celle de `pdf.width` et `pdf.height`, rotation `/Rotate` comprise), toujours et sans
+      choix (décision 8). Trois cas. Proportions d'un A4 en portrait à 2 unités près (de 1 412 à 1 416 unités,
+      bornes comprises, comptées depuis les 1 414 de la page sans taille) : **aucun champ**, la page est écrite
+      comme avant le lot, son carnet reste au schéma 2 et une version d'avant continue de le modifier. Dans les
+      bornes du cœur : la taille du PDF, telle quelle. Plus étiré que les bornes : jamais refusé, la page est la
+      plus petite page à la borne qui contient le PDF **à sa taille réelle** (un PDF trop haut garde sa hauteur
+      et reçoit une page plus large, où il est centré ; un PDF trop large garde sa largeur et reçoit une page plus
+      haute, où il est posé en haut), le côté calculé arrondi au centième de point vers le haut pour rester du
+      bon côté de la borne.
+    - **`sizeToCopy(page)`**, appelée par `insertPage` : la page vierge prend la taille de la page qu'elle suit,
+      comme elle prend son papier (la dernière page quand on ajoute à la fin). C'est la taille **telle que la
+      page est dessinée** : la sienne quand le cœur l'accepte ; la taille à la borne pour une taille hors bornes
+      (tolérée sur la page qui la porte déjà, refusée sur une page neuve) ; aucune pour une page sans taille ou
+      à la taille illisible. Une page vierge ne fait donc jamais refuser l'enregistrement du carnet.
+    - **Toujours acceptée par le cœur.** Les deux fonctions finissent par la règle de `check_page_size`
+      (`sizeCanBeCopied`) et ne rendent aucune taille plutôt qu'une taille refusée : une seule page refusée
+      ferait refuser tout l'enregistrement. La suite `crates/inkoi-core/tests/fixtures/pdf_page_size_cases.json`
+      est lue des deux côtés : l'interface doit produire la taille dite (`pageSize.write.test.ts`), le cœur doit
+      l'accepter et refuser celle du PDF écrite telle quelle (`page_size_tests.rs`).
+    - **Chemins.** Tout PDF passe par `insertPdfPages` (import en carnets de Réglages › Imports, bouton PDF du
+      carnet, PDF déposé sur une page) et toute page vierge par `insertPage` (« + » de la barre, « Ajouter une
+      page », « Insérer après » d'une miniature). La duplication (#666) recopie la taille telle quelle. Rien
+      d'autre ne crée de page avec une taille : carnet neuf, modèles, feuilles de suivi du journal et carnet
+      converti du schéma 1 restent en A4.
+    - **Papiers** (`paper.ts`) : dessinés à la taille de la page depuis le lot 2. Lignes, quadrillages et points
+      gardent leur pas en unités. Le storyboard dessine autant de rangées que la page en contient (trois sur un
+      A4, une sur un A4 en paysage, aucune sous 488 unités : il reste l'en-tête), et le résumé de la page
+      Cornell prend au plus la moitié de la place sous l'en-tête. Sur un A4, les seize papiers sortent au
+      caractère près comme avant (`test-fixtures/papers.before.json`).
+    - **Page remplie par son PDF** (`pdfFillsPage`, `pdfBackground.ts`) : plus aucune bande de papier de plus
+      d'une demi-unité autour du PDF, la règle des exports (`outsideFrame`). C'est le cas d'une page à la taille
+      de son PDF et d'un PDF en A4 portrait sur une page sans taille. Le bouton du papier y est éteint
+      (`aria-disabled` : il garde le focus), avec son motif en info-bulle, en description pour un lecteur d'écran
+      (`aria-describedby`) et en message à l'appui, pour le doigt et le stylet ; le sélecteur resté ouvert se
+      referme. Une page **partiellement** remplie (PDF en paysage d'avant le lot, « contenu en haut » d'un A4 ;
+      PDF plus étiré que les bornes) garde son papier dans les bandes libres, et son choix.
+    - **Moteur de démonstration** : `updatePage` y refuse une taille mal formée ou hors bornes sur une page
+      neuve et la tolère sur la page qui la portait déjà (`demoPageSizeError`, `demoSchema.ts`), comme
+      `content::validate_page_sizes`.
+    - **Essais** : `pageSize.write.test.ts` (les deux fonctions, un balayage de 30 000 tailles),
+      `notebookPages.sized.test.ts` (opérations pures), `notebookWrites.before.test.ts` (un carnet en A4 ou sans
+      PDF s'écrit au caractère près comme avant le lot, relevé pris sur `main`), `pdfDocument.sizes.test.ts`
+      (vrai pdf.js, pages tournées), `paper.sized.test.ts`, `pdfFills.test.ts`, `NotebookWrites.test.tsx`
+      (l'éditeur), `export/notebookExports.imported.test.ts` (le carnet importé sort à la taille de chaque page dans
+      chaque export). Ce que l'interface écrit (`test-fixtures/importedPdf.json`) est rejoué par le cœur
+      (`page_size_tests.rs`) et entre deux appareils (`crates/inkoi-sync/tests/notebook_pdf_sizes.rs`).
+  - **Ce qui reste en A4** : le journal et les modèles (leurs pages n'ont pas de `size`), et les pages
+    existantes, qu'aucune mise à jour ne réécrit (les actions « Ajuster les pages au PDF » et « Revenir à une
+    page A4 » sont le lot 5).
 - **Copier ou exporter** : toujours par la page complète (`features/export/fullPage.ts` : contenu des fiches d'une
   base, #163, et tracés de toutes les pages). Chaque export pose une page par feuille, **à la taille de la page**
   (ADR 0022 §5, lot 3), d'après `notebookSheets` (`export/svg.ts` : le dessin et la `pageSize` de chaque page).
@@ -2840,7 +2905,9 @@ l'écran** ; la vue arrive au lot W1.2. Format : [formats/whiteboard.md](formats
   `notebook_pages`, opaque) ; aucune migration. La page PDF est **contenue** dans la page du carnet, à sa taille
   (`pdfFrame(bg, pageSize(page))` : A4 sans `size`, ADR 0022) : centrée en portrait, en haut en paysage. Une page
   qui porte la taille de son PDF en est donc remplie, sans second mode de placement. `insertPdfPages` ajoute une page par page du PDF,
-  sur papier blanc uni, et remplace la page vierge d'un carnet neuf.
+  sur papier blanc uni, **à la taille de sa page de PDF** (`sizeForPdf`, « Taille des pages », plus haut : sans
+  `size` pour un A4 en portrait), et remplace la page vierge d'un carnet neuf. Une page importée avant le lot 4
+  reste telle qu'elle est.
 - **Import et rendu** (`pdfDocument.ts`) : pdf.js, version « legacy » (WebView plus anciennes, WebKitGTK), chargé à
   la demande (`import()`) avec son worker ; l'analyse et le décodage n'ont jamais lieu sur le fil de l'interface. Le
   PDF est gardé en pièce jointe (synchronisée comme les autres), ses pages lues une à une pour leur taille. `PdfLayer`

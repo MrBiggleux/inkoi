@@ -23,7 +23,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { askConfirm } from '@/bestiaire/confirm';
 import { Select } from '@/bestiaire/Select';
 import { useAnchor } from '@/components/Popover';
@@ -66,7 +66,7 @@ import {
   type TextBox,
 } from './pageObjects';
 import { imageFiles, importPageImage } from './pageImages';
-import { readPdfBackground, type PdfBackground } from './pdfBackground';
+import { pdfFillsPage, readPdfBackground, type PdfBackground } from './pdfBackground';
 import { pdfFiles } from './pdfFiles';
 import {
   externalPlace,
@@ -105,6 +105,13 @@ import {
   type Zone,
   type ZoneMeasure,
 } from './pageFit';
+import {
+  arrivalAt,
+  nextArrival,
+  scrollTopUnderBar,
+  stuckBarBottom,
+  type Arrival,
+} from './pageArrival';
 import { pageSize, PAGE_WIDTH } from './pageSize';
 import { PageStrip } from './PageStrip';
 import {
@@ -455,6 +462,10 @@ export function NotebookEditor({ page }: { page: Page }) {
     return () => window.clearTimeout(timer);
   }, [base, drawnBase]);
 
+  // Page où l'on vient d'aller (miniature, page ajoutée, PDF importé) : la barre l'annonce tant
+  // que l'on y est, même si une autre page occupe le milieu de l'écran (`pageArrival.ts`).
+  const arrival = useRef<Arrival | null>(null);
+
   // Pages à l'écran et page en cours, cherchées dans la table depuis le défilement (recherche
   // dichotomique : les pages n'ont pas toutes la même hauteur).
   const measure = useCallback(() => {
@@ -466,8 +477,21 @@ export function NotebookEditor({ page }: { page: Page }) {
     const viewBottom = viewTop + el.clientHeight;
     const [first, last] = pagesBetween(table, viewTop, viewBottom, scale, GAP, OVERSCAN);
     setRange((r) => (r[0] === first && r[1] === last ? r : [first, last]));
-    setCurrentIndex(pageAt(table, viewTop + el.clientHeight / 2, scale, GAP));
+    // La page en cours est celle du milieu de l'écran, sauf juste après « aller à une page » :
+    // c'est alors la page d'arrivée, posée en haut, tant que l'on n'a pas défilé soi-même.
+    let index = pageAt(table, viewTop + el.clientHeight / 2, scale, GAP);
+    if (arrival.current) {
+      const held = nextArrival(arrival.current, el.scrollTop);
+      const at = held ? latest.current.pages.findIndex((p) => p.id === held.id) : -1;
+      arrival.current = at < 0 ? null : held;
+      if (at >= 0) index = at;
+    }
+    setCurrentIndex(index);
   }, [table, scale]);
+  const measureRef = useRef(measure);
+  useLayoutEffect(() => {
+    measureRef.current = measure;
+  });
   useEffect(() => {
     const el = scroller();
     if (!el) return;
@@ -799,11 +823,37 @@ export function NotebookEditor({ page }: { page: Page }) {
     pagePositionRef.current = pagePosition;
   });
 
+  /**
+   * Va à une page (miniature, page ajoutée, PDF importé), par un défilement animé sauf si l'on a
+   * demandé moins d'animations. Le haut de la page arrive **sous la barre collée du carnet**, pas
+   * dessous : sur un écran étroit, la barre fait plusieurs lignes et couvrait presque toute une
+   * page en paysage. La place de la barre une fois collée est calculée avant de partir (elle
+   * peut ne pas être collée encore) : un seul mouvement, sans correction après coup. La page
+   * d'arrivée est celle que la barre annonce dès le départ, où qu'elle finisse à l'écran.
+   */
   const goTo = useCallback((id: string) => {
     const at = pagePositionRef.current(id);
     if (!at) return;
+    const { el } = at;
+    const bar = toolbarRef.current;
+    const covered = bar
+      ? stuckBarBottom(
+          {
+            inset: parseFloat(getComputedStyle(bar).top),
+            height: bar.getBoundingClientRect().height,
+          },
+          // `position: sticky` compte depuis la boîte intérieure de la zone (`shell.css`).
+          el.clientTop + (parseFloat(getComputedStyle(el).paddingTop) || 0),
+        )
+      : 0;
+    const top = scrollTopUnderBar(at.top, covered, PAGE_MARGIN);
+    // La cible que le navigateur atteindra vraiment : en bas du carnet, on ne défile pas assez.
+    const max = el.scrollHeight - el.clientHeight;
+    arrival.current = arrivalAt(id, Math.max(0, max > 0 ? Math.min(max, top) : top));
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    at.el.scrollTo({ top: at.top - PAGE_MARGIN, behavior: reduce ? 'auto' : 'smooth' });
+    el.scrollTo({ top, behavior: reduce ? 'auto' : 'smooth' });
+    // La page d'arrivée est annoncée tout de suite, même si rien n'a défilé (on y était déjà).
+    measureRef.current();
   }, []);
 
   /* ── Liens du PDF (#562) : suivre, revenir ───────────────────────────── */
@@ -827,6 +877,8 @@ export function NotebookEditor({ page }: { page: Page }) {
     (id: string, offset?: number, focus = true) => {
       const at = pagePosition(id);
       if (!at) return;
+      // Un saut remplace une arrivée en cours : la barre annonce de nouveau la page regardée.
+      arrival.current = null;
       at.el.scrollTo({
         top: at.top + (offset === undefined ? -PAGE_MARGIN : offset * scale),
         behavior: 'auto',
@@ -1234,6 +1286,12 @@ export function NotebookEditor({ page }: { page: Page }) {
   };
 
   const paperLabel = PAPERS.find((p) => p.id === currentPaper)?.label ?? t('ink.paper');
+  // Page que son PDF remplit (ADR 0022 §6) : son papier ne se voit plus, il n'y a rien à choisir.
+  // Le sélecteur ouvert sur une autre page se referme en arrivant sur celle-ci : il changerait
+  // un papier que l'on ne voit pas, et avec lui l'encre par défaut de la page.
+  const paperLocked = pdfFillsPage(current);
+  const paperReason = useId();
+  if (paperLocked && paperMenu.anchor) paperMenu.close();
   // Place des pages qui ne sont pas montées, au-dessus et au-dessous de celles qui le sont :
   // lue dans la table (chacune des deux valeurs compte l'intervalle qui la sépare des pages
   // montées, que la colonne ajoute déjà).
@@ -1389,9 +1447,23 @@ export function NotebookEditor({ page }: { page: Page }) {
             </button>
           ))}
         </div>
-        <button className="btn small" onClick={paperMenu.toggle} title={t('ink.choosePaper')}>
-          <ScrollText size={14} /> {paperLabel}
+        {/* `aria-disabled` plutôt que `disabled` : le bouton éteint reste dans le parcours de Tab,
+            garde son info-bulle et dit pourquoi à un lecteur d'écran (`aria-describedby`). Au
+            doigt et au stylet, où aucune info-bulle ne s'affiche, l'appui donne le motif. */}
+        <button
+          className="btn small"
+          onClick={paperLocked ? () => toast(t('ink.paperLocked'), 'info') : paperMenu.toggle}
+          title={paperLocked ? t('ink.paperLocked') : t('ink.choosePaper')}
+          aria-disabled={paperLocked || undefined}
+          aria-describedby={paperLocked ? paperReason : undefined}
+        >
+          <ScrollText size={14} aria-hidden /> {paperLabel}
         </button>
+        {paperLocked && (
+          <span id={paperReason} className="sr-only">
+            {t('ink.paperLocked')}
+          </span>
+        )}
         <PaperPicker
           paper={currentPaper}
           color={currentColor}

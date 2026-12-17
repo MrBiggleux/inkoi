@@ -255,8 +255,9 @@ export interface NotebookPage {
   /**
    * Taille propre de la page (ADR 0022) : `{ width, height }` en points ; absente : un A4 en
    * portrait. L'écran la lit par `pageSize` (`features/ink/pageSize.ts`), seule fonction qui la
-   * lise ; rien ne l'écrit encore (lot 4) : elle est renvoyée telle quelle, et c'est le cœur qui
-   * la valide.
+   * lise. Deux fonctions du même module l'écrivent (lot 4) : `sizeForPdf` pour une page créée
+   * depuis un PDF, `sizeToCopy` pour une page vierge qui suit une autre page. Une page qui la
+   * porte déjà la renvoie telle quelle, et c'est le cœur qui la valide.
    */
   size?: unknown;
 }

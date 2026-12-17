@@ -2,6 +2,11 @@
 // seul endroit où la hauteur d'un A4 en portrait est écrite. Un essai (`pageSize.guard.test.ts`)
 // refuse cette hauteur partout ailleurs, comme un essai refuse les couleurs en dur.
 //
+// Les deux seules écritures de `size` y sont aussi (lot 4) : `sizeForPdf` (page créée depuis un
+// PDF) et `sizeToCopy` (page vierge qui suit une autre page). Toutes deux rendent une taille que
+// le cœur accepte, ou aucune : la règle du cœur (`check_page_size`) est tenue des deux côtés par
+// la même suite de cas (`crates/inkoi-core/tests/fixtures/pdf_page_size_cases.json`).
+//
 // Module pur, sans dépendance : il se charge avec le carnet, les miniatures, la comparaison de
 // versions et les exports.
 
@@ -35,15 +40,20 @@ const A4: PageSize = Object.freeze({
 
 const positive = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n > 0;
 const round = (n: number) => Math.round(n * 10) / 10;
+/**
+ * Hauteur d'une page de ces dimensions, en unités : `1000 × hauteur / largeur`, arrondie au
+ * dixième. La même que le cœur compare à ses bornes (`notebook_pages::check_page_size`), calculée
+ * dans le même ordre : les deux côtés rendent le même nombre pour les mêmes points.
+ */
+const unitsOf = (width: number, height: number) => round((PAGE_WIDTH * height) / width);
+const inBounds = (units: number) => units >= MIN_PAGE_HEIGHT && units <= MAX_PAGE_HEIGHT;
 
 /** Taille lue dans un champ `size` ; `null` s'il n'en décrit aucune. */
 function readSize(value: object): PageSize | null {
   const { width, height } = value as { width?: unknown; height?: unknown };
   if (!positive(width) || !positive(height)) return null;
-  // La même hauteur que le cœur compare à ses bornes (`notebook_pages::check_page_size`).
-  const units = round((PAGE_WIDTH * height) / width);
-  if (units >= MIN_PAGE_HEIGHT && units <= MAX_PAGE_HEIGHT)
-    return { width: PAGE_WIDTH, height: units, points: { width, height } };
+  const units = unitsOf(width, height);
+  if (inBounds(units)) return { width: PAGE_WIDTH, height: units, points: { width, height } };
   // Taille hors bornes, que le cœur tolère sur un contenu reçu ou déjà porté par la page : la
   // page est dessinée à la borne, où son fond PDF reste « contenu » (`pdfFrame`). Sans cela, une
   // page de hauteur quelconque demanderait un canevas que la WebView ne sait pas allouer.
@@ -103,6 +113,72 @@ export function sizeCanBeCopied(page: { size?: unknown }): boolean {
   if (typeof value !== 'object') return false;
   const { width, height } = value as { width?: unknown; height?: unknown };
   if (!positive(width) || !positive(height)) return false;
-  const units = round((PAGE_WIDTH * height) / width);
-  return units >= MIN_PAGE_HEIGHT && units <= MAX_PAGE_HEIGHT;
+  return inBounds(unitsOf(width, height));
+}
+
+/** Champ `size` d'une page, tel qu'il s'écrit : deux nombres, en points. */
+export interface SizeField {
+  width: number;
+  height: number;
+}
+
+/**
+ * Écart à la hauteur d'un A4 en portrait, en unités, sous lequel une page de PDF reste sans
+ * taille propre (ADR 0022 §1 : « à 2 unités près »). Compté depuis la hauteur de la page sans
+ * `size`, bornes comprises : de 1 412 à 1 416 unités.
+ */
+export const A4_TOLERANCE = 2;
+
+/** Arrondi au centième de point, vers le haut : la précision de `pdf.width` et `pdf.height`. */
+const ceilPoints = (n: number) => Math.ceil(n * 100 - 1e-6) / 100;
+
+/**
+ * Taille à poser sur la page créée depuis une page de PDF (ADR 0022 §1, lot 4), d'après la
+ * taille affichée de celle-ci en points (`pdf.width` × `pdf.height`, rotation comprise). C'est le
+ * seul endroit où l'interface invente une taille.
+ *
+ * - Proportions d'un A4 en portrait, à `A4_TOLERANCE` unités près : **pas de taille**
+ *   (`undefined`). La page reste celle d'avant l'ADR, son carnet garde son schéma, et les
+ *   versions d'avant continuent de le modifier.
+ * - Sinon, dans les bornes du cœur : la taille du PDF, telle quelle. Le PDF remplit sa page.
+ * - Plus étiré que les bornes : jamais refusé. La page est **la plus petite page à la borne qui
+ *   contient le PDF à sa taille réelle** : un PDF trop haut garde sa hauteur et reçoit une page
+ *   plus large que lui (il y est centré) ; un PDF trop large garde sa largeur et reçoit une page
+ *   plus haute (il y est posé en haut). Le côté calculé est arrondi au centième de point, vers
+ *   le haut : la page reste du bon côté de la borne.
+ *
+ * La taille rendue est toujours acceptée par le cœur (`check_page_size`) : une taille qu'il
+ * refuserait ferait refuser tout l'enregistrement du carnet. La dernière ligne le garantit quoi
+ * qu'il arrive au calcul (dimensions démesurées) : mieux vaut alors une page A4 qu'un carnet qui
+ * ne s'enregistre plus.
+ */
+export function sizeForPdf(pdf: { width?: unknown; height?: unknown }): SizeField | undefined {
+  const { width, height } = pdf;
+  if (!positive(width) || !positive(height)) return undefined;
+  const units = unitsOf(width, height);
+  if (Math.abs(units - PAGE_HEIGHT) <= A4_TOLERANCE) return undefined;
+  const size: SizeField = inBounds(units)
+    ? { width, height }
+    : units > MAX_PAGE_HEIGHT
+      ? { width: ceilPoints((height * PAGE_WIDTH) / MAX_PAGE_HEIGHT), height }
+      : { width, height: ceilPoints((width * MIN_PAGE_HEIGHT) / PAGE_WIDTH) };
+  return sizeCanBeCopied({ size }) ? size : undefined;
+}
+
+/**
+ * Taille à poser sur une page neuve pour qu'elle ait celle de `page` (ADR 0022 §6 : une page
+ * vierge prend la taille de la page qu'elle suit). `undefined` : pas de taille propre, la page
+ * neuve est un A4 en portrait.
+ *
+ * C'est la taille **telle que la page est dessinée** (`pageSize`) : celle qu'elle porte quand le
+ * cœur l'accepterait ; la taille à la borne pour une taille hors bornes, tolérée sur la page qui
+ * la porte déjà mais refusée sur une page neuve, et avec elle tout l'enregistrement du carnet ;
+ * aucune pour une page sans taille ou à la taille illisible, lue comme un A4. Dans les trois
+ * cas, la page neuve a la hauteur de sa voisine à l'écran, et s'enregistre.
+ */
+export function sizeToCopy(page: { size?: unknown } | null | undefined): SizeField | undefined {
+  if (!hasOwnSize(page)) return undefined;
+  const { width, height } = pageSize(page).points;
+  const size: SizeField = { width, height };
+  return sizeCanBeCopied({ size }) ? size : undefined;
 }

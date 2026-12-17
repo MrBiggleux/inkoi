@@ -1596,6 +1596,92 @@ La page perd 0,2 % de sa taille : comparée au PDF d'origine, elle est décalée
 Non vérifié : l'application elle-même (`window.print()` et l'aperçu du système), une vraie imprimante, WebKitGTK et
 WebView2.
 
+### Écriture de la taille des pages (ADR 0022, lot 4, 17 décembre 2026)
+
+L'import d'un PDF pose la taille de chaque page, et une page vierge prend celle de la page qu'elle suit. Le
+calcul est fait une fois par page à l'import (`sizeForPdf` : quelques opérations sur deux nombres) et une fois
+par page ajoutée (`sizeToCopy`) ; rien n'est ajouté à l'ouverture, au défilement ni au tracé. Ce qui change à
+l'écran est la conséquence du lot, pas son coût : un planificateur en paysage a des pages moitié moins hautes,
+donc une colonne moitié moins haute et plus de pages à l'écran.
+
+Méthode : moteur de démonstration (`npm run dev`), Chromium 158 sans écran (Playwright), rendu logiciel, fenêtre
+de 1 280 × 800, densité 1 ; conteneur Linux à 4 cœurs (Intel Xeon 2,3 GHz, 15 Go). `main` (`7ebb19d`,
+0.2.0-beta.15) et la branche servis côte à côte, `main` depuis un arbre de travail à part avec sa propre copie
+des dépendances (polices servies des deux côtés) ; trois séries alternées. PDF fabriqué par le script de mesure
+(hors du dépôt) : 200 pages en A4 paysage (841,89 × 595,28 points), un dessin vectoriel de planificateur par
+page (titre, grille de la semaine, onglets), 331 Ko. Le carnet est créé comme par « Nouveau › Carnet », le PDF
+choisi par le bouton PDF de la barre. Défilement par programme, 600 images par passe, trois passes : « lecture »
+à 120 px par image, « survol » à 1 200 px par image (demi-tour en bout de colonne). Une tâche longue dépasse
+50 ms.
+
+| Mesure                                                        | Avant (`main`)            | Après                     |
+| ------------------------------------------------------------- | ------------------------- | ------------------------- |
+| Import, du fichier choisi au message « 200 pages importées »  | 1 651, 2 497 et 1 932 ms  | 1 938, 1 597 et 1 595 ms  |
+| Pages portant une taille, schéma du carnet                    | 0 sur 200, schéma 2       | 200 sur 200, schéma 3     |
+| Feuille à l'écran (zone de 634 px)                            | 634 × 896,5 px, 2 montées | 634 × 448,3 px, 3 montées |
+| Hauteur de la colonne des pages                               | 184 163 px                | 94 528 px                 |
+| Ouverture, jusqu'à la première feuille : première de la série | 168 à 282 ms              | 149 à 184 ms              |
+| Ouverture, jusqu'à la première feuille : les quatre suivantes | 113 à 166 ms              | 105 à 190 ms              |
+| Ouverture, jusqu'au premier fond PDF peint                    | 210 à 386 ms              | 202 à 312 ms              |
+| Lecture : intervalle médian entre deux images                 | 16,7 ms                   | 16,7 ms                   |
+| Lecture : intervalle à 95 %                                   | 16,7 à 33,3 ms            | 16,8 à 33,3 ms            |
+| Lecture : images de plus de 50 ms par passe                   | 1 à 4                     | 1 à 6                     |
+| Lecture : tâches longues par passe (la plus longue)           | 0 à 2 (74 ms)             | 1 à 3 (119 ms)            |
+| Survol : intervalle médian / à 95 %                           | 16,7 à 16,8 / 33,4 ms     | 16,7 / 33,3 à 33,4 ms     |
+| Survol : images de plus de 50 ms par passe                    | 9 à 16                    | 6 à 13                    |
+| Survol : tâches longues par passe (la plus longue)            | 6 à 16 (139 ms)           | 9 à 14 (110 ms)           |
+
+Les plages se recouvrent : import, ouverture et défilement ne se distinguent pas d'avant le lot. En lecture, la
+branche compte une à deux images lentes de plus par passe : à 120 px par image, deux fois plus de pages
+traversent l'écran quand elles sont moitié moins hautes, et chacune fait peindre sa page de PDF par pdf.js.
+L'ouverture ne lit toujours que les `meta` des pages ; la table des positions (lot 2) se construit depuis les
+200 tailles en mémoire.
+
+Ce que ces mesures ne disent pas : l'écriture des 200 pages par le cœur (le moteur de démonstration garde tout
+en mémoire). Le cœur n'est pas modifié par ce lot ; ce que lui coûte un carnet dont les pages portent `size` a
+été mesuré au lot 1 (« Pages de carnet à taille propre : garde-fou », plus haut). Rien n'a été mesuré dans
+WebKit ni sur un iPad.
+
+**Aller à une page** (relecture du lot, 17 décembre 2026). `goTo` (miniature, page ajoutée, PDF importé)
+visait le haut de la page sans compter la barre collée du carnet : le défaut est sur `main`, mais une page en
+paysage, moitié moins haute, y perdait son titre à 1 280 px et presque tout à 390 px. La cible compte maintenant
+le bas de la barre une fois collée (`pageArrival.ts`), et la page d'arrivée est celle que la barre annonce.
+
+Méthode : comme plus haut, planificateur fabriqué de 6 pages en paysage importé par le bouton PDF, fenêtres de
+1 280 × 800 et de 390 × 844 ; positions lues par `getBoundingClientRect` une fois le défilement arrêté (25
+images sans mouvement). « Écart » : du bas de la barre au haut de la page d'arrivée ; négatif, la page est
+dessous.
+
+| Geste                             | Largeur | Avant : écart, page annoncée | Après : écart, page annoncée |
+| --------------------------------- | ------- | ---------------------------- | ---------------------------- |
+| PDF importé (page 1)              | 1 280   | -118,5 px, page 1            | 11,5 px, page 1              |
+| Miniature de la page 4            | 1 280   | -117,5 px, page 4            | 12,5 px, page 4              |
+| « + » après la page 2             | 1 280   | -118,2 px, page 3 sur 7      | 11,8 px, page 3 sur 7        |
+| Miniature de la dernière page (6) | 1 280   | 83,8 px, page 6              | 83,8 px, page 6              |
+| PDF importé (page 1)              | 390     | -230,4 px, **page 2**        | 11,6 px, page 1              |
+| Miniature de la page 4            | 390     | -203,3 px, **page 5**        | 11,7 px, page 4              |
+| Miniature de la page 2            | 390     | -230,4 px, **page 3**        | 11,6 px, page 2              |
+| « + » après la page 2             | 390     | inséré après la **page 3**   | inséré après la page 2       |
+| Miniature de la dernière page (6) | 390     | 172,8 px, **page 5**         | 172,8 px, page 6             |
+
+À 1 280 px la barre est collée de 54 à 176 px (une page de 448 px de haut : 118 px cachés, dont son titre) ; à
+390 px, de 88 à 326 px (une page de 164 à 240 px de haut, presque entièrement dessous). Un seul mouvement avant
+comme après : le défilement ne change jamais de sens (0 demi-tour relevé image par image). Avec « réduire les
+animations », les mêmes positions sont atteintes sans image intermédiaire. En bas du carnet, la dernière page ne
+peut pas monter jusqu'à la barre : elle reste où le navigateur borne le défilement, entière, et elle est
+annoncée. Sur une fenêtre haute (1 280 × 1 300, 390 × 932), la page où l'on vient d'aller est annoncée alors que
+le milieu de l'écran est dans la suivante ; 30 px de molette rendent la règle du milieu. Non mesuré : WebKit.
+
+**Plus grand canevas : ce que ce lot change** (calcul, d'après les mesures du lot 2 ; rien n'est plafonné ici
+non plus). Jusqu'ici, seule une page fabriquée ou reçue pouvait être plus haute qu'un A4. Depuis ce lot,
+importer un PDF plus haut qu'un A4 en proportion (Legal : 1 647 unités ; un ticket ou une page de défilement :
+jusqu'à la borne, 2 828) crée une page de cette hauteur, et ses deux canevas d'encre la suivent : jusqu'au
+double de ceux d'un A4. À l'inverse, une page en paysage demande des canevas moitié moins grands qu'avant, où
+le PDF était posé en haut d'un A4. Sur un écran de densité 2 et une zone de 1 000 px, un canevas fait
+2 000 × 2 828 px (5,7 Mpx) pour un A4 et 2 000 × 5 656 px (11,3 Mpx) pour une page à la borne ; la surface de
+16,8 Mpx que `pdfDocument.ts` retient pour WebKit sur iPad (`MAX_PRINT_PIXELS`, non mesurée ici) serait alors
+atteinte à un zoom de 172 % pour un A4, comme sur `main`, et de 121 % pour une page à la borne.
+
 ## Export PDF d'un livre (L1.5)
 
 Mesuré le 23 novembre 2026, build de production, 4 cœurs :

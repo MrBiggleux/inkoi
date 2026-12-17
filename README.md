@@ -154,7 +154,8 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   et copier des tracés d'une page à l'autre : pression du stylet, événements regroupés, bouton gomme, gomme par tracé ou par zone, surligneur sous l'encre (4 couleurs),
   formes reconnues après un maintien (trait, rectangle, cercle, flèche), rejet de la paume dès qu'un stylet est détecté,
   images (import, collage, glisser-déposer) et zones de texte dans la police du carnet, sous l'encre, prises au lasso et
-  exportées en PDF et SVG, **PDF à annoter** (une page du carnet par page du PDF, rendu à la demande par pdf.js ; export
+  exportées en PDF et SVG, **PDF à annoter** (une page du carnet par page du PDF, à sa taille : un planificateur en
+  paysage remplit ses pages, et une page vierge ajoutée ensuite a la taille de sa voisine ; rendu à la demande par pdf.js ; export
   du PDF annoté avec les pages d'origine vectorielles sous l'encre, au poids de l'original ; impression avec les
   pages du PDF sous l'encre, rendues à 300 ppp pour la feuille, l'attente montrée sur un gros carnet ; un PDF
   introuvable ou une page illisible n'arrête ni l'export ni l'impression, et c'est dit ; **liens du PDF** suivis avec l'outil Liens, au

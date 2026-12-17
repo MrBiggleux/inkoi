@@ -1161,3 +1161,113 @@ fn a_notebook_trashed_whole_by_an_older_version_comes_back_stored() {
     assert_eq!(store.get_page("carnet").unwrap().content, incoming());
     assert_eq!(schema(&store, "carnet"), SIZED_PAGE_SCHEMA);
 }
+
+// ── Lot 4 : ce que l'interface écrit ───────────────────────────────────────────────────────────
+
+/// Suite de cas partagée avec l'interface (`src/features/ink/pageSize.write.test.ts`) : pour
+/// chaque taille de page de PDF, la taille que l'interface pose sur la page (`sizeForPdf`).
+const PDF_SIZE_CASES: &str = include_str!("../tests/fixtures/pdf_page_size_cases.json");
+
+/// Ce que l'interface envoie après l'import d'un PDF, puis après l'ajout d'une page vierge :
+/// donnée produite et tenue à jour par l'essai des opérations de l'interface
+/// (`src/features/ink/notebookPages.sized.test.ts`), rejouée ici telle quelle.
+const IMPORTED_PDF: &str = include_str!("../../../src/features/ink/test-fixtures/importedPdf.json");
+
+/// ADR 0022 §1 : « c'est l'import, dans l'interface, qui choisit une taille à la borne avant
+/// d'écrire ». Toute taille que l'interface pose d'après un PDF est acceptée, arrondis aux bornes
+/// compris ; celle du PDF, écrite telle quelle, serait refusée quand il est plus étiré que les
+/// bornes : le bornage de l'interface est donc nécessaire, et suffisant.
+#[test]
+fn every_size_the_interface_writes_for_a_pdf_is_accepted() {
+    let suite: Value = serde_json::from_str(PDF_SIZE_CASES).unwrap();
+    let cases = suite["cases"].as_array().unwrap();
+    assert!(cases.len() >= 28);
+    let (mut with_size, mut plain, mut bounded) = (Vec::new(), Vec::new(), 0);
+    for (index, case) in cases.iter().enumerate() {
+        let name = case["name"].as_str().unwrap();
+        let pdf = json!({ "ref": "fabrique.pdf", "page": index + 1, "width": case["pdf"]["width"], "height": case["pdf"]["height"] });
+        let as_is = json!({ "width": case["pdf"]["width"], "height": case["pdf"]["height"] });
+        let refused_as_is = case["refusedAsIs"].as_bool().unwrap_or(false);
+        assert_eq!(check_page_size(&as_is).is_err(), refused_as_is, "{name}");
+        let id = format!("c{index}");
+        if case["size"].is_null() {
+            // Proportions d'un A4 en portrait : la page reste sans taille.
+            assert!(!refused_as_is, "{name}");
+            plain.push(json!({ "id": id, "paper": "blank", "strokes": [], "pdf": pdf }));
+            continue;
+        }
+        if let Err(reason) = check_page_size(&case["size"]) {
+            panic!("{name} : taille écrite par l'interface refusée ({reason})");
+        }
+        bounded += usize::from(refused_as_is);
+        with_size.push(json!({ "id": id, "paper": "blank", "strokes": [], "pdf": pdf, "size": case["size"] }));
+    }
+    assert!(plain.len() >= 5 && with_size.len() >= 15 && bounded >= 5);
+
+    // Par l'écriture, et non par la seule fonction : un carnet de toutes ces pages s'enregistre,
+    // et chaque page garde la taille écrite.
+    let store = SqliteStore::open_in_memory().unwrap();
+    let id = create(&store, notebook(with_size.clone()));
+    assert_eq!(schema(&store, &id), SIZED_PAGE_SCHEMA);
+    let rows = rows(&store, &id);
+    assert_eq!(rows.len(), with_size.len());
+    for (row, page) in rows.iter().zip(&with_size) {
+        assert_eq!(row.1["size"], page["size"], "{}", row.0);
+        assert_eq!(row.1["pdf"], page["pdf"], "{}", row.0);
+    }
+    // Un carnet des seules pages aux proportions d'un A4 reste au schéma 2.
+    let id = create(&store, notebook(plain));
+    assert_eq!(schema(&store, &id), NOTEBOOK_SCHEMA);
+    // La taille du PDF écrite telle quelle, là où l'interface borne : tout le carnet est refusé.
+    let naive = cases
+        .iter()
+        .find(|case| case["refusedAsIs"] == json!(true))
+        .map(|case| json!({ "width": case["pdf"]["width"], "height": case["pdf"]["height"] }))
+        .unwrap();
+    refused(
+        try_write(&store, &id, notebook(vec![sized("p1", naive, vec![])])),
+        &id,
+        "hors bornes",
+    );
+}
+
+/// L'import d'un PDF puis une page vierge, tels que l'interface les envoie (lot 4) : un PDF en
+/// paysage fait passer le carnet au schéma 3 dès l'import, un PDF en A4 portrait le laisse au 2
+/// d'un bout à l'autre, et la page vierge est rangée avec la taille de sa voisine.
+#[test]
+fn what_the_interface_writes_after_importing_a_pdf_is_stored_as_written() {
+    let fixture: Value = serde_json::from_str(IMPORTED_PDF).unwrap();
+    for (name, expected) in [
+        ("landscape", SIZED_PAGE_SCHEMA),
+        ("a4", NOTEBOOK_SCHEMA),
+        ("mixed", SIZED_PAGE_SCHEMA),
+    ] {
+        let scene = &fixture[name];
+        let store = SqliteStore::open_in_memory().unwrap();
+        let id = create(&store, scene["imported"].clone());
+        assert_eq!(schema(&store, &id), expected, "{name}, à l'import");
+        write(&store, &id, scene["withBlank"].clone());
+        assert_eq!(schema(&store, &id), expected, "{name}, avec la page vierge");
+
+        let written = scene["withBlank"]["pages"].as_array().unwrap();
+        let rows = rows(&store, &id);
+        assert_eq!(rows.len(), written.len(), "{name}");
+        let blank = scene["blank"].as_str().unwrap();
+        for (index, (row, page)) in rows.iter().zip(written).enumerate() {
+            assert_eq!(row.0, page["id"].as_str().unwrap(), "{name}");
+            // `size` absent des deux côtés, ou le même : rien n'est ajouté ni corrigé.
+            assert_eq!(row.1.get("size"), page.get("size"), "{name}, page {}", row.0);
+            assert_eq!(row.1.get("pdf"), page.get("pdf"), "{name}, page {}", row.0);
+            if row.0 == blank {
+                // La page vierge : sans fond, à la taille de la page qu'elle suit.
+                assert!(row.1.get("pdf").is_none(), "{name}");
+                assert_eq!(row.1.get("size"), rows[index - 1].1.get("size"), "{name}");
+            }
+        }
+        assert!(rows.iter().any(|row| row.0 == blank), "{name}");
+        // Aucune page d'un PDF en A4 portrait ne porte de taille, vierge comprise.
+        if expected == NOTEBOOK_SCHEMA {
+            assert!(rows.iter().all(|row| row.1.get("size").is_none()), "{name}");
+        }
+    }
+}

@@ -10,7 +10,7 @@ const LANDSCAPE = { width: 841.89, height: 595.28 };
  * Carnet d'exemple du moteur de démonstration (ADR 0022, lot 2) : une page en paysage entre deux
  * pages A4. Sert à regarder une page à sa taille (page, miniatures, défilement, comparaison de
  * versions) sans PDF ni autre appareil ; il n'est créé qu'en démo
- * (`seedWorkspace({ demo: true })`). L'application, elle, n'écrit encore aucune taille (lot 4).
+ * (`seedWorkspace({ demo: true })`). L'application écrit la même taille quand on importe un PDF en paysage (`sizeForPdf`, lot 4).
  *
  * Les tracés sont calculés, en unités de page : la page en paysage fait 1000 × 707,1.
  */

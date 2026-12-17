@@ -25,6 +25,7 @@ export const ink: Messages['ink'] = {
   size: 'Thickness {size}',
   paper: 'Paper',
   choosePaper: 'Choose the paper',
+  paperLocked: 'The PDF fills this page: its paper is not visible, so there is nothing to choose.',
   penOnly: 'Pen only',
   penOnlyHint:
     'Ignores fingers and palm: only the pen writes, a finger scrolls. Turns on by itself when a pen is first used.',

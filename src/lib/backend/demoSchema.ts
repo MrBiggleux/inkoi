@@ -1,3 +1,4 @@
+import { sizeCanBeCopied } from '@/features/ink/pageSize';
 import type { Page } from '../types';
 
 /*
@@ -47,6 +48,39 @@ function hasSizedPage(notebook: unknown): boolean {
   return (
     Array.isArray(pages) && pages.some((page) => (page as { size?: unknown } | null)?.size != null)
   );
+}
+
+const pagesOf = (notebook: unknown): unknown[] => {
+  const pages = (notebook as { pages?: unknown } | null)?.pages;
+  return Array.isArray(pages) ? pages : [];
+};
+/** Identifiant d'une page, comme le cœur le lit (`ynotebook::page_id`) : le sien, sinon son rang. */
+const pageId = (page: unknown, index: number): string => {
+  const id = (page as { id?: unknown } | null)?.id;
+  return typeof id === 'string' && id ? id : `p${index + 1}`;
+};
+const sizeOf = (page: unknown): unknown => (page as { size?: unknown } | null)?.size;
+
+/**
+ * Taille des pages d'un carnet que l'on demande d'écrire, comme dans le cœur
+ * (`content::validate_page_sizes`, ADR 0022 §1) : une taille mal formée ou hors bornes est
+ * refusée, jamais corrigée, sauf si la page la portait déjà telle quelle (contenu reçu). Rend la
+ * raison du refus, ou `null`. Depuis le lot 4, l'interface écrit `size` : sans cette règle, le
+ * moteur de démonstration accepterait une taille que le cœur refuse, et aucun essai joué avec lui
+ * ne verrait un enregistrement refusé.
+ */
+export function demoPageSizeError(previous: unknown, next: unknown): string | null {
+  const kept = new Map(pagesOf(previous).map((page, i) => [pageId(page, i), sizeOf(page)]));
+  for (const [index, page] of pagesOf(next).entries()) {
+    const size = sizeOf(page);
+    // `size` absent ou nul : pas de taille propre.
+    if (size == null || sizeCanBeCopied({ size })) continue;
+    const id = pageId(page, index);
+    if (kept.has(id) && JSON.stringify(kept.get(id)) === JSON.stringify(size)) continue;
+    // i18n-ignore : détail technique, celui du cœur.
+    return `page « ${id} » : taille mal formée ou hors bornes`;
+  }
+  return null;
 }
 
 /** Schéma d'une page de type `kind`, au schéma `previous`, qui reçoit `content`. */

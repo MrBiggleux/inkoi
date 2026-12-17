@@ -1,6 +1,6 @@
 import { newPageId, pagePaper } from '@/lib/notebook';
 import type { InkStroke, NotebookContent, NotebookPage } from '@/lib/types';
-import { sizeCanBeCopied } from './pageSize';
+import { sizeCanBeCopied, sizeForPdf, sizeToCopy } from './pageSize';
 import type { PdfBackground } from './pdfBackground';
 
 /**
@@ -73,8 +73,10 @@ export const setPagePaper = (
 });
 
 /**
- * Nouvelle page vierge après `afterId` (à la fin sans lui), au papier de cette page. Rend le
- * carnet et l'identifiant de la page.
+ * Nouvelle page vierge après `afterId` (à la fin sans lui), au papier et à la taille de cette
+ * page (ADR 0022 §6) : un A4 en portrait dans un carnet sans PDF, une page en paysage dans un
+ * planificateur en paysage. Une taille que le cœur refuserait sur une page neuve n'est pas
+ * recopiée telle quelle (`sizeToCopy`). Rend le carnet et l'identifiant de la page.
  */
 export function insertPage(notebook: NotebookContent, afterId?: string): [NotebookContent, string] {
   const index = afterId ? notebook.pages.findIndex((p) => p.id === afterId) : -1;
@@ -83,7 +85,9 @@ export function insertPage(notebook: NotebookContent, afterId?: string): [Notebo
   const paper = model
     ? pagePaper(notebook, model)
     : { paper: notebook.paper, paperColor: notebook.paperColor };
-  const page: NotebookPage = { id: newPageId(), ...paper, strokes: [] };
+  const size = sizeToCopy(model);
+  // Sans taille propre, la page est écrite comme avant l'ADR 0022 : aucun champ de plus.
+  const page: NotebookPage = { id: newPageId(), ...paper, ...(size && { size }), strokes: [] };
   const pages = [...notebook.pages];
   pages.splice(at, 0, page);
   return [{ ...notebook, pages }, page.id];
@@ -101,6 +105,12 @@ const isBlank = (page: NotebookPage) =>
  * Pages d'un PDF importé (#108), une page de carnet par page du PDF, après `afterId` (à la fin
  * sans lui), sur papier blanc uni. Un carnet d'une seule page vierge est remplacé : on vient de le
  * créer pour annoter ce PDF. Rend le carnet et l'identifiant de la première page ajoutée.
+ *
+ * Chaque page prend **la taille de sa page de PDF** (ADR 0022 §1, décision 8 : toujours, sans
+ * choix), sauf si celle-ci a les proportions d'un A4 en portrait : la page reste alors sans
+ * `size`, comme avant, et un carnet tout en A4 garde son schéma. La règle est dans `sizeForPdf`,
+ * et c'est le seul chemin qui pose une taille d'après un PDF : l'import en carnets, le PDF
+ * choisi et le PDF déposé passent tous par ici.
  */
 export function insertPdfPages(
   notebook: NotebookContent,
@@ -108,13 +118,17 @@ export function insertPdfPages(
   afterId?: string,
 ): [NotebookContent, string | null] {
   if (!backgrounds.length) return [notebook, null];
-  const added: NotebookPage[] = backgrounds.map((pdf) => ({
-    id: newPageId(),
-    paper: 'blank',
-    paperColor: 'white',
-    strokes: [],
-    pdf,
-  }));
+  const added: NotebookPage[] = backgrounds.map((pdf) => {
+    const size = sizeForPdf(pdf);
+    return {
+      id: newPageId(),
+      paper: 'blank',
+      paperColor: 'white',
+      strokes: [],
+      pdf,
+      ...(size && { size }),
+    };
+  });
   if (notebook.pages.length === 1 && isBlank(notebook.pages[0]))
     return [{ ...notebook, pages: added }, added[0].id];
   const index = afterId ? notebook.pages.findIndex((p) => p.id === afterId) : -1;
@@ -150,8 +164,9 @@ const withNewIds = <T>(list: readonly T[], newId: () => string): T[] =>
  *   d'un planificateur).
  *
  * Seuls ces champs sont repris, et tels que la page les porte : un papier hérité du carnet le
- * reste, une taille n'est jamais inventée (lot 4 de l'ADR 0022), et un champ que cette version ne
- * connaît pas n'est pas recopié (il pourrait porter des identifiants). Le fond PDF est cité, pas
+ * reste, une taille n'est jamais inventée (seul l'import d'un PDF en pose une, `sizeForPdf`), et
+ * un champ que cette version ne connaît pas n'est pas recopié (il pourrait porter des
+ * identifiants). Le fond PDF est cité, pas
  * recopié : même pièce jointe, même page du PDF. La page, ses tracés, ses objets et ses
  * décorations reçoivent de nouveaux identifiants ; les points d'un tracé ne sont pas recopiés
  * (état immuable : aucune opération ne les modifie sur place).

@@ -269,6 +269,12 @@ function hexagon({ w, h, p }: Ctx): string {
   return path(d, p.line, 1.1, ' stroke-linejoin="round"');
 }
 
+/**
+ * Storyboard : des rangées de deux cadres 16:9, chacun suivi de deux lignes de légende. La page en
+ * reçoit **autant de rangées qu'elle en contient** entre son en-tête et sa marge basse, centrées
+ * (ADR 0022 §6), comme les portées et les hexagones : trois sur un A4 en portrait, une sur un A4
+ * en paysage, aucune sur une page trop basse pour un cadre (il reste l'en-tête).
+ */
 function storyboard({ w, h, p }: Ctx): string {
   const side = 56;
   const gutter = 36;
@@ -278,10 +284,11 @@ function storyboard({ w, h, p }: Ctx): string {
   const block = fh + caption[1];
   const gap = 64;
   const header = 120;
-  const top = header + (h - BOTTOM - header - (3 * block + 2 * gap)) / 2;
+  const rows = Math.max(0, Math.floor((h - BOTTOM - header + gap) / (block + gap)));
+  const top = header + (h - BOTTOM - header - (rows * block + (rows - 1) * gap)) / 2;
   let frames = '';
   let lines = '';
-  for (let row = 0; row < 3; row++) {
+  for (let row = 0; row < rows; row++) {
     for (let col = 0; col < 2; col++) {
       const x = side + col * (fw + gutter);
       const y = top + row * (block + gap);
@@ -295,7 +302,7 @@ function storyboard({ w, h, p }: Ctx): string {
   }
   return (
     path(hLines([header], side, w - side), p.strongLine, STRONG) +
-    `<g stroke="${p.strongLine}" stroke-width="${STRONG}">${frames}</g>` +
+    (frames ? `<g stroke="${p.strongLine}" stroke-width="${STRONG}">${frames}</g>` : '') +
     path(lines, p.line, NORMAL)
   );
 }
@@ -355,10 +362,15 @@ function tasks({ w, h, p }: Ctx): string {
   );
 }
 
+/**
+ * Cornell : un en-tête, une colonne de repères à gauche des notes, un résumé en bas. Le résumé
+ * prend 260 unités, et la moitié de la place sous l'en-tête au plus : sur une page basse
+ * (ADR 0022 §6), il reste sous les notes au lieu de remonter au-dessus de l'en-tête.
+ */
 function cornell({ w, h, p }: Ctx): string {
   const header = 120;
   const cue = 280;
-  const summary = h - 260;
+  const summary = Math.max(h - 260, header + (h - header) / 2);
   const ys = steps(header + 34, summary - 20, 34);
   return (
     path(hLines(ys, cue, w), p.line, NORMAL) +

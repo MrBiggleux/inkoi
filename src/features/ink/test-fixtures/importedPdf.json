@@ -1,0 +1,414 @@
+{
+  "landscape": {
+    "pdf": "planificateur.pdf",
+    "imported": {
+      "paper": "lined",
+      "paperColor": "cream",
+      "pages": [
+        {
+          "id": "page-1",
+          "paper": "blank",
+          "paperColor": "white",
+          "strokes": [],
+          "pdf": {
+            "ref": "planificateur.pdf",
+            "page": 1,
+            "width": 841.89,
+            "height": 595.28
+          },
+          "size": {
+            "width": 841.89,
+            "height": 595.28
+          }
+        },
+        {
+          "id": "page-2",
+          "paper": "blank",
+          "paperColor": "white",
+          "strokes": [],
+          "pdf": {
+            "ref": "planificateur.pdf",
+            "page": 2,
+            "width": 841.89,
+            "height": 595.28
+          },
+          "size": {
+            "width": 841.89,
+            "height": 595.28
+          }
+        },
+        {
+          "id": "page-3",
+          "paper": "blank",
+          "paperColor": "white",
+          "strokes": [],
+          "pdf": {
+            "ref": "planificateur.pdf",
+            "page": 3,
+            "width": 841.89,
+            "height": 595.28
+          },
+          "size": {
+            "width": 841.89,
+            "height": 595.28
+          }
+        }
+      ]
+    },
+    "withBlank": {
+      "paper": "lined",
+      "paperColor": "cream",
+      "pages": [
+        {
+          "id": "page-1",
+          "paper": "blank",
+          "paperColor": "white",
+          "pdf": {
+            "ref": "planificateur.pdf",
+            "page": 1,
+            "width": 841.89,
+            "height": 595.28
+          },
+          "size": {
+            "width": 841.89,
+            "height": 595.28
+          },
+          "strokeCount": 0
+        },
+        {
+          "id": "page-2",
+          "paper": "blank",
+          "paperColor": "white",
+          "pdf": {
+            "ref": "planificateur.pdf",
+            "page": 2,
+            "width": 841.89,
+            "height": 595.28
+          },
+          "size": {
+            "width": 841.89,
+            "height": 595.28
+          },
+          "strokeCount": 0
+        },
+        {
+          "id": "page-4",
+          "paper": "blank",
+          "paperColor": "white",
+          "size": {
+            "width": 841.89,
+            "height": 595.28
+          },
+          "strokes": []
+        },
+        {
+          "id": "page-3",
+          "paper": "blank",
+          "paperColor": "white",
+          "pdf": {
+            "ref": "planificateur.pdf",
+            "page": 3,
+            "width": 841.89,
+            "height": 595.28
+          },
+          "size": {
+            "width": 841.89,
+            "height": 595.28
+          },
+          "strokeCount": 0
+        }
+      ]
+    },
+    "blank": "page-4"
+  },
+  "a4": {
+    "pdf": "cours.pdf",
+    "imported": {
+      "paper": "lined",
+      "paperColor": "cream",
+      "pages": [
+        {
+          "id": "page-5",
+          "paper": "blank",
+          "paperColor": "white",
+          "strokes": [],
+          "pdf": {
+            "ref": "cours.pdf",
+            "page": 1,
+            "width": 595.28,
+            "height": 841.89
+          }
+        },
+        {
+          "id": "page-6",
+          "paper": "blank",
+          "paperColor": "white",
+          "strokes": [],
+          "pdf": {
+            "ref": "cours.pdf",
+            "page": 2,
+            "width": 595.28,
+            "height": 841.89
+          }
+        },
+        {
+          "id": "page-7",
+          "paper": "blank",
+          "paperColor": "white",
+          "strokes": [],
+          "pdf": {
+            "ref": "cours.pdf",
+            "page": 3,
+            "width": 595.28,
+            "height": 841.89
+          }
+        }
+      ]
+    },
+    "withBlank": {
+      "paper": "lined",
+      "paperColor": "cream",
+      "pages": [
+        {
+          "id": "page-5",
+          "paper": "blank",
+          "paperColor": "white",
+          "pdf": {
+            "ref": "cours.pdf",
+            "page": 1,
+            "width": 595.28,
+            "height": 841.89
+          },
+          "strokeCount": 0
+        },
+        {
+          "id": "page-6",
+          "paper": "blank",
+          "paperColor": "white",
+          "pdf": {
+            "ref": "cours.pdf",
+            "page": 2,
+            "width": 595.28,
+            "height": 841.89
+          },
+          "strokeCount": 0
+        },
+        {
+          "id": "page-8",
+          "paper": "blank",
+          "paperColor": "white",
+          "strokes": []
+        },
+        {
+          "id": "page-7",
+          "paper": "blank",
+          "paperColor": "white",
+          "pdf": {
+            "ref": "cours.pdf",
+            "page": 3,
+            "width": 595.28,
+            "height": 841.89
+          },
+          "strokeCount": 0
+        }
+      ]
+    },
+    "blank": "page-8"
+  },
+  "mixed": {
+    "pdf": "mele.pdf",
+    "imported": {
+      "paper": "lined",
+      "paperColor": "cream",
+      "pages": [
+        {
+          "id": "page-9",
+          "paper": "blank",
+          "paperColor": "white",
+          "strokes": [],
+          "pdf": {
+            "ref": "mele.pdf",
+            "page": 1,
+            "width": 595.28,
+            "height": 841.89
+          }
+        },
+        {
+          "id": "page-10",
+          "paper": "blank",
+          "paperColor": "white",
+          "strokes": [],
+          "pdf": {
+            "ref": "mele.pdf",
+            "page": 2,
+            "width": 841.89,
+            "height": 595.28
+          },
+          "size": {
+            "width": 841.89,
+            "height": 595.28
+          }
+        },
+        {
+          "id": "page-11",
+          "paper": "blank",
+          "paperColor": "white",
+          "strokes": [],
+          "pdf": {
+            "ref": "mele.pdf",
+            "page": 3,
+            "width": 612,
+            "height": 792
+          },
+          "size": {
+            "width": 612,
+            "height": 792
+          }
+        },
+        {
+          "id": "page-12",
+          "paper": "blank",
+          "paperColor": "white",
+          "strokes": [],
+          "pdf": {
+            "ref": "mele.pdf",
+            "page": 4,
+            "width": 300,
+            "height": 3000
+          },
+          "size": {
+            "width": 1060.83,
+            "height": 3000
+          }
+        },
+        {
+          "id": "page-13",
+          "paper": "blank",
+          "paperColor": "white",
+          "strokes": [],
+          "pdf": {
+            "ref": "mele.pdf",
+            "page": 5,
+            "width": 3000,
+            "height": 300
+          },
+          "size": {
+            "width": 3000,
+            "height": 1062
+          }
+        }
+      ]
+    },
+    "withBlank": {
+      "paper": "lined",
+      "paperColor": "cream",
+      "pages": [
+        {
+          "id": "page-9",
+          "paper": "blank",
+          "paperColor": "white",
+          "pdf": {
+            "ref": "mele.pdf",
+            "page": 1,
+            "width": 595.28,
+            "height": 841.89
+          },
+          "strokeCount": 0
+        },
+        {
+          "id": "page-10",
+          "paper": "blank",
+          "paperColor": "white",
+          "pdf": {
+            "ref": "mele.pdf",
+            "page": 2,
+            "width": 841.89,
+            "height": 595.28
+          },
+          "size": {
+            "width": 841.89,
+            "height": 595.28
+          },
+          "strokeCount": 0
+        },
+        {
+          "id": "page-14",
+          "paper": "blank",
+          "paperColor": "white",
+          "size": {
+            "width": 841.89,
+            "height": 595.28
+          },
+          "strokes": []
+        },
+        {
+          "id": "page-11",
+          "paper": "blank",
+          "paperColor": "white",
+          "pdf": {
+            "ref": "mele.pdf",
+            "page": 3,
+            "width": 612,
+            "height": 792
+          },
+          "size": {
+            "width": 612,
+            "height": 792
+          },
+          "strokeCount": 0
+        },
+        {
+          "id": "page-12",
+          "paper": "blank",
+          "paperColor": "white",
+          "pdf": {
+            "ref": "mele.pdf",
+            "page": 4,
+            "width": 300,
+            "height": 3000
+          },
+          "size": {
+            "width": 1060.83,
+            "height": 3000
+          },
+          "strokeCount": 0
+        },
+        {
+          "id": "page-13",
+          "paper": "blank",
+          "paperColor": "white",
+          "pdf": {
+            "ref": "mele.pdf",
+            "page": 5,
+            "width": 3000,
+            "height": 300
+          },
+          "size": {
+            "width": 3000,
+            "height": 1062
+          },
+          "strokeCount": 0
+        }
+      ]
+    },
+    "blank": "page-14"
+  },
+  "stroke": {
+    "id": "trait-1",
+    "tool": "pen",
+    "color": "#23324d",
+    "size": 3,
+    "points": [
+      {
+        "x": 100,
+        "y": 650,
+        "p": 0.5
+      },
+      {
+        "x": 140,
+        "y": 670,
+        "p": 0.6
+      }
+    ]
+  }
+}

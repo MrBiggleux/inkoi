@@ -21,6 +21,19 @@
 .ink-toolbar .segmented button {
   height: 28px;
 }
+/* Choix du papier éteint (page que son PDF remplit, ADR 0022 §6) : l'allure d'un `.btn:disabled`,
+   mais le bouton garde le focus, son info-bulle et son motif pour un lecteur d'écran. */
+.ink-toolbar .btn[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: default;
+}
+.ink-toolbar .btn[aria-disabled='true']:hover {
+  border: var(--border-line);
+  background: var(--bg-elev);
+}
+.ink-toolbar .btn[aria-disabled='true']:active {
+  transform: none;
+}
 .swatches {
   display: flex;
   gap: 5px;

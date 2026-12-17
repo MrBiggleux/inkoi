@@ -85,7 +85,7 @@ import {
   setAside,
   type DemoAttachmentSources,
 } from './demoAttachments';
-import { DemoPages } from './demoSchema';
+import { demoPageSizeError, DemoPages } from './demoSchema';
 import {
   lightOutsidePlane,
   lightWhiteboard,
@@ -1779,6 +1779,12 @@ export function createDemoBackend({
         if (reason) throw new BackendError('invalidContent', id, reason);
         const outside = lightOutsidePlane(current.content, patch.content);
         if (outside !== null) throw new BackendError('whiteboardOutOfBounds', `${id}/${outside}`);
+      }
+      // Taille d'une page de carnet : mêmes bornes que le cœur, même tolérance pour une taille
+      // que la page portait déjà (ADR 0022 §1).
+      if (patch.content !== undefined && current.kind === 'notebook') {
+        const reason = demoPageSizeError(current.content, patch.content);
+        if (reason) throw new BackendError('invalidContent', id, reason);
       }
       const content =
         patch.content === undefined

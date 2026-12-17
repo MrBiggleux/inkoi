@@ -1,0 +1,33 @@
+{
+  "about": "Taille posée sur la page créée depuis une page de PDF (ADR 0022 §1, lot 4). « pdf » : taille affichée de la page du PDF, en points. « size » : le champ que l'interface écrit (`sizeForPdf`, src/features/ink/pageSize.ts), ou null quand la page reste sans taille propre. « units » : hauteur de la page obtenue, en unités (1000 de large). Lu des deux côtés : l'interface doit produire « size », le cœur doit l'accepter (`check_page_size`). « refusedAsIs » : la taille du PDF, écrite telle quelle, serait refusée par le cœur.",
+  "cases": [
+    { "name": "A4 en portrait : pas de taille", "pdf": { "width": 595.28, "height": 841.89 }, "size": null, "units": 1414 },
+    { "name": "A4 arrondi au point (595 × 842) : pas de taille", "pdf": { "width": 595, "height": 842 }, "size": null, "units": 1414 },
+    { "name": "A3 en portrait, mêmes proportions (1 414,1 unités) : pas de taille", "pdf": { "width": 841.89, "height": 1190.55 }, "size": null, "units": 1414 },
+    { "name": "A5 en portrait (148 × 210 mm, 1 418,9 unités) : hors du seuil, sa taille", "pdf": { "width": 419.53, "height": 595.28 }, "size": { "width": 419.53, "height": 595.28 }, "units": 1418.9 },
+    { "name": "seuil bas, 1 412 unités : pas de taille", "pdf": { "width": 1000, "height": 1412 }, "size": null, "units": 1414 },
+    { "name": "seuil bas, 1 411,95 arrondi à 1 412 : pas de taille", "pdf": { "width": 1000, "height": 1411.95 }, "size": null, "units": 1414 },
+    { "name": "sous le seuil bas, 1 411,9 unités : sa taille", "pdf": { "width": 1000, "height": 1411.9 }, "size": { "width": 1000, "height": 1411.9 }, "units": 1411.9 },
+    { "name": "seuil haut, 1 416 unités : pas de taille", "pdf": { "width": 1000, "height": 1416 }, "size": null, "units": 1414 },
+    { "name": "seuil haut, 1 416,04 arrondi à 1 416 : pas de taille", "pdf": { "width": 1000, "height": 1416.04 }, "size": null, "units": 1414 },
+    { "name": "au-dessus du seuil haut, 1 416,1 unités : sa taille", "pdf": { "width": 1000, "height": 1416.1 }, "size": { "width": 1000, "height": 1416.1 }, "units": 1416.1 },
+    { "name": "A4 en paysage", "pdf": { "width": 841.89, "height": 595.28 }, "size": { "width": 841.89, "height": 595.28 }, "units": 707.1 },
+    { "name": "Letter en portrait", "pdf": { "width": 612, "height": 792 }, "size": { "width": 612, "height": 792 }, "units": 1294.1 },
+    { "name": "Letter en paysage", "pdf": { "width": 792, "height": 612 }, "size": { "width": 792, "height": 612 }, "units": 772.7 },
+    { "name": "Legal en portrait", "pdf": { "width": 612, "height": 1008 }, "size": { "width": 612, "height": 1008 }, "units": 1647.1 },
+    { "name": "diapositive 16:9", "pdf": { "width": 960, "height": 540 }, "size": { "width": 960, "height": 540 }, "units": 562.5 },
+    { "name": "diapositive 4:3", "pdf": { "width": 720, "height": 540 }, "size": { "width": 720, "height": 540 }, "units": 750 },
+    { "name": "carré", "pdf": { "width": 500, "height": 500 }, "size": { "width": 500, "height": 500 }, "units": 1000 },
+    { "name": "à la borne haute, 2 828 unités : sa taille", "pdf": { "width": 1000, "height": 2828 }, "size": { "width": 1000, "height": 2828 }, "units": 2828 },
+    { "name": "borne haute, 2 828,04 arrondi à 2 828 : sa taille", "pdf": { "width": 1000, "height": 2828.04 }, "size": { "width": 1000, "height": 2828.04 }, "units": 2828 },
+    { "name": "passé la borne haute, 2 828,06 : page à la borne, plus large que le PDF", "pdf": { "width": 1000, "height": 2828.06 }, "size": { "width": 1000.03, "height": 2828.06 }, "units": 2828, "refusedAsIs": true },
+    { "name": "à la borne basse, 354 unités : sa taille", "pdf": { "width": 1000, "height": 354 }, "size": { "width": 1000, "height": 354 }, "units": 354 },
+    { "name": "borne basse, 353,96 arrondi à 354 : sa taille", "pdf": { "width": 1000, "height": 353.96 }, "size": { "width": 1000, "height": 353.96 }, "units": 354 },
+    { "name": "passé la borne basse, 353,94 : page à la borne, plus haute que le PDF", "pdf": { "width": 1000, "height": 353.94 }, "size": { "width": 1000, "height": 354 }, "units": 354, "refusedAsIs": true },
+    { "name": "page très haute (ticket, 300 × 3 000) : page à la borne", "pdf": { "width": 300, "height": 3000 }, "size": { "width": 1060.83, "height": 3000 }, "units": 2828, "refusedAsIs": true },
+    { "name": "page très large (frise, 3 000 × 300) : page à la borne", "pdf": { "width": 3000, "height": 300 }, "size": { "width": 3000, "height": 1062 }, "units": 354, "refusedAsIs": true },
+    { "name": "bandeau de 14 400 points (la plus grande page d'un PDF)", "pdf": { "width": 14400, "height": 72 }, "size": { "width": 14400, "height": 5097.6 }, "units": 354, "refusedAsIs": true },
+    { "name": "très haute et minuscule : l'arrondi au plus proche (3,53) passerait la borne", "pdf": { "width": 1, "height": 9.99 }, "size": { "width": 3.54, "height": 9.99 }, "units": 2822, "refusedAsIs": true },
+    { "name": "très large et minuscule : l'arrondi au plus proche (0,35) passerait la borne", "pdf": { "width": 0.99, "height": 0.01 }, "size": { "width": 0.99, "height": 0.36 }, "units": 363.6, "refusedAsIs": true }
+  ]
+}

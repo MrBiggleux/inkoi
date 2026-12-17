@@ -455,7 +455,7 @@ export async function seedWorkspace({ demo = false }: { demo?: boolean } = {}): 
         // lancement tant que la vue n'existe pas (lot W1.2).
         whiteboardSample(),
         // Carnet dont une page porte sa taille (ADR 0022, lot 2) : en démo seulement. L'application
-        // n'écrit aucune taille de page avant le lot 4.
+        // n'en pose une qu'à l'import d'un PDF (lot 4), jamais au premier lancement.
         sizedNotebookSample(),
       ],
     });

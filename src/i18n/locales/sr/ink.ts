@@ -25,6 +25,7 @@ export const ink: Messages['ink'] = {
   size: 'Debljina {size}',
   paper: 'Papir',
   choosePaper: 'Izaberite papir',
+  paperLocked: 'PDF ispunjava ovu stranicu: njen papir se ne vidi, pa nema šta da se bira.',
   penOnly: 'Samo olovka',
   penOnlyHint:
     'Zanemaruje prst i dlan: piše samo olovka, a prstom se pomera stranica. Uključuje se samo pri prvoj upotrebi olovke.',
