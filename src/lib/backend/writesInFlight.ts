@@ -32,6 +32,8 @@ const WRITES = [
   'restoreVersionAsCopy',
   // Copie modifiable d'une page qui attend son journal (#649)
   'copyAwaitingPage',
+  // Tableau blanc créé à côté d'une page, avec son contenu (ADR 0023 § 5) : une transaction.
+  'createWhiteboardBeside',
   'saveDoc',
   'mergeDocUpdate',
   'lightenPage',

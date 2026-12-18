@@ -723,6 +723,11 @@ struct Drafts<'a> {
     regions: BTreeMap<RegionKey, Draft>,
     /// Régions relues en base.
     read: usize,
+    /// Tableau sans aucun objet que l'on remplit d'un coup ([`SqliteStore::whiteboard_fill`]) :
+    /// aucun identifiant n'a de porteur à chercher, ni en base ni dans ce qui vient d'être rangé
+    /// (un identifiant n'est écrit qu'une fois par écriture). Sans cela, chaque objet relit tous
+    /// ceux déjà rangés : 6 s pour 9 500 objets, au lieu d'un temps qui suit leur nombre.
+    blank: bool,
 }
 
 impl Drafts<'_> {
@@ -751,6 +756,9 @@ impl Drafts<'_> {
 
     /// Conteneurs qui tiennent l'objet `id` : l'enveloppe (`None`) et les régions, dans l'ordre.
     fn holders(&mut self, id: &str) -> Result<Vec<Option<RegionKey>>> {
+        if self.blank {
+            return Ok(Vec::new());
+        }
         let mut holders: Vec<Option<RegionKey>> = Vec::new();
         if self.envelope.iter().any(|item| item_id(item) == Some(id)) {
             holders.push(None);
@@ -838,6 +846,16 @@ impl SqliteStore {
     }
 
     /// Régions qui tiennent l'objet `id` (plusieurs : un doublon né d'une fusion).
+    /// Le tableau a-t-il au moins un objet rangé dans une région ?
+    fn whiteboard_has_items(&self, board: &str) -> Result<bool> {
+        Ok(self
+            .conn
+            .prepare_cached("SELECT 1 FROM whiteboard_items WHERE board_id = ?1 LIMIT 1")?
+            .query_row([board], |_| Ok(()))
+            .optional()?
+            .is_some())
+    }
+
     fn item_regions(&self, board: &str, id: &str) -> Result<Vec<RegionKey>> {
         let mut stmt = self.conn.prepare_cached(
             "SELECT rx, ry FROM whiteboard_items WHERE board_id = ?1 AND item_id = ?2 ORDER BY rx, ry",
@@ -1397,6 +1415,21 @@ impl SqliteStore {
         self.transaction(|s| s.whiteboard_write_inner(board, write, Some(&split.fields)).map(|_| ()))
     }
 
+    /// Remplit `board`, un tableau qui vient d'être créé ici, d'un tableau entier donné par
+    /// l'interface ([`Self::create_whiteboard_beside`], ADR 0023 §5) : `write.items` dans leur
+    /// ordre, `fields` pour l'enveloppe (fond, champs inconnus). C'est une écriture de la vue
+    /// (objet sans identifiant ou écrit deux fois refusé, clés `z` données dans l'ordre), à ceci
+    /// près qu'un objet au-delà des bornes du plan est rangé où il est : il y était déjà dans la
+    /// page d'où vient ce tableau.
+    pub(crate) fn whiteboard_fill(
+        &self,
+        board: &str,
+        write: WhiteboardWrite,
+        fields: &Map<String, Value>,
+    ) -> Result<()> {
+        self.transaction(|s| s.whiteboard_write_inner(board, write, Some(fields)).map(|_| ()))
+    }
+
     /// [`Self::whiteboard_write`], et le nombre de régions relues en base (mesures, essais).
     pub fn whiteboard_write_counted(&self, board: &str, write: WhiteboardWrite) -> Result<(WhiteboardWritten, usize)> {
         self.transaction(|s| s.whiteboard_write_inner(board, write, None))
@@ -1456,6 +1489,13 @@ impl SqliteStore {
         };
         let envelope_before = envelope.clone();
         let fields_before = fields.clone();
+        // Tableau rempli à sa création, encore sans objet, par une écriture qui ne fait que poser :
+        // personne ne porte encore d'identifiant.
+        let blank = taken.is_some()
+            && write.removed.is_empty()
+            && write.places.is_empty()
+            && envelope.is_empty()
+            && !self.whiteboard_has_items(board)?;
         let mut drafts = Drafts {
             store: self,
             board,
@@ -1463,6 +1503,7 @@ impl SqliteStore {
             envelope_dirty: false,
             regions: BTreeMap::new(),
             read: 0,
+            blank,
         };
         let places: HashMap<&str, &WhiteboardPlace> = write.places.iter().map(|p| (p.id.as_str(), p)).collect();
 

@@ -156,7 +156,7 @@ export const editor = {
       inlineEquation: { title: 'Équation en ligne', hint: 'Dans le texte (ou $x^2$)' },
       diagramBlock: {
         title: 'Diagramme',
-        hint: 'Formes, connecteurs, carte mentale ou tableau blanc',
+        hint: 'Formes, connecteurs ou carte mentale',
       },
       mermaid: { title: 'Diagramme Mermaid', hint: 'Organigramme, séquence, Gantt… en direct' },
       calc: { title: 'Calcul', hint: 'Formule calculée en direct, avec aide' },

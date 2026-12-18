@@ -110,6 +110,9 @@ export function MenuList({
       role="menu"
       aria-label={label}
       onKeyDown={(event) => {
+        // Touche venue d'un sous-menu (`SubMenu`, un portail à part : React la fait remonter
+        // jusqu'ici) : il a ses propres flèches, ce menu ne déplace pas le focus à sa place.
+        if (!list.current?.contains(event.target as Node)) return;
         if (event.key === 'Tab') {
           // Le menu se referme, et le focus revient à son bouton (`Popover`).
           event.preventDefault();

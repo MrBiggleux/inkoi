@@ -10,6 +10,7 @@ use inkoi_core::awaiting_copy::AwaitingCopy;
 use inkoi_core::decor_library::{LibraryChange, LibraryChanged};
 use inkoi_core::lighten::{LightenPlan, LightenedPage, PageWeight};
 use inkoi_core::whiteboard::{RegionKey, WhiteboardRegion, WhiteboardWrite, WhiteboardWritten};
+use inkoi_core::whiteboard_beside::NewWhiteboard;
 use inkoi_core::{
     JournalStatus, NewPage, NewSpace, Page, PageMeta, PageMetaPatch, PagePatch, PageSummary, Space, SpacePatch,
     SqliteStore, TrashEntry,
@@ -101,6 +102,19 @@ pub async fn whiteboards_write(
     write: WhiteboardWrite,
 ) -> CmdResult<WhiteboardWritten> {
     self::write(&state, move |s| s.whiteboard_write(&page_id, write)).await
+}
+
+/// Crée un tableau blanc juste après une page, avec son contenu, en une transaction (ADR 0023
+/// §5, lot W1.6) : la copie que « Convertir en tableau blanc » tire d'un diagramme en mode
+/// `board`, converti par l'interface. Le cœur range les objets et écrit leurs clés `z` dans
+/// l'ordre de la liste ; un refus ne laisse aucune page. Rend la page légère du tableau.
+#[tauri::command]
+pub async fn whiteboards_create_beside(
+    state: State<'_, AppState>,
+    page_id: String,
+    board: NewWhiteboard,
+) -> CmdResult<Page> {
+    write(&state, move |s| s.create_whiteboard_beside(&page_id, board)).await
 }
 
 #[tauri::command]

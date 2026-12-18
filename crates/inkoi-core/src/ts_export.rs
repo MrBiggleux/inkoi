@@ -82,6 +82,7 @@ fn generated() -> String {
         crate::whiteboard::WhiteboardPlaceAt::decl(&cfg),
         crate::whiteboard::WhiteboardPlace::decl(&cfg),
         crate::whiteboard::WhiteboardWrite::decl(&cfg),
+        crate::whiteboard_beside::NewWhiteboard::decl(&cfg),
         crate::whiteboard::WhiteboardItemWritten::decl(&cfg),
         crate::whiteboard::WhiteboardRenamed::decl(&cfg),
         crate::whiteboard::WhiteboardEnd::decl(&cfg),

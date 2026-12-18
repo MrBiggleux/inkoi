@@ -87,6 +87,7 @@ import {
 } from './demoAttachments';
 import { demoPageSizeError, DemoPages } from './demoSchema';
 import {
+  filledWhiteboard,
   lightOutsidePlane,
   lightWhiteboard,
   mergeWhiteboard,
@@ -2091,6 +2092,44 @@ export function createDemoBackend({
         updatedAt: written.updatedAt,
       });
       return written;
+    },
+
+    // Comme le cœur (ADR 0023 §5, lot W1.6) : le tableau naît juste après la page, rempli, ou ne
+    // naît pas. Tout est vérifié et rangé avant de créer la page : un refus n'en laisse aucune.
+    async createWhiteboardBeside(pageId, board) {
+      const neighbour = pages.get(pageId);
+      if (!neighbour) throw new BackendError('pageNotFound', pageId);
+      const schema = isRecord(board.content) ? board.content.schema : undefined;
+      if (
+        typeof schema === 'number' &&
+        !isWritableByCore({ kind: 'whiteboard', schema: Math.trunc(schema) })
+      )
+        throw new BackendError('readOnlyContent', pageId);
+      const content = filledWhiteboard(board.content, pageId);
+      const after = [...pages.values()]
+        .filter((p) => p.parentId === neighbour.parentId && p.position > neighbour.position)
+        .map((p) => p.position);
+      const position = after.length
+        ? (neighbour.position + Math.min(...after)) / 2
+        : neighbour.position + 1;
+      const { spaceId: _space, ...created } = await this.createPage(
+        {
+          parentId: neighbour.parentId,
+          title: board.title,
+          icon: board.icon ?? null,
+          kind: 'whiteboard',
+        },
+        spaceOf(pageId),
+      );
+      const page: Page = {
+        ...created,
+        content: content as Page['content'],
+        cover: (board.cover ?? null) as Page['cover'],
+        position,
+        updatedAt: new Date().toISOString(),
+      };
+      pages.set(page.id, page);
+      return structuredClone({ ...page, content: lightWhiteboard(page.content) });
     },
 
     async moveRowImage(pageId, rowId, request) {

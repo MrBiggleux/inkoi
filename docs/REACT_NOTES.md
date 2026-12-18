@@ -933,3 +933,22 @@ AttachmentsDialog.tsx`, M2.2). Des milliers de boutons tabulables rendraient la 
   de suite au lieu de le planifier, et le `div` contient le `<svg>` dès la ligne suivante. On lit ses éléments,
   puis `root.unmount()` rend tout. Aucun `react-dom/server` n'est chargé. Côté Angular, l'équivalent serait un
   `ViewContainerRef.createComponent` suivi de `detectChanges()` et de la lecture de `location.nativeElement`.
+- **Une action qui écrit ne se lance pas dans un effet** (`store/boardConversion.ts`, `BoardConvertDialog.tsx`,
+  lot W1.6). « Convertir en tableau blanc » ouvre une fenêtre qui dit « Conversion en cours… », puis rend compte.
+  Le premier réflexe serait de lancer la conversion au montage de la fenêtre (`useEffect(() => convertir(), [])`).
+  En développement, le mode strict monte, démonte et remonte chaque composant : l'effet partirait deux fois, et
+  deux tableaux seraient créés. Un `useRef` « déjà lancé » le masquerait sans régler le fond : un effet sert à
+  synchroniser le composant avec quelque chose d'extérieur, pas à déclencher une action de l'utilisateur
+  (« Vous n'avez peut-être pas besoin d'un effet », cas des évènements). L'action vit donc dans un magasin
+  Zustand (`convert`), appelée par le gestionnaire du menu ; la fenêtre ne fait que lire son état (`status`,
+  `report`). Le seul effet qui reste déplace le focus vers « Ouvrir le tableau blanc » quand le compte rendu
+  arrive : là, c'est bien le DOM que l'on synchronise. Côté Angular : la conversion serait une méthode d'un
+  service, appelée par le `(click)`, et la fenêtre s'abonnerait à son état ; personne ne la lancerait dans
+  `ngOnInit`.
+- **Charger du code à l'ouverture d'un menu** (`app/useConvertibleBoard.ts`, lot W1.6). Le menu de la page fait
+  partie de la coque ; savoir si un diagramme est en mode tableau demande de lire son contenu avec
+  `readDiagram`, qui tire la bibliothèque de formes. Un `import` en tête de fichier la mettrait dans le premier
+  morceau chargé. `import('…')` dans l'effet du hook la charge seulement quand le menu d'un diagramme s'ouvre,
+  en même temps que la page est lue (`Promise.all`). La réponse est gardée hors de React, dans une `Map` du
+  module, par page et par date : un état de composant serait perdu à chaque fermeture du menu. Côté Angular :
+  un `import()` dans un service, ou une route `loadComponent`.

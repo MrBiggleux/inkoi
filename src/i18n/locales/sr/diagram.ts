@@ -297,7 +297,6 @@ export const diagram: Messages['diagram'] = {
       '{child}: dete · {sibling}: brat · {outdent}: nivo gore · {fold}: skupi · {reorder}: preuredi · {edit} ili slovo: piši',
   },
   board: {
-    start: 'Započni belu tablu',
     toolbar: 'Bela tabla',
     tool: 'Alat',
     tools: {

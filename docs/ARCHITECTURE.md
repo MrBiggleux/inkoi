@@ -2810,7 +2810,7 @@ Le bouton gomme des stylets (Surface Pen, Wacom) est reconnu via `event.buttons 
     reprise par le même rectangle (`sheetBox`). Images : à la résolution d'impression de la page la plus large.
     Décorations (#664) : dessinées après l'encre dans chaque sortie (« Décorations », plus bas).
 
-### Tableau blanc infini (ADR 0023, lots W1.1 à W1.5)
+### Tableau blanc infini (ADR 0023, lots W1.1 à W1.6)
 
 Type de page `whiteboard` (`PageKind::Whiteboard`) : un plan sans pages. Le lot W1.1 a posé **tout le cœur** ; le
 lot W1.2 (#620) la **vue** (« Vue », en fin de section), le lot W1.3 (#621) les **objets** dans cette vue, sans
@@ -2975,6 +2975,23 @@ synchronisation : [SYNC-FORMAT.md](SYNC-FORMAT.md) § 5, « Tableaux blancs ».
   imprimée reçoit les `@font-face` des polices de l'écran que ses textes emploient (`fontFaceCss`). La fenêtre
   d'export (`ExportDialog.tsx`) y ajoute le choix de ce qui s'exporte (`WhiteboardScope.tsx`) et ses avis. Le
   module, la scène et les workers sont chargés à la demande (`scripts/check-bundle.mjs`).
+- **Conversion d'un diagramme en mode `board`** (lot W1.6, #624, ADR 0023 § 5). Le mode `board` des diagrammes
+  ne se crée plus (bouton retiré de `DiagramEditor.tsx`, donc de la page et du bloc ; dossier de démonstration et
+  modèle « Voyage » en pages Tableau blanc) ; un diagramme déjà en mode `board` s'ouvre et se modifie comme avant
+  (`diagram/boardRegression.test.tsx`). « Convertir en tableau blanc », dans le menu de la page
+  (`app/PageMenu.tsx`, proposée par `useConvertibleBoard` au seul diagramme `board` qui se lit), passe par :
+  - `whiteboard/fromDiagram.ts`, `boardToWhiteboard` : fonction pure, de `DiagramContent` vers un tableau entier
+    (objets du fond vers le devant, sans clé `z`) et son compte rendu (`ConversionReport`). Règles dans
+    [formats/whiteboard.md](formats/whiteboard.md), « Tableau converti d'un diagramme » ;
+  - `whiteboard/convertBoard.ts` : la page est relue (après ses enregistrements en attente), convertie, et le
+    tableau créé ; `store/boardConversion.ts` tient l'état (une conversion à la fois), `BoardConvertDialog.tsx`
+    la fenêtre (« Conversion en cours… », puis le compte rendu). Tout cela est chargé à la demande ;
+  - `whiteboards_create_beside` (`create_whiteboard_beside`, `crates/inkoi-core/src/whiteboard_beside.rs`) : la
+    page juste après sa voisine, l'état Yjs de son enveloppe, ses objets rangés par le chemin de
+    `whiteboards_write` (`whiteboard_fill`), leurs clés `z` dans l'ordre de la liste, en **une transaction**. Un
+    refus ne laisse aucune page. Le cœur ne convertit rien : le contenu d'un diagramme reste à l'interface.
+    Un tableau de modèle dont les objets n'ont pas de clé `z` est rempli par `whiteboards_write`
+    (`templates/instantiate.ts`).
 - **Moteur de démonstration** (`src/lib/backend/demoWhiteboard.ts`) : page légère, lecture par régions,
   `writeWhiteboard`, bornes du plan, clés d'empilement et bouts disparus (`lostEnds`, `ends`), sur les mêmes cas
   que le cœur (`crates/inkoi-core/tests/fixtures/whiteboard_rules.json`, écrit par le cœur avec `INKOI_BLESS=1`). Un tableau

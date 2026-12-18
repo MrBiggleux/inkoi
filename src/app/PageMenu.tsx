@@ -28,12 +28,13 @@ import {
   Languages,
   Layers,
   Plus,
+  Presentation,
   WandSparkles,
   Trash2,
 } from 'lucide-react';
 import { Popover } from '@/components/Popover';
 import { SubMenu } from '@/components/SubMenu';
-import { MenuItem, MenuSeparator } from '@/components/ui';
+import { MenuItem, MenuList, MenuSeparator } from '@/components/ui';
 import { openSpaceDialog } from '@/features/spaces/dialogs';
 import { SpaceDot } from '@/features/spaces/SpaceSwitcher';
 import { spaceName, useSpaces } from '@/store/spaces';
@@ -52,6 +53,8 @@ import { hasView } from '@/lib/pageKinds';
 import { useWorkspace } from '@/store/workspace';
 import { copyPageLink } from './pageLink';
 import { addBookPart } from '@/features/book/actions';
+import { useBoardConversion } from '@/store/boardConversion';
+import { useConvertibleBoard } from './useConvertibleBoard';
 
 /** Actions propres à l'arborescence (E1.1), absentes du menu de l'en-tête de page. */
 export interface TreeMenuActions {
@@ -103,284 +106,305 @@ export function PageMenu({ page, anchor, onClose, onRename, tree, onAddCover }: 
   const ai = useAiEnabled();
   const spaces = useSpaces((s) => s.spaces);
   const otherSpaces = spaces.filter((s) => s.id !== page.spaceId);
+  // Diagramme en mode tableau qui se lit (ADR 0023 § 5) : seul à pouvoir devenir un tableau blanc.
+  const convertible = useConvertibleBoard(page);
   useEffect(() => {
     if (!loaded) void useLibrary.getState().load();
   }, [loaded]);
 
   return (
     <Popover anchor={anchor} onClose={onClose} placement="bottom-end">
-      {/* Arborescence (E1.1) : créer dedans, déplier ou replier une branche. */}
-      {tree && known && (
-        <MenuItem
-          icon={<FilePlus2 size={15} />}
-          label={
-            page.kind === 'folder' ? t('shell.pageMenu.newInFolder') : t('shell.pageMenu.newInside')
-          }
-          onClick={run(tree.addInside)}
-        />
-      )}
-      {/* Livre (L1.3) : un chapitre d'un geste, les autres parties à leur place. */}
-      {tree?.bookAdd && (
-        <>
+      {/* `MenuList` (docs/UI.md § 4) : la première entrée prend le focus, les flèches passent de
+          l'une à l'autre, Tab et Échap referment. Sans elle, le menu, rendu au bout du document,
+          est hors d'atteinte au clavier. */}
+      <MenuList label={t('shell.pageHeader.actions')} onClose={onClose}>
+        {/* Arborescence (E1.1) : créer dedans, déplier ou replier une branche. */}
+        {tree && known && (
           <MenuItem
-            icon={<BookPlus size={15} />}
-            label={t('pages.book.addChapter')}
-            onClick={run(() => void addBookPart(page.id, 'chapter'))}
+            icon={<FilePlus2 size={15} />}
+            label={
+              page.kind === 'folder'
+                ? t('shell.pageMenu.newInFolder')
+                : t('shell.pageMenu.newInside')
+            }
+            onClick={run(tree.addInside)}
           />
+        )}
+        {/* Livre (L1.3) : un chapitre d'un geste, les autres parties à leur place. */}
+        {tree?.bookAdd && (
+          <>
+            <MenuItem
+              icon={<BookPlus size={15} />}
+              label={t('pages.book.addChapter')}
+              onClick={run(() => void addBookPart(page.id, 'chapter'))}
+            />
+            <MenuItem
+              icon={<LibraryBig size={15} />}
+              label={t('pages.book.addToBookMenu')}
+              onClick={run(tree.bookAdd)}
+            />
+          </>
+        )}
+        {tree?.bookRole && (
           <MenuItem
-            icon={<LibraryBig size={15} />}
-            label={t('pages.book.addToBookMenu')}
-            onClick={run(tree.bookAdd)}
+            icon={<Bookmark size={15} />}
+            label={t('pages.book.roleMenu')}
+            onClick={run(tree.bookRole)}
           />
-        </>
-      )}
-      {tree?.bookRole && (
-        <MenuItem
-          icon={<Bookmark size={15} />}
-          label={t('pages.book.roleMenu')}
-          onClick={run(tree.bookRole)}
-        />
-      )}
-      {tree?.expandAll && (
-        <>
+        )}
+        {tree?.expandAll && (
+          <>
+            <MenuItem
+              icon={<ChevronsUpDown size={15} />}
+              label={t('shell.pageMenu.expandAll')}
+              onClick={run(() => tree.expandAll?.(true))}
+            />
+            <MenuItem
+              icon={<ChevronsDownUp size={15} />}
+              label={t('shell.pageMenu.collapseAll')}
+              onClick={run(() => tree.expandAll?.(false))}
+            />
+          </>
+        )}
+        {tree && <MenuSeparator />}
+        {/* Onglets (#292) : la page courante a déjà le sien. */}
+        {page.id !== currentId && (
           <MenuItem
-            icon={<ChevronsUpDown size={15} />}
-            label={t('shell.pageMenu.expandAll')}
-            onClick={run(() => tree.expandAll?.(true))}
+            icon={<AppWindow size={15} />}
+            label={t('shell.tabs.openInNewTab')}
+            onClick={run(() => useTabs.getState().openInNewTab(page.id))}
           />
+        )}
+        <MenuItem
+          icon={<Link2 size={15} />}
+          label={t('shell.pageMenu.copyLink')}
+          onClick={run(() => void copyPageLink(page))}
+        />
+        <MenuSeparator />
+        {onRename && (
           <MenuItem
-            icon={<ChevronsDownUp size={15} />}
-            label={t('shell.pageMenu.collapseAll')}
-            onClick={run(() => tree.expandAll?.(false))}
+            icon={<Pencil size={15} />}
+            label={t('shell.pageMenu.rename')}
+            onClick={run(onRename)}
           />
-        </>
-      )}
-      {tree && <MenuSeparator />}
-      {/* Onglets (#292) : la page courante a déjà le sien. */}
-      {page.id !== currentId && (
+        )}
         <MenuItem
-          icon={<AppWindow size={15} />}
-          label={t('shell.tabs.openInNewTab')}
-          onClick={run(() => useTabs.getState().openInNewTab(page.id))}
+          icon={<FolderInput size={15} />}
+          label={t('shell.pageMenu.move')}
+          onClick={run(() => setDialog({ type: 'move', pageId: page.id }))}
         />
-      )}
-      <MenuItem
-        icon={<Link2 size={15} />}
-        label={t('shell.pageMenu.copyLink')}
-        onClick={run(() => void copyPageLink(page))}
-      />
-      <MenuSeparator />
-      {onRename && (
-        <MenuItem
-          icon={<Pencil size={15} />}
-          label={t('shell.pageMenu.rename')}
-          onClick={run(onRename)}
-        />
-      )}
-      <MenuItem
-        icon={<FolderInput size={15} />}
-        label={t('shell.pageMenu.move')}
-        onClick={run(() => setDialog({ type: 'move', pageId: page.id }))}
-      />
-      {/* Espaces (E1.4) : la page et sa branche, à la racine d'un autre espace (sous-menu). */}
-      <SubMenu icon={<Layers size={15} />} label={t('spaces.moveTo')}>
-        {otherSpaces.map((space) => (
+        {/* Espaces (E1.4) : la page et sa branche, à la racine d'un autre espace (sous-menu). */}
+        <SubMenu icon={<Layers size={15} />} label={t('spaces.moveTo')}>
+          {otherSpaces.map((space) => (
+            <MenuItem
+              key={space.id}
+              icon={<SpaceDot color={space.color} />}
+              label={spaceName(space)}
+              onClick={run(
+                () =>
+                  void useWorkspace
+                    .getState()
+                    .moveToSpace(page.id, space.id)
+                    .then(() => toast(t('spaces.movedTo', { name: spaceName(space) }), 'success')),
+              )}
+            />
+          ))}
+          {otherSpaces.length > 0 && <MenuSeparator />}
           <MenuItem
-            key={space.id}
-            icon={<SpaceDot color={space.color} />}
-            label={spaceName(space)}
-            onClick={run(
-              () =>
-                void useWorkspace
-                  .getState()
-                  .moveToSpace(page.id, space.id)
-                  .then(() => toast(t('spaces.movedTo', { name: spaceName(space) }), 'success')),
-            )}
+            icon={<Plus size={15} />}
+            label={t('spaces.newSpace')}
+            onClick={run(() => openSpaceDialog('create', { movePageId: page.id }))}
           />
-        ))}
-        {otherSpaces.length > 0 && <MenuSeparator />}
+        </SubMenu>
+        {known && (
+          <MenuItem
+            icon={<Copy size={15} />}
+            label={t('shell.pageMenu.duplicate')}
+            onClick={run(() => void duplicate(page.id))}
+          />
+        )}
+        {/* Lot W1.6 : une copie en page Tableau blanc, à côté ; l'original n'est pas touché. */}
+        {convertible && (
+          <MenuItem
+            icon={<Presentation size={15} />}
+            label={t('whiteboard.convert.menu')}
+            onClick={run(() => void useBoardConversion.getState().convert(page.id))}
+          />
+        )}
+        {known && page.kind !== 'folder' && (
+          <MenuItem
+            icon={<Palette size={15} />}
+            label={t('library.cover.edit')}
+            onClick={run(() => setDialog({ type: 'cover', pageId: page.id }))}
+          />
+        )}
+        {(page.kind === 'document' || page.kind === 'notebook') && (
+          <MenuItem
+            icon={<Sticker size={15} />}
+            label={t('decor.menu')}
+            onClick={run(() => {
+              // Le sélecteur s'ouvre dès que l'éditeur de cette page est prêt.
+              useWorkspace.getState().open(page.id);
+              useDecor.getState().openPicker();
+            })}
+          />
+        )}
         <MenuItem
-          icon={<Plus size={15} />}
-          label={t('spaces.newSpace')}
-          onClick={run(() => openSpaceDialog('create', { movePageId: page.id }))}
-        />
-      </SubMenu>
-      {known && (
-        <MenuItem
-          icon={<Copy size={15} />}
-          label={t('shell.pageMenu.duplicate')}
-          onClick={run(() => void duplicate(page.id))}
-        />
-      )}
-      {known && page.kind !== 'folder' && (
-        <MenuItem
-          icon={<Palette size={15} />}
-          label={t('library.cover.edit')}
-          onClick={run(() => setDialog({ type: 'cover', pageId: page.id }))}
-        />
-      )}
-      {(page.kind === 'document' || page.kind === 'notebook') && (
-        <MenuItem
-          icon={<Sticker size={15} />}
-          label={t('decor.menu')}
+          icon={<Paintbrush size={15} />}
+          label={t('panels.appearance.menu')}
           onClick={run(() => {
-            // Le sélecteur s'ouvre dès que l'éditeur de cette page est prêt.
+            // Le panneau règle la page ouverte : celle du menu le devient.
             useWorkspace.getState().open(page.id);
-            useDecor.getState().openPicker();
+            useLayout.getState().show('appearance');
           })}
         />
-      )}
-      <MenuItem
-        icon={<Paintbrush size={15} />}
-        label={t('panels.appearance.menu')}
-        onClick={run(() => {
-          // Le panneau règle la page ouverte : celle du menu le devient.
-          useWorkspace.getState().open(page.id);
-          useLayout.getState().show('appearance');
-        })}
-      />
-      <MenuItem
-        icon={description?.hidden ? <Eye size={15} /> : <AlignLeft size={15} />}
-        label={
-          !description
-            ? t('shell.description.add')
-            : description.hidden
-              ? t('shell.description.show')
-              : t('shell.description.hide')
-        }
-        onClick={run(() => {
-          if (description)
-            void useLibrary
-              .getState()
-              .setDescription(page.id, { ...description, hidden: !description.hidden });
-          else {
-            useWorkspace.getState().open(page.id);
-            editDescription(page.id);
-          }
-        })}
-      />
-      <MenuItem
-        icon={<Tag size={15} />}
-        label={t('tags.add')}
-        onClick={run(() => {
-          useWorkspace.getState().open(page.id);
-          useTagUi.getState().edit(page.id);
-        })}
-      />
-      {onAddCover && (
-        <MenuItem icon={<ImagePlus size={15} />} label={t('cover.add')} onClick={run(onAddCover)} />
-      )}
-      {page.kind !== 'folder' && (
         <MenuItem
-          icon={<Pin size={15} />}
-          label={pinned ? t('library.unpin') : t('library.pin')}
-          onClick={run(() => void useLibrary.getState().togglePin(page.id))}
+          icon={description?.hidden ? <Eye size={15} /> : <AlignLeft size={15} />}
+          label={
+            !description
+              ? t('shell.description.add')
+              : description.hidden
+                ? t('shell.description.show')
+                : t('shell.description.hide')
+          }
+          onClick={run(() => {
+            if (description)
+              void useLibrary
+                .getState()
+                .setDescription(page.id, { ...description, hidden: !description.hidden });
+            else {
+              useWorkspace.getState().open(page.id);
+              editDescription(page.id);
+            }
+          })}
         />
-      )}
-      {ai && page.kind === 'document' && (
-        <>
-          <MenuSeparator />
+        <MenuItem
+          icon={<Tag size={15} />}
+          label={t('tags.add')}
+          onClick={run(() => {
+            useWorkspace.getState().open(page.id);
+            useTagUi.getState().edit(page.id);
+          })}
+        />
+        {onAddCover && (
           <MenuItem
-            icon={<SpellCheck2 size={15} />}
-            label={t('ai.review.menu')}
-            onClick={run(() => {
-              // Lancée par l'éditeur de la page, une fois ouvert (`ReviewPanel`).
-              // Chargé ici : la relecture tire ProseMirror, inutile au démarrage de la coque.
-              useWorkspace.getState().open(page.id);
-              void import('@/store/review').then(({ useReview }) =>
-                useReview.getState().request(page.id),
-              );
-            })}
+            icon={<ImagePlus size={15} />}
+            label={t('cover.add')}
+            onClick={run(onAddCover)}
           />
+        )}
+        {page.kind !== 'folder' && (
           <MenuItem
-            icon={<Languages size={15} />}
-            label={t('ai.page.translateMenu')}
-            onClick={run(() => {
-              useWorkspace.getState().open(page.id);
-              void import('@/store/pageAi').then(({ usePageAi }) =>
-                usePageAi.getState().request(page.id, 'translate'),
-              );
-            })}
+            icon={<Pin size={15} />}
+            label={pinned ? t('library.unpin') : t('library.pin')}
+            onClick={run(() => void useLibrary.getState().togglePin(page.id))}
           />
-          <MenuItem
-            icon={<WandSparkles size={15} />}
-            label={t('ai.page.format')}
-            onClick={run(() => {
-              useWorkspace.getState().open(page.id);
-              void import('@/store/pageAi').then(({ usePageAi }) =>
-                usePageAi.getState().request(page.id, 'format'),
-              );
-            })}
-          />
-        </>
-      )}
-      {exportable && (
-        <>
-          <MenuSeparator />
-          <MenuItem
-            icon={<Download size={15} />}
-            label={t('shell.pageMenu.export')}
-            onClick={run(() => setDialog({ type: 'export', pageId: page.id }))}
-          />
-          <MenuItem
-            icon={<Printer size={15} />}
-            label={t('shell.pageMenu.print')}
-            onClick={run(async () => {
-              const { printPage, reportPreparingPrint, reportPrinted } =
-                await import('@/features/export');
-              const { getFullPage } = await import('@/features/export/fullPage');
-              const full = await getFullPage(page.id);
-              // Carnet à fond PDF (#669) : ses pages sont rendues avant la fenêtre d'impression ;
-              // l'attente se voit, elle est dite.
-              reportPreparingPrint(full);
-              // Décorations que la feuille ne porte pas (#664) : dit après l'impression.
-              reportPrinted(full, await printPage(full));
-            })}
-          />
-          {templatable && (
+        )}
+        {ai && page.kind === 'document' && (
+          <>
+            <MenuSeparator />
             <MenuItem
-              icon={<LayoutTemplate size={15} />}
-              label={t('shell.pageMenu.saveTemplate')}
-              onClick={run(() => setDialog({ type: 'saveTemplate', pageId: page.id }))}
+              icon={<SpellCheck2 size={15} />}
+              label={t('ai.review.menu')}
+              onClick={run(() => {
+                // Lancée par l'éditeur de la page, une fois ouvert (`ReviewPanel`).
+                // Chargé ici : la relecture tire ProseMirror, inutile au démarrage de la coque.
+                useWorkspace.getState().open(page.id);
+                void import('@/store/review').then(({ useReview }) =>
+                  useReview.getState().request(page.id),
+                );
+              })}
             />
-          )}
-        </>
-      )}
-      <MenuSeparator />
-      {/* Versions (V1.3, ADR 0018) : l'historique s'ouvre à côté de la page ouverte. */}
-      <MenuItem
-        icon={<History size={15} />}
-        label={t('shell.pageMenu.versions')}
-        onClick={run(() => {
-          void useWorkspace.getState().open(page.id);
-          useLayout.getState().show('versions');
-        })}
-      />
-      <MenuItem
-        icon={<Save size={15} />}
-        label={t('shell.pageMenu.saveVersion')}
-        onClick={run(() => setDialog({ type: 'version', pageId: page.id }))}
-      />
-      <MenuSeparator />
-      <MenuItem
-        icon={<Trash2 size={15} />}
-        label={t('shell.pageMenu.delete')}
-        danger
-        onClick={run(() => {
-          // Plus de confirmation : la page part à la corbeille, avec ses sous-pages, et
-          // « Annuler » la ramène aussitôt.
-          void remove(page.id).then(() =>
-            useToasts.getState().push(
-              {
-                kind: 'success',
-                message: t('trash.moved', { title: page.title || t('trash.untitled') }),
-                action: { label: t('trash.undo'), run: () => void restore(page.id) },
-              },
-              8000,
-            ),
-          );
-        })}
-      />
+            <MenuItem
+              icon={<Languages size={15} />}
+              label={t('ai.page.translateMenu')}
+              onClick={run(() => {
+                useWorkspace.getState().open(page.id);
+                void import('@/store/pageAi').then(({ usePageAi }) =>
+                  usePageAi.getState().request(page.id, 'translate'),
+                );
+              })}
+            />
+            <MenuItem
+              icon={<WandSparkles size={15} />}
+              label={t('ai.page.format')}
+              onClick={run(() => {
+                useWorkspace.getState().open(page.id);
+                void import('@/store/pageAi').then(({ usePageAi }) =>
+                  usePageAi.getState().request(page.id, 'format'),
+                );
+              })}
+            />
+          </>
+        )}
+        {exportable && (
+          <>
+            <MenuSeparator />
+            <MenuItem
+              icon={<Download size={15} />}
+              label={t('shell.pageMenu.export')}
+              onClick={run(() => setDialog({ type: 'export', pageId: page.id }))}
+            />
+            <MenuItem
+              icon={<Printer size={15} />}
+              label={t('shell.pageMenu.print')}
+              onClick={run(async () => {
+                const { printPage, reportPreparingPrint, reportPrinted } =
+                  await import('@/features/export');
+                const { getFullPage } = await import('@/features/export/fullPage');
+                const full = await getFullPage(page.id);
+                // Carnet à fond PDF (#669) : ses pages sont rendues avant la fenêtre d'impression ;
+                // l'attente se voit, elle est dite.
+                reportPreparingPrint(full);
+                // Décorations que la feuille ne porte pas (#664) : dit après l'impression.
+                reportPrinted(full, await printPage(full));
+              })}
+            />
+            {templatable && (
+              <MenuItem
+                icon={<LayoutTemplate size={15} />}
+                label={t('shell.pageMenu.saveTemplate')}
+                onClick={run(() => setDialog({ type: 'saveTemplate', pageId: page.id }))}
+              />
+            )}
+          </>
+        )}
+        <MenuSeparator />
+        {/* Versions (V1.3, ADR 0018) : l'historique s'ouvre à côté de la page ouverte. */}
+        <MenuItem
+          icon={<History size={15} />}
+          label={t('shell.pageMenu.versions')}
+          onClick={run(() => {
+            void useWorkspace.getState().open(page.id);
+            useLayout.getState().show('versions');
+          })}
+        />
+        <MenuItem
+          icon={<Save size={15} />}
+          label={t('shell.pageMenu.saveVersion')}
+          onClick={run(() => setDialog({ type: 'version', pageId: page.id }))}
+        />
+        <MenuSeparator />
+        <MenuItem
+          icon={<Trash2 size={15} />}
+          label={t('shell.pageMenu.delete')}
+          danger
+          onClick={run(() => {
+            // Plus de confirmation : la page part à la corbeille, avec ses sous-pages, et
+            // « Annuler » la ramène aussitôt.
+            void remove(page.id).then(() =>
+              useToasts.getState().push(
+                {
+                  kind: 'success',
+                  message: t('trash.moved', { title: page.title || t('trash.untitled') }),
+                  action: { label: t('trash.undo'), run: () => void restore(page.id) },
+                },
+                8000,
+              ),
+            );
+          })}
+        />
+      </MenuList>
     </Popover>
   );
 }

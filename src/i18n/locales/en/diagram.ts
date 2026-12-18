@@ -288,7 +288,6 @@ export const diagram: Messages['diagram'] = {
       '{child}: child · {sibling}: sibling · {outdent}: up a level · {fold}: fold · {reorder}: reorder · {edit} or a letter: type',
   },
   board: {
-    start: 'Start a whiteboard',
     toolbar: 'Whiteboard',
     tool: 'Tool',
     tools: {

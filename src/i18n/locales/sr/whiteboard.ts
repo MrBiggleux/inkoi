@@ -187,6 +187,66 @@ export const whiteboard: Messages['whiteboard'] = {
     few: '{n} dodatka nisu mogla da se sačuvaju pre napuštanja table.',
     other: '{n} dodataka nije moglo da se sačuva pre napuštanja table.',
   },
+  convert: {
+    menu: 'Pretvori u tablu',
+    title: '{title} (tabla)',
+    untitled: 'Pretvorena tabla',
+    numbered: '{title} {n}',
+    working: 'Pretvaranje u toku…',
+    workingTitle: 'Pretvaranje u tablu',
+    doneTitle: 'Dijagram je pretvoren u tablu',
+    done: 'Nova stranica, „{title}”, napravljena je odmah posle dijagrama. Dijagram nije promenjen.',
+    doneToast: 'Tabla je napravljena: „{title}”',
+    converted: 'Šta je pretvoreno',
+    empty: 'Dijagram je bio prazan: prazna je i tabla.',
+    counts: {
+      notes: {
+        one: '{count} samolepljiva beleška',
+        few: '{count} samolepljive beleške',
+        other: '{count} samolepljivih beleški',
+      },
+      frames: { one: '{count} okvir', few: '{count} okvira', other: '{count} okvira' },
+      texts: { one: '{count} tekst', few: '{count} teksta', other: '{count} tekstova' },
+      shapes: { one: '{count} oblik', few: '{count} oblika', other: '{count} oblika' },
+      connectors: { one: '{count} spojnica', few: '{count} spojnice', other: '{count} spojnica' },
+      strokes: { one: '{count} potez', few: '{count} poteza', other: '{count} poteza' },
+    },
+    remarks: 'Dobro je znati',
+    unreadableInk: {
+      one: '{count} nečitljiv potez je sačuvan takav kakav je, bez crtanja, kao u dijagramu.',
+      few: '{count} nečitljiva poteza su sačuvana takva kakva su, bez crtanja, kao u dijagramu.',
+      other:
+        '{count} nečitljivih poteza je sačuvano takvih kakvi su, bez crtanja, kao u dijagramu.',
+    },
+    looseConnectors: {
+      one: '{count} spojnica kojoj nedostaje oblik je sačuvana bez crtanja, kao u dijagramu.',
+      few: '{count} spojnice kojima nedostaje oblik su sačuvane bez crtanja, kao u dijagramu.',
+      other: '{count} spojnica kojima nedostaje oblik je sačuvano bez crtanja, kao u dijagramu.',
+    },
+    unsized: {
+      one: '{count} oblik čija je veličina nečitljiva je sačuvan bez crtanja.',
+      few: '{count} oblika čija je veličina nečitljiva su sačuvana bez crtanja.',
+      other: '{count} oblika čija je veličina nečitljiva je sačuvano bez crtanja.',
+    },
+    withExtras: {
+      one: '{count} objekat čuva podešavanje dijagrama koje tabla ne koristi.',
+      few: '{count} objekta čuvaju podešavanje dijagrama koje tabla ne koristi.',
+      other: '{count} objekata čuva podešavanje dijagrama koje tabla ne koristi.',
+    },
+    outside: {
+      one: '{count} objekat je izvan ivica table: ostaje na svom mestu i ne može se pomeriti dalje.',
+      few: '{count} objekta su izvan ivica table: ostaju na svom mestu i ne mogu se pomeriti dalje.',
+      other:
+        '{count} objekata je izvan ivica table: ostaju na svom mestu i ne mogu se pomeriti dalje.',
+    },
+    open: 'Otvori tablu',
+    refused: {
+      newer: 'Ovaj dijagram je napravljen novijom verzijom Inkoi-ja: ovde ne može da se pretvori.',
+      invalid: 'Ovaj dijagram je nečitljiv: ne može da se pretvori.',
+      notBoard: 'U tablu se pretvara samo dijagram u režimu table.',
+    },
+    failed: 'Pretvaranje nije uspelo, nijedna stranica nije napravljena. {reason}',
+  },
   stats: 'pločice {tiles} · {used} / {budget} MB · zaboravljeno {evicted} · regioni {regions}',
   prototype: {
     loading: 'Priprema referentne table…',

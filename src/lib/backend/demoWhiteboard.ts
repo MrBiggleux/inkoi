@@ -629,6 +629,37 @@ export function writeWhiteboard(
   };
 }
 
+/**
+ * `whiteboards_create_beside` : le contenu d'un tableau créé avec ses objets, tel que le cœur le
+ * range. L'ordre de `items` est l'ordre d'empilement : chaque objet reçoit la clé suivante, et
+ * une clé qu'il porterait déjà est remplacée. Refusé (`invalidContent`), comme dans le cœur : un
+ * contenu qui n'est pas un tableau entier, un objet sans identifiant ou nommé deux fois. Un objet
+ * au-delà des bornes du plan est gardé où il est : il y était déjà dans la page d'origine.
+ */
+export function filledWhiteboard(content: unknown, subject: string): unknown {
+  const invalid = (reason: string) => new BackendError('invalidContent', subject, reason);
+  // i18n-ignore : détail technique, celui du cœur.
+  if (!isRecord(content)) throw invalid('objet attendu');
+  const reason = whiteboardContentError(content);
+  if (reason) throw invalid(reason);
+  // i18n-ignore : détail technique, celui du cœur.
+  if (LIGHT_KEY in content) throw invalid('un tableau entier est attendu, pas une page légère');
+  const { items: _items, ...fields } = content;
+  const ids = new Set<string>();
+  let front: string | null = null;
+  const items = itemsOf(content).map((item) => {
+    const id = itemId(item);
+    // i18n-ignore : détail technique, celui du cœur.
+    if (id === null || !isRecord(item)) throw invalid('objet du tableau sans identifiant');
+    // i18n-ignore : détail technique, celui du cœur.
+    if (ids.has(id)) throw invalid(`objet « ${id} » écrit deux fois`);
+    ids.add(id);
+    front = keyBetween(front, null);
+    return { ...item, z: front };
+  });
+  return { ...fields, items: sortItems(items) };
+}
+
 /** Deux valeurs JSON égales, quel que soit l'ordre des champs (celui du cœur est trié). */
 function sameJson(a: unknown, b: unknown): boolean {
   if (Array.isArray(a) || Array.isArray(b)) {

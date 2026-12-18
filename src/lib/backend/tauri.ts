@@ -129,6 +129,7 @@ export const tauriBackend: Backend = {
   getNotebookPages: (pageId, ids) => invoke('notebook_pages_get', { pageId, ids }),
   getWhiteboardRegions: (pageId, regions) => invoke('whiteboards_regions', { pageId, regions }),
   writeWhiteboard: (pageId, write) => invoke('whiteboards_write', { pageId, write }),
+  createWhiteboardBeside: (pageId, board) => invoke('whiteboards_create_beside', { pageId, board }),
 
   getPageMeta: (id) => invoke('pages_meta_get', { id }),
   listPageMeta: () => invoke('pages_meta_list'),

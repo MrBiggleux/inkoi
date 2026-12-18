@@ -277,6 +277,7 @@ pub fn run() {
             commands::notebook_pages_get,
             commands::whiteboards_regions,
             commands::whiteboards_write,
+            commands::whiteboards_create_beside,
             commands::pages_meta_get,
             commands::pages_meta_list,
             commands::pages_meta_update,

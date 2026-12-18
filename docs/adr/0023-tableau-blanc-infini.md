@@ -1573,7 +1573,140 @@ d'un canevas mesurée : 65 535 px de côté dans Chromium, 262 143 px dans WebKi
   mêmes endroits, mais une police plus large peut dépasser d'un rien.
 - **Le PDF ne prend pas les polices de l'écran** (Roboto partout, plus haut) : un texte manuscrit y est en Roboto.
 
+## Constats du lot W1.6 (18 décembre 2026)
+
+Le lot W1.6 (#624) retire la création du mode `board` des diagrammes et ajoute « Convertir en tableau blanc ».
+Aucun format enregistré ne change, aucune migration ; une commande s'ajoute au cœur. Ce constat dit ce que le § 5
+est devenu dans le code, les règles que ni l'ADR ni l'issue ne donnaient, et ce qui reste à trancher (repris
+dans la PR du lot, « À décider »).
+
+**Ce qui est fait comme écrit.** Une page Diagramme en mode `board`, ou un bloc diagramme en mode `board`,
+s'ouvre et se modifie comme avant (essais écrits avant tout changement, `boardRegression.test.tsx`, inchangés
+ensuite) ; le bouton « Commencer un tableau blanc » a disparu du canevas commun à la page et au bloc ; le dossier
+de démonstration crée une page Tableau blanc convertie de `retroBoard`, qui reste pour les essais ; « Convertir
+en tableau blanc » est dans le menu de la page Diagramme en mode `board`, crée une nouvelle page à côté sans
+toucher l'original, et rend compte ; la fonction est pure (`boardToWhiteboard`, `features/whiteboard/
+fromDiagram.ts`) : `note` → post-it, `container` → cadre (texte → titre), `text` → texte, autre forme → `shape`
+avec le même identifiant, `style.hue`, `style.fontSize` et `style.bold` → `hue`, `fontSize`, `bold`,
+connecteurs → connecteurs (côtés, tracé, flèche, pointillés, teinte, étiquette), tracés → tracés au-dessus des
+formes, entrée illisible de `ink` → objet inconnu gardé, mêmes coordonnées ; `docs/formats/diagram.md` dit que
+le mode ne se crée plus et renvoie vers `docs/formats/whiteboard.md`.
+
+### Le tableau converti naît d'un coup, dans le cœur
+
+Un tableau naissait jusqu'ici vide (`pages_create`), puis recevait son contenu (`pages_update`, ou
+`whiteboards_write`) : deux écritures, et entre les deux une page vide que rien ne retirait si la seconde
+échouait. La conversion passe par une commande de plus, `whiteboards_create_beside` (`create_whiteboard_beside`,
+`whiteboard_beside.rs`) : la page, à sa place juste après l'original, l'état Yjs de son enveloppe, ses objets
+rangés par régions, leurs clés `z`, les états de ses régions et son texte cherché, **dans une transaction**. Un
+refus ne laisse rien. Le tableau est créé ici (§ 4, amendement du 9 décembre 2026) : tenu, modifiable tout de
+suite, jamais en attente, synchronisé comme un autre (essai entre deux appareils,
+`a_board_converted_from_a_diagram_syncs_like_any_other`).
+
+- **Le cœur ne convertit pas.** Le contenu d'un diagramme appartient à l'interface (`content.rs`, « contenu
+  opaque », ADR 0006) : elle le traduit, le cœur range. Il ne vérifie pas non plus d'où vient ce qu'on lui donne :
+  la commande crée un tableau à côté d'une page, quelle qu'elle soit.
+- **L'ordre de la liste est l'empilement.** La conversion n'écrit aucune clé `z` (le cœur les calcule, § 3) : les
+  objets arrivent du fond vers le devant, et chacun reçoit la clé suivante. Une clé déjà portée est remplacée.
+- **Au-delà des bornes du plan : gardé où il est.** Une écriture de la vue au-delà est refusée (§ 3) ; ici,
+  l'objet y était déjà dans le diagramme, et le refuser ferait échouer toute la copie. Il est rangé comme un objet
+  reçu (région du bord), se dessine où il est, et le compte rendu le compte. Le pousser plus loin reste refusé.
+- **Mesure.** Un diagramme fabriqué de 2 000 formes, 1 500 liens et 6 000 tracés de 40 points (8 Mo) : la
+  fonction pure prend 16 à 46 ms dans Chromium ; le cœur crée le tableau en 1,3 s, hors du fil de l'interface
+  (`docs/PERFORMANCE.md`, « Tableau blanc : conversion (lot W1.6) »). Le chemin d'écriture cherchait, pour chaque
+  objet, qui portait déjà son identifiant parmi tous ceux déjà rangés : 6 s pour ce tableau. Un tableau sans
+  aucun objet, rempli d'un coup, ne cherche plus rien (`Drafts::blank`) ; une écriture de la vue n'est pas
+  concernée.
+
+### Règles que ni l'ADR ni l'issue n'écrivent
+
+Le plus simple à chaque fois ; chacune a son essai (`fromDiagram.test.ts`) et est dans « À décider » de la PR
+quand elle se discute.
+
+- **Empilement.** Les liens d'abord, puis les formes dans l'ordre de `nodes`, cadres compris, puis l'encre dans
+  son ordre. C'est l'écran d'un diagramme : React Flow dessine les liens sous toutes les formes, les formes dans
+  leur ordre, et le calque d'encre au-dessus. Un cadre n'a pas de place à part : un conteneur de diagramme n'en a
+  pas non plus.
+- **Identifiants.** Formes, liens et entrées d'encre n'ont pas de noms distincts entre eux, ni toujours de nom.
+  Le premier à porter un nom le garde (formes, puis liens, puis encre) ; un nom vide, déjà pris, ou visé par un
+  bout de lien sans être celui d'une forme, devient `<nom>~<n>`, que rien d'autre ne porte ni ne vise. Un bout de
+  lien suit la première forme qui portait son nom ; un bout sans forme garde le nom visé, que rien ne porte.
+- **Coordonnées.** Celles du diagramme, telles quelles : elles y sont absolues, dans un cadre comme ailleurs (un
+  cadre « ne possède rien » des deux côtés). Rien n'est arrondi.
+- **Sans équivalent : un champ `diagram` sur l'objet, pas un objet inconnu.** L'issue dit « tout ce qui n'a pas
+  d'équivalent est gardé en objet inconnu ». C'est fait pour ce qui n'a **pas d'objet** : une entrée de `ink`
+  illisible devient `{ type: "diagramInk", entry }`. Mais une forme repliée, un lien à la flèche inconnue ou un
+  texte qui a une hauteur **ont** un objet : en faire des objets inconnus les rendrait invisibles et immuables
+  pour garder un seul champ. Ce champ est gardé tel quel dans `diagram`, un champ inconnu de l'objet connu, que le
+  tableau garde à chaque écriture (§ 3, « rien de perdu »). C'est un champ facultatif de plus, écrit par la seule
+  conversion : le schéma reste 1.
+- **Ce que le diagramme montre fait foi.** Un lien sans `path` est à angles droits dans un diagramme, une courbe
+  dans un tableau : il est écrit `step`. Une flèche `start`, inconnue du diagramme, y est à l'arrivée : elle est
+  écrite `end`, et `start` gardé dans `diagram`. Une note sans teinte est jaune (`yellow`) ; une note ou un texte
+  sans taille écrit en 14 (un post-it sans taille écrirait en 20, un texte en 16).
+- **Liens.** Vers une forme absente : gardé, sans point, non tracé, comme dans le diagramme, et compté. D'une
+  forme vers elle-même : gardé tel quel, avec ses points (le tableau dessine ce qu'il reçoit ainsi, lot W1.4).
+  Le tracé dessiné par le tableau est celui du diagramme (`edgePath`), pour chaque tracé et chaque côté : essai
+  sur 240 placements.
+- **Encre.** Une entrée de `ink` est un `InkStroke` des deux côtés : ce que le diagramme trace (`isStroke`)
+  passe tel quel, champs inconnus compris, sans recopier ses points. Un outil inconnu est tracé au stylet des
+  deux côtés ; le tableau ne le réécrit pas (`intact` faux).
+- **Vue.** Le `viewport` du diagramme n'est pas repris : la dernière vue d'un tableau est propre à l'appareil
+  (décision 9). La copie s'ouvre comme tout tableau ouvert pour la première fois : sur son premier cadre, sinon
+  sur tout le tableau (`firstView`), jamais sur du vide.
+- **Menu.** La commande n'est proposée que pour un diagramme en mode `board` qui se lit. Le mode est dans le
+  contenu, que le menu n'a pas : la page est lue à l'ouverture du menu d'un diagramme, une fois par date de la
+  page. Version plus récente, contenu illisible, autre mode : pas de commande ; si l'état change entre le menu et
+  le geste, un refus expliqué, et rien n'est créé.
+- **Après la conversion.** La page affichée ne change pas : une fenêtre (`Modal`) dit « Conversion en cours… »,
+  puis rend compte, avec « Ouvrir le tableau blanc » (le focus y est) et « Fermer ». Fermée avant la fin, elle
+  laisse la conversion finir, et une annonce propose d'ouvrir le tableau. Une conversion à la fois.
+- **Titre.** « {titre} (tableau blanc) » ; s'il est déjà porté par une page voisine, un numéro le suit, le
+  premier libre. Icône et couverture de l'original, comme une duplication.
+- **Le menu de la page se parcourt au clavier.** Ses entrées n'étaient pas dans une `MenuList` (docs/UI.md § 4) :
+  ouvert au clavier, il restait hors d'atteinte. Il l'est maintenant, pour toutes ses entrées.
+
+### Autres chemins de création retirés
+
+« Partout où elle existe » (§ 5) : outre le bouton et le dossier de démonstration, le modèle « Voyage » créait
+sa carte du séjour en diagramme `board`. Elle est maintenant une page Tableau blanc, convertie par la même
+fonction. L'assistant du diagramme ne propose que cartes mentales et flux ; ni la palette, ni « Nouveau », ni
+l'import draw.io / Visio (qui ajoute au diagramme ouvert) ne créent ce mode. Ce qui **recopie** un diagramme
+`board` existant le recopie tel quel : dupliquer, version restaurée, archive, modèle personnel, synchronisation.
+
+### Ce que l'on voit, comparé au diagramme
+
+Regardé dans Chromium, moteur de démonstration, clair et sombre, 1 280 et 390 px, `retroBoard` et un tableau
+d'essai, au même zoom.
+
+- **Post-it** : un rectangle arrondi à l'ombre légère, son texte en haut à gauche ; la note du diagramme a un coin
+  plié et son texte centré. La marge intérieure d'un post-it est de 12 px, contre 10 : la boîte du texte perd
+  4 px de chaque côté. Un texte qui remplissait exactement la note peut passer une ligne de plus et perdre le
+  bas de sa dernière ligne à l'écran (rien n'est coupé dans les données ; le post-it se redimensionne).
+- **Texte** : posé par son coin haut gauche, aligné à gauche, il grandit vers le bas ; dans le diagramme il est
+  centré dans une boîte de hauteur fixe. Il se décale donc vers la gauche et le haut de sa boîte. **Teinté, il
+  prend la couleur de sa teinte** ; dans le diagramme, la teinte d'un texte ne se voyait pas.
+- **Cadre** : un contour en pointillés sans fond, son titre au-dessus, en 16 ; le conteneur du diagramme porte son
+  titre dedans, en 12, et un fond quand il est teinté. Ce fond cachait les liens qui passaient dessous : ils se
+  voient dans le tableau.
+- **Forme sans teinte** : remplie d'un gris très léger (le remplissage d'une forme de tableau) ; dans le
+  diagramme, de la couleur des surfaces. Les formes teintées sont identiques.
+- **Détails** : gras en 700 contre 650 ; texte posé sous une forme en 14 contre 13.
+
+### Ce que le lot ne fait pas, et pourquoi
+
+- **Pas de conversion depuis un bloc diagramme** d'un document : l'ADR ne la prévoit que dans le menu de la page.
+- **Pas de conversion d'office, pas de suppression du mode `board`, pas de conversion dans l'autre sens** (§ 5).
+- **Le dossier de démonstration n'a plus de diagramme en mode `board`** (§ 5) : pour essayer la conversion devant
+  le moteur de démonstration, il faut en fabriquer un (PR du lot, « À décider »).
+- **La teinte d'un cadre** ne rend pas le fond du conteneur teinté : un cadre n'a pas de fond (§ 3).
+
 ## Ce qui n'a pas été vérifié
+
+- **La conversion dans l'application** (#624) : menu, fenêtre et tableau converti regardés dans Chromium sans
+  interface, devant le moteur de démonstration ; la commande du cœur, par ses essais et entre deux bases. Ni
+  WKWebView, ni WebView2, ni WebKitGTK, ni WebKit, ni le doigt sur le menu et la fenêtre, ni un vrai diagramme
+  `board` d'un profil existant (ceux des essais sont fabriqués), ni la durée d'une conversion à travers l'IPC.
 
 - **Les connecteurs dans l'application** (#622) : créés, rattachés, étiquetés et suivis dans Chromium sans
   interface, devant le moteur de démonstration ; le bout disparu par le cœur, dans ses essais et entre deux

@@ -40,6 +40,7 @@ import { startGitHubOutbox } from '@/lib/github';
 import { startSyncLoop } from '@/store/sync';
 import { applyTheme, useThemeStore } from '@/store/theme';
 import { isNarrowScreen, toggleSidebar, useUiStore } from '@/store/ui';
+import { useBoardConversion } from '@/store/boardConversion';
 import { useWorkspace } from '@/store/workspace';
 import { CommandPalette } from './CommandPalette';
 import { MoveDialog } from './MoveDialog';
@@ -85,6 +86,12 @@ const CookingMode = lazy(() =>
 const ShoppingListDialog = lazy(() =>
   import('@/features/recipes/ShoppingListDialog').then((m) => ({
     default: m.ShoppingListDialog,
+  })),
+);
+// Compte rendu de « Convertir en tableau blanc » (ADR 0023 § 5) : chargé à la première conversion.
+const BoardConvertDialog = lazy(() =>
+  import('@/features/whiteboard/BoardConvertDialog').then((m) => ({
+    default: m.BoardConvertDialog,
   })),
 );
 // Aide intégrée (#74) : chargée à la première ouverture (F1, bouton, palette, nouveautés).
@@ -287,6 +294,10 @@ export function App() {
   const settingsOpen = useUiStore((s) => s.settingsOpen);
   const [settingsMounted, setSettingsMounted] = useState(false);
   if (settingsOpen && !settingsMounted) setSettingsMounted(true);
+  // Montée à la première conversion, puis gardée pour l'animation de fermeture.
+  const converting = useBoardConversion((s) => s.status !== 'idle');
+  const [convertMounted, setConvertMounted] = useState(false);
+  if (converting && !convertMounted) setConvertMounted(true);
   // Animations coupées (#68), par le thème ou par le système : Motion saute alors chaque
   // animation à son état final, fondus compris (`reducedMotion` de `MotionConfig` ne coupe que
   // les déplacements). Le CSS suit `data-motion` et `prefers-reduced-motion` (base.css).
@@ -393,6 +404,7 @@ export function App() {
         {/* Suspense à part : le chargement de l'aide ne masque pas une autre fenêtre. Montée dès
             la première ouverture, puis gardée pour l'animation de fermeture. */}
         <Suspense fallback={null}>{helpMounted && <HelpDialog />}</Suspense>
+        <Suspense fallback={null}>{convertMounted && <BoardConvertDialog />}</Suspense>
         <Suspense fallback={null}>{updateDialog && <UpdateDialog />}</Suspense>
         <Suspense fallback={null}>
           {flight && <BookFlight key={flight.key} flight={flight} />}

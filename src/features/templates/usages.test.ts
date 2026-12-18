@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { DatabaseContent } from '@/features/database/model';
 import { cellValue } from '@/features/database/values';
-import { readDiagram } from '@/features/diagram/ops';
 import { readTexts } from '@/features/ink/pageObjects';
 import { readPortfolio } from '@/features/portfolio/ops';
+import { readItems } from '@/features/whiteboard/model';
 import { documentTasks } from '@/lib/tasks';
 import type { NotebookContent } from '@/lib/types';
 import { TEMPLATES } from './catalog';
@@ -36,11 +36,21 @@ describe('modèles par usage (#118)', () => {
     const trip = build('voyage');
     const photos = trip.children!.find((c) => c.kind === 'portfolio')!;
     expect(readPortfolio(photos.content).ok).toBe(true);
-    const map = trip.children!.find((c) => c.kind === 'diagram')!;
-    const read = readDiagram(map.content);
-    expect(read.ok && read.diagram.mode).toBe('board');
-    expect(read.ok && read.diagram.nodes).toHaveLength(6);
-    expect(read.ok && read.diagram.edges.every((e) => e.dashed)).toBe(true);
+    // La carte : une page Tableau blanc (ADR 0023 § 5), plus un diagramme en mode tableau.
+    expect(trip.children!.some((c) => c.kind === 'diagram')).toBe(false);
+    const map = trip.children!.find((c) => c.kind === 'whiteboard')!;
+    const items = (map.content as { items: Record<string, unknown>[] }).items;
+    // Les liens sous les formes, dans l'ordre du diagramme, sans clé : le cœur les empile.
+    expect(items.map((item) => item.type)).toEqual([
+      ...Array<string>(4).fill('connector'),
+      ...Array<string>(5).fill('shape'),
+      'note',
+    ]);
+    expect(items.some((item) => 'z' in item)).toBe(false);
+    const { objects, connectors, strokes } = readItems(items);
+    expect(objects).toHaveLength(6);
+    expect(connectors.every((c) => c.dashed && c.from.point && c.to.point)).toBe(true);
+    expect(strokes).toEqual([]);
   });
 
   it('Cornell : zones nommées dans le carnet, résumé encadré dans le document', () => {

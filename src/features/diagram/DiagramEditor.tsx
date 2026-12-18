@@ -35,7 +35,7 @@ import { toast } from '@/store/toasts';
 import { useAwaitsJournal, usePageSaver, useWorkspace } from '@/store/workspace';
 import { Modal } from '@/bestiaire/Modal';
 import { Select } from '@/bestiaire/Select';
-import { FileInput, Network, PenTool, Sparkles } from 'lucide-react';
+import { FileInput, Network, Sparkles } from 'lucide-react';
 import type { JSONContent } from '@tiptap/core';
 import type { DiagramContent, DiagramEdge, DiagramNode, ShapeKind, Side } from './model';
 import {
@@ -1246,18 +1246,6 @@ function Editor({ initial, readOnly, onSave, onTransform, transformLabel }: Edit
                       <Network size={16} aria-hidden />{' '}
                       {t(mindmap ? 'diagram.mindmap.placeCentral' : 'diagram.mindmap.start')}
                     </button>
-                    {!mindmap && (
-                      <button
-                        type="button"
-                        className="btn dg-start"
-                        onClick={() => {
-                          commit((d) => ({ ...d, mode: 'board' }));
-                          setTool('pen');
-                        }}
-                      >
-                        <PenTool size={16} aria-hidden /> {t('diagram.board.start')}
-                      </button>
-                    )}
                   </span>
                 </>
               )}

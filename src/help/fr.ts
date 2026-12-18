@@ -178,7 +178,7 @@ export const fr: HelpContent = {
             '**Transcrire automatiquement** (Réglages › Général › Notes vocales, désactivé par défaut) : à la fin d’un enregistrement et à l’import d’un dictaphone, la transcription part d’elle-même, **sur l’appareil seulement**, jamais par un fournisseur d’IA. Le modèle et la langue se choisissent là ; un modèle absent n’est téléchargé qu’avec votre accord. Une note à la fois : l’avancement se voit dans son bloc, avec un bouton **Annuler**, et vous continuez d’écrire ou de changer de page. Coupée par une fermeture, elle reprend au lancement suivant ; en cas d’échec, la note reste intacte et son bloc dit pourquoi.',
             '**Mettre en forme** (bouton d’une transcription, IA activée) : le texte seul, jamais le son, part au fournisseur affiché avant l’envoi ; il revient avec un titre, un résumé, des sections, les actions en cases à cocher et les dates en mentions, inséré sous la transcription ou à sa place. Un seul Annuler rend la page d’avant.',
             '**Blocs de commande** (`/Commande`, ou « Commande » sur un bloc de code) : une commande comme `npm run build`, lancée seulement quand vous appuyez sur **Exécuter**, jamais d’elle-même. À activer dans Réglages › Général. Choisissez le dossier de travail (gardé sur cet appareil) ; la première fois, la commande exacte et son dossier sont montrés pour confirmation. La sortie s’affiche en couleurs sous le bloc, avec le code de retour et un bouton **Arrêter** ; elle n’est pas enregistrée dans la page.',
-            '**Blocs avancés** : table des matières, équations LaTeX, diagrammes Mermaid, **bloc diagramme** (formes, carte mentale ou tableau blanc, modifié dans une fenêtre ; « Convertir en diagramme » transforme un organigramme Mermaid), dessin au stylet, vue d’une base de données, portfolio.',
+            '**Blocs avancés** : table des matières, équations LaTeX, diagrammes Mermaid, **bloc diagramme** (formes ou carte mentale, modifié dans une fenêtre ; « Convertir en diagramme » transforme un organigramme Mermaid), dessin au stylet, vue d’une base de données, portfolio.',
           ],
         },
         {
@@ -331,7 +331,7 @@ export const fr: HelpContent = {
         },
         {
           type: 'p',
-          text: '**Tableau blanc** : sur un diagramme vide, choisissez « Commencer un tableau blanc ». Les outils des carnets s’y retrouvent, posés sur le canevas : stylo, surligneur, gomme (par tracé ou par zone), formes reconnues après un maintien, lasso.',
+          text: '**Mode tableau d’un diagramme** : un diagramme déjà passé en tableau blanc s’ouvre et se modifie comme avant, avec les outils des carnets posés sur le canevas : stylo, surligneur, gomme (par tracé ou par zone), formes reconnues après un maintien, lasso. Ce mode ne se crée plus : pour un nouveau tableau, créez une page [Tableau blanc](#whiteboard). Le menu de la page propose « Convertir en tableau blanc » : une copie est créée juste après le diagramme, qui ne change pas, et un compte rendu dit ce qui a été converti.',
         },
         {
           type: 'list',

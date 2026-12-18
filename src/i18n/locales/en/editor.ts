@@ -133,7 +133,7 @@ export const editor: Messages['editor'] = {
       equation: { title: 'Equation', hint: 'Centered LaTeX formula (or $$ then space)' },
       footnote: { title: 'Footnote', hint: 'Numbered automatically, listed below the document' },
       inlineEquation: { title: 'Inline equation', hint: 'Within the text (or $x^2$)' },
-      diagramBlock: { title: 'Diagram', hint: 'Shapes, connectors, mind map or whiteboard' },
+      diagramBlock: { title: 'Diagram', hint: 'Shapes, connectors or mind map' },
       mermaid: { title: 'Mermaid diagram', hint: 'Flowchart, sequence, Gantt… live' },
       calc: { title: 'Calculation', hint: 'Live formula, with help' },
       databaseView: { title: 'Database view', hint: 'An existing database, in this document' },

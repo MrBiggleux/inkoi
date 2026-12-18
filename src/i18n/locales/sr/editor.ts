@@ -139,7 +139,7 @@ export const editor: Messages['editor'] = {
       equation: { title: 'Jednačina', hint: 'Centrirana LaTeX formula (ili $$ pa razmak)' },
       footnote: { title: 'Fusnota', hint: 'Sama se numeriše, navedena ispod dokumenta' },
       inlineEquation: { title: 'Jednačina u redu', hint: 'Unutar teksta (ili $x^2$)' },
-      diagramBlock: { title: 'Dijagram', hint: 'Oblici, konektori, mentalna mapa ili bela tabla' },
+      diagramBlock: { title: 'Dijagram', hint: 'Oblici, konektori ili mentalna mapa' },
       mermaid: { title: 'Mermaid dijagram', hint: 'Dijagram toka, sekvence, Gant… uživo' },
       calc: { title: 'Proračun', hint: 'Formula koja se računa uživo, sa pomoći' },
       databaseView: { title: 'Prikaz baze', hint: 'Postojeća baza, u ovom dokumentu' },

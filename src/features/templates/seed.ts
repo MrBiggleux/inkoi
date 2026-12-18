@@ -17,6 +17,7 @@ import { VIEW_KEYS } from '@/features/database/ops';
 import { COVER_COLORS } from '@/features/theme/contentColors';
 import { backend } from '@/lib/backend';
 import { demoProject, linkDemoProject } from '@/features/project/samples';
+import { boardToWhiteboard } from '@/features/whiteboard/fromDiagram';
 import { whiteboardSample } from '@/features/whiteboard/samples';
 import { sizedNotebookSample } from '@/features/ink/samples';
 import { t } from '@/i18n';
@@ -287,11 +288,14 @@ function demoExamples(): TemplatePage {
     icon: '🧠',
     content: launchMindmap(),
   };
+  // Rétrospective : une page Tableau blanc, convertie de `retroBoard` par la fonction de
+  // « Convertir en tableau blanc » (ADR 0023 § 5, lot W1.6). Plus aucun diagramme en mode
+  // `board` n'est créé ; `retroBoard` reste pour les essais de la conversion.
   const whiteboard: TemplatePage = {
-    kind: 'diagram',
+    kind: 'whiteboard',
     title: t('samples.demo.board'),
     icon: '🖍️',
-    content: retroBoard(),
+    content: boardToWhiteboard(retroBoard()).content,
   };
   // Livre d'exemple (L1.2) : parties à rôle et chapitres (rôle par défaut).
   const part = (role: string, title: string, ...children: TemplatePage[]): TemplatePage => ({
@@ -451,8 +455,9 @@ export async function seedWorkspace({ demo = false }: { demo?: boolean } = {}): 
         await attachedImagesSample(),
         linkLayoutsSample(),
         await attachmentsSample(),
-        // Tableau blanc (ADR 0023) : en démo seulement. L'application n'en crée aucun au premier
-        // lancement tant que la vue n'existe pas (lot W1.2).
+        // Tableau blanc d'exemple (ADR 0023) : en démo seulement, comme tout ce dossier. Il montre
+        // ce que la rétrospective convertie n'a pas : connecteurs, forme de la bibliothèque,
+        // objets rangés dans d'autres régions du plan.
         whiteboardSample(),
         // Carnet dont une page porte sa taille (ADR 0022, lot 2) : en démo seulement. L'application
         // n'en pose une qu'à l'import d'un PDF (lot 4), jamais au premier lancement.

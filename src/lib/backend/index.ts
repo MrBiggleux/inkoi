@@ -86,6 +86,7 @@ import type {
   WhiteboardRegion,
   WhiteboardWrite,
   WhiteboardWritten,
+  NewWhiteboard,
 } from '../types';
 
 export * from './errors';
@@ -384,6 +385,18 @@ export interface Backend {
    * plus récente ou en attente de son journal (`readOnlyContent`).
    */
   writeWhiteboard(pageId: string, write: Partial<WhiteboardWrite>): Promise<WhiteboardWritten>;
+  /**
+   * Crée un tableau blanc juste après la page `pageId` (même parent, même espace), avec son
+   * contenu, en une fois (ADR 0023 §5, lot W1.6) : la copie que « Convertir en tableau blanc »
+   * tire d'un diagramme en mode `board`. `board.content` est un tableau entier, `items` du fond
+   * vers le devant : le cœur écrit les clés `z` dans cet ordre. Le tableau est créé ici : il
+   * s'écrit aussitôt et n'attend aucun journal. La page `pageId` n'est pas touchée. Rend la page
+   * légère du tableau. Refusé sans rien créer : un contenu qui n'est pas un tableau entier, un
+   * objet sans identifiant ou nommé deux fois (`invalidContent`), un schéma plus récent
+   * (`readOnlyContent`), une page absente ou à la corbeille (`pageNotFound`). Un objet au-delà
+   * des bornes du plan est gardé où il est.
+   */
+  createWhiteboardBeside(pageId: string, board: NewWhiteboard): Promise<Page>;
 
   /* Métadonnées de page (épinglée, étiquettes, apparence) */
   getPageMeta(id: string): Promise<PageMeta>;

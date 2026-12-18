@@ -290,7 +290,6 @@ export const diagram = {
       '{child} : enfant · {sibling} : frère · {outdent} : remonter · {fold} : replier · {reorder} : réorganiser · {edit} ou une lettre : écrire',
   },
   board: {
-    start: 'Commencer un tableau blanc',
     toolbar: 'Tableau blanc',
     tool: 'Outil',
     tools: {

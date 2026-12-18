@@ -1431,3 +1431,100 @@ fn a_board_back_from_the_trash_after_a_pass_keeps_what_the_other_device_drew() {
     }
     assert_eq!(a.board(&id), b.board(&id));
 }
+
+/// Le tableau converti d'un diagramme en mode `board` (ADR 0023 §5, lot W1.6) est un tableau
+/// créé ici (`create_whiteboard_beside`) : tenu dès sa création, publié en un passage, reçu en
+/// entier par l'autre appareil, et les deux y écrivent sans copie en conflit. Le diagramme
+/// d'origine, lui, se synchronise comme avant.
+#[test]
+fn a_board_converted_from_a_diagram_syncs_like_any_other() {
+    use inkoi_core::whiteboard_beside::NewWhiteboard;
+
+    let (folder, devices) = setup(2);
+    let (a, b) = (&devices[0], &devices[1]);
+    let root = folder.path();
+    let diagram = {
+        let store = a.store.lock().unwrap();
+        let page = store
+            .create_page(NewPage {
+                parent_id: None,
+                title: "Rétro".into(),
+                icon: None,
+                kind: PageKind::Diagram,
+            })
+            .unwrap();
+        let content = json!({ "schema": 1, "mode": "board", "nodes": [
+            { "id": "n1", "shape": "note", "x": 0, "y": 0, "width": 160, "height": 120, "text": "Idée" }
+        ], "edges": [], "ink": [], "viewport": { "x": 0, "y": 0, "zoom": 1 } });
+        store
+            .update_page(
+                &page.id,
+                PagePatch {
+                    content: Some(content),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        page.id
+    };
+    // Ce que l'interface envoie : les objets dans l'ordre d'empilement, sans clé `z`.
+    let converted = json!({ "schema": 1, "background": "dots", "items": [
+        { "id": "k1", "type": "connector",
+          "from": { "item": "n1", "point": { "x": 200, "y": 100 } },
+          "to": { "item": "n2", "point": { "x": 5000, "y": -2900 } },
+          "path": "step", "arrow": "end", "dashed": false, "hue": null, "label": "mène à" },
+        { "id": "c1", "type": "frame", "x": -40, "y": -40, "width": 1600, "height": 900,
+          "title": "Atelier du lundi", "hue": null },
+        note("n1", 0.0, 0.0, "Idée lumineuse"),
+        note("n2", 5000.0, -3000.0, "Plus loin"),
+        stroke("s1", 120.0, 80.0),
+        stroke("s2", 5100.0, -2900.0),
+        { "id": "ink~1", "type": "diagramInk", "entry": { "futur": true } },
+    ] });
+    let id = a
+        .store
+        .lock()
+        .unwrap()
+        .create_whiteboard_beside(
+            &diagram,
+            NewWhiteboard {
+                title: "Rétro (tableau blanc)".into(),
+                icon: None,
+                cover: None,
+                content: converted,
+            },
+        )
+        .unwrap()
+        .id;
+    // Tenu dès sa création : l'enveloppe, et un état par région qui porte un tracé.
+    assert_eq!(a.states(&id), [id.clone(), format!("{id}@0,0"), format!("{id}@2,-2")]);
+
+    settle(root, &[a, b]);
+    assert!(published(root, a, &id).yjs);
+    assert!(!waits(b, &id));
+    assert_eq!(b.board(&id), a.board(&id));
+    assert_eq!(b.board(&id)["items"].as_array().unwrap().len(), 7);
+    assert_eq!(b.states(&id), a.states(&id));
+    assert_eq!(b.page(&id).title, "Rétro (tableau blanc)");
+    // L'objet inconnu a fait le voyage, entier.
+    assert_eq!(b.item(&id, "ink~1").unwrap()["entry"], json!({ "futur": true }));
+    assert_eq!(b.found("lumineuse"), ["w:n1"]);
+    // Le diagramme d'origine est arrivé tel quel, à côté.
+    assert_eq!(b.page(&diagram).content, a.page(&diagram).content);
+
+    // Les deux appareils écrivent dans le tableau converti : tout est gardé, sans copie.
+    a.write(
+        &id,
+        vec![with(note("n1", 300.0, 0.0, "Idée lumineuse"), "z", json!("a2"))],
+        &[],
+    );
+    assert!(b.try_write(&id, vec![stroke("sb", 160.0, 160.0)], &["s1"]));
+    settle(root, &[a, b]);
+    for device in [a, b] {
+        assert_eq!(device.item(&id, "n1").unwrap()["x"], json!(300.0));
+        assert!(device.item(&id, "sb").is_some());
+        assert!(device.item(&id, "s1").is_none());
+        assert_eq!(device.conflicts(), 0);
+    }
+    assert_eq!(a.board(&id), b.board(&id));
+}

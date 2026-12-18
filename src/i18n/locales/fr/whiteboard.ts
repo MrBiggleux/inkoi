@@ -187,6 +187,59 @@ export const whiteboard = {
     one: 'Un ajout n’a pas pu être enregistré avant de quitter le tableau.',
     other: '{n} ajouts n’ont pas pu être enregistrés avant de quitter le tableau.',
   },
+  convert: {
+    menu: 'Convertir en tableau blanc',
+    title: '{title} (tableau blanc)',
+    untitled: 'Tableau blanc converti',
+    numbered: '{title} {n}',
+    working: 'Conversion en cours…',
+    workingTitle: 'Conversion en tableau blanc',
+    doneTitle: 'Diagramme converti en tableau blanc',
+    done: 'Une nouvelle page, « {title} », a été créée juste après le diagramme. Le diagramme n’a pas changé.',
+    doneToast: 'Tableau blanc créé : « {title} »',
+    converted: 'Ce qui a été converti',
+    empty: 'Le diagramme était vide : le tableau blanc l’est aussi.',
+    counts: {
+      notes: { one: '{count} post-it', other: '{count} post-its' },
+      frames: { one: '{count} cadre', other: '{count} cadres' },
+      texts: { one: '{count} texte', other: '{count} textes' },
+      shapes: { one: '{count} forme', other: '{count} formes' },
+      connectors: { one: '{count} connecteur', other: '{count} connecteurs' },
+      strokes: { one: '{count} tracé', other: '{count} tracés' },
+    },
+    remarks: 'À savoir',
+    unreadableInk: {
+      one: '{count} tracé illisible est gardé tel quel, sans être dessiné, comme dans le diagramme.',
+      other:
+        '{count} tracés illisibles sont gardés tels quels, sans être dessinés, comme dans le diagramme.',
+    },
+    looseConnectors: {
+      one: '{count} connecteur dont une forme manque est gardé sans être tracé, comme dans le diagramme.',
+      other:
+        '{count} connecteurs dont une forme manque sont gardés sans être tracés, comme dans le diagramme.',
+    },
+    unsized: {
+      one: '{count} forme dont la taille est illisible est gardée sans être dessinée.',
+      other: '{count} formes dont la taille est illisible sont gardées sans être dessinées.',
+    },
+    withExtras: {
+      one: '{count} objet garde un réglage du diagramme que le tableau blanc n’utilise pas.',
+      other: '{count} objets gardent un réglage du diagramme que le tableau blanc n’utilise pas.',
+    },
+    outside: {
+      one: '{count} objet est au-delà des bords du tableau : il reste à sa place et ne peut pas être éloigné davantage.',
+      other:
+        '{count} objets sont au-delà des bords du tableau : ils restent à leur place et ne peuvent pas être éloignés davantage.',
+    },
+    open: 'Ouvrir le tableau blanc',
+    refused: {
+      newer:
+        'Ce diagramme a été créé par une version plus récente d’Inkoi : il ne peut pas être converti ici.',
+      invalid: 'Ce diagramme est illisible : il ne peut pas être converti.',
+      notBoard: 'Seul un diagramme en mode tableau blanc se convertit en tableau blanc.',
+    },
+    failed: 'La conversion n’a pas abouti, aucune page n’a été créée. {reason}',
+  },
   stats: 'tuiles {tiles} · {used} / {budget} Mo · oubliées {evicted} · régions {regions}',
   prototype: {
     loading: 'Préparation du tableau de référence…',

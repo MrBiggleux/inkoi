@@ -44,15 +44,38 @@ export async function createTree(template: TemplatePage, parentId: string | null
     title: template.title,
     icon: template.icon ?? null,
   });
-  if (template.content !== undefined || template.cover) {
+  // Tableau blanc dont les objets n'ont pas de clé d'empilement (converti d'un diagramme en mode
+  // tableau, ADR 0023 § 5) : ils sont écrits par `whiteboards_write`, dans l'ordre de la liste,
+  // et le cœur leur donne leurs clés (ADR 0006). Écrit tel quel par `pages_update`, il n'aurait
+  // aucun ordre d'empilement.
+  const stacked = unstackedBoard(template);
+  if (stacked) await backend.writeWhiteboard(page.id, stacked);
+  const content = stacked ? undefined : template.content;
+  if (content !== undefined || template.cover) {
     page = await backend.updatePage(page.id, {
-      ...(template.content !== undefined && { content: template.content }),
+      ...(content !== undefined && { content }),
       ...(template.cover && { cover: template.cover }),
     });
   }
   await describe(page.id, template);
   await createChildren(page, template);
   return page.id;
+}
+
+/**
+ * Les objets d'un tableau blanc de modèle à écrire un par un, si l'un d'eux n'a pas de clé `z` ;
+ * `null` : le contenu porte son empilement (ou n'est pas un tableau) et s'écrit en entier.
+ */
+function unstackedBoard(template: TemplatePage): { items: unknown[]; background?: string } | null {
+  const content = template.content as { items?: unknown; background?: unknown } | null | undefined;
+  if (template.kind !== 'whiteboard' || !content || !Array.isArray(content.items)) return null;
+  const keyed = (item: unknown) =>
+    !!item && typeof item === 'object' && typeof (item as { z?: unknown }).z === 'string';
+  if (content.items.every(keyed)) return null;
+  return {
+    items: content.items,
+    ...(typeof content.background === 'string' && { background: content.background }),
+  };
 }
 
 /**

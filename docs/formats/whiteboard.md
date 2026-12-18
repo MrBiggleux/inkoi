@@ -239,6 +239,18 @@ bounds }`, sans ses objets. `bounds` (`minX`, `minY`, `maxX`, `maxY`) est absent
   (`pages_copy_awaiting`) ou une version restaurée comme copie. Un tableau importé d'une archive **avec ses
   états** (#656, « Archive », plus bas) n'est pas dans ce cas : il est tenu, comme sur l'appareil qui l'a exporté.
 
+- **Créer un tableau avec son contenu** (lot W1.6, #624) : `whiteboards_create_beside(pageId, board)` crée une
+  page Tableau blanc juste après la page `pageId` (même parent, même espace) et y range tout `board.content`, en
+  une transaction (`create_whiteboard_beside`, `crates/inkoi-core/src/whiteboard_beside.rs`). `board` porte
+  `title`, `icon`, `cover` et `content`, un tableau entier (la forme d'échange). **L'ordre de `items` est l'ordre
+  d'empilement**, du fond vers le devant : le cœur écrit toutes les clés `z` dans cet ordre, et une clé qu'un
+  objet porterait est remplacée. Le tableau est créé ici : tenu en Yjs, il s'écrit aussitôt. Un objet au-delà des
+  bornes du plan est rangé où il est, sans refus (il y était déjà dans la page d'origine) ; le déplacer plus
+  loin reste refusé. Refusé sans rien créer : un contenu qui n'est pas un tableau entier (pas un objet, `items`
+  qui n'est pas une liste, page légère), un objet sans identifiant ou nommé deux fois (`invalidContent`), un
+  schéma plus récent (`readOnlyContent`), une page `pageId` absente ou à la corbeille (`pageNotFound`). La page
+  `pageId` n'est pas touchée. La réponse est la page légère du tableau.
+
 ## Connecteurs (lot W1.4, #622)
 
 Un connecteur est dans l'enveloppe, comme un cadre : tous sont lus à l'ouverture. Chaque bout vise un objet par
@@ -366,6 +378,55 @@ states/<n>.yjs    un état entier : une mise à jour Yjs (encodage v1), compress
   l'état reçu (le bilan le compte dans `whiteboardsRealigned`). La somme de contrôle du ZIP couvre un fichier
   abîmé, pas un fichier remplacé.
 
+## Tableau converti d'un diagramme (lot W1.6, #624)
+
+« Convertir en tableau blanc », dans le menu d'une page Diagramme en mode `board` (ADR 0023 § 5), crée une page
+Tableau blanc juste après le diagramme, qui n'est pas touché. La conversion est une fonction pure de
+l'interface (`boardToWhiteboard`, `src/features/whiteboard/fromDiagram.ts`), le contenu d'un diagramme étant le
+sien (`docs/formats/diagram.md`) ; le cœur crée ensuite le tableau en une fois (`whiteboards_create_beside`,
+plus haut). Rien n'est recalculé : même repère, mêmes coordonnées, absolues dans un cadre comme ailleurs.
+
+| Dans le diagramme                           | Dans le tableau                                                                                                                |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| forme `note`                                | `note` : `hue` (`yellow` sans teinte, comme à l'écran), `fontSize` (14 sans réglage), `bold`                                   |
+| forme `container`                           | `frame` : `title` (son texte), `hue`                                                                                           |
+| forme `text`                                | `text` : `width`, `fontSize` (14 sans réglage), `hue`, `bold` ; pas de `font` (police de l'interface)                          |
+| toute autre forme, connue ou non            | `shape` : le même identifiant de bibliothèque, `fill` vrai, `fontSize` seulement s'il est réglé                                |
+| connecteur                                  | `connector` : `from`, `to` (`item`, `side` s'il est l'un des quatre côtés, `point`), `path`, `arrow`, `dashed`, `hue`, `label` |
+| entrée de `ink` que le diagramme trace      | `stroke` : le même `InkStroke`, tous ses champs                                                                                |
+| entrée de `ink` illisible (`isStroke` faux) | objet inconnu `{ "id", "type": "diagramInk", "entry": <l'entrée telle quelle> }`, jamais dessiné                               |
+
+- **Empilement** : `items` porte les connecteurs, puis les formes dans l'ordre de `nodes` (cadres compris), puis
+  les entrées de `ink` dans leur ordre. C'est l'écran d'un diagramme : les liens sous les formes, les formes dans
+  leur ordre, l'encre au-dessus. La conversion n'écrit aucune clé `z` : le cœur les donne dans cet ordre.
+- **Identifiants** : formes, liens et tracés d'un diagramme n'ont pas de noms distincts entre eux, et un tableau
+  refuse un nom porté deux fois. Le premier à porter un nom le garde (les formes d'abord, puis les liens, puis
+  l'encre). Un nom vide, déjà pris, ou visé par un bout de lien sans être celui d'une forme, devient `<nom>~<n>`
+  (`node~<n>`, `edge~<n>`, `ink~<n>` pour un nom vide), un nom que rien d'autre ne porte ni ne vise. Un bout de
+  lien suit la première forme qui portait son nom ; un bout qui ne vise aucune forme garde le nom visé, que rien
+  ne porte : le cœur le dit disparu (`lostEnds`).
+- **Réglages d'un lien** : chacun vaut ce que le diagramme montre. Sans `path`, ou avec un tracé qu'il ne connaît
+  pas, `step` (un tableau, lui, lirait une courbe) ; une flèche qui n'est ni `none` ni `both`, `end` (un tableau
+  connaît aussi `start`). Le `point` de chaque bout est l'accroche de sa forme ; un lien dont une forme manque n'a
+  pas de point et n'est pas tracé, comme dans le diagramme.
+- **Champ `diagram`** (facultatif, écrit par la conversion seule) : ce qu'une forme, un lien ou un tracé portait
+  et que son objet du tableau n'a pas, gardé tel quel. Par exemple `{ "collapsed": true, "style": { "italique":
+true } }`. Y vont : le repli et le côté d'une carte mentale, la hauteur de la boîte d'un texte (`height`, tout
+  texte en a une), la taille et le gras du texte d'un cadre, une valeur d'un type inattendu ou que le tableau
+  lirait autrement (`"arrow": "start"`, `"path": "zigzag"`, un côté inconnu), tout champ d'une version plus
+  récente, et, pour un tracé, ses champs `type`, `z` et `diagram`, qui ont un sens dans un tableau. Aucun outil
+  ne le lit ; c'est un champ inconnu d'un objet connu, gardé à chaque écriture et à la synchronisation.
+- **Ce qui n'est pas repris** : la vue du diagramme (`viewport`). La dernière vue d'un tableau est propre à
+  chaque appareil ; la copie s'ouvre comme tout tableau ouvert pour la première fois (son premier cadre, sinon
+  tout le tableau).
+- **Compte rendu** (`ConversionReport`) : le nombre de post-its, cadres, textes, formes, connecteurs et tracés,
+  puis ce qu'il faut savoir : entrées d'encre illisibles (objets inconnus), liens dont une forme manque (gardés,
+  non tracés), formes d'un côté négatif (gardées, non dessinées), objets qui gardent un champ `diagram` (hors la
+  seule hauteur d'un texte), formes et tracés au-delà des bornes du plan (gardés où ils sont).
+
+Le dossier de démonstration et le modèle « Voyage » passent par la même fonction ; leurs objets, sans clé `z`,
+sont écrits par `whiteboards_write`, qui les empile dans l'ordre (`templates/instantiate.ts`).
+
 ## Tableau reçu par une version d'avant
 
 Une version d'Inkoi qui ne connaît pas le type garde la page telle quelle, entière dans `pages.content`, sans la
@@ -451,5 +512,6 @@ lit et écrit du format :
 - **Page entière** (copie, « Dupliquer ») : l'enveloppe plus les objets de toutes les régions, sans `regions`
   (`fullPage`, `src/features/export/fullPage.ts`). La page légère, elle, n'écrirait que l'enveloppe.
 
-Le moteur de démonstration (`npm run dev`) porte un tableau d'exemple, lit et écrit comme le cœur, et met en
-attente un tableau importé d'une archive (il ne tient aucun état Yjs).
+Le moteur de démonstration (`npm run dev`) porte un tableau d'exemple et une rétrospective convertie d'un
+diagramme (lot W1.6), lit et écrit comme le cœur, crée un tableau avec son contenu comme lui
+(`createWhiteboardBeside`), et met en attente un tableau importé d'une archive (il ne tient aucun état Yjs).

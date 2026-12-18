@@ -177,7 +177,7 @@ export const sr: HelpContent = {
             '**Automatska transkripcija** (Podešavanja › Opšte › Glasovne beleške, podrazumevano isključena): na kraju snimanja i pri uvozu snimaka sa diktafona transkripcija kreće sama, **samo na uređaju**, nikad preko AI dobavljača. Tamo se biraju model i jezik; model koji nedostaje preuzima se samo uz vašu saglasnost. Jedna beleška u isto vreme: napredak se vidi u njenom bloku, sa dugmetom **Otkaži**, a vi nastavljate da pišete ili menjate stranicu. Ako je zatvaranje prekine, nastavlja se pri sledećem pokretanju; ako ne uspe, beleška ostaje netaknuta, a njen blok kaže zašto.',
             '**Uredi** (dugme transkripta, uključen AI): samo tekst, nikad zvuk, šalje se usluzi prikazanoj pre slanja; vraća se sa naslovom, sažetkom, odeljcima, radnjama kao poljima za potvrdu i datumima kao pominjanjima, umetnuto ispod transkripta ili umesto njega. Jedan Opoziv vraća stranicu kakva je bila.',
             '**Blokovi komandi** (`/Komanda`, ili „Komanda“ na bloku koda): komanda kao `npm run build`, pokreće se samo kada pritisnete **Pokreni**, nikad sama. Uključite ih u Podešavanja › Opšte. Izaberite radnu fasciklu (čuva se na ovom uređaju); prvi put se prikazuju tačna komanda i njena fascikla radi potvrde. Izlaz se prikazuje u boji ispod bloka, sa izlaznim kodom i dugmetom **Zaustavi**; ne čuva se u stranici.',
-            '**Napredni blokovi**: sadržaj, LaTeX jednačine, Mermaid dijagrami, **blok dijagrama** (oblici, mentalna mapa ili bela tabla, menja se u prozoru; „Pretvori u dijagram” pretvara Mermaid dijagram toka), crtež olovkom, prikaz baze, portfolio.',
+            '**Napredni blokovi**: sadržaj, LaTeX jednačine, Mermaid dijagrami, **blok dijagrama** (oblici ili mentalna mapa, menja se u prozoru; „Pretvori u dijagram” pretvara Mermaid dijagram toka), crtež olovkom, prikaz baze, portfolio.',
           ],
         },
         {
@@ -332,7 +332,7 @@ export const sr: HelpContent = {
         },
         {
           type: 'p',
-          text: '**Bela tabla**: na praznom dijagramu izaberite „Započni belu tablu”. Tu su alati beležnica, na platnu: olovka, marker, gumica (po potezu ili po oblasti), oblici prepoznati posle zadržavanja, laso.',
+          text: '**Režim table u dijagramu**: dijagram koji je već prebačen u belu tablu otvara se i menja kao i ranije, sa alatima beležnica na platnu: olovka, marker, gumica (po potezu ili po oblasti), oblici prepoznati posle zadržavanja, laso. Ovaj režim se više ne pravi: za novu tablu napravite stranicu [Tabla](#whiteboard). Meni stranice nudi „Pretvori u tablu”: kopija se pravi odmah posle dijagrama, koji se ne menja, a izveštaj kaže šta je pretvoreno.',
         },
         {
           type: 'list',

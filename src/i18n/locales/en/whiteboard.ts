@@ -184,6 +184,57 @@ export const whiteboard: Messages['whiteboard'] = {
     one: 'One addition could not be saved before leaving the whiteboard.',
     other: '{n} additions could not be saved before leaving the whiteboard.',
   },
+  convert: {
+    menu: 'Convert to whiteboard',
+    title: '{title} (whiteboard)',
+    untitled: 'Converted whiteboard',
+    numbered: '{title} {n}',
+    working: 'Converting…',
+    workingTitle: 'Converting to a whiteboard',
+    doneTitle: 'Diagram converted to a whiteboard',
+    done: 'A new page, “{title}”, was created right after the diagram. The diagram has not changed.',
+    doneToast: 'Whiteboard created: “{title}”',
+    converted: 'What was converted',
+    empty: 'The diagram was empty: so is the whiteboard.',
+    counts: {
+      notes: { one: '{count} sticky note', other: '{count} sticky notes' },
+      frames: { one: '{count} frame', other: '{count} frames' },
+      texts: { one: '{count} text', other: '{count} texts' },
+      shapes: { one: '{count} shape', other: '{count} shapes' },
+      connectors: { one: '{count} connector', other: '{count} connectors' },
+      strokes: { one: '{count} stroke', other: '{count} strokes' },
+    },
+    remarks: 'Good to know',
+    unreadableInk: {
+      one: '{count} unreadable stroke is kept as is, without being drawn, as in the diagram.',
+      other: '{count} unreadable strokes are kept as is, without being drawn, as in the diagram.',
+    },
+    looseConnectors: {
+      one: '{count} connector with a missing shape is kept without being drawn, as in the diagram.',
+      other:
+        '{count} connectors with a missing shape are kept without being drawn, as in the diagram.',
+    },
+    unsized: {
+      one: '{count} shape whose size cannot be read is kept without being drawn.',
+      other: '{count} shapes whose size cannot be read are kept without being drawn.',
+    },
+    withExtras: {
+      one: '{count} object keeps a diagram setting that the whiteboard does not use.',
+      other: '{count} objects keep a diagram setting that the whiteboard does not use.',
+    },
+    outside: {
+      one: '{count} object is beyond the edges of the board: it stays where it is and cannot be moved further away.',
+      other:
+        '{count} objects are beyond the edges of the board: they stay where they are and cannot be moved further away.',
+    },
+    open: 'Open the whiteboard',
+    refused: {
+      newer: 'This diagram was created by a newer version of Inkoi: it cannot be converted here.',
+      invalid: 'This diagram cannot be read: it cannot be converted.',
+      notBoard: 'Only a diagram in whiteboard mode can be converted to a whiteboard.',
+    },
+    failed: 'The conversion did not complete, no page was created. {reason}',
+  },
   stats: 'tiles {tiles} · {used} / {budget} MB · evicted {evicted} · regions {regions}',
   prototype: {
     loading: 'Preparing the reference board…',

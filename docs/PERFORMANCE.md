@@ -984,6 +984,42 @@ démonstration, puis `exportWhiteboard(page.content, format, { kind: 'board' })`
 minuterie de 4 ms relevant les intervalles. Les modules s'importent par l'adresse que la page a déjà chargée
 (sinon le moteur de démonstration est une autre instance).
 
+## Tableau blanc : conversion (lot W1.6, #624, 18 décembre 2026)
+
+Le lot W1.6 convertit un diagramme en mode `board` en page Tableau blanc. Ni l'ADR ni l'issue ne donnent de
+cible ; la règle est celle des chemins longs : ne pas geler l'interface. **Rien n'est mesuré dans l'application**
+(ni l'IPC, ni les trois WebView).
+
+**Diagramme de mesure**, fabriqué : 2 000 formes (500 notes, 500 formes, 500 textes, 500 conteneurs), 1 500 liens
+et 6 000 tracés de 40 points, soit 9 500 éléments et 8,3 Mo de JSON. Un tel diagramme dépasse de loin ce que le
+mode `board` affichait confortablement (fluide jusqu'à quelques centaines de formes).
+
+**Sur le fil de l'interface** (conteneur Linux sans GPU, Chromium sans interface, moteur de démonstration,
+`vite` en développement, un passage) :
+
+| Étape                                                          |      ms | Notes                                                 |
+| -------------------------------------------------------------- | ------: | ----------------------------------------------------- |
+| Lecture du diagramme (`readDiagram`)                           |     1,4 |                                                       |
+| Conversion (`boardToWhiteboard`), cinq fois de suite           | 16 à 46 | sous les 50 ms d'une tâche longue ; points non copiés |
+| Mise en texte du tableau pour le moteur (`JSON.stringify`)     |      57 | ce que fait l'IPC de l'application, 8,7 Mo            |
+| Lecture du texte d'un diagramme de cette taille (`JSON.parse`) |      38 | ce que fait l'IPC à la lecture de la page             |
+
+La main est rendue au navigateur entre la conversion et l'appel au moteur (`pace().pause()`), pour que les deux
+ne fassent pas une seule tâche. De bout en bout devant le moteur de démonstration : 390 ms, avec deux tâches
+longues (250 et 130 ms) qui sont le moteur de démonstration lui-même (il copie la page lue et range le tableau
+sur le fil de l'interface, ce que le cœur fait hors de ce fil).
+
+**Dans le cœur** (`cargo test --release -p inkoi-core large_converted_board -- --ignored --nocapture`, base sur
+disque, même conteneur) : le tableau de 9 500 objets (9,2 Mo, 24 régions) est créé en **1,3 s**, en une
+transaction, hors du fil de l'interface (`db::write`). Avant correction : **6,0 s**. Le chemin d'écriture
+cherchait, pour chaque objet, qui portait déjà son identifiant parmi tous les objets déjà rangés (`holders`) :
+un coût quadratique, invisible pour les écritures de la vue (quelques objets), sensible ici. Un tableau sans
+aucun objet que l'on remplit d'un coup ne cherche plus rien (`Drafts::blank`) ; les écritures de la vue ne
+changent pas. La copie modifiable d'un tableau qui attend (`whiteboard_take`, #653) en profite aussi.
+
+Pendant ce temps, la fenêtre dit « Conversion en cours… ». Pour le tableau d'exemple (`retroBoard`, 12
+éléments), tout est instantané.
+
 ## Tableau blanc : cœur (lot W1.1, 8 décembre 2026)
 
 Le cœur du type de page « Tableau blanc » (ADR 0023, lot W1.1), sans rien à l'écran. Conteneur Linux d'une session

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-whiteboards-create-beside"
+description = "Enables the whiteboards_create_beside command without any pre-configured scope."
+commands.allow = ["whiteboards_create_beside"]
+
+[[permission]]
+identifier = "deny-whiteboards-create-beside"
+description = "Denies the whiteboards_create_beside command without any pre-configured scope."
+commands.deny = ["whiteboards_create_beside"]

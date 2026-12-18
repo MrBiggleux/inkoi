@@ -44,6 +44,7 @@ export type WhiteboardRegionSummary = Core.WhiteboardRegionSummary;
 export type WhiteboardRegion = Core.WhiteboardRegion;
 export type WhiteboardPlace = Core.WhiteboardPlace;
 export type WhiteboardWrite = Core.WhiteboardWrite;
+export type NewWhiteboard = Core.NewWhiteboard;
 export type WhiteboardWritten = Core.WhiteboardWritten;
 export type WhiteboardEnd = Core.WhiteboardEnd;
 /** « Alléger les pages » (ADR 0020 §4 et §5) : poids d'une page et compte rendu d'une page allégée. */

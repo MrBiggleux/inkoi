@@ -10,6 +10,7 @@ import { emptyDiagram } from '@/features/diagram/ops';
 import { shapeDef } from '@/features/diagram/library';
 import type { DiagramEdge, DiagramHue, DiagramNode, ShapeKind } from '@/features/diagram/model';
 import { emptyPortfolio } from '@/features/portfolio/ops';
+import { boardToWhiteboard } from '@/features/whiteboard/fromDiagram';
 import { outlineToMindmap, type OutlineItem } from '@/features/diagram/diagramAi';
 import { INKS, SHEET_BAR_COLORS, SHEET_RULE_STYLES } from '@/features/theme/contentColors';
 import { uid } from '@/lib/id';
@@ -1510,6 +1511,8 @@ const darkBoardTemplate = template({
 /**
  * Carte simplifiée d'un séjour (#118), sans fond de carte ni connexion : les lieux en tableau
  * blanc, placés à peu près, reliés par le trajet en pointillé. On les déplace, on trace au stylet.
+ * Décrite comme un diagramme en mode tableau, et posée en page Tableau blanc par la conversion
+ * (ADR 0023 § 5, lot W1.6) : plus aucun modèle ne crée de diagramme en mode `board`.
  */
 function tripMap([airport, hotel, belem, dinner, sintra]: string[]) {
   const nodes: DiagramNode[] = [];
@@ -1643,16 +1646,18 @@ const tripTemplate = template({
           content: emptyPortfolio(),
         },
         {
-          kind: 'diagram',
+          kind: 'whiteboard',
           title: t('samples.trip.map.title'),
           icon: '🧭',
-          content: tripMap([
-            t('samples.trip.map.airport'),
-            step('hotel'),
-            step('belem'),
-            step('dinner'),
-            step('sintra'),
-          ]),
+          content: boardToWhiteboard(
+            tripMap([
+              t('samples.trip.map.airport'),
+              step('hotel'),
+              step('belem'),
+              step('dinner'),
+              step('sintra'),
+            ]),
+          ).content,
         },
         {
           kind: 'document',

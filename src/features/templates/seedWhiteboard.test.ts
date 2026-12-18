@@ -31,7 +31,11 @@ describe('premier lancement et tableau blanc (ADR 0023, lot W1.1)', () => {
 
   it('le moteur de démonstration reçoit un tableau d’exemple, lisible par régions', async () => {
     const { backend, pages } = await firstLaunch(true);
-    const [board, ...others] = boards(pages);
+    // Deux tableaux depuis le lot W1.6 : celui-ci, et la rétrospective convertie (plus bas).
+    const { t } = await import('@/i18n');
+    const [board, ...others] = boards(pages).filter(
+      (page) => page.title === t('samples.demo.whiteboard.title'),
+    );
     expect(others).toEqual([]);
     // Rangé avec les autres exemples de la démo, pas à la racine.
     expect(board.parentId).not.toBeNull();
@@ -71,5 +75,51 @@ describe('premier lancement et tableau blanc (ADR 0023, lot W1.1)', () => {
     });
     expect(written.items[0]).toMatchObject({ id: 'essai', region: { rx: 0, ry: 0 } });
     expect(written.items[0].z > 'aB').toBe(true);
+  });
+
+  // Lot W1.6 (ADR 0023 § 5) : la rétrospective du dossier de démonstration est une page Tableau
+  // blanc, convertie de `retroBoard` ; plus aucun diagramme en mode `board` n'est créé.
+  it('la rétrospective est un tableau blanc converti, empilé dans l’ordre du diagramme', async () => {
+    const { backend, pages } = await firstLaunch(true);
+    const [{ t }, { retroBoard }, { readDiagram }] = await Promise.all([
+      import('@/i18n'),
+      import('@/features/diagram/samples'),
+      import('@/features/diagram/ops'),
+    ]);
+    const [retro, ...others] = pages.filter((page) => page.title === t('samples.demo.board'));
+    expect(others).toEqual([]);
+    expect(retro.kind).toBe('whiteboard');
+    expect(boards(pages)).toHaveLength(2);
+    // Aucune page Diagramme du premier lancement n'est en mode tableau, en démo ou non.
+    for (const page of pages.filter((p) => p.kind === 'diagram')) {
+      const read = readDiagram((await backend.getPage(page.id)).content);
+      expect(read.ok && read.diagram.mode, page.title).not.toBe('board');
+    }
+    const page = await backend.getPage(retro.id);
+    const content = page.content as unknown as {
+      items: { id: string; z: string }[];
+      regions: { rx: number; ry: number }[];
+      background: string;
+    };
+    expect(content.background).toBe('dots');
+    const read = await backend.getWhiteboardRegions(retro.id, content.regions);
+    const all = [
+      ...content.items,
+      ...read.flatMap((region) => region.items as typeof content.items),
+    ];
+    const source = retroBoard();
+    // Les clés viennent du moteur, dans l'ordre : formes du diagramme, puis encre.
+    const stacked = [...all].sort((a, b) => (a.z < b.z ? -1 : 1)).map((item) => item.id);
+    expect(stacked).toEqual([...source.nodes.map((n) => n.id), 'hl', 'ring', 'arrow']);
+    expect(await backend.awaitsJournal(retro.id)).toBe(false);
+    const hits = await backend.searchPages(source.nodes[3].text);
+    expect(hits.some((hit) => hit.pageId === retro.id)).toBe(true);
+  });
+
+  it('un profil déjà rempli n’est pas touché : rien n’est créé hors du premier lancement', async () => {
+    const { backend, pages } = await firstLaunch(false);
+    const { useWorkspace } = await import('@/store/workspace');
+    await useWorkspace.getState().load();
+    expect((await backend.listPages()).map((p) => p.id)).toEqual(pages.map((p) => p.id));
   });
 });

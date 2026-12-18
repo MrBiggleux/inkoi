@@ -133,9 +133,11 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   pointillés, couleurs, poignées de taille, guides d'alignement, aligner et répartir, dupliquer, annuler / rétablir,
   aimantation à la grille, vue d'ensemble, entièrement au clavier (Tab, flèches, C pour relier) ; **cartes mentales au
   clavier** (Tab : enfant, Entrée : frère, Maj+Tab : remonter, Espace : replier, Alt+flèches : réorganiser), rangées
-  toutes seules de part et d'autre du sujet central, une couleur par branche, fluides à 500 nœuds ; **tableau blanc** avec l'encre
-  des carnets (stylo, surligneur, gomme, formes reconnues, lasso sur l'encre et les formes), notes, cadres qui emportent
-  leur contenu
+  toutes seules de part et d'autre du sujet central, une couleur par branche, fluides à 500 nœuds ; un diagramme déjà passé
+  en **mode tableau** garde l'encre des carnets (stylo, surligneur, gomme, formes reconnues, lasso sur l'encre et les
+  formes), ses notes et ses cadres qui emportent leur contenu, et se modifie comme avant ; ce mode ne se crée plus (les
+  nouveaux tableaux sont des pages Tableau blanc), et « Convertir en tableau blanc », dans le menu de la page, en tire
+  une copie en page Tableau blanc, avec un compte rendu, sans toucher au diagramme
 - 🧭 **Tableaux blancs** : un type de page à part, sur un **plan sans bord** : déplacement (molette, deux doigts,
   barre d'espace, outil Main) et zoom de 2 % à 800 % sous le pointeur, encre des carnets (stylo, surligneur, gomme
   par tracé ou par zone, formes reconnues, lasso et sélection), stylet seul avec rejet de la paume, annuler /

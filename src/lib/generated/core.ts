@@ -573,6 +573,17 @@ export type WhiteboardWrite = { items: unknown[], removed: Array<string>, places
  */
 background: string | null, };
 
+export type NewWhiteboard = { title: string, icon?: string | null, 
+/**
+ * Couverture de la page, telle que `pages_update` la reçoit ; absente ou `null` : aucune.
+ */
+cover?: unknown, 
+/**
+ * Le tableau, dans sa forme d'échange (`docs/formats/whiteboard.md`) : `items` du fond vers
+ * le devant ; le cœur écrit les clés `z` dans cet ordre.
+ */
+content: unknown, };
+
 export type WhiteboardItemWritten = { id: string, 
 /**
  * Clé d'empilement écrite.

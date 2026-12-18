@@ -178,7 +178,7 @@ export const en: HelpContent = {
             '**Transcribe automatically** (Settings › General › Voice notes, off by default): when a recording ends and when voice recorder files are imported, transcription starts on its own, **on the device only**, never through an AI provider. Choose the model and the language there; a missing model is downloaded only if you agree. One note at a time: its block shows the progress, with a **Cancel** button, and you can keep writing or change pages. Cut short by a closing, it resumes at the next launch; if it fails, the note stays intact and its block says why.',
             '**Format** (transcript button, AI turned on): the text only, never the sound, goes to the provider shown before sending; it comes back with a title, a summary, sections, actions as checkboxes and dates as mentions, inserted below the transcript or in its place. A single Undo restores the page as it was.',
             '**Command blocks** (`/Command`, or “Command” on a code block): a command such as `npm run build`, run only when you press **Run**, never on its own. Turn them on in Settings › General. Choose the working folder (kept on this device); the first time, the exact command and its folder are shown for confirmation. The output appears in colour below the block, with the exit code and a **Stop** button; it is not saved in the page.',
-            '**Advanced blocks**: table of contents, LaTeX equations, Mermaid diagrams, **diagram block** (shapes, mind map or whiteboard, edited in a window; “Convert to diagram” turns a Mermaid flowchart into one), pen drawing, database view, portfolio.',
+            '**Advanced blocks**: table of contents, LaTeX equations, Mermaid diagrams, **diagram block** (shapes or mind map, edited in a window; “Convert to diagram” turns a Mermaid flowchart into one), pen drawing, database view, portfolio.',
           ],
         },
         {
@@ -327,7 +327,7 @@ export const en: HelpContent = {
         },
         {
           type: 'p',
-          text: '**Whiteboard**: on an empty diagram, choose “Start a whiteboard”. The notebook tools are there, on the canvas: pen, highlighter, eraser (by stroke or by area), shapes recognised after a hold, lasso.',
+          text: '**Whiteboard mode of a diagram**: a diagram already switched to a whiteboard opens and is edited as before, with the notebook tools on the canvas: pen, highlighter, eraser (by stroke or by area), shapes recognised after a hold, lasso. This mode can no longer be started: for a new board, create a [Whiteboard](#whiteboard) page. The page menu offers “Convert to whiteboard”: a copy is created right after the diagram, which does not change, and a report says what was converted.',
         },
         {
           type: 'list',

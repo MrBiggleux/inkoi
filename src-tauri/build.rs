@@ -47,6 +47,7 @@ const COMMANDS: &[&str] = &[
     // Tableau blanc (ADR 0023)
     "whiteboards_regions",
     "whiteboards_write",
+    "whiteboards_create_beside",
     "pages_meta_get",
     "pages_meta_list",
     "pages_meta_update",

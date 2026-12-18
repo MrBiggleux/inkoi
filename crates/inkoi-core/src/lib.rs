@@ -53,6 +53,7 @@ pub mod tree;
 mod ts_export;
 pub mod versions;
 pub mod whiteboard;
+pub mod whiteboard_beside;
 pub mod writing;
 pub mod ydiagram;
 pub mod ydoc;

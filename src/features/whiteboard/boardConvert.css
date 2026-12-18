@@ -1,0 +1,30 @@
+/* Compte rendu de « Convertir en tableau blanc » (`BoardConvertDialog.tsx`), dans une fenêtre du
+   système : seules la mise en liste et la coupure des textes longs sont à lui. */
+.board-convert-done {
+  margin: 0;
+  /* Le titre de la page peut être long et sans espace : il passe à la ligne, il ne déborde pas. */
+  overflow-wrap: anywhere;
+}
+.board-convert-heading {
+  margin: 0 0 6px;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.board-convert-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.board-convert-remarks {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}

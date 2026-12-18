@@ -41,14 +41,14 @@ d'affichage (React Flow) : l'éditeur le traduit à l'ouverture et à l'enregist
 
 ## Champs
 
-| Champ      | Type                              | Rôle                                                                                                |
-| ---------- | --------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `schema`   | entier                            | Version du format. Une version inconnue (plus récente) n'est jamais ouverte en écriture.            |
-| `mode`     | `flow`, `org`, `mindmap`, `board` | Type de diagramme : `mindmap`, carte mentale (#120) ; `board`, tableau blanc (#122). Voir plus bas. |
-| `nodes`    | liste de formes                   | Voir ci-dessous.                                                                                    |
-| `edges`    | liste de connecteurs              | Voir ci-dessous.                                                                                    |
-| `ink`      | liste                             | Calque d'encre du tableau blanc (#122) : tracés des carnets, voir plus bas.                         |
-| `viewport` | `{ x, y, zoom }`                  | Dernière vue du canevas.                                                                            |
+| Champ      | Type                              | Rôle                                                                                                                            |
+| ---------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `schema`   | entier                            | Version du format. Une version inconnue (plus récente) n'est jamais ouverte en écriture.                                        |
+| `mode`     | `flow`, `org`, `mindmap`, `board` | Type de diagramme : `mindmap`, carte mentale (#120) ; `board`, tableau blanc (#122), qui ne se crée plus (#624). Voir plus bas. |
+| `nodes`    | liste de formes                   | Voir ci-dessous.                                                                                                                |
+| `edges`    | liste de connecteurs              | Voir ci-dessous.                                                                                                                |
+| `ink`      | liste                             | Calque d'encre du tableau blanc (#122) : tracés des carnets, voir plus bas.                                                     |
+| `viewport` | `{ x, y, zoom }`                  | Dernière vue du canevas.                                                                                                        |
 
 **Forme** (`nodes[]`) :
 
@@ -83,6 +83,17 @@ lu comme un arbre.
 
 **Tableau blanc** (`mode: "board"`, #122, `src/features/diagram/board.ts`) : des formes libres
 (notes `note`, cadres `container`, textes `text`, et toute la bibliothèque) et un calque d'encre.
+
+> **Ce mode ne se crée plus** (ADR 0023 § 5, lot W1.6, #624). Le tableau blanc est un type de page
+> à part, sur un canevas infini : [`whiteboard.md`](whiteboard.md). Rien dans l'application ne
+> fait plus passer un diagramme en mode `board` : ni le bouton « Commencer un tableau blanc » d'un
+> diagramme vide (page et bloc), ni le dossier de démonstration, ni le modèle « Voyage ». Un
+> diagramme déjà en mode `board`, page ou bloc d'un document, **s'ouvre et se modifie comme
+> avant** : ce format reste lu et écrit tel qu'il est décrit ici, sans migration. Ce qui le
+> recopie (dupliquer, version restaurée, archive, modèle personnel, synchronisation) le recopie
+> tel quel. Le menu d'une page Diagramme en mode `board` propose « Convertir en tableau blanc » :
+> une copie en page Tableau blanc, créée à côté, l'original intact
+> ([`whiteboard.md`](whiteboard.md), « Tableau converti d'un diagramme »).
 
 - `ink` : tracés au format des carnets (`InkStroke` : `id`, `tool` `pen` ou `highlighter`,
   `color`, `size`, `points` `{ x, y, p }`), en coordonnées du canevas comme les formes ; la
