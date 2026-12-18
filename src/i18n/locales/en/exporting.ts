@@ -59,6 +59,40 @@ export const exporting: Messages['exporting'] = {
         '{count} pages are missing their PDF background: the PDF cannot be found or the pages cannot be read. They stay blank in their place.',
     },
   },
+  // Whiteboard (ADR 0023, batch W1.5): what gets exported, and what the export could not include.
+  whiteboard: {
+    scope: 'What to export',
+    board: 'The whole board',
+    selection: {
+      one: 'The selection ({count} item)',
+      other: 'The selection ({count} items)',
+    },
+    frame: 'Frame: {title}',
+    untitledFrame: 'Untitled frame {n}',
+    formats: {
+      pdf: 'One page per frame, at its size, as vectors',
+      pdfOne: 'One page, at its size, as vectors',
+      svg: 'Vector image, to open in a drawing app',
+      png: 'High-resolution image: the board at 200%',
+    },
+    reduced: {
+      side: 'The PNG will be scaled down to the board at {percent} instead of 200% ({width} × {height} px): it is the largest image this device can paint.',
+      area: 'The PNG will be scaled down to the board at {percent} instead of 200% ({width} × {height} px): it is the largest image this device can paint.',
+      budget:
+        'The PNG will be scaled down to the board at {percent} instead of 200% ({width} × {height} px), to stay under 64 million pixels.',
+    },
+    selectionFile: 'selection',
+    exportedReduced:
+      'Exported: {file}, scaled down to the board at {percent} ({width} × {height} px).',
+    awaiting:
+      'This board is waiting for changes from another device: the export shows what has already arrived here.',
+    empty: 'This board is empty: the export will be a blank sheet.',
+    missingImages: {
+      one: '{count} image is missing: its attachment cannot be found or read. Its place stays empty.',
+      other:
+        '{count} images are missing: their attachments cannot be found or read. Their place stays empty.',
+    },
+  },
   preparingPrint: 'Preparing to print…',
   preparingPrintProgress: 'Preparing to print… {done}/{total}',
   // Footnotes (L1.1).

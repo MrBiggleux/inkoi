@@ -884,6 +884,106 @@ ouverture devant un tableau (la palette des diagrammes, 1,8 Ko gzip, plus la bib
 **Ce qui n'est pas mesuré** : l'application et ses WebView, l'IPC entre la vue et le cœur, un poste avec GPU, le
 doigt et le stylet, deux appareils qui déplacent et suppriment le même objet relié.
 
+## Tableau blanc : exports (lot W1.5, #623, 18 décembre 2026)
+
+Le lot W1.5 exporte un tableau en PNG, SVG et PDF (tableau entier, un cadre, la sélection) et l'imprime. Cible
+de l'ADR 0023 § 6 : « Export PNG du tableau entier : < 5 s », et, d'après l'issue, « hors du fil de
+l'interface ». **Rien n'est mesuré dans l'application** (ni WKWebView, ni WebView2, ni WebKitGTK) : la cible
+n'est pas déclarée tenue pour elle.
+
+**Machine** : le Mac de l'auteur (Apple M4 Pro), Chromium sans interface (« headless shell » de Playwright,
+`--use-angle=metal`) et WebKit de Playwright, densité 1, moteur de démonstration servi par `vite` ; bancs hors du
+dépôt (méthode ci-dessous). Le tableau de référence (`referenceBoard`, graine 618) : 2 000 objets, 20 000 tracés,
+150 connecteurs, 50 cadres, ses 100 images sans pièce jointe (elles sont comptées manquantes).
+
+### Le tableau de référence entier
+
+Durée de `exportWhiteboard` (la page entière déjà lue : 46 à 95 ms pour ses 300 régions, à l'ouverture de la
+fenêtre d'export) ; « pause » : le plus long intervalle entre deux minuteries de 4 ms pendant l'export, qui
+compte aussi ce que l'API des tâches longues ne voit pas (WebKit n'en a pas).
+
+| Format                                   | Chromium : durée, pause la plus longue | WebKit : durée, pause la plus longue | Fichier                            |
+| ---------------------------------------- | -------------------------------------- | ------------------------------------ | ---------------------------------- |
+| PNG (réduit à 9 179 × 6 972 px, budget)  | 1,34–1,53 s, 42–58 ms                  | 2,0–2,2 s, 46–51 ms                  | 7,8 Mo (Chromium), 8,9 Mo (WebKit) |
+| SVG                                      | 0,93–0,98 s, 48–53 ms                  | 1,26 s, 46 ms                        | 33,3 Mo                            |
+| PDF (51 pages : 50 cadres et le tableau) | 12,4–12,6 s, 29–52 ms                  | 11,4–25,5 s, 28–63 ms                | 32,6 Mo                            |
+
+- **La cible du PNG est tenue dans les deux navigateurs**, sans tâche longue : l'image est peinte par tranches de
+  12 ms (`pace.ts`), puis encodée dans un worker (`pngWorker.ts`). La seule pause au-delà de 50 ms est celle du
+  premier export d'une session (chargement du module, première mesure du canevas).
+- **Ce qui a été corrigé en chemin**, chaque fois mesuré :
+  - **l'encodage** : `canvas.toBlob` sur la page gelait WebKit **408 ms** pour 64 Mpx (Chromium : 112 ms, en partie
+    hors du fil). Dans un worker, l'image envoyée d'un bloc en `ImageBitmap` le gelait encore **140 ms** (WebKit
+    copie tout le canevas, même pour une bande) ; envoyée en bandes de pixels (`getImageData`, 4 Mpx), plus rien ;
+  - **le SVG** pesait **142 Mo** : `perfect-freehand` donne près de 200 points de contour pour un trait de 24, écrits
+    en absolu à deux décimales (7 Ko par trait). Contour simplifié à 0,1 unité près et coordonnées relatives à une
+    décimale : **33 Mo**, et le PDF, qui faisait tomber l'onglet, se fait ;
+  - **le PDF** : pdfmake écrit d'un seul tenant, une tâche de **10,25 s** ; dans un worker (`pdfWorker.ts`), elle
+    ne touche plus l'interface. Les 51 pages se préparaient d'affilée (150 ms) : une tranche entre deux ;
+  - **la mise en page** du tableau (textes mesurés au canevas) se fait aussi par tranches.
+- **Le PDF dans WebKit varie du simple au double** : 11,4 puis 20,2 puis 25,5 s pour trois exports de suite dans
+  la même page, 11,6 à 16,8 s dans un navigateur neuf à chaque fois ; la relecture l'a vu à 23,7 s. Le temps est
+  pris dans le worker (pdfmake), pas dans la page. Garder un seul worker pour la session n'y change rien (18, 16,
+  16 s) : le lot garde un worker par export, dont la mémoire est rendue à la fin. La machine était chargée
+  pendant ces mesures (charge moyenne jusqu'à 10 : d'autres sessions tournaient) ; Chromium, lui, reste à 12,4 s.
+- **Le PDF du tableau entier reste long** (11 à 13 s), mais hors du fil de l'interface : le bouton tourne, la
+  fenêtre se ferme et annule. Aucune cible n'est écrite pour lui (« À décider » de la PR).
+- **Budget de 64 Mpx** (`canvasLimit.ts`) : le tableau de référence à 2 pixels par unité ferait 81 920 × 61 440 px
+  (5 Gpx). Les moteurs en acceptent bien plus que 64 Mpx (ci-dessous), mais 268 Mpx, c'est 1 Go de pixels, et un
+  encodage de plusieurs secondes.
+
+### Taille maximale d'une image, mesurée
+
+Un canevas trop grand ne lève pas d'erreur : il reste vide. L'essai peint puis relit le dernier pixel.
+
+| Moteur                | Côté maximal | Surface maximale (carré) | Mesure du côté |
+| --------------------- | ------------ | ------------------------ | -------------- |
+| Chromium (Playwright) | 65 535 px    | 268 Mpx (16 384²)        | 1 ms           |
+| WebKit (Playwright)   | 262 143 px   | 268 Mpx (16 384²)        | 108 ms         |
+
+L'export ne cherche pas la surface maximale (l'essai coûte une allocation de 1 Go) : il essaie le canevas qu'il va
+utiliser et, s'il reste vide, réduit de moitié et retient la surface refusée pour la session (`exportCanvas`).
+
+### L'écran ne change pas
+
+`spikes/whiteboard/measure.mjs --engines canvas --dpr 2 --args "--use-angle=metal"`, Chromium avec le GPU, deux
+builds de production servis par `vite preview` : `main` à `fff37ad` (avant) et la branche (après), quatre passages
+de chaque en alternant.
+
+| Mesure                             | Avant          | Après         |
+| ---------------------------------- | -------------- | ------------- |
+| Ouverture, premier rendu           | 32,8–34,6 ms   | 31,7–33,5 ms  |
+| Déplacement et zoom, p95 ; > 50 ms | 16,7–16,8 ; 0  | 16,7–16,8 ; 0 |
+| « Tout afficher », première fois   | 131,6–142,2 ms | 126,7–144 ms  |
+| Latence du trait, p95              | 6,8–14 ms      | 6,5–14,2 ms   |
+| Nœuds du DOM                       | 432            | 435           |
+
+Les trois nœuds de plus sont des `<link rel="modulepreload">` des nouveaux morceaux chargés à la demande ; rien
+qui se dessine.
+
+### Poids
+
+Le module d'export du tableau (scène, écritures, fenêtre) : un morceau à part, **12,7 Ko gzip**, chargé au premier
+export ; la fenêtre d'export grossit de 4,2 Ko gzip (choix de ce qui s'exporte). Le worker du PNG : 0,3 Ko. Le
+**worker du PDF** emporte sa propre copie de pdfmake, de ses polices et de pdf-lib : **970 Ko gzip**, chargé au
+premier PDF d'un tableau seulement (un worker ne partage pas les morceaux de la page) ; c'est du disque, pas du
+réseau, dans l'application.
+
+### Relecture du lot
+
+Mesures reprises après les corrections de la relecture (le PDF mis en page en Roboto, les polices de la feuille
+imprimée, le repli du PNG) : PNG 1,45–1,52 s (Chromium) et 2,07–2,16 s (WebKit), SVG 0,92 s et 1,04–1,12 s, PDF
+comme plus haut. La feuille imprimée, avec les polices de l'écran jointes : chaque ligne y a la largeur de l'écran à
+0,6 % près (Chromium) et 0,4 % (WebKit), au lieu de −8 % à +25 % sans elles. Le premier PDF charge Roboto dans la
+page (deux fichiers de 157 Ko).
+
+### Méthode
+
+Bancs hors du dépôt, devant `npx vite --port <port>` : le tableau de référence est rangé dans une page du moteur de
+démonstration, puis `exportWhiteboard(page.content, format, { kind: 'board' })` est lancé dans la page, une
+minuterie de 4 ms relevant les intervalles. Les modules s'importent par l'adresse que la page a déjà chargée
+(sinon le moteur de démonstration est une autre instance).
+
 ## Tableau blanc : cœur (lot W1.1, 8 décembre 2026)
 
 Le cœur du type de page « Tableau blanc » (ADR 0023, lot W1.1), sans rien à l'écran. Conteneur Linux d'une session

@@ -13,10 +13,12 @@ import {
   PAGE_ON_ACCENT,
   PAGE_TEXTS,
   PAPER_PALETTES,
+  printTint,
   SHEET_FILLS,
   SHEET_ON_FILL,
   SHEET_RULE_STYLES,
   TEXT_COLORS,
+  WHITEBOARD_PRINT,
 } from './contentColors';
 import { BLOCK_TINT } from '@/features/editor/paint';
 
@@ -125,6 +127,34 @@ describe('couleurs de contenu', () => {
     // Les documents s'exportent sur blanc, avec la famille claire ; l'ardoise a la sienne.
     expect(decorPrint('white')).toBe(DECOR_PRINT.light);
     expect(decorPrint('dark')).toBe(DECOR_PRINT.dark);
+  });
+
+  it('tableau blanc imprimé (ADR 0023, W1.5) : textes, traits et teintes lisibles sur la feuille', () => {
+    const P = WHITEBOARD_PRINT;
+    expect(contrast(P.text, P.paper)).toBeGreaterThanOrEqual(7);
+    expect(contrast(P.ink, P.paper)).toBeGreaterThanOrEqual(7);
+    // Titre d'un cadre, boîte d'un objet inconnu : du texte et un repère, 4,5:1.
+    expect(contrast(P.muted, P.paper)).toBeGreaterThanOrEqual(4.5);
+    // Traits d'une forme, d'un connecteur et bord d'un cadre : 3:1.
+    for (const line of [P.stroke, P.frame])
+      expect(contrast(line, P.paper), line).toBeGreaterThanOrEqual(3);
+    for (const [hue, color] of Object.entries(P.hues)) {
+      expect(contrast(color, P.paper), hue).toBeGreaterThanOrEqual(3);
+      // Le texte d'un post-it et d'une forme teintés se lit sur leur aplat (4,5:1).
+      expect(
+        contrast(P.text, printTint(color, P.noteTint)),
+        `post-it ${hue}`,
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrast(P.text, printTint(color, P.shapeTint)),
+        `forme ${hue}`,
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+    // Le fond (points, quadrillage, lignes) reste discret sous l'encre, mais se voit.
+    expect(contrast(P.pattern, P.paper)).toBeGreaterThan(1.2);
+    expect(contrast(P.pattern, P.paper)).toBeLessThan(2);
+    expect(printTint('#336699', 1)).toBe('#336699');
+    expect(printTint('#336699', 0)).toBe('#ffffff');
   });
 
   it('identifiants de couverture uniques (enregistrés dans les pages)', () => {

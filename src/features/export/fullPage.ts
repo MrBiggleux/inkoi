@@ -1,4 +1,6 @@
 import { backend } from '@/lib/backend';
+import { startPendingSaves } from '@/lib/hooks';
+import { useActiveBoard } from '@/features/whiteboard/activeBoard';
 import { readNotebook } from '@/lib/notebook';
 import type { Page, RegionKey } from '@/lib/types';
 import { withRowContents } from './rowContents';
@@ -56,5 +58,18 @@ export async function fullPage(page: Page): Promise<Page> {
   };
 }
 
+/**
+ * Tableau blanc ouvert (lot W1.5) : une frappe en attente (texte écrit en différé), un tracé en
+ * cours, et les écritures parties sont d'abord enregistrés ; la page lue ensuite les porte.
+ */
+async function settleOpenBoard(id: string) {
+  if (useActiveBoard.getState().pageId !== id) return;
+  await startPendingSaves().started;
+  await useActiveBoard.getState().settle();
+}
+
 /** Page complète lue par son identifiant. */
-export const getFullPage = async (id: string) => fullPage(await backend.getPage(id));
+export const getFullPage = async (id: string) => {
+  await settleOpenBoard(id);
+  return fullPage(await backend.getPage(id));
+};

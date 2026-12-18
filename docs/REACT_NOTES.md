@@ -926,3 +926,10 @@ AttachmentsDialog.tsx`, M2.2). Des milliers de boutons tabulables rendraient la 
   champ (`target.closest('input, textarea')`), sinon Retour arrière dans l'étiquette supprimerait le
   connecteur. Côté Angular : la même chose avec un `*ngIf` sur l'élément qui a la capture, et un
   `(keydown)` d'un parent qui ne filtre pas `event.target`.
+- **Rendre un composant hors de la page, pour en lire le résultat** (`features/export/whiteboard.ts`, `iconPaths`,
+  lot W1.5). Les pictogrammes des formes sont des composants lucide ; l'export d'un tableau en a besoin en tracés
+  SVG, pour le PNG, le SVG et le PDF. Plutôt qu'un second jeu d'icônes, le composant est rendu dans un `div`
+  détaché du document, par une racine à lui (`createRoot(div)`), à l'intérieur de `flushSync` : React rend tout
+  de suite au lieu de le planifier, et le `div` contient le `<svg>` dès la ligne suivante. On lit ses éléments,
+  puis `root.unmount()` rend tout. Aucun `react-dom/server` n'est chargé. Côté Angular, l'équivalent serait un
+  `ViewContainerRef.createComponent` suivi de `detectChanges()` et de la lecture de `location.nativeElement`.

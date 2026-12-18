@@ -67,6 +67,41 @@ export const exporting = {
         '{count} pages n’ont pas leur fond PDF : le PDF est introuvable ou ces pages sont illisibles. Elles restent blanches à leur place.',
     },
   },
+  // Tableau blanc (ADR 0023, lot W1.5) : ce qui s'exporte, et ce que l'export n'a pas pu reprendre.
+  whiteboard: {
+    scope: 'Ce qui s’exporte',
+    board: 'Tout le tableau',
+    selection: {
+      one: 'La sélection ({count} élément)',
+      other: 'La sélection ({count} éléments)',
+    },
+    frame: 'Cadre : {title}',
+    untitledFrame: 'Cadre sans titre {n}',
+    formats: {
+      pdf: 'Une page par cadre, à sa taille, en vectoriel',
+      pdfOne: 'Une page, à sa taille, en vectoriel',
+      svg: 'Image vectorielle, à ouvrir dans un logiciel de dessin',
+      png: 'Image en haute définition : le tableau à 200 %',
+    },
+    reduced: {
+      side: 'Le PNG sera réduit au tableau à {percent} au lieu de 200 % ({width} × {height} px) : c’est la plus grande image que cet appareil sait peindre.',
+      area: 'Le PNG sera réduit au tableau à {percent} au lieu de 200 % ({width} × {height} px) : c’est la plus grande image que cet appareil sait peindre.',
+      budget:
+        'Le PNG sera réduit au tableau à {percent} au lieu de 200 % ({width} × {height} px), pour rester sous 64 millions de pixels.',
+    },
+    /** Après l'export : la taille réelle de l'image réduite. */
+    /** Suffixe du nom d'un fichier qui exporte la sélection. */
+    selectionFile: 'sélection',
+    exportedReduced: 'Exporté : {file}, réduit au tableau à {percent} ({width} × {height} px).',
+    awaiting:
+      'Ce tableau attend des changements venus d’un autre appareil : l’export montre ce qui est déjà arrivé ici.',
+    empty: 'Ce tableau est vide : l’export sera une feuille blanche.',
+    missingImages: {
+      one: '{count} image manque : sa pièce jointe est introuvable ou illisible. Sa place reste vide.',
+      other:
+        '{count} images manquent : leurs pièces jointes sont introuvables ou illisibles. Leur place reste vide.',
+    },
+  },
   /** Impression d'un carnet à fond PDF (#669) : ses pages sont rendues avant la fenêtre d'impression. */
   preparingPrint: 'Préparation de l’impression…',
   preparingPrintProgress: 'Préparation de l’impression… {done}/{total}',

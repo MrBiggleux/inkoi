@@ -148,7 +148,9 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   pointillés, teinte, étiquette écrite sur place), qui suivent leurs objets, se rattachent par leurs bouts, se
   créent au clavier, et restent, en pointillés, quand un objet relié est supprimé ; la dernière vue est gardée
   sur l'appareil, le tableau est rangé par régions et synchronisé région par région, le texte d'un objet fusionné
-  comme celui d'un document
+  comme celui d'un document ; **exports PNG, SVG et PDF** du tableau entier, d'un cadre ou de la sélection (PDF
+  d'une page par cadre, à sa taille, en vectoriel ; image réduite, et dit, au-delà de ce que l'appareil sait
+  peindre), aux couleurs d'impression quel que soit le thème, et **impression** (une feuille par cadre)
 - 📊 **Tableur** : formules type Excel (`=SOMME(B2:B7)`, `SI`, `NB.SI`, `ARRONDI`… en français ou en anglais, séparateur `;` ou `,`),
   formats monétaire / pourcentage, copier-coller avec Excel, annulation, graphiques (barres, courbes, aires, anneau),
   **classeurs de plusieurs feuilles** (onglets à renommer, déplacer, supprimer ; formules entre feuilles `=Ventes!B3`),

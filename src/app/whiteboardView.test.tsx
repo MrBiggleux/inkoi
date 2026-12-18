@@ -126,8 +126,8 @@ describe('tableau blanc : le type a sa vue', () => {
     expect(hasView('slides')).toBe(false);
     expect(name).toBe('Tableau blanc');
     expect(kindInfo('whiteboard')).toBe(KIND_INFO.whiteboard);
-    // Ses exports viennent au lot W1.5.
-    expect(exportFormatsFor('whiteboard')).toEqual([]);
+    // Ses exports (lot W1.5) : image, image vectorielle, PDF d'une page par cadre.
+    expect(exportFormatsFor('whiteboard')).toEqual(['png', 'svg', 'pdf']);
   });
 
   it('se range avec les diagrammes dans la bibliothèque', () => {
@@ -230,7 +230,7 @@ describe('tableau blanc : une page', () => {
     expect(useToasts.getState().toasts).toEqual([]);
   });
 
-  it('a un menu avec la copie, sans export, impression ni modèle', async () => {
+  it('a un menu avec la copie, l’export et l’impression (W1.5), sans modèle (W1.8)', async () => {
     const board = await makeBoard();
     const labels = async (page: PageSummary) => {
       const anchor = document.body.appendChild(document.createElement('button'));
@@ -249,12 +249,10 @@ describe('tableau blanc : une page', () => {
       return found;
     };
     const { t } = await import('@/i18n');
-    const later = [
+    const later = [t('shell.pageMenu.saveTemplate')];
+    const offered = [
       t('shell.pageMenu.export'),
       t('shell.pageMenu.print'),
-      t('shell.pageMenu.saveTemplate'),
-    ];
-    const offered = [
       t('shell.pageMenu.duplicate'),
       t('shell.pageMenu.newInside'),
       t('library.cover.edit'),
@@ -263,7 +261,7 @@ describe('tableau blanc : une page', () => {
     const menu = await labels(board);
     for (const label of later) expect(menu, label).not.toContain(label);
     for (const label of offered) expect(menu, label).toContain(label);
-    // Le même menu, pour un diagramme, propose l'export : l'essai regarde les bons libellés.
+    // Le même menu, pour un diagramme, propose un modèle : l'essai regarde les bons libellés.
     const diagram = await labels({ ...board, id: 'dg', kind: 'diagram' });
     for (const label of later) expect(diagram, label).toContain(label);
   });

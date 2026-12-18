@@ -12,13 +12,15 @@ import {
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Modal } from '@/bestiaire/Modal';
 import { saveFile } from '@/lib/files';
-import { describeError, useT } from '@/i18n';
+import { describeError, useLocale, useT } from '@/i18n';
 import { getFullPage } from './fullPage';
 import type { Page } from '@/lib/types';
 import { readLook } from '@/features/appearance/model';
 import { useLibrary } from '@/store/library';
 import { toast } from '@/store/toasts';
 import { useUiStore } from '@/store/ui';
+import type { SceneScope } from '@/features/whiteboard/scene';
+import { WhiteboardScope } from './WhiteboardScope';
 import {
   exportFormatsFor,
   exportPage,
@@ -53,6 +55,7 @@ const crossesQuarter = (done: number, total: number) =>
 
 export function ExportDialog({ pageId }: { pageId: string }) {
   const t = useT();
+  const locale = useLocale();
   const setDialog = useUiStore((s) => s.setDialog);
   const [page, setPage] = useState<Page | null>(null);
   const [busy, setBusy] = useState<ExportFormat | 'print' | null>(null);
@@ -60,8 +63,11 @@ export function ExportDialog({ pageId }: { pageId: string }) {
   const [printing, setPrinting] = useState<{ done: number; total: number } | null>(null);
   // Annonce aux lecteurs d'écran : le début de la préparation, puis chaque quart, pas chaque page.
   const [announce, setAnnounce] = useState('');
+  // Tableau blanc (lot W1.5) : tout le tableau, la sélection ou un cadre.
+  const [scope, setScope] = useState<SceneScope>({ kind: 'board' });
   // Fermer la fenêtre, de quelque façon que ce soit (Échap, croix, clic à côté), la démonte :
-  // l'impression en préparation est annulée (#669), rien ne s'imprime ni ne s'annonce.
+  // l'impression en préparation est annulée (#669), rien ne s'imprime ni ne s'annonce. Un export
+  // de tableau blanc en cours aussi (lot W1.5) : rien n'est enregistré, la mémoire est rendue.
   const printSignal = useRef<AbortSignal | undefined>(undefined);
   useEffect(() => {
     // Astuce React : le contrôleur naît dans l'effet, pas dans un `useState`. En `StrictMode`,
@@ -81,15 +87,33 @@ export function ExportDialog({ pageId }: { pageId: string }) {
     setBusy(format);
     try {
       const appearance = useLibrary.getState().metas.get(page.id)?.appearance;
-      const result = await exportPage(page, format, readLook(appearance));
+      const signal = printSignal.current;
+      const result = await exportPage(page, format, readLook(appearance), { scope, signal });
+      if (signal?.aborted) return;
       if (await saveFile(result.filename, result.data)) {
-        toast(t('exporting.exported', { file: result.filename }), 'success');
+        const png = result.png;
+        toast(
+          png?.reduced
+            ? t('exporting.whiteboard.exportedReduced', {
+                file: result.filename,
+                percent: new Intl.NumberFormat(locale, {
+                  style: 'percent',
+                  maximumSignificantDigits: 2,
+                }).format(png.scale),
+                width: new Intl.NumberFormat(locale).format(png.width),
+                height: new Intl.NumberFormat(locale).format(png.height),
+              })
+            : t('exporting.exported', { file: result.filename }),
+          'success',
+        );
         // Décoration dont l'image est introuvable (#664), fond PDF illisible (#669) : dit,
         // jamais passé sous silence.
         reportMissing(result);
         close();
       }
     } catch (error) {
+      // Fenêtre fermée pendant le rendu : l'export est abandonné, sans un mot.
+      if (printSignal.current?.aborted) return;
       toast(t('exporting.failed', { error: describeError(error) }), 'error');
     } finally {
       setBusy(null);
@@ -124,6 +148,9 @@ export function ExportDialog({ pageId }: { pageId: string }) {
             )}
           </p>
         )}
+        {page?.kind === 'whiteboard' && (
+          <WhiteboardScope page={page} value={scope} onChange={setScope} />
+        )}
         <div className="format-grid">
           {page &&
             exportFormatsFor(page.kind).map((format) => {
@@ -137,7 +164,16 @@ export function ExportDialog({ pageId }: { pageId: string }) {
                 >
                   {busy === format ? <Loader2 size={20} className="spin" /> : <Icon size={20} />}
                   <strong>{t(`exporting.formats.${format}.label`)}</strong>
-                  <small>{t(`exporting.formats.${format}.description`)}</small>
+                  <small>
+                    {page.kind === 'whiteboard'
+                      ? t(
+                          // Un cadre ou la sélection : une seule page, pas une par cadre.
+                          format === 'pdf' && scope.kind !== 'board'
+                            ? 'exporting.whiteboard.formats.pdfOne'
+                            : `exporting.whiteboard.formats.${format as 'png' | 'svg' | 'pdf'}`,
+                        )
+                      : t(`exporting.formats.${format}.description`)}
+                  </small>
                 </button>
               );
             })}
@@ -157,6 +193,8 @@ export function ExportDialog({ pageId }: { pageId: string }) {
             try {
               const printed = await printPage(page!, {
                 signal,
+                // Tableau blanc : ce qui est choisi au-dessus (lot W1.5).
+                scope: page!.kind === 'whiteboard' ? scope : undefined,
                 onProgress: (done, total) => {
                   setPrinting({ done, total });
                   if (crossesQuarter(done, total))

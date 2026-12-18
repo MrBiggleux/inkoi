@@ -151,6 +151,12 @@ une **surface de contenu** (`.main`). Tout est dans `styles/shell.css`.
   la rangée est étroite. Ce qu'elle ajoute (sa place dans la vue, ses voisines) tient dans la rangée du fil
   d'Ariane, à la hauteur de ses maillons.
 - **État vide.** Illustration, une phrase, une action principale (DESIGN §3.5).
+- **Choix dans une fenêtre existante plutôt qu'un bouton de plus.** Ce qui précise une action déjà ouverte en
+  fenêtre (ce qu'exporte un tableau blanc : tout, la sélection, un cadre) est un `Select` en `.field` en tête de
+  la fenêtre (`WhiteboardScope.tsx`), jamais une barre ou un bouton de plus au-dessus de la page. Il n'apparaît
+  que s'il y a un choix à faire (la sélection seulement s'il y en a une, les cadres seulement s'il y en a) ; les
+  avis qui en dépendent (image réduite, tableau en attente, tableau vide) sont des `.page-notice` sous lui, qui
+  changent avec le choix et ne s'empilent pas.
 - **Avis au-dessus du contenu d'une page.** `.page-notice` (`base.css`) : page en attente de son journal, document
   illisible, page lourde. Le même pour le document, le carnet et le diagramme. Une action au plus, un
   `.btn.small` (`.page-notice-action`), 44 px au doigt ; pas de barre de plus au-dessus de la page.

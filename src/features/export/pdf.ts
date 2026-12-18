@@ -9,8 +9,8 @@ import type {
   CustomTableLayout,
   TDocumentDefinitions,
   TableCell,
-  TFontContainer,
 } from 'pdfmake/interfaces';
+import { loadPdfMake } from './pdfMake';
 import { hasOwnSize, pageSize, type PageSize } from '@/features/ink/pageSize';
 import { PAGE_WIDTH } from '@/features/ink/strokes';
 import { readNotebook } from '@/lib/notebook';
@@ -950,30 +950,7 @@ export function diagramToPdfDefinition(
   };
 }
 
-type PdfMake = typeof import('pdfmake/build/pdfmake');
-
-let pdfMakeLoader: Promise<PdfMake> | null = null;
-
-/** pdfmake (≈ 1 Mo avec les polices) n'est chargé qu'au premier export PDF. */
-function loadPdfMake(): Promise<PdfMake> {
-  pdfMakeLoader ??= (async () => {
-    const [mod, vfs, courier, helvetica] = await Promise.all([
-      import('pdfmake/build/pdfmake'),
-      import('pdfmake/build/vfs_fonts'),
-      import('pdfmake/build/standard-fonts/Courier'),
-      import('pdfmake/build/standard-fonts/Helvetica'),
-    ]);
-    const pdfMake = (mod as unknown as { default?: PdfMake }).default ?? mod;
-    pdfMake.addVirtualFileSystem(vfs.default);
-    for (const container of [courier, helvetica]) {
-      pdfMake.addFontContainer(
-        ((container as { default?: unknown }).default ?? container) as TFontContainer,
-      );
-    }
-    return pdfMake;
-  })();
-  return pdfMakeLoader;
-}
+export { SVG_ROBOTO, svgFontLoaders } from './pdfMake';
 
 /**
  * Images d'un carnet prêtes pour pdfmake (`pdfImages.ts`) : à la résolution d'impression de la

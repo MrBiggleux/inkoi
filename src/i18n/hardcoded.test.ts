@@ -32,6 +32,8 @@ const ALLOWED_FILES: Record<string, string> = {
   'lib/backend/demoLighten.ts': 'données simulées du moteur de démonstration',
   'lib/backend/demoSync.ts': 'données simulées du moteur de démonstration',
   'features/export/test-fixtures.ts': 'contenu des tests des exports',
+  'features/whiteboard/test-fixtures/exportBoard.ts':
+    'contenu des essais des exports du tableau blanc (lot W1.5), servi aussi aux essais en navigateur',
   'lib/ai/index.ts': 'consignes envoyées au modèle, qui répond dans la langue du texte',
   'lib/ai/define.ts': 'consignes de « Définir » envoyées au modèle (L1.10)',
   'features/ai/review.ts': 'consignes de « Relire et corriger » envoyées au modèle (#103)',

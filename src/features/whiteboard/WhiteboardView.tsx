@@ -1367,8 +1367,14 @@ export function WhiteboardView({ page, onProbe }: Props) {
       },
       insert,
       pickImage: () => imageInput.current?.click(),
+      settle: () => board.session.settled(),
     });
   }, [board, page.id, version, locked, showRect, insert]);
+  // Ce qui est choisi, pour « La sélection » de la fenêtre d'export (lot W1.5).
+  useEffect(() => {
+    if (useActiveBoard.getState().pageId === page.id)
+      useActiveBoard.setState({ selection: selected });
+  }, [page.id, selected, board]);
 
   /* ── Clavier ──────────────────────────────────────────────────────────── */
 

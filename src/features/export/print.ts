@@ -8,6 +8,8 @@ import { notebookPdfPrintImages, stopIfAborted } from './printPdfPages';
 import { withPageTrees } from './pageTrees';
 import { withBlockRefs } from './blockRefs';
 import { withSheetCharts } from './sheetCharts';
+import { pageHeading } from './filename';
+import type { SceneScope } from '@/features/whiteboard/scene';
 
 /** Ce qu'une impression n'a pas pu reprendre, pour que l'appelant le dise. */
 export interface PrintReport {
@@ -15,6 +17,8 @@ export interface PrintReport {
   missingDecorations: number;
   /** Pages d'un carnet imprimées sans leur fond PDF (#669) : PDF absent ou page illisible. */
   missingPdfPages: number;
+  /** Images d'un tableau blanc introuvables ou illisibles (lot W1.5) : leur place reste vide. */
+  missingImages?: number;
 }
 
 /** Ce qui part à l'imprimante, et ce qui n'a pas pu y être mis. */
@@ -40,6 +44,8 @@ export interface PrintOptions {
    * l'appel est rejeté avec la raison de l'annulation.
    */
   signal?: AbortSignal;
+  /** Tableau blanc (lot W1.5) : ce qui s'imprime, comme dans la fenêtre d'export ; tout par défaut. */
+  scope?: SceneScope;
 }
 
 /**
@@ -49,8 +55,26 @@ export interface PrintOptions {
  */
 export async function printableHtml(
   page: Page,
-  { size = 'A4', onProgress, signal }: PrintOptions = {},
+  { size = 'A4', onProgress, signal, scope }: PrintOptions = {},
 ): Promise<Printable> {
+  // Tableau blanc (lot W1.5) : les pages de son PDF (une par cadre), chacune sur sa feuille.
+  if (page.kind === 'whiteboard') {
+    const { whiteboardPrintHtml } = await import('./whiteboard');
+    const printed = await whiteboardPrintHtml(
+      page.content,
+      pageHeading(page),
+      t('exporting.htmlLang'),
+      signal,
+      scope,
+    );
+    return {
+      html: printed.html,
+      missingDecorations: 0,
+      missingPdfPages: 0,
+      missingImages: printed.missingImages,
+      release: () => undefined,
+    };
+  }
   const notebook = page.kind === 'notebook';
   const images = notebook ? await notebookImageData(page.content) : undefined;
   const decor = notebook ? await decorImageData(notebookDecorations(page.content)) : undefined;
@@ -109,7 +133,10 @@ async function imagesDecoded(win: Window, signal?: AbortSignal): Promise<void> {
  */
 export async function printPage(page: Page, options: PrintOptions = {}): Promise<PrintReport> {
   const { signal } = options;
-  const { html, missingDecorations, missingPdfPages, release } = await printableHtml(page, options);
+  const { html, missingDecorations, missingPdfPages, missingImages, release } = await printableHtml(
+    page,
+    options,
+  );
   let frame: HTMLIFrameElement | undefined;
   let printing = false;
   try {
@@ -133,7 +160,17 @@ export async function printPage(page: Page, options: PrintOptions = {}): Promise
     });
     const win = frame.contentWindow;
     if (!win) throw new Error(t('exporting.printUnavailable'));
-    // Laisse le temps aux polices système de se charger avant la mise en page.
+    // Laisse le temps aux polices système de se charger avant la mise en page. Les polices jointes
+    // à la feuille (tableau blanc : celles de l'écran, `fontFaceCss`) se chargent à leur premier
+    // usage : chacune est demandée, et attendue, avant l'impression.
+    const faces = win.document.fonts
+      ? [...(win.document.fonts as unknown as Iterable<FontFace>)]
+      : [];
+    await Promise.all(
+      faces.map((face) =>
+        (face.status === 'unloaded' ? face.load() : face.loaded).catch(() => undefined),
+      ),
+    );
     await win.document.fonts?.ready;
     await imagesDecoded(win, signal);
     // Dernier moment pour annuler : après `print()`, la fenêtre d'impression est au système.
@@ -159,5 +196,5 @@ export async function printPage(page: Page, options: PrintOptions = {}): Promise
     if (printing) setTimeout(cleanup, 60_000);
     else cleanup();
   }
-  return { missingDecorations, missingPdfPages };
+  return { missingDecorations, missingPdfPages, missingImages };
 }

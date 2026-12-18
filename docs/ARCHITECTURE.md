@@ -2810,12 +2810,13 @@ Le bouton gomme des stylets (Surface Pen, Wacom) est reconnu via `event.buttons 
     reprise par le même rectangle (`sheetBox`). Images : à la résolution d'impression de la page la plus large.
     Décorations (#664) : dessinées après l'encre dans chaque sortie (« Décorations », plus bas).
 
-### Tableau blanc infini (ADR 0023, lots W1.1 à W1.4)
+### Tableau blanc infini (ADR 0023, lots W1.1 à W1.5)
 
 Type de page `whiteboard` (`PageKind::Whiteboard`) : un plan sans pages. Le lot W1.1 a posé **tout le cœur** ; le
 lot W1.2 (#620) la **vue** (« Vue », en fin de section), le lot W1.3 (#621) les **objets** dans cette vue, sans
 toucher au cœur ; le lot W1.4 (#622) les **connecteurs** et la bibliothèque de formes, avec une seule chose de
-plus au cœur : dire quels bouts de connecteur ont disparu. Format : [formats/whiteboard.md](formats/whiteboard.md) ;
+plus au cœur : dire quels bouts de connecteur ont disparu ; le lot W1.5 (#623) les **exports** PNG, SVG, PDF et
+l'impression, sans toucher au cœur. Format : [formats/whiteboard.md](formats/whiteboard.md) ;
 synchronisation : [SYNC-FORMAT.md](SYNC-FORMAT.md) § 5, « Tableaux blancs ».
 
 - **Contenu** (`WhiteboardContent`, schéma 1, `content.rs`) : `background` et `items`. Le cœur ne vérifie d'un
@@ -2950,10 +2951,30 @@ synchronisation : [SYNC-FORMAT.md](SYNC-FORMAT.md) § 5, « Tableaux blancs ».
   `ShapeLibrary.tsx`), sans charger le moteur. La dernière vue est gardée dans `localStorage`
   (`viewMemory.ts`). `DRAWN_SCHEMAS` (`src/lib/pageKinds.ts`) n'a plus de ligne pour le tableau : entre les lots
   W1.1 et W1.2, elle valait 0 et le tableau s'ouvrait sans éditeur, comme une page d'un type inconnu. Le menu
-  d'une page Tableau blanc ne propose ni export, ni impression, ni modèle (lots W1.5 et W1.8) ; la copie passe
-  par la page entière (`fullPage`). Banc de mesure : `prototype/PrototypeWindow.tsx` ouvre le tableau de
+  d'une page Tableau blanc propose l'export et l'impression (lot W1.5), pas encore de modèle (lot W1.8) ; la
+  copie passe par la page entière (`fullPage`). Banc de mesure : `prototype/PrototypeWindow.tsx` ouvre le tableau de
   référence dans cette vue (`spikes/whiteboard/`).
 
+- **Exports** (lot W1.5). Une seule description d'un morceau de tableau, la **scène**
+  (`features/whiteboard/scene.ts`, pure) : tableau entier, un cadre (coupé à ses bords, son titre au-dessus) ou
+  la sélection (plus les connecteurs entre deux choisis). Elle reprend ce qui sert l'écran (lecture `model.ts`,
+  `byStack`, encre de `strokeOutline`, `shapeGeometry` et `compartments` des diagrammes, `linkPath`,
+  `connectorAnchors`, `shownLabel`) et refait en calcul la mise en page que le navigateur fait à l'écran
+  (`whiteboard.css`) : textes coupés comme `pre-wrap` et `overflow-wrap: anywhere` (`wrapText`, mesuré au canevas
+  dans la police de l'écran), lignes de base du CSS, post-it coupé à son bord, texte sous une forme, bandeaux,
+  compartiments, titre d'un cadre en points de suspension. Couleurs d'impression : `WHITEBOARD_PRINT`
+  (`contentColors.ts`). De la scène sortent trois écritures : `sceneSvg.ts` (SVG autonome : export SVG, pages du
+  PDF lues par pdfmake, feuilles imprimées), `scenePaint.ts` (canevas : export PNG). `features/export/whiteboard.ts`
+  les mène : contenu entier (`fullPage`, après les écritures en attente du tableau ouvert, `activeBoard.settle`),
+  thème et polices de l'écran (`readLook`, `document.fonts.load`), pièces jointes en données, taille du PNG
+  (`canvasLimit.ts` : côté mesuré, surface essayée, budget de 64 Mpx), PDF d'une page par cadre (`pdfScenes`,
+  chaque feuille à la taille de sa page par `pdfSheetSizes.ts`), HTML imprimé. Tout le travail est découpé en
+  tranches (`whiteboard/pace.ts`) ; l'encodage du PNG (`pngWorker.ts`, `OffscreenCanvas`, bandes de pixels, après
+  l'accord du worker sur la taille) et le PDF (`pdfWorker.ts`, pdfmake et pdf-lib) tournent dans des workers, avec
+  repli sur la page. Le PDF est mis en page dans la police qu'il écrit, Roboto (`pdfFonts.ts`) ; la feuille
+  imprimée reçoit les `@font-face` des polices de l'écran que ses textes emploient (`fontFaceCss`). La fenêtre
+  d'export (`ExportDialog.tsx`) y ajoute le choix de ce qui s'exporte (`WhiteboardScope.tsx`) et ses avis. Le
+  module, la scène et les workers sont chargés à la demande (`scripts/check-bundle.mjs`).
 - **Moteur de démonstration** (`src/lib/backend/demoWhiteboard.ts`) : page légère, lecture par régions,
   `writeWhiteboard`, bornes du plan, clés d'empilement et bouts disparus (`lostEnds`, `ends`), sur les mêmes cas
   que le cœur (`crates/inkoi-core/tests/fixtures/whiteboard_rules.json`, écrit par le cœur avec `INKOI_BLESS=1`). Un tableau
@@ -2963,7 +2984,8 @@ synchronisation : [SYNC-FORMAT.md](SYNC-FORMAT.md) § 5, « Tableaux blancs ».
   `search.rs` (cœur) ; `tests/whiteboard_sync.rs`, `tests/whiteboard_archive.rs` (synchronisation) ; `demoWhiteboard.test.ts`,
   `seedWhiteboard.test.ts`, `src/app/whiteboardView.test.tsx` et `src/features/whiteboard/*.test.ts(x)`
   (interface : géométrie, tuiles, modèle, objets, connecteurs, session, moteur, vue, objets et connecteurs dans
-  la vue), dont
+  la vue, scène d'export et ses écritures), `src/features/export/whiteboardExport.test.ts`,
+  `ExportDialog.whiteboard.test.tsx` et `canvasLimit.test.ts` (exports de bout en bout), dont
   `session.fuzz.test.ts` : des gestes tirés au hasard (graine fixe) devant un cœur lent et qui refuse, où l'écran
   doit finir par dire ce que le cœur contient (`FUZZ_SUITES=600` pour la relecture).
 

@@ -66,6 +66,41 @@ export const exporting: Messages['exporting'] = {
         '{count} stranicama nedostaje PDF pozadina: PDF nije pronađen ili stranice nisu čitljive. Na njihovom mestu ostaje prazno.',
     },
   },
+  // Tabla (ADR 0023, celina W1.5): šta se izvozi i šta izvoz nije mogao da prenese.
+  whiteboard: {
+    scope: 'Šta se izvozi',
+    board: 'Cela tabla',
+    selection: {
+      one: 'Izbor ({count} stavka)',
+      few: 'Izbor ({count} stavke)',
+      other: 'Izbor ({count} stavki)',
+    },
+    frame: 'Okvir: {title}',
+    untitledFrame: 'Okvir bez naslova {n}',
+    formats: {
+      pdf: 'Jedna stranica po okviru, u njegovoj veličini, vektorski',
+      pdfOne: 'Jedna stranica, u svojoj veličini, vektorski',
+      svg: 'Vektorska slika, za otvaranje u programu za crtanje',
+      png: 'Slika visoke rezolucije: tabla na 200 %',
+    },
+    reduced: {
+      side: 'PNG će biti umanjen na tablu na {percent} umesto 200 % ({width} × {height} px): to je najveća slika koju ovaj uređaj ume da iscrta.',
+      area: 'PNG će biti umanjen na tablu na {percent} umesto 200 % ({width} × {height} px): to je najveća slika koju ovaj uređaj ume da iscrta.',
+      budget:
+        'PNG će biti umanjen na tablu na {percent} umesto 200 % ({width} × {height} px), da ostane ispod 64 miliona piksela.',
+    },
+    selectionFile: 'izbor',
+    exportedReduced: 'Izvezeno: {file}, umanjeno na tablu na {percent} ({width} × {height} px).',
+    awaiting:
+      'Ova tabla čeka izmene sa drugog uređaja: izvoz prikazuje ono što je ovde već stiglo.',
+    empty: 'Ova tabla je prazna: izvoz će biti prazan list.',
+    missingImages: {
+      one: 'Nedostaje {count} slika: njen prilog nije pronađen ili nije čitljiv. Njeno mesto ostaje prazno.',
+      few: 'Nedostaju {count} slike: njihovi prilozi nisu pronađeni ili nisu čitljivi. Njihovo mesto ostaje prazno.',
+      other:
+        'Nedostaje {count} slika: njihovi prilozi nisu pronađeni ili nisu čitljivi. Njihovo mesto ostaje prazno.',
+    },
+  },
   preparingPrint: 'Priprema štampe…',
   preparingPrintProgress: 'Priprema štampe… {done}/{total}',
   // Fusnote (L1.1).

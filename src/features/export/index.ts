@@ -21,6 +21,8 @@ import { docToMarkdown, tablePageToMarkdown } from './markdown';
 import { notebookImageData, notebookPdfImageData, notebookPdfPages } from './notebookImages';
 import { notebookToSvg } from './svg';
 import { databaseDocument, pageTable, pageTables } from './table';
+import type { SceneScope } from '@/features/whiteboard/scene';
+import type { PngPlan } from './canvasLimit';
 
 export { printPage } from './print';
 export { unplacedDecorations } from './decorImages';
@@ -83,8 +85,9 @@ const FORMATS: Record<PageKind, ExportFormat[]> = {
   dashboard: [],
   // Livre : PDF et EPUB du livre assemblé (L1.5, L1.6).
   book: [],
-  // Tableau blanc (ADR 0023) : ses exports viennent avec sa vue, dans un lot suivant.
-  whiteboard: [],
+  // Tableau blanc (ADR 0023 § 8, lot W1.5) : tableau entier, un cadre ou la sélection ; le PDF a
+  // une page par cadre.
+  whiteboard: ['png', 'svg', 'pdf'],
 };
 
 export function exportFormatsFor(kind: PageKind): ExportFormat[] {
@@ -105,12 +108,31 @@ export interface ExportResult {
    * sont blanches à sa place, et l'appelant le dit.
    */
   missingPdfPages: number;
+  /**
+   * Images d'un tableau blanc dont la pièce jointe manque ou ne se lit pas (lot W1.5) : leur place
+   * reste vide, et l'appelant le dit.
+   */
+  missingImages: number;
+  /** PNG d'un tableau blanc : sa taille, et pourquoi elle est réduite s'il y a lieu. */
+  png?: PngPlan;
 }
 
 /** Ce qu'un export n'a pas pu reprendre, relevé pendant le rendu. */
 interface Report {
   missingDecorations: number;
   missingPdfPages: number;
+  missingImages: number;
+  png?: PngPlan;
+  /** Tableau blanc : ce qui s'exporte, ajouté au nom du fichier (un cadre, la sélection). */
+  name?: string;
+}
+
+/** Ce qu'un export peut préciser au-delà du format. */
+export interface ExportOptions {
+  /** Tableau blanc : ce qui s'exporte (tableau entier par défaut). */
+  scope?: SceneScope;
+  /** Fenêtre fermée pendant le rendu : l'export s'arrête, rien n'est rendu. */
+  signal?: AbortSignal;
 }
 
 /**
@@ -131,8 +153,24 @@ async function render(
   mime: string,
   report: Report,
   look?: PrintLook,
+  options: ExportOptions = {},
 ): Promise<Blob> {
   const heading = pageHeading(page);
+  // Tableau blanc (lot W1.5) : une seule scène pour les trois formats, chargée à la demande.
+  if (page.kind === 'whiteboard') {
+    const { exportWhiteboard } = await import('./whiteboard');
+    const result = await exportWhiteboard(
+      page.content,
+      format as 'png' | 'svg' | 'pdf',
+      options.scope ?? { kind: 'board' },
+      heading,
+      options.signal,
+    );
+    report.missingImages = result.missingImages;
+    report.png = result.png;
+    report.name = result.name;
+    return result.data;
+  }
   const text = (value: string) => new Blob([value], { type: mime });
   // Sommaire des pages (E1.2) : la branche de l'arbre au moment de l'export, en liste.
   page = await withBlockRefs(await withSheetCharts(withPageTrees(page)));
@@ -277,18 +315,22 @@ export async function exportPage(
   format: ExportFormat,
   /** Apparence de la page (#315), reprise par les exports HTML et PDF d'un document. */
   look?: PageLook,
+  options: ExportOptions = {},
 ): Promise<ExportResult> {
   if (!exportFormatsFor(page.kind).includes(format)) {
     throw new Error(t('exporting.unavailable', { format: FORMAT_LABELS[format]?.label ?? format }));
   }
   const { extension, mime } = FORMAT_LABELS[format];
-  const report: Report = { missingDecorations: 0, missingPdfPages: 0 };
+  const report: Report = { missingDecorations: 0, missingPdfPages: 0, missingImages: 0 };
   const data = await render(
     page,
     format,
     mime,
     report,
     page.kind === 'document' ? printLook(look) : undefined,
+    options,
   );
-  return { filename: exportFilename(page.title, extension), mime, data, ...report };
+  const { name, ...rest } = report;
+  const title = name ? `${page.title.trim() || t('exporting.untitled')} ${name}` : page.title;
+  return { filename: exportFilename(title, extension), mime, data, ...rest };
 }

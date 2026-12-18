@@ -63,7 +63,12 @@ for (const engine of ['tauri', 'demo']) {
 const html = readFileSync('dist/index.html', 'utf8');
 const entry = [...html.matchAll(/assets\/([\w.-]+\.js)/g)].map((m) => m[1]);
 const atStart = new Set(entry.flatMap((f) => [...reachable(f)]));
-for (const { name, marker } of [{ name: 'WhiteboardView', marker: 'wb-canvas' }]) {
+// Les exports du tableau blanc (lot W1.5, `export/whiteboard.ts`) : la scène, ses trois formats
+// et leurs workers ne servent qu'à qui exporte un tableau.
+for (const { name, marker } of [
+  { name: 'WhiteboardView', marker: 'wb-canvas' },
+  { name: 'whiteboard', marker: 'pdfWorker' },
+]) {
   const lazy = [...chunks.keys()].filter((f) => f.startsWith(`${name}-`));
   if (!lazy.length) {
     console.error(`check-bundle : morceau « ${name} » introuvable dans ${dir}`);

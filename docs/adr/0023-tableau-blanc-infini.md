@@ -1445,6 +1445,134 @@ essai :
 - **Un connecteur vers un objet d'une région qui attend son journal** n'est pas distingué : l'objet est dans
   l'index, le bout est plein.
 
+## Constats du lot W1.5 (18 décembre 2026)
+
+Le lot W1.5 (#623) exporte un tableau en PNG, SVG et PDF et l'imprime. Il ne touche ni au cœur ni au format : le
+contenu vient de la page entière (`fullPage`), comme pour une copie. Ce constat dit ce que les § 2, 3, 6 et 8 sont
+devenus dans le code, les règles que ni l'ADR ni l'issue ne donnaient, et ce qui reste à trancher (repris dans la
+PR du lot, « À décider »).
+
+**Ce qui est fait comme écrit.** Formats PNG, SVG et PDF déclarés pour le type (`export/index.ts`) ; tableau entier,
+un cadre ou la sélection, choisis dans la fenêtre d'export existante ; PDF d'une page par cadre ; couleurs
+d'impression déclarées dans `contentColors.ts` (`WHITEBOARD_PRINT`, qui reprend `DIAGRAM_PRINT` et `PRINT_INK`) ;
+taille maximale d'une image mesurée, et l'export réduit l'échelle et le dit ; export PNG du tableau de référence en
+moins de 5 s, sans tâche longue (dans Chromium et WebKit sans interface, pas dans l'application).
+
+### Une seule description, trois écritures (§ 2)
+
+Le § 2 veut « une seule chaîne de rendu » pour l'écran et les exports. À l'écran, les objets sont des éléments HTML
+mis en page par le navigateur. Un export ne peut pas les reprendre tels quels : un `foreignObject` ne s'ouvre pas
+hors d'un navigateur et rend un canevas illisible dans WebKit. Le lot fait donc **une seule description d'un
+morceau de tableau, la scène** (`whiteboard/scene.ts`), d'où sortent le SVG (`sceneSvg.ts`, qui sert aussi le PDF
+et l'impression) et le PNG (`scenePaint.ts`, un canevas). Ce que la scène partage avec l'écran : la lecture des
+objets, l'empilement (`byStack`, encre au-dessus des objets comme au lot W1.3), le contour de l'encre
+(`strokeOutline`), les contours des formes (`shapeGeometry`) et leurs compartiments, le tracé et les accroches des
+connecteurs (`linkPath`, `connectorAnchors`, `shownLabel`). Ce qui diffère, et pourquoi : la **mise en page des
+textes**, que le CSS fait à l'écran (`whiteboard.css`), est refaite en calcul, règle par règle, chacune citée dans
+le code : `pre-wrap` et `overflow-wrap: anywhere` (coupure après une espace ou un trait d'union, entre deux émojis,
+mot trop long coupé entre deux graphèmes), demi-interlignage du CSS pour la ligne de base, marges du post-it,
+centrage d'une forme, texte sous une forme (`max-content` entre sa largeur et 220 px), bandeaux, compartiments,
+titre d'un cadre en points de suspension. Les largeurs sont **mesurées au canevas dans la police de l'écran**,
+polices chargées d'abord (`document.fonts.load`), comme `textMeasure.ts` des carnets. Vérifié : sur 175 textes tirés
+au hasard (mots longs, traits d'union, émojis, adresses, huit polices, gras, six tailles), Chromium coupe tous les
+textes aux mêmes endroits que la scène, WebKit tous sauf un (une ligne qu'il laisse dépasser de 1/8 de pixel dans
+une forme) ; les hauteurs des textes libres sont celles de l'écran au pixel près.
+
+Le PNG est peint **sur la page**, pas dans un worker : seul un canevas de la page voit les polices que la page a
+chargées (Inter, Caveat, Literata… embarquées), et un SVG passé en image ne les voit pas non plus, ses lignes ne
+tomberaient plus aux mêmes endroits. Le travail est découpé en tranches de 12 ms (`pace.ts`) ; l'**encodage** du PNG
+et l'écriture du **PDF**, eux, ne dépendent pas des polices de la page et tournent dans des workers
+(`pngWorker.ts` avec un `OffscreenCanvas`, `pdfWorker.ts` avec pdfmake et pdf-lib), avec repli sur la page si la
+WebView ne sait pas (`OffscreenCanvas` dans un worker : Safari 16.4, WebKitGTK récent).
+
+### Règles que ni l'ADR ni l'issue n'écrivent
+
+Le plus simple à chaque fois ; chacune est dans « À décider » de la PR.
+
+- **Un cadre** : tout ce qui touche sa boîte sort, coupé à ses bords (objets, tracés, connecteurs, autres cadres) ;
+  son titre sort au-dessus, hors de la découpe ; son bord garde sa place dans l'empilement.
+- **La sélection** : ce qui est choisi, plus les connecteurs dont les deux objets sont choisis (ils vont avec eux,
+  comme à la copie). Un connecteur choisi sans ses objets va jusqu'à leurs accroches, sans les dessiner. La
+  sélection est celle de la vue au moment d'ouvrir la fenêtre, réduite à ce que la page lue contient encore.
+- **Le PDF du tableau entier** : une page par cadre, dans l'ordre du plan (`readingOrder`) ; s'il reste quelque
+  chose hors de tout cadre (un objet, un tracé ou un connecteur qui ne tient entier dans aucun), **une dernière page
+  pour le tableau entier**, pour que rien ne manque. Sans cadre, une page. Chaque page a **la taille de ce qu'elle
+  montre** (une unité, un pixel CSS, soit 0,75 point), au plus 200 pouces de côté (la limite des lecteurs PDF) :
+  un cadre n'a pas de format de papier, et une feuille A4 imposerait une échelle arbitraire ; l'impression, elle,
+  ajuste chaque page à sa feuille. Vectoriel : textes en Roboto (la police de pdfmake, qui a les lettres du serbe
+  latin), émojis retirés (aucune police du PDF n'en a), images en PNG ou JPEG. **Le PDF est mis en page dans
+  la police qu'il écrit** (relecture du lot) : pdfmake écrit tous les textes d'un SVG en Roboto ; coupés pour la
+  police de l'écran, ils dépassaient (un texte en Caveat gras, 30 % plus large en Roboto) et le centré tombait
+  à côté. Embarquer les polices de l'application n'est pas possible sans dépendance nouvelle : ce sont des
+  `woff2` variables découpées par alphabet, alors que pdfkit n'embarque qu'un fichier par style et ne tire pas
+  le gras d'un axe variable. Les textes du PDF sont donc mesurés en Roboto (les fichiers de pdfmake, chargés
+  dans la page par `FontFace`, `pdfFonts.ts`) : leurs lignes peuvent tomber ailleurs qu'à l'écran, mais rien ne
+  dépasse, le centré est centré (le moteur SVG de pdfmake centrant mal, chaque ligne est posée par son début)
+  et le soulignement est à sa place.
+- **Le fond sort** (points, quadrillage, lignes), comme à l'écran à 100 %, en couleur d'impression pâle, sur une
+  feuille blanche. Dans un PNG réduit, son pas double tant qu'il ferait moins de 16 pixels, comme à l'écran.
+- **Taille du PNG** : 2 pixels par unité ; au-delà du côté mesuré, d'une surface déjà refusée par le moteur, ou d'un
+  **budget de 64 Mpx** qui ne dépend d'aucun moteur (256 Mo de pixels, un encodage de moins de 2 s ; au-delà, le
+  tableau entier ne se lit plus de toute façon), l'échelle baisse et la fenêtre le dit avant l'export, en
+  pourcentage du zoom (« le tableau à 16 % au lieu de 200 % »), puis le message de fin le répète. Sans canevas qui
+  peigne, rien n'est annoncé et l'export dit qu'il ne peut pas faire de PNG.
+- **L'impression** (menu de la page et fenêtre d'export) : avant ce lot, le menu ne la proposait pas pour un
+  tableau, et `printPage` l'aurait refusée (« ce type de page ne peut pas être exporté »). Elle passe maintenant par
+  les pages du PDF, chacune ajustée à une feuille A4 (en paysage si elle est plus large), comme un carnet. Depuis
+  la fenêtre d'export, elle suit « Ce qui s'exporte » ; le menu de la page imprime tout le tableau. La feuille est
+  un document à part : elle reçoit les `@font-face` des polices que les textes emploient (adresses absolues), et
+  l'impression attend qu'elles soient chargées ; chaque ligne y a la largeur de l'écran à 0,6 % près. ⌘P n'est
+  pas un raccourci de l'application : dans la WebView, il imprimerait la fenêtre telle qu'elle est.
+- **Tableau qui attend son journal** (§ 4) : l'export reste possible, sur ce qui est arrivé ici, et la fenêtre le
+  dit. Refuser aurait privé d'une copie lisible un tableau qu'on ne peut plus modifier.
+- **Avant de lire** : une frappe en attente, un tracé en cours et les écritures parties du tableau ouvert sont
+  enregistrés d'abord (`fullPage` attend `activeBoard.settle`).
+- **Images** : absente ou illisible, sa place reste (l'aplat de l'écran) et l'export dit combien manquent, chacune
+  comptée une fois, comme les décorations. Une image tournée sort tournée ; elle remplit sa place comme
+  `object-fit: cover`.
+- **Ce qui ne sort pas** : l'ombre des post-its (un filtre SVG que ni pdfmake ni d'autres logiciels ne lisent) ; un
+  objet inconnu sans boîte, que l'écran ne dessine pas non plus ; les liens et identifiants internes (le SVG n'a que
+  des textes, des tracés et des images en données, et des identifiants de découpe numérotés).
+- **Annuler** : fermer la fenêtre arrête l'export entre deux tranches, rend le canevas, arrête les workers ; rien
+  n'est enregistré ni annoncé.
+- **Le worker du PNG dit d'abord s'il tient l'image** : son `OffscreenCanvas` peut être plus petit que le canevas
+  de la page. Tant qu'il n'a pas dit oui, la page garde son canevas et l'encode elle-même (`toBlob`) s'il refuse,
+  et ce refus vaut pour la session ; une fois l'accord donné, les pixels partent par bandes et le canevas est
+  vidé.
+- **Nom du fichier** : celui de la page, plus le titre du cadre ou « sélection ».
+- **Une image n'est écrite qu'une fois dans un SVG** (`xlink:href`, que lisent SVG 1.1, les navigateurs, l'Aperçu
+  rapide de macOS, les logiciels d'avant SVG 2 et pdfmake), une étiquette détourée n'est écrite qu'une fois
+  (un aplat de la couleur du fond sous elle, que tout logiciel lit ; `paint-order` est du SVG 2,
+  qu'un logiciel qui l'ignore peindrait par-dessus les lettres).
+
+### Relecture du lot (18 décembre 2026)
+
+La relecture sur le Mac (Chromium et WebKit) a relevé six défauts, tous corrigés dans le lot, chacun avec son
+essai : chaque image écrite deux fois dans le SVG (96 % du fichier d'essai) ; la feuille imprimée sans les
+polices de l'application (Caveat remplacée par une cursive 25 % plus large) ; le PDF coupé pour la police de
+l'écran et écrit en Roboto ; pas de repli quand le worker du PNG refuse une grande image ; « Imprimer… » qui
+ignorait « Ce qui s'exporte » ; une annulation pendant l'envoi des bandes qui laissait une promesse rejetée sans
+écoute. Les essais ont trouvé en plus une étiquette de connecteur écrite deux fois dans le texte du PDF. Une seconde
+relecture a écarté `paint-order` du fichier SVG (pas lu partout) et demandé cinq essais de plus.
+
+### Ce que les mesures disent
+
+Détail et méthode : `docs/PERFORMANCE.md`, « Tableau blanc : exports (lot W1.5) ». Sur le Mac de l'auteur, le
+tableau de référence entier : PNG en 1,3 à 1,5 s (Chromium) et 2,0 à 2,2 s (WebKit), réduit au budget
+(9 179 × 6 972 px) ; SVG en 0,9 à 1,3 s, 33 Mo ; PDF de 51 pages en 12,4 s (Chromium) et de 11 à 26 s (WebKit, très variable,
+sur une machine chargée), 33 Mo, hors du fil de l'interface.
+Aucune pause de l'interface au-delà de 50 ms, sauf au premier export d'une session (52 à 58 ms). Taille maximale
+d'un canevas mesurée : 65 535 px de côté dans Chromium, 262 143 px dans WebKit, 268 Mpx de surface dans les deux.
+
+### Ce que le lot ne fait pas, et pourquoi
+
+- **Ni aperçu dans la fenêtre, ni réglage de l'échelle ou du fond** : hors de l'issue.
+- **Pas de cible pour le PDF** du tableau entier (12 à 26 s) : l'ADR n'en donne pas ; il ne gèle pas l'interface.
+- **Les émojis ne sortent pas dans le PDF**, comme dans les autres exports PDF.
+- **Un SVG ouvert ailleurs** dessine ses textes dans les polices du poste qui l'ouvre : les lignes restent coupées aux
+  mêmes endroits, mais une police plus large peut dépasser d'un rien.
+- **Le PDF ne prend pas les polices de l'écran** (Roboto partout, plus haut) : un texte manuscrit y est en Roboto.
+
 ## Ce qui n'a pas été vérifié
 
 - **Les connecteurs dans l'application** (#622) : créés, rattachés, étiquetés et suivis dans Chromium sans
@@ -1510,7 +1638,11 @@ essai :
   licence et l'origine des polices, eux, ont été vérifiés sur la version 0.18.1.
 - **Le pincement du pavé tactile** (reçu comme une molette avec Ctrl dans Chromium) dans les trois WebView :
   WebView2, WebKitGTK et WKWebView.
-- **La taille maximale d'une image d'export** (PNG du tableau entier) dans ces WebView : au-delà, l'export réduit
-  l'échelle ou découpe ; à mesurer au lot W1.5.
+- **La taille maximale d'une image d'export dans les WebView de l'application** : mesurée au lot W1.5 dans Chromium
+  et WebKit sans interface (« Constats du lot W1.5 »), pas dans WKWebView, WebView2 ni WebKitGTK. L'export ne
+  suppose rien : il mesure le côté et essaie le canevas avant de s'en servir.
+- **Les exports dans l'application** (#623) : produits et regardés dans Chromium et WebKit sans interface, devant le
+  moteur de démonstration ; ni le cœur derrière, ni la fenêtre d'enregistrement du système, ni les workers dans
+  une WebView de Tauri (`OffscreenCanvas` dans WebKitGTK), ni une imprimante.
 - Le poids du canevas maison est mesuré (7,2 Ko gzip pour le prototype, contre 30 à 60 Ko estimés), celui du
   canevas complet (gomme, lasso, sélection, connecteurs) ne l'est pas.

@@ -24,10 +24,17 @@ export function reportMissingDecorations(missing: number): void {
  * dont l'image est introuvable (#664), et les pages d'un carnet sorties sans leur fond PDF (#669,
  * PDF absent ou page illisible), dites par le même mécanisme.
  */
-export function reportMissing(result: { missingDecorations: number; missingPdfPages: number }) {
+export function reportMissing(result: {
+  missingDecorations: number;
+  missingPdfPages: number;
+  /** Images d'un tableau blanc introuvables ou illisibles (lot W1.5). */
+  missingImages?: number;
+}) {
   reportMissingDecorations(result.missingDecorations);
   if (result.missingPdfPages > 0)
     toast(t('exporting.pdfBackground.missing', { count: result.missingPdfPages }), 'info');
+  if (result.missingImages)
+    toast(t('exporting.whiteboard.missingImages', { count: result.missingImages }), 'info');
 }
 
 /**
@@ -36,7 +43,7 @@ export function reportMissing(result: { missingDecorations: number; missingPdfPa
  */
 export function reportPrinted(
   page: Page,
-  printed: { missingDecorations: number; missingPdfPages: number },
+  printed: { missingDecorations: number; missingPdfPages: number; missingImages?: number },
 ): void {
   const unplaced = unplacedDecorations(page);
   if (unplaced > 0) toast(t('exporting.decorations.printed', { count: unplaced }), 'info');

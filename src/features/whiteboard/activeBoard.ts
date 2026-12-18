@@ -34,6 +34,10 @@ interface ActiveBoard {
   insert: (what: BoardInsert) => void;
   /** Ouvre le choix d'une image à poser (une pièce jointe, ADR 0020). */
   pickImage: () => void;
+  /** Identifiants de ce qui est choisi (objets, tracés, connecteurs) : « La sélection » à l'export. */
+  selection: string[];
+  /** Attend la fin des écritures parties : un export ou une copie lit ensuite la page entière. */
+  settle: () => Promise<void>;
 }
 
 const NONE = {
@@ -46,6 +50,8 @@ const NONE = {
   goToFrame: () => undefined,
   insert: () => undefined,
   pickImage: () => undefined,
+  selection: [] as string[],
+  settle: () => Promise.resolve(),
 };
 
 export const useActiveBoard = create<ActiveBoard>(() => NONE);

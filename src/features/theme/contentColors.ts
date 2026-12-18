@@ -891,6 +891,47 @@ export const DIAGRAM_PRINT = {
   text: '#2b2620',
 } as const;
 
+/** Une couleur `#rrggbb` mêlée de blanc : `amount` de la couleur (aplats des objets imprimés). */
+export function printTint(hex: string, amount: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  const mix = (c: number) => Math.round(c * amount + 255 * (1 - amount));
+  return `#${[n >> 16, (n >> 8) & 255, n & 255]
+    .map((c) => mix(c).toString(16).padStart(2, '0'))
+    .join('')}`;
+}
+
+/**
+ * Tableau blanc exporté ou imprimé (ADR 0023 § 3, lot W1.5) : sur une feuille blanche, quel que
+ * soit le thème à l'écran (sombre, contraste élevé). Les teintes des objets sont celles des
+ * diagrammes imprimés (`DIAGRAM_PRINT.hues`), l'encre « automatique » est `PRINT_INK`. À l'écran,
+ * un post-it mêle sa teinte (jaune par défaut) au fond à 18 %, une forme à 16 % : ici, au blanc
+ * (`printTint`). Le reste reprend les jetons du thème clair : `muted` le titre d'un cadre et la
+ * boîte d'un objet inconnu (`--text-muted`), `frame` le bord d'un cadre (`--border-strong`),
+ * `pattern` les points, le quadrillage et les lignes du fond (`--border-strong`, `--border`),
+ * `image` la place d'une image (`--bg-elev-2`). Contrastes testés (`contentColors.test.ts`).
+ */
+export const WHITEBOARD_PRINT = {
+  paper: '#ffffff',
+  text: DIAGRAM_PRINT.text,
+  muted: '#6f6a62',
+  stroke: DIAGRAM_PRINT.stroke,
+  frame: '#8f887d',
+  pattern: '#d3cec6',
+  image: '#eeebe6',
+  ink: PRINT_INK,
+  hues: DIAGRAM_PRINT.hues,
+  noteHue: 'yellow',
+  noteTint: 0.18,
+  shapeTint: 0.16,
+} as const;
+
+/**
+ * Pixel d'essai d'un canevas d'export (lot W1.5, `canvasLimit.ts`) : peint puis relu pour savoir
+ * si un canevas de cette taille peint vraiment. Jamais affiché ; une couleur que rien d'autre ne
+ * donne, pour ne pas la confondre avec un canevas resté vide.
+ */
+export const CANVAS_PROBE = { color: '#010203', rgb: [1, 2, 3] } as const;
+
 /**
  * Décorations exportées ou imprimées (#664). À l'écran, la teinte d'un motif intégré est un jeton
  * du thème (`--accent`, `--ok`, `--warn`, `--error`, `--text-muted`) et son liseré `--bg-elev` ;
