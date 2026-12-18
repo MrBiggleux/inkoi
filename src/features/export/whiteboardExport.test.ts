@@ -20,14 +20,29 @@ const board = (items?: unknown[]) =>
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   useActiveBoard.setState({ pageId: null, selection: [], settle: () => Promise.resolve() });
 });
 
-/** Les pièces jointes : aucune ne se lit (absentes), sauf celles qu'on donne. */
+/** Un PNG d'un pixel. */
+const PNG =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+/**
+ * Les pièces jointes : aucune ne se lit (absentes), sauf celles qu'on donne.
+ *
+ * `fetch` est remplacé, comme dans `images.test.ts` : celui de Node rend, selon sa version, un
+ * `Blob` de Node que le `FileReader` de jsdom refuse (Node 22, celui de la CI), et l'image lue
+ * était alors comptée absente. Ici le fichier est un `Blob` de jsdom, comme dans une WebView.
+ */
 function attachmentsReadable(readable: string[] = []) {
   vi.spyOn(attachments, 'attachmentUrl').mockImplementation(async (id) => {
     if (!readable.includes(id)) throw new Error('absente');
-    return 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    return `asset://localhost/${id}`;
+  });
+  vi.stubGlobal('fetch', async () => {
+    const bytes = Uint8Array.from(atob(PNG), (char) => char.charCodeAt(0));
+    return { ok: true, blob: async () => new Blob([bytes], { type: 'image/png' }) };
   });
 }
 
