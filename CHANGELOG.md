@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0-beta.19](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.18...v0.2.0-beta.19) (2026-12-18)
+
+
+### ✨ Nouveautés
+
+* **whiteboard:** exports PNG, SVG et PDF, et impression ([#690](https://github.com/MrBiggleux/inkoi/issues/690)) ([2b80b80](https://github.com/MrBiggleux/inkoi/commit/2b80b808cc952d72b60b8c204b5bcecea0b2cebe))
+
 ## [0.2.0-beta.18](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.17...v0.2.0-beta.18) (2026-12-17)
 
 
