@@ -6354,7 +6354,7 @@ Décision de l'auteur du 9 décembre 2026, d'après le point « À décider » n
     taille: 'M',
     dependances: ['W1.3'],
     contexte:
-      'Demande de l’auteur du 28 décembre 2026. Les décorations (#91 : autocollants, washi tapes, tampons et « Mes images », `features/decor`) se posent sur un document et sur une page de carnet, pas sur un tableau blanc : le tableau n’a que ses formes ({{W1.4}}) et ses images ({{W1.3}}). Hors du périmètre d’origine de l’épique : ce lot ne retient pas la version qui clôt {{W1.7}} et {{W1.8}}.',
+      'Demande de l’auteur du 28 décembre 2026. Les décorations (#91 : autocollants, washi tapes, tampons et « Mes images », `features/decor`) se posent sur un document et sur une page de carnet, pas sur un tableau blanc : le tableau n’a que ses formes ({{W1.4}}) et ses images ({{W1.3}}). Décision de l’auteur du 28 décembre 2026 : ce lot passe avant la version 0.2.0-beta.20.',
     aFaire: [
       'La fenêtre des décorations s’ouvre depuis la palette d’un tableau blanc ; la décoration choisie se pose au centre de la vue, sélectionnée',
       'Une décoration est un objet du tableau comme les autres : déplacement, taille, rotation, ordre d’empilement, copie, collage, suppression, lasso, et sa teinte dans la barre de la sélection',
@@ -6377,7 +6377,7 @@ Décision de l'auteur du 9 décembre 2026, d'après le point « À décider » n
     taille: 'M',
     dependances: ['W1.2'],
     contexte:
-      'Demande de l’auteur du 28 décembre 2026. Un tracé tenu immobile une demi-seconde devient une forme nette (`features/ink/shapes.ts`, partagé par les carnets, le bloc Dessin, le diagramme en mode tableau et le tableau blanc), mais seulement une ligne, une flèche, un rectangle, un cercle ou une ellipse ; un triangle reste un gribouillis, et rien ne redresse un tracé une fois le stylet levé. Sans rapport avec la reconnaissance d’écriture (#11). Hors du périmètre d’origine de l’épique : ce lot ne retient pas la version qui clôt {{W1.7}} et {{W1.8}}.',
+      'Demande de l’auteur du 28 décembre 2026. Un tracé tenu immobile une demi-seconde devient une forme nette (`features/ink/shapes.ts`, partagé par les carnets, le bloc Dessin, le diagramme en mode tableau et le tableau blanc), mais seulement une ligne, une flèche, un rectangle, un cercle ou une ellipse ; un triangle reste un gribouillis, et rien ne redresse un tracé une fois le stylet levé. Sans rapport avec la reconnaissance d’écriture (#11). Décision de l’auteur du 28 décembre 2026 : ce lot passe avant la version 0.2.0-beta.20.',
     aFaire: [
       'Reconnaître le triangle et le losange, sans faire baisser la reconnaissance des cinq formes déjà tenues (un rectangle penché n’est pas un losange, un triangle arrondi n’est pas une ellipse)',
       'Tableau blanc : « Redresser » dans la barre de la sélection, pour un ou plusieurs tracés déjà posés ; un tracé qui ne ressemble à rien reste tel quel, et le geste s’annule d’un seul Annuler',
@@ -6400,7 +6400,7 @@ Décision de l'auteur du 9 décembre 2026, d'après le point « À décider » n
     taille: 'L',
     dependances: ['W1.3', 'W1.5'],
     contexte:
-      'Demande de l’auteur du 28 décembre 2026 : « des options de texte avancées, comme on peut les avoir sur les cartes d’un tableau Kanban ». Le texte d’un post-it, d’une forme ou d’un texte libre est aujourd’hui uni : une police, une taille, le gras et l’alignement valent pour tout l’objet. Lecture retenue, à confirmer avec l’auteur avant le lot : mise en forme à l’intérieur du texte (gras, italique, barré, listes à puces, numérotées et à cocher, liens). Hors du périmètre d’origine de l’épique : ce lot ne retient pas la version qui clôt {{W1.7}} et {{W1.8}}.',
+      'Demande de l’auteur du 28 décembre 2026 : « des options de texte avancées, comme on peut les avoir sur les cartes d’un tableau Kanban ». Le texte d’un post-it, d’une forme ou d’un texte libre est aujourd’hui uni : une police, une taille, le gras et l’alignement valent pour tout l’objet. Lecture retenue, à confirmer avec l’auteur avant le lot : mise en forme à l’intérieur du texte (gras, italique, barré, listes à puces, numérotées et à cocher, liens). Décision de l’auteur du 28 décembre 2026 : ce lot passe avant la version 0.2.0-beta.20.',
     aFaire: [
       'Confirmer avec l’auteur ce que « options avancées » recouvre, captures de la carte Kanban à l’appui, avant d’écrire le format',
       'Format du texte riche d’un objet, dans `docs/formats/whiteboard.md` : le champ `text` reste lisible par une version d’avant (texte brut), qui garde le reste tel quel',
@@ -6425,7 +6425,7 @@ Décision de l'auteur du 9 décembre 2026, d'après le point « À décider » n
     taille: 'M',
     dependances: ['W1.2'],
     contexte:
-      'Demande de l’auteur du 28 décembre 2026 : « j’aimerais que le tableau blanc couvre toute la zone de contenu, y compris le titre. Je ne pense pas qu’il soit intéressant d’y mettre une couverture par exemple, et les informations d’en-têtes pourraient être affichées en transparence afin de maximiser l’espace d’affichage ». L’ADR 0023 § 7 dit aujourd’hui l’inverse : « page large comme un diagramme (`PageView.tsx`, `wide`), en-tête de la page gardé (titre, fil d’Ariane), aucune barre de plus au-dessus ». Le lot commence donc par amender l’ADR. Hors du périmètre d’origine de l’épique : ce lot ne retient pas la version qui clôt {{W1.7}} et {{W1.8}}.',
+      'Demande de l’auteur du 28 décembre 2026 : « j’aimerais que le tableau blanc couvre toute la zone de contenu, y compris le titre. Je ne pense pas qu’il soit intéressant d’y mettre une couverture par exemple, et les informations d’en-têtes pourraient être affichées en transparence afin de maximiser l’espace d’affichage ». L’ADR 0023 § 7 dit aujourd’hui l’inverse : « page large comme un diagramme (`PageView.tsx`, `wide`), en-tête de la page gardé (titre, fil d’Ariane), aucune barre de plus au-dessus ». Le lot commence donc par amender l’ADR. Décision de l’auteur du 28 décembre 2026 : ce lot passe avant la version 0.2.0-beta.20.',
     aFaire: [
       'ADR 0023 § 7 amendée, datée (décision de l’auteur du 28 décembre 2026), soumise à l’auteur avant le code avec une maquette : ce que devient chaque élément de l’en-tête (icône, type, date, titre, menu « … », fil d’Ariane)',
       'Le canevas occupe toute la surface arrondie (`.main`), sans gouttière ; l’en-tête est posé dessus, sans fond, et ne retient le pointeur que sur ses commandes : on dessine sous le titre',
