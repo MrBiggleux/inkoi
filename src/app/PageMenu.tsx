@@ -95,9 +95,6 @@ export function PageMenu({ page, anchor, onClose, onRename, tree, onAddCover }: 
   // modèle de son contenu.
   const known = hasView(page.kind);
   const exportable = known && page.kind !== 'folder';
-  // Tableau blanc (ADR 0023) : exports et impression au lot W1.5 ; ses modèles viennent au lot
-  // W1.8, le menu ne propose pas ce qui n'existe pas encore.
-  const templatable = exportable && page.kind !== 'whiteboard';
   // Épinglée dans la bibliothèque (#84) ; métadonnées lues à la première ouverture du menu.
   const pinned = useLibrary((s) => !!s.metas.get(page.id)?.pinned);
   const description = useLibrary((s) => s.metas.get(page.id)?.description);
@@ -360,13 +357,11 @@ export function PageMenu({ page, anchor, onClose, onRename, tree, onAddCover }: 
                 reportPrinted(full, await printPage(full));
               })}
             />
-            {templatable && (
-              <MenuItem
-                icon={<LayoutTemplate size={15} />}
-                label={t('shell.pageMenu.saveTemplate')}
-                onClick={run(() => setDialog({ type: 'saveTemplate', pageId: page.id }))}
-              />
-            )}
+            <MenuItem
+              icon={<LayoutTemplate size={15} />}
+              label={t('shell.pageMenu.saveTemplate')}
+              onClick={run(() => setDialog({ type: 'saveTemplate', pageId: page.id }))}
+            />
           </>
         )}
         <MenuSeparator />

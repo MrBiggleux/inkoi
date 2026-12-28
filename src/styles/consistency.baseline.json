@@ -199,7 +199,7 @@
   },
   "features/templates/templates.css": {
     "motion": 1,
-    "fontSize": 2,
+    "fontSize": 1,
     "radius": 12,
     "border": 1
   },

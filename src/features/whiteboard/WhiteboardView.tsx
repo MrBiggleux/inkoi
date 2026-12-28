@@ -39,7 +39,12 @@ import { toast, useToasts } from '@/store/toasts';
 import { useWorkspace } from '@/store/workspace';
 // Cadre de la sélection, pastilles d'encre et épaisseurs : les classes des carnets.
 import '@/features/ink/notebook.css';
-import { clearActiveBoard, useActiveBoard, type BoardInsert } from './activeBoard';
+import {
+  clearActiveBoard,
+  useActiveBoard,
+  type BoardInsert,
+  type BoardTemplateId,
+} from './activeBoard';
 import {
   connectorAnchors,
   connectorLink,
@@ -121,6 +126,7 @@ import { useConnectorName, useObjectName } from './objectName';
 import { ObjectsLayer, ObjectView } from './ObjectsLayer';
 import { ObjectBox, SelectionBar } from './SelectionTools';
 import { BoardSession } from './session';
+import { boardTemplate, freePlace, groupBox } from './templates';
 import { loadView, saveView } from './viewMemory';
 import './whiteboard.css';
 
@@ -917,8 +923,69 @@ export function WhiteboardView({ page, onProbe }: Props) {
     [place, t],
   );
 
+  /**
+   * Pose un modèle (ADR 0023 § 8, lot W1.8) : un groupe de cadres, de post-its et de textes
+   * ordinaires, à l'échelle du plan quel que soit le zoom, sous des identifiants neufs.
+   *
+   * - **Où** : centré sur le milieu de ce que l'on voit ; si la place est prise ou touche le bord
+   *   du plan, à la première place libre (`freePlace`), jugée sur tout le tableau et pas
+   *   seulement sur ce qui est monté (`session.occupied`).
+   * - **Une écriture** : tous ses objets partent ensemble (`whiteboards_write`, une transaction du
+   *   cœur), sans clé `z` : le cœur les pose devant tout le reste, dans l'ordre de la liste. Un
+   *   seul geste à annuler ; refusée, il ne reste rien du modèle.
+   * - **Geste en cours** : il finit d'abord, comme au relâchement (un tracé est écrit, une
+   *   sélection déplacée est posée), un lien fait au clavier est abandonné, et le texte en cours
+   *   de frappe part avec son champ. Le modèle fait ensuite son propre geste.
+   * - **Après** : le groupe est choisi (son cadre prend le focus, les flèches le déplacent) ; s'il
+   *   n'est pas en entier à l'écran, la vue va à lui, sans jamais s'approcher.
+   */
+  const placeTemplate = useCallback(
+    (id: BoardTemplateId) => {
+      if (!board || locked) return;
+      board.engine.finish();
+      setLinking(null);
+      setStatus('');
+      const centre = viewCentre();
+      const size = groupBox(boardTemplate(id));
+      if (!size) return;
+      // La boîte du modèle, son milieu sur celui de la vue, à des coordonnées entières.
+      const origin = {
+        x: Math.round(centre.x - (size.x0 + size.x1) / 2),
+        y: Math.round(centre.y - (size.y0 + size.y1) / 2),
+      };
+      const centred: Rect = {
+        x0: size.x0 + origin.x,
+        y0: size.y0 + origin.y,
+        x1: size.x1 + origin.x,
+        y1: size.y1 + origin.y,
+      };
+      const shift = freePlace(centred, board.session.occupied(measure));
+      const objects = boardTemplate(id, { x: origin.x + shift.x, y: origin.y + shift.y });
+      // Toujours dans le plan (`freePlace`) : rien à vérifier ici avant d'écrire.
+      void board.session.commit({ remove: [], put: objects });
+      setTool('select');
+      setEditing(null);
+      setSelected(objects.map((object) => object.id));
+      setStarted(true);
+      const box = groupBox(objects);
+      const { width, height } = board.engine.size;
+      if (!box || !width || !height) return;
+      const view = board.store.get();
+      const seen = viewRect(view, width, height);
+      if (box.x0 >= seen.x0 && box.y0 >= seen.y0 && box.x1 <= seen.x1 && box.y1 <= seen.y1) return;
+      // La vue se déplace, et s'éloigne s'il le faut : elle ne s'approche pas.
+      const zoom = Math.min(view.zoom, fitRect(box, width, height).zoom);
+      board.engine.moveTo(
+        centredOn((box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2, zoom, width, height),
+        motionMs(root.current),
+      );
+    },
+    [board, locked, viewCentre, measure],
+  );
+
   const insert = useCallback(
     (what: BoardInsert) => {
+      if (typeof what === 'object' && 'template' in what) return placeTemplate(what.template);
       const centre = viewCentre();
       if (typeof what === 'string') {
         const at = what === 'text' ? { x: centre.x - 160, y: centre.y - 16 } : centre;
@@ -926,7 +993,7 @@ export function WhiteboardView({ page, onProbe }: Props) {
       }
       placeShape(what.shape, centre);
     },
-    [place, placeShape, viewCentre],
+    [place, placeShape, placeTemplate, viewCentre],
   );
 
   const [importing, setImporting] = useState(false);

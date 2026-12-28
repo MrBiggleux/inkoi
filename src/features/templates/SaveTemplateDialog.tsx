@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { getFullPage } from '@/features/export/fullPage';
 import { Modal } from '@/bestiaire/Modal';
 import { useT } from '@/i18n';
+import { backend } from '@/lib/backend';
 import type { Page } from '@/lib/types';
 import { toast } from '@/store/toasts';
 import { useUiStore } from '@/store/ui';
@@ -14,6 +15,7 @@ export function SaveTemplateDialog({ pageId }: { pageId: string }) {
   const [page, setPage] = useState<Page | null>(null);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [awaiting, setAwaiting] = useState(false);
 
   useEffect(() => {
     // Page complète : un modèle tiré d'un carnet garde toutes ses pages (#2).
@@ -22,6 +24,18 @@ export function SaveTemplateDialog({ pageId }: { pageId: string }) {
       setName(p.title || t('templates.save.defaultName'));
     });
   }, [pageId, t]);
+  // Page reçue d'un autre appareil avant son journal (#646) : ce qui n'est pas encore arrivé ici
+  // ne sera pas dans le modèle. Dit avant d'enregistrer, comme le fait l'export d'un tableau.
+  useEffect(() => {
+    let live = true;
+    void backend
+      .awaitsJournal(pageId)
+      .then((waits) => live && setAwaiting(waits))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [pageId]);
 
   const close = () => setDialog(null);
   const save = async () => {
@@ -40,6 +54,11 @@ export function SaveTemplateDialog({ pageId }: { pageId: string }) {
   return (
     <Modal open onClose={close} title={t('templates.save.title')}>
       <div className="modal-body">
+        {awaiting && (
+          <p className="page-notice" role="note">
+            {t('templates.save.awaiting')}
+          </p>
+        )}
         <label className="field">
           <span>{t('templates.save.name')}</span>
           <input

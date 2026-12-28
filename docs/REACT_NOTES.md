@@ -952,3 +952,10 @@ AttachmentsDialog.tsx`, M2.2). Des milliers de boutons tabulables rendraient la 
   en même temps que la page est lue (`Promise.all`). La réponse est gardée hors de React, dans une `Map` du
   module, par page et par date : un état de composant serait perdu à chaque fermeture du menu. Côté Angular :
   un `import()` dans un service, ou une route `loadComponent`.
+- **Le gestionnaire clavier d'une carte qui contient un bouton** (`features/templates/TemplateBrowser.tsx`, lot W1.8).
+  Une carte de « Mes modèles » s'ouvre avec Entrée ou Espace, et contient un bouton « Supprimer ». `onKeyDown` posé
+  sur la carte reçoit aussi les touches frappées sur ce bouton, puisque l'évènement remonte : Entrée sur
+  « Supprimer » aurait créé une page. La carte ne répond donc que si `e.target === e.currentTarget`, c'est-à-dire
+  si le focus est sur elle et non sur un de ses enfants. `currentTarget` est l'élément qui porte le gestionnaire,
+  `target` celui d'où vient l'évènement. Côté Angular : la même garde dans `(keydown.enter)`, avec `$event` ; en
+  WPF, `sender` et `e.OriginalSource`.

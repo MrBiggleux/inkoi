@@ -2825,7 +2825,7 @@ Le bouton gomme des stylets (Surface Pen, Wacom) est reconnu via `event.buttons 
     reprise par le même rectangle (`sheetBox`). Images : à la résolution d'impression de la page la plus large.
     Décorations (#664) : dessinées après l'encre dans chaque sortie (« Décorations », plus bas).
 
-### Tableau blanc infini (ADR 0023, lots W1.1 à W1.6)
+### Tableau blanc infini (ADR 0023, lots W1.1 à W1.6 et W1.8)
 
 Type de page `whiteboard` (`PageKind::Whiteboard`) : un plan sans pages. Le lot W1.1 a posé **tout le cœur** ; le
 lot W1.2 (#620) la **vue** (« Vue », en fin de section), le lot W1.3 (#621) les **objets** dans cette vue, sans
@@ -2966,7 +2966,7 @@ synchronisation : [SYNC-FORMAT.md](SYNC-FORMAT.md) § 5, « Tableaux blancs ».
   `ShapeLibrary.tsx`), sans charger le moteur. La dernière vue est gardée dans `localStorage`
   (`viewMemory.ts`). `DRAWN_SCHEMAS` (`src/lib/pageKinds.ts`) n'a plus de ligne pour le tableau : entre les lots
   W1.1 et W1.2, elle valait 0 et le tableau s'ouvrait sans éditeur, comme une page d'un type inconnu. Le menu
-  d'une page Tableau blanc propose l'export et l'impression (lot W1.5), pas encore de modèle (lot W1.8) ; la
+  d'une page Tableau blanc propose l'export, l'impression (lot W1.5) et « Enregistrer comme modèle » (lot W1.8) ; la
   copie passe par la page entière (`fullPage`). Banc de mesure : `prototype/PrototypeWindow.tsx` ouvre le tableau de
   référence dans cette vue (`spikes/whiteboard/`).
 
@@ -3007,6 +3007,16 @@ synchronisation : [SYNC-FORMAT.md](SYNC-FORMAT.md) § 5, « Tableaux blancs ».
     refus ne laisse aucune page. Le cœur ne convertit rien : le contenu d'un diagramme reste à l'interface.
     Un tableau de modèle dont les objets n'ont pas de clé `z` est rempli par `whiteboards_write`
     (`templates/instantiate.ts`).
+- **Modèles** (lot W1.8, #626, ADR 0023 § 8, « Constats du lot W1.8 »). `whiteboard/templates.ts` est la seule
+  description des quatre modèles (rétrospective, SWOT, empathie, semaine) : objets `frame`, `note` et `text` ordinaires,
+  identifiants neufs à chaque appel, sans clé `z`.
+  - **Catalogue** : `boardTemplateContent` donne le contenu d'une page, créée puis remplie par `whiteboards_write`
+    (`templates/instantiate.ts`), ouverte une fois remplie. Aperçu : `whiteboard/sketch.ts`, un croquis SVG aux jetons
+    du thème, sans la scène de l'export.
+  - **Onglet Insérer** : `InsertPanel.tsx` envoie `{ template }` par `activeBoard.ts` ; `placeTemplate`
+    (`WhiteboardView.tsx`) termine le geste en cours, cherche une place (`freePlace`, jugée sur tout le tableau par
+    `BoardSession.occupied`), et pose le tout par un seul `commit` : une écriture, une entrée d'historique.
+  - **Dossier de démonstration** : la rétrospective est ce modèle, plus `retroInk` (`templates/seed.ts`).
 - **Moteur de démonstration** (`src/lib/backend/demoWhiteboard.ts`) : page légère, lecture par régions,
   `writeWhiteboard`, bornes du plan, clés d'empilement et bouts disparus (`lostEnds`, `ends`), sur les mêmes cas
   que le cœur (`crates/inkoi-core/tests/fixtures/whiteboard_rules.json`, écrit par le cœur avec `INKOI_BLESS=1`). Un tableau

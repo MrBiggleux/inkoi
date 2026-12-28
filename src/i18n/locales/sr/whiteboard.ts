@@ -130,6 +130,13 @@ export const whiteboard: Messages['whiteboard'] = {
     media: 'Slike',
     image: 'Slika',
     imageHint: 'Iz datoteke',
+    templates: 'Šabloni',
+    templateHints: {
+      retrospective: 'Dva okvira, šest beleški',
+      swot: 'Četiri okvira za popunjavanje',
+      empathie: 'Govori, misli, radi, oseća',
+      semaineTableau: 'Jedan okvir po danu',
+    },
     locked: 'Ova tabla čeka svoje poslednje izmene: još ništa ne može da se postavi.',
   },
   objects: {
@@ -246,6 +253,49 @@ export const whiteboard: Messages['whiteboard'] = {
       notBoard: 'U tablu se pretvara samo dijagram u režimu table.',
     },
     failed: 'Pretvaranje nije uspelo, nijedna stranica nije napravljena. {reason}',
+  },
+  /**
+   * Contenu des modèles de tableau blanc (lot W1.8) : titres de cadres et textes d'amorce, écrits
+   * dans la langue de l'interface au moment de la pose. La rétrospective lit `samples.board`.
+   */
+  templates: {
+    swot: {
+      title: 'SWOT analiza',
+      strengths: 'Snage',
+      weaknesses: 'Slabosti',
+      opportunities: 'Prilike',
+      threats: 'Pretnje',
+      s1: 'Šta radimo dobro',
+      s2: 'Po čemu se izdvajamo',
+      w1: 'Šta nam nedostaje',
+      w2: 'Šta nas koči',
+      o1: 'Trend koji treba iskoristiti',
+      o2: 'Potreba koju niko ne zadovoljava',
+      t1: 'Šta radi konkurencija',
+      t2: 'Šta bi moglo da se promeni',
+    },
+    empathy: {
+      title: 'Mapa empatije',
+      who: 'Za koga? Ime, uloga, situacija.',
+      says: 'Govori',
+      thinks: 'Misli',
+      does: 'Radi',
+      feels: 'Oseća',
+      says1: 'Rečenica koju ste čuli',
+      says2: 'Zahtev koji se ponavlja',
+      thinks1: 'Jedna briga',
+      thinks2: 'Jedna nada',
+      does1: 'Svakodnevna navika',
+      does2: 'Način da se snađe',
+      feels1: 'Šta nervira',
+      feels2: 'Šta umiruje',
+    },
+    week: {
+      title: 'Moja nedelja',
+      unplanned: 'Za raspored',
+      appointment: 'Sastanak',
+      todo: 'Za uraditi',
+    },
   },
   stats: 'pločice {tiles} · {used} / {budget} MB · zaboravljeno {evicted} · regioni {regions}',
   prototype: {

@@ -6,6 +6,7 @@ import {
   fontSizeOf,
   LINE_HEIGHT,
   objectBox,
+  reachBox,
   readObject,
   type BoardObject,
   type ObjectKind,
@@ -186,6 +187,16 @@ export function shownBox(object: BoardObject, measured?: number | null): Rect {
   return objectBox(
     object.height === null ? { ...object, height: heightOf(object, measured) } : object,
   );
+}
+
+/**
+ * Ce qu'un objet occupe sur le plan : sa boîte (un texte à sa hauteur mesurée ou estimée), plus
+ * le titre d'un cadre, posé au-dessus de son bord. Sert à savoir si une place est libre.
+ */
+export function occupiedBox(object: BoardObject, measured?: number | null): Rect {
+  const box = reachBox(object, measured);
+  if (object.kind !== 'frame' || !object.text) return box;
+  return { ...box, y0: box.y0 - (fontSizeOf(object) * LINE_HEIGHT + FRAME_TITLE_GAP) };
 }
 
 /** Champs de position à écrire pour une boîte donnée par son centre. */

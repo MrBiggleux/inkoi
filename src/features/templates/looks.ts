@@ -17,6 +17,12 @@ export interface TemplateStyle {
 }
 
 export const TEMPLATE_STYLES = {
+  // Tableaux blancs (ADR 0023, lot W1.8) : une couverture seulement. Le canevas garde le fond du
+  // thème, sur lequel les teintes des post-its et des cadres sont lisibles.
+  retrospective: { cover: { id: 'teal', pattern: 'dots' } },
+  swot: { cover: { id: 'ink', pattern: 'grid' } },
+  empathie: { cover: { id: 'berry', pattern: 'dots' } },
+  semaineTableau: { cover: { id: 'mustard', pattern: 'grid' } },
   // Productivité : encre et sauge, papier sobre.
   taches: { look: { accent: 'ink' }, cover: { id: 'ink', pattern: 'dots' } },
   habitudes: { look: { accent: 'sage' }, cover: { id: 'sage', pattern: 'dots' } },

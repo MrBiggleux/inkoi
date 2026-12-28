@@ -175,16 +175,22 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  overflow: hidden;
+  min-width: 0;
   font-family: var(--font-content);
   font-size: 0.875rem;
   font-weight: 600;
   line-height: 1.2;
-  white-space: nowrap;
+}
+/* Sur le texte lui-même : dans une boîte flexible, `text-overflow` ne coupe pas le texte nu. */
+.tpl-name {
+  overflow: hidden;
+  min-width: 0;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .tpl-icon {
-  font-size: 0.8rem;
+  flex: none;
+  font-size: 0.8125rem;
 }
 .tpl-paper {
   position: absolute;
@@ -311,6 +317,49 @@
   border-radius: 3px 3px 0 0;
   background: var(--accent);
   opacity: 0.85;
+}
+/* Tableau blanc (ADR 0023, lot W1.8) : l'esquisse du modèle, à l'échelle de l'aperçu. Les
+   épaisseurs sont en unités du plan, comme le dessin : `non-scaling-stroke` garde un trait fin. */
+.mini-whiteboard {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  overflow: visible;
+}
+.mini-whiteboard .frame {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-dasharray: 3 2;
+  vector-effect: non-scaling-stroke;
+}
+.mini-whiteboard .note {
+  fill: color-mix(in srgb, var(--sketch-hue, var(--hue-yellow)) 30%, var(--bg-elev));
+}
+.mini-whiteboard .shape {
+  fill: color-mix(in srgb, var(--sketch-hue, var(--text-muted)) 16%, var(--bg-elev));
+  stroke: var(--sketch-hue, var(--text-muted));
+  vector-effect: non-scaling-stroke;
+}
+.mini-whiteboard .image {
+  fill: var(--bg-elev-2);
+}
+.mini-whiteboard .bar {
+  fill: color-mix(in srgb, var(--text) 34%, transparent);
+}
+.mini-whiteboard .line {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.mini-whiteboard .line.soft {
+  stroke: color-mix(in srgb, var(--accent) 40%, transparent);
+}
+/* Contraste élevé : les teintes s'effacent, les traits restent nets (comme sur le tableau). */
+[data-palette^='contraste'] .mini-whiteboard :is(.note, .shape) {
+  fill: var(--bg);
+  stroke: var(--text);
+  vector-effect: non-scaling-stroke;
 }
 .mini-folder {
   position: relative;

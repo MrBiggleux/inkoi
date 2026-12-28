@@ -25,7 +25,7 @@ import {
   type BoardObject,
   type BoardStroke,
 } from './model';
-import { unstacked } from './objects';
+import { occupiedBox, unstacked } from './objects';
 
 /*
  * Un tableau blanc ouvert, hors de React et hors du DOM (ADR 0023 § 3) : ce que le cœur en a
@@ -388,6 +388,37 @@ export class BoardSession {
     for (const item of [...this.pending, ...this.held])
       if (!isConnector(item)) bounds = grownBy(bounds, item);
     return bounds;
+  }
+
+  /**
+   * Ce que le tableau occupe, pour savoir si une place est libre (pose d'un modèle, lot W1.8).
+   * **Tout le tableau**, pas seulement ce qui est monté à l'écran : les cadres (tous dans
+   * l'enveloppe), la boîte exacte de chaque tracé et de chaque objet d'une région lue en entier,
+   * et, pour une région qui n'est pas lue ici (ou seulement en partie), les bornes que le cœur en
+   * donne dans son résumé. Un connecteur ne compte pas : il suit ses objets (§ 3).
+   *
+   * Limite : dans ces bornes, un texte ne compte que pour sa première ligne (le cœur ne met pas
+   * de texte en page). Les lignes suivantes d'un long texte jamais lu peuvent être recouvertes.
+   */
+  occupied(measure?: (object: BoardObject) => number | null): Rect[] {
+    const boxes: Rect[] = [];
+    const add = (item: BoardItem) => {
+      if (isStroke(item)) boxes.push(item.box);
+      else if (isObject(item)) boxes.push(occupiedBox(item, measure?.(item)));
+    };
+    for (const frame of this.frames) add(frame);
+    for (const object of this.envelopeObjects) add(object);
+    for (const item of [...this.pending, ...this.held]) add(item);
+    for (const region of this.regions.values()) {
+      for (const stroke of region.strokes) add(stroke);
+      for (const object of region.objects) add(object);
+    }
+    for (const [label, summary] of this.summaries) {
+      const whole =
+        this.regions.has(label) && !this.staleRegions.has(label) && !this.loading.has(label);
+      if (!whole && summary.bounds) boxes.push(fromBounds(summary.bounds));
+    }
+    return boxes;
   }
 
   /** Nombre d'objets du tableau, tracés compris, d'après les résumés. */

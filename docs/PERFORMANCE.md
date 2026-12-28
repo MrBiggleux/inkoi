@@ -984,6 +984,22 @@ démonstration, puis `exportWhiteboard(page.content, format, { kind: 'board' })`
 minuterie de 4 ms relevant les intervalles. Les modules s'importent par l'adresse que la page a déjà chargée
 (sinon le moteur de démonstration est une autre instance).
 
+## Tableau blanc : modèles (lot W1.8, #626, 28 décembre 2026)
+
+Conteneur Linux sans GPU, sans l'application (ni IPC, ni les trois WebView). Pas de cible dans l'ADR : ouvrir le
+catalogue et poser un modèle ne doivent pas se sentir.
+
+| Mesure                                                                              |            ms | Notes                                          |
+| ----------------------------------------------------------------------------------- | ------------: | ---------------------------------------------- |
+| Construire et dessiner les quatre aperçus                                           |           0,4 | Chromium, une fois par ouverture et langue     |
+| Ouvrir le catalogue sans les quatre modèles de tableau                              |          84,3 | Chromium, React en développement, médiane (21) |
+| Ouvrir le catalogue avec eux                                                        | 97,8 et 118,8 | deux séries de 21, même méthode                |
+| Chercher une place, tableau de référence lu en entier (20 000 tracés, 2 000 objets) |           2,0 | Node, médiane de 31, au pire 5,6               |
+| Chercher une place, même tableau, régions non lues (emprises seulement)             |          0,15 | Node, médiane de 31, au pire 1,2               |
+
+Le coût du catalogue est celui de quatre cartes de plus (15 à 35 ms en développement, dans la variation d'une série
+à l'autre), pas celui des croquis.
+
 ## Tableau blanc : conversion (lot W1.6, #624, 18 décembre 2026)
 
 Le lot W1.6 convertit un diagramme en mode `board` en page Tableau blanc. Ni l'ADR ni l'issue ne donnent de

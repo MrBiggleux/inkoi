@@ -27,6 +27,8 @@ export const templates: Messages['templates'] = {
     cancel: 'Cancel',
     submit: 'Save',
     saved: 'Template saved to “My templates”',
+    awaiting:
+      'This page is waiting for changes from another device: the template will keep what has already arrived here.',
   },
   features: {
     mindmap: 'Mind map',
@@ -69,8 +71,27 @@ export const templates: Messages['templates'] = {
     summaryArea: 'Summary area',
     recipeSheet: 'Laid-out record',
     printable: 'Printing',
+    stickyNotes: 'Sticky notes',
+    frames: 'Frames',
   },
   catalog: {
+    // Tableaux blancs (ADR 0023, lot W1.8) : la rétrospective en tête.
+    retrospective: {
+      name: 'Retrospective',
+      description: 'What went well and what to improve, in two frames of sticky notes.',
+    },
+    swot: {
+      name: 'SWOT analysis',
+      description: 'Strengths, weaknesses, opportunities and threats: four frames to fill in.',
+    },
+    empathie: {
+      name: 'Empathy map',
+      description: 'What a person says, thinks, does and feels, to understand them better.',
+    },
+    semaineTableau: {
+      name: 'Week on the board',
+      description: 'One frame per day, and sticky notes to spread across the week.',
+    },
     logiciel: {
       name: 'Software project',
       description:

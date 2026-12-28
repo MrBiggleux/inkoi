@@ -3,7 +3,7 @@ import { motion } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
 import { Modal } from '@/bestiaire/Modal';
 import { KIND_INFO } from '@/components/kinds';
-import { useT } from '@/i18n';
+import { describeError, useT } from '@/i18n';
 import { useLanguageStore } from '@/store/language';
 import { toast } from '@/store/toasts';
 import { useUiStore } from '@/store/ui';
@@ -45,17 +45,38 @@ export function TemplateBrowser() {
   // dépendances du `useMemo` ; sans elle, le cache garderait les titres de l'ancienne langue.
   const language = useLanguageStore((s) => s.language);
   const previews = useMemo(() => buildPreviews(language), [language]);
+  // Le type de la page se cherche aussi (« tableau blanc », « tabla ») : c'est la pastille de la
+  // carte, et le seul mot qui réunisse les modèles d'un même type.
   const visible = TEMPLATES.filter(
     (t) =>
       (filter === 'all' || filter === t.category) &&
-      (!q || foldedIncludes(`${t.name} ${t.description} ${t.features.join(' ')}`, q)),
+      (!q ||
+        foldedIncludes(
+          `${t.name} ${t.description} ${t.features.join(' ')} ${KIND_INFO[t.kind].label}`,
+          q,
+        )),
   );
 
-  const visibleMine = mine.filter((t) => !q || foldedIncludes(`${t.name} ${t.description}`, q));
+  const visibleMine = mine.filter(
+    (t) => !q || foldedIncludes(`${t.name} ${t.description} ${KIND_INFO[t.kind].label}`, q),
+  );
+  const createFromMine = (t: UserTemplate) =>
+    void create(
+      () => ({ kind: t.kind, title: t.name, icon: t.icon ?? undefined, content: t.content }),
+      t.name,
+    );
 
-  const use = async (build: () => Parameters<typeof instantiate>[0], name: string) => {
+  const create = async (build: () => Parameters<typeof instantiate>[0], name: string) => {
     close();
-    await instantiate(build(), target?.id ?? null);
+    // Refusée (tableau hors des bornes, disque plein…) : dite. Un tableau blanc dont l'écriture
+    // est refusée reste ouvert, vide (`instantiate`) : le message dit pourquoi. Astuce React : une
+    // promesse lancée par un gestionnaire (`void create(…)`) n'est attrapée par aucune
+    // `ErrorBoundary` ; sans ce `catch`, l'échec ne se verrait que dans la console.
+    try {
+      await instantiate(build(), target?.id ?? null);
+    } catch (error) {
+      return toast(describeError(error), 'error');
+    }
     toast(
       target
         ? tr('templates.createdIn', { name, folder: target.title })
@@ -117,7 +138,7 @@ export function TemplateBrowser() {
                 <motion.button
                   key={t.id}
                   className="tpl-card"
-                  onClick={() => void use(t.build, t.name)}
+                  onClick={() => void create(t.build, t.name)}
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: index * 0.02 }}
@@ -150,17 +171,15 @@ export function TemplateBrowser() {
                   className="tpl-card mine"
                   role="button"
                   tabIndex={0}
-                  onClick={() =>
-                    void use(
-                      () => ({
-                        kind: t.kind,
-                        title: t.name,
-                        icon: t.icon ?? undefined,
-                        content: t.content,
-                      }),
-                      t.name,
-                    )
-                  }
+                  onClick={() => createFromMine(t)}
+                  // Une carte s'ouvre aussi au clavier (docs/UI.md § 4). Elle porte un bouton
+                  // (supprimer) : seules les touches frappées sur la carte même la concernent.
+                  onKeyDown={(e) => {
+                    if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' '))
+                      return;
+                    e.preventDefault();
+                    createFromMine(t);
+                  }}
                 >
                   <TemplatePreview
                     page={{ kind: t.kind, title: t.name, icon: t.icon, content: t.content }}
@@ -178,6 +197,7 @@ export function TemplateBrowser() {
                       <button
                         className="icon-btn small"
                         title={tr('templates.deleteMine')}
+                        aria-label={tr('templates.deleteMine')}
                         onClick={async (e) => {
                           e.stopPropagation();
                           await deleteUserTemplate(t.id);

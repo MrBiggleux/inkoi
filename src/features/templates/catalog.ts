@@ -11,9 +11,12 @@ import { shapeDef } from '@/features/diagram/library';
 import type { DiagramEdge, DiagramHue, DiagramNode, ShapeKind } from '@/features/diagram/model';
 import { emptyPortfolio } from '@/features/portfolio/ops';
 import { boardToWhiteboard } from '@/features/whiteboard/fromDiagram';
+import { BOARD_TEMPLATES, type BoardTemplateId } from '@/features/whiteboard/activeBoard';
+import { boardTemplateContent } from '@/features/whiteboard/templates';
 import { outlineToMindmap, type OutlineItem } from '@/features/diagram/diagramAi';
 import { INKS, SHEET_BAR_COLORS, SHEET_RULE_STYLES } from '@/features/theme/contentColors';
 import { uid } from '@/lib/id';
+import { weekdayNames, workdayNames } from '@/lib/weekdays';
 import { trackerSheets } from '@/features/journal/trackerSheets';
 import type { BookRole } from '@/lib/types';
 import {
@@ -116,16 +119,8 @@ function template(spec: {
   };
 }
 
-/** Jours de la semaine dans la langue courante, à partir du lundi, avec une majuscule. */
-function weekdays(width: 'long' | 'short'): string[] {
-  const locale = currentLocale();
-  const format = new Intl.DateTimeFormat(locale, { weekday: width });
-  // Le 1er janvier 2024 est un lundi.
-  return Array.from({ length: 7 }, (_, n) => {
-    const name = format.format(new Date(2024, 0, 1 + n)).replace(/\.$/, '');
-    return name.charAt(0).toLocaleUpperCase(locale) + name.slice(1);
-  });
-}
+/** Jours de la semaine dans la langue courante, dans l'ordre de sa semaine (`lib/weekdays.ts`). */
+const weekdays = (width: 'long' | 'short') => weekdayNames(currentLocale(), width);
 
 /** Options « À faire / En cours / Terminé » (la dernière marque une tâche terminée). */
 const status = () => ({
@@ -1321,9 +1316,7 @@ const weekTemplate = template({
         t('samples.week.goalItems.parents'),
       ),
       // Du lundi au vendredi, dans la langue courante.
-      ...weekdays('long')
-        .slice(0, 5)
-        .flatMap((d) => [h(3, d), todos('')]),
+      ...workdayNames(currentLocale()).flatMap((d) => [h(3, d), todos('')]),
       h(3, t('samples.week.weekend')),
       bullets(t('samples.week.outings')),
     ),
@@ -1795,7 +1788,37 @@ const essayTemplate = template({
   },
 });
 
+/**
+ * Modèles de tableau blanc (ADR 0023 § 8, lot W1.8) : rétrospective, SWOT, carte d'empathie,
+ * semaine. Chacun crée une page Tableau blanc faite de cadres, de post-its et de textes
+ * ordinaires, décrits une seule fois dans `whiteboard/templates.ts` ; l'onglet Insérer d'un
+ * tableau pose les mêmes en groupe. Les objets partent sans clé d'empilement : `instantiate.ts`
+ * les écrit par `whiteboards_write`, et le cœur les empile dans l'ordre (ADR 0006).
+ */
+const BOARD_SPECS: Record<BoardTemplateId, { category: TemplateCategory; icon: string }> = {
+  retrospective: { category: 'travail', icon: '🔁' },
+  swot: { category: 'travail', icon: '🎯' },
+  empathie: { category: 'creatif', icon: '💬' },
+  semaineTableau: { category: 'productivite', icon: '🗓️' },
+};
+const boardTemplates = BOARD_TEMPLATES.map((id) =>
+  template({
+    id,
+    ...BOARD_SPECS[id],
+    kind: 'whiteboard',
+    features: ['stickyNotes', 'frames'],
+    build: () => ({
+      kind: 'whiteboard',
+      title: t(`templates.catalog.${id}.name`),
+      icon: BOARD_SPECS[id].icon,
+      content: boardTemplateContent(id),
+    }),
+  }),
+);
+
 export const TEMPLATES: Template[] = [
+  // Les tableaux blancs d'abord, la rétrospective du dossier de démonstration en tête (§ 8).
+  ...boardTemplates,
   tasksTemplate,
   habitsTemplate,
   weekTemplate,

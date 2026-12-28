@@ -148,7 +148,8 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   et empiler, teintes du thème, gras et taille du texte, **barre flottante** de la sélection (teinte, contour ou
   remplissage, police, aligner, devant ou derrière, supprimer), **collage** d'une image, d'un texte ou d'objets
   copiés d'un tableau, dépôt d'un fichier d'image, onglet Insérer avec **toute la bibliothèque de formes** des
-  diagrammes (clic ou glisser) ; **connecteurs** entre objets (droits, à angles droits ou courbes, flèches,
+  diagrammes (clic ou glisser) et les **modèles** (rétrospective, analyse SWOT, carte d'empathie, semaine), posés en
+  un groupe d'objets ordinaires à côté de ce qui est déjà là et annulés d'un geste ; **connecteurs** entre objets (droits, à angles droits ou courbes, flèches,
   pointillés, teinte, étiquette écrite sur place), qui suivent leurs objets, se rattachent par leurs bouts, se
   créent au clavier, et restent, en pointillés, quand un objet relié est supprimé ; la dernière vue est gardée
   sur l'appareil, le tableau est rangé par régions et synchronisé région par région, le texte d'un objet fusionné
@@ -187,7 +188,8 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
 - 🏷️ **Étiquettes** : posées sous le titre de chaque page (suggestions des étiquettes existantes), panneau Étiquettes
   de l'espace affiché (nombre de pages, plusieurs étiquettes à la fois, renommer ou fusionner, retirer partout),
   synchronisées avec la page et reprises par les dossiers intelligents
-- 🧩 **Modèles** : 26 modèles dans la direction « Papeterie », chacun avec son apparence et sa couverture (tâches, gestion
+- 🧩 **Modèles** : 30 modèles dans la direction « Papeterie », chacun avec son apparence et sa couverture (**tableaux
+  blancs** prêts à remplir : rétrospective, analyse SWOT, carte d'empathie, semaine ; tâches, gestion
   de projet, **projet logiciel** (page Projet avec carte d'idées, roadmap fléchée, tableau des tâches et notes de
   version, déjà rangées par rôle), CRM, budget, devis, habitudes, suivis, réunion avec actions datées envoyées au panneau Tâches, liste de
   lecture avec avancement et fiches de citations, voyage avec photos et carte simplifiée hors ligne, notes Cornell,

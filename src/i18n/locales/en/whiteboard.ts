@@ -129,6 +129,13 @@ export const whiteboard: Messages['whiteboard'] = {
     media: 'Images',
     image: 'Image',
     imageHint: 'From a file',
+    templates: 'Templates',
+    templateHints: {
+      retrospective: 'Two frames, six sticky notes',
+      swot: 'Four frames to fill in',
+      empathie: 'Says, thinks, does, feels',
+      semaineTableau: 'One frame per day',
+    },
     locked: 'This whiteboard is waiting for its latest changes: nothing can be placed yet.',
   },
   objects: {
@@ -234,6 +241,49 @@ export const whiteboard: Messages['whiteboard'] = {
       notBoard: 'Only a diagram in whiteboard mode can be converted to a whiteboard.',
     },
     failed: 'The conversion did not complete, no page was created. {reason}',
+  },
+  /**
+   * Contenu des modèles de tableau blanc (lot W1.8) : titres de cadres et textes d'amorce, écrits
+   * dans la langue de l'interface au moment de la pose. La rétrospective lit `samples.board`.
+   */
+  templates: {
+    swot: {
+      title: 'SWOT analysis',
+      strengths: 'Strengths',
+      weaknesses: 'Weaknesses',
+      opportunities: 'Opportunities',
+      threats: 'Threats',
+      s1: 'What we do well',
+      s2: 'What sets us apart',
+      w1: 'What we lack',
+      w2: 'What holds us back',
+      o1: 'A trend to seize',
+      o2: 'A poorly served need',
+      t1: 'What competitors do',
+      t2: 'What could change',
+    },
+    empathy: {
+      title: 'Empathy map',
+      who: 'Who is it for? A name, a role, a situation.',
+      says: 'Says',
+      thinks: 'Thinks',
+      does: 'Does',
+      feels: 'Feels',
+      says1: 'Something overheard',
+      says2: 'A repeated request',
+      thinks1: 'A worry',
+      thinks2: 'A hope',
+      does1: 'An everyday habit',
+      does2: 'A workaround',
+      feels1: 'What annoys',
+      feels2: 'What reassures',
+    },
+    week: {
+      title: 'My week',
+      unplanned: 'To schedule',
+      appointment: 'Appointment',
+      todo: 'To do',
+    },
   },
   stats: 'tiles {tiles} · {used} / {budget} MB · evicted {evicted} · regions {regions}',
   prototype: {

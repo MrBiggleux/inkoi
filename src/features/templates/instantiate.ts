@@ -12,18 +12,30 @@ export async function instantiate(
   /** Espace de la page racine (E1.4) ; par défaut celui affiché. */
   spaceId?: string | null,
 ): Promise<Page> {
-  const { create } = useWorkspace.getState();
+  const { create, open } = useWorkspace.getState();
+  // Tableau blanc sans clés d'empilement (modèles du lot W1.8) : ses objets sont écrits par
+  // `whiteboards_write` avant que la page ne s'ouvre, pour que la vue lise un tableau rempli.
+  const stacked = unstackedBoard(template);
   const page = await create(
     template.kind,
     parentId,
     {
       title: template.title,
       icon: template.icon ?? null,
-      content: template.content,
+      content: stacked ? undefined : template.content,
       cover: template.cover,
     },
-    { spaceId },
+    { spaceId, open: !stacked },
   );
+  if (stacked) {
+    // Ouverte même si l'écriture échoue : la page existe, elle ne reste pas cachée dans l'arbre.
+    // Elle est alors vide (l'écriture est tout ou rien), et l'erreur remonte à qui l'affiche.
+    try {
+      await backend.writeWhiteboard(page.id, stacked);
+    } finally {
+      open(page.id);
+    }
+  }
   await describe(page.id, template);
   // La page racine est ouverte : ses liens passent par le store, qui rafraîchit la vue.
   await createChildren(page, template, (content) =>

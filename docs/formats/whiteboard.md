@@ -425,7 +425,12 @@ true } }`. Y vont : le repli et le côté d'une carte mentale, la hauteur de la 
   seule hauteur d'un texte), formes et tracés au-delà des bornes du plan (gardés où ils sont).
 
 Le dossier de démonstration et le modèle « Voyage » passent par la même fonction ; leurs objets, sans clé `z`,
-sont écrits par `whiteboards_write`, qui les empile dans l'ordre (`templates/instantiate.ts`).
+sont écrits par `whiteboards_write`, qui les empile dans l'ordre (`templates/instantiate.ts`). Depuis le lot W1.8,
+la rétrospective du dossier de démonstration vient du modèle du même nom (`whiteboard/templates.ts`), avec les mêmes
+objets que la conversion donnait, la teinte des deux cadres en plus.
+
+**Modèles de tableau** (lot W1.8, #626) : rien dans le format. Ce sont des objets `frame`, `note` et `text` ordinaires,
+aux identifiants tirés à chaque pose, sans marque de leur origine.
 
 ## Tableau reçu par une version d'avant
 
@@ -512,6 +517,6 @@ lit et écrit du format :
 - **Page entière** (copie, « Dupliquer ») : l'enveloppe plus les objets de toutes les régions, sans `regions`
   (`fullPage`, `src/features/export/fullPage.ts`). La page légère, elle, n'écrirait que l'enveloppe.
 
-Le moteur de démonstration (`npm run dev`) porte un tableau d'exemple et une rétrospective convertie d'un
-diagramme (lot W1.6), lit et écrit comme le cœur, crée un tableau avec son contenu comme lui
+Le moteur de démonstration (`npm run dev`) porte un tableau d'exemple et une rétrospective tirée du
+modèle (lot W1.8), lit et écrit comme le cœur, crée un tableau avec son contenu comme lui
 (`createWhiteboardBeside`), et met en attente un tableau importé d'une archive (il ne tient aucun état Yjs).

@@ -30,6 +30,8 @@ export const templates = {
     cancel: 'Annuler',
     submit: 'Enregistrer',
     saved: 'Modèle enregistré dans « Mes modèles »',
+    awaiting:
+      'Cette page attend des changements venus d’un autre appareil : le modèle gardera ce qui est déjà arrivé ici.',
   },
   /** Points forts affichés sur les cartes (pastilles). */
   features: {
@@ -73,9 +75,28 @@ export const templates = {
     summaryArea: 'Zone de résumé',
     recipeSheet: 'Fiche mise en page',
     printable: 'Impression',
+    stickyNotes: 'Post-its',
+    frames: 'Cadres',
   },
   /** Nom et description de chaque modèle (par identifiant). */
   catalog: {
+    // Tableaux blancs (ADR 0023, lot W1.8) : la rétrospective en tête.
+    retrospective: {
+      name: 'Rétrospective',
+      description: 'Ce qui a bien marché et ce qui est à améliorer, en deux cadres de post-its.',
+    },
+    swot: {
+      name: 'Analyse SWOT',
+      description: 'Forces, faiblesses, opportunités et menaces : quatre cadres à remplir.',
+    },
+    empathie: {
+      name: 'Carte d’empathie',
+      description: 'Ce qu’une personne dit, pense, fait et ressent, pour mieux la comprendre.',
+    },
+    semaineTableau: {
+      name: 'Semaine au tableau',
+      description: 'Un cadre par jour, et des post-its à répartir dans la semaine.',
+    },
     logiciel: {
       name: 'Projet logiciel',
       description:

@@ -132,6 +132,13 @@ export const whiteboard = {
     media: 'Images',
     image: 'Image',
     imageHint: 'Depuis un fichier',
+    templates: 'Modèles',
+    templateHints: {
+      retrospective: 'Deux cadres, six post-its',
+      swot: 'Quatre cadres à remplir',
+      empathie: 'Dit, pense, fait, ressent',
+      semaineTableau: 'Un cadre par jour',
+    },
     locked: 'Ce tableau attend ses dernières modifications : rien ne s’y pose encore.',
   },
   objects: {
@@ -239,6 +246,49 @@ export const whiteboard = {
       notBoard: 'Seul un diagramme en mode tableau blanc se convertit en tableau blanc.',
     },
     failed: 'La conversion n’a pas abouti, aucune page n’a été créée. {reason}',
+  },
+  /**
+   * Contenu des modèles de tableau blanc (lot W1.8) : titres de cadres et textes d'amorce, écrits
+   * dans la langue de l'interface au moment de la pose. La rétrospective lit `samples.board`.
+   */
+  templates: {
+    swot: {
+      title: 'Analyse SWOT',
+      strengths: 'Forces',
+      weaknesses: 'Faiblesses',
+      opportunities: 'Opportunités',
+      threats: 'Menaces',
+      s1: 'Ce que l’on fait bien',
+      s2: 'Ce qui nous distingue',
+      w1: 'Ce qui nous manque',
+      w2: 'Ce qui nous freine',
+      o1: 'Une tendance à saisir',
+      o2: 'Un besoin mal servi',
+      t1: 'Ce que font les concurrents',
+      t2: 'Ce qui peut changer',
+    },
+    empathy: {
+      title: 'Carte d’empathie',
+      who: 'Pour qui ? Un prénom, un rôle, une situation.',
+      says: 'Dit',
+      thinks: 'Pense',
+      does: 'Fait',
+      feels: 'Ressent',
+      says1: 'Une phrase entendue',
+      says2: 'Une demande répétée',
+      thinks1: 'Une inquiétude',
+      thinks2: 'Un espoir',
+      does1: 'Un geste du quotidien',
+      does2: 'Une astuce pour s’en sortir',
+      feels1: 'Ce qui agace',
+      feels2: 'Ce qui rassure',
+    },
+    week: {
+      title: 'Ma semaine',
+      unplanned: 'À placer',
+      appointment: 'Rendez-vous',
+      todo: 'À faire',
+    },
   },
   stats: 'tuiles {tiles} · {used} / {budget} Mo · oubliées {evicted} · régions {regions}',
   prototype: {

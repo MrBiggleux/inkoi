@@ -1,8 +1,10 @@
+import { useMemo, type CSSProperties } from 'react';
 import { lookAttributes, readLook } from '@/features/appearance/model';
 import { coverStyle } from '@/features/cover/covers';
 import { paperDataUri } from '@/features/ink/paper';
 import { CoverFace } from '@/features/library/CoverFace';
 import { bookCover } from '@/features/library/model';
+import { boardSketch } from '@/features/whiteboard/sketch';
 import type { NotebookContent, PageCover, PageKind } from '@/lib/types';
 import '@/features/library/library.css';
 
@@ -43,9 +45,13 @@ export function TemplatePreview({ page }: { page: PreviewPage }) {
           {page.cover && <span className="tpl-cover" style={coverStyle(page.cover)} />}
           <span className="tpl-title">
             {page.icon && <span className="tpl-icon">{page.icon}</span>}
-            {page.title}
+            <span className="tpl-name">{page.title}</span>
           </span>
-          <PageBody kind={page.kind} />
+          {page.kind === 'whiteboard' ? (
+            <BoardBody content={page.content} />
+          ) : (
+            <PageBody kind={page.kind} />
+          )}
         </div>
       )}
       {hasCover && (
@@ -71,6 +77,59 @@ function NotebookSheet({ content }: { content?: NotebookContent }) {
       src={paperDataUri(content?.paper ?? 'lined', content?.paperColor)}
       alt=""
     />
+  );
+}
+
+/**
+ * Tableau blanc en miniature (ADR 0023, lot W1.8) : une esquisse tirée du contenu du modèle
+ * (`boardSketch` : cadres, post-its, textes, tracés), pas une silhouette commune au type. Un SVG
+ * de boîtes et de barres aux jetons du thème (`templates.css`) : il suit le clair, le sombre et
+ * le contraste élevé comme le reste de l'aperçu. Sans mesure de texte ni police à charger.
+ *
+ * Astuce React : `useMemo` garde l'esquisse tant que le contenu est le même objet ; le
+ * catalogue construit chaque modèle une fois par ouverture et par langue (`TemplateBrowser`).
+ */
+function BoardBody({ content }: { content: unknown }) {
+  const sketch = useMemo(() => boardSketch(content), [content]);
+  if (!sketch) return <span className="mini-whiteboard" />;
+  const { box } = sketch;
+  const hue = (name: string | null) =>
+    (name ? { '--sketch-hue': `var(--hue-${name})` } : undefined) as CSSProperties | undefined;
+  return (
+    <svg
+      className="mini-whiteboard"
+      viewBox={`${box.x} ${box.y} ${box.width} ${box.height}`}
+      preserveAspectRatio="xMidYMin meet"
+    >
+      {sketch.frames.map((frame, index) => (
+        <rect key={index} className="frame" {...frame} rx={12} />
+      ))}
+      {sketch.blocks.map(({ kind, hue: name, rotate, ...block }, index) => (
+        <rect
+          key={index}
+          className={kind}
+          {...block}
+          rx={6}
+          style={hue(name)}
+          transform={
+            rotate
+              ? `rotate(${rotate} ${block.x + block.width / 2} ${block.y + block.height / 2})`
+              : undefined
+          }
+        />
+      ))}
+      {sketch.bars.map((bar, index) => (
+        <rect key={index} className="bar" {...bar} rx={bar.height / 2} />
+      ))}
+      {sketch.lines.map((line, index) => (
+        <polyline
+          key={index}
+          className={line.soft ? 'line soft' : 'line'}
+          points={line.points}
+          strokeWidth={line.width}
+        />
+      ))}
+    </svg>
   );
 }
 

@@ -374,6 +374,47 @@ fn a_whiteboard_image_is_cited_then_kept_by_a_version_and_by_the_trash() {
     assert_eq!(b.of(&far).status, AttachmentStatus::Kept);
 }
 
+/// Modèle personnel tiré d'un tableau blanc (ADR 0023 § 8, lot W1.8). « Enregistrer comme modèle »
+/// range le tableau entier dans le réglage `templates.user`, ses images par leur référence. Ce
+/// réglage cite : l'image survit au tableau d'origine, supprimé pour de bon, tant que le modèle est
+/// là, et un tableau créé depuis le modèle la retrouve.
+#[test]
+fn a_whiteboard_image_kept_by_a_user_template_outlives_its_board() {
+    let b = Bench::new();
+    let photo = b.file(&uuid("jpg"));
+    let content = json!({ "schema": 1, "items": [
+        { "id": "i1", "type": "image", "z": "a0", "ref": photo, "x": 640, "y": 120, "width": 400,
+          "ratio": 0.75, "rotate": 0 }] });
+    let board = b.page(PageKind::Whiteboard, "Atelier", content.clone());
+    let template = json!([{ "id": "m1", "name": "Atelier", "description": "", "icon": null,
+        "kind": "whiteboard", "content": content, "createdAt": "2026-12-28T10:00:00.000Z" }]);
+    b.store.set_setting("templates.user", &template).unwrap();
+    assert_eq!(
+        b.places(&photo),
+        (CITED, vec![CitationPlace::Page, CitationPlace::Settings])
+    );
+    // Le tableau d'origine part, corbeille vidée : seul le modèle cite encore l'image.
+    b.store.trash_page(&board).unwrap();
+    b.store.trash_empty().unwrap();
+    let found = b.of(&photo);
+    assert_eq!(found.status, CITED, "gardée par le modèle");
+    assert_eq!(found.citations.len(), 1, "{:?}", found.citations);
+    assert_eq!(found.citations[0].place, CitationPlace::Settings);
+    assert_eq!(found.citations[0].title, "templates.user");
+    // Un tableau créé depuis le modèle : la même image, citée par sa page.
+    let again = b.page(PageKind::Whiteboard, "Atelier (2)", content);
+    let found = b.of(&photo);
+    assert!(found
+        .citations
+        .iter()
+        .any(|c| c.place == CitationPlace::Page && c.page_id.as_deref() == Some(again.as_str())));
+    // Le modèle retiré et ce tableau supprimé : plus rien ne la cite.
+    b.store.set_setting("templates.user", &json!([])).unwrap();
+    b.store.trash_page(&again).unwrap();
+    b.store.trash_empty().unwrap();
+    assert_eq!(b.of(&photo).status, AttachmentStatus::Orphan);
+}
+
 /// Tableau tenu en Yjs : l'état d'une région (`<tableau>@<rx>,<ry>`) cite pour son tableau,
 /// pas comme l'état d'une page absente.
 #[test]

@@ -77,14 +77,16 @@ describe('premier lancement et tableau blanc (ADR 0023, lot W1.1)', () => {
     expect(written.items[0].z > 'aB').toBe(true);
   });
 
-  // Lot W1.6 (ADR 0023 § 5) : la rétrospective du dossier de démonstration est une page Tableau
-  // blanc, convertie de `retroBoard` ; plus aucun diagramme en mode `board` n'est créé.
-  it('la rétrospective est un tableau blanc converti, empilé dans l’ordre du diagramme', async () => {
+  // Lots W1.6 et W1.8 (ADR 0023 § 5 et § 8) : la rétrospective du dossier de démonstration est une
+  // page Tableau blanc, celle du modèle « Rétrospective » du catalogue, avec trois traits d'encre
+  // par-dessus ; plus aucun diagramme en mode `board` n'est créé.
+  it('la rétrospective est le modèle du catalogue, à la place de la conversion, puis l’encre', async () => {
     const { backend, pages } = await firstLaunch(true);
-    const [{ t }, { retroBoard }, { readDiagram }] = await Promise.all([
+    const [{ t }, { retroBoard }, { readDiagram }, { boardToWhiteboard }] = await Promise.all([
       import('@/i18n'),
       import('@/features/diagram/samples'),
       import('@/features/diagram/ops'),
+      import('@/features/whiteboard/fromDiagram'),
     ]);
     const [retro, ...others] = pages.filter((page) => page.title === t('samples.demo.board'));
     expect(others).toEqual([]);
@@ -96,23 +98,47 @@ describe('premier lancement et tableau blanc (ADR 0023, lot W1.1)', () => {
       expect(read.ok && read.diagram.mode, page.title).not.toBe('board');
     }
     const page = await backend.getPage(retro.id);
+    type Item = Record<string, unknown> & { id: string; z: string; type: string };
     const content = page.content as unknown as {
-      items: { id: string; z: string }[];
+      items: Item[];
       regions: { rx: number; ry: number }[];
       background: string;
     };
     expect(content.background).toBe('dots');
     const read = await backend.getWhiteboardRegions(retro.id, content.regions);
-    const all = [
-      ...content.items,
-      ...read.flatMap((region) => region.items as typeof content.items),
-    ];
-    const source = retroBoard();
-    // Les clés viennent du moteur, dans l'ordre : formes du diagramme, puis encre.
-    const stacked = [...all].sort((a, b) => (a.z < b.z ? -1 : 1)).map((item) => item.id);
-    expect(stacked).toEqual([...source.nodes.map((n) => n.id), 'hl', 'ring', 'arrow']);
+    const all = [...content.items, ...read.flatMap((region) => region.items as Item[])];
+    // Les clés viennent du moteur, dans l'ordre : objets du modèle, puis encre.
+    const stacked = [...all].sort((a, b) => (a.z < b.z ? -1 : 1));
+    expect(stacked.slice(-3).map((item) => item.id)).toEqual(['hl', 'ring', 'arrow']);
+    // Le modèle est la rétrospective relue au lot W1.6, objet pour objet : mêmes places, mêmes
+    // tailles, mêmes textes, mêmes post-its que le diagramme converti. Seuls changent les
+    // identifiants (neufs à chaque pose), ce que la conversion gardait du diagramme, et la teinte
+    // des deux cadres, vert et orange : le conteneur du diagramme n'en avait pas.
+    const converted = (boardToWhiteboard(retroBoard()).content as unknown as { items: Item[] })
+      .items;
+    const shape = ({
+      id: _id,
+      z: _z,
+      region: _region,
+      diagram: _diagram,
+      font: _font,
+      ...rest
+    }: Item) => rest;
+    const frameHues = ['green', 'orange'];
+    expect(stacked.slice(0, -3).map(shape)).toEqual(
+      converted
+        .filter((item) => item.type !== 'stroke')
+        .map(shape)
+        .map((item) => (item.type === 'frame' ? { ...item, hue: frameHues.shift() } : item)),
+    );
+    expect(frameHues).toEqual([]);
+    // Rien d'un diagramme dans un objet du modèle, et des identifiants qui ne sont plus ceux-là.
+    for (const item of stacked.slice(0, -3)) {
+      expect(item.diagram).toBeUndefined();
+      expect(converted.some((other) => other.id === item.id)).toBe(false);
+    }
     expect(await backend.awaitsJournal(retro.id)).toBe(false);
-    const hits = await backend.searchPages(source.nodes[3].text);
+    const hits = await backend.searchPages(retroBoard().nodes[3].text);
     expect(hits.some((hit) => hit.pageId === retro.id)).toBe(true);
   });
 

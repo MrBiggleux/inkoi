@@ -58,7 +58,16 @@ describe('onglet Insérer devant un tableau blanc', () => {
   it('propose post-it, texte, cadre et image, puis la bibliothèque de formes', async () => {
     open('tableau');
     expect(host.textContent).not.toContain('Ouvrez un document');
-    expect(titles()).toEqual(['Post-it', 'Texte', 'Cadre', 'Image']);
+    expect(titles()).toEqual([
+      'Post-it',
+      'Texte',
+      'Cadre',
+      'Image',
+      'Rétrospective',
+      'Analyse SWOT',
+      'Carte d’empathie',
+      'Semaine au tableau',
+    ]);
     // La bibliothèque des diagrammes, chargée à la demande : recherche, catégories, vignettes.
     await library();
     const palette = host.querySelector('.dg-palette.embedded')!;
@@ -115,6 +124,49 @@ describe('onglet Insérer devant un tableau blanc', () => {
     expect(pickImage).toHaveBeenCalledTimes(1);
   });
 
+  // Lot W1.8 (ADR 0023 § 7 et § 8) : les modèles, à côté des formes, dans le motif de la liste.
+  it('modèles : une section nommée, la rétrospective en tête, sans carte ni bouton à eux', () => {
+    open('tableau');
+    const section = host.querySelector<HTMLElement>('section[aria-label="Modèles"]')!;
+    const rows = [...section.querySelectorAll<HTMLButtonElement>('button')];
+    expect(rows.map((row) => row.querySelector('strong')!.textContent)).toEqual([
+      'Rétrospective',
+      'Analyse SWOT',
+      'Carte d’empathie',
+      'Semaine au tableau',
+    ]);
+    // Le motif des lignes voisines (« Post-it », « Cadre »), rien de propre aux modèles.
+    for (const row of rows) expect(row.className).toBe(items()[0].className);
+    // Chaque ligne dit ce qu'elle pose, sur une ligne qui se coupe (`.panel-action-text span`, shell.css).
+    expect(rows.map((row) => row.querySelector('.panel-action-text > span')!.textContent)).toEqual([
+      'Deux cadres, six post-its',
+      'Quatre cadres à remplir',
+      'Dit, pense, fait, ressent',
+      'Un cadre par jour',
+    ]);
+  });
+
+  it('un clic sur un modèle demande au tableau de le poser, au clavier aussi', () => {
+    open('tableau');
+    const row = (title: string) =>
+      items().find((item) => item.querySelector('strong')!.textContent === title)!;
+    act(() => row('Analyse SWOT').click());
+    expect(insert.mock.calls).toEqual([[{ template: 'swot' }]]);
+    // Au clavier : les flèches mènent du dernier objet au premier modèle, Entrée le pose (un
+    // bouton : le navigateur fait d'Entrée un clic).
+    act(() => row('Image').focus());
+    act(
+      () =>
+        void row('Image').dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }),
+        ),
+    );
+    expect(document.activeElement).toBe(row('Rétrospective'));
+    expect(row('Rétrospective').tagName).toBe('BUTTON');
+    act(() => (document.activeElement as HTMLButtonElement).click());
+    expect(insert.mock.calls.at(-1)).toEqual([{ template: 'retrospective' }]);
+  });
+
   it('flèches : d’un élément à l’autre', () => {
     open('tableau');
     act(() => items()[0].focus());
@@ -137,5 +189,8 @@ describe('onglet Insérer devant un tableau blanc', () => {
     open('tableau', true);
     expect(items()).toEqual([]);
     expect(host.textContent).toContain('rien ne s’y pose encore');
+    // Les modèles non plus : aucune entrée ne reste, et le message est seul (il ne s'empile pas).
+    expect(host.querySelector('section[aria-label="Modèles"]')).toBeNull();
+    expect(host.textContent!.split('rien ne s’y pose encore')).toHaveLength(2);
   });
 });

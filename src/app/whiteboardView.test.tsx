@@ -5,7 +5,7 @@
 // - le type a une vue ; « Nouveau » et la palette de commandes le proposent, après Diagramme ;
 // - une page Tableau blanc s'ouvre dans son canevas, large, et y reste montée quand la page est
 //   relue après une synchronisation ;
-// - son menu propose la copie, pas l'export, l'impression ni le modèle (lots W1.5 et W1.8) ;
+// - son menu propose la copie, l'export, l'impression et le modèle (lots W1.5 et W1.8) ;
 // - une copie emporte tout le tableau, objets des régions compris, pas la seule page légère.
 import { MotionGlobalConfig } from 'motion/react';
 import { act } from 'react';
@@ -230,7 +230,7 @@ describe('tableau blanc : une page', () => {
     expect(useToasts.getState().toasts).toEqual([]);
   });
 
-  it('a un menu avec la copie, l’export et l’impression (W1.5), sans modèle (W1.8)', async () => {
+  it('a un menu avec la copie, l’export et l’impression (W1.5), et « Enregistrer comme modèle » (W1.8)', async () => {
     const board = await makeBoard();
     const labels = async (page: PageSummary) => {
       const anchor = document.body.appendChild(document.createElement('button'));
@@ -249,8 +249,8 @@ describe('tableau blanc : une page', () => {
       return found;
     };
     const { t } = await import('@/i18n');
-    const later = [t('shell.pageMenu.saveTemplate')];
     const offered = [
+      t('shell.pageMenu.saveTemplate'),
       t('shell.pageMenu.export'),
       t('shell.pageMenu.print'),
       t('shell.pageMenu.duplicate'),
@@ -259,11 +259,31 @@ describe('tableau blanc : une page', () => {
       t('shell.pageMenu.versions'),
     ];
     const menu = await labels(board);
-    for (const label of later) expect(menu, label).not.toContain(label);
     for (const label of offered) expect(menu, label).toContain(label);
-    // Le même menu, pour un diagramme, propose un modèle : l'essai regarde les bons libellés.
-    const diagram = await labels({ ...board, id: 'dg', kind: 'diagram' });
-    for (const label of later) expect(diagram, label).toContain(label);
+    // Un dossier n'a pas de contenu à garder : l'essai regarde les bons libellés.
+    const folder = await labels({ ...board, id: 'dossier', kind: 'folder' });
+    expect(folder).not.toContain(t('shell.pageMenu.saveTemplate'));
+  });
+
+  it('« Enregistrer comme modèle » ouvre la fenêtre pour ce tableau', async () => {
+    const board = await makeBoard();
+    const anchor = document.body.appendChild(document.createElement('button'));
+    const onClose = vi.fn();
+    await render(
+      <PageMenu
+        page={board}
+        anchor={anchor}
+        onClose={onClose}
+        tree={{ addInside: () => undefined } as never}
+      />,
+    );
+    const { t } = await import('@/i18n');
+    const item = [...document.querySelectorAll<HTMLElement>('.menu-item')].find(
+      (entry) => entry.textContent === t('shell.pageMenu.saveTemplate'),
+    )!;
+    await act(async () => item.click());
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(useUiStore.getState().dialog).toEqual({ type: 'saveTemplate', pageId: board.id });
   });
 
   it('se duplique en entier : objets et tracés de toutes ses régions', async () => {

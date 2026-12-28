@@ -27,6 +27,8 @@ export const templates: Messages['templates'] = {
     cancel: 'Otkaži',
     submit: 'Sačuvaj',
     saved: 'Šablon je sačuvan u „Moji šabloni”',
+    awaiting:
+      'Ova stranica čeka izmene sa drugog uređaja: šablon će sačuvati ono što je već stiglo ovde.',
   },
   features: {
     mindmap: 'Mapa uma',
@@ -69,8 +71,27 @@ export const templates: Messages['templates'] = {
     summaryArea: 'Polje za rezime',
     recipeSheet: 'Uređen list',
     printable: 'Štampa',
+    stickyNotes: 'Samolepljive beleške',
+    frames: 'Okviri',
   },
   catalog: {
+    // Tableaux blancs (ADR 0023, lot W1.8) : la rétrospective en tête.
+    retrospective: {
+      name: 'Retrospektiva',
+      description: 'Šta je dobro prošlo i šta treba poboljšati, u dva okvira sa beleškama.',
+    },
+    swot: {
+      name: 'SWOT analiza',
+      description: 'Snage, slabosti, prilike i pretnje: četiri okvira za popunjavanje.',
+    },
+    empathie: {
+      name: 'Mapa empatije',
+      description: 'Šta osoba govori, misli, radi i oseća, da biste je bolje razumeli.',
+    },
+    semaineTableau: {
+      name: 'Nedelja na tabli',
+      description: 'Po jedan okvir za svaki dan i beleške koje treba rasporediti po nedelji.',
+    },
     logiciel: {
       name: 'Softverski projekat',
       description:

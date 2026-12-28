@@ -1,11 +1,28 @@
-import { Frame, ImagePlus, Search, StickyNote, Table2, Type } from 'lucide-react';
+import {
+  CalendarDays,
+  Frame,
+  Grid2x2,
+  HeartHandshake,
+  ImagePlus,
+  RotateCcw,
+  Search,
+  StickyNote,
+  Table2,
+  Type,
+  type LucideIcon,
+} from 'lucide-react';
 import { lazy, Suspense, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { EmptyState } from '@/components/Illustration';
 import { useActiveEditor } from '@/features/editor/activeEditor';
 import { INSERT_MIME, insertById, insertTableSized } from '@/features/editor/insertBlocks';
 import { filterItems } from '@/features/editor/slashCommands';
 import { TableGrid } from '@/features/editor/tableGrid';
-import { useActiveBoard, type BoardInsert } from '@/features/whiteboard/activeBoard';
+import {
+  BOARD_TEMPLATES,
+  useActiveBoard,
+  type BoardInsert,
+  type BoardTemplateId,
+} from '@/features/whiteboard/activeBoard';
 import { useT } from '@/i18n';
 import { useWorkspace } from '@/store/workspace';
 import './panels.css';
@@ -26,10 +43,21 @@ function moveBetweenItems(e: KeyboardEvent<HTMLElement>) {
   }
 }
 
+const TEMPLATE_ICONS: Record<BoardTemplateId, LucideIcon> = {
+  retrospective: RotateCcw,
+  swot: Grid2x2,
+  empathie: HeartHandshake,
+  semaineTableau: CalendarDays,
+};
+
 /**
- * Onglet « Insérer » devant un tableau blanc (ADR 0023 § 7) : post-its, texte, cadre, images, et
- * la bibliothèque de formes des diagrammes (lot W1.4). Un clic pose l'objet au milieu de ce que
- * l'on voit, et le focus va dans son texte ; une forme se glisse aussi sur le tableau.
+ * Onglet « Insérer » devant un tableau blanc (ADR 0023 § 7) : post-its, texte, cadre, images,
+ * modèles (lot W1.8), et la bibliothèque de formes des diagrammes (lot W1.4). Un clic pose
+ * l'objet au milieu de ce que l'on voit, et le focus va dans son texte ; une forme se glisse aussi
+ * sur le tableau. Un modèle se pose en groupe, choisi : le focus va à sa sélection.
+ *
+ * Tableau en lecture seule (il attend son journal) : rien ne s'y pose, modèles compris, et le
+ * panneau le dit à la place de ses entrées.
  */
 function BoardInsertPanel() {
   const t = useT();
@@ -79,6 +107,21 @@ function BoardInsertPanel() {
             t('whiteboard.insert.imageHint'),
             board.pickImage,
           )}
+        </section>
+        {/* Même motif que les sections du dessus : une ligne par modèle, son nom (celui du
+            catalogue) et ce qu'il pose. Avant la bibliothèque, longue de plus de cent formes. */}
+        <section aria-label={t('whiteboard.insert.templates')}>
+          <h4 className="panel-heading">{t('whiteboard.insert.templates')}</h4>
+          {BOARD_TEMPLATES.map((id) => {
+            const Icon = TEMPLATE_ICONS[id];
+            return item(
+              id,
+              <Icon size={16} />,
+              t(`templates.catalog.${id}.name`),
+              t(`whiteboard.insert.templateHints.${id}`),
+              () => board.insert({ template: id }),
+            );
+          })}
         </section>
       </nav>
       <section aria-label={t('whiteboard.insert.library')}>

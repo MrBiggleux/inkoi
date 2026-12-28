@@ -210,6 +210,21 @@ export function retroBoard(): DiagramContent {
   place('b1', 'note', 504, 128, text('b1'), { style: { hue: 'orange' } });
   place('b2', 'note', 680, 128, text('b2'), { style: { hue: 'orange' } });
   place('b3', 'note', 504, 256, text('b3'), { style: { hue: 'pink' } });
+  return {
+    ...emptyDiagram('board'),
+    nodes,
+    ink: retroInk(),
+    viewport: { x: 40, y: 40, zoom: 0.78 },
+  };
+}
+
+/**
+ * Les traits d'encre de la rétrospective d'exemple : un surlignage sous le titre, un cercle
+ * autour d'une idée, une flèche. À part de ses formes : le modèle « Rétrospective » du tableau
+ * blanc (`whiteboard/templates.ts`) décrit les mêmes cadres et post-its, sans encre, et le
+ * dossier de démonstration pose ces traits par-dessus.
+ */
+export function retroInk(): InkStroke[] {
   const stroke = (
     id: string,
     tool: InkStroke['tool'],
@@ -243,5 +258,5 @@ export function retroBoard(): DiagramContent {
       [780, 318],
     ]),
   ];
-  return { ...emptyDiagram('board'), nodes, ink, viewport: { x: 40, y: 40, zoom: 0.78 } };
+  return ink;
 }

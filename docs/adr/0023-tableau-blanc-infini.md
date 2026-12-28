@@ -1701,7 +1701,100 @@ d'essai, au même zoom.
   le moteur de démonstration, il faut en fabriquer un (PR du lot, « À décider »).
 - **La teinte d'un cadre** ne rend pas le fond du conteneur teinté : un cadre n'a pas de fond (§ 3).
 
+## Constats du lot W1.8 (28 décembre 2026)
+
+Le lot W1.8 (#626) ajoute quatre modèles de tableau : rétrospective, analyse SWOT, carte d'empathie et semaine. Ils
+créent une page depuis le catalogue, ou se posent dans un tableau ouvert depuis l'onglet Insérer. Aucun format
+enregistré ne change, aucune migration, aucune commande de plus, aucune règle du cœur modifiée (des essais
+seulement). Ce constat dit les règles que ni l'ADR ni l'issue n'écrivent, ce que le lot ne fait pas, et ce qui
+reste à trancher (repris dans la PR du lot, « À décider »).
+
+**Ce qui est fait comme écrit.** Les modèles sont en tête du catalogue existant (`features/templates`), la
+rétrospective du dossier de démonstration la première ; l'onglet Insérer d'un tableau a une section « Modèles »,
+sans onglet de plus (§ 7), au motif des lignes voisines ; chaque modèle est fait de cadres, de post-its et de
+textes ordinaires, aux teintes du thème, dans les trois langues.
+
+### Une seule description par modèle
+
+- **`features/whiteboard/templates.ts`** décrit les quatre modèles en objets de tableau, et rien d'autre ne les
+  décrit : le catalogue, l'onglet Insérer et le dossier de démonstration y prennent leurs objets. La rétrospective
+  de démonstration est ce modèle, plus trois traits d'encre propres à l'exemple (`retroInk`, `diagram/samples.ts`).
+  Un essai la compare, objet par objet, à ce que donnait la conversion du diagramme `retroBoard` (lot W1.6) : seule
+  la teinte des cadres change.
+- **Tous les cadres des modèles sont teintés**, ceux de la rétrospective en vert et en orange, comme leurs post-its
+  (décision de l'auteur, 28 décembre 2026 ; le dossier de démonstration change avec elle). Le pointillé d'un cadre
+  sans teinte s'efface en thème sombre. `retroBoard` ne change pas : il sert aux essais de la conversion.
+- **Rien ne distingue un objet de modèle** : mêmes champs qu'un objet posé à la main, pas de nom de modèle, pas de
+  groupe enregistré. Une fois posés, ils se modifient un par un.
+- **Identifiants neufs à chaque pose, aucune clé `z`.** Un objet réécrit sous un identifiant déjà présent
+  remplacerait l'ancien : le même modèle posé deux fois donne deux jeux d'objets. Le cœur refuse en entier une
+  écriture qui nomme deux fois le même objet (déjà le cas, maintenant essayé :
+  `a_write_that_names_an_object_twice_is_refused_whole`), et calcule l'empilement, au-dessus de ce qui est là.
+- **Langue** : celle de l'interface au moment de la pose, puis un contenu comme un autre, jamais retraduit.
+
+### Règles que ni l'ADR ni l'issue n'écrivent
+
+- **Semaine sans date, jours dans l'ordre de la langue** (`lib/weekdays.ts`, `Intl.Locale`) : lundi d'abord dans
+  les trois langues de l'interface (son anglais est celui du Royaume-Uni) ; une langue dont la semaine commence le
+  dimanche suivrait sans rien changer. Un tableau de semaine se réutilise ; une date écrite
+  dans un titre serait fausse la semaine suivante, et rien ne la mettrait à jour. Le journal et l'agenda portent
+  les dates.
+- **Où un modèle se pose** (`freePlace`) : au centre de la vue, à l'échelle du plan (jamais à celle du zoom),
+  ramené dans les bornes du plan s'il en sort. Place libre : il y reste. Place prise : il glisse vers la droite,
+  juste après ce qui gêne, à 40 unités ; si le plan s'arrête avant, il glisse vers le bas ; s'il n'y a de place ni
+  à droite ni en bas, il se pose au centre, au-dessus de la pile. Rien de ce qui est là n'est déplacé.
+- **« Prise » se juge sur tout le tableau**, pas sur ce qui est monté à l'écran : objets, encre, titres des cadres,
+  écritures en attente, et, pour une région pas encore lue, son emprise dans l'enveloppe. Cette emprise est un
+  rectangle : le modèle peut donc se poser plus loin que nécessaire. **Limite** : le cœur ne met pas de texte en
+  page, et un texte n'y compte que pour sa première ligne ; un modèle peut donc se poser sur les lignes suivantes
+  d'un long texte d'une région jamais lue. L'élargir au jugé n'aurait pas de mesure : le résumé ne dit pas ce
+  que la région contient.
+- **La vue suit**, si le modèle n'est pas entier à l'écran : elle s'y rend, et s'éloigne s'il le faut, sans
+  jamais s'approcher.
+- **Un geste en cours est terminé d'abord** (tracé, déplacement, texte ouvert), puis le modèle se pose : deux
+  entrées d'historique, et rien du geste n'est perdu.
+- **Une pose = une écriture** (`whiteboards_write`), une entrée d'historique, tous ses objets choisis. Un modèle n'a
+  pas de tracé : ses objets sont tous dans l'état Yjs de l'enveloppe, donc dans un seul journal, un seul fichier
+  du coffre et un seul passage. L'autre appareil le reçoit entier ou pas encore, jamais à moitié
+  (`a_template_posed_on_one_device_arrives_whole_on_the_other_in_one_journal`).
+- **Tableau en attente de son journal** : l'onglet Insérer est remplacé en entier par le message qui le dit (règle
+  du lot W1.3) ; la vue refuse aussi la pose de son côté.
+- **Page créée depuis le catalogue** : créée puis remplie (deux écritures, comme tout modèle), ouverte une fois
+  remplie. Écriture refusée : le refus est dit, et la page reste ouverte, vide, avec son titre ; l'écriture est tout
+  ou rien, et supprimer une page que l'on vient de demander surprendrait. Elle s'ouvre sur son premier cadre, comme tout tableau jamais vu.
+- **Aperçu du catalogue : un croquis, pas la chaîne d'export.** `sketch.ts` dessine les objets en SVG avec les
+  jetons du thème. La scène de l'export (§ 8) mesure chaque texte, charge des polices et peint aux couleurs
+  d'impression : trop pour une vignette de 200 px, et fausse en sombre. Le croquis s'arrête à 400 objets et 200
+  tracés, pour un modèle personnel tiré d'un grand tableau. Coût : `docs/PERFORMANCE.md`.
+- **Recherche du catalogue** : elle porte aussi sur le type de page (« tableau blanc », « tabla »).
+
+### « Enregistrer comme modèle » sur un tableau
+
+L'entrée était retirée du menu d'un tableau depuis le lot W1.5. Elle est ouverte, et le contenu relu à l'identique :
+objets, images, encre, connecteurs, objets inconnus et fond (`boardTemplates.test.tsx`).
+
+- **Images** : le modèle garde la référence de la pièce jointe. Le réglage `templates.user` compte comme une
+  citation : le fichier reste quand le tableau est supprimé
+  (`a_whiteboard_image_kept_by_a_user_template_outlives_its_board`).
+- **Tableau en attente de son journal** : le modèle ne prendrait que ce qui est arrivé. La fenêtre le dit, sans
+  l'interdire.
+- **« Mes modèles » au clavier** : ses cartes ne s'ouvraient qu'à la souris, pour tous les types ; corrigé.
+
+### Ce que le lot ne fait pas, et pourquoi
+
+- **Pas d'entrée directe dans le menu « Nouveau »** : il n'a que deux livres, les autres modèles y passent par
+  « Depuis un modèle ».
+- **Pas de « Mes modèles » dans l'onglet Insérer** : ni l'ADR ni l'issue ne le demandent, et un modèle personnel peut
+  être un tableau entier, avec de l'encre répartie sur plusieurs régions.
+- **Pas de modèle avec image ou encre, ni à télécharger** : hors du lot.
+
 ## Ce qui n'a pas été vérifié
+
+- **Les modèles dans l'application** (#626) : catalogue, onglet Insérer et tableaux regardés dans Chromium sans
+  interface, devant le moteur de démonstration, à 1 280 et 390 px. Ni WKWebView, ni WebView2, ni WebKitGTK, ni un
+  vrai doigt ou un stylet, ni deux vrais appareils avec un coffre (deux bases dans les essais du cœur). Un modèle
+  personnel tiré d'un très grand tableau est un réglage de plusieurs mégaoctets : sa durée d'écriture et de
+  lecture n'est pas mesurée.
 
 - **La conversion dans l'application** (#624) : menu, fenêtre et tableau converti regardés dans Chromium sans
   interface, devant le moteur de démonstration ; la commande du cœur, par ses essais et entre deux bases. Ni

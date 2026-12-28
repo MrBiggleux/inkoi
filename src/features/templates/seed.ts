@@ -3,7 +3,7 @@ import {
   architectureSample,
   launchMindmap,
   leaveRequestFlow,
-  retroBoard,
+  retroInk,
 } from '@/features/diagram/samples';
 import { artworkSvg, ink, inspirationSample } from '@/features/portfolio/samples';
 import { demoDashboard, linkDemoDashboard } from '@/features/dashboard/samples';
@@ -17,8 +17,8 @@ import { VIEW_KEYS } from '@/features/database/ops';
 import { COVER_COLORS } from '@/features/theme/contentColors';
 import { backend } from '@/lib/backend';
 import { demoProject, linkDemoProject } from '@/features/project/samples';
-import { boardToWhiteboard } from '@/features/whiteboard/fromDiagram';
 import { whiteboardSample } from '@/features/whiteboard/samples';
+import { boardTemplateContent } from '@/features/whiteboard/templates';
 import { sizedNotebookSample } from '@/features/ink/samples';
 import { t } from '@/i18n';
 import { localizeFormula } from '@/lib/formula';
@@ -288,14 +288,20 @@ function demoExamples(): TemplatePage {
     icon: '🧠',
     content: launchMindmap(),
   };
-  // Rétrospective : une page Tableau blanc, convertie de `retroBoard` par la fonction de
-  // « Convertir en tableau blanc » (ADR 0023 § 5, lot W1.6). Plus aucun diagramme en mode
-  // `board` n'est créé ; `retroBoard` reste pour les essais de la conversion.
+  // Rétrospective : une page Tableau blanc, celle du modèle « Rétrospective » du catalogue (ADR
+  // 0023 § 8, lot W1.8), une seule description pour les deux (`whiteboard/templates.ts`). La
+  // démonstration y ajoute trois traits d'encre, par-dessus : un modèle fourni par l'application
+  // n'en porte pas. `retroBoard`, le diagramme d'où elle vient, reste pour les essais de la
+  // conversion (lot W1.6) ; plus aucun diagramme en mode `board` n'est créé.
+  const retro = boardTemplateContent('retrospective');
   const whiteboard: TemplatePage = {
     kind: 'whiteboard',
     title: t('samples.demo.board'),
     icon: '🖍️',
-    content: boardToWhiteboard(retroBoard()).content,
+    content: {
+      ...retro,
+      items: [...retro.items, ...retroInk().map((stroke) => ({ ...stroke, type: 'stroke' }))],
+    },
   };
   // Livre d'exemple (L1.2) : parties à rôle et chapitres (rôle par défaut).
   const part = (role: string, title: string, ...children: TemplatePage[]): TemplatePage => ({

@@ -1528,3 +1528,142 @@ fn a_board_converted_from_a_diagram_syncs_like_any_other() {
     }
     assert_eq!(a.board(&id), b.board(&id));
 }
+
+// ---------------------------------------------------------------------------------------------
+// Lot W1.8 (ADR 0023 § 8) : un modèle posé. L'interface l'envoie en une seule écriture
+// (`whiteboards_write`) : cadres, post-its et textes sans clé `z`, sous des identifiants neufs.
+
+/// Ce que l'interface envoie pour un modèle : quatre cadres, deux post-its dans chacun, un titre.
+fn template(prefix: &str, x0: f64) -> Vec<Value> {
+    let mut items = vec![
+        json!({ "id": format!("{prefix}-titre"), "type": "text", "x": x0, "y": 2000,
+        "width": 460, "text": "Analyse SWOT", "fontSize": 24, "font": "inter", "hue": null,
+        "rotate": 0, "bold": true }),
+    ];
+    let cells = [
+        ("Forces", "green"),
+        ("Faiblesses", "orange"),
+        ("Opportunités", "blue"),
+        ("Menaces", "red"),
+    ];
+    for (index, (title, hue)) in cells.iter().enumerate() {
+        let (x, y) = (x0 + (index % 2) as f64 * 500.0, 2080.0 + (index / 2) as f64 * 300.0);
+        items.push(
+            json!({ "id": format!("{prefix}-c{index}"), "type": "frame", "x": x, "y": y,
+            "width": 460, "height": 240, "title": title, "hue": hue }),
+        );
+    }
+    for (index, (_, hue)) in cells.iter().enumerate() {
+        let (x, y) = (x0 + (index % 2) as f64 * 500.0, 2080.0 + (index / 2) as f64 * 300.0);
+        for side in 0..2 {
+            let id = format!("{prefix}-n{index}{side}");
+            let text = format!("Amorce {index}{side}");
+            let sticky = note(&id, x + 20.0 + f64::from(side) * 220.0, y + 20.0, &text);
+            items.push(with(sticky, "hue", json!(hue)));
+        }
+    }
+    items
+}
+
+/// Identifiants d'un tableau entier, du fond vers le devant.
+fn stacked(device: &Device, id: &str) -> Vec<String> {
+    let mut items: Vec<(String, String)> = device.board(id)["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| {
+            (
+                i["z"].as_str().unwrap().to_owned(),
+                i["id"].as_str().unwrap().to_owned(),
+            )
+        })
+        .collect();
+    items.sort();
+    items.into_iter().map(|(_, id)| id).collect()
+}
+
+#[test]
+fn a_template_posed_on_one_device_arrives_whole_on_the_other_in_one_journal() {
+    let (folder, devices, id) = shared_board(2);
+    let (a, b) = (&devices[0], &devices[1]);
+    let root = folder.path();
+    let before = stacked(a, &id);
+    let files = vault_files(root);
+    let posed = template("a", -3000.0);
+    let ids: Vec<String> = posed.iter().map(|i| i["id"].as_str().unwrap().to_owned()).collect();
+    assert_eq!(ids.len(), 13);
+    a.write(&id, posed, &[]);
+    // Au-dessus de l'empilement, dans l'ordre de la liste : le cœur a calculé les clés.
+    assert_eq!(stacked(a, &id), [before.clone(), ids.clone()].concat());
+
+    // Un seul lot : le modèle n'a pas de tracé, tous ses objets sont dans l'état de l'enveloppe.
+    // Un seul journal reçoit un seul fichier, aucune version de page ne part.
+    let report = a.sync(root);
+    assert_eq!((report.sent, report.docs_sent), (0, 1));
+    let added: Vec<String> = vault_files(root)
+        .into_keys()
+        .filter(|name| !files.contains_key(name))
+        .collect();
+    assert_eq!(added.len(), 1, "{added:?}");
+    assert!(added[0].contains(&a.vault.file_name("doc", &id)), "{added:?}");
+
+    // B le reçoit en un passage, entier ou pas du tout : jamais une moitié.
+    assert!(ids.iter().all(|item| b.item(&id, item).is_none()));
+    let report = b.sync(root);
+    assert_eq!((report.received, report.docs_received), (0, 1));
+    assert_eq!(report.changed, vec![id.clone()]);
+    assert!(ids.iter().all(|item| b.item(&id, item).is_some()));
+    assert_eq!(b.board(&id), a.board(&id));
+    assert_eq!(stacked(b, &id), [before, ids].concat());
+    assert!(!waits(b, &id));
+    assert_eq!(b.conflicts(), 0);
+    // Ses textes se cherchent chez B, et ses objets s'y modifient comme les autres.
+    assert_eq!(b.found("Faiblesses"), ["w:a-c1"]);
+    let moved = with(b.item(&id, "a-n00").unwrap(), "x", json!(-2900));
+    b.write(&id, vec![moved], &[]);
+    settle(root, &[a, b]);
+    assert_eq!(a.item(&id, "a-n00").unwrap()["x"], -2900);
+    assert_eq!(a.board(&id), b.board(&id));
+}
+
+#[test]
+fn the_same_template_posed_on_two_devices_at_once_is_kept_twice_without_a_copy() {
+    let (folder, devices, id) = shared_board(2);
+    let (a, b) = (&devices[0], &devices[1]);
+    let root = folder.path();
+    let before = a.board(&id)["items"].as_array().unwrap().len();
+    // Hors ligne tous les deux : le même modèle, au même endroit, sous des identifiants neufs.
+    a.write(&id, template("a", -3000.0), &[]);
+    b.write(&id, template("b", -3000.0), &[]);
+    settle(root, &[a, b]);
+    for device in [a, b] {
+        assert_eq!(device.board(&id)["items"].as_array().unwrap().len(), before + 26);
+        assert_eq!(device.conflicts(), 0);
+        assert!(!waits(device, &id));
+    }
+    // Même contenu et même empilement des deux côtés ; rien de l'un n'a remplacé l'autre.
+    assert_eq!(a.board(&id), b.board(&id));
+    assert_eq!(stacked(a, &id), stacked(b, &id));
+    for prefix in ["a", "b"] {
+        assert_eq!(a.item(&id, &format!("{prefix}-c0")).unwrap()["title"], "Forces");
+    }
+}
+
+#[test]
+fn a_write_that_names_an_object_twice_is_refused_whole() {
+    let (_folder, devices, id) = shared_board(1);
+    let a = &devices[0];
+    let before = a.board(&id);
+    let mut posed = template("a", -3000.0);
+    posed.push(note("a-n00", 9000.0, 9000.0, "Doublon"));
+    let refused = a.store.lock().unwrap().whiteboard_write(
+        &id,
+        WhiteboardWrite {
+            items: posed,
+            ..WhiteboardWrite::default()
+        },
+    );
+    assert!(matches!(refused, Err(CoreError::InvalidContent { .. })), "{refused:?}");
+    // Refusé en entier : rien du modèle n'est entré, rien n'a bougé.
+    assert_eq!(a.board(&id), before);
+}
