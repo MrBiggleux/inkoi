@@ -818,13 +818,16 @@ et toute évolution s'y vérifie sur les trois.
 
 Ces issues restent ouvertes, au jalon « Plus tard » :
 
+- **#8** éditeur de raccourcis clavier, choix libre du couple clair/sombre ;
 - **#11** reconnaissance d'écriture ;
-- **#12** export d'un dossier en zip, import Markdown et Notion ;
-- **#16** Android ;
+- **#12** export d'un dossier en zip, émojis dans les PDF ;
+- **#16** Android, chaîne iOS, zones sûres ;
 - **#17** signature du code Windows et macOS ;
-- **#19** notifications planifiées sur mobile ;
-- **#20** tableur multi-feuilles ;
-- **#21** commandes `/` manquantes.
+- **#19** notifications planifiées sur mobile, actions dans la notification ;
+- **#21** bloc bouton, graphique à partir d'une base.
+
+Revue du 28 décembre 2026 : #15 (bases de données), #18 (accessibilité et traduction) et #20 (tableur) sont fermées,
+leurs points sont livrés ; les imports Markdown et Notion de #12 le sont aussi.
 
 ## 6. Ce que deviennent les issues existantes
 
