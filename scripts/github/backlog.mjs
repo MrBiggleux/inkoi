@@ -6400,9 +6400,8 @@ Décision de l'auteur du 9 décembre 2026, d'après le point « À décider » n
     taille: 'L',
     dependances: ['W1.3', 'W1.5'],
     contexte:
-      'Demande de l’auteur du 28 décembre 2026 : « des options de texte avancées, comme on peut les avoir sur les cartes d’un tableau Kanban ». Le texte d’un post-it, d’une forme ou d’un texte libre est aujourd’hui uni : une police, une taille, le gras et l’alignement valent pour tout l’objet. Lecture retenue, à confirmer avec l’auteur avant le lot : mise en forme à l’intérieur du texte (gras, italique, barré, listes à puces, numérotées et à cocher, liens). Décision de l’auteur du 28 décembre 2026 : ce lot passe avant la version 0.2.0-beta.20.',
+      'Demande de l’auteur du 28 décembre 2026 : « des options de texte avancées, comme on peut les avoir sur les cartes d’un tableau Kanban ». Le texte d’un post-it, d’une forme ou d’un texte libre est aujourd’hui uni : une police, une taille, le gras et l’alignement valent pour tout l’objet. Périmètre confirmé par l’auteur le 28 décembre 2026 : mise en forme à l’intérieur du texte (gras, italique, barré, listes à puces, numérotées et à cocher, liens). Décision de l’auteur du 28 décembre 2026 : ce lot passe avant la version 0.2.0-beta.20.',
     aFaire: [
-      'Confirmer avec l’auteur ce que « options avancées » recouvre, captures de la carte Kanban à l’appui, avant d’écrire le format',
       'Format du texte riche d’un objet, dans `docs/formats/whiteboard.md` : le champ `text` reste lisible par une version d’avant (texte brut), qui garde le reste tel quel',
       'Édition sur place (`ObjectEditor`) avec les raccourcis habituels (Ctrl/Cmd + B, I…), et les commandes dans la barre de la sélection, pas dans une barre de plus',
       'Une seule chaîne de rendu : l’écran, les exports PNG, SVG et PDF, l’impression et l’aperçu du bloc ({{W1.5}}, {{W1.7}}) dessinent le même texte, coupé aux mêmes endroits (`scene.ts`)',

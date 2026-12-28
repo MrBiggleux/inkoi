@@ -817,8 +817,8 @@ et toute évolution s'y vérifie sur les trois.
   Demandé le 28 décembre 2026 et attendu avant la version 0.2.0-beta.20, comme les trois suivants.
 - `feat(ink): reconnaître triangles et losanges, et redresser un tracé déjà posé` (M, W1.2). Le geste « tenir
   immobile » ne connaît que ligne, flèche, rectangle, cercle et ellipse.
-- `feat(whiteboard): texte riche dans un post-it` (L, W1.3, W1.5). Mise en forme à l'intérieur du texte ; périmètre à
-  confirmer avec l'auteur.
+- `feat(whiteboard): texte riche dans un post-it` (L, W1.3, W1.5). Gras, italique, barré, listes, cases à cocher et
+  liens à l'intérieur du texte.
 - `feat(whiteboard): tableau blanc sur toute la surface de la page, en-tête posé sur le canevas` (M, W1.2). Amende
   l'ADR 0023 § 7 (« en-tête de la page gardé ») ; pas de couverture pour ce type.
 
