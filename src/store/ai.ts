@@ -1,3 +1,4 @@
+import type { Editor } from '@tiptap/core';
 import { create } from 'zustand';
 import { AI_PROVIDER_KEY, type AiConfig } from '@/lib/ai';
 import { backend } from '@/lib/backend';
@@ -51,16 +52,19 @@ export const useAiMenu = create<{ nonce: number; open: () => void }>((set, get) 
 
 /**
  * Invite « / IA » (#21) : ouverte au curseur par la commande du menu « / ». `pos` : position dans
- * le document où la réponse sera insérée ; `at` : coin de la fenêtre à l'écran.
+ * le document où la réponse sera insérée ; `at` : coin de la fenêtre à l'écran ; `editor` : celui de la
+ * commande, seul à l'afficher (une fiche peut s'ouvrir par-dessus un document).
  */
 export const useAiPrompt = create<{
+  editor: Editor | null;
   at: { left: number; top: number } | null;
   pos: number;
-  open: (pos: number, at: { left: number; top: number }) => void;
+  open: (editor: Editor, pos: number, at: { left: number; top: number }) => void;
   close: () => void;
 }>((set) => ({
+  editor: null,
   at: null,
   pos: 0,
-  open: (pos, at) => set({ pos, at }),
-  close: () => set({ at: null }),
+  open: (editor, pos, at) => set({ editor, pos, at }),
+  close: () => set({ editor: null, at: null }),
 }));

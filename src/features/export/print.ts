@@ -7,6 +7,7 @@ import { notebookImageData } from './notebookImages';
 import { notebookPdfPrintImages, stopIfAborted } from './printPdfPages';
 import { withPageTrees } from './pageTrees';
 import { withBlockRefs } from './blockRefs';
+import { withDatabaseCharts } from './databaseCharts';
 import { withSheetCharts } from './sheetCharts';
 import { pageHeading } from './filename';
 import type { SceneScope } from '@/features/whiteboard/scene';
@@ -82,7 +83,9 @@ export async function printableHtml(
   try {
     // Images en pièces jointes (ADR 0020) : incorporées, après les blocs cités d'autres pages.
     const exported = pageToHtml(
-      await withPageImages(await withBlockRefs(await withSheetCharts(withPageTrees(page)))),
+      await withPageImages(
+        await withBlockRefs(await withDatabaseCharts(await withSheetCharts(withPageTrees(page)))),
+      ),
       pdf?.images.size ? new Map([...images!, ...pdf.images]) : images,
       decor?.images,
     );

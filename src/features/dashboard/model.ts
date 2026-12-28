@@ -4,6 +4,7 @@
  * Fonctions pures : déplacer, redimensionner, ajouter ou retirer un widget rend un nouveau contenu
  * sans chevauchement, tassé vers le haut.
  */
+import type { Property } from '@/features/database/model';
 import { uid } from '@/lib/id';
 
 export const COLUMNS = 12;
@@ -46,6 +47,20 @@ export type AggregateOp = 'count' | 'sum' | 'avg' | 'min' | 'max';
 export const AGGREGATE_OPS: readonly AggregateOp[] = ['count', 'sum', 'avg', 'min', 'max'];
 export type Bucket = 'day' | 'week' | 'month' | 'year';
 export const BUCKETS: readonly Bucket[] = ['day', 'week', 'month', 'year'];
+
+/** Propriétés calculées par l'interface : le cœur ne sait ni les agréger ni les regrouper. */
+const COMPUTED = new Set(['formula', 'relation', 'rollup']);
+
+/** Propriétés qu'une requête peut lire. */
+export const usableProperties = (properties: Property[]) =>
+  properties.filter((p) => !COMPUTED.has(p.type));
+
+/** Propriétés par lesquelles un graphique peut regrouper les lignes. */
+export const groupableProperties = (properties: Property[]) =>
+  usableProperties(properties).filter((p) => p.type !== 'files' && p.type !== 'title');
+
+/** Groupes d'un graphique ; les suivants sont réunis dans « Autres ». */
+export const CHART_GROUPS = 12;
 
 /** Ce que le cœur calcule pour un widget en plus du nombre de lignes (`summarize_rows`). */
 export interface SummarySpec {

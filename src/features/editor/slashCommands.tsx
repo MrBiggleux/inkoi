@@ -591,6 +591,12 @@ const GROUPS: [SlashGroup, Spec[]][] = [
         keywords: ['graphique', 'chart', 'tableur', 'spreadsheet', 'excel', 'courbe', 'barres'],
         run: (e, r) => insertBlock(e, r, { type: 'sheetChart' }),
       },
+      {
+        id: 'databaseChart',
+        icon: '📈',
+        keywords: ['graphique', 'chart', 'base', 'database', 'statistiques', 'courbe', 'anneau'],
+        run: (e, r) => insertBlock(e, r, { type: 'databaseChart' }),
+      },
     ],
   ],
   [
@@ -604,7 +610,7 @@ const GROUPS: [SlashGroup, Spec[]][] = [
         run: (e, r) => {
           e.chain().focus().deleteRange(r).run();
           const at = e.view.coordsAtPos(r.from);
-          useTableGrid.getState().open({ left: at.left, top: at.bottom + 6 });
+          useTableGrid.getState().open(e, { left: at.left, top: at.bottom + 6 });
         },
       },
       {
@@ -686,7 +692,7 @@ const GROUPS: [SlashGroup, Spec[]][] = [
         run: (e, r) => {
           e.chain().focus().deleteRange(r).run();
           const at = e.view.coordsAtPos(r.from);
-          useAiPrompt.getState().open(r.from, { left: at.left, top: at.bottom + 6 });
+          useAiPrompt.getState().open(e, r.from, { left: at.left, top: at.bottom + 6 });
         },
       },
       {

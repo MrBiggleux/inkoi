@@ -1,11 +1,12 @@
 /** Vue des blocs « Citation de bloc » et « Bloc synchronisé » (#21, nœud : `blockRef.tsx`). */
 import { NodeViewWrapper, type ReactNodeViewProps } from '@tiptap/react';
 import { ArrowLeft, ExternalLink, Quote, RefreshCw } from 'lucide-react';
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PageIcon } from '@/components/PageIcon';
 import { isLockedJournal } from '@/features/ai/chat';
 import { describeError, useT, type MessageKey } from '@/i18n';
 import { backend } from '@/lib/backend';
+import type { PageSummary } from '@/lib/types';
 import { useLibrary } from '@/store/library';
 import { openBlock } from '@/store/searchTarget';
 import { toast } from '@/store/toasts';
@@ -17,6 +18,7 @@ import {
   findBlock,
   type CitableBlock,
 } from './blockRefs';
+import { InlinePagePicker, pickerKeys } from './InlinePagePicker';
 import { currentPageId } from './pageLinks';
 import { opener } from '@/app/pageOpener';
 import { foldedIncludes, foldQuery } from '@/lib/fold';
@@ -33,96 +35,6 @@ const TYPE_LABELS: Partial<Record<string, MessageKey>> = {
   mermaid: 'editor.blockRef.types.diagram',
   drawing: 'editor.blockRef.types.drawing',
 };
-
-/**
- * Clavier d'un choix (docs/UI.md §4) : les flèches passent du champ à la liste et d'un choix à
- * l'autre, Échap revient d'un pas (`onEscape` : étape précédente, ou abandon du bloc).
- */
-function pickerKeys(event: KeyboardEvent<HTMLDivElement>, onEscape: () => void) {
-  if (event.key === 'Escape') {
-    event.preventDefault();
-    event.stopPropagation();
-    onEscape();
-    return;
-  }
-  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-  const stops = [...event.currentTarget.querySelectorAll<HTMLElement>('input, .menu-item')];
-  const next =
-    stops[
-      stops.indexOf(document.activeElement as HTMLElement) + (event.key === 'ArrowDown' ? 1 : -1)
-    ];
-  if (!next) return;
-  event.preventDefault();
-  event.stopPropagation();
-  next.focus();
-}
-
-/** Pages proposées : documents, sauf la page en cours et les entrées d'un journal verrouillé. */
-function PagePicker({
-  currentId,
-  onPick,
-  onCancel,
-}: {
-  currentId: string | null;
-  onPick: (id: string) => void;
-  /** Échap : le bloc, encore vide, est retiré. */
-  onCancel: () => void;
-}) {
-  const t = useT();
-  const pages = useWorkspace((s) => s.pages);
-  const metas = useLibrary((s) => s.metas);
-  const [query, setQuery] = useState('');
-  const choices = useMemo(() => {
-    const q = foldQuery(query);
-    return pages
-      .filter(
-        (p) =>
-          p.kind === 'document' &&
-          p.id !== currentId &&
-          !isLockedJournal(metas.get(p.id)?.appearance) &&
-          foldedIncludes(p.title || t('common.untitled'), q),
-      )
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-      .slice(0, 8);
-  }, [pages, metas, query, currentId, t]);
-  return (
-    <div className="block-ref-picker" onKeyDown={(e) => pickerKeys(e, onCancel)}>
-      <p className="block-ref-step">{t('editor.blockRef.choosePage')}</p>
-      <input
-        className="input"
-        autoFocus
-        value={query}
-        placeholder={t('editor.blockRef.searchPage')}
-        aria-label={t('editor.blockRef.searchPage')}
-        onChange={(e) => setQuery(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' && choices[0]) {
-            e.preventDefault();
-            onPick(choices[0].id);
-          }
-        }}
-      />
-      {choices.length === 0 ? (
-        <p className="hint">{t('editor.blockRef.noPage')}</p>
-      ) : (
-        <div className="block-ref-choices" role="list">
-          {choices.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              role="listitem"
-              className="menu-item"
-              onClick={() => onPick(p.id)}
-            >
-              <PageIcon kind={p.kind} icon={p.icon} size={16} />
-              <span className="block-ref-choice-text">{p.title || t('common.untitled')}</span>
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
 
 /** Blocs de la page choisie, filtrables ; un clic cite le bloc (et lui pose un identifiant). */
 function BlockPicker({
@@ -223,6 +135,14 @@ export function BlockRefView({
   const locked = useLibrary((s) =>
     pageId ? isLockedJournal(s.metas.get(pageId)?.appearance) : false,
   );
+  // Pages citables : documents, sauf la page en cours et les entrées d'un journal verrouillé.
+  const metas = useLibrary((s) => s.metas);
+  const currentId = currentPageId(editor);
+  const citable = useCallback(
+    (p: PageSummary) =>
+      p.kind === 'document' && p.id !== currentId && !isLockedJournal(metas.get(p.id)?.appearance),
+    [metas, currentId],
+  );
   const [content, setContent] = useState<unknown>(undefined);
   const [busy, setBusy] = useState(false);
 
@@ -271,8 +191,10 @@ export function BlockRefView({
   if (!pageId)
     return (
       <NodeViewWrapper className="block-ref picking" contentEditable={false}>
-        <PagePicker
-          currentId={currentPageId(editor)}
+        <InlinePagePicker
+          accept={citable}
+          label={t('editor.blockRef.choosePage')}
+          none={t('editor.blockRef.noPage')}
           onPick={(id) => updateAttributes({ pageId: id, blockId: null })}
           onCancel={() => {
             deleteNode();

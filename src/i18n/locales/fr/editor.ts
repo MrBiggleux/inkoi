@@ -73,6 +73,10 @@ export const editor = {
         title: 'Graphique de tableur',
         hint: 'Un graphique d’un tableur, à jour avec ses données',
       },
+      databaseChart: {
+        title: 'Graphique de base',
+        hint: 'Les lignes d’une base comptées ou additionnées, à jour',
+      },
       ai: {
         title: 'Demander à l’IA',
         hint: 'Écrire un plan, une liste, un tableau ; résumer ou poursuivre la page',

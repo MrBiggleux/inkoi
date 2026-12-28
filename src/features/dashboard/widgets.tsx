@@ -9,7 +9,14 @@ import { localToday } from '@/features/database/relativeDates';
 import { useLocale, useT, type MessageKey } from '@/i18n';
 import type { WidgetResult } from '@/lib/types';
 import { useWorkspace } from '@/store/workspace';
-import { cellDisplay, chartData, formatNumber, timelineItems, type TimelineItem } from './format';
+import {
+  cellDisplay,
+  chartData,
+  formatNumber,
+  measureName,
+  timelineItems,
+  type TimelineItem,
+} from './format';
 import type { AggregateOp, ChartKind, Widget } from './model';
 import { useHeight } from './useHeight';
 import { pageOpener } from '@/app/pageOpener';
@@ -73,10 +80,7 @@ export function ChartBody({ widget, result }: BodyProps) {
   const kind = ((widget.view as { chart?: ChartKind }).chart ?? 'bar') as ChartKind;
   const bucket = widget.query?.groupBy?.bucket;
   const op = opOf(widget);
-  const name =
-    op === 'count'
-      ? t('dashboard.aggregates.count')
-      : t(`dashboard.captions.${op}` as MessageKey, { property: result.aggregated?.name ?? '' });
+  const name = measureName(op, result, t);
   const data = useMemo(
     () => chartData(result, name, bucket, t, locale),
     [result, name, bucket, t, locale],

@@ -1,5 +1,6 @@
 import type { Editor } from '@tiptap/core';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { useT } from '@/i18n';
 import { insertTable } from './blocks';
 import { GRID_COLS, GRID_ROWS, useTableGrid } from './tableGridStore';
@@ -44,6 +45,8 @@ export function TableGrid({
       onPick(size.rows, size.cols);
     } else if (e.key === 'Escape' && onCancel) {
       e.preventDefault();
+      // La grille seule se ferme, pas la fiche ouverte dessous.
+      e.stopPropagation();
       onCancel();
     }
   };
@@ -87,7 +90,7 @@ export function TableGrid({
 
 /** Grille ouverte au curseur par « / Tableau », fermée par Échap ou un clic à côté. */
 export function TableGridHost({ editor }: { editor: Editor }) {
-  const at = useTableGrid((s) => s.at);
+  const at = useTableGrid((s) => (s.editor === editor ? s.at : null));
   const close = useTableGrid((s) => s.close);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -100,7 +103,9 @@ export function TableGridHost({ editor }: { editor: Editor }) {
   }, [at, close]);
   if (!at) return null;
   const left = Math.min(at.left, window.innerWidth - 240);
-  return (
+  // Astuce React : un portail sort la grille du volet d'une fiche, dont l'animation (`transform`)
+  // fausserait `position: fixed` ; ses événements remontent quand même par l'arbre React.
+  return createPortal(
     <div ref={box} className="table-grid-popover" style={{ left, top: at.top }}>
       <TableGrid
         autoFocus
@@ -113,6 +118,7 @@ export function TableGridHost({ editor }: { editor: Editor }) {
           editor.commands.focus();
         }}
       />
-    </div>
+    </div>,
+    document.body,
   );
 }

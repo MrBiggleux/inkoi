@@ -77,6 +77,16 @@ export const dashboard: Messages['dashboard'] = {
     yes: 'Označeno',
     no: 'Nije označeno',
   },
+  /** Graphique d'une base dans un document (#21). */
+  embed: {
+    choose: 'Baza grafikona',
+    settings: 'Podešavanja grafikona',
+    openBase: 'Otvori bazu',
+    deleted: 'Obrisana baza',
+    by: '{measure} po „{group}”',
+    noGroup: 'Ova baza još nema svojstvo za grupisanje redova: dodajte ga, pa podesite grafikon.',
+    exported: 'Grafikon „{title}” (podaci iz baze)',
+  },
   chartTable: 'Vrednosti grafikona „{title}”',
   group: 'Grupa',
   value: 'Vrednost',

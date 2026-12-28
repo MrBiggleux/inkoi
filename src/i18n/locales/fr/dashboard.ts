@@ -75,6 +75,17 @@ export const dashboard = {
     yes: 'Coché',
     no: 'Non coché',
   },
+  /** Graphique d'une base dans un document (#21). */
+  embed: {
+    choose: 'Base du graphique',
+    settings: 'Régler le graphique',
+    openBase: 'Ouvrir la base',
+    deleted: 'Base supprimée',
+    by: '{measure} par « {group} »',
+    noGroup:
+      'Cette base n’a pas encore de propriété pour regrouper ses lignes : ajoutez-en une, puis réglez le graphique.',
+    exported: 'Graphique « {title} » (données de la base)',
+  },
   chartTable: 'Valeurs du graphique « {title} »',
   group: 'Groupe',
   value: 'Valeur',

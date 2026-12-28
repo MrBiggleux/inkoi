@@ -14,7 +14,10 @@ import { useBase } from './useBase';
 import {
   AGGREGATE_OPS,
   BUCKETS,
+  CHART_GROUPS,
   CHART_KINDS,
+  groupableProperties,
+  usableProperties,
   type AggregateOp,
   type Bucket,
   type ChartKind,
@@ -23,8 +26,6 @@ import {
   type WidgetType,
 } from './model';
 
-/** Propriétés calculées par l'interface : le cœur ne sait ni les agréger ni les regrouper. */
-const COMPUTED = new Set(['formula', 'relation', 'rollup']);
 const MAX_LIMIT = 200;
 
 /** Taille d'un widget neuf, selon son type (colonnes × lignes de la grille). */
@@ -45,11 +46,14 @@ export type DraftWidget = Omit<Widget, 'x' | 'y'> & { id?: string; x?: number; y
 export function WidgetDialog({
   initial,
   kind,
+  heading,
   onClose,
   onSave,
 }: {
   initial: Widget | null;
   kind: WidgetType | null;
+  /** Titre de la fenêtre hors d'un tableau de bord (graphique d'un document). */
+  heading?: string;
   onClose: () => void;
   onSave: (widget: DraftWidget, isNew: boolean) => void;
 }) {
@@ -76,10 +80,10 @@ export function WidgetDialog({
   const pages = useWorkspace((s) => s.pages);
   const bases = useMemo(() => pages.filter((p: PageSummary) => p.kind === 'database'), [pages]);
   const { views, properties } = useBase(baseId);
-  const usable = properties.filter((p) => !COMPUTED.has(p.type));
+  const usable = usableProperties(properties);
   const numbers = usable.filter((p) => p.type === 'number');
   const dates = usable.filter((p) => p.type === 'date');
-  const groupable = usable.filter((p) => p.type !== 'files' && p.type !== 'title');
+  const groupable = groupableProperties(properties);
   const shown = usable.filter((p) => p.type !== 'title');
   // Choix par défaut tant que l'utilisateur n'a rien choisi (première propriété qui convient).
   const pick = (id: string, list: Property[]) =>
@@ -122,7 +126,11 @@ export function WidgetDialog({
           aggregate,
           groupBy:
             type === 'chart'
-              ? { propertyId: groupBy, bucket: group?.type === 'date' ? bucket : null, limit: 12 }
+              ? {
+                  propertyId: groupBy,
+                  bucket: group?.type === 'date' ? bucket : null,
+                  limit: CHART_GROUPS,
+                }
               : null,
           rows:
             type === 'list'
@@ -166,7 +174,7 @@ export function WidgetDialog({
     <Modal
       open
       onClose={onClose}
-      title={initial ? t('dashboard.editor.editTitle') : t('dashboard.editor.addTitle')}
+      title={heading ?? t(initial ? 'dashboard.editor.editTitle' : 'dashboard.editor.addTitle')}
       closeLabel={t('common.close')}
       footer={
         <>

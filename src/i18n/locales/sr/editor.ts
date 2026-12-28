@@ -64,6 +64,10 @@ export const editor: Messages['editor'] = {
         title: 'Grafikon iz tabele',
         hint: 'Grafikon iz tabele, ažuran sa njenim podacima',
       },
+      databaseChart: {
+        title: 'Grafikon iz baze',
+        hint: 'Redovi baze, prebrojani ili sabrani, uvek ažurni',
+      },
       ai: {
         title: 'Pitajte AI',
         hint: 'Napišite plan, listu, tabelu; sažmite ili nastavite stranicu',

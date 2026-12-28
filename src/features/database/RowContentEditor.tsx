@@ -15,6 +15,8 @@ import { documentExtensions } from '@/features/editor/extensions';
 import { returnPendingImages } from '@/features/editor/imagePending';
 import { flashBlock } from '@/features/editor/searchFlash';
 import { SpecialCharsDialog } from '@/features/editor/SpecialCharsDialog';
+import { TableGridHost } from '@/features/editor/tableGrid';
+import { AiSlashPrompt } from '@/features/ai/AiSlashPrompt';
 import { useT } from '@/i18n';
 import { describeError } from '@/i18n/errors';
 import { backend } from '@/lib/backend';
@@ -290,6 +292,9 @@ function Editor({
       <EditorContent editor={editor} />
       {/* Caractères spéciaux, depuis le menu « / » de ce contenu. */}
       <SpecialCharsDialog editor={editor} />
+      {/* « / Tableau » et « / IA », comme dans un document. */}
+      {editor && <TableGridHost editor={editor} />}
+      {editor && <AiSlashPrompt editor={editor} />}
     </>
   );
 }

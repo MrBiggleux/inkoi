@@ -6,7 +6,7 @@
 import { formatDate } from '@/features/database/values';
 import type { MessageKey } from '@/i18n';
 import type { SummaryColumn, SummaryGroup, SummaryRow, WidgetResult } from '@/lib/types';
-import type { Bucket } from './model';
+import type { AggregateOp, Bucket } from './model';
 
 type Translate = (key: MessageKey, values?: Record<string, string | number>) => string;
 
@@ -63,6 +63,25 @@ export function groupLabel(
       return group.label || group.key;
   }
 }
+
+/** Nom de ce que mesure un widget : « Nombre de lignes », « Somme de « Budget » »… */
+export const measureName = (op: AggregateOp, result: WidgetResult, t: Translate): string =>
+  op === 'count'
+    ? t('dashboard.aggregates.count')
+    : t(`dashboard.captions.${op}`, { property: result.aggregated?.name ?? '' });
+
+/** Message d'un widget que le cœur n'a pas pu calculer (`WidgetResult.error`). */
+export function errorKey(code: string): MessageKey {
+  return Object.hasOwn(ERRORS, code) ? ERRORS[code] : 'dashboard.errors.failed';
+}
+const ERRORS: Record<string, MessageKey> = {
+  pageNotFound: 'dashboard.errors.pageNotFound',
+  notDatabase: 'dashboard.errors.notDatabase',
+  viewNotFound: 'dashboard.errors.viewNotFound',
+  propertyNotFound: 'dashboard.errors.propertyNotFound',
+  unsupportedQuery: 'dashboard.errors.unsupportedQuery',
+  unknownSource: 'dashboard.errors.unknownSource',
+};
 
 /** Données du graphique : un libellé et une valeur par groupe (une seule série). */
 export function chartData(

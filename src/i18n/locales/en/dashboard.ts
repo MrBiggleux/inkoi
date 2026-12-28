@@ -77,6 +77,17 @@ export const dashboard: Messages['dashboard'] = {
     yes: 'Checked',
     no: 'Unchecked',
   },
+  /** Graphique d'une base dans un document (#21). */
+  embed: {
+    choose: 'Database of the chart',
+    settings: 'Chart settings',
+    openBase: 'Open the database',
+    deleted: 'Deleted database',
+    by: '{measure} by “{group}”',
+    noGroup:
+      'This database has no property to group its rows by yet: add one, then set up the chart.',
+    exported: 'Chart “{title}” (database data)',
+  },
   chartTable: 'Values of the chart “{title}”',
   group: 'Group',
   value: 'Value',

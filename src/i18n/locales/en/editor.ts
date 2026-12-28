@@ -64,6 +64,10 @@ export const editor: Messages['editor'] = {
         title: 'Spreadsheet chart',
         hint: 'A chart from a spreadsheet, kept up to date with its data',
       },
+      databaseChart: {
+        title: 'Database chart',
+        hint: 'The rows of a database, counted or summed, kept up to date',
+      },
       ai: {
         title: 'Ask AI',
         hint: 'Write an outline, a list, a table; summarize or continue the page',

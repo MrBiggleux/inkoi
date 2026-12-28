@@ -395,9 +395,10 @@ function simplify(node: PMNode): PMNode[] {
       return inner();
     case 'table':
       return [{ type: 'dataTable', attrs: { table: docTable(node) } }];
-    case 'sheetChart': {
-      // Graphique de tableur (#20) : son titre, puis ses données en tableau (lues dans le tableur
-      // par `withSheetCharts` au moment de l'export).
+    case 'sheetChart':
+    case 'databaseChart': {
+      // Graphique de tableur (#20) ou de base (#21) : son titre, puis ses données en tableau (lues
+      // par `withSheetCharts` et `withDatabaseCharts` au moment de l'export).
       const resolved = node.attrs?.resolved as ResolvedChart | null | undefined;
       if (!resolved) return [];
       const { labels, series } = resolved.data;
@@ -413,9 +414,15 @@ function simplify(node: PMNode): PMNode[] {
         {
           type: 'paragraph',
           content: [
-            textNode(t('spreadsheet.embed.exported', { title: resolved.title }), [
-              { type: 'italic' },
-            ]),
+            textNode(
+              t(
+                node.type === 'sheetChart'
+                  ? 'spreadsheet.embed.exported'
+                  : 'dashboard.embed.exported',
+                { title: resolved.title },
+              ),
+              [{ type: 'italic' }],
+            ),
           ],
         },
         { type: 'dataTable', attrs: { table } },

@@ -164,7 +164,7 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   (comparaisons, texte, formule, échelle de couleurs, barres de données ; reprise par les exports), **import et
   export Excel (.xlsx)** : feuilles, formules, formats, couleurs, largeurs et règles conditionnelles, relu par
   LibreOffice, **graphique d’un tableur dans un document** (bloc « / », à jour avec
-  ses données)
+  ses données), comme le **graphique d’une base** (calcul, regroupement, forme et vue au choix)
 - ✍️ **Carnets manuscrits** de plusieurs pages (miniatures pour aller, insérer, **dupliquer une page entière ou vierge**
   (son papier, sa taille et son fond PDF : la page d'un planificateur se réutilise sans réimporter le PDF), réordonner, supprimer ; zoom Ctrl +
   molette, pincer ou boutons ; papier par page) ; **lasso** pour déplacer, redimensionner, pivoter, recolorer, dupliquer

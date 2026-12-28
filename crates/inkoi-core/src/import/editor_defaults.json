@@ -8,6 +8,7 @@
     "codeBlock": { "command": false },
     "confluenceList": { "kind": "favourites" },
     "confluencePage": { "reference": "", "status": "loading" },
+    "databaseChart": { "chart": "bar", "op": "count", "title": "" },
     "dateMention": { "date": "", "done": false, "reminder": "none" },
     "details": { "open": false },
     "drawing": { "height": 360, "paper": "blank", "strokes": [] },

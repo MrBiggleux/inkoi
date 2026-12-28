@@ -52,6 +52,7 @@ import {
   type WidgetType,
 } from './model';
 import type { JiraSnapshot } from './jira';
+import { errorKey } from './format';
 import { WidgetDialog, type DraftWidget } from './WidgetDialog';
 import { ChartBody, ListBody, MetricBody, TimelineBody } from './widgets';
 import './dashboard.css';
@@ -550,10 +551,9 @@ function WidgetBody({
     return <p className="faint">{running ? t('dashboard.computing') : '—'}</p>;
   }
   if (result.error) {
-    const code = result.error as keyof typeof ERRORS;
     return (
       <p className="dashboard-error" role="note">
-        {t(ERRORS[code] ?? ERRORS.failed)}
+        {t(errorKey(result.error))}
       </p>
     );
   }
@@ -569,13 +569,3 @@ function WidgetBody({
       return <MetricBody widget={widget} result={result} />;
   }
 }
-
-const ERRORS = {
-  pageNotFound: 'dashboard.errors.pageNotFound',
-  notDatabase: 'dashboard.errors.notDatabase',
-  viewNotFound: 'dashboard.errors.viewNotFound',
-  propertyNotFound: 'dashboard.errors.propertyNotFound',
-  unsupportedQuery: 'dashboard.errors.unsupportedQuery',
-  unknownSource: 'dashboard.errors.unknownSource',
-  failed: 'dashboard.errors.failed',
-} as const;

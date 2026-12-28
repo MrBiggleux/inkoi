@@ -1,6 +1,7 @@
 import type { Editor } from '@tiptap/core';
 import { FileText, Sparkles, Square } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   cleanAnswer,
   PAGE_PROMPTS,
@@ -45,7 +46,7 @@ type State =
  */
 export function AiSlashPrompt({ editor }: { editor: Editor }) {
   const t = useT();
-  const at = useAiPrompt((s) => s.at);
+  const at = useAiPrompt((s) => (s.editor === editor ? s.at : null));
   const pos = useAiPrompt((s) => s.pos);
   const closePrompt = useAiPrompt((s) => s.close);
   const provider = useAi((s) => s.config?.provider);
@@ -127,7 +128,8 @@ export function AiSlashPrompt({ editor }: { editor: Editor }) {
     close();
   };
 
-  return (
+  // Portail : dans le volet d'une fiche, `position: fixed` serait faussé (voir `TableGridHost`).
+  return createPortal(
     <div
       ref={box}
       className="ai-slash"
@@ -261,6 +263,7 @@ export function AiSlashPrompt({ editor }: { editor: Editor }) {
           </div>
         </div>
       )}
-    </div>
+    </div>,
+    document.body,
   );
 }

@@ -40,6 +40,7 @@ import { NestingKeys } from './nestingKeys';
 import { DiagramBlock } from './diagramBlock';
 import { PageContext, pageLinkExtensions } from './pageLinks';
 import { PortfolioEmbed } from './portfolioEmbed';
+import { DatabaseChart } from './databaseChart';
 import { SheetChart } from './sheetChart';
 import { blockRefExtensions } from './blockRef';
 import { SearchFlash } from './searchFlash';
@@ -179,6 +180,7 @@ export function documentExtensions(
     DatabaseInline,
     PortfolioEmbed,
     SheetChart,
+    DatabaseChart,
     // Citation de bloc et bloc synchronisé (#21), avec l'identifiant stable des blocs cités.
     ...blockRefExtensions,
     ...mentionExtensions,

@@ -1057,7 +1057,11 @@ feuilles géantes) ; `src/lib/formula/excel.ts` traduit les formules (noms angla
 l'interface à l'import). Testé sur un fichier réenregistré par LibreOffice (`fixtures/libreoffice.xlsx`). Graphique d'un tableur dans un document : bloc
 `sheetChart` (`editor/sheetChart.tsx`, vue `spreadsheet/SheetChartView.tsx`) qui ne garde que `pageId` et `chartId` ;
 les données sont recalculées depuis le tableur (`embed.ts`) à l'affichage, et à l'export par `withSheetCharts`
-(`export/sheetCharts.ts`), qui les rend en tableau. Le même
+(`export/sheetCharts.ts`), qui les rend en tableau. Graphique d'une base (#21) : bloc
+`databaseChart` (`editor/databaseChart.tsx`, vue `dashboard/DatabaseChartView.tsx`), dont les attributs sont le seul
+réglage ; `dashboard/embed.ts` en fait un widget « Graphique », calculé par `dashboard_run`, dessiné par `ChartBody` et
+réglé par `WidgetDialog` comme dans un tableau de bord ; `withDatabaseCharts` (`export/databaseCharts.ts`) le résout à
+l'export, tous les graphiques en une demande. Le même
 moteur sert au tableur, aux propriétés « Formule » des bases (`prop("Prix")`) et aux blocs
 de calcul des documents.
 
