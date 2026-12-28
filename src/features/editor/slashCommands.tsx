@@ -14,6 +14,7 @@ import { floatingMenu, type MenuChoice } from './floatingMenu';
 import { dateMentionContent } from './mentions';
 import type { DividerVariant } from './pageLayout';
 import { openSpecialChars } from './specialChars';
+import { armSetup } from '@/features/actionButton/setup';
 import { useTableGrid } from './tableGridStore';
 import { createSubpage } from './pageLinks';
 import { presetAttrs } from './callouts';
@@ -706,6 +707,12 @@ const GROUPS: [SlashGroup, Spec[]][] = [
         icon: '🎙',
         keywords: ['vocal', 'voix', 'voice', 'audio', 'dictaphone', 'micro', 'enregistrer', 'son'],
         run: (e, r) => insertBlock(e, r, { type: 'attachment', attrs: { record: true } }),
+      },
+      {
+        id: 'actionButton',
+        icon: '🔘',
+        keywords: ['bouton', 'button', 'modele', 'template', 'action', 'connecteur', 'dugme'],
+        run: (e, r) => (armSetup(), insertBlock(e, r, { type: 'actionButton' })),
       },
       {
         id: 'command',

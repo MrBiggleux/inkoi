@@ -46,6 +46,24 @@ pub const READS: &[(&str, &[&str])] = &[
         "github",
         &["resolve", "rate_limit", "commit_pull_request", "pull_request"],
     ),
+    // Actions (exécutions, journaux), alertes de sécurité et PR de plusieurs dépôts : `GET` ou
+    // requête GraphQL sans mutation. Décision de l'auteur, 28 décembre 2026.
+    (
+        "github",
+        &[
+            "open_pull_requests",
+            "workflow_runs",
+            "workflow_run",
+            "run_jobs",
+            "job_log",
+            "security_alerts",
+            "code_scanning_alerts",
+            "code_scanning_alert",
+            "code_scanning_instances",
+            "sarif_status",
+            "issue_snapshots",
+        ],
+    ),
     (
         "jira",
         &[
@@ -376,6 +394,54 @@ mod tests {
         assert!(!is_read("jira", "transition"));
         assert!(!is_read("github", "une_action_future"));
         assert!(!is_read("webhooks", "send"));
+    }
+
+    /// Écritures de GitHub, une à une : une action ajoutée au kit ou à Inkoi n'est ni ici ni dans
+    /// [`READS`], et fait échouer l'essai qui suit. À ranger après avoir lu son code.
+    const GITHUB_WRITES: &[&str] = &[
+        "add_to_project",
+        "comment_issue",
+        "comment_pull_request",
+        "create_issue",
+        "move_project_item",
+        "reply_thread",
+        "resolve_thread",
+        "set_file_viewed",
+        "submit_review",
+        "update_code_scanning_alert",
+        "update_issue",
+        "upload_sarif",
+    ];
+
+    /// Le vrai registre, tout activé : chaque action de GitHub est classée, dans un seul sens.
+    #[test]
+    fn every_github_action_is_classified() {
+        let client = bestiaire_net::ClientConfig::new(bestiaire_net::AppIdentity::new("Inkoi", "0.1.0"));
+        let mut list = crate::registry(&client).list();
+        list.iter_mut().for_each(|c| c.enabled = true);
+        let tools = catalog(&list);
+        let github: Vec<_> = tools.iter().filter(|t| t.connector == "github").collect();
+        let mut writes: Vec<_> = github.iter().filter(|t| t.write).map(|t| t.action.as_str()).collect();
+        let mut known = GITHUB_WRITES.to_vec();
+        writes.sort_unstable();
+        known.sort_unstable();
+        assert_eq!(writes, known);
+        for action in [
+            "open_pull_requests",
+            "workflow_runs",
+            "workflow_run",
+            "run_jobs",
+            "job_log",
+            "security_alerts",
+            "code_scanning_alerts",
+            "code_scanning_alert",
+            "code_scanning_instances",
+            "sarif_status",
+            "issue_snapshots",
+        ] {
+            assert!(is_read("github", action), "{action}");
+            assert!(github.iter().any(|t| t.action == action && !t.write), "{action}");
+        }
     }
 
     /// Critère de l'issue : aucune écriture sans confirmation.

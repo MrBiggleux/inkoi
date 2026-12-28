@@ -92,7 +92,7 @@ export const ai = {
     refuse: 'Refuser',
     logTitle: 'Journal des actions des outils',
     logHint:
-      "Chaque appel d'un outil par l'assistant : lecture ou écriture, accepté, refusé ou bloqué. Gardé sur cet appareil (200 entrées au plus).",
+      "Chaque appel d'un outil par l'assistant ou par un bouton : lecture ou écriture, accepté, refusé ou bloqué. Gardé sur cet appareil (200 entrées au plus).",
     emptyLog: "Aucune action pour l'instant.",
     clearLog: 'Effacer le journal',
     clearLogTitle: 'Effacer le journal des actions des outils ?',

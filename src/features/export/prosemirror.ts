@@ -435,6 +435,9 @@ function simplify(node: PMNode): PMNode[] {
       return confluenceCollection(node);
     case 'githubPullRequests':
       return githubPullsCollection(node);
+    case 'actionButton':
+      // Un bouton n'agit que dans l'application.
+      return [];
     case 'confluencePage':
       return confluenceCard(node);
     case 'pageLink':

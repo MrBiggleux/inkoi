@@ -1065,6 +1065,17 @@ l'export, tous les graphiques en une demande. Le même
 moteur sert au tableur, aux propriétés « Formule » des bases (`prop("Prix")`) et aux blocs
 de calcul des documents.
 
+## Bouton (#21)
+
+Bloc `actionButton` (`editor/actionButton.tsx`, `src/features/actionButton/`), réglé dans une fenêtre et relu par
+`readButton` : un document peut venir d'ailleurs. **Modèle** : `runTemplate.ts` insère les blocs d'un document sous le
+bouton (sans leurs `blockId`), ou crée une sous-page (`createTree`) et son lien. **Action de connecteur** : catalogue
+`ai_tools`, écritures seulement ; `toolFields` tire le formulaire du JSON Schema ; `RunToolDialog` montre tout ce qui part
+et appelle `ai_tool_run` avec `confirmed` (règle et journal du cœur, communs avec l'assistant). Le focus n'y arrive
+jamais sur « Envoyer », et une touche tenue n'appuie qu'une fois (`ignoreRepeat`) : deux appuis sur Entrée n'envoient rien. Un paramètre que le
+schéma ne connaît pas ne part pas. Les webhooks sont écartés : leur adresse est un secret, et les paramètres sont gardés
+dans le document et dans le journal. Les exports l'ignorent.
+
 ## Rappels
 
 Les **tâches** (#98, `crates/inkoi-core/src/tasks.rs`, migration n° 9) sont matérialisées dans la table `tasks` :
@@ -3385,7 +3396,8 @@ réexportent et gardent l'état, le collage et les demandes groupées). `crates/
   PR enregistrées dans le document, exportées en tableau (`githubPullsCollection`).
 - **Outils de l'IA** (C4b.1) : les actions des connecteurs activés, proposées au modèle dans l'Assistant (interrupteur
   désactivé par défaut). Règle dans `inkoi_connectors::ai_tools` (testée) : catalogue tiré des manifestes (`connecteur__action`,
-  JSON Schema des manifestes), actions de compte cachées (`HIDDEN`), lectures listées par connecteur (`READS`) — **toute autre
+  JSON Schema des manifestes), actions de compte cachées (`HIDDEN`), lectures listées par connecteur (`READS`, dont
+  les exécutions, journaux de jobs et alertes de sécurité de GitHub ; un essai oblige à classer toute action de GitHub) — **toute autre
   action est une écriture** — et `authorize` : une écriture sans `confirmed` est bloquée. Commandes (`src-tauri/src/ai_tools.rs`) :
   `ai_tools`, `ai_converse` (un tour en flux, `Ai::stream` du kit, outils compris ; rien n'est exécuté), `ai_tool_run` (même
   chemin que `connectors_invoke`, journal `ai.toolLog` de 200 entrées), `ai_tool_log(_clear)`. Boucle de conversation pure

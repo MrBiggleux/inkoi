@@ -88,7 +88,7 @@ export const ai: Messages['ai'] = {
     refuse: 'Odbij',
     logTitle: 'Dnevnik akcija alata',
     logHint:
-      'Svaki poziv alata od strane asistenta: čitanje ili upis, prihvaćen, odbijen ili blokiran. Čuva se na ovom uređaju (najviše 200 unosa).',
+      'Svaki poziv alata od strane asistenta ili dugmeta: čitanje ili upis, prihvaćen, odbijen ili blokiran. Čuva se na ovom uređaju (najviše 200 unosa).',
     emptyLog: 'Još nema akcija.',
     clearLog: 'Obriši dnevnik',
     clearLogTitle: 'Obrisati dnevnik akcija alata?',

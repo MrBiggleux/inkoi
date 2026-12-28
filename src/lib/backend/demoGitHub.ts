@@ -36,7 +36,41 @@ import { demoContributorStats } from './demoGitHubStats';
  * Chargé avec `demo.ts` : n'importe que des types et `errors.ts` (scripts/check-bundle.mjs).
  */
 
-const action = (id: string): ActionSpec => ({ id, title: id, description: '', inputSchema: {} });
+const text = { type: 'string' };
+const strings = { type: 'array', items: text };
+const issueNumber = { type: 'integer', minimum: 1 };
+/** Paramètres des écritures qu'un bouton peut lancer (#21), comme le manifeste du kit. */
+const WRITES: Record<string, { title: string; inputSchema: Record<string, unknown> }> = {
+  create_issue: {
+    title: 'Créer une issue',
+    inputSchema: {
+      type: 'object',
+      required: ['repo', 'title'],
+      properties: {
+        accountId: text,
+        repo: text,
+        title: text,
+        body: text,
+        labels: strings,
+        assignees: strings,
+      },
+    },
+  },
+  comment_issue: {
+    title: 'Commenter une issue',
+    inputSchema: {
+      type: 'object',
+      required: ['repo', 'number', 'body'],
+      properties: { accountId: text, repo: text, number: issueNumber, body: text },
+    },
+  },
+};
+
+const action = (id: string): ActionSpec => ({
+  id,
+  description: '',
+  ...(WRITES[id] ?? { title: id, inputSchema: {} }),
+});
 
 /** Actions du manifeste (titres inutiles à l'interface). */
 export const GITHUB_DEMO_ACTIONS: ActionSpec[] = [

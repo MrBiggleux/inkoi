@@ -1,5 +1,6 @@
 {
   "nodes": {
+    "actionButton": { "input": {}, "label": "", "place": "here" },
     "attachment": { "mime": "", "name": "", "record": false, "size": 0 },
     "blockRef": { "mode": "quote" },
     "bulletEntry": { "kind": "task", "mark": "none", "state": "open" },

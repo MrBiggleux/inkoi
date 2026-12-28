@@ -12,6 +12,7 @@ import { BlockColor } from './BlockHandle';
 import { bulletJournalExtensions } from './bulletJournal';
 import { BlockFormat } from './blockFormat';
 import { Callout, Column, Columns, tableExtensions, toggleExtensions } from './blocks';
+import { ActionButton } from './actionButton';
 import { CalcBlock } from './CalcBlock';
 import { TrackerBlock } from './TrackerBlock';
 import { IngredientsBlock, StepsBlock } from '@/features/recipes/RecipeBlocks';
@@ -141,6 +142,7 @@ export function documentExtensions(
     // Fonction relue à chaque rendu des décorations : le texte suit la langue courante.
     Placeholder.configure({ placeholder: () => translate('editor.format.placeholder') }),
     Italic,
+    ActionButton,
     CalcBlock,
     TrackerBlock,
     // Recettes (D7.5) : ingrédients recalculés, étapes minutées.

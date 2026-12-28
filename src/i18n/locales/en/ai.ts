@@ -83,7 +83,7 @@ export const ai: Messages['ai'] = {
     refuse: 'Refuse',
     logTitle: 'Tool action log',
     logHint:
-      'Every tool call made by the assistant: read or write, allowed, refused or blocked. Kept on this device (200 entries at most).',
+      'Every tool call made by the assistant or by a button: read or write, allowed, refused or blocked. Kept on this device (200 entries at most).',
     emptyLog: 'No actions yet.',
     clearLog: 'Clear the log',
     clearLogTitle: 'Clear the tool action log?',

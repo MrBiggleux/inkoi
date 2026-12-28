@@ -76,6 +76,8 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   lancer d'un clic dans un dossier choisi sur l'appareil, sortie colorée en direct, code de retour, durée, bouton
   Arrêter ; **jamais d'exécution automatique** (ni à l'ouverture, ni à la synchronisation, ni à l'import, ni par
   l'IA), confirmation de la commande exacte la première fois, réglage désactivé par défaut
+- 🔘 **Bouton** (`/Bouton`) : insère un modèle sous lui ou dans une sous-page, ou lance une action d'un connecteur
+  (commenter une issue, créer un ticket) après une fenêtre qui montre tout ce qui va partir
 - 📅 **Dates, rappels et mentions** : `@` propose dates (« demain 9h » crée un rappel), pages et personnes ;
   `/Rappel` ; les rappels et les dates écrites dans une tâche apparaissent dans le panneau Tâches ; emojis avec `:`
   (`:fusée:` donne 🚀, noms français et anglais)

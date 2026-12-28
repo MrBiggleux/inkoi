@@ -997,7 +997,11 @@ describe('bullet journal (#113)', () => {
 describe('graphique de tableur dans un document (#20)', () => {
   const doc = (resolved: unknown) => ({
     type: 'doc',
-    content: [{ type: 'sheetChart', attrs: { pageId: 'p', chartId: 'c', resolved } }],
+    // Le bouton (#21) n'agit que dans l'application : rien ne sort.
+    content: [
+      { type: 'actionButton', attrs: { label: 'Bouton secret' } },
+      { type: 'sheetChart', attrs: { pageId: 'p', chartId: 'c', resolved } },
+    ],
   });
 
   it('exporte le titre et les données du graphique en tableau', () => {
@@ -1009,6 +1013,7 @@ describe('graphique de tableur dans un document (#20)', () => {
       }),
     );
     expect(md).toContain('CA mensuel');
+    expect(md).not.toContain('Bouton secret');
     expect(md).toContain('| Janvier | 10 |');
     expect(md).toContain('| Février | 20,5 |');
   });

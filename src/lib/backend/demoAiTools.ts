@@ -41,6 +41,17 @@ const GITHUB_READS = new Set([
   'rate_limit',
   'commit_pull_request',
   'pull_request',
+  'open_pull_requests',
+  'workflow_runs',
+  'workflow_run',
+  'run_jobs',
+  'job_log',
+  'security_alerts',
+  'code_scanning_alerts',
+  'code_scanning_alert',
+  'code_scanning_instances',
+  'sarif_status',
+  'issue_snapshots',
 ]);
 
 const isRead = (connector: string, action: string) =>
