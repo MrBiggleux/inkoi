@@ -8,6 +8,7 @@ import {
   Highlighter,
   Lasso,
   Pencil,
+  PencilRuler,
   PenLine,
   Shapes,
   Trash2,
@@ -44,17 +45,18 @@ import {
   IDENTITY,
   type Point,
 } from '@/features/ink/lasso';
-import { recognizeShape } from '@/features/ink/shapes';
+import { recognizeShape, straightenStrokes } from '@/features/ink/shapes';
 import { paintOrder, strokeHit } from '@/features/ink/strokes';
 import { DRAWING_INKS, HIGHLIGHTERS } from '@/features/theme/contentColors';
 import { useT } from '@/i18n';
 import { uid } from '@/lib/id';
 import type { InkPoint, InkStroke } from '@/lib/types';
+import { toast } from '@/store/toasts';
 
 /**
  * Dessin au milieu d'un document (#143), aligné sur les carnets (#10) : stylo, surligneur, gomme
  * par tracé ou par zone, formes reconnues après un maintien, lasso (déplacer, recolorer,
- * dupliquer, supprimer, au pointeur comme au clavier) et papier (uni, lignes, carreaux, points).
+ * dupliquer, redresser, supprimer, au pointeur comme au clavier) et papier (uni, lignes, carreaux, points).
  * Le stylet posé sur une zone vide du document crée un dessin et y écrit tout de suite.
  */
 
@@ -119,6 +121,9 @@ function DrawingView({ node, updateAttributes, deleteNode, selected, editor }: R
   // Tracés modifiés pendant un glisser (gomme), écrits dans le document au lâcher.
   const [draft, setDraft] = useState<InkStroke[] | null>(null);
   const [selection, setSelection] = useState<ReadonlySet<string>>(new Set());
+  // Ce qu'un lecteur d'écran entend après « Redresser » ; `n` change à chaque fois, pour que le
+  // même résultat, redit, soit relu.
+  const [straightened, setStraightened] = useState({ text: '', n: 0 });
   const svg = useRef<SVGSVGElement>(null);
   // Historique d'annulation : un état (et non une ref), pour que le bouton « Annuler » suive.
   const [history, setHistory] = useState<InkStroke[][]>([]);
@@ -313,6 +318,14 @@ function DrawingView({ node, updateAttributes, deleteNode, selected, editor }: R
     commit([...strokes, ...copies]);
     setSelection(new Set(copies.map((s) => s.id)));
   };
+  // « Redresser » (#702) : une seule entrée d'historique ; rien de reconnu, rien d'écrit.
+  const straightenSelection = () => {
+    const result = straightenStrokes(strokes, selection);
+    if (result) commit(result.strokes);
+    else toast(t('ink.lasso.straightenNone'), 'info');
+    const text = result ? t('ink.lasso.straightened', { count: result.count }) : '';
+    setStraightened((last) => ({ text, n: last.n + 1 }));
+  };
   const recolorSelection = (c: string, kind: 'ink' | 'highlight') =>
     commit(restyleStrokes(strokes, selection, kind === 'ink' ? { color: c } : { highlight: c }));
 
@@ -444,12 +457,24 @@ function DrawingView({ node, updateAttributes, deleteNode, selected, editor }: R
                   <button
                     type="button"
                     className="icon-btn small"
+                    title={t('ink.lasso.straightenHint')}
+                    aria-label={t('ink.lasso.straighten')}
+                    onClick={straightenSelection}
+                  >
+                    <PencilRuler size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn small"
                     title={t('ink.lasso.delete')}
                     aria-label={t('ink.lasso.delete')}
                     onClick={removeSelection}
                   >
                     <Trash2 size={14} />
                   </button>
+                  <span className="sr-only" aria-live="polite">
+                    <span key={straightened.n}>{straightened.text}</span>
+                  </span>
                 </>
               ) : tool === 'eraser' ? (
                 <div className="segmented" role="group" aria-label={t('ink.eraser.mode')}>

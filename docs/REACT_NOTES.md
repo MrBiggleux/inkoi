@@ -933,6 +933,12 @@ AttachmentsDialog.tsx`, M2.2). Des milliers de boutons tabulables rendraient la 
   de suite au lieu de le planifier, et le `div` contient le `<svg>` dès la ligne suivante. On lit ses éléments,
   puis `root.unmount()` rend tout. Aucun `react-dom/server` n'est chargé. Côté Angular, l'équivalent serait un
   `ViewContainerRef.createComponent` suivi de `detectChanges()` et de la lecture de `location.nativeElement`.
+- **Une valeur dérivée se calcule, elle ne se range pas dans un état** (`features/ink/NotebookEditor.tsx`,
+  `inkChosen`, #702). « Redresser » n'apparaît au lasso d'un carnet que si la sélection contient de l'encre. Le
+  réflexe venu d'Angular serait un champ `hasInk` mis à jour à chaque changement de sélection ; en React, un
+  second `useState` tenu à la main finit par diverger du premier (la sélection change, la page change, on oublie
+  un cas). `useMemo(() => …, [selection, notebook.pages])` recalcule la réponse quand l'une de ses deux sources
+  change, et seulement là. Côté Angular : un `computed()` de signaux, ou un `pipe` pur.
 - **Une action qui écrit ne se lance pas dans un effet** (`store/boardConversion.ts`, `BoardConvertDialog.tsx`,
   lot W1.6). « Convertir en tableau blanc » ouvre une fenêtre qui dit « Conversion en cours… », puis rend compte.
   Le premier réflexe serait de lancer la conversion au montage de la fenêtre (`useEffect(() => convertir(), [])`).

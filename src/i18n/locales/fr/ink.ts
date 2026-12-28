@@ -47,10 +47,12 @@ export const ink = {
     strokeHint: 'Efface chaque tracé touché en entier',
     areaHint: 'N’efface que la partie touchée : le tracé est coupé',
   },
-  /** Formes reconnues après un maintien (#106). */
+  /** Formes reconnues après un maintien (#106, #702). */
   shapes: {
     label: 'Formes',
-    hint: 'Tenez le stylet immobile en fin de tracé : un trait, un rectangle, un cercle ou une flèche devient net',
+    hint: 'Tenez le stylet immobile en fin de tracé : un trait, une flèche, un rectangle, un cercle, un triangle ou un losange devient net',
+    /** Infobulle du stylo et du surligneur du tableau blanc, tant que « Formes » est actif. */
+    tool: '{tool} : tenu immobile en fin de tracé, il en fait une forme nette',
   },
   palm: {
     detected: 'Stylet détecté : le doigt et la paume n’écrivent plus, le doigt fait défiler.',
@@ -76,6 +78,14 @@ export const ink = {
     duplicate: 'Dupliquer la sélection',
     delete: 'Supprimer la sélection',
     paste: 'Coller dans la page en cours',
+    /** Redresser après coup (#702) : les tracés choisis qui ressemblent à une forme. */
+    straighten: 'Redresser',
+    straightenHint: 'Redresser : les tracés qui ressemblent à une forme deviennent nets',
+    straightened: {
+      one: '{count} tracé redressé.',
+      other: '{count} tracés redressés.',
+    },
+    straightenNone: 'Rien à redresser : aucun tracé choisi ne ressemble à une forme.',
     copied: {
       one: '{count} élément copié : collez-le sur n’importe quelle page.',
       other: '{count} éléments copiés : collez-les sur n’importe quelle page.',

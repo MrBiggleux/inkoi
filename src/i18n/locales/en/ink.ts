@@ -45,7 +45,8 @@ export const ink: Messages['ink'] = {
   },
   shapes: {
     label: 'Shapes',
-    hint: 'Hold the pen still at the end of a stroke: a line, rectangle, circle or arrow snaps clean',
+    hint: 'Hold the pen still at the end of a stroke: a line, arrow, rectangle, circle, triangle or diamond snaps clean',
+    tool: '{tool}: held still at the end of a stroke, it snaps it to a clean shape',
   },
   palm: {
     detected: 'Pen detected: fingers and palm no longer write, a finger scrolls.',
@@ -70,6 +71,13 @@ export const ink: Messages['ink'] = {
     duplicate: 'Duplicate the selection',
     delete: 'Delete the selection',
     paste: 'Paste into the current page',
+    straighten: 'Straighten',
+    straightenHint: 'Straighten: strokes that look like a shape snap clean',
+    straightened: {
+      one: '{count} stroke straightened.',
+      other: '{count} strokes straightened.',
+    },
+    straightenNone: 'Nothing to straighten: no selected stroke looks like a shape.',
     copied: {
       one: '{count} item copied: paste it on any page.',
       other: '{count} items copied: paste them on any page.',

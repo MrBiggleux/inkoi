@@ -142,7 +142,8 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   une copie en page Tableau blanc, avec un compte rendu, sans toucher au diagramme
 - 🧭 **Tableaux blancs** : un type de page à part, sur un **plan sans bord** : déplacement (molette, deux doigts,
   barre d'espace, outil Main) et zoom de 2 % à 800 % sous le pointeur, encre des carnets (stylo, surligneur, gomme
-  par tracé ou par zone, formes reconnues, lasso et sélection), stylet seul avec rejet de la paume, annuler /
+  par tracé ou par zone, formes reconnues à la tenue immobile ou redressées après coup, lasso et sélection),
+  stylet seul avec rejet de la paume, annuler /
   rétablir, fond uni, à points, quadrillé ou ligné, mini-carte, plan des cadres, tout au clavier ; **post-its,
   textes, formes de base, cadres et images** (en pièces jointes) à poser, déplacer, redimensionner, faire pivoter
   et empiler, teintes du thème, gras et taille du texte, **barre flottante** de la sélection (teinte, contour ou
@@ -172,7 +173,8 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   (son papier, sa taille et son fond PDF : la page d'un planificateur se réutilise sans réimporter le PDF), réordonner, supprimer ; zoom Ctrl +
   molette, pincer ou boutons ; papier par page) ; **lasso** pour déplacer, redimensionner, pivoter, recolorer, dupliquer
   et copier des tracés d'une page à l'autre : pression du stylet, événements regroupés, bouton gomme, gomme par tracé ou par zone, surligneur sous l'encre (4 couleurs),
-  formes reconnues après un maintien (trait, rectangle, cercle, flèche), rejet de la paume dès qu'un stylet est détecté,
+  formes reconnues après un maintien ou redressées après coup au lasso (trait, flèche, rectangle, cercle, ellipse,
+  triangle, losange), rejet de la paume dès qu'un stylet est détecté,
   images (import, collage, glisser-déposer) et zones de texte dans la police du carnet, sous l'encre, prises au lasso et
   exportées en PDF et SVG, **PDF à annoter** (une page du carnet par page du PDF, à sa taille : un planificateur en
   paysage remplit ses pages, et une page vierge ajoutée ensuite a la taille de sa voisine ; rendu à la demande par pdf.js ; export

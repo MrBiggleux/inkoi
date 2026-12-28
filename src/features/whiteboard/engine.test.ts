@@ -1,4 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { recognizeShape, straighten } from '@/features/ink/shapes';
+import {
+  diamond,
+  drawn,
+  FREE,
+  looped,
+  placed,
+  polygon,
+  TRIANGLES,
+  type Xy,
+} from '@/features/ink/test-fixtures/shapes';
 import type { InkPoint } from '@/lib/types';
 import { CanvasEngine, ViewStore, type LinkGesture, type ToolState, type Visible } from './engine';
 import { PLANE_LIMIT } from './geometry';
@@ -18,6 +29,17 @@ import {
 
 // Moteur du canevas (`engine.ts`) : gestes (stylet, doigt, second contact, paume), déplacement
 // et zoom, gomme, lasso, tuiles. Rien ne s'écrit pendant un geste, tout s'écrit à sa fin.
+
+// La reconnaissance des formes garde son vrai code : les espions ne font que compter ses appels,
+// pour montrer qu'elle n'est sur aucun chemin du trait en cours (#702).
+vi.mock('@/features/ink/shapes', async (original) => {
+  const actual = await original<typeof import('@/features/ink/shapes')>();
+  return {
+    ...actual,
+    recognizeShape: vi.fn(actual.recognizeShape),
+    straighten: vi.fn(actual.straighten),
+  };
+});
 
 const WIDTH = 1280;
 const HEIGHT = 800;
@@ -1087,5 +1109,323 @@ describe('connecteurs (lot W1.4)', () => {
     const { engine, store } = await board([note, shape, link]);
     store.set({ tx: 0, ty: 0, zoom: 0.2 });
     expect(engine.pick(onLine(400), true)).toBeNull();
+  });
+});
+
+describe('redresser un tracé déjà posé (#702)', () => {
+  /** Un tracé enregistré, fait de points dessinés à la main. */
+  const sketch = (id: string, points: InkPoint[], more: Record<string, unknown> = {}) => ({
+    id,
+    type: 'stroke',
+    tool: 'pen',
+    color: '#123456',
+    size: 4,
+    points: points.map((p) => ({
+      x: Math.round(p.x * 100) / 100,
+      y: Math.round(p.y * 100) / 100,
+      p: p.p,
+    })),
+    ...more,
+  });
+  const triangleAt = (x: number, y: number, scale = 2): Xy[] =>
+    placed(TRIANGLES.quelconque, 0.4, scale, [x, y]);
+  const triangle = sketch('tri', looped(polygon(triangleAt(300, 300))), { z: 'a3', tilt: 12 });
+  const highlighted = sketch(
+    'sur',
+    looped(polygon(placed(diamond(90, 60), 0, 1, [700, 300])), { seed: 4 }),
+    { z: 'a4', tool: 'highlighter', color: '#f2c94c', size: 18 },
+  );
+  const scribble = sketch('gri', drawn(placed(FREE.gribouillis, 0, 1, [500, 600])), { z: 'a5' });
+  const all = [note, sticker, triangle, highlighted, scribble];
+  const points = (b: Awaited<ReturnType<typeof board>>, id: string) =>
+    (b.all().find((item) => item.id === id) as unknown as { points: InkPoint[] }).points;
+
+  it('sélection mêlée : seuls les tracés reconnus changent, en une écriture, sous leur identifiant', async () => {
+    const b = await board(all, { tool: 'select' });
+    expect(b.engine.straighten(['n1', 'x1', 'tri', 'sur', 'gri']).found).toBe(2);
+    await tick();
+    // Une seule écriture : les deux tracés entiers, rien de retiré, ni objet ni gribouillis.
+    expect(b.writes).toHaveLength(1);
+    expect(b.writes[0].removed ?? []).toEqual([]);
+    const items = written(b.writes[0]) as unknown as Record<string, unknown>[];
+    expect(items.map((item) => item.id)).toEqual(['tri', 'sur']);
+    // Même identifiant, même clé, même outil, même couleur, même épaisseur, champ inconnu gardé.
+    expect(items[0]).toEqual({
+      ...triangle,
+      points: recognizeShape(triangle.points)!.points,
+    });
+    expect(items[1]).toEqual({
+      ...highlighted,
+      points: recognizeShape(highlighted.points)!.points,
+    });
+    expect(recognizeShape(triangle.points)!.kind).toBe('triangle');
+    expect(recognizeShape(highlighted.points)!.kind).toBe('diamond');
+    // Ce qui ne ressemble à rien reste tel quel ; aucun tracé de plus, aucun de moins.
+    expect(points(b, 'gri')).toEqual(scribble.points);
+    expect(
+      b
+        .all()
+        .map((item) => item.id)
+        .sort(),
+    ).toEqual(['gri', 'n1', 'sur', 'tri', 'x1']);
+  });
+
+  it('200 tracés d’un coup : une seule écriture, un seul geste à annuler', async () => {
+    // Trois formes sur quatre, un gribouillis sur quatre, rangés sur l'écran.
+    const many = Array.from({ length: 200 }, (_, i) => {
+      const at: Xy = [60 + (i % 20) * 60, 60 + Math.floor(i / 20) * 70];
+      const path =
+        i % 4 === 0
+          ? looped(polygon(placed(TRIANGLES.quelconque, 0.4, 0.5, at)), { seed: i, step: 3 })
+          : i % 4 === 1
+            ? looped(polygon(placed(diamond(24, 18), 0, 1, at)), { seed: i, step: 3 })
+            : i % 4 === 2
+              ? looped(polygon(placed(TRIANGLES.rectangle, 2, 0.5, at)), { seed: i, step: 3 })
+              : drawn(placed(FREE.gribouillis, 0, 0.3, at), { seed: i, step: 3 });
+      return sketch(`t${i}`, path);
+    });
+    const b = await board(many, { tool: 'select' });
+    const start = performance.now();
+    expect(b.engine.straighten(many.map((item) => item.id)).found).toBe(150);
+    const spent = performance.now() - start;
+    await tick();
+    expect(b.writes).toHaveLength(1);
+    expect(written(b.writes[0])).toHaveLength(150);
+    await b.session.undo();
+    expect(b.session.canUndo).toBe(false);
+    expect(points(b, 't0')).toEqual(many[0].points);
+    expect(points(b, 't197')).toEqual(many[197].points);
+    // Large marge : 34 à 45 ms mesurés à froid dans le conteneur (docs/PERFORMANCE.md).
+    expect(spent).toBeLessThan(500);
+  });
+
+  it('un seul « Annuler » rend tous les tracés d’origine, « Rétablir » les formes', async () => {
+    const b = await board(all, { tool: 'select' });
+    b.engine.straighten(['tri', 'sur', 'gri']);
+    await tick();
+    const shaped = { tri: points(b, 'tri'), sur: points(b, 'sur') };
+    expect(shaped.tri).not.toEqual(triangle.points);
+    await b.session.undo();
+    expect(points(b, 'tri')).toEqual(triangle.points);
+    expect(points(b, 'sur')).toEqual(highlighted.points);
+    // Rien d'autre à annuler : le geste n'a fait qu'une entrée d'historique.
+    expect(b.session.canUndo).toBe(false);
+    await b.session.redo();
+    expect(points(b, 'tri')).toEqual(shaped.tri);
+    expect(points(b, 'sur')).toEqual(shaped.sur);
+    expect(b.writes).toHaveLength(3);
+  });
+
+  it('rien de reconnu : rien n’est écrit, rien n’entre dans l’historique', async () => {
+    const b = await board(all, { tool: 'select' });
+    expect(b.engine.straighten(['gri', 'n1', 'x1']).found).toBe(0);
+    await tick();
+    expect(b.writes).toEqual([]);
+    expect(b.session.canUndo).toBe(false);
+  });
+
+  it('une forme déjà nette n’est pas réécrite : la commande lancée deux fois n’écrit qu’une fois', async () => {
+    const b = await board(all, { tool: 'select' });
+    expect(b.engine.straighten(['tri', 'sur']).found).toBe(2);
+    await tick();
+    expect(b.engine.straighten(['tri', 'sur']).found).toBe(0);
+    await tick();
+    expect(b.writes).toHaveLength(1);
+  });
+
+  it.each([0.25, 1, 4])(
+    'à %s de zoom : reconnu tel qu’on le voit, écrit en unités du plan',
+    async (zoom) => {
+      // Le même triangle de 200 unités, dessiné à ce zoom (des points tous les 5 pixels à l'écran).
+      const corners = triangleAt(300, 300);
+      const seen = looped(polygon(corners.map(([x, y]): Xy => [x * zoom, y * zoom]))).map((p) => ({
+        x: p.x / zoom,
+        y: p.y / zoom,
+        p: p.p,
+      }));
+      const stroke = sketch('tri', seen);
+      const b = await board([stroke], { tool: 'select' });
+      b.store.set({ tx: 0, ty: 0, zoom });
+      expect(b.engine.straighten(['tri']).found).toBe(1);
+      await tick();
+      const next = points(b, 'tri');
+      // La forme que la tenue immobile aurait faite à ce zoom, ni plus ni moins.
+      expect(next).toEqual(recognizeShape(stroke.points, zoom)!.points);
+      // Ses sommets sont ceux du plan, à 4 pixels d'écran près ; ses points, tous les 4 pixels.
+      for (const [x, y] of corners)
+        expect(Math.min(...next.map((p) => Math.hypot(p.x - x, p.y - y)))).toBeLessThan(4 / zoom);
+      const gap = Math.hypot(next[1].x - next[0].x, next[1].y - next[0].y) * zoom;
+      expect(gap).toBeGreaterThan(3.4);
+      expect(gap).toBeLessThan(4.6);
+    },
+  );
+
+  it('les seuils sont ceux de l’écran : un petit tracé vu de loin reste de l’écriture', async () => {
+    const small = sketch('tri', looped(polygon(triangleAt(300, 300, 0.6)), { noise: 1, step: 2 }));
+    const b = await board([small], { tool: 'select' });
+    b.store.set({ tx: 0, ty: 0, zoom: 0.25 });
+    expect(b.engine.straighten(['tri']).found).toBe(0);
+    b.store.set({ tx: 0, ty: 0, zoom: 1 });
+    expect(b.engine.straighten(['tri']).found).toBe(1);
+  });
+
+  it('lecture seule (le tableau attend son journal) : rien n’est redressé', async () => {
+    const b = await board(all, { tool: 'select', locked: true });
+    expect(b.engine.straighten(['tri', 'sur']).found).toBe(0);
+    await tick();
+    expect(b.writes).toEqual([]);
+  });
+
+  it('un tracé qui n’est pas lu ici, ou dont un point est illisible, reste tel quel', async () => {
+    // Loin de l'écran : sa région n'est pas lue, la session ne le connaît pas.
+    const far = sketch('loin', looped(polygon(triangleAt(60000, 60000))), { z: 'a6' });
+    const broken = {
+      ...sketch('cas', looped(polygon(triangleAt(300, 600))), { z: 'a7' }),
+    };
+    (broken.points as unknown[])[3] = { x: 'illisible', y: 0, p: 0.5 };
+    const b = await board([far, broken, triangle], { tool: 'select' });
+    expect(b.session.stroke('loin')).toBeUndefined();
+    expect(b.engine.straighten(['loin', 'cas', 'tri']).found).toBe(1);
+    await tick();
+    expect(written(b.writes[0]).map((item) => item.id)).toEqual(['tri']);
+  });
+
+  it('au bord du plan, une forme qui en sortirait n’est pas écrite', async () => {
+    // Une flèche dont la pointe touche le bord : ses barbes redessinées le dépasseraient.
+    const edge = PLANE_LIMIT - 3;
+    const arrow = sketch(
+      'fle',
+      drawn(
+        [
+          [edge - 150, 300],
+          [edge - 150, 0],
+          [edge - 150 - 22, 20],
+          [edge - 150, 0],
+          [edge - 150 + 20, 22],
+        ].map(([x, y]): Xy => [x + 148, y + 100]),
+        { noise: 0.5 },
+      ),
+    );
+    expect(recognizeShape(arrow.points)?.kind).toBe('arrow');
+    const b = await board([arrow], { tool: 'select' });
+    b.engine.setView({ tx: -(edge - 600), ty: 0, zoom: 1 });
+    frames.run();
+    await tick();
+    expect(b.session.stroke('fle')).toBeDefined();
+    expect(b.engine.straighten(['fle']).found).toBe(0);
+    await tick();
+    expect(b.writes).toEqual([]);
+  });
+
+  it('le refus du cœur défait le geste à l’écran et sort de l’historique', async () => {
+    const b = await board(all, { tool: 'select' });
+    b.next.error = { code: 'awaitingJournal' };
+    const { found, kept } = b.engine.straighten(['tri']);
+    // Envoyé, mais pas gardé : c'est `kept` qui s'annonce.
+    expect(found).toBe(1);
+    expect(await kept).toBe(0);
+    await tick();
+    expect(b.session.stroke('tri')!.points).toEqual(triangle.points);
+    expect(b.session.canUndo).toBe(false);
+  });
+
+  it('écriture faite : le cœur a gardé chaque tracé redressé', async () => {
+    const b = await board(all, { tool: 'select' });
+    const { found, kept } = b.engine.straighten(['tri', 'sur', 'gri']);
+    expect(found).toBe(2);
+    expect(await kept).toBe(2);
+    // Rien d'envoyé : rien de gardé non plus.
+    expect(await b.engine.straighten(['gri']).kept).toBe(0);
+  });
+});
+
+describe('tenue immobile : triangle et losange (#702)', () => {
+  /** Dessine un contour au pointeur, tient immobile, relâche : ce qui est écrit. */
+  async function held(outline: Xy[], zoom = 1) {
+    const b = await board([], { shapes: true });
+    b.store.set({ tx: 0, ty: 0, zoom });
+    vi.useFakeTimers();
+    const path = looped(polygon(outline), { noise: 1, step: 6 });
+    b.engine.pointerDown(pointer(path[0].x, path[0].y));
+    for (const p of path.slice(1)) b.engine.pointerMove(pointer(p.x, p.y));
+    vi.advanceTimersByTime(600);
+    const last = path[path.length - 1];
+    b.engine.pointerUp(pointer(last.x, last.y, { buttons: 0 }));
+    vi.useRealTimers();
+    return written(b.writes[0])[0].points;
+  }
+  /** Sommets d'un tracé net : les points où il tourne, et ses deux bouts. */
+  const corners = (points: InkPoint[]) =>
+    points.filter((b, i) => {
+      if (i === 0 || i === points.length - 1) return true;
+      const [a, c] = [points[i - 1], points[i + 1]];
+      const cross = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+      return (
+        Math.abs(cross) > 0.05 * Math.hypot(b.x - a.x, b.y - a.y) * Math.hypot(c.x - b.x, c.y - b.y)
+      );
+    });
+
+  it('le trait en cours ne passe jamais par la reconnaissance : elle n’attend que la tenue immobile', async () => {
+    const b = await board([], { shapes: true });
+    b.store.set({ tx: 0, ty: 0, zoom: 1 });
+    const calls = () =>
+      vi.mocked(recognizeShape).mock.calls.length + vi.mocked(straighten).mock.calls.length;
+    const before = calls();
+    vi.useFakeTimers();
+    // Un long triangle (plus de 400 points), dessiné, affiché image après image, puis levé.
+    const path = looped(polygon(placed(TRIANGLES.quelconque, 0.4, 3, [500, 400])), { step: 1.5 });
+    expect(path.length).toBeGreaterThan(400);
+    b.engine.pointerDown(pointer(path[0].x, path[0].y));
+    for (const [i, p] of path.slice(1).entries()) {
+      b.engine.pointerMove(pointer(p.x, p.y));
+      if (i % 10 === 0) frames.run();
+    }
+    // Juste avant la fin de la tenue : toujours rien.
+    vi.advanceTimersByTime(500);
+    frames.run();
+    expect(calls()).toBe(before);
+    const last = path[path.length - 1];
+    b.engine.pointerUp(pointer(last.x, last.y, { buttons: 0 }));
+    vi.advanceTimersByTime(2000);
+    expect(calls()).toBe(before);
+    // Le même tracé, tenu jusqu'au bout : un seul appel, celui de la minuterie.
+    b.engine.pointerDown(pointer(path[0].x, path[0].y));
+    for (const p of path.slice(1)) b.engine.pointerMove(pointer(p.x, p.y));
+    vi.advanceTimersByTime(600);
+    expect(calls()).toBe(before + 1);
+    b.engine.pointerUp(pointer(last.x, last.y, { buttons: 0 }));
+    expect(calls()).toBe(before + 1);
+    vi.useRealTimers();
+  });
+
+  it('un triangle tenu immobile devient un triangle net : trois côtés droits', async () => {
+    const points = await held(placed(TRIANGLES.quelconque, 0.4, 2, [400, 300]));
+    expect(corners(points)).toHaveLength(4);
+  });
+
+  it('un losange tenu immobile devient un losange net, sur ses axes', async () => {
+    const [top, right, bottom, left] = corners(
+      await held(placed(diamond(120, 80), 0.08, 1, [400, 300])),
+    );
+    expect(top.x).toBe(bottom.x);
+    expect(left.y).toBe(right.y);
+  });
+
+  it('les seuils de la tenue sont ceux de l’écran : petit de près reconnu, grand de loin non', async () => {
+    // 15 unités du plan à 400 % : 60 pixels à l'écran, une forme.
+    const near = await held(placed(TRIANGLES.quelconque, 0.4, 0.8, [400, 300]), 4);
+    expect(Math.max(...near.map((p) => p.x)) - Math.min(...near.map((p) => p.x))).toBeLessThan(24);
+    expect(corners(near)).toHaveLength(4);
+    // 20 pixels à l'écran à 25 % (80 unités du plan) : de l'écriture, le tracé reste celui de la main.
+    const far = await held(placed(TRIANGLES.quelconque, 0.4, 0.27, [400, 300]), 0.25);
+    expect(Math.max(...far.map((p) => p.x)) - Math.min(...far.map((p) => p.x))).toBeGreaterThan(40);
+    expect(corners(far).length).toBeGreaterThan(4);
+  });
+
+  it('zoomé à 400 %, la forme est reconnue à l’écran et écrite dans le plan', async () => {
+    const points = await held(placed(TRIANGLES.quelconque, 0.4, 2, [400, 300]), 4);
+    expect(corners(points)).toHaveLength(4);
+    // Dessiné entre 300 et 500 pixels d'écran : quatre fois moins dans le plan.
+    expect(Math.max(...points.map((p) => p.x))).toBeLessThan(140);
   });
 });

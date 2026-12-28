@@ -1036,6 +1036,86 @@ changent pas. La copie modifiable d'un tableau qui attend (`whiteboard_take`, #6
 Pendant ce temps, la fenêtre dit « Conversion en cours… ». Pour le tableau d'exemple (`retroBoard`, 12
 éléments), tout est instantané.
 
+## Formes reconnues : triangle, losange et « Redresser » (lot W1.12, #702, 28 décembre 2026)
+
+Le cœur Rust n'est pas touché (un essai de synchronisation en plus) : `cargo … --example perf` n'a pas été
+relancé. Ce qui change est une fonction pure de l'interface, `recognizeShape` (`features/ink/shapes.ts`), et elle
+n'est sur aucun chemin du trait en cours : elle tourne une fois quand un tracé a été tenu immobile 550 ms, et à la
+demande (« Redresser »). La latence du trait de l'ADR 0023 § 6 n'est donc pas concernée ; un essai compte les
+appels pendant un tracé de plus de 400 points (`engine.test.ts`) : zéro avant la fin de la tenue, un seul ensuite.
+
+**Méthode.** Bancs hors du dépôt, dans Node 22 (conteneur Linux de la session) : le fichier d'avant et celui
+d'après, importés côte à côte, sur les mêmes tracés fabriqués (`test-fixtures/shapes.ts` : bruit de main de
+1,5 px, pas des points réglé pour le compte voulu). Médiane de neuf passes de 40 ms, après échauffement.
+
+| Tracé       | Points | Avant (ms) | Après (ms) | Reconnu avant → après |
+| ----------- | -----: | ---------: | ---------: | --------------------- |
+| Trait       |     52 |      0,005 |      0,004 | trait → trait         |
+| Trait       |    502 |      0,023 |      0,024 | trait → trait         |
+| Flèche      |     57 |      0,010 |      0,009 | flèche → flèche       |
+| Flèche      |    561 |      0,064 |      0,063 | flèche → flèche       |
+| Flèche      |  5 596 |       0,72 |       0,69 | flèche → flèche       |
+| Rectangle   |     52 |      0,008 |      0,026 | rectangle → rectangle |
+| Rectangle   |    502 |      0,044 |       0,17 | rectangle → rectangle |
+| Rectangle   |  5 001 |       0,40 |       1,66 | rectangle → rectangle |
+| Ellipse     |     52 |      0,040 |      0,049 | ellipse → ellipse     |
+| Ellipse     |    501 |      0,074 |       0,16 | ellipse → ellipse     |
+| Ellipse     |  5 002 |       0,45 |       1,26 | ellipse → ellipse     |
+| Triangle    |     51 |      0,004 |      0,019 | rien → triangle       |
+| Triangle    |    501 |      0,038 |       0,15 | rien → triangle       |
+| Triangle    |  5 001 |       0,43 |       1,51 | rien → triangle       |
+| Losange     |     51 |      0,004 |      0,021 | rien → losange        |
+| Losange     |    502 |      0,039 |       0,17 | rien → losange        |
+| Losange     |  5 002 |       0,40 |       1,65 | rien → losange        |
+| Gribouillis |     38 |      0,008 |      0,006 | rien → rien           |
+| Gribouillis |    367 |      0,069 |      0,069 | rien → rien           |
+| Gribouillis |  3 660 |       0,69 |       0,69 | rien → rien           |
+
+Un tracé ouvert (trait, flèche, écriture) ne coûte rien de plus : le polygone n'est cherché que pour un tracé
+fermé. Un tracé fermé coûte trois à quatre fois plus qu'avant (sommets, droite de chaque côté, écarts), soit
+0,15 ms pour 500 points et 1,7 ms pour 5 000 : une fois par tenue immobile, loin d'une image (16,7 ms).
+
+**« Redresser » 200 tracés d'un coup.** `straightenStrokes` sur 200 tracés (34 050 points, trois formes sur
+quatre) : 16 à 21 ms, 150 tracés redressés. Dans le tableau blanc, `CanvasEngine.straighten` sur 200 tracés de
+l'écran (15 500 points), écriture comprise, devant un cœur simulé : 34 à 45 ms à froid sous jsdom, **une seule
+écriture** (`writeWhiteboard`, 150 tracés) et une seule entrée d'historique. Dans un carnet et dans le bloc
+Dessin, une seule écriture aussi (`onCommit` / `commit`, la page ou le bloc entier, comme pour un déplacement au
+lasso). Non mesuré : la même commande dans l'application, à travers l'IPC et le cœur.
+
+**Une forme déjà nette n'est réécrite à aucun zoom** (relecture de la PR). Mesuré sur les 1 542 tracés
+fabriqués, redressés à une échelle puis relancés à une autre (0,25, 0,5, 1, 2, 4 et 8, les 36 couples) : avant
+la correction, une forme posée à une échelle était réécrite dès qu'on la relançait à un zoom quatre fois plus
+fort (triangles : 36 sur 720 de 100 % à 400 %, 574 de 100 % à 800 %), et une flèche à tout autre zoom (12 à 24
+sur 36, cadre déplacé de 85 pixels de 100 % à 400 %) ; après, aucune, sur les 36 couples. Sur 6 000 formes tirées au hasard par
+famille et relancées aux six échelles (210 000 relances) : aucune non plus. Relancer « Redresser » sur les 1 542
+formes déjà nettes prend 190 ms (0,12 ms par tracé), 260 ms à 400 % ; un cercle net de 2 357 points, 1,7 ms.
+
+À l'inverse, **un tracé à main levée n'est jugé net à aucun zoom** : vu de loin, son tremblement tient dans un
+demi-pixel d'écran, et « déjà net » se juge donc à une demi-unité du tracé sous 100 %. Tracés fabriqués dessinés
+à 100 % puis redressés de loin (redressés / reconnus à cette échelle), avec le seul demi-pixel → avec la
+demi-unité : à 19 %, triangles 362/439 → 439/439, traits 13/32 → 32/32, ellipses 26/30 → 30/30 ; à 10 %,
+triangles 140/240 → 240/240, losanges 94/108 → 108/108, traits 0/32 → 32/32, ellipses 9/18 → 18/18. De 10 % à
+400 %, tout tracé reconnu est redressé.
+
+**Reconnaissance, avant et après** (tracés fabriqués, bruités, trois tailles, plusieurs orientations ; les
+chiffres « avant » sont ceux du code d'avant sur le même jeu) :
+
+| Jeu                                              | Tracés | Avant                  | Après                    |
+| ------------------------------------------------ | -----: | ---------------------- | ------------------------ |
+| Triangles (quatre gabarits, coins nets ou ronds) |    720 | 674 rien, 46 rectangle | 720 triangle             |
+| Losanges (carré sur la pointe, large, haut)      |    324 | 324 rien               | 324 losange              |
+| Rectangles droits                                |    324 | 324 rectangle          | 324 rectangle            |
+| Cercles, ellipses                                |     90 | 36 cercle, 54 ellipse  | les mêmes                |
+| Traits, flèches                                  |     84 | 48 trait, 36 flèche    | les mêmes                |
+| Tracés libres (lettres, boucles, hachures…)      |    174 | 174 rien               | 174 rien                 |
+| Carré penché de 10° / 15° / 20° (36 chacun)      |    108 | cercle 36 / 33 / 18    | rien (8 rectangle à 10°) |
+
+Sur 66 000 tracés tirés au hasard (graine 20261228), aucun changement pour les rectangles à ±4°, les cercles,
+les ellipses droites ou penchées, les traits, les flèches et les polygones de 5 à 8 côtés ; une marche au hasard
+sur 6 000 devient un triangle ; des quadrilatères quelconques qui n'étaient rien deviennent losange (193) ou
+triangle (92, un coin plat ou coupé court), et 71 qui étaient pris pour un cercle ou une ellipse ne sont plus
+rien ou sont un rectangle.
+
 ## Tableau blanc : cœur (lot W1.1, 8 décembre 2026)
 
 Le cœur du type de page « Tableau blanc » (ADR 0023, lot W1.1), sans rien à l'écran. Conteneur Linux d'une session

@@ -2626,6 +2626,41 @@ le contenu de la page : l'index, les relations, les tâches, la recherche et les
 
 Le bouton gomme des stylets (Surface Pen, Wacom) est reconnu via `event.buttons & 32`.
 
+**Formes reconnues** (`features/ink/shapes.ts`, #106 et #702). Un tracé tenu immobile 550 ms en fin de geste
+devient un trait, une flèche, un rectangle, un cercle, une ellipse, un triangle ou un losange nets ; la forme reste
+un tracé d'encre ordinaire (points denses), rien ne change au format. Quatre appelants, le même code : carnets
+(`NotebookPageView`), bloc Dessin (`editor/drawing.tsx`), diagramme en mode tableau (`diagram/BoardInk.tsx`) et
+tableau blanc (`whiteboard/engine.ts`).
+
+- **Hors du chemin du trait.** `recognizeShape` n'est appelée que dans la minuterie de la tenue immobile
+  (`armHold`) et dans « Redresser » : `pointermove` ne fait qu'ajouter des points et réarmer la minuterie. Un essai
+  le compte (`engine.test.ts`, « le trait en cours ne passe jamais par la reconnaissance »).
+- **Qui l'emporte.** Trait puis flèche pour un tracé ouvert, comme avant. Pour un tracé fermé, trois candidats :
+  le rectangle droit et l'ellipse du cadre, comme avant, et le polygone que dessinent les sommets du tracé
+  lui-même (trois ou quatre côtés, chacun la droite qui passe au mieux par ses points). Le polygone ne l'emporte
+  que si ses côtés collent au tracé et s'il l'explique mieux que les deux autres. Trois sommets : un triangle,
+  **tel que dessiné** (seuls un côté à moins de 4° d'un axe et un sommet à moins de 5 % du milieu sont
+  redressés). Quatre sommets aux diagonales à moins de 12° des axes et aux côtés voisins (le plus court fait au
+  moins 70 % du plus long) : un losange, **redressé sur ses axes**. Quatre côtés droits autrement : jamais une
+  ellipse ; un rectangle si le rectangle droit l'explique, sinon **rien** (un rectangle penché reste tel quel).
+  La règle et ses seuils sont en tête de `shapes.ts` ; les jeux d'essai, dans `test-fixtures/shapes.ts`.
+- **Échelle.** Les seuils sont en pixels. Les carnets et le bloc Dessin reconnaissent en unités de la page
+  (échelle 1) ; le tableau blanc donne son zoom (`recognizeShape(points, zoom)`), à la tenue comme à la
+  demande : ce qui est reconnu est ce que l'on voit. Partout, la forme est écrite au centième d'unité du tracé,
+  arrondie une seule fois : un arrondi en pixels à l'échelle du geste se verrait à un zoom plus fort.
+- **« Redresser » un tracé déjà posé** (`straighten`, `straightenStrokes`) : la forme que la tenue immobile aurait
+  faite, ou rien si le tracé ne ressemble à rien ou s'il est **déjà une forme nette** (`clean` : il suit le dessin
+  à un demi-pixel près, et jamais à plus d'une demi-unité du tracé, et le parcourt en entier ; vu de loin, le
+  tremblement d'une main tiendrait sinon dans un demi-pixel). Une forme nette n'est réécrite **à aucun zoom** : la flèche est
+  comparée à celle qui a ses propres barbes (leur longueur est bornée en pixels, donc propre à l'échelle du
+  geste), le cercle à l'ellipse de son cadre (ses quatre bouts sont des points du dessin), et un trait ou un
+  triangle déjà droits ne sont pas reposés sur un axe. Le tracé garde son **identifiant**, son outil, sa couleur et son épaisseur : il est réécrit entier,
+  comme un tracé déplacé, et l'autre appareil le reçoit à la place de l'ancien, sans doublon
+  (`whiteboard_sync.rs`). Tableau blanc : `CanvasEngine.straighten`, une seule écriture pour toute la sélection,
+  donc un seul « Annuler », et un résultat annoncé seulement une fois l'écriture faite (`kept`) ; le tracé d'une région non lue, illisible, ou dont la forme sortirait du plan reste
+  tel quel. Carnets et bloc Dessin : la même commande dans les actions du lasso, par leur `onCommit` / `commit`
+  habituel. Le mode tableau d'un diagramme ne la propose pas.
+
 ### Carnets de plusieurs pages (#2)
 
 - **Format (schéma 2)** : `{ paper, paperColor, pages: [{ id, paper?, paperColor?, strokes, decorations? }] }` ; le

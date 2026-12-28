@@ -1117,6 +1117,24 @@ export function WhiteboardView({ page, onProbe }: Props) {
     [session, chosen, measure, boxOf],
   );
 
+  /**
+   * « Redresser » (#702) : les tracés choisis qui ressemblent à une forme la deviennent, en une
+   * écriture (`engine.straighten`). La sélection et le focus restent où ils sont ; si rien n'est
+   * reconnu, la commande le dit et rien n'est écrit. Le résultat n'est annoncé qu'une fois
+   * l'écriture faite : refusée, la session le dit et rien n'a été redressé.
+   */
+  const straightenSelection = useCallback(() => {
+    if (!board) return;
+    // L'annonce d'avant s'efface : la même, redite, est relue, et rien ne reste d'un autre geste.
+    setStatus('');
+    const { found, kept } = board.engine.straighten(strokeIds);
+    if (!found) toast(t('ink.lasso.straightenNone'), 'info');
+    else
+      void kept.then((count) => {
+        if (count) setStatus(t('ink.lasso.straightened', { count }));
+      });
+  }, [board, strokeIds, t]);
+
   const stack = useCallback(
     (at: 'front' | 'back') => {
       if (session)
@@ -1881,6 +1899,7 @@ export function WhiteboardView({ page, onProbe }: Props) {
                   : undefined
               }
               onAlign={alignSelection}
+              onStraighten={chosenStrokes.length ? straightenSelection : undefined}
               onStack={stack}
               onDelete={removeSelection}
             />

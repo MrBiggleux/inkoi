@@ -45,7 +45,8 @@ export const ink: Messages['ink'] = {
   },
   shapes: {
     label: 'Oblici',
-    hint: 'Zadržite olovku mirno na kraju poteza: linija, pravougaonik, krug ili strelica postaju precizni',
+    hint: 'Zadržite olovku mirno na kraju poteza: linija, strelica, pravougaonik, krug, trougao ili romb postaju precizni',
+    tool: '{tool}: zadržan mirno na kraju poteza, pretvara ga u pravilan oblik',
   },
   palm: {
     detected: 'Olovka je prepoznata: prst i dlan više ne pišu, a prstom se pomera stranica.',
@@ -71,6 +72,14 @@ export const ink: Messages['ink'] = {
     duplicate: 'Dupliraj izbor',
     delete: 'Obriši izbor',
     paste: 'Nalepi u trenutnu stranicu',
+    straighten: 'Ispravi',
+    straightenHint: 'Ispravi: potezi koji liče na oblik postaju precizni',
+    straightened: {
+      one: 'Ispravljen je {count} potez.',
+      few: 'Ispravljena su {count} poteza.',
+      other: 'Ispravljeno je {count} poteza.',
+    },
+    straightenNone: 'Nema šta da se ispravi: nijedan izabrani potez ne liči na oblik.',
     copied: {
       one: 'Kopiran je {count} element: nalepite ga na bilo koju stranicu.',
       few: 'Kopirana su {count} elementa: nalepite ih na bilo koju stranicu.',

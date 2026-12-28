@@ -11,6 +11,7 @@ import {
   ImagePlus,
   MousePointerClick,
   PanelLeft,
+  PencilRuler,
   PenTool,
   Plus,
   Redo2,
@@ -123,6 +124,7 @@ import {
   pageTop,
 } from './pageTable';
 import type { SelectionAction } from './SelectionBox';
+import { straightenStrokes } from './shapes';
 import { PAPERS, paletteOf } from './paper';
 import { PaperPicker } from './PaperPicker';
 import './notebook.css';
@@ -213,6 +215,9 @@ export function NotebookEditor({ page }: { page: Page }) {
   const t = useT();
   const [notebook, setNotebook] = useState<NotebookContent>(() => readNotebook(page.content));
   const [tool, setTool] = useState<Tool>('pen');
+  // Ce qu'un lecteur d'écran entend après « Redresser » ; `n` change à chaque fois, pour que le
+  // même résultat, redit, soit relu.
+  const [straightened, setStraightened] = useState({ text: '', n: 0 });
   const [color, setColor] = useState<string | null>(null);
   const [size, setSize] = useState(SIZES[0]);
   // Ignore le doigt et la paume quand un stylet est utilisé (le doigt fait défiler).
@@ -238,6 +243,13 @@ export function NotebookEditor({ page }: { page: Page }) {
   useEffect(() => {
     selectionRef.current = selection;
   });
+  // « Redresser » ne se propose que si la sélection contient de l'encre (#702).
+  const inkChosen = useMemo(() => {
+    const strokes = selection && notebook.pages.find((p) => p.id === selection.pageId)?.strokes;
+    if (!strokes) return false;
+    const ids = new Set(selection.ids);
+    return strokes.some((s) => ids.has(s.id));
+  }, [selection, notebook.pages]);
   const [stripOpen, setStripOpen] = useState(false);
   const [history, setHistory] = useState<{ undo: HistoryEntry[]; redo: HistoryEntry[] }>({
     undo: [],
@@ -724,6 +736,21 @@ export function NotebookEditor({ page }: { page: Page }) {
     },
     [onCommit, t],
   );
+
+  /**
+   * « Redresser » (#702) : les tracés choisis qui ressemblent à une forme deviennent nets, à
+   * l'échelle de la page comme à la tenue immobile. Une seule écriture, donc un seul « Annuler » ;
+   * rien de reconnu, rien d'écrit. Les identifiants ne changent pas : la sélection reste.
+   */
+  const straightenSelection = () => {
+    const sel = selected();
+    if (!sel) return;
+    const result = straightenStrokes(sel.strokes, sel.ids);
+    if (result) onCommit(sel.page.id, { strokes: result.strokes });
+    else toast(t('ink.lasso.straightenNone'), 'info');
+    const text = result ? t('ink.lasso.straightened', { count: result.count }) : '';
+    setStraightened((last) => ({ text, n: last.n + 1 }));
+  };
 
   /** Colle le presse-papiers dans la page en cours : même place, ou décalé sur sa page d'origine. */
   const paste = () => {
@@ -1562,6 +1589,15 @@ export function NotebookEditor({ page }: { page: Page }) {
             >
               <CopyPlus size={15} />
             </button>
+            {inkChosen && (
+              <button
+                title={t('ink.lasso.straightenHint')}
+                aria-label={t('ink.lasso.straighten')}
+                onClick={straightenSelection}
+              >
+                <PencilRuler size={15} />
+              </button>
+            )}
             <button
               title={t('ink.lasso.delete')}
               aria-label={t('ink.lasso.delete')}
@@ -1569,6 +1605,11 @@ export function NotebookEditor({ page }: { page: Page }) {
             >
               <Trash2 size={15} />
             </button>
+            {/* Astuce React : une `key` qui change remonte l'élément ; dans une zone
+                `aria-live`, c'est un nœud neuf, donc relu même si son texte est le même. */}
+            <span className="sr-only" aria-live="polite">
+              <span key={straightened.n}>{straightened.text}</span>
+            </span>
           </div>
         )}
         {canPaste && (

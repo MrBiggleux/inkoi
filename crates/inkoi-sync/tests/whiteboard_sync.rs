@@ -357,6 +357,76 @@ fn two_devices_draw_on_the_same_board_and_keep_everything_without_a_copy() {
     assert_eq!(a.board(&id), b.board(&id));
 }
 
+/// « Redresser » (#702) : le tracé garde son identifiant, seuls ses points changent. Il est
+/// réécrit entier, comme un tracé déplacé : l'autre appareil le reçoit tel quel, à la place de
+/// l'ancien, sans doublon. Redressé d'un côté pendant que l'autre le recolore hors ligne : un
+/// tracé est une seule valeur, le dernier écrivain l'emporte, et il n'y en a toujours qu'un.
+#[test]
+fn a_stroke_straightened_on_one_device_reaches_the_other_as_is_without_a_copy() {
+    let (folder, devices, id) = shared_board(2);
+    let (a, b) = (&devices[0], &devices[1]);
+    let root = folder.path();
+    let strokes = |device: &Device| {
+        let board = device.board(&id);
+        let items = board["items"].as_array().unwrap();
+        items.iter().filter(|i| i["type"] == "stroke").count()
+    };
+    a.write(&id, vec![stroke("forme", 150.0, 150.0)], &[]);
+    settle(root, &[a, b]);
+    let drawn = b.item(&id, "forme").unwrap();
+    let count = strokes(a);
+    assert_eq!(strokes(b), count);
+
+    let triangle = json!([
+        { "x": 150.0, "y": 150.0, "p": 0.55 }, { "x": 250.0, "y": 150.0, "p": 0.55 },
+        { "x": 200.0, "y": 230.0, "p": 0.55 }, { "x": 150.0, "y": 150.0, "p": 0.55 },
+    ]);
+    a.write(
+        &id,
+        vec![with(a.item(&id, "forme").unwrap(), "points", triangle.clone())],
+        &[],
+    );
+    settle(root, &[a, b]);
+    for device in [a, b] {
+        let item = device.item(&id, "forme").unwrap();
+        assert_eq!(item["points"], triangle, "les points de la forme, tels quels");
+        for field in ["z", "tool", "color", "size"] {
+            assert_eq!(item[field], drawn[field], "{field} ne change pas");
+        }
+        assert_eq!(strokes(device), count, "aucun doublon");
+        assert_eq!(device.conflicts(), 0);
+    }
+    assert_eq!(a.board(&id), b.board(&id));
+
+    // Hors ligne tous les deux : A redresse de nouveau (un losange), B recolore.
+    let diamond = json!([
+        { "x": 200.0, "y": 150.0, "p": 0.55 }, { "x": 250.0, "y": 190.0, "p": 0.55 },
+        { "x": 200.0, "y": 230.0, "p": 0.55 }, { "x": 150.0, "y": 190.0, "p": 0.55 },
+        { "x": 200.0, "y": 150.0, "p": 0.55 },
+    ]);
+    a.write(
+        &id,
+        vec![with(a.item(&id, "forme").unwrap(), "points", diamond.clone())],
+        &[],
+    );
+    b.write(
+        &id,
+        vec![with(b.item(&id, "forme").unwrap(), "color", json!("#c0392b"))],
+        &[],
+    );
+    settle(root, &[a, b]);
+    assert_eq!(a.board(&id), b.board(&id));
+    for device in [a, b] {
+        let item = device.item(&id, "forme").unwrap();
+        // L'un des deux tracés entiers, jamais un mélange ni les deux.
+        let straightened = item["points"] == diamond && item["color"] == drawn["color"];
+        let recoloured = item["points"] == triangle && item["color"] == "#c0392b";
+        assert!(straightened || recoloured, "{item}");
+        assert_eq!(strokes(device), count, "aucun doublon");
+        assert_eq!(device.conflicts(), 0);
+    }
+}
+
 #[test]
 fn three_devices_one_left_behind_converge_when_it_comes_back() {
     let (folder, devices, id) = shared_board(3);

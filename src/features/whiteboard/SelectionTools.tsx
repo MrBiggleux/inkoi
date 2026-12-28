@@ -20,6 +20,7 @@ import {
   MoveLeft,
   MoveRight,
   Palette as PaletteIcon,
+  PencilRuler,
   RotateCw,
   SendToBack,
   Slash,
@@ -367,15 +368,18 @@ export interface SelectionBarProps {
   onLabel?: () => void;
   onRelink?: (end: EndName) => void;
   onAlign: (how: Alignment) => void;
+  /** Un tracé au moins est choisi : en faire la forme nette à laquelle il ressemble (#702). */
+  onStraighten?: () => void;
   onStack: (at: 'front' | 'back') => void;
   onDelete: () => void;
 }
 
 /**
  * Barre flottante de la sélection (§ 7) : teinte, contour ou remplissage, police, taille, gras,
- * aligner, devant ou derrière, supprimer. Chaque commande n'apparaît que si un objet choisi a le
- * champ qu'elle règle. « Devant » et « Derrière » ne jouent qu'entre objets : l'encre se dessine
- * toujours au-dessus d'eux, et leurs noms le disent.
+ * aligner, redresser, devant ou derrière, supprimer. Chaque commande n'apparaît que si un objet
+ * choisi a le champ qu'elle règle ; « Redresser » (#702), que si un tracé est choisi. « Devant »
+ * et « Derrière » ne jouent qu'entre objets : l'encre se dessine toujours au-dessus d'eux, et
+ * leurs noms le disent.
  *
  * Connecteurs (lot W1.4) : tracé (droit, à angles droits, courbe), flèche (aucune, au départ, à
  * l'arrivée, les deux), pointillés et teinte dès qu'un connecteur est choisi ; son étiquette et
@@ -393,6 +397,7 @@ export function SelectionBar({
   onLabel,
   onRelink,
   onAlign,
+  onStraighten,
   onStack,
   onDelete,
 }: SelectionBarProps) {
@@ -660,6 +665,17 @@ export function SelectionBar({
             </div>
           </Popover>
         </>
+      )}
+      {onStraighten && (
+        <button
+          type="button"
+          className="icon-btn"
+          title={t('ink.lasso.straightenHint')}
+          aria-label={t('ink.lasso.straighten')}
+          onClick={onStraighten}
+        >
+          <PencilRuler size={16} aria-hidden />
+        </button>
       )}
       {(known.length > 0 || linked) && (
         <>

@@ -34,6 +34,8 @@ const ALLOWED_FILES: Record<string, string> = {
   'features/export/test-fixtures.ts': 'contenu des tests des exports',
   'features/whiteboard/test-fixtures/exportBoard.ts':
     'contenu des essais des exports du tableau blanc (lot W1.5), servi aussi aux essais en navigateur',
+  'features/ink/test-fixtures/shapes.ts':
+    'noms des tracés fabriqués pour les essais des formes reconnues (#702), jamais affichés',
   'lib/ai/index.ts': 'consignes envoyées au modèle, qui répond dans la langue du texte',
   'lib/ai/define.ts': 'consignes de « Définir » envoyées au modèle (L1.10)',
   'features/ai/review.ts': 'consignes de « Relire et corriger » envoyées au modèle (#103)',

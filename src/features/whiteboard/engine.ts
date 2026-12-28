@@ -1,7 +1,7 @@
 import { AUTO_COLOR } from '@/features/ink/drawingSvg';
 import { eraseArea, type EraserMode } from '@/features/ink/eraser';
 import { strokesInLasso, type Point, type Transform } from '@/features/ink/lasso';
-import { recognizeShape } from '@/features/ink/shapes';
+import { recognizeShape, straighten } from '@/features/ink/shapes';
 import {
   drawStroke,
   outlineToSvgPath,
@@ -16,6 +16,7 @@ import {
   clampZoom,
   fitRect,
   grown,
+  insidePlane,
   intersects,
   levelFor,
   regionsToRead,
@@ -920,20 +921,52 @@ export class CanvasEngine {
       timer: setTimeout(() => {
         if (this.gesture !== g) return;
         // Reconnue à l'échelle de l'écran : ses seuils sont en pixels, pas en unités du plan.
-        const zoom = this.store.get().zoom;
-        const shape = recognizeShape(
-          g.stroke.points.map((p) => ({ x: p.x * zoom, y: p.y * zoom, p: p.p })),
-        );
+        const shape = recognizeShape(g.stroke.points, this.store.get().zoom);
         if (!shape) return;
-        g.stroke.points = shape.points.map((p) => ({
-          x: round2(p.x / zoom),
-          y: round2(p.y / zoom),
-          p: p.p,
-        }));
+        g.stroke.points = shape.points;
         g.shaped = true;
         this.drawLive(g.stroke);
       }, HOLD_MS),
     };
+  }
+
+  /**
+   * Redresse des tracés déjà posés (#702) : chacun devient la forme que la tenue immobile en
+   * aurait faite, **à l'échelle de l'écran au moment du geste**, comme `armHold` (mêmes seuils en
+   * pixels : ce qui se reconnaît est ce que l'on voit). Un tracé qui ne ressemble à rien, qui est
+   * déjà cette forme, qui n'est pas lu ici, dont un point est illisible ou dont la forme sortirait
+   * du plan reste tel quel.
+   *
+   * Le tracé garde son identifiant, sa clé d'empilement, son outil, sa couleur, son épaisseur et
+   * ses champs inconnus : c'est le même objet, réécrit entier, comme un tracé déplacé. L'autre
+   * appareil le reçoit à la place de l'ancien, sans doublon. Tous partent dans **une seule
+   * écriture**, donc un seul geste à annuler ; rien n'est écrit si rien ne change.
+   *
+   * Rend `found`, le nombre de tracés redressés et envoyés, et `kept`, le nombre de ceux que le
+   * cœur a gardés, connu une fois l'écriture finie : zéro si elle est refusée (la session remet
+   * alors les tracés d'origine et le dit). C'est `kept` qui s'annonce, pas `found`.
+   */
+  straighten(ids: Iterable<string>): { found: number; kept: Promise<number> } {
+    if (this.tools.locked) return { found: 0, kept: Promise.resolve(0) };
+    const zoom = this.store.get().zoom;
+    const put: BoardStroke[] = [];
+    for (const id of ids) {
+      const stroke = this.session.stroke(id);
+      if (!stroke?.intact) continue;
+      const shape = straighten(stroke.points, zoom);
+      if (!shape) continue;
+      const next = boardStroke({ ...stroke, points: shape.points }, stroke);
+      // La pointe d'une flèche ou un sommet rendu net peut dépasser le tracé d'origine : au bord
+      // du plan, il reste tel quel plutôt que d'être refusé par le cœur (§ 3).
+      if (insidePlane(next.box)) put.push(next);
+    }
+    // Sans tracé à écrire, `commit` ne fait rien : ni écriture, ni geste à annuler.
+    const kept = this.session
+      .commit({ remove: [], put })
+      .then(
+        () => put.filter((next) => this.session.stroke(next.id)?.points === next.points).length,
+      );
+    return { found: put.length, kept };
   }
 
   /** Abandonne le geste en cours sans rien écrire (second contact, annulation du pointeur). */

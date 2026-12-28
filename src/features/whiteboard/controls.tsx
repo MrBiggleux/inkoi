@@ -133,6 +133,12 @@ export const Palette = memo(function Palette(props: PaletteProps) {
       {TOOLS.map(([id, Icon, shortcut], index) => {
         const disabled = props.locked && id !== 'hand';
         const label = t(`whiteboard.tools.${id}`);
+        // Le geste des formes reconnues se trouve là où l'on dessine (#702) : l'infobulle du
+        // stylo et du surligneur le dit tant que « Formes » est actif. Le nom lu reste court.
+        const hint =
+          props.shapes && (id === 'pen' || id === 'highlighter')
+            ? t('ink.shapes.tool', { tool: label })
+            : label;
         // L'outil déjà choisi ouvre ses réglages (couleur, épaisseur, forme), comme le dit le § 7.
         const settings = drawing || id === 'shape';
         return (
@@ -141,7 +147,7 @@ export const Palette = memo(function Palette(props: PaletteProps) {
             <button
               type="button"
               className={`icon-btn${tool === id ? ' active' : ''}`}
-              title={t('common.withShortcut', { label, keys: shortcutText(shortcut, t) })}
+              title={t('common.withShortcut', { label: hint, keys: shortcutText(shortcut, t) })}
               aria-label={label}
               aria-pressed={tool === id}
               disabled={disabled}

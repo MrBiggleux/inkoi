@@ -747,9 +747,10 @@ describe('barre flottante de la sélection', () => {
     expect(labels()).toContain('Rempli');
     tap(...at(520, 310));
     expect($('.wb-bar-font')).not.toBeNull();
-    // Un tracé seul : ni teinte ni empilement (l'encre est toujours au-dessus).
+    // Un tracé seul : ni teinte ni empilement (l'encre est toujours au-dessus) ; « Redresser »,
+    // qui ne vaut que pour l'encre (#702).
     tap(...at(440, 425));
-    expect(labels()).toEqual(['Supprimer']);
+    expect(labels()).toEqual(['Redresser', 'Supprimer']);
     key(box()!, { key: 'Escape' });
     expect($('.wb-bar')).toBeNull();
   });
