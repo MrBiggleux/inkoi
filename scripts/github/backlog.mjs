@@ -6345,6 +6345,103 @@ Décision de l'auteur du 9 décembre 2026, d'après le point « À décider » n
 
 [adr/0023](https://github.com/MrBiggleux/inkoi/blob/main/docs/adr/0023-tableau-blanc-infini.md) · #653 · PR #654 (« À décider », n° 1) · {{B3.9}} · #647 · [formats/whiteboard.md](https://github.com/MrBiggleux/inkoi/blob/main/docs/formats/whiteboard.md)`,
   },
+  {
+    cle: 'W1.11',
+    numero: 701,
+    epique: 'W1',
+    titre:
+      'feat(whiteboard): décorations sur un tableau blanc (autocollants, washi tapes, tampons, images)',
+    taille: 'M',
+    dependances: ['W1.3'],
+    contexte:
+      'Demande de l’auteur du 28 décembre 2026. Les décorations (#91 : autocollants, washi tapes, tampons et « Mes images », `features/decor`) se posent sur un document et sur une page de carnet, pas sur un tableau blanc : le tableau n’a que ses formes ({{W1.4}}) et ses images ({{W1.3}}). Hors du périmètre d’origine de l’épique : ce lot ne retient pas la version qui clôt {{W1.7}} et {{W1.8}}.',
+    aFaire: [
+      'La fenêtre des décorations s’ouvre depuis la palette d’un tableau blanc ; la décoration choisie se pose au centre de la vue, sélectionnée',
+      'Une décoration est un objet du tableau comme les autres : déplacement, taille, rotation, ordre d’empilement, copie, collage, suppression, lasso, et sa teinte dans la barre de la sélection',
+      'Format : dire comment elle se range (nouveau genre d’objet ou image qui cite un motif), dans `docs/formats/whiteboard.md` ; une version d’avant la garde telle quelle, comme tout objet inconnu',
+      '« Mes images » : la pièce jointe suit le tableau (synchronisation, archive, corbeille) comme une image de {{W1.3}}',
+      'Exports PNG, SVG et PDF, impression et aperçu du bloc ({{W1.5}}, {{W1.7}}) : la décoration y figure',
+    ],
+    criteres: [
+      'Motifs intégrés teintés par les jetons du thème, contraste élevé respecté ; aucune couleur en dur',
+      'Tableau de référence de l’ADR 0023 § 6 avec 200 décorations : cibles mesurées avant et après',
+      'Utilisable au clavier ; zones de toucher de 44 px ; textes dans les trois langues ; le moteur de démonstration fait de même',
+    ],
+    domaines: ['diagrams'],
+  },
+  {
+    cle: 'W1.12',
+    numero: 702,
+    epique: 'W1',
+    titre: 'feat(ink): reconnaître triangles et losanges, et redresser un tracé déjà posé',
+    taille: 'M',
+    dependances: ['W1.2'],
+    contexte:
+      'Demande de l’auteur du 28 décembre 2026. Un tracé tenu immobile une demi-seconde devient une forme nette (`features/ink/shapes.ts`, partagé par les carnets, le bloc Dessin, le diagramme en mode tableau et le tableau blanc), mais seulement une ligne, une flèche, un rectangle, un cercle ou une ellipse ; un triangle reste un gribouillis, et rien ne redresse un tracé une fois le stylet levé. Sans rapport avec la reconnaissance d’écriture (#11). Hors du périmètre d’origine de l’épique : ce lot ne retient pas la version qui clôt {{W1.7}} et {{W1.8}}.',
+    aFaire: [
+      'Reconnaître le triangle et le losange, sans faire baisser la reconnaissance des cinq formes déjà tenues (un rectangle penché n’est pas un losange, un triangle arrondi n’est pas une ellipse)',
+      'Tableau blanc : « Redresser » dans la barre de la sélection, pour un ou plusieurs tracés déjà posés ; un tracé qui ne ressemble à rien reste tel quel, et le geste s’annule d’un seul Annuler',
+      'Dire, mesures à l’appui, si le redressement après coup vaut aussi pour les carnets et le bloc Dessin (lasso) ou reste au tableau blanc dans ce lot',
+      'Le geste « tenir immobile » rendu trouvable sans phrase d’aide permanente (docs/UI.md § 3) : infobulle de l’outil ou aide',
+    ],
+    criteres: [
+      'Essais sur des tracés fabriqués, bruités, à plusieurs tailles et orientations : chaque forme reconnue, et un jeu de tracés libres (lettres, boucles, hachures) qui ne doit rien reconnaître',
+      'La forme reste un tracé d’encre (gomme, lasso, couleur), pas un objet : rien ne change au format',
+      'Latence du trait de l’ADR 0023 § 6 inchangée : la reconnaissance ne tourne qu’à la tenue immobile ou à la demande',
+      'Textes dans les trois langues ; utilisable au clavier',
+    ],
+    domaines: ['ink', 'diagrams'],
+  },
+  {
+    cle: 'W1.13',
+    numero: 703,
+    epique: 'W1',
+    titre: 'feat(whiteboard): texte riche dans un post-it',
+    taille: 'L',
+    dependances: ['W1.3', 'W1.5'],
+    contexte:
+      'Demande de l’auteur du 28 décembre 2026 : « des options de texte avancées, comme on peut les avoir sur les cartes d’un tableau Kanban ». Le texte d’un post-it, d’une forme ou d’un texte libre est aujourd’hui uni : une police, une taille, le gras et l’alignement valent pour tout l’objet. Lecture retenue, à confirmer avec l’auteur avant le lot : mise en forme à l’intérieur du texte (gras, italique, barré, listes à puces, numérotées et à cocher, liens). Hors du périmètre d’origine de l’épique : ce lot ne retient pas la version qui clôt {{W1.7}} et {{W1.8}}.',
+    aFaire: [
+      'Confirmer avec l’auteur ce que « options avancées » recouvre, captures de la carte Kanban à l’appui, avant d’écrire le format',
+      'Format du texte riche d’un objet, dans `docs/formats/whiteboard.md` : le champ `text` reste lisible par une version d’avant (texte brut), qui garde le reste tel quel',
+      'Édition sur place (`ObjectEditor`) avec les raccourcis habituels (Ctrl/Cmd + B, I…), et les commandes dans la barre de la sélection, pas dans une barre de plus',
+      'Une seule chaîne de rendu : l’écran, les exports PNG, SVG et PDF, l’impression et l’aperçu du bloc ({{W1.5}}, {{W1.7}}) dessinent le même texte, coupé aux mêmes endroits (`scene.ts`)',
+      'Recherche, liens et rétroliens : le texte d’un post-it reste indexé ; un lien vers une page y figure',
+      'Conversion d’un diagramme ({{W1.6}}) et modèles ({{W1.8}}) : inchangés, ou mis à jour si le format bouge',
+    ],
+    criteres: [
+      'Aucune perte : un tableau existant s’ouvre sans changement, et un aller-retour par une version d’avant ne perd pas la mise en forme',
+      'Tableau de référence de l’ADR 0023 § 6 (2 000 objets) : 60 images par seconde au déplacement et ouverture sous 400 ms, mesurées avant et après',
+      'Texte riche modifiable au clavier seul ; contraste tenu sur chaque teinte de post-it ; textes dans les trois langues ; le moteur de démonstration fait de même',
+    ],
+    domaines: ['diagrams'],
+  },
+  {
+    cle: 'W1.14',
+    numero: 704,
+    epique: 'W1',
+    titre:
+      'feat(whiteboard): tableau blanc sur toute la surface de la page, en-tête posé sur le canevas',
+    taille: 'M',
+    dependances: ['W1.2'],
+    contexte:
+      'Demande de l’auteur du 28 décembre 2026 : « j’aimerais que le tableau blanc couvre toute la zone de contenu, y compris le titre. Je ne pense pas qu’il soit intéressant d’y mettre une couverture par exemple, et les informations d’en-têtes pourraient être affichées en transparence afin de maximiser l’espace d’affichage ». L’ADR 0023 § 7 dit aujourd’hui l’inverse : « page large comme un diagramme (`PageView.tsx`, `wide`), en-tête de la page gardé (titre, fil d’Ariane), aucune barre de plus au-dessus ». Le lot commence donc par amender l’ADR. Hors du périmètre d’origine de l’épique : ce lot ne retient pas la version qui clôt {{W1.7}} et {{W1.8}}.',
+    aFaire: [
+      'ADR 0023 § 7 amendée, datée (décision de l’auteur du 28 décembre 2026), soumise à l’auteur avant le code avec une maquette : ce que devient chaque élément de l’en-tête (icône, type, date, titre, menu « … », fil d’Ariane)',
+      'Le canevas occupe toute la surface arrondie (`.main`), sans gouttière ; l’en-tête est posé dessus, sans fond, et ne retient le pointeur que sur ses commandes : on dessine sous le titre',
+      'Titre toujours modifiable au même endroit ; l’en-tête s’efface pendant un tracé ou un déplacement, et revient ensuite (« réduire les animations » respecté)',
+      'Pas de couverture pour ce type de page : l’entrée disparaît du menu ; une couverture déjà enregistrée reste dans les données, sans être affichée',
+      'Palette d’outils, zoom et mini-carte : places revues pour ne pas passer sous l’en-tête, à 1 280 px comme à 390 px',
+      'docs/UI.md § 3 et docs/DESIGN.md § 2 à jour ; le diagramme et les autres types de page ne changent pas',
+    ],
+    criteres: [
+      'Captures à 1 280 px et à 390 px, en clair et en sombre, avec un tableau vide et un tableau dont des tracés passent sous l’en-tête : le titre reste lisible (contraste tenu, contraste élevé compris)',
+      'Coque immersive : aucune barre de plus, la coque prend toujours la teinte de la page ; aucune couleur en dur',
+      'Ordre de tabulation : en-tête, puis canevas, puis palette ; Échap et le focus comme avant',
+      'Bloc dans un document, exports et impression inchangés ; cibles de l’ADR 0023 § 6 mesurées avant et après',
+    ],
+    domaines: ['diagrams'],
+  },
 ];
 
 /**

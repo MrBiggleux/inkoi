@@ -813,6 +813,14 @@ et toute évolution s'y vérifie sur les trois.
 - `feat(whiteboard): modèles de tableau blanc` (S, W1.3). Rétrospective, SWOT, carte d'empathie, semaine.
 - `feat(core): tableau blanc tenu en Yjs dès sa création` (M). ADR 0023 § 4, amendements du 8 décembre 2026, « Ce que la règle ne couvre pas », **copie figée lue seule** : un appareil à jour qui rejoint et ne trouve dans le coffre que la version de l'appareil… (#653).
 - `feat(core): l'archive emporte les états Yjs des tableaux blancs` (M). Depuis #653 (PR #654), un tableau blanc est tenu en Yjs dès sa création, et un tableau **sans état d'enveloppe** n'a pas été créé ici : il se lit, ne s'écrit pas, et n'est jamais amorcé (ADR 0023 §… (#656).
+- `feat(whiteboard): décorations sur un tableau blanc (autocollants, washi tapes, tampons, images)` (M, W1.3).
+  Demandé le 28 décembre 2026, hors du périmètre d'origine de l'épique, comme les trois suivants.
+- `feat(ink): reconnaître triangles et losanges, et redresser un tracé déjà posé` (M, W1.2). Le geste « tenir
+  immobile » ne connaît que ligne, flèche, rectangle, cercle et ellipse.
+- `feat(whiteboard): texte riche dans un post-it` (L, W1.3, W1.5). Mise en forme à l'intérieur du texte ; périmètre à
+  confirmer avec l'auteur.
+- `feat(whiteboard): tableau blanc sur toute la surface de la page, en-tête posé sur le canevas` (M, W1.2). Amende
+  l'ADR 0023 § 7 (« en-tête de la page gardé ») ; pas de couverture pour ce type.
 
 ### Plus tard
 
