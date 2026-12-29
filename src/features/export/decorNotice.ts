@@ -29,12 +29,16 @@ export function reportMissing(result: {
   missingPdfPages: number;
   /** Images d'un tableau blanc introuvables ou illisibles (lot W1.5). */
   missingImages?: number;
+  /** Blocs « Tableau blanc » d'un document sortis sans image (lot W1.7). */
+  missingBoardViews?: number;
 }) {
   reportMissingDecorations(result.missingDecorations);
   if (result.missingPdfPages > 0)
     toast(t('exporting.pdfBackground.missing', { count: result.missingPdfPages }), 'info');
   if (result.missingImages)
     toast(t('exporting.whiteboard.missingImages', { count: result.missingImages }), 'info');
+  if (result.missingBoardViews)
+    toast(t('exporting.whiteboardView.missing', { count: result.missingBoardViews }), 'info');
 }
 
 /**
@@ -43,7 +47,12 @@ export function reportMissing(result: {
  */
 export function reportPrinted(
   page: Page,
-  printed: { missingDecorations: number; missingPdfPages: number; missingImages?: number },
+  printed: {
+    missingDecorations: number;
+    missingPdfPages: number;
+    missingImages?: number;
+    missingBoardViews?: number;
+  },
 ): void {
   const unplaced = unplacedDecorations(page);
   if (unplaced > 0) toast(t('exporting.decorations.printed', { count: unplaced }), 'info');

@@ -2860,7 +2860,7 @@ tableau blanc (`whiteboard/engine.ts`).
     reprise par le même rectangle (`sheetBox`). Images : à la résolution d'impression de la page la plus large.
     Décorations (#664) : dessinées après l'encre dans chaque sortie (« Décorations », plus bas).
 
-### Tableau blanc infini (ADR 0023, lots W1.1 à W1.6 et W1.8)
+### Tableau blanc infini (ADR 0023, lots W1.1 à W1.8)
 
 Type de page `whiteboard` (`PageKind::Whiteboard`) : un plan sans pages. Le lot W1.1 a posé **tout le cœur** ; le
 lot W1.2 (#620) la **vue** (« Vue », en fin de section), le lot W1.3 (#621) les **objets** dans cette vue, sans
@@ -3042,6 +3042,33 @@ synchronisation : [SYNC-FORMAT.md](SYNC-FORMAT.md) § 5, « Tableaux blancs ».
     refus ne laisse aucune page. Le cœur ne convertit rien : le contenu d'un diagramme reste à l'interface.
     Un tableau de modèle dont les objets n'ont pas de clé `z` est rempli par `whiteboards_write`
     (`templates/instantiate.ts`).
+- **Bloc « Tableau blanc » d'un document** (lot W1.7, #625, ADR 0023 § 8). Nœud `whiteboardView`
+  (`editor/whiteboardBlock.tsx`), deux attributs : `pageId` et `frameId` (`null` : le tableau entier). Ni titre, ni
+  objet, ni image : une référence. Aucune commande ni aucun format de tableau ne change.
+  - **Liens** : `whiteboardView` fait partie de `LINK_NODES` (`links.rs`, miroir `src/lib/pageLinks.ts`, cas communs
+    `links_cases.json`) : le tableau cité a le document dans ses rétroliens.
+  - **Aperçu** (`export/whiteboardFrame.ts`, chargé au premier bloc à l'écran) : `readOutline` lit la page légère
+    (cadres, connecteurs, résumé des régions), `readPicture` les seules régions du cadre (`regionsToRead`, la règle
+    de la vue), puis `prepareBoard`, `buildScene` et `ScenePainter` des exports. `Board.away` nomme les objets
+    visés par un connecteur et non lus : ils existent, leur bout va à son dernier point connu. `holdPicture`
+    partage une image entre les blocs du même cadre (clé : page, cadre, date de modification) et la lâche avec le
+    dernier. À l'écran, un aperçu lit `PREVIEW_BUDGET` objets au plus ; un export n'a pas cette limite.
+  - **À l'écran seulement** : `useOnScreen` ; hors de l'écran le canevas est vidé, ses proportions restent. L'aperçu
+    est relu à chaque retour à l'écran et quand la liste des pages annonce un changement (`updatedAt`,
+    `revisions`), sans minuterie ; à date égale, rien n'est repeint.
+  - **Netteté** : la largeur peinte est celle de la feuille à la densité de l'écran, bornée à deux pixels par unité
+    (`previewWidth`). Le bloc borne sa **demande** par la même fonction et ne repeint que si elle dépasse la
+    précédente : une densité de 2,5 ou 3, ou un cadre de 400,6 de large, ne le fait pas repeindre au repos. Pendant
+    « Changer de tableau », l'aperçu quitte la page : il est lâché, puis repeint au retour.
+  - **Ouvrir** : `openFrame` (`store/searchTarget.ts`) garde le cadre visé, que la vue du tableau lit à son ouverture
+    (`whiteboard/aimedView.ts`) à la place de la vue gardée, et la place du bloc, rendue au retour.
+  - **Exports** (`export/whiteboardViews.ts`) : `withWhiteboardViews` remplace chaque bloc par un nœud `image`
+    ordinaire avec sa légende **avant** toute préparation propre à un format (le PDF aplatit le PNG, Word le redessine) ;
+    l'image d'un cadre haut est rétrécie pour tenir dans une page A4 (`TALLEST`) ; un bloc sans image reste, avec
+    `attrs.issue`, et devient une phrase. L'impression, les fiches d'une base et la
+    liseuse d'un livre (`book/partHtml.ts`) passent par là. L'extrait d'une page et le texte donné à l'assistant ne
+    lisent pas le tableau : ils n'ont qu'un repère. Le PDF et l'EPUB d'un livre, composés par le cœur, ne le montrent
+    pas, comme un bloc diagramme.
 - **Modèles** (lot W1.8, #626, ADR 0023 § 8, « Constats du lot W1.8 »). `whiteboard/templates.ts` est la seule
   description des quatre modèles (rétrospective, SWOT, empathie, semaine) : objets `frame`, `note` et `text` ordinaires,
   identifiants neufs à chaque appel, sans clé `z`.

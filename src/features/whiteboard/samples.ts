@@ -1,5 +1,7 @@
 import { t } from '@/i18n';
-import type { TemplatePage } from '@/features/templates/builders';
+import { doc, h, p, type TemplatePage } from '@/features/templates/builders';
+import { backend } from '@/lib/backend';
+import { readingOrder, readItems } from './model';
 
 /**
  * Tableau blanc d'exemple du moteur de démonstration (ADR 0023, lot W1.1) : un cadre, des
@@ -153,4 +155,64 @@ export function whiteboardSample(): TemplatePage {
       ],
     },
   };
+}
+
+/**
+ * Document d'exemple du moteur de démonstration (ADR 0023, lot W1.7) : un compte rendu qui cite
+ * deux tableaux blancs par des blocs « Tableau blanc ». Créé avec son seul texte ; ses blocs sont
+ * posés après la création (`linkDemoBoardViews`), quand les tableaux ont leurs identifiants.
+ */
+export function boardReportSample(): TemplatePage {
+  return {
+    kind: 'document',
+    title: t('samples.demo.whiteboard.report.title'),
+    icon: '🧾',
+    content: doc(p(t('samples.demo.whiteboard.report.intro'))),
+  };
+}
+
+/**
+ * Pose dans le compte rendu de la démo un bloc par tableau cité, retrouvé par son titre : le
+ * premier cadre de la rétrospective (le début de son plan), puis celui de l'atelier de lancement.
+ * Un cadre plutôt que le tableau entier : l'atelier a des objets rangés très loin, exprès, et
+ * son image entière les montrerait minuscules.
+ */
+export async function linkDemoBoardViews(): Promise<void> {
+  const pages = await backend.listPages();
+  const report = pages.find(
+    (page) => page.kind === 'document' && page.title === t('samples.demo.whiteboard.report.title'),
+  );
+  if (!report) return;
+  const board = (title: string) =>
+    pages.find((page) => page.kind === 'whiteboard' && page.title === title);
+  const retro = board(t('samples.demo.board'));
+  const workshop = board(t('samples.demo.whiteboard.title'));
+  /** Premier cadre du plan d'un tableau, lu dans sa page légère. */
+  const firstFrame = async (pageId: string) => {
+    const content = (await backend.getPage(pageId)).content as { items?: unknown[] } | null;
+    const frames = readItems(content?.items ?? []).objects.filter((o) => o.kind === 'frame');
+    return readingOrder(frames)[0]?.id ?? null;
+  };
+  const view = (pageId: string, frameId: string | null) => ({
+    type: 'whiteboardView',
+    attrs: { pageId, frameId },
+  });
+  await backend.updatePage(report.id, {
+    content: doc(
+      p(t('samples.demo.whiteboard.report.intro')),
+      ...(retro
+        ? [
+            h(2, t('samples.demo.whiteboard.report.kept')),
+            view(retro.id, await firstFrame(retro.id)),
+          ]
+        : []),
+      ...(workshop
+        ? [
+            h(2, t('samples.demo.whiteboard.report.ideas')),
+            view(workshop.id, await firstFrame(workshop.id)),
+          ]
+        : []),
+      p(t('samples.demo.whiteboard.report.next')),
+    ),
+  });
 }

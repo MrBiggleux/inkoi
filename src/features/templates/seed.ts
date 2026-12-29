@@ -17,7 +17,11 @@ import { VIEW_KEYS } from '@/features/database/ops';
 import { COVER_COLORS } from '@/features/theme/contentColors';
 import { backend } from '@/lib/backend';
 import { demoProject, linkDemoProject } from '@/features/project/samples';
-import { whiteboardSample } from '@/features/whiteboard/samples';
+import {
+  boardReportSample,
+  linkDemoBoardViews,
+  whiteboardSample,
+} from '@/features/whiteboard/samples';
 import { boardTemplateContent } from '@/features/whiteboard/templates';
 import { sizedNotebookSample } from '@/features/ink/samples';
 import { t } from '@/i18n';
@@ -465,6 +469,9 @@ export async function seedWorkspace({ demo = false }: { demo?: boolean } = {}): 
         // ce que la rétrospective convertie n'a pas : connecteurs, forme de la bibliothèque,
         // objets rangés dans d'autres régions du plan.
         whiteboardSample(),
+        // Document qui cite deux tableaux par des blocs « Tableau blanc » (lot W1.7) ; ses blocs
+        // sont posés après la création (`linkDemoBoardViews`).
+        boardReportSample(),
         // Carnet dont une page porte sa taille (ADR 0022, lot 2) : en démo seulement. L'application
         // n'en pose une qu'à l'import d'un PDF (lot 4), jamais au premier lancement.
         sizedNotebookSample(),
@@ -475,6 +482,7 @@ export async function seedWorkspace({ demo = false }: { demo?: boolean } = {}): 
   if (demo) {
     await linkDemoProject();
     await linkDemoDashboard();
+    await linkDemoBoardViews();
     await attachDemoNotebook();
     await attachDemoLeftovers();
   }

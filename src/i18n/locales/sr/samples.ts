@@ -578,6 +578,14 @@ export const samples: Messages['samples'] = {
       leadsTo: 'vodi do',
       later: 'Kasnije: verzija za tablet',
       launch: 'Puštanje u rad',
+      report: {
+        title: 'Izveštaj sa radionice',
+        intro:
+          'Ovaj dokument navodi dve table. Svaki blok prikazuje jedan okvir onakav kakav je danas: ovde se ništa ne kopira.',
+        kept: 'Šta retrospektiva zadržava',
+        ideas: 'Ideje sa početne radionice',
+        next: 'Klik na pregled otvara tablu na tom mestu.',
+      },
     },
     byStatus: 'Po statusu',
     notes: {

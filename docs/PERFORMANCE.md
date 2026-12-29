@@ -1000,6 +1000,52 @@ catalogue et poser un modèle ne doivent pas se sentir.
 Le coût du catalogue est celui de quatre cartes de plus (15 à 35 ms en développement, dans la variation d'une série
 à l'autre), pas celui des croquis.
 
+## Tableau blanc : bloc d'un document (lot W1.7, #625, 28 décembre 2026)
+
+Un document de 2 000 blocs dont dix blocs « Tableau blanc », qui citent dix cadres du **tableau de référence**
+(graine 618 : 22 000 objets, 50 cadres), comparé au même document où dix paragraphes les remplacent. Conteneur Linux
+sans GPU, Chromium sans interface, `vite` en développement, moteur de démonstration. **Rien n'est mesuré dans
+l'application** (ni le cœur, ni l'IPC, ni les trois WebView) ; seul l'écart entre les deux colonnes est à lire.
+
+| Mesure                                 | Sans bloc tableau | Avec dix blocs | Notes                                                    |
+| -------------------------------------- | ----------------: | -------------: | -------------------------------------------------------- |
+| Ouverture (ms)                         |         688 à 784 |      723 à 845 | aucune lecture de tableau, aucun aperçu à l'ouverture    |
+| Frappe, médiane (ms)                   |         10 à 11,6 |    11,2 à 11,9 |                                                          |
+| Frappe, 95ᵉ centile (ms)               |       14,3 à 19,6 |      14 à 17,2 | une tâche longue de 59 à 111 ms dans les deux cas        |
+| Défilement, 95ᵉ centile par image (ms) |         16,9 à 17 |    21,7 à 24,7 |                                                          |
+| Défilement, pire image (ms)            |       17,6 à 21,7 |        44 à 93 | première lecture du moteur de démonstration (72 à 85 ms) |
+
+La cible d'ouverture de l'ADR 0007 (300 ms) n'est tenue dans ce conteneur ni avec ni sans les blocs. La pire image
+du défilement vient du moteur de démonstration, qui range le tableau sur le fil de l'interface à sa première
+lecture ; moteur déjà chaud, cette tâche longue disparaît. Pendant le défilement complet : un seul canevas peint à la
+fois, aucun à la fin, dix lectures de la page légère, neuf ou dix lectures de régions.
+
+**Un cadre du tableau de référence** (les 50, minimum / médiane / maximum) :
+
+| Étape                                         |              Valeur |
+| --------------------------------------------- | ------------------: |
+| Objets lus (sur 22 000)                       | 539 / 1 085 / 1 459 |
+| Régions lues (sur 320)                        |         8 / 16 / 20 |
+| Page légère (ms)                              |     4,6 / 6,8 / 9,7 |
+| Lecture des régions, mise en page, scène (ms) |    12,3 / 18 / 23,7 |
+| Peinture à 640 px (ms)                        |     8 / 13,7 / 20,5 |
+
+Aucune tâche longue. Le cœur sait déjà rendre les seules régions demandées (`whiteboards_regions`) : rien à ajouter.
+
+**Selon le nombre d'objets** (préparation + peinture à 1 280 px), ce qui fixe `PREVIEW_BUDGET` à 6 000 objets :
+
+| Objets | Préparation (ms) | Peinture (ms) | Tâches longues |
+| -----: | ---------------: | ------------: | -------------- |
+|  1 192 |               17 |            26 | aucune         |
+|  2 639 |               41 |           145 | aucune         |
+|  4 720 |               88 |           333 | aucune         |
+|  7 359 |              104 |           497 | aucune         |
+| 14 195 |              284 |         1 292 | 67 ms          |
+| 21 800 |              374 |         2 430 | 52 à 69 ms     |
+
+Au-delà du budget, le bloc demande de choisir un cadre ou d'ouvrir le tableau. L'export du document n'a pas de
+limite : il lit et peint tout, par tranches.
+
 ## Tableau blanc : conversion (lot W1.6, #624, 18 décembre 2026)
 
 Le lot W1.6 convertit un diagramme en mode `board` en page Tableau blanc. Ni l'ADR ni l'issue ne donnent de

@@ -142,6 +142,29 @@ describe('premier lancement et tableau blanc (ADR 0023, lot W1.1)', () => {
     expect(hits.some((hit) => hit.pageId === retro.id)).toBe(true);
   });
 
+  it('un document de la démo cite un cadre de chaque tableau (lot W1.7)', async () => {
+    const { backend, pages } = await firstLaunch(true);
+    const { t } = await import('@/i18n');
+    const title = t('samples.demo.whiteboard.report.title');
+    const report = pages.find((page) => page.title === title)!;
+    const { content } = (await backend.getPage(report.id)).content as unknown as {
+      content: { type: string; attrs?: { pageId: string; frameId: string | null } }[];
+    };
+    const views = content.filter((node) => node.type === 'whiteboardView');
+    expect(views).toHaveLength(2);
+    for (const { attrs } of views) {
+      // Des références qui existent : le tableau, et l'un de ses cadres.
+      const board = await backend.getPage(attrs!.pageId);
+      expect(board.kind).toBe('whiteboard');
+      const { items } = board.content as unknown as { items: { id: string; type: string }[] };
+      expect(items.find((item) => item.id === attrs!.frameId)?.type).toBe('frame');
+      expect(await backend.backlinks(board.id)).toContain(report.id);
+    }
+    // L'application, elle, n'en crée pas.
+    const real = await firstLaunch(false);
+    expect(real.pages.some((page) => page.title === title)).toBe(false);
+  });
+
   it('un profil déjà rempli n’est pas touché : rien n’est créé hors du premier lancement', async () => {
     const { backend, pages } = await firstLaunch(false);
     const { useWorkspace } = await import('@/store/workspace');

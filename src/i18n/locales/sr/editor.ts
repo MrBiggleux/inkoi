@@ -144,6 +144,7 @@ export const editor: Messages['editor'] = {
       equation: { title: 'Jednačina', hint: 'Centrirana LaTeX formula (ili $$ pa razmak)' },
       footnote: { title: 'Fusnota', hint: 'Sama se numeriše, navedena ispod dokumenta' },
       inlineEquation: { title: 'Jednačina u redu', hint: 'Unutar teksta (ili $x^2$)' },
+      whiteboardView: { title: 'Tabla', hint: 'Okvir table, uvek ažuran' },
       diagramBlock: { title: 'Dijagram', hint: 'Oblici, konektori ili mentalna mapa' },
       mermaid: { title: 'Mermaid dijagram', hint: 'Dijagram toka, sekvence, Gant… uživo' },
       calc: { title: 'Proračun', hint: 'Formula koja se računa uživo, sa pomoći' },
@@ -591,6 +592,40 @@ export const editor: Messages['editor'] = {
     equation: 'Jednačina',
   },
 
+  // Blok „Tabla” u dokumentu (ADR 0023, paket W1.7): okvir table, po referenci.
+  whiteboardBlock: {
+    label: 'Tabla',
+    search: 'Potraži tablu…',
+    create: 'Nova tabla',
+    newTitle: 'Tabla',
+    untitled: 'Tabla bez naslova',
+    unset: 'Nijedna tabla nije izabrana.',
+    open: 'Otvori tablu',
+    openFrame: 'Otvori tablu na okviru „{frame}”',
+    frame: 'Prikazani okvir',
+    wholeBoard: 'Cela tabla',
+    frameGone: 'Okvir nije pronađen',
+    change: 'Promeni tablu',
+    previewFrame: 'Pregled okvira „{frame}” table „{board}”',
+    previewBoard: 'Pregled table „{board}”',
+    missingImages: {
+      one: '{count} slika nedostaje u ovom pregledu: njen prilog nije pronađen ili je nečitljiv.',
+      few: '{count} slike nedostaju u ovom pregledu: njihovi prilozi nisu pronađeni ili su nečitljivi.',
+      other:
+        '{count} slika nedostaje u ovom pregledu: njihovi prilozi nisu pronađeni ili su nečitljivi.',
+    },
+    issues: {
+      missing: 'Tabla nije pronađena: obrisana je ili još nije stigla na ovaj uređaj.',
+      trashed: 'Ova tabla je u korpi: pregled se vraća čim se tabla vrati.',
+      notBoard: 'Ova stranica nije tabla.',
+      newer: 'Ova tabla potiče iz novije verzije Inkoija: ovde nema pregleda.',
+      unreadable: 'Pregled ove table nije mogao da se pročita.',
+      awaiting: 'Sadržaj koji se ovde prikazuje još nije stigao na ovaj uređaj.',
+      frameGone: 'Ovaj okvir više ne postoji na tabli.',
+      tooLarge: 'Previše objekata za pregled: izaberite okvir ili otvorite tablu.',
+      empty: 'Ova tabla je prazna.',
+    },
+  },
   diagramBlock: {
     label: 'Dijagram',
     delete: 'Obriši dijagram',

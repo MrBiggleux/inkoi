@@ -284,17 +284,21 @@ export async function prepareBoard(
   {
     pdf = false,
     measure: screen,
+    away,
   }: {
     /** Mis en page pour un PDF : mesuré en Roboto, la police qu'il écrit (`pdfFonts.ts`). */
     pdf?: boolean;
     /** Mesure dans n'importe quelle police : le canevas de la page par défaut (essais). */
     measure?: TextMeasure;
+    /** Objets du tableau absents de ce contenu partiel (`Board.away`, aperçu d'un cadre). */
+    away?: ReadonlySet<string>;
   } = {},
 ): Promise<Prepared> {
   const look = readLook();
   // Une tranche avant la lecture : la fenêtre d'export vient de s'ouvrir.
   await pace(signal, 0).pause();
   const board = readBoard(content);
+  if (away) board.away = away;
   await loadFonts(board, look);
   let measure = screen ?? canvasMeasure();
   if (pdf) {
@@ -475,12 +479,23 @@ export async function encodePng(
   );
 }
 
-async function png(scene: Scene, signal?: AbortSignal): Promise<WhiteboardResult> {
-  const { width, height } = sceneSize(scene);
+/**
+ * Images d'une scène prêtes pour un canevas (PNG, aperçu d'un cadre dans un document) : lues, puis
+ * décodées. `missing` : celles dont la pièce jointe est absente ou illisible, chacune une fois.
+ */
+export async function sceneImages(
+  scene: Scene,
+  signal?: AbortSignal,
+): Promise<{ decoded: Map<string, HTMLImageElement>; missing: number }> {
   const images = await readImages(scene.refs, signal);
   const decoded = await decodeImages(images, signal);
-  const missing = missingImages([scene], (ref) => decoded.has(ref));
   images.clear();
+  return { decoded, missing: missingImages([scene], (ref) => decoded.has(ref)) };
+}
+
+async function png(scene: Scene, signal?: AbortSignal): Promise<WhiteboardResult> {
+  const { width, height } = sceneSize(scene);
+  const { decoded, missing } = await sceneImages(scene, signal);
   const made = exportCanvas(width, height);
   if (!made) throw new Error(t('exporting.pngUnavailable'));
   const { canvas, plan } = made;

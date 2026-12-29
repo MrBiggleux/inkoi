@@ -352,7 +352,7 @@ export const sr: HelpContent = {
       summary:
         'Platno bez ivica za crtanje olovkom, mišem ili prstom: pomeranje, zum, mastilo, gumica i laso.',
       keywords:
-        'izvoz izvezi png svg pdf štampa štampanje tabla bela tabla whiteboard šablon retrospektiva swot mapa empatije nedelja beskonačno platno crtanje olovka mastilo marker gumica laso zum pomeranje ruka mini-mapa okvir beleška oblik tekst slika nalepi nijansa poravnaj ispred iza spojnica strelica poveži veza oznaka biblioteka oblika pozadina tačke mreža linije prikaži sve dlan',
+        'izvoz izvezi png svg pdf štampa štampanje tabla bela tabla whiteboard šablon retrospektiva swot mapa empatije nedelja beskonačno platno crtanje olovka mastilo marker gumica laso zum pomeranje ruka mini-mapa okvir beleška oblik tekst slika nalepi nijansa poravnaj ispred iza spojnica strelica poveži veza oznaka biblioteka oblika pozadina tačke mreža linije prikaži sve dlan blok pregled dokument',
       blocks: [
         {
           type: 'p',
@@ -372,6 +372,7 @@ export const sr: HelpContent = {
             '**Izbor**: alatka {key:boardSelect} uzima ono što dodirnete, ili uokviruje više stvari kada krenete iz praznog; laso zaokružuje poteze i objekte. Prevucite ga da ga pomerite, njegove ručke da mu promenite veličinu ili ga okrenete; Del ga briše, {key:duplicate} ga duplira. Strelice pomeraju izabrani objekat ({key:whiteboardMove}), {key:whiteboardEdit} otvara njegov tekst. {key:undo} i {key:redo} poništavaju i vraćaju.',
             '**Traka izbora**: nijansa, kontura ili ispuna, font, veličina teksta, podebljano, poravnanje, ispred ili iza ostalih objekata, brisanje. {key:whiteboardBar} vodi tastaturu do nje.',
             '**Izvoz** (meni stranice, „Izvezi…”): kao **PNG**, **SVG** ili **PDF**, cela tabla, jedan okvir ili trenutni izbor. PDF ima jednu stranicu po okviru, u njegovoj veličini, redom iz pregleda; ono što je van okvira dobija još jednu stranicu. Boje su boje za štampu, na beloj pozadini, bez obzira na temu; tabla prevelika za jednu sliku se umanjuje, i prozor to kaže. **Štampa** stavlja svaki okvir na svoj list.',
+            '**U dokumentu**: blok **Tabla** („/” ili kartica **Umetni**) prikazuje okvir table onakav kakav je danas, bez kopiranja. Izaberite tablu ili napravite novu (smešta se ispod dokumenta), zatim okvir. Klik na pregled, ili Enter kada je blok izabran, otvara tablu na tom okviru; uz {key:mod} ili srednji taster, u novoj kartici. Pregled prati tablu i ulazi u izvoz dokumenta. Ako tabla ili okvir nestane, blok to kaže i ostaje.',
             '**Pozadina** (bez pozadine, tačke, mreža, linije): kartica **Stil**. **Pregled** okvira i broj objekata: kartica **Info**; klik na okvir vodi prikaz do njega. {key:whiteboardNext} prelazi sa objekta na objekat, prvo okviri.',
           ],
         },

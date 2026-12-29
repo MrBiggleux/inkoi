@@ -4,6 +4,7 @@ import { withPageTrees } from './pageTrees';
 import { withBlockRefs } from './blockRefs';
 import { withDatabaseCharts } from './databaseCharts';
 import { withSheetCharts } from './sheetCharts';
+import { withWhiteboardViews } from './whiteboardViews';
 import { tableToCsv } from './csv';
 import { exportFilename, pageHeading } from './filename';
 import { withAttachmentImages } from './images';
@@ -114,6 +115,11 @@ export interface ExportResult {
    * reste vide, et l'appelant le dit.
    */
   missingImages: number;
+  /**
+   * Blocs « Tableau blanc » d'un document sortis sans image (lot W1.7 : tableau supprimé, cadre
+   * absent…) : une phrase les remplace dans le fichier, et l'appelant le dit.
+   */
+  missingBoardViews: number;
   /** PNG d'un tableau blanc : sa taille, et pourquoi elle est réduite s'il y a lieu. */
   png?: PngPlan;
 }
@@ -123,6 +129,7 @@ interface Report {
   missingDecorations: number;
   missingPdfPages: number;
   missingImages: number;
+  missingBoardViews: number;
   png?: PngPlan;
   /** Tableau blanc : ce qui s'exporte, ajouté au nom du fichier (un cadre, la sélection). */
   name?: string;
@@ -182,11 +189,17 @@ async function render(
   // Images en pièces jointes (ADR 0020) : lues et incorporées, après les blocs cités d'autres
   // pages et le contenu des fiches. Word n'intègre que le PNG et le JPEG : le reste est redessiné.
   const rich = format === 'markdown' || format === 'html' || format === 'docx' || format === 'pdf';
-  if (rich && !tabular && (page.kind === 'document' || document))
+  if (rich && !tabular && (page.kind === 'document' || document)) {
+    // Blocs « Tableau blanc » (ADR 0023, lot W1.7) : l'image de chaque cadre cité, rendue par la
+    // chaîne des exports du tableau ; ce qui manque est compté, le fichier sort quand même.
+    const views = await withWhiteboardViews(page.content, options.signal);
+    report.missingImages += views.missingImages;
+    report.missingBoardViews = views.missingViews;
     page = {
       ...page,
-      content: await withAttachmentImages(page.content, { redraw: format === 'docx' }),
+      content: await withAttachmentImages(views.content, { redraw: format === 'docx' }),
     };
+  }
 
   switch (format) {
     case 'markdown':
@@ -322,7 +335,12 @@ export async function exportPage(
     throw new Error(t('exporting.unavailable', { format: FORMAT_LABELS[format]?.label ?? format }));
   }
   const { extension, mime } = FORMAT_LABELS[format];
-  const report: Report = { missingDecorations: 0, missingPdfPages: 0, missingImages: 0 };
+  const report: Report = {
+    missingDecorations: 0,
+    missingPdfPages: 0,
+    missingImages: 0,
+    missingBoardViews: 0,
+  };
   const data = await render(
     page,
     format,

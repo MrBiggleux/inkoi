@@ -118,6 +118,18 @@ export const exporting = {
   page: 'Page',
   embed: 'Intégration',
   embedLine: '▶ {provider} : ',
+  // Bloc « Tableau blanc » d'un document (ADR 0023, lot W1.7) : son aperçu dans le fichier.
+  whiteboardView: {
+    placeholder: '▭ Tableau blanc',
+    caption: 'Tableau blanc « {board} »',
+    captionFrame: 'Tableau blanc « {board} », cadre « {frame} »',
+    unavailable: '▭ Tableau blanc : {reason}',
+    missing: {
+      one: '{count} aperçu de tableau blanc n’a pas pu être rendu : une phrase le dit à sa place dans le fichier.',
+      other:
+        '{count} aperçus de tableau blanc n’ont pas pu être rendus : une phrase le dit à leur place dans le fichier.',
+    },
+  },
   databaseView: "▤ Vue d'une base de données (exportez la base pour son contenu)",
   github: { pull: 'Pull request', title: 'Titre', author: 'Auteur', status: 'État' },
   jira: {

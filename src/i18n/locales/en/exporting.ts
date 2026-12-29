@@ -107,6 +107,18 @@ export const exporting: Messages['exporting'] = {
   page: 'Page',
   embed: 'Embed',
   embedLine: '▶ {provider}: ',
+  // "Whiteboard" block of a document (ADR 0023, batch W1.7): its preview in the file.
+  whiteboardView: {
+    placeholder: '▭ Whiteboard',
+    caption: 'Whiteboard “{board}”',
+    captionFrame: 'Whiteboard “{board}”, frame “{frame}”',
+    unavailable: '▭ Whiteboard: {reason}',
+    missing: {
+      one: '{count} whiteboard preview could not be rendered: a sentence says so in its place in the file.',
+      other:
+        '{count} whiteboard previews could not be rendered: a sentence says so in their place in the file.',
+    },
+  },
   databaseView: '▤ Database view (export the database for its content)',
   github: { pull: 'Pull request', title: 'Title', author: 'Author', status: 'Status' },
   jira: {

@@ -42,6 +42,7 @@ import { DiagramBlock } from './diagramBlock';
 import { PageContext, pageLinkExtensions } from './pageLinks';
 import { PortfolioEmbed } from './portfolioEmbed';
 import { DatabaseChart } from './databaseChart';
+import { WhiteboardBlock } from './whiteboardBlock';
 import { SheetChart } from './sheetChart';
 import { blockRefExtensions } from './blockRef';
 import { SearchFlash } from './searchFlash';
@@ -181,6 +182,7 @@ export function documentExtensions(
     DrawingBlock,
     DatabaseInline,
     PortfolioEmbed,
+    WhiteboardBlock,
     SheetChart,
     DatabaseChart,
     // Citation de bloc et bloc synchronisé (#21), avec l'identifiant stable des blocs cités.

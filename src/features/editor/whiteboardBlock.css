@@ -1,0 +1,157 @@
+/*
+ * Bloc « Tableau blanc » d'un document (ADR 0023, lot W1.7) : le cadre d'un bloc diagramme
+ * (`.diagram-block`), une barre (titre du tableau, cadre montré) et l'aperçu dessous.
+ */
+.wb-view {
+  margin: 0.9em 0;
+  overflow: hidden;
+  border: var(--border-line);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+  /* Le texte de l'interface, pas celui du document : champs et boutons en héritent leur taille. */
+  font: var(--ui-font-size) / var(--ui-line-height) var(--font-ui);
+}
+.wb-view.is-selected {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Étroite (colonne, téléphone) : les commandes passent à la ligne, jamais l'une sur l'autre. */
+.wbv-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: var(--control-h);
+  padding: 4px 6px;
+  border-bottom: var(--border-line);
+  color: var(--text-muted);
+  font: 500 0.8125rem var(--font-ui);
+}
+.wbv-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px;
+  color: var(--text-faint);
+  font-size: 0.75rem;
+}
+/* Le titre prend la place qui reste et finit par des points de suspension. */
+.wbv-title {
+  display: inline-flex;
+  flex: 1 1 8rem;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: var(--control-h);
+  padding: 0 6px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  font: 600 0.875rem var(--font-ui);
+  text-align: start;
+  cursor: pointer;
+}
+.wbv-title:hover {
+  background: var(--bg-hover);
+}
+.wbv-title > svg {
+  flex: none;
+}
+.wbv-title > svg:last-child {
+  color: var(--text-faint);
+}
+.wbv-name,
+.wbv-frame-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wbv-frame-name {
+  flex: 0 1 auto;
+  padding: 0 6px;
+  color: var(--text-faint);
+}
+.wbv-actions {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  margin-inline-start: auto;
+}
+.wbv-actions .wbv-frame {
+  flex: 0 1 16rem;
+  min-width: 0;
+}
+
+.wbv-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+}
+.wbv-picker .combobox {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.wbv-note {
+  margin: 0;
+  padding: 12px;
+  color: var(--text-faint);
+  font-size: 0.8125rem;
+}
+.wbv-preview + .wbv-note {
+  padding-top: 0;
+}
+
+/* L'aperçu est le bouton : un clic n'importe où ouvre le tableau sur ce cadre. */
+.wbv-preview {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: calc(var(--control-h) * 3);
+  padding: 12px;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+.wbv-preview[hidden] {
+  display: none;
+}
+/*
+ * La feuille, aux proportions du cadre (`--wbv-ratio`), toujours entière : jamais plus large que
+ * le bloc (une colonne, un bloc dépliant), jamais plus haute que `--wbv-max`, jamais agrandie
+ * au-delà de 100 % (`--wbv-width`, une unité du plan : un pixel). Un cadre très large devient une
+ * bande, un cadre très haut une colonne ; rien n'est rogné ni étiré.
+ */
+.wbv-sheet {
+  --wbv-max: min(70vh, 30rem);
+  display: none;
+  width: min(100%, var(--wbv-width), calc(var(--wbv-max) * var(--wbv-ratio)));
+  aspect-ratio: var(--wbv-ratio);
+  overflow: hidden;
+  /* Coins droits, comme une feuille : arrondis, ils rogneraient le titre du cadre, posé au bord. */
+  box-shadow: var(--shadow-sm);
+}
+/* Proportions connues (lues dans le plan du tableau, avant le rendu) : la place est réservée. */
+.wbv-sheet[style] {
+  display: block;
+}
+.wbv-sheet canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.wbv-preview .loading-bar {
+  width: min(100%, 12rem);
+  margin-top: 0;
+}
+.wbv-sheet[style] + .loading-bar {
+  margin-top: 8px;
+}

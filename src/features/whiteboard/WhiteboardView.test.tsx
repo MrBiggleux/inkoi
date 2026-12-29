@@ -12,6 +12,7 @@ import { backend } from '@/lib/backend';
 import { BackendError } from '@/lib/backend/errors';
 import { flushPendingSaves } from '@/lib/hooks';
 import type { Page } from '@/lib/types';
+import { useSearchTarget } from '@/store/searchTarget';
 import { useToasts } from '@/store/toasts';
 import { useWorkspace } from '@/store/workspace';
 import { useActiveBoard } from './activeBoard';
@@ -798,5 +799,33 @@ describe('journal reçu pendant que le tableau est ouvert', () => {
     point('pointerup', 200, 700);
     expect(spies.write).toHaveBeenCalledTimes(1);
     expect(written().items![0].points).toHaveLength(3);
+  });
+});
+
+describe('ouvert depuis le bloc d’un document (lot W1.7)', () => {
+  /** Centre du plan montré. */
+  const centre = () => {
+    const { tx, ty, zoom } = view();
+    return [Math.round((WIDTH / 2 - tx) / zoom), Math.round((HEIGHT / 2 - ty) / zoom)];
+  };
+
+  it('sur le cadre montré par le bloc, même si une autre vue était gardée', async () => {
+    const page = await makeBoard(FULL);
+    localStorage.setItem(VIEWS, JSON.stringify({ [page.id]: [9000, 9000, 1, 1] }));
+    useSearchTarget.setState({ frameTarget: { pageId: page.id, frameId: 'c2' } });
+    await mount(page);
+    expect(centre()).toEqual([3000 + second.width / 2, second.height / 2]);
+    // La cible ne sert qu'une fois : rouvert plus tard, le tableau garde sa dernière vue.
+    expect(useSearchTarget.getState().frameTarget).toBeNull();
+    expect(spies.write).not.toHaveBeenCalled();
+  });
+
+  it('cadre disparu entre-temps, ou cible d’un autre tableau : la vue habituelle', async () => {
+    const page = await makeBoard(FULL);
+    localStorage.setItem(VIEWS, JSON.stringify({ [page.id]: [500, 400, 1, 1] }));
+    useSearchTarget.setState({ frameTarget: { pageId: page.id, frameId: 'parti' } });
+    await mount(page);
+    expect(centre()).toEqual([500, 400]);
+    expect(useSearchTarget.getState().frameTarget).toBeNull();
   });
 });

@@ -584,6 +584,14 @@ export const samples = {
       leadsTo: 'mène à',
       later: 'Plus tard : la version tablette',
       launch: 'Mise en ligne',
+      report: {
+        title: 'Compte rendu de l’atelier',
+        intro:
+          'Ce document cite deux tableaux blancs. Chaque bloc montre un cadre tel qu’il est aujourd’hui : rien n’est copié ici.',
+        kept: 'Ce que la rétrospective retient',
+        ideas: 'Les idées de l’atelier de lancement',
+        next: 'Un clic sur un aperçu ouvre le tableau à cet endroit.',
+      },
     },
     /** Vue Tableau regroupée de la base « Contacts » de la démo. */
     byStatus: 'Par statut',

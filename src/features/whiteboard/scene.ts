@@ -27,8 +27,8 @@ import {
 /*
  * Un morceau de tableau blanc décrit pour être dessiné hors de l'écran (ADR 0023 § 2 et § 8, lot
  * W1.5) : tableau entier, un cadre ou la sélection. C'est la seule description d'où sortent les
- * trois exports (SVG `sceneSvg.ts`, PNG `scenePaint.ts`, PDF par le SVG) et l'impression ; le lot
- * W1.7 la reprendra pour l'aperçu d'un cadre dans un document.
+ * trois exports (SVG `sceneSvg.ts`, PNG `scenePaint.ts`, PDF par le SVG) et l'impression, et
+ * l'aperçu d'un cadre dans un document (lot W1.7, `export/whiteboardFrame.ts`).
  *
  * Ce qui est partagé avec l'écran : la lecture des objets (`model.ts`), l'ordre d'empilement
  * (`byStack`), l'encre (`strokeOutline` des carnets, par `inkPath`), les contours des formes
@@ -191,6 +191,13 @@ export interface Board {
   objects: BoardObject[];
   connectors: BoardConnector[];
   byId: Map<string, BoardObject>;
+  /**
+   * Objets qu'un bout de connecteur vise, que le tableau a toujours, et qui ne sont pas dans ce
+   * contenu : l'aperçu d'un cadre ne lit que ses régions (lot W1.7, `export/whiteboardFrame.ts`).
+   * Leur bout va au dernier point connu sans passer pour disparu, comme dans la vue devant un
+   * objet qu'elle n'a pas lu. Absent : le contenu est entier, un objet absent a disparu.
+   */
+  away?: ReadonlySet<string>;
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -790,7 +797,10 @@ function layoutConnector(
 ): LaidConnector | null {
   // Le contenu est entier : un objet absent a disparu (§ 3). Un bout sans objet visé, ou dont
   // l'objet a disparu, va à son dernier point connu, et le connecteur est en pointillés fins.
-  const loose = (end: ConnectorEnd) => !end.item || !board.byId.has(end.item);
+  // Seule exception, l'aperçu d'un cadre : un objet resté hors des régions lues (`away`) n'a pas
+  // disparu ; son bout va au dernier point connu, en trait plein.
+  const loose = (end: ConnectorEnd) =>
+    !end.item || (!board.byId.has(end.item) && !board.away?.has(end.item));
   const anchors = connectorAnchors(
     connector,
     (id) => board.byId.get(id) ?? null,

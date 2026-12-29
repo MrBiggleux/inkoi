@@ -27,9 +27,12 @@ use crate::error::Result;
 use crate::model::PageKind;
 use crate::store::SqliteStore;
 
-/// Nœuds d'un document qui citent une page : mention en ligne (`[[`), bloc « page », et citation
-/// de bloc ou bloc synchronisé (`blockRef`, #21 : la page citée affiche alors ses rétroliens).
-pub const LINK_NODES: [&str; 3] = ["pageMention", "pageLink", "blockRef"];
+/// Nœuds d'un document qui citent une page : mention en ligne (`[[`), bloc « page », citation
+/// de bloc ou bloc synchronisé (`blockRef`, #21 : la page citée affiche alors ses rétroliens), et
+/// bloc « Tableau blanc » (`whiteboardView`, ADR 0023 § 8, lot W1.7) : il ne porte que la page du
+/// tableau et le cadre montré (`attrs.frameId`), jamais ses objets. Le cadre n'entre pas dans
+/// l'index : deux cadres du même tableau cités par un document font un seul lien.
+pub const LINK_NODES: [&str; 4] = ["pageMention", "pageLink", "blockRef", "whiteboardView"];
 
 /// Nœuds qui peuvent viser une ligne de base par `attrs.rowId` (ADR 0021 §5) : la mention et le
 /// bloc « page ». Une citation de bloc vise un bloc d'un document, jamais une ligne.
@@ -628,6 +631,109 @@ mod tests {
         ]});
         let links: Vec<_> = extract(&PageKind::Document, &content).into_iter().collect();
         assert_eq!(links, [("a".to_owned(), "blockRef")]);
+    }
+
+    /// Bloc « Tableau blanc » (ADR 0023 § 8, lot W1.7) : il cite la page du tableau, une fois
+    /// quel que soit le nombre de cadres montrés, et jamais une ligne.
+    #[test]
+    fn extract_counts_whiteboard_blocks_as_links() {
+        let block = |page: Value, frame: Value| json!({ "type": "whiteboardView", "attrs": { "pageId": page, "frameId": frame } });
+        let content = json!({ "type": "doc", "content": [
+            block(json!("tableau"), json!("c1")),
+            block(json!("tableau"), json!("c2")),
+            // Tableau entier (« tout afficher ») : pas de cadre.
+            block(json!("tableau"), Value::Null),
+            // Dans une colonne, un bloc dépliant : trouvé à toute profondeur.
+            { "type": "columns", "content": [{ "type": "column", "content": [
+                { "type": "details", "content": [{ "type": "detailsContent", "content": [
+                    block(json!("autre"), json!("c1"))
+                ] }] }
+            ] }] },
+            // Tableau pas encore choisi, identifiant illisible : aucune page.
+            block(Value::Null, Value::Null),
+            block(json!(12), json!("c1")),
+            // Un attribut `rowId` venu d'ailleurs ne fait pas viser une ligne.
+            { "type": "whiteboardView", "attrs": { "pageId": "tableau", "frameId": "c1", "rowId": "r1" } },
+        ]});
+        assert_eq!(
+            extract(&PageKind::Document, &content),
+            BTreeSet::from([
+                ("autre".to_owned(), "whiteboardView"),
+                ("tableau".to_owned(), "whiteboardView"),
+            ])
+        );
+        assert!(extract_rows(&PageKind::Document, &content)
+            .iter()
+            .all(|link| link.target_row.is_empty() && link.source_row.is_empty()));
+        // Un tableau blanc ne cite rien, quoi que portent ses objets : aucune boucle n'est possible
+        // (un document cite un tableau, un tableau ne contient pas de document).
+        let board = json!({ "schema": 1, "background": "none", "items": [
+            { "id": "x", "type": "whiteboardView", "attrs": { "pageId": "tableau" } },
+            { "id": "n", "type": "note", "text": "[[tableau]]", "content": [block(json!("tableau"), Value::Null)] },
+        ] });
+        assert!(extract(&PageKind::Whiteboard, &board).is_empty());
+    }
+
+    /// Le tableau cité par un bloc voit le document dans ses rétroliens, à travers tout ce qui
+    /// arrive aux deux pages : corbeille et retour de l'une ou de l'autre, suppression définitive,
+    /// bloc retiré.
+    #[test]
+    fn a_whiteboard_block_follows_both_pages() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let board = store
+            .create_page(NewPage {
+                parent_id: None,
+                title: "Tableau".into(),
+                icon: None,
+                kind: PageKind::Whiteboard,
+            })
+            .unwrap()
+            .id;
+        let note = page(&store, "Compte rendu");
+        let block = |frame: &str| json!({ "type": "whiteboardView", "attrs": { "pageId": board, "frameId": frame } });
+        write(
+            &store,
+            &note,
+            json!({ "type": "doc", "content": [block("c1"), block("c2")] }),
+        );
+        assert_eq!(store.backlinks(&board).unwrap(), std::slice::from_ref(&note));
+        assert_eq!(store.outgoing_links(&note).unwrap(), std::slice::from_ref(&board));
+        assert_eq!(
+            rows(&store),
+            [(note.clone(), board.clone(), "whiteboardView".to_owned())]
+        );
+        // Le tableau ne cite personne.
+        assert!(store.outgoing_links(&board).unwrap().is_empty());
+        assert!(store.backlinks(&note).unwrap().is_empty());
+
+        // Tableau à la corbeille : le lien du document reste, pour revenir avec le tableau.
+        store.trash_page(&board).unwrap();
+        assert_eq!(store.outgoing_links(&note).unwrap(), std::slice::from_ref(&board));
+        store.trash_restore(&board, None).unwrap();
+        assert_eq!(store.backlinks(&board).unwrap(), std::slice::from_ref(&note));
+
+        // Document à la corbeille : ses liens partent avec lui, et reviennent avec lui.
+        store.trash_page(&note).unwrap();
+        assert!(store.backlinks(&board).unwrap().is_empty());
+        store.trash_restore(&note, None).unwrap();
+        assert_eq!(store.backlinks(&board).unwrap(), std::slice::from_ref(&note));
+
+        // Un cadre de moins : toujours un lien. Le dernier bloc retiré : plus de lien.
+        write(&store, &note, json!({ "type": "doc", "content": [block("c2")] }));
+        assert_eq!(store.backlinks(&board).unwrap(), std::slice::from_ref(&note));
+        write(&store, &note, json!({ "type": "doc", "content": [] }));
+        assert!(store.backlinks(&board).unwrap().is_empty());
+
+        // Tableau supprimé pour de bon : le bloc garde sa référence, le lien reste dans l'index
+        // (rien n'est réécrit dans le document), et personne ne le lit plus.
+        write(&store, &note, json!({ "type": "doc", "content": [block("c1")] }));
+        store.trash_page(&board).unwrap();
+        store.trash_delete(&board).unwrap();
+        assert_eq!(store.outgoing_links(&note).unwrap(), std::slice::from_ref(&board));
+        assert_eq!(
+            store.get_page(&note).unwrap().content["content"][0]["attrs"]["pageId"],
+            json!(board)
+        );
     }
 
     #[test]

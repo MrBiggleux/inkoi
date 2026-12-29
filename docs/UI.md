@@ -112,6 +112,12 @@ une **surface de contenu** (`.main`). Tout est dans `styles/shell.css`.
   d'une base (`.db-toolbar`), qui a des onglets en nombre libre : réglée sur sa propre largeur (requête de conteneur),
   elle met ses onglets au-dessus et ses actions dessous quand ils ne tiennent pas côte à côte, panneaux ouverts ou
   écran étroit.
+- **Bloc d'un document qui montre une autre page** (tableau blanc cité, `.wb-view`, ADR 0023 § 8). Une carte à
+  l'arrondi du système, une ligne d'en-tête (titre de la page citée, qui l'ouvre ; à droite, ce que l'on montre
+  dans un `Select`, puis « Changer » en `.icon-btn`), l'aperçu dessous. Quand rien ne peut être montré, une
+  phrase prend la place de l'aperçu : le bloc ne disparaît pas et ne change pas de forme. La place de l'aperçu
+  est réservée par ses proportions avant qu'il soit lu, et bornée en hauteur (`min(70vh, 30rem)`). La carte écrit
+  dans la police de l'interface, pas dans celle du document. Modèle : `whiteboardBlock.css`.
 - **Commandes posées sur un canevas.** Un canevas qui occupe la page (tableau blanc, ADR 0023 § 7) porte ses
   commandes sur lui, pas dans une barre au-dessus : outils en bas au centre, zoom en bas à droite, à 16 px du bord,
   en `.icon-btn` et `.segmented`, portés par `--shadow-md`. Les réglages d'un outil s'ouvrent en popover depuis

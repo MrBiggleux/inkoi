@@ -138,6 +138,7 @@ export const editor: Messages['editor'] = {
       equation: { title: 'Equation', hint: 'Centered LaTeX formula (or $$ then space)' },
       footnote: { title: 'Footnote', hint: 'Numbered automatically, listed below the document' },
       inlineEquation: { title: 'Inline equation', hint: 'Within the text (or $x^2$)' },
+      whiteboardView: { title: 'Whiteboard', hint: 'A frame of a whiteboard, kept up to date' },
       diagramBlock: { title: 'Diagram', hint: 'Shapes, connectors or mind map' },
       mermaid: { title: 'Mermaid diagram', hint: 'Flowchart, sequence, Gantt… live' },
       calc: { title: 'Calculation', hint: 'Live formula, with help' },
@@ -575,6 +576,39 @@ export const editor: Messages['editor'] = {
     equation: 'Equation',
   },
 
+  // "Whiteboard" block of a document (ADR 0023, batch W1.7): a frame of a whiteboard, by reference.
+  whiteboardBlock: {
+    label: 'Whiteboard',
+    search: 'Search for a whiteboard…',
+    create: 'New whiteboard',
+    newTitle: 'Whiteboard',
+    untitled: 'Untitled whiteboard',
+    unset: 'No whiteboard chosen.',
+    open: 'Open the whiteboard',
+    openFrame: 'Open the whiteboard on the frame “{frame}”',
+    frame: 'Frame shown',
+    wholeBoard: 'Whole whiteboard',
+    frameGone: 'Frame not found',
+    change: 'Change whiteboard',
+    previewFrame: 'Preview of the frame “{frame}” of the whiteboard “{board}”',
+    previewBoard: 'Preview of the whiteboard “{board}”',
+    missingImages: {
+      one: '{count} image is missing from this preview: its attachment is missing or unreadable.',
+      other:
+        '{count} images are missing from this preview: their attachments are missing or unreadable.',
+    },
+    issues: {
+      missing: 'Whiteboard not found: it was deleted, or has not reached this device yet.',
+      trashed: 'This whiteboard is in the trash: its preview comes back once it is restored.',
+      notBoard: 'This page is not a whiteboard.',
+      newer: 'This whiteboard comes from a newer version of Inkoi: no preview here.',
+      unreadable: 'The preview of this whiteboard could not be read.',
+      awaiting: 'The content shown here has not reached this device yet.',
+      frameGone: 'This frame no longer exists in the whiteboard.',
+      tooLarge: 'Too many objects for a preview: choose a frame, or open the whiteboard.',
+      empty: 'This whiteboard is empty.',
+    },
+  },
   diagramBlock: {
     label: 'Diagram',
     delete: 'Delete the diagram',

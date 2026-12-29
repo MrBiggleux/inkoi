@@ -13,7 +13,8 @@
   la reprise GoodNotes. **Constats du lot W1.2** (#620, 17 décembre 2026) : la vue, ses choix et ses mesures, en fin
   de fichier. **Constats du lot W1.3** (#621, 17 décembre 2026) : les objets, la règle « l'encre au-dessus des
   objets » et ce qu'elle change au § 3, à confirmer par l'auteur. **Constats du lot W1.4** (#622, 17 décembre 2026) : les connecteurs, le bout disparu dit par le cœur sans rien enregistrer, le dernier point connu réécrit
-  avec ses objets, la bibliothèque de formes.
+  avec ses objets, la bibliothèque de formes. **Constats du lot W1.7** (#625, 28 décembre 2026) : le bloc d'un
+  document, une référence et rien d'autre, et ses six points, tranchés par l'auteur le même jour.
 - Épique : aucune encore. Les lots du § 9 entreront à part dans `scripts/github/backlog.mjs` et la
   [ROADMAP](../ROADMAP.md), avec l'accord de l'auteur, sous un code libre (`W1` est proposé).
 - Révise : l'ADR [0008](0008-bibliotheques-de-diagrammes.md) pour son tableau blanc (« React Flow pour tout, encre et
@@ -1701,6 +1702,86 @@ d'essai, au même zoom.
   le moteur de démonstration, il faut en fabriquer un (PR du lot, « À décider »).
 - **La teinte d'un cadre** ne rend pas le fond du conteneur teinté : un cadre n'a pas de fond (§ 3).
 
+## Constats du lot W1.7 (28 décembre 2026)
+
+Le lot W1.7 (#625) ajoute le bloc « Tableau blanc » d'un document. **Aucune migration, aucune commande de plus,
+aucun changement du format d'un tableau** : le cœur n'apprend qu'à compter ce bloc parmi les liens. Les six points que
+l'ADR et l'issue laissaient ouverts, et la réponse de l'auteur, sont en fin de section.
+
+**Ce qui est fait comme écrit.** Le bloc est une référence à la page et l'aperçu d'un cadre, pas une copie (§ 8) ;
+il est dans le menu « / » et dans l'onglet Insérer, sans onglet de plus (§ 7) ; l'aperçu vient de la chaîne des
+exports du lot W1.5 ; un clic ouvre le tableau sur ce cadre ; tableau ou cadre supprimé, le bloc le dit et reste.
+
+### Le nœud
+
+`whiteboardView` porte `pageId` et `frameId` (`null` : le tableau entier). Pas de titre gardé en secours, ni de
+réglage d'affichage : l'image suit la largeur de son conteneur (page, colonne, bloc dépliant). Yjs fusionne les deux
+attributs séparément : deux appareils qui choisissent en même temps deux tableaux différents peuvent laisser le
+tableau de l'un et le cadre de l'autre. Le bloc dit alors « Cadre introuvable », et un nouveau choix le répare ;
+rien n'est perdu, puisque rien n'est copié. Un document qui cite un tableau ne peut pas former de boucle : un
+tableau ne contient pas de document.
+
+Une version d'Inkoi d'avant ce lot ne connaît pas ce nœud : devant un document qui en contient un, elle suspend
+l'édition au lieu de l'effacer (`sharedContent.ts`), comme pour tout nouveau bloc.
+
+### Ce que devient la référence
+
+| Geste                                 | Ce que montre le bloc                                                           |
+| ------------------------------------- | ------------------------------------------------------------------------------- |
+| Tableau à la corbeille, puis restauré | « dans la corbeille », puis l'aperçu revient seul                               |
+| Tableau parti avec sa page parente    | « introuvable » (la corbeille n'a d'entrée que pour le parent), puis il revient |
+| Supprimé pour de bon                  | « introuvable » ; la référence reste                                            |
+| Pas encore arrivé d'un autre appareil | « introuvable, ou pas encore arrivé », puis l'aperçu à la synchronisation       |
+| Bloc copié, dupliqué, déplacé         | la même référence : le même tableau                                             |
+| Document enregistré comme modèle      | la même référence : chaque document tiré du modèle cite le même tableau         |
+| Archive exportée puis importée        | tenue : l'archive garde les identifiants, rien n'est réécrit                    |
+
+Inkoi ne duplique pas un document entier ; ce cas n'existe pas.
+
+**Journal verrouillé.** Une entrée scellée scelle son contenu, donc la référence, et n'est pas indexée : le tableau
+n'a pas de rétrolien vers elle, et l'entrée fermée ne se lit ni ne s'exporte. Le tableau, lui, **n'est pas
+scellé**, même créé depuis l'entrée : c'est une page à part, que l'on ouvre sans le code.
+
+### L'aperçu
+
+Il ne lit que la page légère et les régions du cadre, choisies par la règle de la vue : un millier d'objets sur
+22 000 pour un cadre du tableau de référence. Un connecteur qui sort vers un objet non lu est tracé plein jusqu'à
+son dernier point connu : il n'est pas dit disparu. Les couleurs sont celles de l'impression, sur feuille blanche,
+dans tous les thèmes : même chaîne, même image à l'écran et dans le fichier.
+
+La hauteur est bornée à `min(70vh, 30rem)`, la largeur à celle du conteneur et à celle du cadre à 100 % ; les
+proportions sont toujours gardées. Un cadre très haut devient étroit, un cadre très large devient bas.
+
+### Les exports
+
+Le bloc est **remplacé par une image ordinaire** avant toute préparation propre à un format. Une première version le
+laissait en place jusqu'à l'écriture du fichier : les essais passaient, mais le PDF fait dans un vrai navigateur
+sortait un lien au lieu de l'image, parce qu'un PNG de canevas est transparent et que pdfmake ne l'intègre
+qu'aplati (`pdfImages.ts`). Un essai rejoue ce cas avec un PNG à canal alpha.
+
+Markdown : l'image en `data:` et sa légende, comme les autres images d'un document. Un aperçu qui ne peut pas
+être rendu devient une phrase dans le fichier, et l'interface le dit.
+
+### Ce que ce bloc permettrait
+
+Un bloc diagramme en mode `board` (§ 5) pourrait être converti en tableau blanc, sous-page du document, et
+remplacé par ce bloc sur le tableau entier. Hors de ce lot.
+
+### Décisions de l'auteur (28 décembre 2026)
+
+Les six points proposés par le lot, acceptés tels quels :
+
+1. **Tableau sans cadre** : l'aperçu montre le tableau entier.
+2. **Couleurs** : feuille blanche et couleurs d'impression, même en thème sombre, comme l'export.
+3. **Où naît un tableau créé depuis le bloc** : sous-page du document, comme une base ou un portfolio ; il part donc
+   avec lui à la corbeille.
+4. **Limite de 6 000 objets à l'écran** : gardée ; au-delà, le bloc demande de choisir un cadre. L'export n'a pas cette
+   limite. À revoir après une mesure dans l'application.
+5. **Journal** : le tableau cité ou créé depuis une entrée verrouillée n'est pas scellé. Sceller un tableau serait un
+   lot du cœur.
+6. **Livre exporté en PDF ou en EPUB** : composé par le cœur, il ne montre pas l'aperçu et ne le dit pas, comme pour un
+   bloc diagramme (la liseuse, elle, le montre). Hors du lot : une issue à part, pour les deux blocs.
+
 ## Constats du lot W1.8 (28 décembre 2026)
 
 Le lot W1.8 (#626) ajoute quatre modèles de tableau : rétrospective, analyse SWOT, carte d'empathie et semaine. Ils
@@ -1790,6 +1871,10 @@ objets, images, encre, connecteurs, objets inconnus et fond (`boardTemplates.tes
 
 ## Ce qui n'a pas été vérifié
 
+- **Le bloc d'un document dans l'application** (#625) : inséré, choisi, ouvert, exporté dans Chromium sans interface,
+  devant le moteur de démonstration ; les liens par le cœur, dans ses essais. Ni WKWebView, ni WebView2, ni
+  WebKitGTK, ni le doigt ou le stylet (44 px lus dans la page), ni deux vrais appareils avec un coffre, ni la
+  mémoire réelle des canevas, ni le temps d'une lecture à travers l'IPC, ni une imprimante.
 - **Les modèles dans l'application** (#626) : catalogue, onglet Insérer et tableaux regardés dans Chromium sans
   interface, devant le moteur de démonstration, à 1 280 et 390 px. Ni WKWebView, ni WebView2, ni WebKitGTK, ni un
   vrai doigt ou un stylet, ni deux vrais appareils avec un coffre (deux bases dans les essais du cœur). Un modèle

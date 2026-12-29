@@ -1,8 +1,22 @@
 /**
- * Pages citées par un document : mentions `[[…]]` et blocs « page ». Miroir de
- * `inkoi_core::links::extract` (#96), qui remplit l'index des rétroliens côté cœur ; ici pour le
- * moteur de démonstration et l'éditeur. Sans dépendance : les moteurs l'importent.
+ * Pages citées par un document : mentions `[[…]]`, blocs « page », citations de bloc et blocs
+ * « Tableau blanc ». Miroir de `inkoi_core::links::extract` (#96), qui remplit l'index des
+ * rétroliens côté cœur ; ici pour le moteur de démonstration et l'éditeur. Sans dépendance : les
+ * moteurs l'importent.
  */
+
+/**
+ * Nœuds d'un document qui citent une page : miroir de `inkoi_core::links::LINK_NODES`. Le bloc
+ * « Tableau blanc » (`whiteboardView`, ADR 0023 § 8) cite la page du tableau, pas son cadre.
+ */
+export const LINK_NODES: readonly string[] = [
+  'pageMention',
+  'pageLink',
+  'blockRef',
+  'whiteboardView',
+];
+const citesPage = (type: string | undefined) => !!type && LINK_NODES.includes(type);
+
 interface LinkNode {
   type?: string;
   attrs?: { pageId?: unknown; rowId?: unknown; reference?: unknown; content?: unknown };
@@ -26,11 +40,7 @@ export function linkedPageIds(content: unknown): Set<string> {
     const n = node as LinkNode;
     // Citation de bloc et bloc synchronisé (#21) : la page citée compte, comme dans le cœur. Une
     // mention ou un bloc « page » qui vise une ligne (ADR 0021 §5) cite la ligne, pas sa base.
-    if (
-      (n.type === 'pageMention' || n.type === 'pageLink' || n.type === 'blockRef') &&
-      typeof n.attrs?.pageId === 'string' &&
-      !targetRow(n)
-    )
+    if (citesPage(n.type) && typeof n.attrs?.pageId === 'string' && !targetRow(n))
       ids.add(n.attrs.pageId);
     // Note de bas de page (L1.1) : ses mentions sont dans son attribut `content`, comme le cœur.
     if (n.type === 'footnote') visit(n.attrs?.content);
@@ -134,11 +144,8 @@ export function extractLinks(kind: string, content: unknown): RowLink[] {
     }
     if (!node || typeof node !== 'object') return;
     const n = node as LinkNode;
-    if (
-      (n.type === 'pageMention' || n.type === 'pageLink' || n.type === 'blockRef') &&
-      typeof n.attrs?.pageId === 'string'
-    )
-      add({ sourceRow, target: n.attrs.pageId, targetRow: targetRow(n), kind: n.type });
+    if (citesPage(n.type) && typeof n.attrs?.pageId === 'string')
+      add({ sourceRow, target: n.attrs.pageId, targetRow: targetRow(n), kind: n.type! });
     if (n.type === 'githubIssue' && typeof n.attrs?.reference === 'string') {
       const target = issueTarget(n.attrs.reference);
       if (target) add({ sourceRow, target, targetRow: '', kind: issueKind });

@@ -395,6 +395,98 @@
         ],
         "activeViewId": "v"
       }
+    },
+    {
+      "id": "tableau",
+      "kind": "whiteboard",
+      "position": 9,
+      "content": {
+        "schema": 1,
+        "background": "none",
+        "items": []
+      }
+    },
+    {
+      "id": "atelier",
+      "kind": "document",
+      "position": 10,
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Deux cadres du même tableau, et un bloc pas encore choisi."
+              }
+            ]
+          },
+          {
+            "type": "whiteboardView",
+            "attrs": {
+              "pageId": "tableau",
+              "frameId": "c1"
+            }
+          },
+          {
+            "type": "whiteboardView",
+            "attrs": {
+              "pageId": "tableau",
+              "frameId": "c2"
+            }
+          },
+          {
+            "type": "whiteboardView",
+            "attrs": {
+              "pageId": null,
+              "frameId": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ateliers",
+      "kind": "database",
+      "position": 11,
+      "content": {
+        "properties": [
+          {
+            "id": "t",
+            "name": "Nom",
+            "type": "title"
+          }
+        ],
+        "rows": [
+          {
+            "id": "w1",
+            "cells": {
+              "t": "Lancement"
+            },
+            "content": {
+              "type": "doc",
+              "content": [
+                {
+                  "type": "whiteboardView",
+                  "attrs": {
+                    "pageId": "tableau",
+                    "frameId": null,
+                    "rowId": "ignorée"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "views": [
+          {
+            "id": "v",
+            "name": "Tableau",
+            "type": "table"
+          }
+        ]
+      }
     }
   ],
   "backlinks": [
@@ -426,6 +518,13 @@
       "target": "lectures",
       "expected": [
         "journal"
+      ]
+    },
+    {
+      "target": "tableau",
+      "expected": [
+        "atelier",
+        "ateliers"
       ]
     }
   ],
@@ -534,6 +633,20 @@
       "target": "lectures",
       "row": "absente",
       "expected": []
+    },
+    {
+      "name": "un bloc tableau blanc cite la page du tableau, une fois, et jamais une ligne",
+      "target": "tableau",
+      "row": null,
+      "expected": [
+        {
+          "pageId": "atelier"
+        },
+        {
+          "pageId": "ateliers",
+          "rowId": "w1"
+        }
+      ]
     }
   ]
 }

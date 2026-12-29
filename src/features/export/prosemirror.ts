@@ -18,6 +18,7 @@ import { ingredientLine, readIngredients } from '@/features/recipes/ingredients'
 import { readSteps } from '@/features/recipes/steps';
 import { currentLocale } from '@/i18n';
 import type { ResolvedChart } from './sheetCharts';
+import type { FrameIssue } from './whiteboardFrame';
 import type { TableData } from './table';
 
 /** Nœud ProseMirror / TipTap tel que sérialisé en JSON. */
@@ -543,6 +544,20 @@ function simplify(node: PMNode): PMNode[] {
           content: [textNode(t('exporting.databaseView'), [{ type: 'italic' }])],
         },
       ];
+    case 'whiteboardView': {
+      // Bloc tableau blanc (ADR 0023, lot W1.7) : l'export l'a déjà remplacé par son image
+      // (`withWhiteboardViews`), ou a écrit pourquoi il n'en a pas (`issue`). Sans l'un ni l'autre,
+      // personne n'a lu le tableau (extrait d'une page, texte donné à l'assistant) : un simple
+      // repère, jamais une panne annoncée à tort.
+      if (typeof node.attrs?.pageId !== 'string') return [];
+      const issue = node.attrs.issue as FrameIssue | undefined;
+      const text = issue
+        ? t('exporting.whiteboardView.unavailable', {
+            reason: t(`editor.whiteboardBlock.issues.${issue}`),
+          })
+        : t('exporting.whiteboardView.placeholder');
+      return [{ type: 'paragraph', content: [textNode(text, [{ type: 'italic' }])] }];
+    }
     case 'portfolioView':
       return [
         {

@@ -115,6 +115,19 @@ export const exporting: Messages['exporting'] = {
   page: 'Stranica',
   embed: 'Ugrađeni sadržaj',
   embedLine: '▶ {provider}: ',
+  // Blok „Tabla” u dokumentu (ADR 0023, paket W1.7): njegov pregled u datoteci.
+  whiteboardView: {
+    placeholder: '▭ Tabla',
+    caption: 'Tabla „{board}”',
+    captionFrame: 'Tabla „{board}”, okvir „{frame}”',
+    unavailable: '▭ Tabla: {reason}',
+    missing: {
+      one: '{count} pregled table nije mogao da se iscrta: rečenica to kaže na njegovom mestu u datoteci.',
+      few: '{count} pregleda table nisu mogla da se iscrtaju: rečenica to kaže na njihovom mestu u datoteci.',
+      other:
+        '{count} pregleda table nije moglo da se iscrta: rečenica to kaže na njihovom mestu u datoteci.',
+    },
+  },
   databaseView: '▤ Prikaz baze podataka (izvezite bazu za njen sadržaj)',
   github: { pull: 'Pull request', title: 'Naslov', author: 'Autor', status: 'Stanje' },
   jira: {

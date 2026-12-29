@@ -2,21 +2,17 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { BookOpen, ChevronLeft, ChevronRight, Minus, PenLine, Plus } from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Modal } from '@/bestiaire/Modal';
-import { blocksToHtml, footnotesToHtml } from '@/features/export/html';
-import { withAttachmentImages } from '@/features/export/images';
-import { docBlocks } from '@/features/export/prosemirror';
 import { useLocale, useT } from '@/i18n';
-import { backend } from '@/lib/backend';
 import { openExternal } from '@/lib/links';
 import { scrollBehavior } from '@/lib/motion';
 import type { BookPart } from '@/lib/types';
 import { useBookReader } from '@/store/bookReader';
 import { useWorkspace } from '@/store/workspace';
+import { partHtml } from './partHtml';
 import {
   estimateHeight,
   loadPosition,
   loadSize,
-  prefixAnchors,
   readableParts,
   READER_SIZES,
   savePosition,
@@ -73,15 +69,8 @@ function Reader({ bookId }: { bookId: string }) {
       const part = parts[item.index];
       if (!part || html.has(part.id) || loading.current.has(part.id)) continue;
       loading.current.add(part.id);
-      backend
-        .getPage(part.id)
-        // Images en pièces jointes (ADR 0020) : lues comme pour un export.
-        .then((page) => withAttachmentImages(page.content))
-        .then((content) => {
-          const blocks = docBlocks(content);
-          const body = blocksToHtml(blocks) + footnotesToHtml(blocks);
-          setHtml((map) => new Map(map).set(part.id, prefixAnchors(body, `p${item.index}`)));
-        })
+      partHtml(part.id, item.index)
+        .then((body) => setHtml((map) => new Map(map).set(part.id, body)))
         // Partie illisible ou fermée (journal verrouillé) : son titre seul, jamais de contenu.
         .catch(() => setHtml((map) => new Map(map).set(part.id, '')))
         .finally(() => loading.current.delete(part.id));

@@ -14,7 +14,22 @@ function openHere(pageId: string, newTab: boolean) {
  * Bloc d'un document à montrer dès que son éditeur est prêt : par son rang au premier niveau
  * (`bN` de la recherche) ou par son identifiant (bloc cité, #21).
  */
-export type BlockTarget = { index: number } | { blockId: string };
+export type BlockTarget = { index: number } | { blockId: string } | BoardBlockTarget;
+
+/**
+ * Bloc « Tableau blanc » d'où l'on est parti ouvrir son tableau (ADR 0023, lot W1.7) : retrouvé
+ * par ce qu'il cite, au plus près de `near` (sa position au départ ; le document a pu changer).
+ */
+export interface BoardBlockTarget {
+  board: FrameTarget;
+  near: number;
+}
+
+/** Cadre d'un tableau blanc à montrer dès que le tableau est ouvert ; `null` : le tableau entier. */
+export interface FrameTarget {
+  pageId: string;
+  frameId: string | null;
+}
 
 /**
  * Endroit du contenu d'une ligne à montrer dès que sa fiche est prête (ADR 0021 §5) : le nœud
@@ -37,6 +52,11 @@ interface SearchTarget {
   peekRow: (pageId: string, rowId: string) => string | null;
   /** Le nœud a été montré : retiré. */
   doneRow: () => void;
+  frameTarget: FrameTarget | null;
+  /** Cadre à montrer à l'ouverture de ce tableau, sans le retirer ; `undefined` : aucun. */
+  peekFrame: (pageId: string) => string | null | undefined;
+  /** Le cadre a été montré : retiré. */
+  doneFrame: () => void;
 }
 
 export const useSearchTarget = create<SearchTarget>((set, get) => ({
@@ -49,11 +69,20 @@ export const useSearchTarget = create<SearchTarget>((set, get) => ({
   doneRow() {
     set({ rowTarget: null });
   },
+  frameTarget: null,
+  peekFrame(pageId) {
+    const target = get().frameTarget;
+    return target?.pageId === pageId ? target.frameId : undefined;
+  },
+  doneFrame() {
+    set({ frameTarget: null });
+  },
   // Astuce React : la cible n'est retirée qu'une fois montrée. En développement, StrictMode
   // monte chaque effet deux fois ; une cible retirée au premier passage serait perdue.
   peek(pageId) {
     const target = get().target;
     if (!target || target.pageId !== pageId) return null;
+    if ('board' in target) return { board: target.board, near: target.near };
     return 'blockId' in target ? { blockId: target.blockId } : { index: target.index };
   },
   done() {
@@ -91,3 +120,31 @@ export function openRowAt(pageId: string, rowId: string, nodeId: string, newTab 
   useSearchTarget.setState({ rowTarget: { pageId, rowId, nodeId } });
   openRow(pageId, rowId, newTab);
 }
+
+/**
+ * Ouvre un tableau blanc sur l'un de ses cadres (`frameId` nul : tout le tableau), depuis le bloc
+ * d'un document (ADR 0023, lot W1.7). Ouvert ici, à la place du document (`from`) : le bloc de
+ * départ est noté, et le document, rouvert juste après le tableau, revient sur lui. Dans un
+ * nouvel onglet, le document garde le sien, donc sa place (`usePageViewMemory`).
+ */
+export function openFrame(
+  target: FrameTarget,
+  newTab = false,
+  from?: { pageId: string; near: number },
+) {
+  useSearchTarget.setState({
+    frameTarget: target,
+    ...(from && !newTab && { target: { pageId: from.pageId, board: target, near: from.near } }),
+  });
+  openHere(target.pageId, newTab);
+}
+
+// Le retour au bloc ne vaut que du tableau au document : une autre page ouverte entre-temps
+// l'oublie (le document rouvert plus tard, par un autre chemin, commence en haut).
+useWorkspace.subscribe((state, previous) => {
+  if (state.currentId === previous.currentId) return;
+  const { target } = useSearchTarget.getState();
+  if (!target || !('board' in target)) return;
+  if (state.currentId !== target.pageId && state.currentId !== target.board.pageId)
+    useSearchTarget.setState({ target: null });
+});

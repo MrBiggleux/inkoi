@@ -156,7 +156,9 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   sur l'appareil, le tableau est rangé par régions et synchronisé région par région, le texte d'un objet fusionné
   comme celui d'un document ; **exports PNG, SVG et PDF** du tableau entier, d'un cadre ou de la sélection (PDF
   d'une page par cadre, à sa taille, en vectoriel ; image réduite, et dit, au-delà de ce que l'appareil sait
-  peindre), aux couleurs d'impression quel que soit le thème, et **impression** (une feuille par cadre)
+  peindre), aux couleurs d'impression quel que soit le thème, et **impression** (une feuille par cadre) ; **bloc
+  « Tableau blanc » dans un document** : l'aperçu d'un cadre, par référence et toujours à jour, qui ouvre le
+  tableau à cet endroit, compte dans les rétroliens et sort dans les exports du document
 - 📊 **Tableur** : formules type Excel (`=SOMME(B2:B7)`, `SI`, `NB.SI`, `ARRONDI`… en français ou en anglais, séparateur `;` ou `,`),
   formats monétaire / pourcentage, copier-coller avec Excel, annulation, graphiques (barres, courbes, aires, anneau),
   **classeurs de plusieurs feuilles** (onglets à renommer, déplacer, supprimer ; formules entre feuilles `=Ventes!B3`),

@@ -10,6 +10,7 @@ import { useConfluence } from '@/lib/confluence';
 import { useJira } from '@/lib/jira';
 import { ConnectorMark } from '@/features/connectors/ConnectorMark';
 import { insertColumns, insertToggle } from './blocks';
+import { markFreshWhiteboardBlock } from './whiteboardBlock';
 import { floatingMenu, type MenuChoice } from './floatingMenu';
 import { dateMentionContent } from './mentions';
 import type { DividerVariant } from './pageLayout';
@@ -751,6 +752,17 @@ const GROUPS: [SlashGroup, Spec[]][] = [
             .deleteRange(r)
             .insertContent({ type: 'mathInline', attrs: { latex: '' } })
             .run(),
+      },
+      {
+        // Un cadre d'un tableau blanc existant, par référence (ADR 0023, lot W1.7).
+        id: 'whiteboardView',
+        icon: '▭',
+        keywords: ['tableau blanc', 'cadre', 'whiteboard', 'frame', 'board', 'tabla', 'okvir'],
+        run: (e, r) => {
+          // Le champ du bloc prend le focus : il reste un tableau à choisir.
+          markFreshWhiteboardBlock();
+          insertBlock(e, r, { type: 'whiteboardView' });
+        },
       },
       {
         id: 'diagramBlock',

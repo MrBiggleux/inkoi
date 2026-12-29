@@ -6,7 +6,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
 import { Tags } from 'lucide-react';
-import type { Node as PMNode } from '@tiptap/pm/model';
 import * as Y from 'yjs';
 import { AiSelectionMenu } from '@/features/ai/AiSelectionMenu';
 import { PageAiPanel } from '@/features/ai/PageAiPanel';
@@ -60,7 +59,8 @@ import { TextCaseMenu } from './TextCaseMenu';
 import { TextColorMenu } from './TextColorMenu';
 import { TaskDetailsHost } from './richTask';
 import { TaskProgressFeed } from './taskProgress';
-import { useSearchTarget, type BlockTarget } from '@/store/searchTarget';
+import { useSearchTarget } from '@/store/searchTarget';
+import { blockRange } from './blockRange';
 import { flashBlock } from './searchFlash';
 import './editor.css';
 import './rich.css';
@@ -400,11 +400,15 @@ function CollaborativeEditor({ page, doc }: { page: Page; doc: LoadedDoc }) {
       useSearchTarget.getState().done();
       const range = blockRange(editor.state.doc, target);
       if (!range) return;
-      editor
-        .chain()
-        .focus(range.from + 1)
-        .scrollIntoView()
-        .run();
+      // Un bloc tableau blanc est un nœud entier (`atom`) : choisi lui-même, pas un texte dedans.
+      if ('board' in target)
+        editor.chain().focus().setNodeSelection(range.from).scrollIntoView().run();
+      else
+        editor
+          .chain()
+          .focus(range.from + 1)
+          .scrollIntoView()
+          .run();
       timer = flashBlock(editor.view, range.from, range.to);
     };
     if (editor.isInitialized) show();
@@ -576,21 +580,4 @@ function MarkButton({
       <tool.icon size={15} aria-hidden />
     </button>
   );
-}
-
-/** Étendue du bloc visé : rang au premier niveau, ou identifiant de bloc (n'importe où). */
-function blockRange(doc: PMNode, target: BlockTarget): { from: number; to: number } | null {
-  if ('index' in target) {
-    if (target.index >= doc.childCount) return null;
-    let pos = 0;
-    for (let i = 0; i < target.index; i++) pos += doc.child(i).nodeSize;
-    return { from: pos, to: pos + doc.child(target.index).nodeSize };
-  }
-  let range: { from: number; to: number } | null = null;
-  doc.descendants((node, pos) => {
-    if (range) return false;
-    if (node.attrs.blockId === target.blockId) range = { from: pos, to: pos + node.nodeSize };
-    return !range;
-  });
-  return range;
 }

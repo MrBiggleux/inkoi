@@ -958,6 +958,22 @@ AttachmentsDialog.tsx`, M2.2). Des milliers de boutons tabulables rendraient la 
   en même temps que la page est lue (`Promise.all`). La réponse est gardée hors de React, dans une `Map` du
   module, par page et par date : un état de composant serait perdu à chaque fermeture du menu. Côté Angular :
   un `import()` dans un service, ou une route `loadComponent`.
+- **Deux effets, un par question** (`features/editor/whiteboardBlock.tsx`, `usePreview`, lot W1.7). L'aperçu d'un
+  tableau dépend de deux choses : « le tableau a-t-il changé ? » et « que faut-il peindre ? ». Dans un seul effet,
+  chaque retour à l'écran repeindrait tout. Le premier effet relit la page légère et range la réponse avec
+  `setOutline((connu) => (connu?.stamp === lu.stamp ? connu : lu))` : rendre **le même objet** à `setState` ne
+  redéclenche rien. Le second dépend de `outline` et ne repart donc que si le tableau a vraiment changé. Côté
+  Angular : un `distinctUntilChanged` entre deux `switchMap`.
+- **Un effet asynchrone rend ce qu'il a pris, même s'il est parti avant la réponse** (même fichier). React appelle le
+  nettoyage tout de suite, sans attendre la promesse. L'effet crée un `AbortController`, le nettoyage l'arrête, et
+  chaque `await` est suivi d'une lecture de `signal.aborted`. Le nettoyage lâche aussi l'image partagée
+  (`release`), ce qui annule sa préparation si aucun autre bloc ne la tient. C'est le `takeUntilDestroyed`
+  d'Angular, ou un `CancellationToken` en C#, écrit à la main.
+- **Un rendu conditionnel démonte ce qu'il remplace** (même fichier). « Changer de tableau » rend un autre arbre à la
+  place de l'aperçu : au retour, le `<canvas>` est neuf, donc vide, et la `ref` pointe sur lui. Un effet ne le voit
+  pas, car une `ref` n'est pas une dépendance. Il faut lui donner la **raison** du démontage (ici `visible &&
+!choosing`) : l'effet s'arrête quand le canevas part et repart quand il revient. Côté Angular : un `@ViewChild`
+  sous un `@if`, à relire quand la condition change.
 - **Le gestionnaire clavier d'une carte qui contient un bouton** (`features/templates/TemplateBrowser.tsx`, lot W1.8).
   Une carte de « Mes modèles » s'ouvre avec Entrée ou Espace, et contient un bouton « Supprimer ». `onKeyDown` posé
   sur la carte reçoit aussi les touches frappées sur ce bouton, puisque l'évènement remonte : Entrée sur

@@ -347,7 +347,7 @@ export const en: HelpContent = {
       summary:
         'An endless canvas to draw on with a pen, a mouse or a finger: panning, zoom, ink, eraser and lasso.',
       keywords:
-        'export png svg pdf print printing whiteboard template retrospective swot empathy map week infinite canvas endless plane draw pen stylus ink highlighter eraser lasso zoom pan hand minimap frame sticky note shape text image paste tint align front back connector arrow link label shape library background dots grid lines show everything palm',
+        'export png svg pdf print printing whiteboard template retrospective swot empathy map week infinite canvas endless plane draw pen stylus ink highlighter eraser lasso zoom pan hand minimap frame sticky note shape text image paste tint align front back connector arrow link label shape library background dots grid lines show everything palm block preview document quote',
       blocks: [
         {
           type: 'p',
@@ -367,6 +367,7 @@ export const en: HelpContent = {
             '**Selection**: the {key:boardSelect} tool picks what you touch, or boxes several things when you start from an empty spot; the lasso circles strokes and objects. Drag it to move it, its handles to resize or rotate it; Del removes it, {key:duplicate} duplicates it. The arrows move the selected object ({key:whiteboardMove}), {key:whiteboardEdit} opens its text. {key:undo} and {key:redo} undo and redo.',
             '**Selection bar**: tint, outline or fill, font, text size, bold, align, in front of or behind the other objects, delete. {key:whiteboardBar} takes the keyboard there.',
             '**Export** (page menu, “Export…”): as **PNG**, **SVG** or **PDF**, the whole board, a frame or the current selection. The PDF has one page per frame, at its size, in the order of the outline; whatever lies outside the frames gets an extra page. Colors are the print colors, on white, whatever the theme; a board too large for a single image is scaled down, and the dialog says so. **Print** puts each frame on its own sheet.',
+            '**In a document**: the **Whiteboard** block (“/” or **Insert** tab) shows a frame of a whiteboard as it is today, without copying it. Choose a whiteboard or create one (it goes under the document), then the frame. Click the preview, or press Enter when the block is selected, to open the whiteboard on that frame; with {key:mod} or the middle button, in a new tab. The preview follows the whiteboard and is part of the document’s exports. If the whiteboard or the frame disappears, the block says so and stays.',
             '**Background** (none, dots, grid, lines): **Style** tab. **Outline** of the frames and number of objects: **Info** tab; clicking a frame takes the view there. {key:whiteboardNext} goes from one object to the next, frames first.',
           ],
         },

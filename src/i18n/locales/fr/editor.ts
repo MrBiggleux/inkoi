@@ -162,6 +162,7 @@ export const editor = {
         hint: 'Numérotée seule, listée en bas du document',
       },
       inlineEquation: { title: 'Équation en ligne', hint: 'Dans le texte (ou $x^2$)' },
+      whiteboardView: { title: 'Tableau blanc', hint: 'Un cadre d’un tableau, tenu à jour' },
       diagramBlock: {
         title: 'Diagramme',
         hint: 'Formes, connecteurs ou carte mentale',
@@ -628,6 +629,40 @@ export const editor = {
     equation: 'Équation',
   },
 
+  // Bloc « Tableau blanc » d'un document (ADR 0023, lot W1.7) : un cadre d'un tableau, par référence.
+  whiteboardBlock: {
+    label: 'Tableau blanc',
+    search: 'Chercher un tableau blanc…',
+    create: 'Nouveau tableau blanc',
+    newTitle: 'Tableau blanc',
+    untitled: 'Tableau sans titre',
+    unset: 'Aucun tableau blanc choisi.',
+    open: 'Ouvrir le tableau',
+    openFrame: 'Ouvrir le tableau sur le cadre « {frame} »',
+    frame: 'Cadre montré',
+    wholeBoard: 'Tout le tableau',
+    frameGone: 'Cadre introuvable',
+    change: 'Changer de tableau',
+    previewFrame: 'Aperçu du cadre « {frame} » du tableau « {board} »',
+    previewBoard: 'Aperçu du tableau « {board} »',
+    missingImages: {
+      one: '{count} image manque dans cet aperçu : sa pièce jointe est introuvable ou illisible.',
+      other:
+        '{count} images manquent dans cet aperçu : leurs pièces jointes sont introuvables ou illisibles.',
+    },
+    issues: {
+      missing:
+        'Tableau introuvable : il a été supprimé, ou n’est pas encore arrivé sur cet appareil.',
+      trashed: 'Ce tableau est dans la corbeille : son aperçu revient dès qu’il est restauré.',
+      notBoard: 'Cette page n’est pas un tableau blanc.',
+      newer: 'Ce tableau vient d’une version plus récente d’Inkoi : pas d’aperçu ici.',
+      unreadable: 'L’aperçu de ce tableau n’a pas pu être lu.',
+      awaiting: 'Le contenu montré ici n’est pas encore arrivé sur cet appareil.',
+      frameGone: 'Ce cadre n’existe plus dans le tableau.',
+      tooLarge: 'Trop d’objets pour un aperçu : choisissez un cadre, ou ouvrez le tableau.',
+      empty: 'Ce tableau est vide.',
+    },
+  },
   diagramBlock: {
     label: 'Diagramme',
     delete: 'Supprimer le diagramme',

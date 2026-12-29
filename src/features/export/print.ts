@@ -9,6 +9,7 @@ import { withPageTrees } from './pageTrees';
 import { withBlockRefs } from './blockRefs';
 import { withDatabaseCharts } from './databaseCharts';
 import { withSheetCharts } from './sheetCharts';
+import { withPageBoardViews } from './whiteboardViews';
 import { pageHeading } from './filename';
 import type { SceneScope } from '@/features/whiteboard/scene';
 
@@ -20,6 +21,8 @@ export interface PrintReport {
   missingPdfPages: number;
   /** Images d'un tableau blanc introuvables ou illisibles (lot W1.5) : leur place reste vide. */
   missingImages?: number;
+  /** Blocs « Tableau blanc » d'un document imprimés sans image (lot W1.7) : une phrase à leur place. */
+  missingBoardViews?: number;
 }
 
 /** Ce qui part à l'imprimante, et ce qui n'a pas pu y être mis. */
@@ -81,11 +84,15 @@ export async function printableHtml(
   const decor = notebook ? await decorImageData(notebookDecorations(page.content)) : undefined;
   const pdf = notebook ? await notebookPdfPrintImages(page.content, onProgress, signal) : undefined;
   try {
-    // Images en pièces jointes (ADR 0020) : incorporées, après les blocs cités d'autres pages.
+    // Blocs « Tableau blanc » (ADR 0023, lot W1.7) : l'image de chaque cadre cité, après les
+    // blocs cités d'autres pages (un bloc cité peut en porter un).
+    const views = await withPageBoardViews(
+      await withBlockRefs(await withDatabaseCharts(await withSheetCharts(withPageTrees(page)))),
+      signal,
+    );
+    // Images en pièces jointes (ADR 0020) : incorporées en dernier.
     const exported = pageToHtml(
-      await withPageImages(
-        await withBlockRefs(await withDatabaseCharts(await withSheetCharts(withPageTrees(page)))),
-      ),
+      await withPageImages(views.content),
       pdf?.images.size ? new Map([...images!, ...pdf.images]) : images,
       decor?.images,
     );
@@ -93,6 +100,8 @@ export async function printableHtml(
       html: size === 'A4' ? exported : exported.replaceAll('size: A4', `size: ${size}`),
       missingDecorations: decor?.missing ?? 0,
       missingPdfPages: pdf?.missing ?? 0,
+      ...(views.missingImages > 0 && { missingImages: views.missingImages }),
+      ...(views.missingViews > 0 && { missingBoardViews: views.missingViews }),
       release: () => pdf?.release(),
     };
   } catch (error) {
@@ -136,10 +145,7 @@ async function imagesDecoded(win: Window, signal?: AbortSignal): Promise<void> {
  */
 export async function printPage(page: Page, options: PrintOptions = {}): Promise<PrintReport> {
   const { signal } = options;
-  const { html, missingDecorations, missingPdfPages, missingImages, release } = await printableHtml(
-    page,
-    options,
-  );
+  const { html, release, ...missing } = await printableHtml(page, options);
   let frame: HTMLIFrameElement | undefined;
   let printing = false;
   try {
@@ -199,5 +205,5 @@ export async function printPage(page: Page, options: PrintOptions = {}): Promise
     if (printing) setTimeout(cleanup, 60_000);
     else cleanup();
   }
-  return { missingDecorations, missingPdfPages, missingImages };
+  return missing;
 }

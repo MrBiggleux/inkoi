@@ -351,7 +351,7 @@ export const fr: HelpContent = {
       summary:
         'Un plan sans bord pour dessiner au stylet, à la souris ou au doigt : déplacement, zoom, encre, gomme et lasso.',
       keywords:
-        'exporter export png svg pdf imprimer impression tableau blanc whiteboard modèle rétrospective swot carte d empathie semaine canevas infini plan sans bord dessiner stylet encre stylo surligneur gomme lasso zoom déplacer main mini-carte cadre post-it note forme texte image coller teinte aligner devant derrière connecteur flèche relier lien étiquette bibliothèque de formes fond points quadrillage lignes tout afficher paume',
+        'exporter export png svg pdf imprimer impression tableau blanc whiteboard modèle rétrospective swot carte d empathie semaine canevas infini plan sans bord dessiner stylet encre stylo surligneur gomme lasso zoom déplacer main mini-carte cadre post-it note forme texte image coller teinte aligner devant derrière connecteur flèche relier lien étiquette bibliothèque de formes fond points quadrillage lignes tout afficher paume bloc aperçu document citer',
       blocks: [
         {
           type: 'p',
@@ -371,6 +371,7 @@ export const fr: HelpContent = {
             '**Sélection** : l’outil {key:boardSelect} prend ce que l’on touche, ou encadre plusieurs choses en partant du vide ; le lasso entoure tracés et objets. Glissez-la pour la déplacer, ses poignées pour la redimensionner ou la faire pivoter ; Suppr l’efface, {key:duplicate} la duplique. Les flèches déplacent l’objet choisi ({key:whiteboardMove}), {key:whiteboardEdit} ouvre son texte. {key:undo} et {key:redo} annulent et rétablissent.',
             '**Barre de la sélection** : teinte, contour ou remplissage, police, taille du texte, gras, aligner, devant ou derrière les autres objets, supprimer. {key:whiteboardBar} y amène le clavier.',
             '**Exporter** (menu de la page, « Exporter… ») : en **PNG**, **SVG** ou **PDF**, tout le tableau, un cadre ou la sélection en cours. Le PDF a une page par cadre, à sa taille, dans l’ordre du plan ; ce qui sort des cadres a sa page en plus. Les couleurs sont celles de l’impression, sur fond blanc, quel que soit le thème ; un tableau trop grand pour une seule image est réduit, et la fenêtre le dit. **Imprimer** met chaque cadre sur sa feuille.',
+            '**Dans un document** : le bloc **Tableau blanc** (« / » ou onglet **Insérer**) montre un cadre d’un tableau, tel qu’il est aujourd’hui, sans le copier. Choisissez un tableau ou créez-en un (il se range sous le document), puis le cadre. Un clic sur l’aperçu, ou Entrée quand le bloc est choisi, ouvre le tableau sur ce cadre ; avec {key:mod} ou le clic du milieu, dans un nouvel onglet. L’aperçu suit le tableau et sort dans les exports du document. Si le tableau ou le cadre disparaît, le bloc le dit et reste.',
             '**Fond** (aucun, points, quadrillage, lignes) : onglet **Style**. **Plan** des cadres et nombre d’objets : onglet **Infos** ; un clic sur un cadre y amène la vue. {key:whiteboardNext} passe d’un objet à l’autre, cadres d’abord.',
           ],
         },

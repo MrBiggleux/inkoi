@@ -580,6 +580,14 @@ export const samples: Messages['samples'] = {
       leadsTo: 'leads to',
       later: 'Later: the tablet version',
       launch: 'Go live',
+      report: {
+        title: 'Workshop report',
+        intro:
+          'This document cites two whiteboards. Each block shows a frame as it is today: nothing is copied here.',
+        kept: 'What the retrospective keeps',
+        ideas: 'The ideas of the kick-off workshop',
+        next: 'A click on a preview opens the whiteboard at that place.',
+      },
     },
     byStatus: 'By status',
     notes: {

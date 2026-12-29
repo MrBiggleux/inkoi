@@ -35,6 +35,7 @@ import { isMac } from '@/lib/platform';
 import { matchesShortcut } from '@/lib/shortcuts';
 import type { InkStroke, Page } from '@/lib/types';
 import { useDevTools } from '@/store/devtools';
+import { useSearchTarget } from '@/store/searchTarget';
 import { toast, useToasts } from '@/store/toasts';
 import { useWorkspace } from '@/store/workspace';
 // Cadre de la sélection, pastilles d'encre et épaisseurs : les classes des carnets.
@@ -45,6 +46,7 @@ import {
   type BoardInsert,
   type BoardTemplateId,
 } from './activeBoard';
+import { aimedView } from './aimedView';
 import {
   connectorAnchors,
   connectorLink,
@@ -480,10 +482,17 @@ export function WhiteboardView({ page, onProbe }: Props) {
     // ou l'origine au centre d'un tableau neuf.
     const { width, height } = engine.size;
     const saved = loadView(pageId);
+    // Ouvert depuis le bloc d'un document (lot W1.7) : sur le cadre que le bloc montre, ou sur
+    // tout le tableau ; un cadre disparu entre-temps laisse la vue habituelle.
+    const target = useSearchTarget.getState().peekFrame(pageId);
+    const aimed = aimedView(session, target, width, height);
+    // Retirée après ce passage : en développement, StrictMode monte cet effet deux fois.
+    if (target !== undefined) setTimeout(() => useSearchTarget.getState().doneFrame());
     engine.setView(
-      saved
-        ? centredOn(saved.x, saved.y, saved.zoom, width, height)
-        : firstView(session, width, height),
+      aimed ??
+        (saved
+          ? centredOn(saved.x, saved.y, saved.zoom, width, height)
+          : firstView(session, width, height)),
     );
     // Dernière vue : gardée sur cet appareil seulement, après une rafale et en quittant.
     let timer: ReturnType<typeof setTimeout> | undefined;
