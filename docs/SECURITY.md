@@ -166,3 +166,16 @@ l'utilisateur coche « Outils des connecteurs » (désactivé par défaut, non d
   par sa colonne `content`, même si un index en gardait une trace ; sa lecture répond « page introuvable ».
 - **Espaces choisis** : seules les pages des espaces cochés sont visibles ; un autre espace demandé est refusé.
 - **Local** : transport stdio seulement, lancé par l'assistant de l'utilisateur sur le même appareil ; aucun port ouvert.
+
+## Alertes connues sur les dépendances
+
+Alertes de Dependabot, `npm audit` ou `cargo deny check advisories` qui restent ouvertes, et pourquoi (relevé du
+29 décembre 2026). À retirer d'ici dès qu'un correctif existe.
+
+- **`nanoid` 2** (par `hunspell-asm`, correcteur d'orthographe) : tailles de `nanoid` non entières, nulles ou
+  négatives. La bibliothèque n'appelle que `nanoid(45)`, une constante, pour nommer un fichier en mémoire. `nanoid` 3
+  n'exporte plus la même fonction : la forcer casserait le correcteur.
+- **`quick-xml` 0.38** (RUSTSEC-2026-0194 et 0195, par Typst › `citationberg`) : lecture très lente ou gourmande d'un
+  XML piégé. Ce chemin lit les styles de citation ; l'export en livre n'en fait lire aucun à Typst. À corriger par une
+  version de Typst.
+- **`chrono`** (RUSTSEC-2026-0543) : plus maintenu, sans faille annoncée ni remplaçant direct.

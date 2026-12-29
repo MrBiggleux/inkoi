@@ -54,7 +54,9 @@ fn documents(files: &[(String, Vec<u8>)]) -> Vec<(String, Vec<u8>)> {
             };
             for index in 0..zip.len() {
                 let Ok(mut file) = zip.by_index(index) else { continue };
-                let path = file.name().replace('\\', "/");
+                let Ok(path) = file.name().map(|name| name.replace('\\', "/")) else {
+                    continue;
+                };
                 let base = path.rsplit('/').next().unwrap_or_default();
                 if !file.is_file()
                     || !path.to_lowercase().ends_with(".docx")

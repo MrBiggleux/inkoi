@@ -81,7 +81,7 @@ pub fn backup_entries<R: Read + Seek>(zip: &mut zip::ZipArchive<R>) -> Result<Ve
         if file.is_dir() {
             continue;
         }
-        let path = file.name().to_owned();
+        let path = file.name()?.into_owned();
         let name = path.rsplit('/').next().unwrap_or(&path);
         let kind = if name.ends_with(".goodnotes") {
             BackupEntryKind::Notebook

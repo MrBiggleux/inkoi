@@ -4104,17 +4104,17 @@ const demoUpdateWanted = () => {
 function demoUpdate() {
   const [major, minor] = __APP_VERSION__.split('.').map(Number);
   const version = `${major}.${minor + 1}.0`;
+  const repository = 'https://github.com/MrBiggleux/inkoi';
   return {
     current: __APP_VERSION__,
     version,
     date: new Date().toISOString().slice(0, 10),
-    // i18n-ignore (notes publiées sur le site, en français comme le CHANGELOG)
-    notes: '### ✨ Nouveautés\n\n* aide intégrée (F1)\n* mises à jour automatiques\n',
+    // i18n-ignore (notes de la release, en français comme le CHANGELOG)
+    notes: `## [${version}](${repository}/compare/v${__APP_VERSION__}...v${version}) (2026-12-29)\n\n\n### ✨ Nouveautés\n\n* **help:** aide intégrée ([#74](${repository}/issues/74)) ([51510af](${repository}/commit/51510af))\n* mises à jour automatiques\n`,
     prerelease: false,
     file: { name: `Inkoi_${version}_x64-setup.exe`, size: 48_000_000 },
-    signed: true,
     installs: true,
-    pageUrl: 'https://bestiaire-apps.runasp.net/#/inkoi',
+    pageUrl: `${repository}/releases/tag/v${version}`,
   };
 }
 

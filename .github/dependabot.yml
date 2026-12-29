@@ -1,0 +1,50 @@
+# Mises à jour des dépendances par Dependabot. Ses exécutions ne comptent pas dans les minutes Actions.
+# Les correctifs de sécurité ne suivent pas ce calendrier : ils s'activent dans Settings › Advanced
+# Security (« Dependabot security updates ») et arrivent dès qu'une alerte a un correctif.
+#
+# - chaque mois, une seule PR par écosystème, versions majeures comprises. Une version qui casse se retire
+#   de la PR (`@dependabot ignore <paquet> major version`) et se traite à part ;
+# - `cooldown` : une version publiée depuis moins de sept jours attend. Un paquet piraté est le plus
+#   souvent retiré dans ce délai.
+#
+# Le kit (`vendor/bestiaire`) se monte à la main (CLAUDE.md, « Kit du Bestiaire »).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      npm:
+        patterns: ['*']
+
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      cargo:
+        patterns: ['*']
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      actions:
+        patterns: ['*']

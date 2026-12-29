@@ -42,7 +42,8 @@
    - les installateurs sont produits par `npm run publication` sur le poste de l'auteur ;
    - plus de macOS Intel, d'APK ni d'archive web (ADR 0002 et 0009).
 5. **Signature des mises à jour** : clé minisign `tauri signer generate`, publique compilée
-   (`NOTYLUS_UPDATE_PUBKEY`), privée hors du dépôt.
+   (`NOTYLUS_UPDATE_PUBKEY`), privée hors du dépôt. Source des mises à jour : révisée par l'ADR
+   [0024](0024-mises-a-jour-depuis-github.md) (releases GitHub, plus le site).
 6. **Script de publication commun** : copie de `scripts/publication.mjs` avec le champ
    `publication` de `package.json` (`application: "notylus"`). La liste des applications citée
    dans le commentaire du script est à mettre à jour dans **toutes** les copies (issue

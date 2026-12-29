@@ -1,21 +1,23 @@
 import { parseInline } from '@/help';
+import { cleanItem } from '@/lib/releaseNotes';
 
 /**
- * Notes d'une version telles que le site les publie (Markdown simple, nettoyé par le site :
- * titres `###`, listes `*` ou `-`, paragraphes) ; `code` et **gras** dans le texte.
+ * Notes d'une release telles que release-please les écrit (titres `###`, listes `*` ou `-`,
+ * paragraphes ; `code` et **gras** dans le texte). Son titre `## [0.2.0](…) (date)`, déjà dans la
+ * fenêtre, et les liens vers les commits et les issues sont retirés.
  */
 export function UpdateNotes({ source }: { source: string }) {
   const blocks: { kind: 'h' | 'p' | 'ul'; lines: string[] }[] = [];
   for (const raw of source.split('\n')) {
     const line = raw.trim();
-    if (!line) continue;
+    if (!line || /^##\s+\[?v?\d+\.\d+\.\d+/.test(line)) continue;
     const heading = /^#{1,6}\s+(.*)$/.exec(line);
     const item = /^[*-]\s+(.*)$/.exec(line);
     if (heading) blocks.push({ kind: 'h', lines: [heading[1]] });
     else if (item) {
       const last = blocks.at(-1);
-      if (last?.kind === 'ul') last.lines.push(item[1]);
-      else blocks.push({ kind: 'ul', lines: [item[1]] });
+      if (last?.kind === 'ul') last.lines.push(cleanItem(item[1]));
+      else blocks.push({ kind: 'ul', lines: [cleanItem(item[1])] });
     } else blocks.push({ kind: 'p', lines: [line] });
   }
   return (

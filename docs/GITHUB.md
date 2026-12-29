@@ -10,8 +10,8 @@
 2. **Branche** : une par issue (`claude/59-contrat-backend`, `feat/…`).
 3. **PR en brouillon** tant qu'elle n'est pas prête. Titre en
    [Conventional Commits](https://www.conventionalcommits.org/fr/), description avec `Closes #n`
-   et des captures pour tout changement visible. Aucune CI ne tourne sur les PR : tout se vérifie
-   en local avant de pousser, en un seul push (minutes Actions comptées).
+   et des captures pour tout changement visible. Tout se vérifie en local avant
+   de pousser, en un seul push ; la CI tourne aussi sur les PR quand le dépôt est public.
 4. **Fusion**, selon le cas :
 
    | Cas                                                      | Fusion           | Pourquoi                                                                                              |
@@ -65,7 +65,7 @@ node scripts/github/bootstrap.mjs --update     # réécrit les issues qui diffè
 
 `bootstrap.mjs` va du backlog vers GitHub ; `scripts/github/sync.mjs` vérifie l'autre sens, pour
 qu'aucun ticket ne reste ouvert alors qu'il est traité, et qu'aucune issue ne manque au backlog.
-[`backlog.yml`](../.github/workflows/backlog.yml) le lance à chaque PR fusionnée sur `main`, chaque
+[`backlog.yml`](../.github/workflows/backlog.yml) le lance chaque
 lundi et à la demande (Actions › Backlog › Run workflow) : un job Linux de moins d'une minute,
 avec le jeton fourni par GitHub.
 
@@ -75,6 +75,9 @@ avec le jeton fourni par GitHub.
   (`claude/59-…`), qui cite `#n` sans mot-clé de fermeture (GitHub ne reconnaît que `Closes`,
   `Fixes`, `Resolves`, en anglais), ou qui ferme `#n` vers une autre branche que `main`. Elles
   sont listées, jamais fermées. L'étiquette `backlog: garder ouverte` en écarte une.
+- **Issues d'inconnus** (dépôt public) : ni reportées, ni rapprochées par leur titre. Seules comptent celles de
+  l'auteur, d'un collaborateur ou de l'automate. Pour en retenir une, l'ajouter à la main au backlog avec son
+  `numero`, reformulée.
 - **Écarts avec le backlog** : issue absente de `backlog.mjs`, entrée sans `numero` dont l'issue
   existe, `numero` introuvable.
 - **Issue « Backlog : à vérifier »** : épinglée, réécrite à chaque passage, fermée quand il ne
@@ -124,13 +127,44 @@ Google Agenda) et aux fiches des boutiques d'applications.
   release-please).
 - **Settings › Secrets and variables › Actions › Variables** : `PUBLICATION_LOCALE` = `true`
   (aucune compilation de release sur Actions, voir [SIGNATURE.md](SIGNATURE.md)).
-- **Settings › Branches** : ne pas exiger de checks de CI sur `main` (aucune CI ne tourne sur les PR).
-- **Aucune CI sur les pull requests** (novembre 2026, 3 000 minutes par mois épuisées) : les
-  vérifications se font en local avant de pousser. La CI complète (`ci.yml`) tourne à la
-  publication d'une version, avant la compilation des installateurs, ou à la demande (Actions ›
-  CI › Run workflow). CI macOS : à la demande seulement ; l'étiquette `ci:macos` n'a plus d'effet.
-  Synchronisation du backlog : chaque lundi et à la demande. Le titre des PR n'est plus vérifié
-  par Actions : il suit les Conventional Commits à la main.
+- **Quand la CI tourne** : à la publication d'une version, avant la compilation des installateurs, et à la demande
+  (Actions › CI › Run workflow). Sur un dépôt **public**, aussi sur chaque PR hors brouillon (`ci.yml`) et chaque lundi sous
+  macOS (`ci-macos.yml`) ; sur un dépôt privé, ces jobs sont sautés et ne coûtent rien (3 000 minutes par mois
+  épuisées en novembre 2026). Synchronisation du backlog : chaque lundi et à la demande. Le titre des PR n'est
+  pas vérifié par Actions : il suit les Conventional Commits à la main.
+
+#### Passage en public
+
+À faire **avant** de changer la visibilité :
+
+1. Relire ce qui devient visible de tous : code, historique, issues, PR, commentaires, **journaux Actions** et
+   fichiers des releases. Les références des PR (`refs/pull/*`) ne se réécrivent pas : une donnée citée dans une
+   vieille branche y reste. Un fork créé pendant que le dépôt est public reste public ensuite.
+2. Contrôler les **adresses d'auteur** de l'historique (`git log --all --format='%ae%n%ce' | sort | uniq -c`) : une
+   adresse personnelle, au lieu de l'adresse `noreply` de GitHub, devient lisible par tous. L'accepter, ou réécrire
+   l'historique avant l'ouverture (les références des PR garderaient l'ancienne). Pour la suite : Settings du compte ›
+   Emails › « Keep my email addresses private » et « Block command line pushes that expose my email ».
+3. Supprimer les anciennes exécutions (Actions › un workflow › « … » › Delete workflow run) et les liens de
+   sessions que l'on ne veut pas montrer.
+4. Ranger les secrets de signature dans l'environnement `publication` ([SIGNATURE.md](SIGNATURE.md), § 5.6), puis
+   versionner `src-tauri/updates.pub` (§ 1).
+
+Puis Settings › General › Danger Zone › **Change visibility**, et **aussitôt** :
+
+1. **Settings › Rules › Rulesets** : sur `main`, interdire la suppression et le push forcé, exiger une PR et les
+   checks « Interface », « Cœur Rust » et « Cœur et synchronisation sous Windows ». Une PR ouverte par
+   `GITHUB_TOKEN` (release-please, backlog) ne déclenche pas la CI : s'ajouter à la liste de contournement
+   (« Bypass list ») pour la fusionner, ou la fermer et la rouvrir. Un second jeu de règles protège les
+   étiquettes `v*`.
+2. **Settings › Actions › General › Approval for running fork pull request workflows** : « Require approval for
+   all external contributors ».
+3. **Settings › Advanced Security** : signalement privé des failles, alertes et correctifs Dependabot, analyse des
+   secrets avec protection au push, et **CodeQL** en « Default setup » (Rust, TypeScript, Actions), comme dans
+   `bestiaire`. Pas de workflow CodeQL à ajouter : les deux modes s'excluent.
+4. Révoquer le jeton `BESTIAIRE_TOKEN` (Settings du compte › Developer settings) et supprimer le secret : plus
+   aucun workflow ne le lit depuis que `bestiaire` est public.
+5. Publier une version, l'installer à la main, puis publier la suivante : elle doit être proposée et s'installer
+   (ADR 0024). Tant que le dépôt est privé, la recherche de mises à jour répond 404.
 
 ### 2. Tableau GitHub Projects
 

@@ -1,9 +1,11 @@
-# Cœur et synchronisation sous macOS (coûte 10× les minutes Linux sur un dépôt privé) :
-# seulement à la demande, depuis Actions › CI macOS › Run workflow. Plus aucune exécution sur les
-# pull requests (minutes Actions, voir ci.yml). Repris de Gitsune.
+# Cœur et synchronisation sous macOS : chaque lundi quand le dépôt est public (machines standard
+# gratuites), et à la demande (Actions › CI macOS › Run workflow). Sur un dépôt privé, macOS coûte
+# 10× les minutes Linux : l'exécution hebdomadaire est alors sautée. Repris de Gitsune.
 name: CI macOS
 
 on:
+  schedule:
+    - cron: '43 4 * * 1'
   workflow_dispatch:
 
 concurrency:
@@ -14,17 +16,38 @@ permissions:
   contents: read
 
 jobs:
+  # GitHub ne documente aucune charge utile pour `schedule` (« Webhook event payload : Not
+  # applicable ») : la visibilité est lue par l'API, pas dans `github.event`.
+  visibilite:
+    name: Dépôt public ?
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      visibilite: ${{ steps.lecture.outputs.visibilite }}
+    steps:
+      - id: lecture
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          visibilite=$(gh api "repos/$GITHUB_REPOSITORY" --jq .visibility)
+          echo "visibilite=$visibilite" >> "$GITHUB_OUTPUT"
+
   core-macos:
     name: Cœur et synchronisation sous macOS
+    needs: visibilite
+    # `!cancelled()` : le job précédent est sauté par une exécution manuelle.
+    if: >-
+      !cancelled() &&
+      (github.event_name != 'schedule' || needs.visibilite.outputs.visibilite == 'public')
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Kit du Bestiaire (sous-module privé `vendor/bestiaire`) : jeton à grain fin limité
-          # au dépôt `bestiaire`, Contents en lecture seule (secret BESTIAIRE_TOKEN).
+          # Kit du Bestiaire (sous-module public `vendor/bestiaire`) : aucun jeton à fournir.
           submodules: true
-          token: ${{ secrets.BESTIAIRE_TOKEN }}
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
         with:
           toolchain: stable

@@ -100,8 +100,19 @@ export function epiqueDuCorps(corps) {
   return trouve ? Number(trouve[1]) : null;
 }
 
+const AUTOMATE = 'github-actions[bot]';
+
 /**
- * Écarts entre GitHub et le backlog :
+ * Issue écrite par quelqu'un qui a accès au dépôt, ou par l'automate du dépôt. Sur un dépôt public,
+ * n'importe qui ouvre une issue : son texte ne doit entrer ni dans `backlog.mjs` (du code, importé
+ * par les scripts), ni passer pour l'issue de suivi. `association` : `author_association` de l'API.
+ */
+export const issueDeConfiance = ({ auteur, association }) =>
+  ['OWNER', 'MEMBER', 'COLLABORATOR'].includes(association) || auteur === AUTOMATE;
+
+/**
+ * Écarts entre GitHub et le backlog (les issues venues d'ailleurs ne sont ni reportées, ni
+ * rapprochées par leur titre ; reprises à la main dans le backlog, elles sont reconnues) :
  * - `absentes` : issues du dépôt qu'aucune entrée (épique, issue, issue gardée) ne cite ;
  * - `sansNumero` : entrées sans `numero` dont l'issue existe (retrouvée par son titre) ;
  * - `numerosInconnus` : entrées dont le `numero` n'existe pas sur GitHub.
@@ -113,10 +124,11 @@ export function ecartsBacklog({ issues, backlog }) {
     ...backlog.gardees.map((g) => g.numero),
   ]);
   const parNumero = new Map(issues.map((i) => [i.number, i]));
-  const parTitre = new Map(issues.map((i) => [i.title, i]));
+  const deConfiance = issues.filter(issueDeConfiance);
+  const parTitre = new Map(deConfiance.map((i) => [i.title, i]));
   const titre = (entree) => (backlog.epiques.includes(entree) ? titreEpique(entree) : entree.titre);
   return {
-    absentes: issues
+    absentes: deConfiance
       .filter((i) => !connus.has(i.number) && i.number !== RACINE && i.title !== TITRE_SUIVI)
       .sort((a, b) => a.number - b.number),
     sansNumero: entrees

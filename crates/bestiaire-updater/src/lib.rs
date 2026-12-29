@@ -1,22 +1,26 @@
-//! Mises à jour d'une application de la suite depuis le site du Bestiaire.
+//! Mises à jour d'une application de la suite depuis les releases de son dépôt GitHub (ADR 0024
+//! d'Inkoi).
 //!
-//! Repris de Gitsune `src-tauri/src/updater.rs` (mise à jour du 2 novembre 2026). Écarts :
+//! Repris de Gitsune `src-tauri/src/updater.rs`, puis de Baku `src-tauri/src/updater.rs` pour la
+//! lecture des releases (son ADR 0025). Écarts :
 //!
-//! - **sans Tauri** et paramétré par l'application ([`UpdaterConfig`] : clé du manifeste,
-//!   version, clé publique), au lieu de constantes en dur (ADR 0001 d'Inkoi) ;
+//! - **sans Tauri** et paramétré par l'application ([`UpdaterConfig`] : dépôt, version, clé
+//!   publique), au lieu de constantes en dur (ADR 0001 d'Inkoi) ;
 //! - état gardé dans [`Updater`] plutôt que dans des statiques ;
 //! - erreurs propres au crate ([`Error`]), converties par l'application ;
 //! - l'installation renvoie ce que l'application doit faire ensuite ([`Installed`]) : se
-//!   fermer, ou ouvrir le fichier avec le système.
+//!   fermer, ou ouvrir le fichier avec le système ;
+//! - une version n'est annoncée que si elle a l'installateur de ce système : les trois systèmes
+//!   ne sont pas joints à la release au même moment.
 //!
-//! Le manifeste des téléchargements (`telechargements/manifeste.json`) donne les versions
-//! publiées, leurs notes et leurs fichiers (taille, SHA-256, signature `<installateur>.sig`).
-//! L'updater y cherche une version plus récente, télécharge l'installateur de ce système, en
-//! vérifie la taille, l'empreinte et, si une clé publique est compilée, la signature minisign
-//! (`tauri signer sign`). L'installation ne lance que le fichier ainsi vérifié, gardé ici :
-//! l'interface ne donne jamais de chemin.
+//! L'API publique de GitHub donne les versions publiées, leurs notes et leurs fichiers (taille,
+//! SHA-256), sans compte ni jeton. L'updater y cherche une version plus récente, télécharge
+//! l'installateur de ce système, en vérifie la taille, l'empreinte et la signature minisign
+//! (`<installateur>.sig`, `tauri signer sign`) avec la clé publique compilée. Sans cette clé, rien
+//! n'est téléchargé : la version est annoncée et sa page s'ouvre. Les adresses sont bâties ici,
+//! jamais lues dans la réponse, et l'installation ne lance que le fichier ainsi vérifié, gardé
+//! ici : l'interface ne donne jamais de chemin.
 
-use std::collections::HashMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -27,9 +31,16 @@ use bestiaire_net::HttpClient;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-/// Site des téléchargements de la suite (HTTPS seulement).
-pub const SITE: &str = "https://bestiaire-apps.runasp.net";
-/// Taille maximale d'un installateur (protection contre un manifeste aberrant).
+/// Pages et fichiers des releases (HTTPS seulement).
+const WEB: &str = "https://github.com";
+/// API publique de GitHub.
+const API: &str = "https://api.github.com";
+/// Délai de la liste des releases et d'une signature.
+const SHORT: Duration = Duration::from_secs(30);
+/// Délai d'un installateur : un par requête, sinon celui du client (30 s) couperait le
+/// téléchargement sur une connexion lente.
+const LONG: Duration = Duration::from_secs(2 * 3600);
+/// Taille maximale d'un installateur (protection contre une réponse aberrante).
 const MAX_SIZE: u64 = 1024 * 1024 * 1024;
 
 /// Erreurs des mises à jour, sans texte traduit : l'application les convertit en codes.
@@ -38,10 +49,10 @@ pub enum Error {
     /// Requête refusée ou échouée (réseau, statut HTTP).
     #[error(transparent)]
     Net(#[from] bestiaire_net::Error),
-    /// Manifeste illisible, version inconnue, installation impossible ; le détail.
+    /// Réponse illisible, version inconnue, installation impossible ; le détail.
     #[error("mise à jour impossible : {0}")]
     Failed(String),
-    /// Taille ou empreinte SHA-256 différente du manifeste ; le nom du fichier.
+    /// Taille ou empreinte SHA-256 différente de celle de la release ; le nom du fichier.
     #[error("empreinte différente : {0}")]
     Checksum(String),
     /// Signature absente, illisible ou invalide ; le détail.
@@ -56,29 +67,33 @@ pub type Result<T, E = Error> = std::result::Result<T, E>;
 /// Identité de l'application qui se met à jour.
 #[derive(Debug, Clone)]
 pub struct UpdaterConfig {
-    /// Clé de l'application dans le manifeste et premier segment des chemins (`notylus`).
+    /// Nom court de l'application, pour le dossier des téléchargements (`inkoi`).
     pub app: String,
+    /// Dépôt des releases (`propriétaire/dépôt`), public.
+    pub repository: String,
     /// Version installée (`CARGO_PKG_VERSION`).
     pub current: String,
     /// Clé publique minisign (contenu de `<clé>.pub` de `tauri signer generate`, en base64).
-    /// Avec elle, toute mise à jour non signée ou mal signée est refusée ; sans elle, seule
-    /// l'empreinte SHA-256 du manifeste est vérifiée.
+    /// Sans elle, aucun installateur n'est téléchargé.
     pub public_key: Option<String>,
-    /// Adresse du site (par défaut [`SITE`]).
-    pub site: String,
     /// Dossier des téléchargements (par défaut `<temp>/<app>-update`), un sous-dossier par version.
     pub download_dir: PathBuf,
+    /// Adresses de GitHub, remplacées par un serveur local dans les tests.
+    api: String,
+    web: String,
 }
 
 impl UpdaterConfig {
-    pub fn new(app: impl Into<String>, current: impl Into<String>) -> Self {
+    pub fn new(app: impl Into<String>, repository: impl Into<String>, current: impl Into<String>) -> Self {
         let app = app.into();
         Self {
             download_dir: std::env::temp_dir().join(format!("{app}-update")),
             app,
+            repository: repository.into(),
             current: current.into(),
             public_key: None,
-            site: SITE.to_string(),
+            api: API.to_string(),
+            web: WEB.to_string(),
         }
     }
 
@@ -99,10 +114,9 @@ pub struct UpdateInfo {
     /// Notes de version (Markdown).
     pub notes: String,
     pub prerelease: bool,
-    /// Installateur pour ce système ; `None` : rien à télécharger ici (page du site).
+    /// Installateur pour ce système, signé ; `None` : rien de vérifiable à télécharger (page de la
+    /// version sur GitHub).
     pub file: Option<UpdateFile>,
-    /// L'installateur sera vérifié par signature (clé compilée et `.sig` publié).
-    pub signed: bool,
     /// Installation sur place (Windows, AppImage) ; sinon le fichier est ouvert.
     pub installs: bool,
     pub page_url: String,
@@ -124,48 +138,77 @@ pub enum Installed {
     Open(PathBuf),
 }
 
-/* ── Manifeste ───────────────────────────────────────────────────────────────── */
+/* ── Releases ────────────────────────────────────────────────────────────────── */
 
-#[derive(Debug, Deserialize)]
-struct Manifest {
+/// Release de l'API (`GET /repos/{dépôt}/releases`, champs inconnus ignorés).
+#[derive(Debug, Clone, Deserialize)]
+struct Release {
+    tag_name: String,
     #[serde(default)]
-    applications: HashMap<String, ManifestApp>,
-}
-
-#[derive(Debug, Deserialize)]
-struct ManifestApp {
+    draft: bool,
     #[serde(default)]
-    versions: Vec<ManifestVersion>,
+    prerelease: bool,
+    published_at: Option<String>,
+    body: Option<String>,
+    #[serde(default)]
+    assets: Vec<Asset>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
-struct ManifestVersion {
-    version: String,
-    date: Option<String>,
+struct Asset {
+    name: String,
     #[serde(default)]
-    notes: Option<String>,
-    #[serde(default)]
-    fichiers: Vec<ManifestFile>,
+    size: u64,
+    /// `sha256:<hexadécimal>`, calculée par GitHub à l'envoi du fichier.
+    digest: Option<String>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
-struct ManifestFile {
-    nom: String,
-    chemin: String,
-    os: Option<String>,
-    arch: Option<String>,
-    format: Option<String>,
-    nature: Option<String>,
-    taille: Option<u64>,
-    sha256: Option<String>,
+impl Asset {
+    fn sha256(&self) -> Option<&str> {
+        self.digest.as_deref()?.strip_prefix("sha256:")
+    }
 }
 
-/// Version retenue par la dernière recherche, avec ses chemins sur le site.
+/// Version retenue par la dernière recherche, avec le tag et les fichiers de sa release.
 #[derive(Debug, Clone)]
 struct Candidate {
     version: String,
-    file: ManifestFile,
-    signature: Option<ManifestFile>,
+    tag: String,
+    file: Asset,
+    signature: Asset,
+}
+
+/// La version écrite dans le nom d'un installateur est exactement `version`. La signature couvre
+/// ce nom : c'est ce qui empêche de servir un ancien installateur, bien que signé, comme une
+/// version plus récente. « Contient » ne suffit pas : `0.2.0-beta.18` contient `0.2.0`, et
+/// `0.2.10` contient `0.2.1`. Noms donnés par Tauri :
+///
+/// - `<Produit>_<version>_<arch>…` (NSIS, MSI, image disque, AppImage, deb) ;
+/// - `<Produit>-<version>-<révision>.<arch>.rpm`, révision en chiffres.
+///
+/// Un nom écrit autrement est refusé : la page de la version est alors montrée.
+fn names_version(name: &str, version: &str) -> bool {
+    if !name.to_ascii_lowercase().ends_with(".rpm") {
+        return name.split('_').nth(1) == Some(version);
+    }
+    name.split_once('-')
+        .and_then(|(_, rest)| rest.strip_prefix(version)?.strip_prefix('-')?.split_once('.'))
+        .is_some_and(|(revision, arch)| {
+            !revision.is_empty() && revision.bytes().all(|b| b.is_ascii_digit()) && !arch.contains('-')
+        })
+}
+
+/// Ce qui peut être téléchargé et vérifié : un fichier avec son empreinte et sa signature, dont
+/// le nom porte la version annoncée ([`names_version`], [`verify_signature`]).
+fn installable(file: Asset, signature: Option<Asset>, tag: &str, version: &str) -> Option<Candidate> {
+    let signature = signature?;
+    let named = names_version(&file.name, version);
+    (named && file.sha256().is_some()).then(|| Candidate {
+        version: version.to_string(),
+        tag: tag.to_string(),
+        file,
+        signature,
+    })
 }
 
 /// Mises à jour d'une application : recherche, téléchargement vérifié, installation.
@@ -190,68 +233,76 @@ impl Updater {
         }
     }
 
-    /// Une clé publique est compilée : les signatures sont exigées.
-    pub fn verifies_signatures(&self) -> bool {
-        self.config.public_key.is_some()
-    }
-
-    /// Cherche une version plus récente ; `None` : l'application est à jour (ou absente du
-    /// manifeste).
+    /// Cherche une version plus récente ; `None` : l'application est à jour.
     pub async fn check(&self, client: &HttpClient, prerelease: bool) -> Result<Option<UpdateInfo>> {
         let request = client
-            .get(format!("{}/telechargements/manifeste.json", self.config.site))
-            .header(reqwest::header::CACHE_CONTROL, "no-cache")
-            .timeout(Duration::from_secs(20));
-        let response = client.send(request).await?;
-        let manifest: Manifest = response
+            .get(format!(
+                "{}/repos/{}/releases?per_page=30",
+                self.config.api, self.config.repository
+            ))
+            .header("Accept", "application/vnd.github+json")
+            .header("X-GitHub-Api-Version", "2022-11-28")
+            .timeout(SHORT);
+        let releases: Vec<Release> = client
+            .send(request)
+            .await?
             .json()
             .await
-            .map_err(|e| Error::Failed(format!("manifeste illisible : {e}")))?;
-        let info = self.select(&manifest, prerelease, platform(), appimage().is_some());
-        let (info, picked) = match info {
-            Some(found) => found,
-            None => return Ok(None),
+            .map_err(|e| Error::Failed(format!("réponse illisible : {e}")))?;
+        let Some((info, picked)) = self.select(&releases, prerelease, platform(), appimage().is_some()) else {
+            return Ok(None);
         };
         *lock(&self.candidate)? = picked;
         Ok(Some(info))
     }
 
-    /// Choix dans le manifeste (sans réseau, testé) : version, installateur et signature.
+    /// Choix parmi les releases (sans réseau, testé) : la plus récente dont l'installateur de ce
+    /// système est vérifiable ; à défaut, la plus récente qui en a un, pour montrer sa page.
     fn select(
         &self,
-        manifest: &Manifest,
+        releases: &[Release],
         prerelease: bool,
         (os, arch): (&str, &str),
         in_appimage: bool,
     ) -> Option<(UpdateInfo, Option<Candidate>)> {
-        let versions = manifest
-            .applications
-            .get(&self.config.app)
-            .map(|a| a.versions.as_slice())
-            .unwrap_or_default();
-        let (parsed, version) = newest(versions, &self.current, prerelease)?;
-        let picked =
-            pick_file(&version.fichiers, os, arch, in_appimage).filter(|(f, _)| safe_path(&self.config.app, &f.chemin));
-        let installs = os == "windows" || in_appimage;
+        let mut found: Vec<_> = newer(releases, &self.current, prerelease)
+            .into_iter()
+            .filter_map(|(version, release)| {
+                let (file, signature) = pick_file(&release.assets, os, arch, in_appimage)?;
+                let candidate = self
+                    .config
+                    .public_key
+                    .as_ref()
+                    .and_then(|_| installable(file, signature, &release.tag_name, &version.to_string()));
+                Some((version, release, candidate))
+            })
+            .collect();
+        let best = found
+            .iter()
+            .position(|(.., candidate)| candidate.is_some())
+            .unwrap_or(0);
+        if found.is_empty() {
+            return None;
+        }
+        let (version, release, candidate) = found.swap_remove(best);
         let info = UpdateInfo {
             current: self.current.to_string(),
-            version: parsed.to_string(),
-            date: version.date.clone(),
-            notes: version.notes.clone().unwrap_or_default(),
-            prerelease: !parsed.pre.is_empty(),
-            file: picked.as_ref().map(|(f, _)| UpdateFile {
-                name: f.nom.clone(),
-                size: f.taille.unwrap_or(0),
+            version: version.to_string(),
+            // Le jour de `2026-12-23T10:09:56Z`.
+            date: release
+                .published_at
+                .as_deref()
+                .and_then(|d| d.split('T').next())
+                .map(str::to_string),
+            notes: release.body.clone().unwrap_or_default(),
+            prerelease: release.prerelease || !version.pre.is_empty(),
+            file: candidate.as_ref().map(|c| UpdateFile {
+                name: c.file.name.clone(),
+                size: c.file.size,
             }),
-            signed: self.verifies_signatures() && picked.as_ref().is_some_and(|(_, s)| s.is_some()),
-            installs: installs && picked.is_some(),
-            page_url: format!("{}/#/{}", self.config.site, self.config.app),
+            installs: (os == "windows" || in_appimage) && candidate.is_some(),
+            page_url: self.url(&["releases", "tag", &release.tag_name]),
         };
-        let candidate = picked.map(|(file, signature)| Candidate {
-            version: info.version.clone(),
-            file,
-            signature: signature.filter(|s| safe_path(&self.config.app, &s.chemin)),
-        });
         Some((info, candidate))
     }
 
@@ -263,32 +314,29 @@ impl Updater {
             .clone()
             .filter(|c| c.version == version)
             .ok_or_else(|| Error::Failed("version inconnue : relancer la recherche".into()))?;
-        let expected_size = found.file.taille.unwrap_or(0);
+        let expected_size = found.file.size;
         if expected_size > MAX_SIZE {
             return Err(Error::Failed("taille".into()));
         }
-        // Signature exigée dès qu'une clé est compilée : un fichier non signé est refusé,
-        // avant même d'être téléchargé.
-        let signature = match (&self.config.public_key, &found.signature) {
-            (Some(_), Some(sig)) => {
-                let request = client.get(self.file_url(&sig.chemin)).timeout(Duration::from_secs(30));
-                let text = client
-                    .send(request)
-                    .await?
-                    .text()
-                    .await
-                    .map_err(bestiaire_net::net_error)?;
-                Some(text)
-            }
-            (Some(_), None) => return Err(Error::Signature("signature absente".into())),
-            (None, _) => None,
+        let Some(public_key) = &self.config.public_key else {
+            return Err(Error::Signature("aucune clé publique dans cette version".into()));
         };
+        let request = client
+            .get(self.file_url(&found.tag, &found.signature.name))
+            .timeout(SHORT);
+        let signature = client
+            .send(request)
+            .await?
+            .text()
+            .await
+            .map_err(bestiaire_net::net_error)?;
 
         let dir = self.config.download_dir.join(version);
         std::fs::create_dir_all(&dir)?;
-        let target = dir.join(sanitize(&found.file.nom, &self.config.app));
+        let target = dir.join(sanitize(&found.file.name, &self.config.app));
         let partial = target.with_extension("part");
-        let mut response = client.send(client.get(self.file_url(&found.file.chemin))).await?;
+        let request = client.get(self.file_url(&found.tag, &found.file.name)).timeout(LONG);
+        let mut response = client.send(request).await?;
         let total = response.content_length().unwrap_or(expected_size);
         let mut out = std::fs::File::create(&partial)?;
         let mut hasher = Sha256::new();
@@ -307,16 +355,13 @@ impl Updater {
         out.flush()?;
         drop(out);
         let digest = format!("{:x}", hasher.finalize());
-        if let Err(e) = check_file(&found.file, received, &digest) {
+        let checked = check_file(&found.file, received, &digest).and_then(|()| {
+            let data = std::fs::read(&partial)?;
+            verify_signature(&data, &signature, public_key, &found.file.name)
+        });
+        if let Err(e) = checked {
             let _ = std::fs::remove_file(&partial);
             return Err(e);
-        }
-        if let (Some(key), Some(sig)) = (&self.config.public_key, signature) {
-            let data = std::fs::read(&partial)?;
-            if let Err(e) = verify_signature(&data, &sig, key) {
-                let _ = std::fs::remove_file(&partial);
-                return Err(e);
-            }
         }
         std::fs::rename(&partial, &target)?;
         *lock(&self.ready)? = Some((version.to_string(), target));
@@ -360,13 +405,18 @@ impl Updater {
         }
     }
 
-    /// Adresse d'un fichier du site (segments encodés, comme le fait le site).
-    fn file_url(&self, chemin: &str) -> String {
-        let encoded: Vec<String> = chemin
-            .split('/')
+    /// Adresse d'un fichier d'une release.
+    fn file_url(&self, tag: &str, name: &str) -> String {
+        self.url(&["releases", "download", tag, name])
+    }
+
+    /// Adresse sous le dépôt, segments encodés : rien de ce que dit une réponse n'en sort.
+    fn url(&self, segments: &[&str]) -> String {
+        let encoded: Vec<String> = segments
+            .iter()
             .map(|s| percent_encoding::utf8_percent_encode(s, SEGMENT).to_string())
             .collect();
-        format!("{}/telechargements/{}", self.config.site, encoded.join("/"))
+        format!("{}/{}/{}", self.config.web, self.config.repository, encoded.join("/"))
     }
 }
 
@@ -386,7 +436,7 @@ fn lock<T>(mutex: &Mutex<T>) -> Result<std::sync::MutexGuard<'_, T>> {
     mutex.lock().map_err(|e| Error::Failed(e.to_string()))
 }
 
-/// Système et architecture en cours, avec les noms du manifeste.
+/// Système et architecture en cours.
 fn platform() -> (&'static str, &'static str) {
     let os = match std::env::consts::OS {
         "windows" => "windows",
@@ -415,84 +465,85 @@ fn formats(os: &str, in_appimage: bool) -> &'static [&'static str] {
     }
 }
 
-/// Architecture d'un fichier (`x86_64`, `amd64`, `aarch64` : noms usuels ramenés à ceux du
-/// manifeste) ; absente : valable pour toutes.
-fn arch_matches(file: &ManifestFile, arch: &str) -> bool {
-    match file.arch.as_deref().map(str::to_ascii_lowercase).as_deref() {
-        None | Some("") | Some("universal") => true,
-        Some("x64" | "x86_64" | "amd64") => arch == "x64",
-        Some("arm64" | "aarch64") => arch == "arm64",
-        Some(_) => false,
+/// Système et format d'un installateur, d'après son nom ; `None` : autre fichier (signature…).
+fn installer(name: &str) -> Option<(&'static str, &'static str)> {
+    let name = name.to_ascii_lowercase();
+    [
+        // L'installateur NSIS seulement : les arguments de `install` sont les siens.
+        ("-setup.exe", "windows", "exe"),
+        (".msi", "windows", "msi"),
+        (".dmg", "macos", "dmg"),
+        (".appimage", "linux", "appimage"),
+        (".deb", "linux", "deb"),
+        (".rpm", "linux", "rpm"),
+    ]
+    .into_iter()
+    .find(|(end, ..)| name.ends_with(end))
+    .map(|(_, os, format)| (os, format))
+}
+
+/// L'architecture écrite dans un nom de fichier (chaque empaqueteur a son mot) est `arch` ; un
+/// nom qui n'en porte aucune vaut pour toutes.
+fn arch_matches(name: &str, arch: &str) -> bool {
+    let name = name.to_ascii_lowercase();
+    let has = |words: &[&str]| words.iter().any(|w| name.contains(w));
+    if has(&["aarch64", "arm64"]) {
+        arch == "arm64"
+    } else if has(&["x86_64", "amd64", "x64"]) {
+        arch == "x64"
+    } else {
+        !has(&["x86", "i386", "i686", "armv7", "armhf"])
     }
 }
 
-/// Installateur de ce système dans une version, et sa signature si elle est publiée.
-fn pick_file(
-    files: &[ManifestFile],
-    os: &str,
-    arch: &str,
-    in_appimage: bool,
-) -> Option<(ManifestFile, Option<ManifestFile>)> {
-    let format_of = |f: &ManifestFile| {
-        f.format
-            .clone()
-            .unwrap_or_else(|| f.nom.rsplit('.').next().unwrap_or_default().to_string())
-            .to_ascii_lowercase()
-    };
+/// Installateur de ce système dans une release, et sa signature si elle est publiée.
+fn pick_file(files: &[Asset], os: &str, arch: &str, in_appimage: bool) -> Option<(Asset, Option<Asset>)> {
     let chosen = formats(os, in_appimage).iter().find_map(|wanted| {
-        files.iter().find(|f| {
-            f.os.as_deref() == Some(os)
-                && f.nature.as_deref().unwrap_or("installateur") == "installateur"
-                && format_of(f) == *wanted
-                && arch_matches(f, arch)
-        })
+        files
+            .iter()
+            .find(|f| installer(&f.name) == Some((os, wanted)) && arch_matches(&f.name, arch))
     })?;
-    let signature = files.iter().find(|f| f.nom == format!("{}.sig", chosen.nom)).cloned();
+    let signature = files.iter().find(|f| f.name == format!("{}.sig", chosen.name)).cloned();
     Some((chosen.clone(), signature))
 }
 
-/// Chemin du manifeste sûr : relatif, sous le dossier de l'application, sans `..`.
-fn safe_path(app: &str, chemin: &str) -> bool {
-    !chemin.starts_with('/')
-        && !chemin.contains('\\')
-        && chemin.starts_with(&format!("{app}/"))
-        && chemin.split('/').all(|s| !s.is_empty() && s != "." && s != "..")
-}
-
-/// Version la plus récente au-delà de `current` : préversions si demandé, et toujours celles
-/// de la version en cours de test (`0.5.0-beta.1` reçoit `0.5.0-beta.2`).
-fn newest(
-    versions: &[ManifestVersion],
+/// Versions publiées au-delà de `current`, la plus récente d'abord : préversions si demandé, et
+/// toujours celles de la version en cours de test (`0.5.0-beta.1` reçoit `0.5.0-beta.2`).
+fn newer<'a>(
+    releases: &'a [Release],
     current: &semver::Version,
     prerelease: bool,
-) -> Option<(semver::Version, ManifestVersion)> {
-    versions
+) -> Vec<(semver::Version, &'a Release)> {
+    let mut found: Vec<_> = releases
         .iter()
-        .filter_map(|v| Some((semver::Version::parse(v.version.trim_start_matches('v')).ok()?, v)))
-        .filter(|(parsed, _)| {
+        .filter(|r| !r.draft)
+        .filter_map(|r| Some((semver::Version::parse(r.tag_name.trim_start_matches('v')).ok()?, r)))
+        .filter(|(parsed, r)| {
             let same_core = (parsed.major, parsed.minor, parsed.patch) == (current.major, current.minor, current.patch);
-            prerelease || parsed.pre.is_empty() || (!current.pre.is_empty() && same_core)
+            prerelease || (parsed.pre.is_empty() && !r.prerelease) || (!current.pre.is_empty() && same_core)
         })
         .filter(|(parsed, _)| parsed > current)
-        .max_by(|(a, _), (b, _)| a.cmp(b))
-        .map(|(parsed, v)| (parsed, v.clone()))
+        .collect();
+    found.sort_by(|(a, _), (b, _)| b.cmp(a));
+    found
 }
 
-/// Taille et empreinte du fichier reçu, comparées au manifeste.
-fn check_file(file: &ManifestFile, received: u64, digest: &str) -> Result<()> {
-    let expected = file.taille.unwrap_or(0);
-    let size_ok = expected == 0 || received == expected;
-    let hash_ok = file.sha256.as_deref().is_none_or(|h| h.eq_ignore_ascii_case(digest));
-    if size_ok && hash_ok {
+/// Taille et empreinte du fichier reçu, comparées à celles de la release.
+fn check_file(file: &Asset, received: u64, digest: &str) -> Result<()> {
+    let hash_ok = file.sha256().is_some_and(|h| h.eq_ignore_ascii_case(digest));
+    if received == file.size && hash_ok {
         Ok(())
     } else {
-        Err(Error::Checksum(file.nom.clone()))
+        Err(Error::Checksum(file.name.clone()))
     }
 }
 
 /// Vérifie la signature minisign (`.sig` de `tauri signer sign` : fichier de signature encodé
-/// en base64) avec la clé publique (`.pub`, encodée en base64 elle aussi).
-pub fn verify_signature(data: &[u8], signature_b64: &str, public_key_b64: &str) -> Result<()> {
+/// en base64) avec la clé publique (`.pub`, encodée en base64 elle aussi). Le nom du fichier fait
+/// partie de ce qui est signé (commentaire de confiance `file:<nom>`) : avec la version lue dans
+/// ce nom avant le téléchargement, un ancien installateur, bien que signé, ne peut pas être servi
+/// comme une version plus récente.
+pub fn verify_signature(data: &[u8], signature_b64: &str, public_key_b64: &str, name: &str) -> Result<()> {
     let decode = |text: &str| {
         base64::engine::general_purpose::STANDARD
             .decode(text.trim())
@@ -506,7 +557,15 @@ pub fn verify_signature(data: &[u8], signature_b64: &str, public_key_b64: &str) 
         .and_then(|s| minisign_verify::Signature::decode(&s).ok())
         .ok_or_else(|| Error::Signature("signature illisible".into()))?;
     key.verify(data, &signature, false)
-        .map_err(|e| Error::Signature(e.to_string()))
+        .map_err(|e| Error::Signature(e.to_string()))?;
+    let signed_name = signature
+        .trusted_comment()
+        .split('\t')
+        .find_map(|part| part.strip_prefix("file:"));
+    if signed_name != Some(name) {
+        return Err(Error::Signature("signature d'un autre fichier".into()));
+    }
+    Ok(())
 }
 
 /// Nom de fichier sûr (dernier segment, sans séparateur).

@@ -83,7 +83,7 @@ pub struct AppState {
     pub save_targets: save_targets::SaveTargets,
     /// Dossiers de coffre choisis pour la synchronisation, en attente de connexion.
     pub sync_folders: save_targets::SaveTargets,
-    /// Mises à jour depuis le site du Bestiaire (#72, `updates.rs`).
+    /// Mises à jour depuis les releases GitHub (#72, `updates.rs`).
     pub updates: updates::Updates,
     /// Sortie retenue le temps que la page envoie ce qui attend (`quit.rs`).
     pub quit: quit::Quit,

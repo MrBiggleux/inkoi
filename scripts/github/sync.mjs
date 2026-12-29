@@ -32,6 +32,7 @@ import {
   epiquesAFermer,
   insererDansBacklog,
   insererDansRoadmap,
+  issueDeConfiance,
   issuesProbablementTraitees,
 } from '../lib/backlogSync.mjs';
 import { depotGitHub, verifierBacklog } from '../lib/github.mjs';
@@ -97,7 +98,7 @@ function lireDepot() {
     '--paginate',
     `repos/${DEPOT}/issues?state=all&per_page=100`,
     '--jq',
-    '.[] | select(.pull_request | not) | {number, title, body, state, labels: [.labels[].name]} | @json',
+    '.[] | select(.pull_request | not) | {number, title, body, state, auteur: .user.login, association: .author_association, labels: [.labels[].name]} | @json',
   ]);
   const prs = lignes([
     'api',
@@ -240,7 +241,7 @@ async function synchroniserFichiers({ entrees, numeros, defaut }) {
 
 /** Réécrit l'issue de suivi, la rouvre au besoin, ou la ferme s'il n'y a rien à vérifier. */
 function mettreAJourSuivi(issues, corps) {
-  const existantes = issues.filter((i) => i.title === TITRE_SUIVI);
+  const existantes = issues.filter((i) => i.title === TITRE_SUIVI && issueDeConfiance(i));
   const suivi = existantes.find((i) => i.state === 'open') ?? existantes[0];
   if (!corps) {
     if (suivi?.state === 'open') {

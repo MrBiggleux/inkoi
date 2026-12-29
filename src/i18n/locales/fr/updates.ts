@@ -1,4 +1,4 @@
-/** Mises à jour d’Inkoi (#72, site du Bestiaire) : pastille, fenêtre, Réglages › Général. */
+/** Mises à jour d’Inkoi (#72, releases GitHub) : pastille, fenêtre, Réglages › Général. */
 export const updates = {
   title: 'Mises à jour',
   badge: 'Version {version}',
@@ -8,12 +8,9 @@ export const updates = {
   prerelease: 'Préversion',
   signed: 'Signée',
   signedHint: 'L’installateur est vérifié par sa signature (clé d’Inkoi) et son empreinte SHA-256.',
-  checksum: 'Empreinte vérifiée',
-  checksumHint:
-    'L’installateur est vérifié par l’empreinte SHA-256 publiée sur le site (pas encore de signature).',
   installRestart: 'Installer et redémarrer',
   downloadOpen: 'Télécharger et ouvrir',
-  openSite: 'Voir sur le site',
+  openPage: 'Voir sur GitHub',
   later: 'Plus tard',
   skip: 'Ignorer cette version',
   downloading: 'Téléchargement… {percent} %',
@@ -21,7 +18,7 @@ export const updates = {
   restarting: 'Installation en cours : Inkoi va redémarrer.',
   opened: 'L’installateur est ouvert : suivez ses étapes, puis relancez Inkoi.',
   noNotes: 'Pas de notes pour cette version.',
-  site: 'Page des téléchargements',
+  page: 'Page de la version',
   settings: {
     current: 'Version installée : {version}',
     check: 'Rechercher maintenant',
@@ -31,7 +28,7 @@ export const updates = {
     show: 'Voir',
     auto: 'Rechercher les mises à jour automatiquement',
     autoDesc:
-      'Au lancement, puis toutes les 6 heures : une seule lecture du site des téléchargements, sans rien envoyer.',
+      'Au lancement, puis toutes les 6 heures : une seule lecture de la liste des versions sur GitHub, sans donnée personnelle.',
     prerelease: 'Proposer les préversions',
     prereleaseDesc: 'Versions de test (0.6.0-beta.1…), avant leur publication définitive.',
     skipped: 'Version {version} ignorée',

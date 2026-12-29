@@ -1793,7 +1793,7 @@ fn run(dir: &Path) {
         let start = Instant::now();
         let steps = std::cell::RefCell::new(Vec::new());
         let mark = |step: &'static str| steps.borrow_mut().push((step, start.elapsed()));
-        let before_copy = |_: &rusqlite::Connection| mark("contrôle de la base, place, journal");
+        let before_copy = |_: &mut rusqlite::Connection| mark("contrôle de la base, place, journal");
         let after_copy = |_: &Path| mark("copie reconstruite (`VACUUM INTO`)");
         let options = CompactOptions {
             before_copy: Some(&before_copy),
@@ -2527,9 +2527,10 @@ fn run(dir: &Path) {
             let mut zip = zip::ZipArchive::new(std::io::BufReader::new(file)).expect("archive relue");
             for index in 0..zip.len() {
                 let entry = zip.by_index(index).expect("fichier de l'archive");
-                if entry.name() == "pages.json" {
+                let name = entry.name().expect("nom du fichier").into_owned();
+                if name == "pages.json" {
                     pages_weight = entry.compressed_size();
-                } else if entry.name().starts_with("states/") {
+                } else if name.starts_with("states/") {
                     states_weight += entry.compressed_size();
                     states_raw += entry.size();
                     state_files += 1;

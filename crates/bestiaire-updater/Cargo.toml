@@ -1,6 +1,6 @@
 [package]
 name = "bestiaire-updater"
-description = "Mises à jour depuis le site du Bestiaire : manifeste, empreinte SHA-256, signature minisign, installation"
+description = "Mises à jour depuis les releases GitHub : choix de la version, empreinte SHA-256, signature minisign, installation"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

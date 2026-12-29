@@ -170,7 +170,7 @@ fn files(archive: &[u8]) -> Vec<(String, Vec<u8>)> {
             let mut file = zip.by_index(index).unwrap();
             let mut data = Vec::new();
             file.read_to_end(&mut data).unwrap();
-            (file.name().to_owned(), data)
+            (file.name().unwrap().into_owned(), data)
         })
         .collect()
 }

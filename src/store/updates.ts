@@ -33,7 +33,7 @@ interface UpdatesState extends Saved {
   dialogOpen: boolean;
   load: () => Promise<void>;
   check: () => Promise<void>;
-  /** Télécharge, vérifie et installe la version disponible (ou ouvre la page du site). */
+  /** Télécharge, vérifie et installe la version disponible (ou ouvre sa page sur GitHub). */
   install: () => Promise<void>;
   skip: () => void;
   set: (patch: Partial<Saved>) => void;
@@ -41,8 +41,8 @@ interface UpdatesState extends Saved {
 }
 
 /**
- * Mises à jour d’Inkoi (#72, repris de Gitsune `store/updates.ts`) : le moteur lit le
- * manifeste du site du Bestiaire, télécharge l'installateur et en vérifie l'empreinte et la
+ * Mises à jour d’Inkoi (#72, repris de Gitsune `store/updates.ts`) : le moteur lit les
+ * releases GitHub (ADR 0024), télécharge l'installateur et en vérifie l'empreinte et la
  * signature. Écart : réglages et version ignorée dans le réglage `ui.updates` du moteur, pas
  * dans le `localStorage`.
  */
@@ -134,7 +134,7 @@ export const useUpdateToShow = () =>
 let started = false;
 
 /**
- * Recherches automatiques (une seule lecture d'un petit manifeste) : peu après le lancement,
+ * Recherches automatiques (une seule lecture de la liste des releases) : peu après le lancement,
  * puis toutes les 6 heures tant qu’Inkoi reste ouvert. Démarrées une fois par session ;
  * renvoie l'arrêt (rechargement à chaud, tests).
  */

@@ -4,6 +4,7 @@
 # - ouvre ou met à jour la PR « chore(backlog): synchronisation avec GitHub ».
 # Un seul job Linux de moins d'une minute : chaque lundi et à la demande (plus à chaque PR
 # fusionnée : minutes Actions, voir ci.yml). Le jeton fourni par GitHub suffit ; une PR qu'il ouvre ne déclenche pas la CI.
+# Seules les issues de l'auteur sont reportées : le texte d'un inconnu n'entre jamais dans backlog.mjs.
 name: Backlog
 
 on:

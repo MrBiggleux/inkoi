@@ -4043,17 +4043,18 @@ ferme avant le popover ou la fenêtre. `Modal` accepte `resizable="<clé>"` : po
 double-clic sur le titre) et taille gardée ; les réglages s'en servent (`features/settings/SettingsDialog.tsx`).
 `Menu` arrive avec le menu contextuel des tickets Jira (#167), `Splitter` avec la coque à panneaux (D1.1).
 
-### Mises à jour (`crates/bestiaire-updater`, #72)
+### Mises à jour (`crates/bestiaire-updater`, #72, [ADR 0024](adr/0024-mises-a-jour-depuis-github.md))
 
-Crate autonome (ADR 0001, option b), sans Tauri, repris de Gitsune `src-tauri/src/updater.rs` et paramétré par
-l'application (`UpdaterConfig` : clé du manifeste, version, clé publique) : à déplacer dans le kit quand une seconde
-application l'adoptera. Il lit `https://bestiaire-apps.runasp.net/telechargements/manifeste.json`, choisit la version la
-plus récente (préversions sur demande, et toujours celles de la version de test installée) et l'installateur du
-système (NSIS ou MSI sous Windows, AppImage ou paquet sous Linux, image disque sous macOS). Le téléchargement est
-vérifié par sa taille, son empreinte SHA-256 et, si une clé publique est compilée, sa signature minisign
-(`<installateur>.sig`, `tauri signer sign`) : une signature absente ou invalide est refusée, le fichier supprimé.
-L'installation ne lance que le fichier vérifié, gardé par le moteur. Tests : choix de la version et du fichier,
-chemins sûrs, signature et empreinte refusées, et téléchargement de bout en bout sur un serveur local.
+Crate autonome (ADR 0001, option b), sans Tauri, repris de Gitsune puis de Baku (`src-tauri/src/updater.rs`) et
+paramétré par l'application (`UpdaterConfig` : dépôt, version, clé publique) : à déplacer dans le kit quand une seconde
+application l'adoptera. Il lit les releases du dépôt par l'API publique de GitHub, choisit la version la plus récente
+(préversions sur demande, et toujours celles de la version de test installée) qui a l'installateur du système (NSIS ou
+MSI sous Windows, AppImage ou paquet sous Linux, image disque sous macOS). Le téléchargement est vérifié par sa taille,
+son empreinte SHA-256 et sa signature minisign (`<installateur>.sig`, `tauri signer sign`, nom du fichier compris, qui doit porter exactement la version
+annoncée) : en cas d'écart, le fichier est supprimé. Sans signature publiée ou sans clé compilée, la version est annoncée et sa page
+s'ouvre. Les adresses des fichiers sont bâties par le moteur, jamais lues dans la réponse. L'installation ne lance que
+le fichier vérifié, gardé par le moteur. Tests : choix de la version et du fichier, release incomplète, adresses,
+signature et empreinte refusées, et téléchargement de bout en bout sur un serveur local.
 
 `src-tauri/src/updates.rs` en fait les commandes `updates_check`, `updates_download` (avancement par
 `inkoi://update-progress`) et `updates_install` (Inkoi se ferme, ou le fichier est ouvert par le système). La clé
@@ -4828,19 +4829,19 @@ liens (`links.rs`), import Markdown `[^1]` (`notion/markdown.rs`).
 Précédent de Loginu (ex-Loggy) : tout ce que l'on voit ou tape prend le nouveau nom, ce qui est invisible et lié aux
 données reste tel quel, et les anciens noms restent acceptés là où ils ont pu être enregistrés.
 
-| Élément                                  | Après le renommage                                                                        |
-| ---------------------------------------- | ----------------------------------------------------------------------------------------- |
-| Interface, aide, fenêtre, installateurs  | « Inkoi » (`productName`, paquet `inkoi`, binaire `inkoi`)                                |
-| Crates                                   | `inkoi-core`, `inkoi-connectors`, `inkoi-links`, `inkoi-sync`                             |
-| Événements du moteur                     | `inkoi://…`                                                                               |
-| User agent, archive exportée             | `Inkoi/<version>`, `inkoi-<date>.zip`, thèmes `*.inkoi-theme.json`                        |
-| Manifeste des mises à jour, clé publique | entrée `inkoi` ; `INKOI_UPDATE_PUBKEY` (l'ancienne `NOTYLUS_UPDATE_PUBKEY` reste lue)     |
-| Trousseau                                | service `Inkoi` ; un secret du service `Notylus` est repris à sa lecture (`RenamedStore`) |
-| Dossier du coffre de synchronisation     | `Inkoi/` ; un coffre `Notylus/` existant est retrouvé et gardé                            |
-| **Gardés** : identifiant Tauri           | `io.github.mrbiggleux.notylus` (dossier des données, WebView, réglages)                   |
-| **Gardés** : base et sauvegardes         | `notylus.db`, `backups/notylus-<date>-….db`                                               |
-| **Gardés** : formats                     | archive `notylus-archive`, en-tête du coffre `notylus-sync.json` et son texte de contrôle |
-| **Gardés** : stockage du navigateur      | clés `notylus.*` du `localStorage`, base IndexedDB `notylus` de l'ancienne version web    |
+| Élément                                 | Après le renommage                                                                        |
+| --------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Interface, aide, fenêtre, installateurs | « Inkoi » (`productName`, paquet `inkoi`, binaire `inkoi`)                                |
+| Crates                                  | `inkoi-core`, `inkoi-connectors`, `inkoi-links`, `inkoi-sync`                             |
+| Événements du moteur                    | `inkoi://…`                                                                               |
+| User agent, archive exportée            | `Inkoi/<version>`, `inkoi-<date>.zip`, thèmes `*.inkoi-theme.json`                        |
+| Clé publique des mises à jour           | `INKOI_UPDATE_PUBKEY` (l'ancienne `NOTYLUS_UPDATE_PUBKEY` reste lue)                      |
+| Trousseau                               | service `Inkoi` ; un secret du service `Notylus` est repris à sa lecture (`RenamedStore`) |
+| Dossier du coffre de synchronisation    | `Inkoi/` ; un coffre `Notylus/` existant est retrouvé et gardé                            |
+| **Gardés** : identifiant Tauri          | `io.github.mrbiggleux.notylus` (dossier des données, WebView, réglages)                   |
+| **Gardés** : base et sauvegardes        | `notylus.db`, `backups/notylus-<date>-….db`                                               |
+| **Gardés** : formats                    | archive `notylus-archive`, en-tête du coffre `notylus-sync.json` et son texte de contrôle |
+| **Gardés** : stockage du navigateur     | clés `notylus.*` du `localStorage`, base IndexedDB `notylus` de l'ancienne version web    |
 
 Sous Windows, l'installateur d'Inkoi s'installe à côté de l'ancien « Notylus » (nom de produit différent) : les
 données sont partagées (même identifiant). Pour désinstaller l'ancienne entrée, **laisser décochée** la case qui
@@ -4851,7 +4852,7 @@ supprime les données de l'application : ce sont aussi celles d'Inkoi.
 Code partagé de la suite, dans le dépôt `bestiaire` (`docs/KIT.md` là-bas), consommé en sous-module : dépendances
 Cargo `path` (l'espace de travail exclut `vendor`), alias Vite / TypeScript `@bestiaire/*` vers
 `vendor/bestiaire/packages/*/src/index.ts`. ESLint, Prettier et Vitest ignorent `vendor/` ; la CI lit le sous-module
-avec le secret `BESTIAIRE_TOKEN` (jeton à grain fin, dépôt `bestiaire`, Contents en lecture seule). Un défaut se
+sans jeton (le dépôt `bestiaire` est public). Un défaut se
 corrige dans `bestiaire`, puis `git -C vendor/bestiaire checkout <commit>` et `git add vendor/bestiaire`.
 
 | Module du kit           | Provenance                                                                                            | Remplace dans Inkoi                                     |

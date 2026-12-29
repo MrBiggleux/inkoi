@@ -1,14 +1,23 @@
 # Vérifications complètes (interface, cœur Rust, cœur sous Windows).
 #
-# Minutes Actions (dépôt privé, 3 000 par mois, Windows ×2, macOS ×10) : **aucune CI sur les
-# pull requests** depuis novembre 2026. Tout se vérifie en local avant de pousser (CLAUDE.md,
-# « Vérifications »). Ce workflow ne tourne que :
+# - sur les pull requests prêtes (pas les brouillons), **quand le dépôt est public** : les machines
+#   standard y sont gratuites.
+#   Tant qu'il est privé (3 000 minutes par mois, Windows ×2, macOS ×10), les jobs sont sautés :
+#   un job sauté ne consomme aucune minute. Tout se vérifie de toute façon en local avant de pousser
+#   (CLAUDE.md, « Vérifications ») ;
 # - à la publication d'une version (`release.yml` l'appelle avant de compiler les installateurs) ;
 # - à la demande (Actions › CI › Run workflow).
+#
+# Une PR venue d'un fork ou de Dependabot tourne sans aucun secret : ce workflow n'en lit aucun, et
+# ne doit jamais en lire (ni passer à `pull_request_target`).
 # Délai maximal par job, pour qu'un job bloqué ne consomme pas des heures.
 name: CI
 
 on:
+  pull_request:
+    # `ready_for_review` n'est pas dans les évènements par défaut : sans lui, une PR sortie du brouillon
+    # attendrait le prochain push.
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_call:
   workflow_dispatch:
 
@@ -30,6 +39,9 @@ env:
 jobs:
   frontend:
     name: Interface (format, lint, types, tests, build)
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.repository.visibility == 'public' && !github.event.pull_request.draft)
     runs-on: ubuntu-latest
     # 30 min : le 2 décembre 2026, `npm test` seul a pris 11 min sur cette machine (339 fichiers
     # d'essais), et le job a été coupé à 15 min pendant le build.
@@ -37,10 +49,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Kit du Bestiaire (sous-module privé `vendor/bestiaire`) : jeton à grain fin limité
-          # au dépôt `bestiaire`, Contents en lecture seule (secret BESTIAIRE_TOKEN).
+          # Kit du Bestiaire (sous-module public `vendor/bestiaire`) : aucun jeton à fournir.
           submodules: true
-          token: ${{ secrets.BESTIAIRE_TOKEN }}
+          persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
@@ -54,15 +65,17 @@ jobs:
 
   rust:
     name: Cœur Rust (fmt, clippy, tests)
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.repository.visibility == 'public' && !github.event.pull_request.draft)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Kit du Bestiaire (sous-module privé `vendor/bestiaire`) : jeton à grain fin limité
-          # au dépôt `bestiaire`, Contents en lecture seule (secret BESTIAIRE_TOKEN).
+          # Kit du Bestiaire (sous-module public `vendor/bestiaire`) : aucun jeton à fournir.
           submodules: true
-          token: ${{ secrets.BESTIAIRE_TOKEN }}
+          persist-credentials: false
       - name: Dépendances système de Tauri
         run: |
           sudo apt-get update
@@ -84,19 +97,20 @@ jobs:
 
   core-windows:
     name: Cœur et synchronisation sous Windows
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.repository.visibility == 'public' && !github.event.pull_request.draft)
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Kit du Bestiaire (sous-module privé `vendor/bestiaire`) : jeton à grain fin limité
-          # au dépôt `bestiaire`, Contents en lecture seule (secret BESTIAIRE_TOKEN).
+          # Kit du Bestiaire (sous-module public `vendor/bestiaire`) : aucun jeton à fournir.
           submodules: true
-          token: ${{ secrets.BESTIAIRE_TOKEN }}
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
         with:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      # `--no-fail-fast` : tous les essais en échec en une seule exécution (cette CI ne tourne
-      # qu'à la publication, chaque tour coûte des minutes).
+      # `--no-fail-fast` : tous les essais en échec en une seule exécution.
       - run: cargo test -p inkoi-core -p inkoi-sync --no-fail-fast

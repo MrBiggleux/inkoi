@@ -127,7 +127,7 @@ pub struct CompactOptions<'a> {
     /// Place libre du volume qui porte ce dossier, en octets.
     pub free_space: &'a dyn Fn(&Path) -> std::io::Result<u64>,
     /// Appelée juste avant la reconstruction, tous les contrôles passés (essais d'interruption).
-    pub before_copy: Option<&'a dyn Fn(&Connection)>,
+    pub before_copy: Option<&'a dyn Fn(&mut Connection)>,
     /// Appelée avec la copie reconstruite, avant qu'elle ne soit contrôlée (essais).
     pub after_copy: Option<&'a dyn Fn(&Path)>,
     /// Appelée juste avant que la base ne soit verrouillée pour la recopie ; une erreur rendue
@@ -138,7 +138,7 @@ pub struct CompactOptions<'a> {
     /// Appelée au moment où `data_version` est relu, dans le même bloc (essais).
     pub checking: Option<&'a dyn Fn(&Path)>,
     /// Appelée sur l'écrivain une fois la recopie validée, avant le point de contrôle (essais).
-    pub after_replace: Option<&'a dyn Fn(&Connection)>,
+    pub after_replace: Option<&'a dyn Fn(&mut Connection)>,
 }
 
 impl Default for CompactOptions<'_> {
@@ -247,7 +247,7 @@ impl SqliteStore {
         // Ici la base est remplacée : plus rien ne peut la rendre telle qu'avant, et une erreur
         // ne peut plus dire « rien n'a été modifié ».
         if let Some(hook) = options.after_replace {
-            hook(&self.conn);
+            hook(&mut self.conn);
         }
         // La base compactée est dans le journal : ce point de contrôle la recopie dans le
         // fichier, le ramène à sa nouvelle taille et vide le journal. S'il échoue, la base est
@@ -286,7 +286,7 @@ impl SqliteStore {
         let watch = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         let version = data_version(&watch)?;
         if let Some(hook) = options.before_copy {
-            hook(&self.conn);
+            hook(&mut self.conn);
         }
         self.conn.execute("VACUUM INTO ?1", [target]).map_err(damaged)?;
         if let Some(hook) = options.after_copy {
@@ -390,12 +390,21 @@ fn quick_check(conn: &Connection) -> Result<()> {
 }
 
 fn run_check(conn: &Connection, pragma: &str) -> Result<()> {
-    let found = (|| -> rusqlite::Result<Vec<String>> {
-        let mut statement = conn.prepare(pragma)?;
-        let rows = statement.query_map([], |r| r.get::<_, String>(0))?;
-        rows.collect()
-    })()
-    .map_err(damaged)?;
+    let mut statement = conn.prepare(pragma).map_err(damaged)?;
+    let rows = statement.query_map([], |r| r.get::<_, String>(0)).map_err(damaged)?;
+    let mut found = Vec::new();
+    for row in rows {
+        match row.map_err(damaged) {
+            Ok(line) => found.push(line),
+            // SQLite peut nommer une anomalie, puis buter sur elle : ce qu'il a déjà dit est gardé,
+            // plus précis que « database disk image is malformed ».
+            Err(CoreError::Damaged(error)) => {
+                found.push(error);
+                break;
+            }
+            Err(error) => return Err(error),
+        }
+    }
     if found.len() == 1 && found[0] == "ok" {
         return Ok(());
     }
@@ -588,13 +597,13 @@ mod tests {
     /// à chaque instruction qu'il commence, elle ne compte que si elle tombe pendant
     /// l'instruction visée, et sur une machine chargée le fil peut ne pas avoir la main à ce
     /// moment-là.
-    fn interrupt_while(conn: &Connection, when: impl FnMut() -> bool + Send + 'static) {
+    fn interrupt_while(conn: &mut Connection, when: impl FnMut() -> bool + Send + 'static) {
         conn.progress_handler(1, Some(when)).unwrap();
     }
 
     fn stop_interrupting(db: &Database) {
-        db.write(|s| Ok(s.conn.progress_handler(0, None::<fn() -> bool>)?))
-            .unwrap();
+        let mut writer = db.writer().lock().unwrap();
+        writer.conn.progress_handler(0, None::<fn() -> bool>).unwrap();
     }
 
     fn interrupted(error: &CoreError) -> bool {
@@ -676,7 +685,7 @@ mod tests {
         let wal = dir.path().join("notylus.db-wal");
         assert!(file_size(&wal) > 100_000);
         let journal = std::cell::Cell::new(u64::MAX);
-        let before_vacuum = |_: &Connection| journal.set(file_size(&wal));
+        let before_vacuum = |_: &mut Connection| journal.set(file_size(&wal));
         let options = CompactOptions {
             before_copy: Some(&before_vacuum),
             ..CompactOptions::default()
@@ -815,7 +824,7 @@ mod tests {
         let size = main_file(dir.path());
         let copy = compact_copy(&dir.path().join("notylus.db"));
         // Interrompue dès que la copie existe : `VACUUM` a commencé, il s'arrête en cours de route.
-        let before_vacuum = |conn: &Connection| {
+        let before_vacuum = |conn: &mut Connection| {
             let copy = copy.clone();
             interrupt_while(conn, move || copy.exists());
         };
@@ -1031,7 +1040,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let (db, ids) = heavy_base(dir.path());
         db.write(|s| s.delete_page(&ids[0])).unwrap();
-        let interrupt = |conn: &Connection| interrupt_while(conn, || true);
+        let interrupt = |conn: &mut Connection| interrupt_while(conn, || true);
         let options = CompactOptions {
             after_replace: Some(&interrupt),
             ..CompactOptions::default()
@@ -1060,7 +1069,7 @@ mod tests {
         db.write(|s| s.delete_page(&ids[0])).unwrap();
         settle(&db);
         let size = main_file(dir.path());
-        let damage = |conn: &Connection| {
+        let damage = |conn: &mut Connection| {
             // Base recopiée dans le fichier, journal vide : une page du fichier est écrasée, puis
             // l'écrivain oublie les pages qu'il gardait en mémoire et doit relire le fichier.
             assert!(checkpoint(conn, BUSY_TIMEOUT).unwrap());

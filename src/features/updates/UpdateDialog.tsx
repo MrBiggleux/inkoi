@@ -1,11 +1,4 @@
-import {
-  CircleArrowUp,
-  Download,
-  ExternalLink,
-  LoaderCircle,
-  ShieldAlert,
-  ShieldCheck,
-} from 'lucide-react';
+import { CircleArrowUp, Download, ExternalLink, LoaderCircle, ShieldCheck } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Modal } from '@/bestiaire/Modal';
 import { formatSize } from '@/lib/attachments';
@@ -46,7 +39,7 @@ export default function UpdateDialog() {
     ? new Date(`${info.date}T12:00:00`).toLocaleDateString(locale, { dateStyle: 'long' })
     : null;
   const action = !info.file
-    ? t('updates.openSite')
+    ? t('updates.openPage')
     : info.installs
       ? t('updates.installRestart')
       : t('updates.downloadOpen');
@@ -111,16 +104,11 @@ export default function UpdateDialog() {
             </span>
           )}
           <span className="grow" />
-          {info.file &&
-            (info.signed ? (
-              <span className="update-chip ok" title={t('updates.signedHint')}>
-                <ShieldCheck size={11} aria-hidden /> {t('updates.signed')}
-              </span>
-            ) : (
-              <span className="update-chip" title={t('updates.checksumHint')}>
-                <ShieldAlert size={11} aria-hidden /> {t('updates.checksum')}
-              </span>
-            ))}
+          {info.file && (
+            <span className="update-chip ok" title={t('updates.signedHint')}>
+              <ShieldCheck size={11} aria-hidden /> {t('updates.signed')}
+            </span>
+          )}
         </div>
 
         {phase !== 'idle' && (
@@ -172,7 +160,7 @@ export default function UpdateDialog() {
           className="btn ghost small update-site"
           onClick={() => void backend.openUrl(info.pageUrl)}
         >
-          {t('updates.site')} <ExternalLink size={11} aria-hidden />
+          {t('updates.page')} <ExternalLink size={11} aria-hidden />
         </button>
       </div>
     </Modal>

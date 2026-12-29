@@ -16,7 +16,10 @@ serde_json.workspace = true
 thiserror.workspace = true
 # Même version et mêmes options que `inkoi-core` : aucune crate de plus à compiler. Un carnet et
 # la sauvegarde sont des ZIP compressés en « deflate ».
-zip = { version = "2", default-features = false, features = ["deflate"] }
+flate2 = "1"
+# Pas `deflate`, qui imposerait le moteur zlib-rs : `flate2` garde le sien (docs/PERFORMANCE.md,
+# « Moteur de compression »).
+zip = { version = "9", default-features = false, features = ["deflate-flate2", "deflate-zopfli"] }
 
 [dev-dependencies]
 inkoi-goodnotes = { path = ".", features = ["fabrique"] }

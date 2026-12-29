@@ -847,7 +847,7 @@ export interface Backend {
   syncOldFolder(action: 'remove' | 'forget'): Promise<OldFolderResult>;
 
   /* Mises à jour (#72) */
-  /** Cherche une version plus récente sur le site du Bestiaire ; `null` : à jour. */
+  /** Cherche une version plus récente dans les releases GitHub (ADR 0024) ; `null` : à jour. */
   checkUpdate(prerelease: boolean): Promise<UpdateInfo | null>;
   /**
    * Télécharge l'installateur de `version` (trouvée par la dernière recherche) et en vérifie

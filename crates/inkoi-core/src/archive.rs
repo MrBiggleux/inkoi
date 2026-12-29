@@ -485,7 +485,7 @@ pub fn import<R: Read + Seek>(
     // 1. Pièces jointes d'abord : un fichier sans page ne gêne pas, une page sans son fichier si.
     for index in 0..zip.len() {
         let mut file = zip.by_index(index)?;
-        let Some(id) = file.name().strip_prefix("attachments/").map(str::to_owned) else {
+        let Some(id) = file.name()?.strip_prefix("attachments/").map(str::to_owned) else {
             continue;
         };
         // Aucun chemin ne sort du dossier ; un fichier déjà présent est gardé.

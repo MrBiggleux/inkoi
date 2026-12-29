@@ -31,7 +31,9 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 uuid.workspace = true
-zip = { version = "2", default-features = false, features = ["deflate"] }
+# Pas `deflate`, qui imposerait le moteur zlib-rs : `flate2` garde le sien (docs/PERFORMANCE.md,
+# « Moteur de compression »).
+zip = { version = "9", default-features = false, features = ["deflate-flate2", "deflate-zopfli"] }
 # Import d'un export Notion (`notion`) : Markdown, CSV, images incorporées, liens encodés.
 base64 = "0.22"
 csv = "1"

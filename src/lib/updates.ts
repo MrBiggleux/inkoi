@@ -3,7 +3,7 @@
  * `src-tauri/src/updates.rs`).
  */
 
-/** Version plus récente publiée sur le site du Bestiaire. */
+/** Version plus récente publiée dans les releases GitHub (ADR 0024). */
 export interface UpdateInfo {
   current: string;
   version: string;
@@ -11,10 +11,8 @@ export interface UpdateInfo {
   /** Notes de version (Markdown simple). */
   notes: string;
   prerelease: boolean;
-  /** Installateur de ce système ; `null` : rien à télécharger ici (page du site). */
+  /** Installateur signé de ce système ; `null` : rien à télécharger ici (page de la version). */
   file: { name: string; size: number } | null;
-  /** L'installateur sera vérifié par sa signature. */
-  signed: boolean;
   /** Installation sur place (Windows, AppImage) ; sinon le fichier est ouvert. */
   installs: boolean;
   pageUrl: string;

@@ -251,7 +251,7 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
 - ❓ **Aide intégrée** (F1, bouton ? de la barre de titre, palette) : un guide par fonction, recherche sans accents,
   liste des raccourcis avec les touches du système, et **notes de version** ouvertes une fois après une mise à jour
   (« Fermer et ne plus montrer », réglage dans Réglages › Général)
-- ⬆️ **Mises à jour automatiques** depuis le site du Bestiaire : recherche au lancement puis toutes les 6 heures
+- ⬆️ **Mises à jour automatiques** depuis les releases GitHub : recherche au lancement puis toutes les 6 heures
   (désactivable, préversions au choix), pastille dans la barre de titre, notes de la version, installateur vérifié
   par son empreinte SHA-256 et sa signature avant d'être lancé (une signature absente ou invalide est refusée),
   « Ignorer cette version »
@@ -554,4 +554,10 @@ Après un clone : `git submodule update --init` (ou `git clone --recurse-submodu
 
 ## Licence
 
-[MIT](LICENSE)
+© 2026 MrBiggleux. Le code est soumis à la **Mozilla Public License 2.0** ([MPL-2.0](LICENSE)), comme le
+[kit du Bestiaire](https://github.com/MrBiggleux/bestiaire) : on peut l'utiliser, le modifier et le redistribuer, même
+dans un produit vendu, à condition de fournir alors, sous la même licence, le code des fichiers qui en viennent,
+modifiés ou non. Elle ne donne aucun droit sur le nom ni sur le logo d'Inkoi.
+
+Les versions publiées avant ce changement restent sous licence MIT. Polices et dictionnaires embarqués :
+[THIRD_PARTY.md](THIRD_PARTY.md).

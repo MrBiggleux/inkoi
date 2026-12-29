@@ -835,7 +835,10 @@ mod tests {
                 let mut f = zip.by_index(i).unwrap();
                 let mut data = Vec::new();
                 f.read_to_end(&mut data).unwrap();
-                (f.name().to_owned(), String::from_utf8_lossy(&data).into_owned())
+                (
+                    f.name().unwrap().into_owned(),
+                    String::from_utf8_lossy(&data).into_owned(),
+                )
             })
             .collect()
     }

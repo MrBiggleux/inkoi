@@ -13,7 +13,11 @@
 # `"prerelease-type": "beta.1"` numérotent 0.2.0-beta.1, puis 0.2.0-beta.2… ; `"prerelease":
 # true` les marque « Pre-release » sur GitHub. Version finale : `"prerelease": false`.
 # Mises à jour : avec la clé `TAURI_SIGNING_PRIVATE_KEY` (secret), chaque installateur reçoit
-# sa signature `.sig`, publiée à côté sur la release.
+# sa signature `.sig`, publiée à côté sur la release. Les applications installées lisent la liste
+# des releases (ADR 0024) : une version leur est proposée dès que l'installateur de leur système
+# y est, avec sa signature.
+# Secrets de signature : à ranger dans l'environnement `publication` (Settings › Environments),
+# limité à `main` et aux étiquettes `v*`, avec l'accord de l'auteur (docs/SIGNATURE.md, § 6).
 name: Release
 
 on:
@@ -83,8 +87,8 @@ jobs:
           echo "compiler=$compiler" >> "$GITHUB_OUTPUT"
 
   # Vérifications complètes (`ci.yml`) avant toute publication : c'est le seul moment où la CI
-  # tourne automatiquement (plus aucune CI sur les pull requests, minutes Actions). Une
-  # vérification qui échoue bloque la compilation des installateurs.
+  # tourne automatiquement tant que le dépôt est privé (voir ci.yml). Une vérification qui échoue
+  # bloque la compilation des installateurs. Aucun secret ne lui est transmis.
   ci:
     needs: release-please
     if: >-
@@ -92,7 +96,6 @@ jobs:
       github.ref_type == 'tag' || github.event_name == 'workflow_dispatch')
     name: Vérifications
     uses: ./.github/workflows/ci.yml
-    secrets: inherit
     permissions:
       contents: read
 
@@ -121,6 +124,7 @@ jobs:
             args: ''
     runs-on: ${{ matrix.platform }}
     timeout-minutes: 60
+    environment: publication
     # Écriture du contenu : attacher les installateurs à la release (tauri-action) ;
     # attestation de provenance (jeton OIDC, attestations) quand le dépôt est public.
     permissions:
@@ -133,9 +137,23 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # Kit du Bestiaire (sous-module privé `vendor/bestiaire`, secret BESTIAIRE_TOKEN).
+          # Kit du Bestiaire (sous-module public `vendor/bestiaire`) : aucun jeton à fournir.
           submodules: true
-          token: ${{ secrets.BESTIAIRE_TOKEN }}
+
+      # Une application installée ne télécharge que ce que la clé publique compilée permet de
+      # vérifier : mieux vaut s'arrêter ici que publier une version qu'elle ne pourra pas installer.
+      - name: Clé de signature des mises à jour présente
+        if: github.event_name == 'push'
+        shell: bash
+        env:
+          CLE: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ ! -s src-tauri/updates.pub ]; then
+            echo "::warning::Pas de src-tauri/updates.pub : cette version annoncera les suivantes sans pouvoir les installer (docs/SIGNATURE.md)."
+          elif [ -z "$CLE" ]; then
+            echo "::error::src-tauri/updates.pub existe, mais le secret TAURI_SIGNING_PRIVATE_KEY manque : les applications installées ne pourraient pas installer cette version (docs/SIGNATURE.md)."
+            exit 1
+          fi
 
       - name: Dépendances système (Linux)
         if: matrix.platform == 'ubuntu-22.04'
@@ -158,6 +176,27 @@ jobs:
           workspaces: '. -> target'
 
       - run: npm ci
+
+      # Avant de compiler et de joindre quoi que ce soit : la clé privée est-elle celle de
+      # `updates.pub` ? Le secret n'est donné qu'à la signature, pas à `cargo`, qui exécute les
+      # scripts de construction des dépendances.
+      - name: Signer un fichier d'essai
+        if: github.event_name == 'push' && hashFiles('src-tauri/updates.pub') != ''
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          mkdir -p target/essai-signature
+          echo inkoi > target/essai-signature/essai.txt
+          npx tauri signer sign target/essai-signature/essai.txt
+
+      - name: Clé privée accordée à la clé publique
+        if: github.event_name == 'push' && hashFiles('src-tauri/updates.pub') != ''
+        shell: bash
+        run: |
+          cargo run --quiet --locked -p bestiaire-updater --example verifier_signatures -- \
+            src-tauri/updates.pub target/essai-signature/essai.txt
 
       # Préversion (`0.2.0-beta.1`) : réglages propres au système, lus par Tauri dans
       # src-tauri/tauri.windows.conf.json (version du MSI en nombres, `0.2.0.1`) ou
@@ -187,6 +226,36 @@ jobs:
             echo "APPLE_CERTIFICATE_PASSWORD=$MOT_DE_PASSE"
           } >> "$GITHUB_ENV"
 
+      # Notarisation (docs/SIGNATURE.md, « Developer ID et notarisation ») : clé d'API App Store
+      # Connect, révocable, plutôt que le mot de passe d'un compte Apple. Tauri notarise dès que ces
+      # variables existent, et Apple refuse tout autre certificat que « Developer ID Application ».
+      - name: Clé de notarisation (macOS)
+        id: notarisation
+        if: matrix.platform == 'macos-latest'
+        shell: bash
+        env:
+          CERTIFICAT: ${{ secrets.APPLE_CERTIFICATE }}
+          EMETTEUR: ${{ secrets.APPLE_API_ISSUER }}
+          IDENTIFIANT: ${{ secrets.APPLE_API_KEY }}
+          CLE_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+        run: |
+          if [ -z "$EMETTEUR" ] && [ -z "$IDENTIFIANT" ] && [ -z "$CLE_P8" ]; then
+            echo "::warning::Pas de clé de notarisation : macOS bloquera le premier lancement d'une application téléchargée."
+            exit 0
+          fi
+          if [ -z "$EMETTEUR" ] || [ -z "$IDENTIFIANT" ] || [ -z "$CLE_P8" ] || [ -z "$CERTIFICAT" ]; then
+            echo "::error::Notarisation incomplète : APPLE_CERTIFICATE, APPLE_API_ISSUER, APPLE_API_KEY et APPLE_API_KEY_P8 vont ensemble."
+            exit 1
+          fi
+          chemin="$RUNNER_TEMP/AuthKey.p8"
+          (umask 077 && printf '%s\n' "$CLE_P8" > "$chemin")
+          {
+            echo "APPLE_API_ISSUER=$EMETTEUR"
+            echo "APPLE_API_KEY=$IDENTIFIANT"
+            echo "APPLE_API_KEY_PATH=$chemin"
+          } >> "$GITHUB_ENV"
+          echo "active=true" >> "$GITHUB_OUTPUT"
+
       - name: Construire et publier
         if: github.event_name == 'push'
         uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0.6.2
@@ -202,31 +271,67 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         run: npx tauri build ${{ matrix.args }}
 
+      # Ce que Gatekeeper dira chez l'utilisateur : ticket agrafé et application acceptée.
+      - name: Vérifier la notarisation (macOS)
+        if: steps.notarisation.outputs.active == 'true'
+        shell: bash
+        run: |
+          application=target/aarch64-apple-darwin/release/bundle/macos/Inkoi.app
+          xcrun stapler validate "$application"
+          spctl --assess --type execute --verbose=2 "$application"
+
+      - name: Effacer la clé de notarisation (macOS)
+        if: always() && steps.notarisation.outputs.active == 'true'
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/AuthKey.p8"
+
       # Signature des installateurs pour les mises à jour (`.sig` publiées à côté) ; rien sans
       # la clé privée.
       - name: Signer les installateurs (mises à jour)
+        id: signatures
         shell: bash
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ needs.release-please.outputs.tag_name || github.ref_name }}
-          PUBLISH: ${{ github.event_name == 'push' }}
         run: |
           if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
             echo "Pas de clé de signature des mises à jour : étape sautée."
             exit 0
           fi
-          shopt -s nullglob globstar
-          files=(target/**/release/bundle/{nsis/*.exe,msi/*.msi,dmg/*.dmg,appimage/*.AppImage,deb/*.deb,rpm/*.rpm})
-          for f in "${files[@]}"; do
-            npx tauri signer sign "$f"
-          done
-          if [ "$PUBLISH" = "true" ] && [ ${#files[@]} -gt 0 ]; then
-            sigs=()
-            for f in "${files[@]}"; do sigs+=("$f.sig"); done
-            gh release upload "$TAG" "${sigs[@]}" --clobber --repo "$GITHUB_REPOSITORY"
+          # `find` plutôt que `**` : le bash 3.2 de macOS n'a pas `globstar`.
+          find target -type f \( -path '*/release/bundle/nsis/*.exe' -o -path '*/release/bundle/msi/*.msi' \
+            -o -path '*/release/bundle/dmg/*.dmg' -o -path '*/release/bundle/appimage/*.AppImage' \
+            -o -path '*/release/bundle/deb/*.deb' -o -path '*/release/bundle/rpm/*.rpm' \) > target/installateurs.txt
+          if [ ! -s target/installateurs.txt ]; then
+            echo "::error::Aucun installateur à signer."
+            exit 1
           fi
+          while IFS= read -r f; do
+            npx tauri signer sign "$f" < /dev/null
+          done < target/installateurs.txt
+          echo "faites=true" >> "$GITHUB_OUTPUT"
+
+      # Chaque signature, relue comme le fera l'application installée : une seule refusée et aucune
+      # n'est publiée.
+      - name: Vérifier les signatures
+        if: steps.signatures.outputs.faites == 'true' && hashFiles('src-tauri/updates.pub') != ''
+        shell: bash
+        run: |
+          files=()
+          while IFS= read -r f; do files+=("$f"); done < target/installateurs.txt
+          cargo run --quiet --locked -p bestiaire-updater --example verifier_signatures -- \
+            src-tauri/updates.pub "${files[@]}"
+
+      - name: Publier les signatures
+        if: github.event_name == 'push' && steps.signatures.outputs.faites == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.release-please.outputs.tag_name || github.ref_name }}
+        run: |
+          sigs=()
+          while IFS= read -r f; do sigs+=("$f.sig"); done < target/installateurs.txt
+          gh release upload "$TAG" "${sigs[@]}" --clobber --repo "$GITHUB_REPOSITORY"
 
       # Provenance (SLSA) des installateurs, vérifiable par `gh attestation verify` : GitHub ne
       # la propose aux dépôts privés qu'avec Enterprise Cloud, d'où la condition.

@@ -145,10 +145,9 @@ impl Source {
             if !file.is_file() {
                 continue;
             }
-            // Nom en UTF-8 même sans l'indicateur qui le dit (Info-ZIP, certains exports Notion) ;
-            // sinon, le décodage du ZIP (CP437).
-            let raw = std::str::from_utf8(file.name_raw()).map_or_else(|_| file.name().to_owned(), str::to_owned);
-            let name = normalize(&format!("{prefix}/{raw}"));
+            // `zip` lit le nom en UTF-8 même sans l'indicateur qui le dit (Info-ZIP, certains exports
+            // Notion) ; sinon, en CP437.
+            let name = normalize(&format!("{prefix}/{}", file.name()?));
             // TextBundle (Craft, Bear, Ulysses…) : `X.textbundle/text.md` devient le document
             // `X.md` et ses `assets/` le dossier `X.assets/` ; `info.json` n'a rien à importer.
             let Some(name) = textbundle_path(&name) else {
@@ -189,7 +188,7 @@ impl Source {
                 .ok()
                 .and_then(|f| ZipArchive::new(Box::new(std::io::BufReader::new(f)) as Box<dyn ReadSeek>).ok());
             match inner {
-                Some(inner) if inner.file_names().any(is_text_page) => {
+                Some(inner) if inner.file_names().flatten().any(|name| is_text_page(&name)) => {
                     self.add(inner, parent_dir(&name), depth + 1)?;
                 }
                 _ => {

@@ -15,6 +15,10 @@
 .update-dialog .grow {
   flex: 1;
 }
+/* Écran étroit : « Ignorer cette version » passe au-dessus au lieu de sortir de la fenêtre. */
+.update-dialog .modal-footer {
+  flex-wrap: wrap;
+}
 .update-meta {
   display: flex;
   align-items: center;

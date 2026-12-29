@@ -6,11 +6,12 @@ système courant, les signe et prépare les notes de version pour le site du Bes
 
 ## Pourquoi signer
 
-La mise à jour automatique (#72) téléchargera l'installateur depuis le site du Bestiaire et en
-vérifiera la taille et l'empreinte SHA-256. L'empreinte ne protège que d'un fichier abîmé : si
-le site était compromis, elle le serait avec lui. La **signature** (minisign, celle de
-`tauri signer`) protège de ce cas : seul le détenteur de la clé privée peut signer, et la clé
-publique est compilée dans l'application. Une mise à jour sans signature valide sera refusée.
+La mise à jour automatique (#72, [ADR 0024](adr/0024-mises-a-jour-depuis-github.md)) télécharge
+l'installateur depuis la release GitHub et en vérifie la taille et l'empreinte SHA-256. L'empreinte
+ne protège que d'un fichier abîmé : si le compte ou le dépôt était compromis, elle le serait avec
+lui. La **signature** (minisign, celle de `tauri signer`) protège de ce cas : seul le détenteur de
+la clé privée peut signer, et la clé publique est compilée dans l'application. Une mise à jour sans
+signature valide est refusée.
 
 ## 1. Créer la paire de clés (une fois)
 
@@ -22,8 +23,8 @@ npx tauri signer generate -w ~/.tauri/inkoi-updates.key
 
 La clé porte déjà le nom d'Inkoi (ADR 0015) : elle sert aussi après le renommage.
 
-- **Clé privée** (`inkoi-updates.key`) et son mot de passe : jamais dans le dépôt, ni dans un
-  secret GitHub (rien ne se compile plus sur Actions). Les garder en lieu sûr, avec une copie
+- **Clé privée** (`inkoi-updates.key`) et son mot de passe : jamais dans le dépôt, ni dans une discussion avec un
+  assistant. Dans un secret GitHub seulement si les versions se compilent sur Actions (§ 5.6). Les garder en lieu sûr, avec une copie
   hors du poste (gestionnaire de mots de passe) : sans eux, plus aucune mise à jour ne pourra
   être signée, et il faudrait publier une version à installer à la main avec une nouvelle clé
   publique.
@@ -32,10 +33,18 @@ La clé porte déjà le nom d'Inkoi (ADR 0015) : elle sert aussi après le renom
   dans l'application (#72), et la variable `INKOI_UPDATE_PUBKEY` la remplace si elle est définie à la
   compilation.
 
-  Tant que ce fichier n'existe pas, la mise à jour ne vérifie que l'empreinte SHA-256 publiée sur le site (la
-  fenêtre l'indique : « Empreinte vérifiée »). Dès qu'il existe, toute mise à jour sans signature valide est
-  refusée : publier alors chaque installateur avec son `.sig`, sinon l'application ne pourra plus se mettre à
-  jour d'elle-même.
+  Une version compilée sans ce fichier annonce les suivantes et ouvre leur page sur GitHub, mais ne télécharge
+  rien. Compilée avec lui, elle installe celles qui ont leur `.sig`. `release.yml` prévient quand le fichier
+  manque, et s'arrête avant de compiler s'il existe sans le secret `TAURI_SIGNING_PRIVATE_KEY`, ou si ce secret
+  n'est pas la clé privée de ce fichier. Après la signature, il relit chaque `.sig` comme le fera l'application. La
+  publication depuis un poste ne fait pas ce contrôle ; le lancer à la main :
+
+  ```sh
+  cargo run -p bestiaire-updater --example verifier_signatures -- src-tauri/updates.pub publication/<version>/*-setup.exe
+  ```
+
+  **Ordre à suivre** : d'abord la clé privée là où l'on compile (poste ou secret), ensuite seulement
+  `updates.pub`. La première version qui le contient s'installe à la main ; les suivantes arrivent toutes seules.
 
 ## 2. Publier une version
 
@@ -69,10 +78,15 @@ Sans clé, le script s'arrête avant de compiler (réglage `"signature": true` d
 ## 3. Ce que vérifie l'application
 
 À la recherche (au lancement, puis toutes les 6 heures, ou Réglages › Général › Rechercher maintenant), Inkoi
-lit `https://bestiaire-apps.runasp.net/telechargements/manifeste.json` et cherche l'entrée `inkoi` (dossier
-`telechargements/inkoi/` du site). Le site range chaque `.sig` à côté de son installateur et le décrit dans le
-manifeste (nature `signature`). Au téléchargement : taille et empreinte du manifeste, puis signature avec la clé
-compilée. En cas d'écart, le fichier est supprimé et rien n'est lancé.
+lit la liste publique de ses releases (`https://api.github.com/repos/MrBiggleux/inkoi/releases`), sans compte ni
+jeton : le dépôt doit être **public**, sinon GitHub répond 404 et la recherche échoue. Elle prend la version la plus
+récente qui a l'installateur de ce système et son `.sig` ; une préversion reçoit les suivantes de la même version, les
+autres seulement avec « Proposer les préversions ». Au téléchargement : taille et empreinte données par GitHub, puis
+signature avec la clé compilée, nom du fichier compris. En cas d'écart, le fichier est supprimé et rien n'est lancé.
+
+Le nom doit porter **exactement** la version annoncée (`Inkoi_<version>_…`, ou `Inkoi-<version>-<révision>.….rpm`) :
+un ancien installateur, bien que signé, ne peut pas passer pour une version plus récente. Ne pas renommer les
+installateurs avant de les signer : sous un autre format de nom, la version est annoncée sans pouvoir s'installer.
 
 ## 4. Plus de compilation sur Actions
 
@@ -246,21 +260,86 @@ recommencer dans Inkoi. Relancer Inkoi n'y change rien.
   Application » et notarisation. Gatekeeper ouvre alors l'application sans avertissement, et le trousseau « protection
   des données » (groupes d'accès, sans liste par élément) devient possible. Passer de l'auto-signé au Developer ID
   change l'exigence désignée : une demande de plus, une seule fois. Rien ne l'impose pour un seul Mac : le certificat
-  auto-signé règle les demandes répétées sans abonnement.
+  auto-signé règle les demandes répétées sans abonnement. Pour distribuer Inkoi à d'autres, voir § 7.
 
 ### 6. Sur GitHub Actions (facultatif)
 
-Les versions se compilent sur le poste (`PUBLICATION_LOCALE`, ci-dessus). Si une version doit un jour être compilée
-par `release.yml`, le même certificat la signe s'il est donné en secrets du dépôt (Settings › Secrets and variables ›
-Actions › New repository secret) :
+`release.yml` compile et signe les versions quand la variable `PUBLICATION_LOCALE` n'est pas à `true`. Ses secrets se
+rangent dans un **environnement**, pas dans les secrets du dépôt : seul le job de compilation les lit, et seulement
+depuis une référence autorisée.
 
-- `APPLE_CERTIFICATE` : le `.p12` exporté, en base64 sur une ligne (`base64 -i Inkoi-Signature.p12`) ;
-- `APPLE_CERTIFICATE_PASSWORD` : son mot de passe.
+1. Settings › Environments › **New environment**, nom exact : `publication`.
+2. **Deployment branches and tags** › Selected branches and tags : `main` et `v*`.
+3. **Required reviewers** : soi-même (dépôt public, ou offre qui le permet en privé). Chaque publication attend alors
+   un clic avant de recevoir les secrets.
+4. **Environment secrets** › Add environment secret, selon ce que l'on signe :
 
-À ne faire qu'en cas de besoin : quiconque peut modifier un workflow du dépôt (ou faire fusionner une PR qui le
-modifie) peut en extraire le certificat et sa clé, et signer un programme que le trousseau prendrait pour Inkoi.
+| Secret                               | Contenu                                                              | Pour                    |
+| ------------------------------------ | -------------------------------------------------------------------- | ----------------------- |
+| `TAURI_SIGNING_PRIVATE_KEY`          | contenu du fichier `inkoi-updates.key`                               | mises à jour (§ 1)      |
+| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | son mot de passe                                                     | mises à jour            |
+| `APPLE_CERTIFICATE`                  | le `.p12` en base64 sur une ligne                                    | signature du code macOS |
+| `APPLE_CERTIFICATE_PASSWORD`         | le mot de passe du `.p12`                                            | signature du code macOS |
+| `APPLE_API_ISSUER`                   | Issuer ID d'App Store Connect                                        | notarisation (§ 7)      |
+| `APPLE_API_KEY`                      | Key ID de la clé (10 caractères)                                     | notarisation            |
+| `APPLE_API_KEY_P8`                   | contenu du fichier `AuthKey_….p8`, lignes `BEGIN` et `END` comprises | notarisation            |
 
-L'étape « Certificat de signature (macOS) » les passe à Tauri, qui les importe dans un trousseau temporaire et en
-déduit l'identité. Sans ces secrets, elle avertit et la compilation se fait sans signature stable. Non essayé : un
-certificat auto-signé importé sur un poste d'Actions n'y est approuvé par personne ; si `codesign` le refusait là-bas,
-compiler la version macOS sur le poste.
+Un secret du même nom resté dans les secrets du dépôt est lisible par tous ses workflows : le supprimer une fois
+l'environnement rempli. Avec `gh`, la valeur ne passe ni par l'écran ni par l'historique du terminal :
+
+```sh
+gh secret set TAURI_SIGNING_PRIVATE_KEY --env publication --repo MrBiggleux/inkoi < ~/.tauri/inkoi-updates.key
+base64 -i Certificat.p12 | tr -d '\n' | gh secret set APPLE_CERTIFICATE --env publication --repo MrBiggleux/inkoi
+gh secret set APPLE_API_KEY_P8 --env publication --repo MrBiggleux/inkoi < AuthKey_XXXXXXXXXX.p8
+gh secret set APPLE_CERTIFICATE_PASSWORD --env publication --repo MrBiggleux/inkoi   # demande la valeur
+```
+
+Qui peut faire exécuter un workflow modifié depuis `main` peut extraire ces secrets, donc signer un programme que le
+trousseau prendrait pour Inkoi : protéger `main` (docs/GITHUB.md, « Passage en public »).
+
+Sans certificat, l'étape « Certificat de signature (macOS) » avertit et la compilation se fait sans signature stable.
+Non essayé : le certificat **auto-signé** importé sur un poste d'Actions n'y est approuvé par personne ; si `codesign`
+le refusait là-bas, compiler la version macOS sur le poste.
+
+### 7. Developer ID et notarisation
+
+Pour qu'une application téléchargée s'ouvre sans avertissement sur le Mac de quelqu'un d'autre. Il faut l'**Apple
+Developer Program** (payant, annuel) : un compte Apple gratuit ne peut pas notariser, et le certificat auto-signé ne
+convient pas.
+
+**Le certificat** (une fois, sur le Mac) :
+
+1. Trousseaux d'accès › Assistant de certification › **Demander un certificat à une autorité de certificats…** :
+   adresse du compte, « Enregistrée sur le disque ». La clé privée reste dans le trousseau.
+2. [developer.apple.com](https://developer.apple.com/account/resources/certificates/list) › Certificates › **+** ›
+   **Developer ID Application** (seul le titulaire du compte le peut), envoyer la demande, télécharger le `.cer`,
+   l'ouvrir.
+3. `security find-identity -v -p codesigning` affiche `Developer ID Application: Nom (ÉQUIPE)`. Ce nom, celui du
+   titulaire du compte, est lisible par tous dans l'application signée.
+4. L'exporter en `.p12` avec un mot de passe, dans le gestionnaire de mots de passe.
+
+**La clé d'API** (une fois) : [App Store Connect](https://appstoreconnect.apple.com/access/integrations/api) › Users and
+Access › Integrations › App Store Connect API › Team Keys › **+**, accès **Developer**. Noter l'Issuer ID et le Key ID ;
+le `.p8` ne se télécharge qu'une fois. Elle se révoque seule, à la différence du mot de passe d'un compte.
+
+**Compiler sur le poste** : Tauri signe, envoie à Apple, attend la réponse et agrafe le ticket dès que ces variables
+existent.
+
+```sh
+export APPLE_SIGNING_IDENTITY='Developer ID Application: Nom (ÉQUIPE)'
+export APPLE_API_ISSUER=<issuer id>
+export APPLE_API_KEY=<key id>
+export APPLE_API_KEY_PATH=~/.private_keys/AuthKey_<key id>.p8
+npm run app:build:macos
+```
+
+**Compiler sur Actions** : les secrets du § 6. Ils vont ensemble : s'il en manque un, le job s'arrête avant de compiler.
+Une fois la version construite, il vérifie le ticket et l'avis de Gatekeeper :
+
+```sh
+xcrun stapler validate Inkoi.app
+spctl --assess --type execute --verbose=2 Inkoi.app   # attendu : accepted, source=Notarized Developer ID
+```
+
+Au premier lancement d'une version signée en Developer ID, le trousseau redemande l'accès une fois. **Non essayé** à ce
+jour, faute de compte : commencer par une préversion.

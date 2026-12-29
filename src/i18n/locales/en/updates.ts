@@ -9,12 +9,9 @@ export const updates: Messages['updates'] = {
   prerelease: 'Pre-release',
   signed: 'Signed',
   signedHint: 'The installer is verified by its signature (Inkoi key) and its SHA-256 checksum.',
-  checksum: 'Checksum verified',
-  checksumHint:
-    'The installer is verified by the SHA-256 checksum published on the site (no signature yet).',
   installRestart: 'Install and restart',
   downloadOpen: 'Download and open',
-  openSite: 'View on the site',
+  openPage: 'View on GitHub',
   later: 'Later',
   skip: 'Skip this version',
   downloading: 'Downloading… {percent}%',
@@ -22,7 +19,7 @@ export const updates: Messages['updates'] = {
   restarting: 'Installing: Inkoi will restart.',
   opened: 'The installer is open: follow its steps, then start Inkoi again.',
   noNotes: 'No notes for this version.',
-  site: 'Downloads page',
+  page: 'Release page',
   settings: {
     current: 'Installed version: {version}',
     check: 'Check now',
@@ -32,7 +29,7 @@ export const updates: Messages['updates'] = {
     show: 'View',
     auto: 'Check for updates automatically',
     autoDesc:
-      'At startup, then every 6 hours: a single read of the downloads site, nothing is sent.',
+      'At startup, then every 6 hours: a single read of the list of versions on GitHub, with no personal data.',
     prerelease: 'Offer pre-releases',
     prereleaseDesc: 'Test versions (0.6.0-beta.1…), before their final release.',
     skipped: 'Version {version} skipped',

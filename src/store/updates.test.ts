@@ -35,9 +35,8 @@ const info = (patch: Partial<UpdateInfo> = {}): UpdateInfo => ({
   notes: '### ✨ Nouveautés\n\n* mises à jour',
   prerelease: false,
   file: { name: 'Inkoi_0.2.0_x64-setup.exe', size: 100 },
-  signed: true,
   installs: true,
-  pageUrl: 'https://bestiaire-apps.runasp.net/#/inkoi',
+  pageUrl: 'https://github.com/MrBiggleux/inkoi/releases/tag/v0.2.0',
   ...patch,
 });
 
@@ -86,11 +85,13 @@ describe('mises à jour (#72)', () => {
     });
   });
 
-  it('sans installateur pour ce système : la page du site', async () => {
+  it('sans installateur vérifiable : la page de la version', async () => {
     engine.info = info({ file: null, installs: false });
     await useUpdates.getState().check();
     await useUpdates.getState().install();
-    expect(backend.openUrl).toHaveBeenCalledWith('https://bestiaire-apps.runasp.net/#/inkoi');
+    expect(backend.openUrl).toHaveBeenCalledWith(
+      'https://github.com/MrBiggleux/inkoi/releases/tag/v0.2.0',
+    );
     expect(engine.installed).toBe(0);
   });
 

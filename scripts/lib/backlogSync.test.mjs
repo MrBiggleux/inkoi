@@ -20,6 +20,8 @@ const issue = (number, extra = {}) => ({
   title: `Issue ${number}`,
   body: '',
   state: 'open',
+  auteur: 'auteur',
+  association: 'OWNER',
   labels: [],
   ...extra,
 });
@@ -136,6 +138,24 @@ describe('écarts avec le backlog', () => {
     expect(ecarts.absentes.map((i) => i.number)).toEqual([202, 213]);
     expect(ecarts.sansNumero).toEqual([{ cle: 'F1.8', numero: 213 }]);
     expect(ecarts.numerosInconnus).toEqual([{ cle: 'C7.3', numero: 170 }]);
+  });
+
+  it("l'issue d'un inconnu n'est ni reportée, ni rapprochée par son titre", () => {
+    const inconnu = { auteur: 'quelquun', association: 'NONE' };
+    const issues = [
+      issue(167, inconnu),
+      issue(170),
+      issue(27),
+      issue(165),
+      issue(300, { ...inconnu, body: '**Épique :** #165' }),
+      issue(301, { ...inconnu, title: 'chore: sans numéro', association: 'CONTRIBUTOR' }),
+      issue(302, { auteur: 'github-actions[bot]', association: 'NONE' }),
+    ];
+    const ecarts = ecartsBacklog({ issues, backlog });
+    expect(ecarts.absentes.map((i) => i.number)).toEqual([302]);
+    expect(ecarts.sansNumero).toEqual([]);
+    // Reprise à la main dans le backlog (#167), elle n'y est pas dite introuvable.
+    expect(ecarts.numerosInconnus).toEqual([]);
   });
 });
 

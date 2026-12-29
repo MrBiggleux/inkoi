@@ -201,7 +201,7 @@ const COMMANDS: &[&str] = &[
 fn main() {
     // Clé publique des mises à jour (#72, docs/SIGNATURE.md) : la variable
     // `INKOI_UPDATE_PUBKEY` si elle est donnée (ou l'ancienne `NOTYLUS_UPDATE_PUBKEY`, #75),
-    // sinon `updates.pub` s'il existe. Compilée dans Inkoi, elle rend la signature obligatoire.
+    // sinon `updates.pub` s'il existe. Sans elle, Inkoi annonce une version sans la télécharger.
     println!("cargo:rerun-if-env-changed=INKOI_UPDATE_PUBKEY");
     println!("cargo:rerun-if-env-changed=NOTYLUS_UPDATE_PUBKEY");
     println!("cargo:rerun-if-changed=updates.pub");

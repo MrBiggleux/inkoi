@@ -393,7 +393,11 @@ mod tests {
         assert_eq!(chapter.matches("<img src=\"../images/").count(), 3, "{chapter}");
         assert!(chapter.contains("alt=\"Image de Un cadre\""));
         assert!(chapter.contains("<figcaption>Un cadre</figcaption>"));
-        let files = zip.file_names().filter(|n| n.starts_with("OEBPS/images/")).count();
+        let files = zip
+            .file_names()
+            .flatten()
+            .filter(|n| n.starts_with("OEBPS/images/"))
+            .count();
         assert_eq!(files, 3);
     }
 

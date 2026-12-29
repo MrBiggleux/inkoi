@@ -15,7 +15,10 @@ base64 = "0.22"
 # Tri de l'index (L1.7) : lettres sans accents, comme la recherche du cœur.
 unicode-normalization = "0.1"
 # EPUB 3 (L1.6) : archive comme les autres exports du cœur ; date de modification des métadonnées.
-zip = { version = "2", default-features = false, features = ["deflate"] }
+flate2 = "1"
+# Pas `deflate`, qui imposerait le moteur zlib-rs : `flate2` garde le sien (docs/PERFORMANCE.md,
+# « Moteur de compression »).
+zip = { version = "9", default-features = false, features = ["deflate-flate2", "deflate-zopfli"] }
 chrono.workspace = true
 # Composition (spike L1.4, ADR 0016) : version exacte, l'API change d'une 0.x à l'autre ; une
 # montée de version refait les mesures de spikes/book-pdf.

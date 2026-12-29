@@ -37,6 +37,13 @@ agenda. Ces lignes sont le point de départ des optimisations de la phase 3 (B2)
 s'affichent la médiane, le 95ᵉ centile et le maximum des 240 derniers points. Chaque `pointermove` dessiné est
 horodaté, puis mesuré au `requestAnimationFrame` suivant (`features/ink/inkLatency.ts`).
 
+**Moteur de compression** : `flate2` compresse les versions, le journal du coffre et les archives avec `miniz_oxide`,
+sauf si une dépendance active `zlib-rs`, plus rapide et un peu moins compact. Typst (export du livre) l'active :
+l'**application** compile donc avec `zlib-rs`, alors que `-p inkoi-core` et `-p inkoi-sync`, compilés seuls, gardent
+`miniz_oxide`. Les tailles et durées de compression ci-dessous sont celles de `miniz_oxide`. Relevé du 29 décembre 2026
+sur un Mac, `inkoi-core` compilé avec chacun : versions 27,9 Mo contre 33,1 Mo avec `zlib-rs`, export d'un tableau
+780 ms contre 480 ms. Pour savoir lequel est pris : `cargo tree -p <crate> -e features -i flate2`.
+
 ## Mesures de référence (18 novembre 2026)
 
 Machine : conteneur Linux, Intel Xeon 2,1 GHz, 4 cœurs, SSD, build `--release`. Ce n'est pas la machine de
