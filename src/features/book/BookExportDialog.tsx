@@ -15,6 +15,7 @@ import type { BookContent, Page } from '@/lib/types';
 import { toast } from '@/store/toasts';
 import { useUiStore } from '@/store/ui';
 import { BookLayout } from './BookLayout';
+import { bookTexts } from './bookTexts';
 import type { BookFigures } from './figures';
 import { useBookFigures } from './useBookFigures';
 import './book.css';
@@ -54,6 +55,7 @@ export function BookExportDialog({ page }: { page: Page }) {
   const { progress: rendering, result: figures, withFigures, forget } = useBookFigures(page.id);
   const locale = useLocale();
 
+  const bookLanguage = (page.content as BookContent | null)?.language;
   const request = useCallback(
     (opId: string): BookExportRequest => ({
       opId,
@@ -61,8 +63,9 @@ export function BookExportDialog({ page }: { page: Page }) {
       language: currentLocale(),
       contentsLabel: t('pages.book.export.contents'),
       untitledLabel: t('common.untitled'),
+      texts: bookTexts(bookLanguage),
     }),
-    [page.id, t],
+    [bookLanguage, page.id, t],
   );
 
   useEffect(() => {

@@ -4680,7 +4680,7 @@ Export PDF (L1.5, Typst retenu par le spike L1.4) : crate `crates/inkoi-book`, s
 
 - `assemble` lit le plan (`book_outline`) puis chaque partie et construit le **modèle neutre** (`model.rs` : livre,
   mise en page effective, parties, blocs, notes rattachées à leur appel ; partagé avec l'EPUB de L1.6). `convert.rs`
-  traduit les documents : un bloc que le livre ne sait pas dessiner devient son texte, une image incorporée (`data:`)
+  traduit les documents : un bloc que le livre ne connaît pas devient son texte, une image incorporée (`data:`)
   un fichier virtuel, une image à une adresse réseau n'est pas téléchargée. Une page illisible ou scellée garde son
   titre, jamais son contenu.
 - Images en pièces jointes (ADR 0020) : `assemble` reçoit le lecteur de pièces jointes qui sert aux recettes
@@ -4707,6 +4707,18 @@ Export PDF (L1.5, Typst retenu par le spike L1.4) : crate `crates/inkoi-book`, s
   `issue` (`page`, `block`, `locked`) : une figure que l'interface remplace par une phrase et compte. L'interface suit
   les mêmes règles pour la liseuse et l'export d'un document (`resolveBlockRefs`, `editor/blockRefs.ts`) ; les cas de
   `crates/inkoi-book/tests/fixtures/block_ref_cases.json` tiennent les deux ensemble.
+- **Contenu dans les attributs** (#718, `cards.rs`) : une date mentionnée, une recette, une transcription, un fichier,
+  un lien, un suivi, une carte Jira, GitHub ou Confluence n'ont pas de texte dans le document. Le cœur les lit dans
+  leurs attributs, sans réseau. Les mots et les formats qu'il y ajoute (noms des mois, forme d'une date, séparateurs,
+  « Total »…) viennent de l'interface dans la demande d'export (`texts`, préparés par `book/bookTexts.ts`), dans la
+  langue du **livre** : aucun texte traduit en Rust. Pour une langue qu'Inkoi ne parle pas, `Intl` donne ses dates et
+  l'application les autres mots. Un suivi écrit ses jours (« 1–3, 5 ») : trente colonnes ne tiennent pas sur une page.
+  Un calcul passe par les figures : le cœur a l'expression, l'interface en donne le résultat. Une vue de base et un
+  portfolio aussi, remplacés par une phrase et comptés. Le livre de recettes (D7.8) profite de la même lecture.
+  `crates/inkoi-book/tests/fixtures/editor_blocks.json` donne le sort de **chaque** type de l'éditeur (écrit, figure ou
+  absent avec sa raison) : un essai de l'interface le compare au schéma, un essai du cœur à ce qui est écrit. Un
+  nouveau bloc sans sort fait donc tomber la suite. Texte de l'interface changé : `BOOK_FIXTURE=write` avec
+  `bookTexts.test.ts`.
 - `compose` passe le modèle **en JSON** au gabarit fixe `book.typ` : le texte de l'auteur n'est jamais interprété
   comme du code Typst. Le `World` n'expose que le gabarit, `/book.json` et `/images/…` (aucun fichier, aucun paquet,
   aucun réseau). Polices : Literata, Fraunces et Inter intégrées (`fonts/`, OFL, `build.py`), puis celles du système

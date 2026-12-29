@@ -1,6 +1,8 @@
 //! Figures d'un livre (#700, #709) : blocs que seule l'interface sait dessiner, « Tableau blanc »
 //! (`whiteboardView`, ADR 0023 § 8), diagramme (`diagram`) et dessin (`drawing`). Une citation dont
-//! le bloc manque (`quotes.rs`) en est une aussi : l'interface écrit la phrase qui la remplace.
+//! le bloc manque (`quotes.rs`) en est une aussi, comme une vue de base ou un portfolio (#718), dont
+//! le contenu n'est pas dans la page : l'interface écrit la phrase qui les remplace. Un calcul
+//! (`calc`) demande à l'interface son résultat.
 //!
 //! L'échange se fait en deux temps. [`figures`] donne à l'interface la liste des figures du livre ;
 //! elle rend chacune en image, ou écrit la phrase qui la remplace, et les renvoie avec la demande
@@ -17,8 +19,9 @@ use inkoi_core::SqliteStore;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+use crate::cards::{bold, expression};
 use crate::convert::{attr, children, kind, Assets};
-use crate::model::{Block, Inline, Layout};
+use crate::model::{Align, Block, Inline, Layout};
 use crate::quotes::Quotes;
 use crate::{BookError, Result};
 
@@ -56,6 +59,9 @@ pub struct RenderedFigure {
     /// figure est vide (diagramme sans rien), le livre ne montre rien.
     #[serde(default)]
     pub text: String,
+    /// Résultat d'un calcul, écrit après son expression.
+    #[serde(default)]
+    pub result: String,
 }
 
 /// Figures rendues, par clé.
@@ -85,13 +91,22 @@ fn shown(node: &Value) -> Option<Value> {
             }),
         "blockRef" => attr(node, "issue")
             .map(|issue| json!({ "type": "blockRef", "attrs": { "issue": issue, "title": attr(node, "title") } })),
+        "calc" => expression(node).map(|_| json!({ "type": "calc", "attrs": { "expr": attr(node, "expr") } })),
+        // Rien tant que la base ou le portfolio n'est pas choisi.
+        "databaseView" | "portfolioView" => {
+            let page = attr(node, "pageId").and_then(Value::as_str)?;
+            Some(json!({ "type": kind(node), "attrs": { "pageId": page } }))
+        }
         _ => None,
     }
 }
 
 /// Un bloc que l'interface dessine, même quand il n'a rien à montrer.
 pub fn is_figure(node: &Value) -> bool {
-    matches!(kind(node), "whiteboardView" | "diagram" | "drawing" | "blockRef")
+    matches!(
+        kind(node),
+        "whiteboardView" | "diagram" | "drawing" | "blockRef" | "calc" | "databaseView" | "portfolioView"
+    )
 }
 
 /// Clé d'une figure. Le hachage n'a à tenir que d'un appel à l'autre, dans la même application.
@@ -189,6 +204,13 @@ impl Figures {
                         alt: figure.alt.clone(),
                         max_height: None,
                     })
+                } else if !figure.result.is_empty() {
+                    // L'expression vient du document (`block`).
+                    Some(Block::Paragraph {
+                        inlines: vec![Inline::text(" = "), bold(figure.result.as_str())],
+                        align: Some(Align::Left),
+                        indent: 0,
+                    })
                 } else if text.is_empty() {
                     None
                 } else {
@@ -211,13 +233,22 @@ impl Figures {
     /// Le bloc du livre pour `node` ; `None` : rien à montrer.
     pub fn block(&mut self, node: &Value) -> Option<Block> {
         let key = key_of(&shown(node)?);
-        match self.blocks.get(&key) {
-            Some(block) => block.clone(),
-            None => {
-                self.changed = true;
-                None
+        let Some(block) = self.blocks.get(&key) else {
+            self.changed = true;
+            return None;
+        };
+        let mut block = block.clone();
+        if kind(node) == "calc" {
+            let shown = block.get_or_insert_with(|| Block::Paragraph {
+                inlines: Vec::new(),
+                align: Some(Align::Left),
+                indent: 0,
+            });
+            if let Block::Paragraph { inlines, .. } = shown {
+                inlines.splice(0..0, expression(node));
             }
         }
+        block
     }
 
     pub fn changed(&self) -> bool {
@@ -297,6 +328,7 @@ mod tests {
             width,
             ratio,
             text: String::new(),
+            result: String::new(),
         }
     }
 

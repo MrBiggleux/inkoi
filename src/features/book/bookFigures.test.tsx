@@ -19,6 +19,7 @@ import { useLibrary } from '@/store/library';
 import { useToasts } from '@/store/toasts';
 import { BookExportDialog } from './BookExportDialog';
 import { BookReader } from './BookReader';
+import { bookTexts } from './bookTexts';
 import { renderBookFigures } from './figures';
 import { partHtml } from './partHtml';
 
@@ -259,6 +260,29 @@ describe('rendu des figures', () => {
     expect(JSON.stringify(rendered)).not.toContain('Mardi');
   });
 
+  it('un calcul reçoit son résultat ; une vue de base et un portfolio sont dits (#718)', async () => {
+    const calc = (expr: string) => ({ type: 'calc', attrs: { expr } });
+    const view = (type: string, pageId: string | null) => ({ type, attrs: { pageId } });
+    const book = await bookOf(
+      calc('2 + 3 * 4'),
+      calc('1/8'),
+      calc(' '),
+      view('databaseView', 'b'),
+      view('databaseView', null),
+      view('portfolioView', 'p'),
+    );
+    const { rendered, missing, missingParts } = await render(await backend.bookFigures(book.id));
+    const { viewUnavailable } = fr.pages.book.export;
+    expect(Object.values(rendered)).toEqual([
+      { result: '14' },
+      { result: '0,125' },
+      { text: viewUnavailable.databaseView },
+      { text: viewUnavailable.portfolioView },
+    ]);
+    // Un calcul n'est pas un manque.
+    expect([missing, missingParts]).toEqual([2, ['Un']]);
+  });
+
   it('un diagramme illisible devient une phrase, sans arrêter le livre', async () => {
     const block = { type: 'diagram', attrs: { diagram: { schema: 99, nodes: 'abîmé' } } };
     const { rendered, missing } = await render([{ key: 'a', block, count: 1, parts: ['Un'] }]);
@@ -452,6 +476,10 @@ describe('phrases imprimées dans le livre', () => {
         book.diagramUnavailable,
         book.drawingUnavailable,
         ...Object.values(messages.pages.book.quoteIssues),
+        ...Object.values(book.viewUnavailable),
+        // Mots du livre (#718), et signes que le cœur ajoute aux dates, quantités et cartes.
+        JSON.stringify(bookTexts(code)),
+        '½¼¾–—·#/@=',
       ];
       for (const text of printed) expect(absent(text), text).toEqual([]);
     }
@@ -518,6 +546,17 @@ describe('fenêtre d’export', () => {
     // « Recomposer l'aperçu » relit le livre : les figures sont rendues de nouveau.
     act(() => button(t('pages.book.export.refresh')).click());
     await settle(() => encoded.length === 2);
+  });
+
+  it('le cœur reçoit les mots et les dates dans la langue du livre (#718)', async () => {
+    const { id } = await bookOf({ type: 'paragraph' });
+    await backend.updatePage(id, { content: { language: 'en-US' } as never });
+    const previews = vi.spyOn(backend, 'bookPreview');
+    await open(await backend.getPage(id));
+    await settle(() => previews.mock.calls.length > 0);
+    const { texts } = previews.mock.calls[0][0];
+    expect(texts).toEqual(bookTexts('en-US'));
+    expect(texts.months[2]).toBe('March');
   });
 
   it('une figure absente est dite dans la fenêtre, et encore après l’export', async () => {

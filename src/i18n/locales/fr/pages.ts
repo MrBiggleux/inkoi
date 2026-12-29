@@ -137,6 +137,8 @@ export const pages = {
       block: 'Citation : ce passage n’est plus dans « {title} ».',
       locked: 'Citation : ce passage vient d’un journal verrouillé, il n’est pas montré ici.',
     },
+    /** Écrits dans le livre, dans sa langue (`bookTexts`). */
+    texts: { servings: 'Personnes : {count}', days: 'Jours' },
     export: {
       button: 'Exporter en PDF…',
       title: 'Exporter le livre « {title} »',
@@ -157,6 +159,10 @@ export const pages = {
         frameGone: 'Tableau blanc : ce cadre est introuvable.',
         empty: 'Tableau blanc : ce tableau est vide.',
         unreadable: 'Tableau blanc : son contenu n’a pas pu être rendu.',
+      },
+      viewUnavailable: {
+        databaseView: 'Base de données : son contenu n’est pas repris dans ce livre.',
+        portfolioView: 'Portfolio : son contenu n’est pas repris dans ce livre.',
       },
       missingFigures: {
         one: '{count} bloc n’a pas pu être montré ({parts}) : une phrase le remplace dans le livre.',

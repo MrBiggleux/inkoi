@@ -119,6 +119,7 @@ fn main() {
             cover: Some(photo.clone()),
             sections: sections.clone(),
             contents_label: "Sommaire".into(),
+            texts: Default::default(),
         };
         let start = Instant::now();
         let (book, assets) = assemble_recipes(&request, &|_| None);

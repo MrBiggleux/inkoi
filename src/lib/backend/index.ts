@@ -107,6 +107,40 @@ export interface DocState {
   awaiting: boolean;
 }
 
+/**
+ * Mots et formats qu'un livre écrit lui-même, dans sa langue (#718, `inkoi_book::cards::Texts`),
+ * préparés par `bookTexts` (`src/features/book/bookTexts.ts`).
+ */
+export interface BookTexts {
+  /** « {weekday} {day} {month} {year} ». */
+  fullDate: string;
+  shortDate: string;
+  monthYear: string;
+  /** « {day} à {time} ». */
+  dateTime: string;
+  /** Janvier d'abord. */
+  months: string[];
+  /** Lundi d'abord. */
+  weekdays: string[];
+  decimal: string;
+  /** Séparateur des milliers. */
+  group: string;
+  /** Octets, kilo, méga, giga. */
+  sizes: string[];
+  /** « Personnes : {count} ». */
+  servings: string;
+  /** Fichier sans nom, page sans titre. */
+  file: string;
+  page: string;
+  tracker: Record<'habit' | 'mood' | 'reading' | 'days' | 'total' | 'average', string>;
+  jira: Record<'board' | 'mine' | 'filter' | 'query', string>;
+  github: Record<
+    'open' | 'closed' | 'notPlanned' | 'review' | 'authored' | 'assigned' | 'watched',
+    string
+  >;
+  confluence: Record<'favorites' | 'watched', string>;
+}
+
 /** Demande d'aperçu ou d'export d'un livre (L1.5). */
 export interface BookExportRequest {
   opId: string;
@@ -117,13 +151,16 @@ export interface BookExportRequest {
   contentsLabel: string;
   /** « Sans titre » : source d'une citation dont la page n'a pas de nom. */
   untitledLabel: string;
+  /** Mots et formats des dates et des cartes, dans la langue du livre. */
+  texts: BookTexts;
   /** Tableaux blancs, diagrammes et dessins rendus en images, par clé (`bookFigures`). */
   figures?: Record<string, RenderedFigure>;
 }
 
 /**
  * Tableau blanc, diagramme ou dessin d'un livre, que l'interface rend pour l'export (#700, #709) ;
- * ou citation sans bloc à montrer (`blockRef` avec `issue` et `title`), à dire par une phrase.
+ * ou citation sans bloc à montrer (`blockRef` avec `issue` et `title`), vue de base ou portfolio
+ * (#718), à dire par une phrase ; ou calcul (`calc`), dont le cœur n'a pas le résultat.
  */
 export interface BookFigure {
   key: string;
@@ -146,6 +183,8 @@ export interface RenderedFigure {
   /** Hauteur sur largeur. */
   ratio?: number;
   text?: string;
+  /** Résultat d'un calcul, écrit après son expression. */
+  result?: string;
 }
 
 /** Avancement : parties lues (`assemble`), composition (`compose`), fin (`done`). */

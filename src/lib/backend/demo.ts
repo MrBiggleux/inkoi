@@ -2691,7 +2691,7 @@ export function createDemoBackend({
         if (page?.kind !== 'document') continue;
         const visit = (node: DocNode) => {
           const { pageId, frameId = null, diagram, strokes, height, paper } = node.attrs ?? {};
-          const { issue, title } = node.attrs ?? {};
+          const { issue, title, expr } = node.attrs ?? {};
           const attrs =
             node.type === 'whiteboardView' && pageId
               ? { pageId, frameId }
@@ -2701,7 +2701,11 @@ export function createDemoBackend({
                   ? { strokes, height, paper }
                   : node.type === 'blockRef' && issue
                     ? { issue, title }
-                    : null;
+                    : node.type === 'calc' && String(expr ?? '').trim()
+                      ? { expr }
+                      : (node.type === 'databaseView' || node.type === 'portfolioView') && pageId
+                        ? { pageId }
+                        : null;
           if (attrs) {
             const block = { type: node.type!, attrs };
             const key = JSON.stringify(block);

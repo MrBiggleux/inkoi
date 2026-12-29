@@ -7,6 +7,7 @@ use inkoi_core::content::PageContent;
 use inkoi_core::model::PageKind;
 use inkoi_core::SqliteStore;
 
+use crate::cards::Texts;
 use crate::convert::{self, Assets, ReadAttachment};
 use crate::figures::{Figures, Rendered};
 use crate::model::{Book, Labels, Layout, LayoutStyle, Part};
@@ -118,6 +119,8 @@ pub struct AssembleOptions {
     pub labels: Labels,
     /// Nom d'une page sans titre, source d'une citation de bloc.
     pub untitled: String,
+    /// Mots et formats du livre, dans sa langue (`cards.rs`).
+    pub texts: Texts,
     /// Tableaux blancs, diagrammes et dessins rendus par l'interface (`figures.rs`) ; `None` : le livre se
     /// fait sans elle, et n'en garde que le texte.
     pub figures: Option<Rendered>,
@@ -146,7 +149,7 @@ pub fn assemble(
     };
     let outline = store.book_outline(book_id)?;
     let total = outline.parts.len();
-    let mut assets = Assets::default();
+    let mut assets = Assets::new(options.texts.clone());
     let layout = layout(&content);
     if let Some(rendered) = &options.figures {
         assets.figures = Some(Figures::new(rendered, &mut assets, &layout));
@@ -263,6 +266,7 @@ pub(crate) mod tests {
                 contents: "Contents".into(),
             },
             untitled: "Sans titre".into(),
+            texts: crate::cards::tests::texts("fr"),
             figures: None,
         }
     }

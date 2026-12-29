@@ -1,7 +1,7 @@
 import { diagramSvg } from '@/features/diagram/svg';
 import { readDiagram } from '@/features/diagram/ops';
 import type { BlockRefIssue } from '@/features/editor/blockRefs';
-import type { PMNode } from '@/features/export/prosemirror';
+import { calcParts, type PMNode } from '@/features/export/prosemirror';
 import { svgToPng } from '@/features/export/rasterize';
 import type { FrameIssue } from '@/features/export/whiteboardFrame';
 import { withWhiteboardViews } from '@/features/export/whiteboardViews';
@@ -15,7 +15,8 @@ import { quoteIssueText } from './partHtml';
 /*
  * Figures d'un livre (#700, #709) : le cœur compose le PDF et l'EPUB, mais seule l'interface sait
  * dessiner un tableau blanc, un diagramme ou un dessin. Il en donne la liste
- * (`backend.bookFigures`), avec les citations dont le bloc manque, à dire par une phrase. Elles sont
+ * (`backend.bookFigures`), avec ce qui se dit par une phrase (citation dont le bloc manque, vue de base,
+ * portfolio) et les calculs, dont le cœur n'a pas le résultat (#718). Elles sont
  * rendues ici, une à une, par la chaîne des exports d'un document, et repartent avec la
  * demande d'export. Le cœur les place par leur clé : aucune règle d'ordre n'est refaite ici.
  */
@@ -126,6 +127,10 @@ export async function renderBookFigures(
     const attrs = block.attrs ?? {};
     if (block.type === 'diagram') figure = await diagramFigure(attrs);
     else if (block.type === 'drawing') figure = await drawingFigure(attrs);
+    else if (block.type === 'calc') figure = { result: calcParts(block as PMNode).result };
+    else if (block.type === 'databaseView' || block.type === 'portfolioView')
+      // Leur contenu n'est pas dans la page (#718).
+      figure = { text: t(`pages.book.export.viewUnavailable.${block.type}`) };
     else if (block.type === 'blockRef')
       figure = { text: quoteIssueText(attrs.issue as BlockRefIssue, String(attrs.title ?? '')) };
     else {

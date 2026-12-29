@@ -55,6 +55,7 @@ fn request(format: RecipeFormat) -> RecipeBook {
             },
         ],
         contents_label: "Sommaire".into(),
+        texts: crate::cards::tests::texts("fr"),
     }
 }
 
@@ -84,6 +85,22 @@ fn assemblage_par_categorie() {
     assert!(matches!(&crepes[2], Block::Columns { widths, columns } if widths == &[1.0, 1.4] && columns.len() == 2));
     assert!(matches!(book.parts[6].blocks[0], Block::Paragraph { .. }));
     assert_eq!(book.layout.style, LayoutStyle::Recipes);
+}
+
+/// Une date ou un lien d'une fiche est écrit, comme dans un livre (#718).
+#[test]
+fn dates_et_liens_d_une_fiche() {
+    let mut request = request(RecipeFormat::A4);
+    request.sections[1].recipes[0].content = json!({ "type": "doc", "content": [
+        { "type": "paragraph", "content": [{ "type": "dateMention", "attrs": { "date": "2026-03-12" } }] },
+        { "type": "embed", "attrs": { "url": "https://exemple.org/soupe" } }
+    ]});
+    let (book, _) = assemble_recipes(&request, &|_| None);
+    let sheet = serde_json::to_string(&book.parts.last().unwrap().blocks).unwrap();
+    assert!(
+        sheet.contains("jeudi 12 mars 2026") && sheet.contains("https://exemple.org/soupe"),
+        "{sheet}"
+    );
 }
 
 #[test]

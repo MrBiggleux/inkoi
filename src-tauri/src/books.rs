@@ -10,6 +10,7 @@
 use std::collections::HashSet;
 use std::sync::Mutex;
 
+use inkoi_book::cards::Texts;
 use inkoi_book::compose::{compose, Output};
 use inkoi_book::convert::Assets;
 use inkoi_book::figures::{BookFigure, Rendered};
@@ -54,6 +55,8 @@ pub struct BookRequest {
     /// « Sans titre » : source d'une citation dont la page n'a pas de nom.
     #[serde(default)]
     untitled_label: String,
+    /// Mots et formats des dates et des cartes, dans la langue du livre (#718).
+    texts: Texts,
     /// Tableaux blancs, diagrammes et dessins du livre, rendus par l'interface d'après `books_figures`.
     #[serde(default)]
     figures: Option<Rendered>,
@@ -105,6 +108,7 @@ async fn run<T: Send + 'static>(
         language,
         contents_label,
         untitled_label,
+        texts,
         figures,
     } = request;
     let options = AssembleOptions {
@@ -113,6 +117,7 @@ async fn run<T: Send + 'static>(
             contents: contents_label,
         },
         untitled: untitled_label,
+        texts,
         figures,
     };
     let emit = {

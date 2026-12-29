@@ -144,6 +144,8 @@ export const pages: Messages['pages'] = {
       block: 'Citat: ovaj odlomak više nije u „{title}”.',
       locked: 'Citat: ovaj odlomak je iz zaključanog dnevnika i ovde se ne prikazuje.',
     },
+    /** Écrits dans le livre, dans sa langue (`bookTexts`). */
+    texts: { servings: 'Broj osoba: {count}', days: 'Dani' },
     export: {
       button: 'Izvezi u PDF…',
       title: 'Izvoz knjige „{title}”',
@@ -164,6 +166,10 @@ export const pages: Messages['pages'] = {
         frameGone: 'Tabla: ovaj okvir nije pronađen.',
         empty: 'Tabla: ova tabla je prazna.',
         unreadable: 'Tabla: njen sadržaj nije mogao da se iscrta.',
+      },
+      viewUnavailable: {
+        databaseView: 'Baza podataka: njen sadržaj nije uvršten u ovu knjigu.',
+        portfolioView: 'Portfolio: njegov sadržaj nije uvršten u ovu knjigu.',
       },
       missingFigures: {
         one: '{count} blok nije mogao da se prikaže ({parts}): u knjizi ga zamenjuje rečenica.',

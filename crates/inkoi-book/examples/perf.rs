@@ -206,7 +206,7 @@ fn main() {
             caption: "Tableau blanc « Atelier »".into(),
             width: 100.0,
             ratio: side(20) / side(16),
-            text: String::new(),
+            ..Default::default()
         };
         found.iter().map(|f| (f.key.clone(), image.clone())).collect()
     });
@@ -216,6 +216,7 @@ fn main() {
             contents: "Table des matières".into(),
         },
         untitled: "Sans titre".into(),
+        texts: Default::default(),
         figures: rendered,
     };
     let t0 = Instant::now();

@@ -1,0 +1,1427 @@
+{
+  "texts": {
+    "fr": {
+      "fullDate": "{weekday} {day} {month} {year}",
+      "shortDate": "{day} {month} {year}",
+      "monthYear": "{month} {year}",
+      "dateTime": "{day} à {time}",
+      "months": [
+        "janvier",
+        "février",
+        "mars",
+        "avril",
+        "mai",
+        "juin",
+        "juillet",
+        "août",
+        "septembre",
+        "octobre",
+        "novembre",
+        "décembre"
+      ],
+      "weekdays": ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"],
+      "decimal": ",",
+      "group": " ",
+      "sizes": ["o", "Ko", "Mo", "Go"],
+      "servings": "Personnes : {count}",
+      "file": "Fichier",
+      "page": "Page",
+      "tracker": {
+        "habit": "Habitudes",
+        "mood": "Humeur",
+        "reading": "Lectures",
+        "days": "Jours",
+        "total": "Total",
+        "average": "Moy."
+      },
+      "jira": {
+        "board": "Tableau Jira",
+        "mine": "Mes tickets Jira",
+        "filter": "Filtre Jira",
+        "query": "Jira : {jql}"
+      },
+      "github": {
+        "open": "Ouverte",
+        "closed": "Terminée",
+        "notPlanned": "Non prévue",
+        "review": "À relire",
+        "authored": "Les miennes",
+        "assigned": "Assignées",
+        "watched": "Dépôts suivis"
+      },
+      "confluence": {
+        "favorites": "Pages Confluence favorites",
+        "watched": "Pages Confluence suivies"
+      }
+    },
+    "en": {
+      "fullDate": "{weekday}, {day} {month} {year}",
+      "shortDate": "{day} {month} {year}",
+      "monthYear": "{month} {year}",
+      "dateTime": "{day} at {time}",
+      "months": [
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
+        "December"
+      ],
+      "weekdays": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+      "decimal": ".",
+      "group": ",",
+      "sizes": ["B", "KB", "MB", "GB"],
+      "servings": "Serves: {count}",
+      "file": "File",
+      "page": "Page",
+      "tracker": {
+        "habit": "Habits",
+        "mood": "Mood",
+        "reading": "Reading",
+        "days": "Days",
+        "total": "Total",
+        "average": "Avg."
+      },
+      "jira": {
+        "board": "Jira board",
+        "mine": "My Jira issues",
+        "filter": "Jira filter",
+        "query": "Jira: {jql}"
+      },
+      "github": {
+        "open": "Open",
+        "closed": "Completed",
+        "notPlanned": "Not planned",
+        "review": "To review",
+        "authored": "Mine",
+        "assigned": "Assigned",
+        "watched": "Watched repositories"
+      },
+      "confluence": {
+        "favorites": "Favorite Confluence pages",
+        "watched": "Watched Confluence pages"
+      }
+    },
+    "sr": {
+      "fullDate": "{weekday}, {day}. {month} {year}.",
+      "shortDate": "{day}. {month} {year}.",
+      "monthYear": "{month} {year}.",
+      "dateTime": "{day} u {time}",
+      "months": [
+        "januar",
+        "februar",
+        "mart",
+        "april",
+        "maj",
+        "jun",
+        "jul",
+        "avgust",
+        "septembar",
+        "oktobar",
+        "novembar",
+        "decembar"
+      ],
+      "weekdays": ["ponedeljak", "utorak", "sreda", "četvrtak", "petak", "subota", "nedelja"],
+      "decimal": ",",
+      "group": ".",
+      "sizes": ["B", "KB", "MB", "GB"],
+      "servings": "Broj osoba: {count}",
+      "file": "Datoteka",
+      "page": "Stranica",
+      "tracker": {
+        "habit": "Navike",
+        "mood": "Raspoloženje",
+        "reading": "Čitanje",
+        "days": "Dani",
+        "total": "Ukupno",
+        "average": "Pros."
+      },
+      "jira": {
+        "board": "Jira tabla",
+        "mine": "Moji Jira tiketi",
+        "filter": "Jira filter",
+        "query": "Jira: {jql}"
+      },
+      "github": {
+        "open": "Otvoren",
+        "closed": "Završen",
+        "notPlanned": "Nije planiran",
+        "review": "Za pregled",
+        "authored": "Moji",
+        "assigned": "Dodeljeni",
+        "watched": "Praćeni repozitorijumi"
+      },
+      "confluence": {
+        "favorites": "Omiljene Confluence stranice",
+        "watched": "Praćene Confluence stranice"
+      }
+    }
+  },
+  "nodes": {
+    "paragraph": {
+      "node": {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "Texte"
+          }
+        ]
+      },
+      "book": "Texte"
+    },
+    "text": {
+      "node": {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "Mot"
+          }
+        ]
+      },
+      "book": "Mot"
+    },
+    "hardBreak": {
+      "node": {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "Un"
+          },
+          {
+            "type": "hardBreak"
+          },
+          {
+            "type": "text",
+            "text": "Deux"
+          }
+        ]
+      },
+      "book": "Un\nDeux"
+    },
+    "heading": {
+      "node": {
+        "type": "heading",
+        "attrs": {
+          "level": 2
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "Titre"
+          }
+        ]
+      },
+      "book": "Titre"
+    },
+    "blockquote": {
+      "node": {
+        "type": "blockquote",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Cité"
+              }
+            ]
+          }
+        ]
+      },
+      "book": "Cité"
+    },
+    "bulletList": {
+      "node": {
+        "type": "bulletList",
+        "content": [
+          {
+            "type": "listItem",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Puce"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "book": "Puce"
+    },
+    "orderedList": {
+      "node": {
+        "type": "orderedList",
+        "content": [
+          {
+            "type": "listItem",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Puce"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "book": "Puce"
+    },
+    "bulletLog": {
+      "node": {
+        "type": "bulletLog",
+        "content": [
+          {
+            "type": "bulletEntry",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Puce"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "book": "Puce"
+    },
+    "taskList": {
+      "node": {
+        "type": "taskList",
+        "content": [
+          {
+            "type": "taskItem",
+            "attrs": {
+              "checked": true
+            },
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Faire"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "book": "☑ Faire"
+    },
+    "listItem": {
+      "node": {
+        "type": "bulletList",
+        "content": [
+          {
+            "type": "listItem",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Puce"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "book": "Puce"
+    },
+    "bulletEntry": {
+      "node": {
+        "type": "bulletLog",
+        "content": [
+          {
+            "type": "bulletEntry",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Puce"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "book": "Puce"
+    },
+    "taskItem": {
+      "node": {
+        "type": "taskList",
+        "content": [
+          {
+            "type": "taskItem",
+            "attrs": {
+              "checked": true
+            },
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Faire"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "book": "☑ Faire"
+    },
+    "horizontalRule": {
+      "node": {
+        "type": "horizontalRule"
+      },
+      "absent": "Un filet, sans texte."
+    },
+    "pageBreak": {
+      "node": {
+        "type": "pageBreak"
+      },
+      "absent": "Un saut de page, sans texte."
+    },
+    "details": {
+      "node": {
+        "type": "details",
+        "content": [
+          {
+            "type": "detailsSummary",
+            "content": [
+              {
+                "type": "text",
+                "text": "Titre"
+              }
+            ]
+          },
+          {
+            "type": "detailsContent",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Caché"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "book": "Titre\nCaché"
+    },
+    "detailsSummary": {
+      "node": {
+        "type": "details",
+        "content": [
+          {
+            "type": "detailsSummary",
+            "content": [
+              {
+                "type": "text",
+                "text": "Titre"
+              }
+            ]
+          },
+          {
+            "type": "detailsContent",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Caché"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "book": "Titre\nCaché"
+    },
+    "detailsContent": {
+      "node": {
+        "type": "details",
+        "content": [
+          {
+            "type": "detailsSummary",
+            "content": [
+              {
+                "type": "text",
+                "text": "Titre"
+              }
+            ]
+          },
+          {
+            "type": "detailsContent",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Caché"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "book": "Titre\nCaché"
+    },
+    "callout": {
+      "node": {
+        "type": "callout",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Encadré"
+              }
+            ]
+          }
+        ]
+      },
+      "book": "Encadré"
+    },
+    "columns": {
+      "node": {
+        "type": "columns",
+        "content": [
+          {
+            "type": "column",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Gauche"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "column",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Droite"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "book": "Gauche\nDroite"
+    },
+    "column": {
+      "node": {
+        "type": "columns",
+        "content": [
+          {
+            "type": "column",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Gauche"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "column",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Droite"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "book": "Gauche\nDroite"
+    },
+    "table": {
+      "node": {
+        "type": "table",
+        "content": [
+          {
+            "type": "tableRow",
+            "content": [
+              {
+                "type": "tableHeader",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "A"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "tableRow",
+            "content": [
+              {
+                "type": "tableCell",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "B"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "book": "A\nB"
+    },
+    "tableRow": {
+      "node": {
+        "type": "table",
+        "content": [
+          {
+            "type": "tableRow",
+            "content": [
+              {
+                "type": "tableHeader",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "A"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "tableRow",
+            "content": [
+              {
+                "type": "tableCell",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "B"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "book": "A\nB"
+    },
+    "tableHeader": {
+      "node": {
+        "type": "table",
+        "content": [
+          {
+            "type": "tableRow",
+            "content": [
+              {
+                "type": "tableHeader",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "A"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "tableRow",
+            "content": [
+              {
+                "type": "tableCell",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "B"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "book": "A\nB"
+    },
+    "tableCell": {
+      "node": {
+        "type": "table",
+        "content": [
+          {
+            "type": "tableRow",
+            "content": [
+              {
+                "type": "tableHeader",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "A"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "tableRow",
+            "content": [
+              {
+                "type": "tableCell",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "B"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "book": "A\nB"
+    },
+    "codeBlock": {
+      "node": {
+        "type": "codeBlock",
+        "content": [
+          {
+            "type": "text",
+            "text": "let a;"
+          }
+        ]
+      },
+      "book": "let a;"
+    },
+    "image": {
+      "node": {
+        "type": "image",
+        "attrs": {
+          "src": "https://exemple.org/a.png",
+          "alt": "Phare",
+          "caption": "Le phare"
+        }
+      },
+      "book": "Phare\nLe phare"
+    },
+    "footnote": {
+      "node": {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "Mot"
+          },
+          {
+            "type": "footnote",
+            "attrs": {
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Une note"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "book": "MotUne note"
+    },
+    "pageMention": {
+      "node": {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "pageMention",
+            "attrs": {
+              "pageId": "p",
+              "title": "Carnet"
+            }
+          }
+        ]
+      },
+      "book": "Carnet"
+    },
+    "personMention": {
+      "node": {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "personMention",
+            "attrs": {
+              "name": "Léa"
+            }
+          }
+        ]
+      },
+      "book": "@Léa"
+    },
+    "dateMention": {
+      "node": {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "Le "
+          },
+          {
+            "type": "dateMention",
+            "attrs": {
+              "date": "2026-03-12",
+              "time": null,
+              "reminder": "1d"
+            }
+          },
+          {
+            "type": "text",
+            "text": " au port"
+          }
+        ]
+      },
+      "book": "Le jeudi 12 mars 2026 au port"
+    },
+    "mathInline": {
+      "node": {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "mathInline",
+            "attrs": {
+              "latex": "a^2"
+            }
+          }
+        ]
+      },
+      "book": "a^2"
+    },
+    "mathBlock": {
+      "node": {
+        "type": "mathBlock",
+        "attrs": {
+          "latex": "b^2"
+        }
+      },
+      "book": "b^2"
+    },
+    "ingredients": {
+      "node": {
+        "type": "ingredients",
+        "attrs": {
+          "servings": 4,
+          "items": [
+            {
+              "qty": null,
+              "qtyMax": null,
+              "unit": "",
+              "text": "Pour la pâte :",
+              "section": true
+            },
+            {
+              "qty": 1500,
+              "qtyMax": null,
+              "unit": "g",
+              "text": "de farine"
+            },
+            {
+              "qty": 2,
+              "qtyMax": 3,
+              "unit": "",
+              "text": "œufs"
+            },
+            {
+              "qty": 0.5,
+              "qtyMax": null,
+              "unit": "",
+              "text": "citron"
+            },
+            {
+              "qty": null,
+              "qtyMax": null,
+              "unit": "",
+              "text": "sel"
+            }
+          ]
+        }
+      },
+      "book": "Personnes : 4\nPour la pâte :\n1 500 g de farine\n2–3 œufs\n½ citron\nsel"
+    },
+    "steps": {
+      "node": {
+        "type": "steps",
+        "attrs": {
+          "items": [
+            {
+              "id": "a",
+              "text": "Mélanger"
+            },
+            {
+              "id": "b",
+              "text": ""
+            },
+            {
+              "id": "c",
+              "text": "Cuire 12 min"
+            }
+          ]
+        }
+      },
+      "book": "Mélanger\nCuire 12 min"
+    },
+    "transcript": {
+      "node": {
+        "type": "transcript",
+        "attrs": {
+          "segments": [
+            {
+              "start": 3000,
+              "end": 5000,
+              "text": " Bonjour. "
+            },
+            {
+              "start": 3725000,
+              "end": 3726000,
+              "text": "Au revoir."
+            }
+          ]
+        }
+      },
+      "book": "[0:03] Bonjour.\n[1:02:05] Au revoir."
+    },
+    "attachment": {
+      "node": {
+        "type": "attachment",
+        "attrs": {
+          "id": "a",
+          "name": "plan.pdf",
+          "mime": "application/pdf",
+          "size": 2560
+        }
+      },
+      "book": "plan.pdf (2,5 Ko)"
+    },
+    "fileBox": {
+      "node": {
+        "type": "fileBox",
+        "attrs": {
+          "title": "Pièces"
+        },
+        "content": [
+          {
+            "type": "attachment",
+            "attrs": {
+              "id": "a",
+              "name": "plan.pdf",
+              "mime": "application/pdf",
+              "size": 2560
+            }
+          }
+        ]
+      },
+      "book": "Pièces\nplan.pdf (2,5 Ko)"
+    },
+    "pageLink": {
+      "node": {
+        "type": "pageLink",
+        "attrs": {
+          "pageId": "p",
+          "title": "Carnet"
+        }
+      },
+      "book": "Carnet"
+    },
+    "embed": {
+      "node": {
+        "type": "embed",
+        "attrs": {
+          "url": "https://exemple.org/film"
+        }
+      },
+      "book": "https://exemple.org/film"
+    },
+    "linkPreview": {
+      "node": {
+        "type": "linkPreview",
+        "attrs": {
+          "url": "https://exemple.org/a",
+          "status": "ready",
+          "title": null,
+          "siteTitle": "Article",
+          "description": "Un résumé"
+        }
+      },
+      "book": "Article\nUn résumé\nhttps://exemple.org/a"
+    },
+    "calc": {
+      "node": {
+        "type": "calc",
+        "attrs": {
+          "expr": "2+3"
+        }
+      },
+      "figure": true,
+      "book": "2+3"
+    },
+    "tracker": {
+      "node": {
+        "type": "tracker",
+        "attrs": {
+          "kind": "habit",
+          "title": "Lire",
+          "month": "2026-02",
+          "rows": [
+            {
+              "id": "r",
+              "label": "Roman"
+            },
+            {
+              "id": "v",
+              "label": ""
+            }
+          ],
+          "marks": {
+            "r": {
+              "2026-02-01": 1,
+              "2026-02-02": 1,
+              "2026-02-03": 1,
+              "2026-02-07": 1,
+              "2026-03-01": 1
+            }
+          }
+        }
+      },
+      "book": "Lire · février 2026\nHabitudes\nJours\nTotal\nRoman\n1–3, 7\n4/28"
+    },
+    "jiraIssue": {
+      "node": {
+        "type": "jiraIssue",
+        "attrs": {
+          "reference": "PAY-1",
+          "issue": {
+            "key": "PAY-1",
+            "summary": "Bouton inactif",
+            "url": "https://acme.example/browse/PAY-1",
+            "status": {
+              "name": "En cours"
+            },
+            "issueType": {
+              "name": "Bug"
+            },
+            "assignee": {
+              "name": "Camille"
+            },
+            "priority": {
+              "name": "Haute"
+            },
+            "dueDate": "2026-03-12"
+          }
+        }
+      },
+      "book": "PAY-1 — Bouton inactif\nEn cours · Bug · Camille · Haute\nhttps://acme.example/browse/PAY-1"
+    },
+    "jiraList": {
+      "node": {
+        "type": "jiraList",
+        "attrs": {
+          "source": {
+            "kind": "mine"
+          },
+          "result": {
+            "issues": [
+              {
+                "key": "PAY-1",
+                "summary": "Bouton inactif",
+                "url": "https://acme.example/browse/PAY-1",
+                "status": {
+                  "name": "En cours"
+                },
+                "issueType": {
+                  "name": "Bug"
+                },
+                "assignee": {
+                  "name": "Camille"
+                },
+                "priority": {
+                  "name": "Haute"
+                },
+                "dueDate": "2026-03-12"
+              }
+            ]
+          }
+        }
+      },
+      "book": "Mes tickets Jira\nPAY-1 — Bouton inactif (En cours · Camille · Haute · 12 mars 2026)"
+    },
+    "jiraBoard": {
+      "node": {
+        "type": "jiraBoard",
+        "attrs": {
+          "boardName": "Paiement",
+          "result": {
+            "board": {
+              "name": "Paiement",
+              "columns": [
+                {
+                  "name": "En cours",
+                  "issues": [
+                    {
+                      "key": "PAY-1",
+                      "summary": "Bouton inactif",
+                      "url": "https://acme.example/browse/PAY-1",
+                      "status": {
+                        "name": "En cours"
+                      },
+                      "issueType": {
+                        "name": "Bug"
+                      },
+                      "assignee": {
+                        "name": "Camille"
+                      },
+                      "priority": {
+                        "name": "Haute"
+                      },
+                      "dueDate": "2026-03-12"
+                    }
+                  ]
+                },
+                {
+                  "name": "Fini",
+                  "issues": []
+                }
+              ]
+            }
+          }
+        }
+      },
+      "book": "Paiement\nPAY-1 — Bouton inactif (En cours · Camille · Haute · 12 mars 2026)"
+    },
+    "githubIssue": {
+      "node": {
+        "type": "githubIssue",
+        "attrs": {
+          "reference": "o/r#1",
+          "issue": {
+            "title": "Panne",
+            "url": "https://github.com/o/r/issues/1",
+            "state": "closed",
+            "stateReason": "not-planned",
+            "labels": [
+              {
+                "name": "bug"
+              }
+            ],
+            "assignees": [
+              {
+                "login": "lea"
+              }
+            ]
+          }
+        }
+      },
+      "book": "o/r#1 — Panne\nNon prévue · bug · @lea\nhttps://github.com/o/r/issues/1"
+    },
+    "githubPullRequests": {
+      "node": {
+        "type": "githubPullRequests",
+        "attrs": {
+          "list": "authored",
+          "result": {
+            "items": [
+              {
+                "repo": "o/r",
+                "number": 7,
+                "title": "Corrige",
+                "author": "lea",
+                "url": "https://github.com/o/r/pull/7"
+              }
+            ]
+          }
+        }
+      },
+      "book": "GitHub · Les miennes\no/r#7 — Corrige (@lea)"
+    },
+    "confluencePage": {
+      "node": {
+        "type": "confluencePage",
+        "attrs": {
+          "page": {
+            "title": "Guide",
+            "url": "https://acme.example/wiki/1",
+            "space": {
+              "key": "DOC",
+              "name": "Docs"
+            },
+            "author": "Camille",
+            "modified": "2026-03-12T08:00:00Z"
+          }
+        }
+      },
+      "book": "Guide\nDocs · Camille · 12 mars 2026\nhttps://acme.example/wiki/1"
+    },
+    "confluenceList": {
+      "node": {
+        "type": "confluenceList",
+        "attrs": {
+          "kind": "watched",
+          "result": {
+            "pages": [
+              {
+                "title": "Guide",
+                "url": "https://acme.example/wiki/1",
+                "space": {
+                  "key": "DOC",
+                  "name": "Docs"
+                },
+                "author": "Camille",
+                "modified": "2026-03-12T08:00:00Z"
+              }
+            ]
+          }
+        }
+      },
+      "book": "Pages Confluence suivies\nGuide (Docs · Camille · 12 mars 2026)"
+    },
+    "databaseView": {
+      "node": {
+        "type": "databaseView",
+        "attrs": {
+          "pageId": "p"
+        }
+      },
+      "figure": true
+    },
+    "portfolioView": {
+      "node": {
+        "type": "portfolioView",
+        "attrs": {
+          "pageId": "p"
+        }
+      },
+      "figure": true
+    },
+    "whiteboardView": {
+      "node": {
+        "type": "whiteboardView",
+        "attrs": {
+          "pageId": "p"
+        }
+      },
+      "figure": true
+    },
+    "diagram": {
+      "node": {
+        "type": "diagram",
+        "attrs": {
+          "diagram": {
+            "mode": "flow",
+            "nodes": []
+          }
+        }
+      },
+      "figure": true
+    },
+    "drawing": {
+      "node": {
+        "type": "drawing",
+        "attrs": {
+          "strokes": [
+            {
+              "points": []
+            }
+          ]
+        }
+      },
+      "figure": true
+    },
+    "blockRef": {
+      "node": {
+        "type": "blockRef",
+        "attrs": {
+          "issue": "block",
+          "title": "Carnet"
+        }
+      },
+      "figure": true
+    },
+    "actionButton": {
+      "node": {
+        "type": "actionButton",
+        "attrs": {
+          "label": "Lancer"
+        }
+      },
+      "absent": "N'agit que dans l'application."
+    },
+    "tableOfContents": {
+      "node": {
+        "type": "tableOfContents"
+      },
+      "absent": "Le livre a sa propre table des matières."
+    },
+    "pageTree": {
+      "node": {
+        "type": "pageTree"
+      },
+      "absent": "Les pages du livre sont ses parties."
+    },
+    "mermaid": {
+      "node": {
+        "type": "mermaid",
+        "attrs": {
+          "code": "a-->b"
+        }
+      },
+      "absent": "Demande une image : #717."
+    },
+    "sheetChart": {
+      "node": {
+        "type": "sheetChart",
+        "attrs": {
+          "pageId": "p",
+          "chartId": "c"
+        }
+      },
+      "absent": "Demande une image : #717."
+    },
+    "databaseChart": {
+      "node": {
+        "type": "databaseChart",
+        "attrs": {
+          "pageId": "p"
+        }
+      },
+      "absent": "Demande une image : #717."
+    }
+  },
+  "dates": [
+    {
+      "attrs": {
+        "date": "2026-03-12",
+        "time": null
+      },
+      "fr": "jeudi 12 mars 2026",
+      "en": "Thursday, 12 March 2026",
+      "sr": "četvrtak, 12. mart 2026."
+    },
+    {
+      "attrs": {
+        "date": "2026-11-01",
+        "time": "09:30"
+      },
+      "fr": "dimanche 1 novembre 2026 à 09:30",
+      "en": "Sunday, 1 November 2026 at 09:30",
+      "sr": "nedelja, 1. novembar 2026. u 09:30"
+    }
+  ],
+  "quantities": [
+    [0.5, "", "½"],
+    [1.5, "", "1 ½"],
+    [0.33, "", "1/3"],
+    [2.67, "", "2 2/3"],
+    [1.98, "", "2"],
+    [2.02, "", "2"],
+    [1.6, "", "1,6"],
+    [0.125, "", "0,13"],
+    [37.5, "g", "38"],
+    [1.25, "kg", "1,3"],
+    [0.25, "L", "0,25"],
+    [12345, "g", "12 345"],
+    [10, "", "10"],
+    [3, "", "3"]
+  ]
+}

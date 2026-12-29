@@ -5,6 +5,7 @@
 //! l'exécute hors du fil de l'interface.
 
 pub mod assemble;
+pub mod cards;
 pub mod compose;
 pub mod convert;
 pub mod epub;
@@ -15,6 +16,7 @@ mod quotes;
 pub mod recipes;
 
 pub use assemble::{assemble, AssembleOptions};
+pub use cards::Texts;
 pub use compose::{compose, Composed, Output};
 
 /// Erreurs du livre (converties en codes dans `src-tauri/src/error.rs`).

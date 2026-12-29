@@ -12,6 +12,7 @@ import { saveFile } from '@/lib/files';
 import type { RecipeBookFormat } from '@/lib/recipes';
 import { toast } from '@/store/toasts';
 import { useWorkspace } from '@/store/workspace';
+import { bookTexts } from '@/features/book/bookTexts';
 import { recipeEntry, recipeSections } from './recipeBook';
 import './cooking.css';
 
@@ -80,6 +81,7 @@ export function RecipeBookDialog({ open, onClose }: { open: boolean; onClose: ()
         cover: cover ? firstPhoto : null,
         sections,
         contentsLabel: t('recipes.book.contents'),
+        texts: bookTexts(locale),
       });
       if (await saveFile(fileName(name), blob)) {
         toast(t('recipes.book.done', { count: chosen.length }), 'success');

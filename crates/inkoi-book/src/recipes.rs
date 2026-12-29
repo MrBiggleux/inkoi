@@ -18,6 +18,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::assemble::families;
+use crate::cards::Texts;
 use crate::convert::{self, Assets, ReadAttachment};
 use crate::model::{Block, Book, Inline, Labels, Layout, LayoutStyle, Part};
 
@@ -75,6 +76,9 @@ pub struct RecipeBook {
     pub sections: Vec<RecipeSection>,
     /// « Sommaire » dans la langue de l'interface.
     pub contents_label: String,
+    /// Mots et formats des fiches (dates, fichiers, liens…), dans la même langue (#718).
+    #[serde(default)]
+    pub texts: Texts,
 }
 
 /// Hauteur de la photo d'une fiche, en millimètres.
@@ -151,7 +155,7 @@ fn recipe_blocks(content: &Value, assets: &mut Assets, read_attachment: ReadAtta
 
 /// Construit le livre de recettes. `read_attachment` lit une pièce jointe par son identifiant.
 pub fn assemble_recipes(request: &RecipeBook, read_attachment: ReadAttachment<'_>) -> (Book, Assets) {
-    let mut assets = Assets::default();
+    let mut assets = Assets::new(request.texts.clone());
     let mut parts = Vec::new();
     let part = |role, title: &str, depth, blocks| Part {
         id: String::new(),

@@ -141,6 +141,8 @@ export const pages: Messages['pages'] = {
       block: 'Quote: this passage is no longer in “{title}”.',
       locked: 'Quote: this passage comes from a locked journal and is not shown here.',
     },
+    /** Écrits dans le livre, dans sa langue (`bookTexts`). */
+    texts: { servings: 'Serves: {count}', days: 'Days' },
     export: {
       button: 'Export to PDF…',
       title: 'Export the book “{title}”',
@@ -161,6 +163,10 @@ export const pages: Messages['pages'] = {
         frameGone: 'Whiteboard: this frame could not be found.',
         empty: 'Whiteboard: this whiteboard is empty.',
         unreadable: 'Whiteboard: its content could not be rendered.',
+      },
+      viewUnavailable: {
+        databaseView: 'Database: its content is not included in this book.',
+        portfolioView: 'Portfolio: its content is not included in this book.',
       },
       missingFigures: {
         one: '{count} block could not be shown ({parts}): a sentence replaces it in the book.',

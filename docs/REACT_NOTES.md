@@ -984,6 +984,11 @@ AttachmentsDialog.tsx`, M2.2). Des milliers de boutons tabulables rendraient la 
   liseuse pose le papier d'impression sous les dessins, dans du HTML que React n'a pas rendu (`dangerouslySetInnerHTML`) :
   aucun composant à qui passer une prop. `style={{ ['--book-paper' as string]: PRINT.paper }}` sur le conteneur la
   donne à toute la feuille de style en dessous. Côté Angular : `[style.--book-paper]="paper"`.
+- **Dépendre d'une valeur, pas de l'objet qui la porte** (`features/book/BookExportDialog.tsx`, #718). La demande
+  d'export a besoin de la langue du livre. `useCallback(…, [page])` la recréerait à chaque nouvel objet `page`, et
+  l'effet qui compose l'aperçu avec elle. La langue est donc lue avant (`const bookLanguage = page.content?.language`)
+  et c'est cette chaîne qui est une dépendance : React compare avec `Object.is`, deux chaînes égales ne relancent
+  rien. En C#, c'est la différence entre comparer deux `string` et deux références d'objet.
 - **Le gestionnaire clavier d'une carte qui contient un bouton** (`features/templates/TemplateBrowser.tsx`, lot W1.8).
   Une carte de « Mes modèles » s'ouvre avec Entrée ou Espace, et contient un bouton « Supprimer ». `onKeyDown` posé
   sur la carte reçoit aussi les touches frappées sur ce bouton, puisque l'évènement remonte : Entrée sur

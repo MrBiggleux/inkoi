@@ -3,6 +3,7 @@
  * l'interface. Lecture côté Rust (`inkoi_links::recipe`), réservée à l'internet public et
  * désactivée par défaut (`RECIPES_WEB_IMPORT_KEY`).
  */
+import type { BookTexts } from './backend';
 
 /** Réglage : `{ enabled: true }` permet la lecture des pages web. */
 export const RECIPES_WEB_IMPORT_KEY = 'recipes.webImport';
@@ -58,5 +59,7 @@ export interface RecipeBookRequest {
   /** Photo de couverture ; `null` : couverture dessinée (page de titre). */
   cover: string | null;
   sections: RecipeBookSection[];
+  /** Mots et formats des fiches, dans la même langue. */
+  texts: BookTexts;
   contentsLabel: string;
 }

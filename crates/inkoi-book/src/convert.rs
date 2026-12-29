@@ -1,8 +1,9 @@
 //! Documents (ProseMirror JSON) → blocs du livre.
 //!
 //! Le livre rend le texte et sa structure : paragraphes, titres, listes, citations, code,
-//! tableaux, images, notes de bas de page. Un bloc que le livre ne sait pas dessiner (base
-//! intégrée, carte Jira…) devient un paragraphe de son texte : **aucun mot n'est perdu**. Un
+//! tableaux, images, notes de bas de page. Un élément dont le contenu est dans ses attributs
+//! (date, recette, lien, carte Jira…) est lu par `cards.rs` ; un autre bloc que le livre ne connaît
+//! pas devient un paragraphe de son texte. Un
 //! tableau blanc, un diagramme ou un dessin est une image rendue par l'interface (`figures.rs`) ;
 //! une citation de bloc est déjà remplacée par le bloc cité (`quotes.rs`). Les images vont dans
 //! les fichiers virtuels du livre : celles rangées en pièces jointes
@@ -15,6 +16,7 @@ use std::collections::HashMap;
 use base64::Engine;
 use serde_json::Value;
 
+use crate::cards::{self, Texts};
 use crate::figures::{self, Figures};
 use crate::model::{Align, Block, Inline};
 
@@ -31,6 +33,8 @@ pub struct Assets {
     attachments: HashMap<String, Option<String>>,
     /// Tableaux blancs, diagrammes et dessins rendus par l'interface (#700, #709).
     pub(crate) figures: Option<Figures>,
+    /// Mots et formats du livre, dans sa langue (#718).
+    pub(crate) texts: Texts,
 }
 
 /// SVG : du XML dont la racine est `<svg` (après un prologue, un commentaire ou un `DOCTYPE`).
@@ -48,6 +52,14 @@ fn is_svg(bytes: &[u8]) -> bool {
 const MAX_IMAGE_BYTES: usize = 40 * 1024 * 1024;
 
 impl Assets {
+    /// Fichiers d'un livre qui écrit ses dates et ses mots avec `texts`.
+    pub(crate) fn new(texts: Texts) -> Self {
+        Self {
+            texts,
+            ..Self::default()
+        }
+    }
+
     /// Range une image déjà lue (pièce jointe) ; son format est reconnu à ses premiers octets.
     pub fn add_bytes(&mut self, bytes: Vec<u8>) -> Option<String> {
         let extension = match bytes.as_slice() {
@@ -132,15 +144,15 @@ fn align(node: &Value) -> Option<Align> {
 }
 
 /// Lien sûr pour un PDF : web et courriel seulement.
-fn safe_link(href: &str) -> Option<String> {
+pub(crate) fn safe_link(href: &str) -> Option<String> {
     let lower = href.trim().to_ascii_lowercase();
     (lower.starts_with("https://") || lower.starts_with("http://") || lower.starts_with("mailto:"))
         .then(|| href.trim().to_owned())
 }
 
 /// Texte simple d'un nœud (repli des blocs non rendus), blocs séparés par un retour.
-pub fn plain_text(node: &Value) -> String {
-    fn walk(node: &Value, out: &mut String) {
+pub fn plain_text(node: &Value, texts: &Texts) -> String {
+    fn walk(node: &Value, texts: &Texts, out: &mut String) {
         match kind(node) {
             "text" => out.push_str(node.get("text").and_then(Value::as_str).unwrap_or_default()),
             "hardBreak" => out.push('\n'),
@@ -150,6 +162,7 @@ pub fn plain_text(node: &Value) -> String {
                 out.push_str(attr_str(node, "name").unwrap_or_default());
             }
             "mathInline" | "mathBlock" => out.push_str(attr_str(node, "latex").unwrap_or_default()),
+            "dateMention" => out.push_str(&cards::date(node, texts)),
             "footnote" => {}
             "image" => out.push_str(
                 attr_str(node, "caption")
@@ -165,13 +178,13 @@ pub fn plain_text(node: &Value) -> String {
                     if block && i > 0 && !out.ends_with('\n') {
                         out.push('\n');
                     }
-                    walk(child, out);
+                    walk(child, texts, out);
                 }
             }
         }
     }
     let mut out = String::new();
-    walk(node, &mut out);
+    walk(node, texts, &mut out);
     out.trim().to_owned()
 }
 
@@ -196,8 +209,33 @@ fn index_mark(node: &Value) -> Option<&Value> {
     shown_marks(node).into_iter().find(|m| kind(m) == "indexTerm")
 }
 
+/// Texte avec les marques de son nœud (gras, lien…).
+fn marked(node: &Value, text: &str) -> Inline {
+    let marks = shown_marks(node);
+    let has = |t: &str| marks.iter().any(|m| kind(m) == t);
+    let link = marks
+        .iter()
+        .copied()
+        .find(|m| kind(m) == "link")
+        .and_then(|m| attr_str(m, "href"))
+        .and_then(safe_link);
+    Inline::Text {
+        text: text.to_owned(),
+        bold: has("bold"),
+        italic: has("italic"),
+        underline: has("underline"),
+        strike: has("strike"),
+        code: has("code"),
+        sup: has("superscript"),
+        // Les deux ensemble (deux appareils) : l'exposant seul, comme les exports
+        // (`scriptOf`, `src/features/export/prosemirror.ts`).
+        sub: has("subscript") && !has("superscript"),
+        link,
+    }
+}
+
 /// Éléments en ligne d'un paragraphe ou d'un titre.
-pub fn inlines(nodes: &[Value]) -> Vec<Inline> {
+pub fn inlines(nodes: &[Value], texts: &Texts) -> Vec<Inline> {
     let mut out = Vec::new();
     // Terme d'index en cours (L1.7) : une seule ancre pour une suite de textes marqués ensemble
     // (« **phare** des brumes » marqué d'un bloc).
@@ -236,27 +274,7 @@ pub fn inlines(nodes: &[Value]) -> Vec<Inline> {
                 if text.is_empty() {
                     continue;
                 }
-                let marks = shown_marks(node);
-                let has = |t: &str| marks.iter().any(|m| kind(m) == t);
-                let link = marks
-                    .iter()
-                    .copied()
-                    .find(|m| kind(m) == "link")
-                    .and_then(|m| attr_str(m, "href"))
-                    .and_then(safe_link);
-                out.push(Inline::Text {
-                    text: text.to_owned(),
-                    bold: has("bold"),
-                    italic: has("italic"),
-                    underline: has("underline"),
-                    strike: has("strike"),
-                    code: has("code"),
-                    sup: has("superscript"),
-                    // Les deux ensemble (deux appareils) : l'exposant seul, comme les exports
-                    // (`scriptOf`, `src/features/export/prosemirror.ts`).
-                    sub: has("subscript") && !has("superscript"),
-                    link,
-                });
+                out.push(marked(node, text));
             }
             "hardBreak" => out.push(Inline::Break),
             "footnote" => {
@@ -273,7 +291,7 @@ pub fn inlines(nodes: &[Value]) -> Vec<Inline> {
                     }
                 }
                 out.push(Inline::Note {
-                    inlines: inlines(content),
+                    inlines: inlines(content, texts),
                 });
                 if moved {
                     out.push(Inline::text(" "));
@@ -288,9 +306,15 @@ pub fn inlines(nodes: &[Value]) -> Vec<Inline> {
                 }
                 out.push(text);
             }
-            // Autres éléments en ligne (date, statut…) : leur texte.
+            "dateMention" => {
+                let date = cards::date(node, texts);
+                if !date.is_empty() {
+                    out.push(marked(node, &date));
+                }
+            }
+            // Autres éléments en ligne : leur texte.
             _ => {
-                let text = plain_text(node);
+                let text = plain_text(node, texts);
                 if !text.is_empty() {
                     out.push(Inline::text(text));
                 }
@@ -339,7 +363,7 @@ fn list_items(node: &Value, assets: &mut Assets, read: ReadAttachment<'_>) -> Ve
 fn block(node: &Value, assets: &mut Assets, read: ReadAttachment<'_>, out: &mut Vec<Block>) {
     match kind(node) {
         "paragraph" => out.push(Block::Paragraph {
-            inlines: inlines(children(node)),
+            inlines: inlines(children(node), &assets.texts),
             align: align(node),
             indent: attr(node, "indent")
                 .and_then(Value::as_f64)
@@ -349,7 +373,7 @@ fn block(node: &Value, assets: &mut Assets, read: ReadAttachment<'_>, out: &mut 
             level: attr(node, "level")
                 .and_then(Value::as_u64)
                 .map_or(1, |l| l.clamp(1, 3) as u8),
-            inlines: inlines(children(node)),
+            inlines: inlines(children(node), &assets.texts),
             align: align(node),
         }),
         "bulletList" | "taskList" | "bulletLog" => out.push(Block::List {
@@ -420,7 +444,7 @@ fn block(node: &Value, assets: &mut Assets, read: ReadAttachment<'_>, out: &mut 
         "details" => {
             for child in children(node) {
                 if kind(child) == "detailsSummary" {
-                    let summary = inlines(children(child));
+                    let summary = inlines(children(child), &assets.texts);
                     if !summary.is_empty() {
                         out.push(Block::Paragraph {
                             inlines: summary
@@ -441,20 +465,30 @@ fn block(node: &Value, assets: &mut Assets, read: ReadAttachment<'_>, out: &mut 
                 }
             }
         }
-        // Tableau blanc, diagramme (#700), dessin, citation sans bloc (#709) : rendus par
-        // l'interface ; sans elle, leur texte.
+        // Encart de fichiers (#295) : son titre, puis ses fichiers.
+        "fileBox" => {
+            out.extend(cards::file_box_title(node));
+            out.extend(blocks(children(node), assets, read));
+        }
+        // Tableau blanc, diagramme (#700), dessin, citation sans bloc (#709), calcul, vue de base,
+        // portfolio (#718) : rendus par l'interface ; sans elle, leur texte.
         _ if figures::is_figure(node) && assets.figures.is_some() => {
             out.extend(assets.figures.as_mut().and_then(|f| f.block(node)));
         }
         // Repères sans contenu propre dans un livre.
         "tableOfContents" | "pageTree" => {}
-        // Tout le reste : son texte, jamais perdu.
-        _ => {
-            let text = plain_text(node);
-            if !text.is_empty() {
-                out.push(Block::paragraph(text));
+        // N'agit que dans l'application.
+        "actionButton" => {}
+        _ => match cards::blocks(node, &assets.texts) {
+            Some(card) if !card.is_empty() => out.extend(card),
+            // Tout le reste : son texte.
+            _ => {
+                let text = plain_text(node, &assets.texts);
+                if !text.is_empty() {
+                    out.push(Block::paragraph(text));
+                }
             }
-        }
+        },
     }
 }
 
@@ -579,7 +613,10 @@ mod tests {
             { "type": "link", "attrs": { "href": "https://inkoi.app" } },
             { "type": "indexTerm", "attrs": { "entry": "phare" } }
         ]);
-        let inlines = inlines(&[json!({ "type": "text", "text": "phare", "marks": marks })]);
+        let inlines = inlines(
+            &[json!({ "type": "text", "text": "phare", "marks": marks })],
+            &Texts::default(),
+        );
         assert!(matches!(&inlines[0], Inline::IndexMark { entry, .. } if entry == "phare"));
         assert_eq!(
             inlines[1],
@@ -636,7 +673,10 @@ mod tests {
     }
 
     fn inlines_of(marks: Value) -> Vec<Inline> {
-        inlines(&[json!({ "type": "text", "text": "x", "marks": marks })])
+        inlines(
+            &[json!({ "type": "text", "text": "x", "marks": marks })],
+            &Texts::default(),
+        )
     }
 
     #[test]
