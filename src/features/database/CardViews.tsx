@@ -17,9 +17,9 @@ import { cellText, formatDate, titleProperty } from './values';
 
 /**
  * Vues en cartes d'une base (#288) : Galerie (cartes en grille), Liste (une ligne par page) et
- * Blog (image d'un côté ; titre, date, résumé et premières lignes de l'autre). Toutes trois
- * virtualisées dans le défilement de la page : seules les cartes visibles sont dessinées (et
- * chargent, au besoin, la première image de leur contenu).
+ * Blog (image d'un côté ; titre, date, résumé, premières lignes et propriétés de l'autre). Toutes
+ * trois virtualisées dans le défilement de la page : seules les cartes visibles sont dessinées
+ * (et chargent, au besoin, la première image de leur contenu).
  */
 
 /** Largeur minimale des cartes de la galerie et hauteur de leur image, par taille. */
@@ -294,6 +294,9 @@ const BlogPost = memo(function BlogPost({ row, view }: { row: Row; view: View })
   const description = descriptionProperty(db, view);
   const summary = description ? cellText(db, row, description) : '';
   const excerpt = row.preview?.text;
+  // Propriétés affichées de la vue, comme sur une carte de la galerie : sans la date ni le résumé,
+  // que le billet montre déjà à leur place.
+  const props = shownProperties(db, view, row, [view.groupBy, dateProperty?.id, description?.id]);
   return (
     <article
       className="blog-post"
@@ -310,6 +313,13 @@ const BlogPost = memo(function BlogPost({ row, view }: { row: Row; view: View })
         {date && <time className="blog-date faint">{date}</time>}
         {summary && <p className="blog-summary">{summary}</p>}
         {excerpt && excerpt !== summary && <p className="blog-excerpt faint">{excerpt}</p>}
+        {props.length > 0 && (
+          <div className="card-props">
+            {props.map((p) => (
+              <Cell key={p.id} row={row} property={p} variant="compact" />
+            ))}
+          </div>
+        )}
       </div>
     </article>
   );
