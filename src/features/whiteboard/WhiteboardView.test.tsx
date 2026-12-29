@@ -202,7 +202,8 @@ describe('ouvrir un tableau', () => {
 
   it('propose les outils de l’encre puis ceux des objets, et rien qui ne fasse rien', async () => {
     await mount(await makeBoard(FULL));
-    // § 7 : sélection, main, stylo, surligneur, gomme, lasso, post-it, forme, texte, connecteur.
+    // § 7 : sélection, main, stylo, surligneur, gomme, lasso, post-it, forme, texte, connecteur,
+    // décorations.
     expect(tools().map((button) => button.getAttribute('aria-label'))).toEqual([
       'Sélection : prendre un objet ou un tracé, ou en encadrer plusieurs, pour les déplacer',
       'Main : déplacer la vue',
@@ -214,6 +215,7 @@ describe('ouvrir un tableau', () => {
       'Forme',
       'Texte',
       'Connecteur : glisser d’un objet à un autre pour les relier, ou toucher l’un puis l’autre',
+      'Ajouter une décoration…',
       'Réglages de l’outil',
     ]);
     // Le stylo est choisi ; le zoom : pourcentage, tout afficher, mini-carte.
@@ -690,6 +692,7 @@ describe('tableau qui attend ses journaux', () => {
     expect(tools().map((b) => (b as HTMLButtonElement).disabled)).toEqual([
       true,
       false,
+      true,
       true,
       true,
       true,

@@ -87,14 +87,25 @@ export interface DecorRead {
 
 /** Images des décorations données, lues une fois chacune. */
 export async function decorImageData(decorations: readonly Decoration[]): Promise<DecorRead> {
-  const refs = [...new Set(decorations.filter((d) => d.type === 'image').map((d) => d.ref))];
+  const images = await readDecorImages(
+    decorations.filter((d) => d.type === 'image').map((d) => d.ref),
+  );
+  return { images, missing: missingDecorations(decorations, images) };
+}
+
+/** Images des pièces jointes données, lues une fois chacune ; une image illisible est omise. */
+export async function readDecorImages(
+  refs: Iterable<string>,
+  signal?: AbortSignal,
+): Promise<Map<string, DecorImage>> {
   const images = new Map<string, DecorImage>();
   // Une à la fois : une image tient en mémoire le temps d'être encodée.
-  for (const ref of refs) {
+  for (const ref of new Set(refs)) {
+    signal?.throwIfAborted();
     const image = await readDecorImage(ref);
     if (image) images.set(ref, image);
   }
-  return { images, missing: missingDecorations(decorations, images) };
+  return images;
 }
 
 /**

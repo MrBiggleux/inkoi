@@ -84,6 +84,7 @@ export const whiteboard = {
   bar: {
     label: 'Sélection',
     hue: 'Teinte',
+    tone: 'Teinte de la décoration',
     fill: 'Contour ou remplissage',
     outline: 'Contour',
     filled: 'Rempli',
@@ -129,9 +130,10 @@ export const whiteboard = {
     frameHint: 'Une zone titrée, qui entre dans le plan',
     shapes: 'Formes',
     library: 'Bibliothèque de formes',
-    media: 'Images',
+    media: 'Images et décorations',
     image: 'Image',
     imageHint: 'Depuis un fichier',
+    decorationHint: 'Autocollants, tampons, mes images',
     templates: 'Modèles',
     templateHints: {
       retrospective: 'Deux cadres, six post-its',
@@ -149,6 +151,7 @@ export const whiteboard = {
     text: 'Texte',
     image: 'Image',
     frame: 'Cadre',
+    decoration: 'Décoration',
     unknown: 'Objet créé par une version plus récente d’Inkoi',
     connector: 'Connecteur',
   },

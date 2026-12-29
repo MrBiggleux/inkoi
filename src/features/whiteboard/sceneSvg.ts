@@ -1,3 +1,4 @@
+import { imageDef, type DecorImages } from '@/features/export/decorations';
 import { strokeOutline } from '@/features/ink/strokes';
 import type { InkStroke } from '@/lib/types';
 import { pace, type Pace } from './pace';
@@ -20,6 +21,8 @@ export interface SvgOptions {
   /** Titre du fichier (`<title>`). */
   title?: string;
   images?: SceneImages;
+  /** Images posées comme des décorations, par pièce jointe : jamais aplaties sur un fond. */
+  decorImages?: DecorImages;
   /**
    * Pour pdfmake : graisse en mot (`bold`, seule lue par son moteur SVG), et chaque texte passé
    * par `text` (émojis retirés : la police du PDF n'en a pas).
@@ -162,6 +165,9 @@ const lineStart = (line: TextLine, anchor: 'start' | 'middle') =>
 export class SvgWriter {
   private out: string[] = [];
   private clips = 0;
+  /** Définitions déjà écrites : dessins des décorations, et nom de chaque image posée. */
+  private readonly arts = new Set<string>();
+  private readonly pictures = new Map<string, string>();
   private readonly pdf: SvgOptions['pdf'];
 
   constructor(private readonly options: SvgOptions) {
@@ -216,6 +222,44 @@ export class SvgWriter {
     this.out.push(`<path ${attrs.join(' ')}/>`);
   }
 
+  /** Place d'un dessin de `w` × `h` étiré à la taille d'une opération. */
+  private stretched(
+    op: { x: number; y: number; width: number; height: number },
+    w: number,
+    h: number,
+  ) {
+    // Cinq décimales : une échelle arrondie au centième déplacerait le bord d'un grand dessin.
+    const k = (v: number) => String(Number(v.toFixed(5)));
+    return `transform="translate(${n(op.x)} ${n(op.y)}) scale(${k(op.width / w)} ${k(op.height / h)})"`;
+  }
+
+  /** Motif intégré : ses définitions une fois par fichier, puis son dessin. */
+  private art(op: Extract<SceneOp, { type: 'art' }>) {
+    const { art } = op;
+    if (art.defs && !this.arts.has(art.defs)) {
+      this.arts.add(art.defs);
+      this.out.push(`<defs>${art.defs}</defs>`);
+    }
+    this.out.push(`<g ${this.stretched(op, art.width, art.height)}>${art.body}</g>`);
+  }
+
+  /** Image posée comme une décoration : écrite une fois, posée par `<use>` autant qu'il faut. */
+  private picture(op: Extract<SceneOp, { type: 'image' }>) {
+    const image = this.options.decorImages?.get(op.ref);
+    if (!image) return;
+    let id = this.pictures.get(op.ref);
+    if (!id) {
+      // Numérotée : aucun identifiant de pièce jointe n'entre dans le fichier.
+      id = `${this.options.ids ?? ''}i${this.pictures.size + 1}`;
+      this.pictures.set(op.ref, id);
+      this.out.push(`<defs>${imageDef(id, image)}</defs>`);
+    }
+    this.out.push(
+      `<g ${this.stretched(op, image.width, image.height)}>` +
+        `<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#${id}"/></g>`,
+    );
+  }
+
   /** Écrit une opération ; un groupe ouvre et ferme sa balise autour des siennes. */
   async op(op: SceneOp, step: () => Promise<void>): Promise<void> {
     switch (op.type) {
@@ -230,7 +274,10 @@ export class SvgWriter {
         this.out.push(`<path d="${d}" fill="${escapeXml(op.color)}"${opacity}/>`);
         return step();
       }
+      case 'art':
+        return this.art(op);
       case 'image': {
+        if (op.bare) return this.picture(op);
         const href = this.options.images?.get(op.ref);
         // Image absente : sa place reste (dessinée dessous par la scène), et l'export le dit.
         if (!href) return;

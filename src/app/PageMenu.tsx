@@ -235,7 +235,7 @@ export function PageMenu({ page, anchor, onClose, onRename, tree, onAddCover }: 
             onClick={run(() => setDialog({ type: 'cover', pageId: page.id }))}
           />
         )}
-        {(page.kind === 'document' || page.kind === 'notebook') && (
+        {(page.kind === 'document' || page.kind === 'notebook' || page.kind === 'whiteboard') && (
           <MenuItem
             icon={<Sticker size={15} />}
             label={t('decor.menu')}

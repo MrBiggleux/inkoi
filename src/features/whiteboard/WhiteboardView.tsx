@@ -22,11 +22,13 @@ import {
   type Point,
   type Transform,
 } from '@/features/ink/lasso';
+import { decodedSize } from '@/features/export/decorRaster';
 import { imageFiles, importPageImage } from '@/features/ink/pageImages';
 import { SelectionBox, type SelectionAction } from '@/features/ink/SelectionBox';
 import { AwaitingJournalNotice } from '@/features/sync/AwaitingJournalNotice';
 import { HIGHLIGHTERS } from '@/features/theme/contentColors';
 import { describeError, useLocale, useT } from '@/i18n';
+import { attachmentUrl } from '@/lib/attachments';
 import { backend } from '@/lib/backend';
 import { draggedFromApp } from '@/lib/dragOrigin';
 import { usePendingEdit } from '@/lib/hooks';
@@ -34,6 +36,7 @@ import { reducedMotion } from '@/lib/motion';
 import { isMac } from '@/lib/platform';
 import { matchesShortcut } from '@/lib/shortcuts';
 import type { InkStroke, Page } from '@/lib/types';
+import { useDecor, type DecorChoice } from '@/store/decor';
 import { useDevTools } from '@/store/devtools';
 import { useSearchTarget } from '@/store/searchTarget';
 import { toast, useToasts } from '@/store/toasts';
@@ -114,6 +117,8 @@ import { ObjectEditor } from './ObjectEditor';
 import {
   alignShift,
   copyObject,
+  newDecoration,
+  newDecorImage,
   newImage,
   newObject,
   restyleObject,
@@ -1035,6 +1040,43 @@ export function WhiteboardView({ page, onProbe }: Props) {
     },
     [session, locked, viewCentre, t],
   );
+
+  /**
+   * Pose le motif choisi dans la fenêtre des décorations (#701), au milieu de ce que l'on voit. Une
+   * image de « Mes images » est déjà une pièce jointe : seules ses proportions sont à lire.
+   */
+  const decorate = useCallback(
+    async ({ type, ref, tone }: DecorChoice) => {
+      if (!session || locked) return;
+      const centre = viewCentre();
+      let object: BoardObject;
+      if (type === 'image') {
+        const size = await attachmentUrl(ref)
+          .then(decodedSize)
+          .catch(() => null);
+        object = newDecorImage(ref, size ? size.height / size.width : 1, centre);
+      } else object = newDecoration(type, ref, tone, centre);
+      if (!insidePlane(objectBox(object))) return void toast(t('whiteboard.edge'));
+      void session.commit({ remove: [], put: [object] });
+      setTool('select');
+      setEditing(null);
+      setLinking(null);
+      setSelected([object.id]);
+      setStarted(true);
+    },
+    [session, locked, viewCentre, t],
+  );
+  // La fenêtre des décorations pose sur le tableau ouvert. Astuce React : l'effet rend la fonction
+  // qui le retire ; il se rejoue quand `decorate` change, et le store garde la fenêtre ouverte.
+  useEffect(() => {
+    if (!session || locked) return;
+    return useDecor.getState().register((choice) => void decorate(choice));
+  }, [session, locked, decorate]);
+  // Un tableau qui attend son journal ne se décore pas : une fenêtre demandée depuis le menu de la
+  // page ne s'ouvrira pas plus tard, devant une autre page.
+  useEffect(() => {
+    if (awaiting) useDecor.getState().closePicker();
+  }, [awaiting]);
 
   /**
    * Écrit le texte tapé dans un objet, ou l'étiquette d'un connecteur : les écritures d'une même
@@ -1959,6 +2001,7 @@ export function WhiteboardView({ page, onProbe }: Props) {
               onShape={setShape}
               penOnly={penOnly}
               onPenOnly={setPenOnly}
+              onDecor={useDecor.getState().openPicker}
               locked={locked}
             />
             <Corner

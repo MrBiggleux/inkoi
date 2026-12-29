@@ -11,6 +11,8 @@ export const MAX_DECORATIONS = 100;
 
 export const DECOR_TYPES = ['sticker', 'washi', 'stamp', 'image'] as const;
 export type DecorType = (typeof DECOR_TYPES)[number];
+/** Les motifs intégrés (`library.tsx`) : tout, sauf une image importée. */
+export type BuiltinType = Exclude<DecorType, 'image'>;
 
 /** Teintes, prises aux jetons du thème : la décoration suit le thème et le contraste élevé. */
 export const TONES = ['accent', 'ok', 'warn', 'error', 'muted'] as const;
@@ -78,11 +80,14 @@ export const DEFAULT_SIZE: Record<DecorType, number> = {
 };
 
 /** Rapport hauteur / largeur des motifs intégrés (les images gardent le leur). */
-export const ASPECT: Record<Exclude<DecorType, 'image'>, number> = {
+export const ASPECT: Record<BuiltinType, number> = {
   sticker: 1,
   washi: 0.2,
   stamp: 0.42,
 };
+
+/** Rotation d'une décoration posée : washi tape et tampon légèrement de biais, comme à la main. */
+export const TILT: Record<DecorType, number> = { sticker: 0, washi: -4, stamp: -6, image: 0 };
 
 export function createDecoration(
   type: DecorType,
@@ -91,9 +96,7 @@ export function createDecoration(
   at: { x: number; y: number },
   id: string = crypto.randomUUID(),
 ): Decoration {
-  // Une washi tape se pose légèrement de biais, comme à la main.
-  const rotate = type === 'washi' ? -4 : type === 'stamp' ? -6 : 0;
-  return { id, type, ref, tone, x: at.x, y: at.y, size: DEFAULT_SIZE[type], rotate };
+  return { id, type, ref, tone, x: at.x, y: at.y, size: DEFAULT_SIZE[type], rotate: TILT[type] };
 }
 
 /**

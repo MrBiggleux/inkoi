@@ -658,6 +658,49 @@ describe('lasso et sélection', () => {
     expect(b.hooks.onSelect).toHaveBeenLastCalledWith([]);
   });
 
+  it('de loin, une décoration est un aplat de sa teinte', async () => {
+    const styles = new Set<unknown>();
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
+      new Proxy(
+        {},
+        {
+          get: () => () => undefined,
+          set: (_, key, value) => (key === 'fillStyle' && styles.add(value), true),
+        },
+      ) as never,
+    );
+    // Chaque jeton a son nom pour valeur : le canevas dit lequel il a pris.
+    vi.stubGlobal('getComputedStyle', () => ({
+      color: 'encre',
+      getPropertyValue: (n: string) => n,
+    }));
+    const star = { id: 'd', type: 'decoration', decor: 'sticker', motif: 'star', tone: 'warn' };
+    const b = await board([{ ...star, z: 'a1', x: 100, y: 100, width: 110, height: 110 }]);
+    b.engine.setView({ zoom: 0.2, tx: 0, ty: 0 });
+    frames.run(2);
+    expect(styles).toContain('--warn');
+    expect(styles).not.toContain('--text-muted');
+  });
+
+  it('ombres suspendues le temps d’un zoom, pas d’un déplacement', async () => {
+    const b = await board(all);
+    const zooming = () => b.els.layer.classList.contains('zooming');
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    b.engine.setView({ zoom: 1, tx: 50, ty: 0 });
+    frames.run(2);
+    expect(zooming()).toBe(false);
+    b.engine.setView({ zoom: 0.9, tx: 50, ty: 0 });
+    frames.run(2);
+    vi.advanceTimersByTime(150);
+    // Le geste continue : elles attendent sa fin.
+    b.engine.setView({ zoom: 0.8, tx: 50, ty: 0 });
+    frames.run(2);
+    vi.advanceTimersByTime(150);
+    expect(zooming()).toBe(true);
+    vi.advanceTimersByTime(60);
+    expect(zooming()).toBe(false);
+  });
+
   it('pendant un geste sur la sélection, ses tracés quittent les tuiles sans rien écrire', async () => {
     const b = await board(all, { tool: 'lasso' });
     const ids = new Set(['s1', 's2']);

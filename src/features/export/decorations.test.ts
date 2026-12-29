@@ -83,6 +83,22 @@ describe('motifs intégrés aux couleurs d’impression', () => {
     expect(path.getAttribute('stroke')).toBe(DECOR_PRINT.dark.cut);
   });
 
+  it('PDF : le motif d’une bande en tracés à elle, que sa rotation emporte ; jamais un `<pattern>`', () => {
+    for (const motif of ['stripes', 'dots', 'grid', 'zigzag']) {
+      const svg = decorationsSvg([deco('w', 'washi', motif, 'ok', 100, 100, 260)], { pdf: true });
+      expect(svg, motif).not.toContain('<pattern');
+      // Toute adresse `url(#…)` qui reste est celle de la découpe.
+      expect(svg.match(/url\(#[^)]+\)/g), motif).toHaveLength(1);
+      // Bande de 250 × 50, cases de 16 : seize colonnes, quatre rangées, dans la découpe.
+      const tiles = xml(svg).querySelectorAll('g[clip-path] > g[transform]');
+      expect(tiles, motif).toHaveLength(64);
+      expect(tiles[63].getAttribute('transform'), motif).toBe('translate(240 48)');
+      expect(tiles[63].children, motif).toHaveLength(1);
+    }
+    // Ailleurs, le motif reste un motif : le fichier est plus court.
+    expect(decorationsSvg([deco('w', 'washi', 'dots', 'ok', 0, 0, 260)])).toContain('<pattern');
+  });
+
   it('deux washi tapes pareilles partagent leurs définitions ; deux teintes ont les leurs', () => {
     const same = decorationsSvg([
       deco('a', 'washi', 'dots', 'ok', 100, 100, 260),

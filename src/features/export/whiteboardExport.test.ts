@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as attachments from '@/lib/attachments';
 import { backend } from '@/lib/backend';
 import { useActiveBoard } from '@/features/whiteboard/activeBoard';
+import { buildScene, layBoard, readBoard } from '@/features/whiteboard/scene';
+import { DECOR_PRINT } from '@/features/theme/contentColors';
 import { exportBoard } from '@/features/whiteboard/test-fixtures/exportBoard';
 import { exportFormatsFor, exportPage } from './index';
 import { getFullPage } from './fullPage';
@@ -144,6 +146,119 @@ describe('tableau blanc : formats', () => {
       await expect(
         exportPage(board(), format, undefined, { signal: controller.signal }),
       ).rejects.toThrow('fermée');
+  });
+});
+
+describe('décorations d’un tableau blanc (#701)', () => {
+  const at = { x: 0, y: 0, width: 260, height: 52, rotate: -4 };
+  const washi = { ...at, type: 'decoration', decor: 'washi', motif: 'dots', tone: 'ok' };
+  const image = { type: 'image', ref: 'p.png', width: 100, ratio: 1, decor: true };
+  const decorated = () =>
+    board([
+      { ...washi, id: 'w1' },
+      { ...washi, id: 'w2', y: 200 },
+      { ...at, id: 't1', type: 'decoration', decor: 'stamp', motif: 'done', tone: 'error', y: 400 },
+      { ...image, id: 'i1', x: 50, y: 600 },
+      { ...image, id: 'i2', x: 250, y: 600 },
+      { ...image, id: 'i3', x: 450, y: 600, ref: 'absente.png' },
+    ]);
+
+  it('SVG : le dessin de l’écran en couleurs d’impression, chaque définition une fois', async () => {
+    attachmentsReadable(['p.png']);
+    const result = await exportPage(decorated(), 'svg');
+    const text = await result.data.text();
+    expect(text).not.toMatch(/var\(|currentColor|color-mix/);
+    expect(text).toContain('FAIT');
+    expect(text.match(/<clipPath /g)).toHaveLength(1);
+    // Posée deux fois, écrite une ; ni plaque, ni nom de pièce jointe.
+    expect(text.match(/data:image\/png;base64,/g)).toHaveLength(1);
+    expect(text.match(/<use /g)).toHaveLength(2);
+    expect(text).not.toContain('p.png');
+    expect(result.missingImages).toBe(1);
+    // Un fichier que tout logiciel sait lire.
+    const parsed = new DOMParser().parseFromString(text, 'image/svg+xml');
+    expect(parsed.querySelector('parsererror')).toBeNull();
+  });
+
+  it('chaque décoration sort dans sa teinte ; tampon du PDF dans une police standard', async () => {
+    const { prepareBoard } = await import('./whiteboard');
+    const art = async (tone: string, pdf: boolean) => {
+      const item = { ...at, id: 't', type: 'decoration', decor: 'stamp', motif: 'done', tone };
+      const { laid } = await prepareBoard({ schema: 1, items: [item] }, undefined, { pdf });
+      const [group] = buildScene(laid, { kind: 'board' }).ops;
+      const [op] = group.type === 'group' ? group.ops : [];
+      return op.type === 'art' ? op.art.body : '';
+    };
+    for (const tone of ['accent', 'ok', 'warn', 'error', 'muted'] as const)
+      expect(await art(tone, false)).toContain(`stroke="${DECOR_PRINT.light[tone]}"`);
+    expect(await art('ok', true)).toContain('font-family="Helvetica"');
+    expect(await art('ok', false)).not.toContain('Helvetica');
+  });
+
+  it('PNG et aperçu : l’image nue est décodée avec les autres', async () => {
+    attachmentsReadable(['p.png']);
+    vi.stubGlobal(
+      'Image',
+      class {
+        src = '';
+        naturalWidth = 1;
+        naturalHeight = 1;
+        decode = () => Promise.resolve();
+      },
+    );
+    const { sceneImages } = await import('./whiteboard');
+    const laid = layBoard(readBoard({ schema: 1, items: [{ ...image, id: 'i', x: 0, y: 0 }] }));
+    const { decoded, missing } = await sceneImages(buildScene(laid, { kind: 'board' }));
+    expect([...decoded.keys()]).toEqual(['p.png']);
+    expect(missing).toBe(0);
+  });
+
+  it('PDF : une image posée deux fois est lue à la taille de sa plus grande pose', async () => {
+    const { decorWidths, pdfPageSize } = await import('./whiteboard');
+    const items = [
+      { ...image, id: 'grande', x: 0, y: 0, width: 400 },
+      { ...image, id: 'petite', x: 900, y: 0, width: 50 },
+    ];
+    const scene = buildScene(layBoard(readBoard({ schema: 1, items })), { kind: 'board' });
+    const unit = pdfPageSize(scene).width / (scene.rect.x1 - scene.rect.x0);
+    expect(decorWidths([scene]).get('p.png')).toBeCloseTo(400 * unit);
+  });
+
+  it('annulé : la lecture des images de décoration s’arrête', async () => {
+    attachmentsReadable(['p.png']);
+    const { readDecorImages } = await import('./decorImages');
+    await expect(readDecorImages(['p.png'], AbortSignal.abort())).rejects.toThrow();
+    expect(attachments.attachmentUrl).not.toHaveBeenCalled();
+  });
+
+  it('impression : les images de deux feuilles ne se prennent pas leurs noms', async () => {
+    attachmentsReadable(['p.png']);
+    const frame = (id: string, x: number) => ({
+      id,
+      type: 'frame',
+      x,
+      y: 0,
+      width: 300,
+      height: 300,
+    });
+    const html = await printableHtml(
+      board([
+        frame('c1', 0),
+        frame('c2', 1000),
+        { ...image, id: 'i1', x: 100, y: 100 },
+        { ...image, id: 'i2', x: 1100, y: 100 },
+      ]),
+    );
+    const text = typeof html === 'string' ? html : JSON.stringify(html);
+    expect(text).toContain('#f1-i1');
+    expect(text).toContain('#f2-i1');
+  });
+
+  it('PDF : écrit sans erreur, l’image illisible comptée', async () => {
+    attachmentsReadable();
+    const result = await exportPage(decorated(), 'pdf');
+    expect((await PDFDocument.load(await result.data.arrayBuffer())).getPageCount()).toBe(1);
+    expect(result.missingImages).toBe(3);
   });
 });
 

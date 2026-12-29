@@ -112,7 +112,8 @@ function ownBox(item: Item): Bounds | null {
     case 'stroke':
       return strokeBox(item);
     case 'note':
-    case 'shape': {
+    case 'shape':
+    case 'decoration': {
       const box = cornerBox(item);
       return box && rotated(box, item);
     }

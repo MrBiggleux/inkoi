@@ -765,6 +765,71 @@
     },
     {
       "bounds": {
+        "maxX": 2181.4969948511243,
+        "maxY": 41.00500689349172,
+        "minX": 1918.5030051488757,
+        "minY": -29.005006893491718
+      },
+      "item": {
+        "decor": "washi",
+        "height": 52,
+        "id": "d",
+        "motif": "dots",
+        "rotate": -4,
+        "tone": "ok",
+        "type": "decoration",
+        "width": 260,
+        "x": 1920,
+        "y": -20
+      },
+      "outsidePlane": false,
+      "region": {
+        "rx": 1,
+        "ry": 0
+      }
+    },
+    {
+      "bounds": null,
+      "item": {
+        "decor": "sticker",
+        "id": "d-sans-boîte",
+        "motif": "star",
+        "type": "decoration",
+        "x": 10,
+        "y": 10
+      },
+      "outsidePlane": false,
+      "region": {
+        "rx": 0,
+        "ry": 0
+      }
+    },
+    {
+      "bounds": {
+        "maxX": 265.0,
+        "maxY": 210.0,
+        "minX": -65.0,
+        "minY": -10.000000000000014
+      },
+      "item": {
+        "decor": true,
+        "id": "i-décor",
+        "ratio": 1.5,
+        "ref": "a.png",
+        "rotate": 90,
+        "type": "image",
+        "width": 220,
+        "x": 100,
+        "y": 100
+      },
+      "outsidePlane": false,
+      "region": {
+        "rx": 0,
+        "ry": 0
+      }
+    },
+    {
+      "bounds": {
         "maxX": 2460.0,
         "maxY": 291.2,
         "minX": 2040.0,

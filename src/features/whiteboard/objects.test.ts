@@ -6,6 +6,8 @@ import {
   centreOf,
   copyObject,
   mergeText,
+  newDecoration,
+  newDecorImage,
   newImage,
   newObject,
   objectAt,
@@ -129,6 +131,62 @@ describe('objet neuf', () => {
     expect(newImage('a.png', Number.NaN, { x: 0, y: 0 }).raw.ratio).toBe(1);
     // Une image en hauteur est posée moins large.
     expect(newImage('a.png', 2, { x: 0, y: 0 }).raw.width).toBe(340);
+  });
+
+  it('décoration : un motif centré, à sa taille et à son biais, sans clé', () => {
+    const made = newDecoration('washi', 'dots', 'ok', { x: 100, y: 50 }, 'd');
+    expect(made.kind).toBe('decoration');
+    expect(made.raw).toEqual({
+      id: 'd',
+      type: 'decoration',
+      decor: 'washi',
+      motif: 'dots',
+      tone: 'ok',
+      x: -30,
+      y: 24,
+      width: 260,
+      height: 52,
+      rotate: -4,
+    });
+  });
+
+  it('image de « Mes images » : un objet image, sans plaque, à la taille d’une décoration', () => {
+    const wide = newDecorImage('a.png', 0.5, { x: 10, y: 20 }, 'i');
+    expect(wide).toMatchObject({ kind: 'image', bare: true, height: 110 });
+    expect(wide.raw).toEqual({
+      id: 'i',
+      type: 'image',
+      ref: 'a.png',
+      x: 10,
+      y: 20,
+      width: 220,
+      ratio: 0.5,
+      rotate: 0,
+      decor: true,
+    });
+    // Tout en hauteur : c'est sa hauteur qui fait 220.
+    expect(newDecorImage('a.png', 4, { x: 0, y: 0 })).toMatchObject({ width: 55, height: 220 });
+    expect(newImage('a.png', 1, { x: 0, y: 0 }).bare).toBe(false);
+  });
+});
+
+describe('décoration : les gestes et la barre', () => {
+  const stamp = newDecoration('stamp', 'done', 'accent', { x: 0, y: 0 }, 'd');
+
+  it('garde ses proportions par toute poignée, se tourne, se range par sa boîte tournée', () => {
+    const sized = resizeObject(stamp, { x: 1, y: 1 }, 90, 0);
+    expect(sized.width / sized.height!).toBeCloseTo(180 / 75.6, 2);
+    expect(sized.width).toBeGreaterThan(stamp.width);
+    const turned = transformObject(stamp, { ...IDENTITY, angle: Math.PI / 2 });
+    expect(turned.raw.rotate).toBe(84);
+    expect(turned.raw).not.toHaveProperty('fontSize');
+  });
+
+  it('sa teinte est un jeton du thème ; une teinte de post-it ne l’atteint pas, ni l’inverse', () => {
+    expect(restyleObject(stamp, { tone: 'error' }).raw).toMatchObject({ tone: 'error' });
+    expect(restyleObject(stamp, { hue: 'blue', bold: true })).toBe(stamp);
+    const sticky = newObject('note', { x: 0, y: 0 });
+    expect(restyleObject(sticky, { tone: 'error' })).toBe(sticky);
   });
 });
 

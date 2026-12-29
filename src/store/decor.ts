@@ -11,7 +11,7 @@ export interface DecorChoice {
 type Adder = (choice: DecorChoice) => void;
 
 interface DecorState {
-  /** Éditeur ouvert capable de poser une décoration (document ou carnet). */
+  /** Éditeur ouvert capable de poser une décoration (document, carnet ou tableau blanc). */
   adder: Adder | null;
   pickerOpen: boolean;
   /** Sélecteur demandé avant que l'éditeur de la page ne soit prêt (menu d'une autre page). */

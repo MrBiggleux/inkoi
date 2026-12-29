@@ -5,7 +5,7 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { shapeDef } from '@/features/diagram/library';
 import { FONT_STACKS } from '@/features/theme/tokens';
-import { WHITEBOARD_PRINT } from '@/features/theme/contentColors';
+import { DECOR_PRINT, WHITEBOARD_PRINT } from '@/features/theme/contentColors';
 import { attachmentUrl } from '@/lib/attachments';
 import { isAttachmentId } from '@/lib/attachmentId';
 import { pace, stopIfAborted } from '@/features/whiteboard/pace';
@@ -22,6 +22,7 @@ import {
   roundRect,
   sceneSize,
   type Board,
+  type DecorArt,
   type FontSpec,
   type LaidBoard,
   type Scene,
@@ -31,6 +32,8 @@ import {
 } from '@/features/whiteboard/scene';
 import { cssFont, ScenePainter, type PaintImages } from '@/features/whiteboard/scenePaint';
 import { sceneSvgParts, SvgWriter, type SceneImages } from '@/features/whiteboard/sceneSvg';
+import { pdfDecorImages, readDecorImages } from './decorImages';
+import { builtinArt } from './decorations';
 import { exportCanvas, type PngPlan } from './canvasLimit';
 import { escapeHtml } from './escape';
 import { rasterDataUrl } from './images';
@@ -227,6 +230,15 @@ export function iconPaths(shape: string): readonly string[] | null {
   return paths;
 }
 
+/**
+ * Dessin d'une décoration (#701), aux couleurs du papier blanc : celui des carnets exportés.
+ * `pdf` : le texte d'un tampon dans une police standard du PDF, comme dans un carnet.
+ */
+const decorArt =
+  (pdf: boolean): DecorArt =>
+  ({ decor, motif, tone }) =>
+    builtinArt({ type: decor, ref: motif, tone }, DECOR_PRINT.light, pdf);
+
 /* ── Images ─────────────────────────────────────────────────────────── */
 
 /**
@@ -307,7 +319,11 @@ export async function prepareBoard(
     measure = pdfMeasure(measure, pdfText);
   }
   stopIfAborted(signal);
-  const laid = await layBoardPaced(board, { look, measure, icon: iconPaths }, signal);
+  const laid = await layBoardPaced(
+    board,
+    { look, measure, icon: iconPaths, decor: decorArt(pdf) },
+    signal,
+  );
   return { laid, look };
 }
 
@@ -482,12 +498,15 @@ export async function encodePng(
 /**
  * Images d'une scène prêtes pour un canevas (PNG, aperçu d'un cadre dans un document) : lues, puis
  * décodées. `missing` : celles dont la pièce jointe est absente ou illisible, chacune une fois.
+ * Les images posées comme des décorations y sont aussi, lues telles quelles : un SVG reste net.
  */
 export async function sceneImages(
   scene: Scene,
   signal?: AbortSignal,
 ): Promise<{ decoded: Map<string, HTMLImageElement>; missing: number }> {
   const images = await readImages(scene.refs, signal);
+  for (const [ref, { href }] of await readDecorImages(scene.decorRefs, signal))
+    images.set(ref, href);
   const decoded = await decodeImages(images, signal);
   images.clear();
   return { decoded, missing: missingImages([scene], (ref) => decoded.has(ref)) };
@@ -521,10 +540,11 @@ async function png(scene: Scene, signal?: AbortSignal): Promise<WhiteboardResult
 
 async function svg(scene: Scene, title: string, signal?: AbortSignal): Promise<WhiteboardResult> {
   const images = await readImages(scene.refs, signal);
-  const parts = await sceneSvgParts(scene, { title, images, signal });
+  const decorImages = await readDecorImages(scene.decorRefs, signal);
+  const parts = await sceneSvgParts(scene, { title, images, decorImages, signal });
   return {
     data: new Blob(parts, { type: 'image/svg+xml' }),
-    missingImages: missingImages([scene], (ref) => images.has(ref)),
+    missingImages: missingImages([scene], (ref, bare) => (bare ? decorImages : images).has(ref)),
   };
 }
 
@@ -566,6 +586,22 @@ async function renderPdf(
   return fitSheetSizes(new Uint8Array(await blob.arrayBuffer()), sizes);
 }
 
+/** Largeur la plus grande, en points, à laquelle chaque image de décoration est posée. */
+export function decorWidths(scenes: readonly Scene[]): Map<string, number> {
+  const widths = new Map<string, number>();
+  for (const scene of scenes) {
+    const unit = pdfPageSize(scene).width / sceneSize(scene).width;
+    const visit = (ops: Scene['ops']) => {
+      for (const op of ops)
+        if (op.type === 'group') visit(op.ops);
+        else if (op.type === 'image' && op.bare)
+          widths.set(op.ref, Math.max(widths.get(op.ref) ?? 0, op.width * unit));
+    };
+    visit(scene.ops);
+  }
+  return widths;
+}
+
 async function pdf(
   scenes: Scene[],
   title: string,
@@ -584,13 +620,25 @@ async function pdf(
     WHITEBOARD_PRINT.paper,
   );
   read.clear();
-  const missing = missingImages(scenes, (ref) => images.has(ref));
+  // Une décoration garde sa transparence (couleurs et masque d'opacité), à la résolution de sa
+  // plus grande pose : aplatie sur le papier, elle cacherait ce qu'elle recouvre.
+  const decorImages = await pdfDecorImages(
+    await readDecorImages(new Set(scenes.flatMap((scene) => [...scene.decorRefs])), signal),
+    decorWidths(scenes),
+  );
+  const missing = missingImages(scenes, (ref, bare) => (bare ? decorImages : images).has(ref));
   const pages: Content[] = [];
   const timer = pace(signal);
   for (const [n, scene] of scenes.entries()) {
     stopIfAborted(signal);
     const { rect } = scene;
-    const body = await new SvgWriter({ images, pdf: { text: pdfText }, signal, timer }).body(scene);
+    const body = await new SvgWriter({
+      images,
+      decorImages,
+      pdf: { text: pdfText },
+      signal,
+      timer,
+    }).body(scene);
     pages.push({
       svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${rect.x0} ${rect.y0} ${rect.x1 - rect.x0} ${rect.y1 - rect.y0}">${body}</svg>`,
       width: sizes[n].width,
@@ -749,14 +797,24 @@ export async function whiteboardPrintHtml(
   const scenes = await pdfScenes(laid, scope, signal);
   const refs = new Set(scenes.flatMap((scene) => [...scene.refs]));
   const images = await readImages(refs, signal);
-  const missing = missingImages(scenes, (ref) => images.has(ref));
+  const decorImages = await readDecorImages(
+    new Set(scenes.flatMap((scene) => [...scene.decorRefs])),
+    signal,
+  );
+  const missing = missingImages(scenes, (ref, bare) => (bare ? decorImages : images).has(ref));
   const sheets: string[] = [];
   const timer = pace(signal);
   for (const [n, scene] of scenes.entries()) {
     const { rect } = scene;
     const { width, height } = sceneSize(scene);
     const label = scenes.length > 1 ? `${title} (${n + 1}/${scenes.length})` : title;
-    const body = await new SvgWriter({ images, signal, timer, ids: `f${n + 1}-` }).body(scene);
+    const body = await new SvgWriter({
+      images,
+      decorImages,
+      signal,
+      timer,
+      ids: `f${n + 1}-`,
+    }).body(scene);
     sheets.push(
       `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${rect.x0} ${rect.y0} ${width} ${height}"` +
         `${width > height ? ' class="landscape"' : ''} role="img" aria-label="${escapeHtml(label)}">${body}</svg>`,

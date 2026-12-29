@@ -1,14 +1,21 @@
+import { decorName } from '@/features/decor/labels';
 import { shapeLabel } from '@/features/diagram/labels';
 import { useT } from '@/i18n';
 import type { BoardConnector, BoardObject, ConnectorEnd } from './model';
 
 /**
  * Nom d'un objet pour un lecteur d'écran : son genre, suivi de son texte s'il en a un. Une forme
- * sans texte dit laquelle (« Forme : Serveur ») : un pictogramme n'a souvent rien d'autre.
+ * sans texte dit laquelle (« Forme : Serveur ») : un pictogramme n'a souvent rien d'autre. Une
+ * décoration aussi (« Autocollant : Étoile »).
  */
 export function useObjectName() {
   const t = useT();
   return (object: BoardObject) => {
+    if (object.kind === 'decoration') {
+      const label = t(`decor.types.${object.decor}`);
+      const text = decorName(t, object.decor, object.motif);
+      return text ? t('whiteboard.objects.withText', { label, text }) : label;
+    }
     const label = t(`whiteboard.objects.${object.kind}`);
     const text = object.text || (object.kind === 'shape' ? shapeLabel(t, object.shape) : '');
     return text ? t('whiteboard.objects.withText', { label, text }) : label;

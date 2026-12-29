@@ -186,6 +186,35 @@ describe('objets', () => {
   });
 });
 
+describe('décoration (#701)', () => {
+  const star = {
+    id: 'd',
+    type: 'decoration',
+    decor: 'sticker',
+    motif: 'star',
+    tone: 'warn',
+    x: 0,
+    y: 0,
+    width: 110,
+    height: 110,
+  };
+  it('lue avec son motif et sa teinte ; une teinte inconnue prend l’accent, sans être réécrite', () => {
+    expect(readObject(star)).toMatchObject({ kind: 'decoration', decor: 'sticker', motif: 'star' });
+    const odd = readObject({ ...star, tone: 'fuchsia' })!;
+    expect(odd.tone).toBe('accent');
+    expect(odd.raw.tone).toBe('fuchsia');
+  });
+  it('d’un genre inconnu ou sans motif : un objet inconnu, que rien n’écrit', () => {
+    for (const change of [
+      { decor: 'gommette' },
+      { decor: 'toString' },
+      { motif: '' },
+      { motif: 3 },
+    ])
+      expect(readObject({ ...star, ...change })!.kind).toBe('unknown');
+  });
+});
+
 describe('connecteur', () => {
   it('garde le dernier point connu de chaque bout', () => {
     const read = readConnector({

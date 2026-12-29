@@ -6,6 +6,7 @@ import {
   ImagePlus,
   RotateCcw,
   Search,
+  Sticker,
   StickyNote,
   Table2,
   Type,
@@ -24,6 +25,7 @@ import {
   type BoardTemplateId,
 } from '@/features/whiteboard/activeBoard';
 import { useT } from '@/i18n';
+import { useDecor } from '@/store/decor';
 import { useWorkspace } from '@/store/workspace';
 import './panels.css';
 
@@ -42,6 +44,9 @@ function moveBetweenItems(e: KeyboardEvent<HTMLElement>) {
     next.focus();
   }
 }
+
+/** Ouvre la fenêtre des décorations, qui pose sur le tableau ouvert. */
+const openPicker = () => useDecor.getState().openPicker();
 
 const TEMPLATE_ICONS: Record<BoardTemplateId, LucideIcon> = {
   retrospective: RotateCcw,
@@ -106,6 +111,13 @@ function BoardInsertPanel() {
             t('whiteboard.insert.image'),
             t('whiteboard.insert.imageHint'),
             board.pickImage,
+          )}
+          {item(
+            'decoration',
+            <Sticker size={16} />,
+            t('decor.title'),
+            t('whiteboard.insert.decorationHint'),
+            openPicker,
           )}
         </section>
         {/* Même motif que les sections du dessus : une ligne par modèle, son nom (celui du

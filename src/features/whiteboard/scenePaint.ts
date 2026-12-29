@@ -1,5 +1,5 @@
 import { pace } from './pace';
-import type { FontSpec, Scene, SceneOp } from './scene';
+import type { FontSpec, Scene, SceneArt, SceneOp } from './scene';
 import { inkPath, patternStep, patternTile } from './sceneSvg';
 
 /*
@@ -43,7 +43,20 @@ function cover(
   ctx.drawImage(image, (iw - sw) / 2, (ih - sh) / 2, sw, sh, x, y, width, height);
 }
 
+/** Marge d'un dessin posé sur le canevas : un contour qui touche le bord n'est pas rogné. */
+const ART_MARGIN = 4;
+
+/** Un dessin de décoration en image SVG, à la taille où il sera peint (en pixels). */
+function artSource(art: SceneArt, width: number, height: number): string {
+  const box = `${-ART_MARGIN} ${-ART_MARGIN} ${art.width + 2 * ART_MARGIN} ${art.height + 2 * ART_MARGIN}`;
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}" width="${width}" height="${height}" ` +
+    `preserveAspectRatio="none"><defs>${art.defs}</defs>${art.body}</svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
 export class ScenePainter {
+  private readonly arts = new Map<string, HTMLImageElement | null>();
   private readonly paths = new Map<string, Path2D>();
 
   constructor(
@@ -87,6 +100,37 @@ export class ScenePainter {
         );
       }
     }
+  }
+
+  /**
+   * Motif intégré : son SVG, décodé une fois par taille. Le canevas n'a pas de motif de découpe à
+   * lui pour une washi tape ; l'image, elle, est le dessin même de l'écran.
+   */
+  private async art(op: Extract<SceneOp, { type: 'art' }>) {
+    const kx = op.width / op.art.width;
+    const ky = op.height / op.art.height;
+    const width = op.width + 2 * ART_MARGIN * kx;
+    const height = op.height + 2 * ART_MARGIN * ky;
+    const { scale } = this.options;
+    const source = artSource(
+      op.art,
+      Math.max(1, Math.ceil(width * scale)),
+      Math.max(1, Math.ceil(height * scale)),
+    );
+    let image = this.arts.get(source);
+    if (image === undefined) {
+      image = new Image();
+      image.src = source;
+      try {
+        await image.decode();
+      } catch {
+        // Un dessin à nous se décode toujours ; sinon l'export continue sans lui.
+        image = null;
+      }
+      this.arts.set(source, image);
+    }
+    if (image)
+      this.ctx.drawImage(image, op.x - ART_MARGIN * kx, op.y - ART_MARGIN * ky, width, height);
   }
 
   private pattern(op: Extract<SceneOp, { type: 'pattern' }>) {
@@ -151,6 +195,8 @@ export class ScenePainter {
         ctx.globalAlpha = 1;
         return step();
       }
+      case 'art':
+        return this.art(op);
       case 'image': {
         const image = this.options.images?.get(op.ref);
         if (image) cover(ctx, image, op.x, op.y, op.width, op.height);

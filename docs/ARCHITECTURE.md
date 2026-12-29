@@ -2988,6 +2988,16 @@ synchronisation : [SYNC-FORMAT.md](SYNC-FORMAT.md) § 5, « Tableaux blancs ».
   Dans l'état Yjs, le point de chaque bout a son champ à lui (`from.point`, `to.point`, recomposés par le cœur à
   la lecture) : un bout rattaché sur un appareil n'est pas effacé par son ancien objet déplacé sur l'autre.
 
+  **Décorations** (lot W1.11, #701). La fenêtre est celle des carnets (`DecorPicker`, « Décorations de page » plus
+  bas) : la vue s'inscrit dans `store/decor.ts` et pose ce qu'on y choisit au milieu de ce que l'on voit. Un motif
+  intégré est un objet `decoration` (`newDecoration`), dessiné par `BuiltinArt` et `decor.css` ; une image de « Mes
+  images », un objet `image` marqué `decor` (`newDecorImage`). Leur teinte (`tone`) est un jeton du thème, réglé par un
+  bouton à lui dans la barre : ce n'est pas la teinte (`hue`) d'un post-it. À l'export, la scène porte le dessin des
+  carnets exportés (`builtinArt`, couleurs `DECOR_PRINT`) : opération `art`, écrite telle quelle en SVG, passée par une
+  image SVG décodée pour le PNG. Les images de décoration sont lues à part (`Scene.decorRefs`) : jamais aplaties sur
+  un fond, opacité en masque dans le PDF (`pdfDecorImages`). Pendant un zoom, l'ombre des motifs est suspendue
+  (`.zooming`, posée par le moteur) : WebKit recalcule un filtre à chaque échelle.
+
   **Bibliothèque de formes** (lot W1.4) : `ShapePalette` des diagrammes, posée dans l'onglet Insérer par
   `ShapeLibrary.tsx`, chargée à la demande (sa feuille, `shapePalette.css`, est à elle pour ne pas tirer
   `diagram.css`). Un clic pose la forme au milieu de la vue, un glisser là où on la lâche : `SHAPE_DRAG_TYPE`
@@ -4276,7 +4286,9 @@ bornées à la lecture.
     l'ardoise, liseré blanc partout ; 3:1 sur chaque papier et sur le liseré, testé), mélange `color-mix` du papier
     d'une washi tape calculé, identifiants de `useId` remplacés par un nom tiré du motif et de sa teinte (deux
     dessins du même nom sont identiques). Un essai refuse tout `var(…)`, `currentColor` ou `color-mix` resté dans
-    une sortie. L'ombre portée de l'écran (`drop-shadow`) n'est pas reprise.
+    une sortie. L'ombre portée de l'écran (`drop-shadow`) n'est pas reprise. Dans un PDF, le motif d'une washi tape
+    est écrit case par case (`spreadPatterns`) : pdfmake pose un `<pattern>` sans tenir compte de la rotation ni de
+    l'échelle du groupe translucide où il se trouve, et le motif ne suivait pas la bande.
   - **Tampons** : texte traduit et date dans la langue de l'interface au moment de l'export. Dans le PDF, pdfmake ne
     sait pas charger Roboto dans un SVG : le texte passe par Helvetica, police standard qui n'a que les lettres de
     WinAnsi. « Đ » y devient « Ð », sa jumelle (`pdfStampText`) ; un essai vérifie que chaque tampon et chaque mois,

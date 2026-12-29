@@ -101,6 +101,17 @@ export type SceneOp =
       y: number;
       width: number;
       height: number;
+      /** Posée comme une décoration : telle quelle, transparence comprise (`decorRefs`). */
+      bare?: boolean;
+    }
+  | {
+      type: 'art';
+      /** Dessin d'une décoration, étiré à `width` × `height`. */
+      art: SceneArt;
+      x: number;
+      y: number;
+      width: number;
+      height: number;
     }
   | {
       type: 'icon';
@@ -131,6 +142,15 @@ export type SceneOp =
       ops: SceneOp[];
     };
 
+/** Dessin d'un motif intégré, aux couleurs d'impression, dans son propre repère (0, 0, …). */
+export interface SceneArt {
+  width: number;
+  height: number;
+  /** Définitions SVG (découpe et motif d'une washi tape), à n'écrire qu'une fois par fichier. */
+  defs: string;
+  body: string;
+}
+
 /** Un morceau de tableau prêt à dessiner, en unités du plan (une unité : un pixel CSS à 100 %). */
 export interface Scene {
   /** Ce qui sort : rectangle du plan, marges comprises. */
@@ -140,6 +160,8 @@ export interface Scene {
   ops: SceneOp[];
   /** Pièces jointes des images à lire. */
   refs: Set<string>;
+  /** Celles des images posées comme des décorations : lues sans rien aplatir. */
+  decorRefs: Set<string>;
   /** Rien à dessiner (tableau vide, sélection vide) : une feuille blanche à sa place. */
   empty: boolean;
 }
@@ -412,10 +434,17 @@ interface Laid {
 /** Tracés du pictogramme d'une forme `icon` (lus par l'appelant, `iconPaths`) ; `null` sans. */
 export type IconPaths = (shape: string) => readonly string[] | null;
 
+/**
+ * Dessin d'une décoration (lu par l'appelant : `builtinArt` des exports, le même que pour un
+ * carnet) ; `null` sans lui, quand seule la taille compte.
+ */
+export type DecorArt = (object: BoardObject) => SceneArt | null;
+
 interface Context {
   look: SceneLook;
   measure: TextMeasure;
   icon: IconPaths;
+  decor: DecorArt;
 }
 
 function layoutNote(object: BoardObject, ctx: Context): Laid {
@@ -470,8 +499,33 @@ function layoutText(object: BoardObject, ctx: Context): Laid {
   };
 }
 
+/** Motif intégré, à la taille de sa boîte : une washi tape s'y étire, le reste y tient entier. */
+function layoutDecoration(object: BoardObject, ctx: Context): Laid {
+  const height = object.height ?? 0;
+  const art = ctx.decor(object);
+  if (!art) return { ops: [], height, extra: null };
+  const k = Math.min(object.width / art.width, height / art.height);
+  const [w, h] =
+    object.decor === 'washi' ? [object.width, height] : [art.width * k, art.height * k];
+  return {
+    ops: [
+      { type: 'art', art, x: (object.width - w) / 2, y: (height - h) / 2, width: w, height: h },
+    ],
+    height,
+    extra: null,
+  };
+}
+
 function layoutImage(object: BoardObject, ctx: Context): Laid {
   const height = object.height ?? 0;
+  if (object.bare) {
+    const { id, ref, width } = object;
+    return {
+      ops: [{ type: 'image', id, ref, x: 0, y: 0, width, height, bare: true }],
+      height,
+      extra: null,
+    };
+  }
   const r = ctx.look.radiusSm;
   return {
     ops: [
@@ -722,6 +776,8 @@ function layoutObject(object: BoardObject, ctx: Context): Laid {
       return layoutText(object, ctx);
     case 'image':
       return layoutImage(object, ctx);
+    case 'decoration':
+      return layoutDecoration(object, ctx);
     case 'frame':
       return layoutFrame(object, ctx);
     case 'shape':
@@ -876,6 +932,7 @@ export interface SceneOptions {
   look?: SceneLook;
   measure?: TextMeasure;
   icon?: IconPaths;
+  decor?: DecorArt;
 }
 
 /** Un objet mis en page : sa matrice, ce qu'il dessine, et ce qu'il occupe dans le plan. */
@@ -907,6 +964,7 @@ function* layingOut(board: Board, options: SceneOptions, done: (laid: LaidBoard)
     look: options.look ?? DEFAULT_LOOK,
     measure: options.measure ?? ESTIMATE,
     icon: options.icon ?? (() => null),
+    decor: options.decor ?? (() => null),
   };
   const placed = new Map<string, Placed>();
   const heights = new Map<string, number>();
@@ -1068,12 +1126,14 @@ export function buildScene(laid: LaidBoard, scope: SceneScope): Scene {
     ops.push({ type: 'group', matrix: titleOf.matrix, ops: [titleOf.laid.title] });
 
   const refs = new Set<string>();
-  collectRefs(ops, refs);
+  const decorRefs = new Set<string>();
+  collectRefs(ops, refs, decorRefs);
   return {
     rect,
     paper: P.paper,
     ops,
     refs,
+    decorRefs,
     empty: !content.length,
   };
 }
@@ -1084,14 +1144,15 @@ function emptyScene(): Scene {
     paper: P.paper,
     ops: [],
     refs: new Set(),
+    decorRefs: new Set(),
     empty: true,
   };
 }
 
-function collectRefs(ops: readonly SceneOp[], refs: Set<string>) {
+function collectRefs(ops: readonly SceneOp[], refs: Set<string>, decorRefs: Set<string>) {
   for (const op of ops) {
-    if (op.type === 'image' && op.ref) refs.add(op.ref);
-    else if (op.type === 'group') collectRefs(op.ops, refs);
+    if (op.type === 'image' && op.ref) (op.bare ? decorRefs : refs).add(op.ref);
+    else if (op.type === 'group') collectRefs(op.ops, refs, decorRefs);
   }
 }
 
@@ -1099,11 +1160,14 @@ function collectRefs(ops: readonly SceneOp[], refs: Set<string>) {
  * Images de scènes qui ne trouvent pas leurs données (à dire, comme les décorations), chacune
  * comptée une fois même si plusieurs pages la portent.
  */
-export function missingImages(scenes: readonly Scene[], found: (ref: string) => boolean): number {
+export function missingImages(
+  scenes: readonly Scene[],
+  found: (ref: string, bare: boolean) => boolean,
+): number {
   const missing = new Set<string>();
   const visit = (ops: readonly SceneOp[]) => {
     for (const op of ops) {
-      if (op.type === 'image' && !found(op.ref)) missing.add(op.id);
+      if (op.type === 'image' && !found(op.ref, !!op.bare)) missing.add(op.id);
       else if (op.type === 'group') visit(op.ops);
     }
   };

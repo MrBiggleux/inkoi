@@ -256,6 +256,7 @@ describe('tableau blanc : une page', () => {
       t('shell.pageMenu.duplicate'),
       t('shell.pageMenu.newInside'),
       t('library.cover.edit'),
+      t('decor.menu'),
       t('shell.pageMenu.versions'),
     ];
     const menu = await labels(board);

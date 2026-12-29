@@ -1,4 +1,5 @@
 import { pointInPolygon, transformPoint, type Point, type Transform } from '@/features/ink/lasso';
+import { ASPECT, DEFAULT_SIZE, TILT, type BuiltinType, type Tone } from '@/features/decor/model';
 import type { DiagramHue } from '@/features/diagram/model';
 import type { Rect } from './geometry';
 import {
@@ -154,9 +155,12 @@ export function newObject(
   });
 }
 
+const safeRatio = (ratio: number) =>
+  Number.isFinite(ratio) && ratio > 0 ? Math.min(20, Math.max(0.05, ratio)) : 1;
+
 /** Image neuve : une pièce jointe (ADR 0020), placée par son centre. */
 export function newImage(ref: string, ratio: number, centre: Point, id?: string): BoardObject {
-  const safe = Number.isFinite(ratio) && ratio > 0 ? Math.min(20, Math.max(0.05, ratio)) : 1;
+  const safe = safeRatio(ratio);
   return reread({
     id: id ?? crypto.randomUUID(),
     type: 'image',
@@ -166,6 +170,47 @@ export function newImage(ref: string, ratio: number, centre: Point, id?: string)
     width: safe > 1.2 ? 340 : 480,
     ratio: safe,
     rotate: 0,
+  });
+}
+
+/**
+ * Décoration neuve (#701) : un motif intégré, centré sur un point, à la taille et au biais qu'il
+ * prend dans un carnet. Sans clé `z` : le cœur la pose devant.
+ */
+export function newDecoration(
+  decor: BuiltinType,
+  motif: string,
+  tone: Tone,
+  centre: Point,
+  id?: string,
+): BoardObject {
+  const width = DEFAULT_SIZE[decor];
+  const height = round(width * ASPECT[decor]);
+  return reread({
+    id: id ?? crypto.randomUUID(),
+    type: 'decoration',
+    decor,
+    motif,
+    tone,
+    x: round(centre.x - width / 2),
+    y: round(centre.y - height / 2),
+    width,
+    height,
+    rotate: TILT[decor],
+  });
+}
+
+/**
+ * Image de « Mes images » posée comme une décoration : un objet image ordinaire (sa pièce jointe
+ * suit donc le tableau), plus petit et marqué `decor`, qui se dessine sans plaque derrière elle.
+ */
+export function newDecorImage(ref: string, ratio: number, centre: Point, id?: string): BoardObject {
+  const safe = safeRatio(ratio);
+  return reread({
+    ...newImage(ref, safe, centre, id).raw,
+    // Son plus grand côté à la taille d'une décoration : une image étroite ne tient pas l'écran.
+    width: round(DEFAULT_SIZE.image / Math.max(1, safe)),
+    decor: true,
   });
 }
 
@@ -214,6 +259,8 @@ function placed(object: BoardObject, centre: Point, width: number, height: numbe
 }
 
 const canRotate = (kind: ObjectKind) => kind !== 'frame' && kind !== 'unknown';
+/** Objets dont les proportions sont celles de leur dessin : leurs coins seuls se tirent. */
+export const keepsRatio = (kind: ObjectKind) => kind === 'image' || kind === 'decoration';
 const hasFont = (kind: ObjectKind) => kind === 'note' || kind === 'shape' || kind === 'text';
 
 /**
@@ -248,7 +295,7 @@ export interface Handle {
  * Redimensionne un objet seul par une poignée : le côté opposé ne bouge pas, dans le repère de
  * l'objet (sa rotation comprise). `dx`, `dy` : le déplacement du pointeur, dans le plan.
  * - post-it, forme, cadre : libre ; `keepRatio` garde les proportions ;
- * - image : proportions toujours gardées (le format ne porte que sa largeur) ;
+ * - image, décoration : proportions toujours gardées ;
  * - texte : les côtés changent la largeur (il grandit vers le bas), les coins l'échelle.
  */
 export function resizeObject(
@@ -269,7 +316,7 @@ export function resizeObject(
   let width = Math.max(MIN_SIDE, object.width + handle.x * lx);
   let tall = Math.max(MIN_SIDE, height + handle.y * ly);
   const text = object.kind === 'text';
-  const scaled = object.kind === 'image' || keepRatio || (text && handle.x !== 0 && handle.y !== 0);
+  const scaled = keepsRatio(object.kind) || keepRatio || (text && handle.x !== 0 && handle.y !== 0);
   let scale = 1;
   if (text && !scaled) tall = height;
   else if (scaled) {
@@ -299,6 +346,8 @@ export interface ObjectStyle {
   bold?: boolean;
   fontSize?: number;
   font?: TextFont;
+  /** Teinte d'une décoration : un jeton du thème, pas une teinte de diagramme. */
+  tone?: Tone;
 }
 
 /** Ce qu'un type d'objet accepte de la barre : rien n'est écrit dans un champ qu'il n'a pas. */
@@ -308,6 +357,7 @@ export const STYLABLE: Record<ObjectKind, readonly (keyof ObjectStyle)[]> = {
   text: ['hue', 'bold', 'fontSize', 'font'],
   frame: ['hue'],
   image: [],
+  decoration: ['tone'],
   unknown: [],
 };
 

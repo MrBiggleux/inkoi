@@ -1,4 +1,7 @@
 import { memo, type CSSProperties, type ReactNode } from 'react';
+import '@/features/decor/decor.css';
+import { BuiltinArt } from '@/features/decor/library';
+import { TONE_VAR } from '@/features/decor/motifs';
 import { linkPath } from '@/features/diagram/edgeGeometry';
 import { compartments, shapeDef } from '@/features/diagram/library';
 import { shapeGeometry } from '@/features/diagram/shapes';
@@ -17,7 +20,7 @@ import { useConnectorName, useObjectName } from './objectName';
 
 /*
  * Objets d'un tableau blanc, montés seulement près de l'écran (ADR 0023 § 6) : post-its, formes,
- * textes, images, cadres, connecteurs, et la boîte en pointillés d'un objet inconnu (§ 3). Cette
+ * textes, images, décorations, cadres, connecteurs, et la boîte en pointillés d'un objet inconnu (§ 3). Cette
  * couche les montre à leur place, sous l'encre, sans recevoir le pointeur : la sélection et ses
  * gestes sont au-dessus (`SelectionTools.tsx`), et l'objet en cours d'écriture y est monté à part
  * (`ObjectView` avec son champ). Chacun dit ce qu'il est à un lecteur d'écran.
@@ -44,10 +47,13 @@ const fontOf = (raw: unknown): string | undefined =>
     ? FONT_STACKS[raw as FontStack]
     : undefined;
 
-function Picture({ id }: { id: string }) {
+function Picture({ id, bare }: { id: string; bare: boolean }) {
   // Seul un identifiant de pièce jointe est demandé au moteur (ADR 0020) ; autre chose : un aplat.
   const url = useAttachmentUrl(isAttachmentId(id) ? id : undefined);
-  return url ? <img src={url} alt="" draggable={false} /> : null;
+  if (url)
+    return <img src={url} className={bare ? 'decor-art' : undefined} alt="" draggable={false} />;
+  // Sans plaque derrière elle, une image pas encore là ne laisserait rien voir : son contour.
+  return bare ? <span className="decor-art decor-missing" /> : null;
 }
 
 export const ObjectView = memo(function ObjectView({
@@ -94,8 +100,19 @@ export const ObjectView = memo(function ObjectView({
     );
   if (kind === 'image')
     return (
-      <div {...common}>
-        <Picture id={object.ref} />
+      <div {...common} className={`${classes}${object.bare ? ' bare' : ''}`}>
+        <Picture id={object.ref} bare={object.bare} />
+      </div>
+    );
+  if (kind === 'decoration')
+    // `decor-<genre>` : l'ombre du motif, réglée par `decor.css` comme sur une page de carnet.
+    return (
+      <div
+        {...common}
+        className={`${classes} decor-${object.decor}`}
+        style={{ ...style, color: TONE_VAR[object.tone] }}
+      >
+        <BuiltinArt type={object.decor} motif={object.motif} />
       </div>
     );
   if (kind === 'shape' && object.height !== null) {

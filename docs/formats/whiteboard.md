@@ -1,7 +1,7 @@
 # Format des tableaux blancs (`schema: 1`)
 
 Contenu JSON d'une page de type `whiteboard` (ADR 0023 § 3, lot W1.1, #619) : un plan sans pages, où l'on pose
-des tracés, des post-its, des formes, des textes, des images, des cadres et des connecteurs. Le cœur Rust en est
+des tracés, des post-its, des formes, des textes, des images, des décorations, des cadres et des connecteurs. Le cœur Rust en est
 la source de vérité : il valide le contenu, range les objets, tient l'empilement et les bornes, et dit quels bouts
 de connecteur ont disparu (`crates/inkoi-core/src/whiteboard.rs`, `content.rs`). La vue (`src/features/whiteboard/`,
 lots W1.2 à W1.4, #620 à #622) le lit par régions et l'écrit objet par objet (« Ce que fait la vue », plus bas).
@@ -77,6 +77,21 @@ lots W1.2 à W1.4, #620 à #622) le lit par régions et l'écrit objet par objet
       "y": 120,
       "width": 400,
       "ratio": 0.75,
+      "rotate": 0,
+      // "decor": true : posée comme une décoration, sans plaque derrière elle (« Décorations »).
+    },
+    // Décoration (#701) : un motif de la bibliothèque des carnets, dans une teinte du thème.
+    {
+      "id": "d1",
+      "type": "decoration",
+      "z": "a4V",
+      "decor": "sticker", // sticker, washi, stamp
+      "motif": "star",
+      "tone": "warn", // accent, ok, warn, error, muted
+      "x": 240,
+      "y": -30,
+      "width": 110,
+      "height": 110,
       "rotate": 0,
     },
     // Cadre : un rectangle titré ; il ne possède rien, son contenu se lit à la position.
@@ -161,6 +176,7 @@ le même texte.
 | ----------------- | ---------------------------------------------------------- | --------------------------------------------------------- |
 | Tracé             | centre de la boîte de ses points, épaisseur comprise       | exactes                                                   |
 | Post-it, forme    | centre de sa boîte (`x`, `y`, `width`, `height`)           | exactes, rotation comprise                                |
+| Décoration        | centre de sa boîte                                         | exactes, rotation comprise                                |
 | Image             | son centre (`x`, `y`), hauteur `width × ratio`             | exactes, rotation comprise                                |
 | Texte             | son coin haut gauche                                       | approchées : une ligne de haut (`fontSize × 1,3`)         |
 | Cadre, connecteur | aucune : dans l'enveloppe                                  | celles du cadre ; un connecteur n'entre dans aucune borne |
@@ -250,6 +266,26 @@ bounds }`, sans ses objets. `bounds` (`minX`, `minY`, `maxX`, `maxY`) est absent
   qui n'est pas une liste, page légère), un objet sans identifiant ou nommé deux fois (`invalidContent`), un
   schéma plus récent (`readOnlyContent`), une page `pageId` absente ou à la corbeille (`pageNotFound`). La page
   `pageId` n'est pas touchée. La réponse est la page légère du tableau.
+
+## Décorations (lot W1.11, #701)
+
+Autocollants, washi tapes et tampons sont un **type d'objet à part**, `decoration` ; une image de « Mes images » est
+un **objet `image` ordinaire**, marqué `decor`. Le motif d'une décoration n'est pas une image : c'est un nom, que
+chaque appareil dessine dans son thème.
+
+- `decor` est le genre (`sticker`, `washi`, `stamp`), `motif` l'identifiant du dessin (`features/decor/motifs.ts` ;
+  un tampon de date : `date:AAAA-MM-JJ`), `tone` l'une des cinq teintes du thème, comme dans un carnet. Le champ
+  s'appelle `motif` et non `ref` : `ref` cite toujours une pièce jointe.
+- **Boîte** : coin haut gauche, largeur, hauteur, rotation autour du centre, comme un post-it. La vue garde toujours
+  les proportions du dessin.
+- **Version d'avant** : elle lit un objet inconnu, en montre la boîte en pointillés et le garde tel quel. La région
+  d'un objet est celle de son centre, que la rotation ne déplace pas : les deux versions le rangent au même endroit.
+- **Genre inconnu** de cette version (`decor`) ou motif absent : même traitement. Un motif inconnu d'un genre connu
+  se dessine par le premier motif du genre ; une teinte inconnue, par l'accent. Rien n'est réécrit tant qu'on ne le
+  règle pas.
+- **« Mes images »** : `ref` cite la pièce jointe de la bibliothèque, sans copie ; elle suit donc le tableau
+  (synchronisation, archive, corbeille, nettoyage) comme toute image. `decor: true` retire la plaque et les arrondis,
+  qui se verraient derrière une image transparente ; une version d'avant garde le champ et dessine la plaque.
 
 ## Connecteurs (lot W1.4, #622)
 

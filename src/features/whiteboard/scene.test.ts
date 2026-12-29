@@ -348,6 +348,35 @@ describe('scène : objets', () => {
     expect(missingImages(pages, () => false)).toBe(2);
     expect([...pages[0].refs].sort()).toEqual(['absente.png', 'present.png']);
   });
+
+  it('décoration : son dessin, entier dans sa boîte ; une washi tape y est étirée', () => {
+    const art = { width: 100, height: 50, defs: '', body: '<path d="M0 0"/>' };
+    const item = (decor: string) => ({
+      id: decor,
+      type: 'decoration',
+      decor,
+      motif: 'dots',
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 100,
+    });
+    const drawn = (decor: string) =>
+      flat(
+        buildScene(layBoard(board([item(decor)]), { decor: () => art }), { kind: 'board' }).ops,
+      ).find((op) => op.type === 'art');
+    expect(drawn('stamp')).toMatchObject({ x: 0, y: 25, width: 100, height: 50 });
+    expect(drawn('washi')).toMatchObject({ x: 0, y: 0, width: 100, height: 100 });
+  });
+
+  it('image posée en décoration : ni plaque ni découpe, et lue à part', () => {
+    const image = { id: 'i', type: 'image', ref: 'a.png', x: 0, y: 0, width: 100, ratio: 1 };
+    const bare = scene([{ ...image, decor: true }]);
+    expect(flat(bare.ops).map((op) => op.type)).toEqual(['group', 'image']);
+    expect([[...bare.refs], [...bare.decorRefs]]).toEqual([[], ['a.png']]);
+    expect([...scene([image]).refs]).toEqual(['a.png']);
+    expect(missingImages([bare], (_, decor) => !decor)).toBe(1);
+  });
 });
 
 describe('scène : connecteurs', () => {

@@ -127,7 +127,8 @@ function Washi({ pattern }: { pattern: WashiId }) {
           )}
           {pattern === 'dots' && <circle cx="8" cy="8" r="3" fill="currentColor" />}
           {pattern === 'grid' && (
-            <path d="M0 0H16M0 0V16" stroke="currentColor" strokeWidth="2" fill="none" />
+            // Traits d'une unité, entiers dans la case : l'export PDF écrit les cases une à une.
+            <path d="M0 .5H16M.5 0V16" stroke="currentColor" strokeWidth="1" fill="none" />
           )}
           {pattern === 'zigzag' && (
             <path d="M0 11l4-6 4 6 4-6 4 6" stroke="currentColor" strokeWidth="2" fill="none" />

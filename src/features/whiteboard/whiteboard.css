@@ -243,6 +243,21 @@
   height: 100%;
   object-fit: cover;
 }
+/* Décorations (issue 701) : la teinte est posée en `color`, le dessin et son ombre viennent de
+   `decor.css`, comme sur une page de carnet. Une image de « Mes images » n'a pas de plaque. */
+.wb-object.decoration,
+.wb-object.image.bare {
+  overflow: visible;
+  border-radius: 0;
+  background: none;
+}
+/* Le temps d'un zoom (`engine.ts`) : un filtre se recalcule à chaque échelle. */
+.wb-objects.zooming .decor-art {
+  filter: none;
+}
+.wb-object .decor-missing {
+  box-sizing: border-box;
+}
 .wb-object.frame {
   overflow: visible;
   border: var(--border-width) dashed var(--wb-hue, var(--border-strong));
@@ -626,6 +641,10 @@
   color: var(--text-muted);
   cursor: pointer;
 }
+/* Teinte d'une décoration : la couleur même du motif, pas celle, adoucie, d'un post-it. */
+.wb-hue.wb-tone {
+  background: var(--wb-hue);
+}
 .wb-hue.active {
   box-shadow: 0 0 0 2px var(--accent);
 }
@@ -657,7 +676,8 @@
   display: inline;
   font-size: 0.8125rem;
 }
-[data-palette^='contraste'] .wb-hue-dot {
+/* Une décoration garde sa teinte en contraste élevé : la pastille aussi. */
+[data-palette^='contraste'] .wb-hue-dot:not(.wb-tone) {
   --wb-hue: var(--text) !important;
 }
 .wb-stage.importing {

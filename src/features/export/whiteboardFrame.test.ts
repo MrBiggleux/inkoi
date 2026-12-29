@@ -248,6 +248,58 @@ describe('régions lues pour un cadre', () => {
     expect(dashes).toEqual(['[2,5]', 'null']);
   });
 
+  it('décorations : autocollant, washi tape, tampon et image de « Mes images » (#701)', async () => {
+    vi.spyOn(backend, 'attachmentUrl').mockResolvedValue('asset://localhost/piece');
+    vi.stubGlobal('fetch', async () => ({
+      ok: true,
+      blob: async () => new Blob(['image'], { type: 'image/png' }),
+    }));
+    // jsdom ne décode pas d'image : celle-ci se dit lue.
+    vi.stubGlobal(
+      'Image',
+      class {
+        src = '';
+        naturalWidth = 30;
+        naturalHeight = 20;
+        decode = () => Promise.resolve();
+      },
+    );
+    const PIECE = '11111111-2222-4333-8444-555555555555.png';
+    const decoration = (id: string, decor: string, motif: string, x: number): Item => ({
+      ...{ id, type: 'decoration', z: `c${id}`, decor, motif, tone: 'warn' },
+      ...{ x, y: 40, width: 80, height: 40 },
+    });
+    const id = await board([
+      frame('f', 0, 0),
+      decoration('s', 'sticker', 'star', 10),
+      decoration('w', 'washi', 'dots', 110),
+      decoration('t', 'stamp', 'done', 210),
+      {
+        id: 'i',
+        type: 'image',
+        z: 'ci',
+        ref: PIECE,
+        x: 200,
+        y: 200,
+        width: 90,
+        ratio: 1,
+        decor: true,
+      },
+      // Hors du cadre : n'y est pas.
+      decoration('loin', 'sticker', 'sun', 5000),
+    ]);
+    const outline = await outlineOf(id);
+    const picture = await pictureOf(outline, 'f');
+    const all = (ops: readonly SceneOp[]): SceneOp[] =>
+      ops.flatMap((op) => (op.type === 'group' ? all(op.ops) : [op]));
+    const drawn = all(picture.scene.ops);
+    expect(drawn.filter((op) => op.type === 'art')).toHaveLength(3);
+    expect(drawn.filter((op) => op.type === 'image')).toMatchObject([{ ref: PIECE, bare: true }]);
+    // Ce que le peintre du bloc et du livre reçoit : l'image nue est avec les autres.
+    expect([...picture.images.keys()]).toEqual([PIECE]);
+    expect(picture.missingImages).toBe(0);
+  });
+
   it('une image dont la pièce jointe manque est comptée, sa place reste', async () => {
     vi.stubGlobal('fetch', async () => {
       throw new Error('absente');

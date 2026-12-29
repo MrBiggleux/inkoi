@@ -5,7 +5,8 @@ import { useT } from '@/i18n';
 import { useDecor, type DecorChoice } from '@/store/decor';
 import { useDecorLibrary } from '@/store/decorLibrary';
 import { BuiltinArt } from './library';
-import { STAMPS, STICKER_IDS, TONE_VAR, WASHI, type StampId, type StickerId } from './motifs';
+import { decorName } from './labels';
+import { STAMPS, STICKER_IDS, TONE_VAR, WASHI } from './motifs';
 import { TONES, type Tone } from './model';
 import { ImageLibrary } from './ImageLibrary';
 import './decor.css';
@@ -43,13 +44,7 @@ export default function DecorPicker() {
     stamp: STAMPS.map((s) => (s === 'date' ? `date:${today()}` : s)),
   };
   const name = (type: Exclude<Tab, 'image'>, id: string) =>
-    type === 'sticker'
-      ? t(`decor.stickers.${id as StickerId}`)
-      : type === 'washi'
-        ? t(`decor.washi.${id as (typeof WASHI)[number]}`)
-        : id.startsWith('date:')
-          ? t('decor.stampDate')
-          : t(`decor.stamps.${id as Exclude<StampId, 'date'>}`);
+    id.startsWith('date:') ? t('decor.stampDate') : decorName(t, type, id);
 
   return (
     <Modal open onClose={closePicker} title={t('decor.title')} width={680}>

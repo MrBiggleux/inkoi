@@ -9,6 +9,7 @@ import {
   REFERENCE_COUNTS,
   referenceBoard,
   referenceContent,
+  referenceDecorations,
   REGION_COLS,
   REGION_ROWS,
 } from './referenceBoard';
@@ -55,6 +56,11 @@ describe('le tableau de référence dans une page Tableau blanc', () => {
     // Tous les objets ont une boîte : aucun n'est écarté, aucun n'est lu comme un inconnu.
     expect(read.objects).toHaveLength(2000 - REFERENCE_COUNTS.connectors);
     expect(read.objects.some((object) => object.kind === 'unknown')).toBe(false);
+    // Celles que le banc peut y ajouter se lisent aussi, sous des identifiants à elles.
+    const decorations = readItems(referenceDecorations(200)).objects;
+    expect(decorations).toHaveLength(200);
+    expect(decorations.every((object) => object.kind === 'decoration')).toBe(true);
+    expect(read.objects.some(({ id }) => id === decorations[0].id)).toBe(false);
     // Une image se place par son centre : sa boîte lue est celle du tableau de référence.
     const image = board.boxes.find((b) => b.kind === 'image')!;
     expect(read.objects.find((o) => o.id === image.id)).toMatchObject({

@@ -87,7 +87,7 @@ export const pdfStampText = (text: string) =>
 /** Ce que les polices standard d'un PDF savent écrire (WinAnsi), ponctuation courante comprise. */
 export const PDF_WRITABLE = /^[\x20-\x7e\xa0-\xffŒœŠšŽžŸ–—‘’“”•…€]*$/;
 
-interface Art {
+export interface Art {
   width: number;
   height: number;
   /** Définitions (découpe et motif d'une washi tape), sans leur balise `<defs>`. */
@@ -105,10 +105,45 @@ function mix(a: string, percent: number, b: string): string {
 }
 
 /**
+ * Motifs répétés (`<pattern>`) écrits case par case, pour pdfmake : son moteur SVG pose un motif
+ * dans le repère du groupe en cours, et un groupe translucide (la bande d'une washi tape) repart
+ * d'un repère neuf. Le motif d'une bande tournée ou réduite sortait donc droit, à la taille de la
+ * page. Des tracés ordinaires suivent la bande ; sa découpe rogne ce qui dépasse.
+ */
+export function spreadPatterns(svg: string): string {
+  const tiles = new Map<string, { width: number; height: number; body: string }>();
+  const attribute = (tag: string, name: string) =>
+    Number(new RegExp(`\\b${name}="([\\d.]+)"`).exec(tag)?.[1] ?? 0);
+  return svg
+    .replace(/<pattern\b([^>]*)>([\s\S]*?)<\/pattern>/g, (_, attributes: string, body: string) => {
+      const id = /\bid="([^"]+)"/.exec(attributes)?.[1] ?? '';
+      const width = attribute(attributes, 'width');
+      tiles.set(id, { width, height: attribute(attributes, 'height'), body });
+      return '';
+    })
+    .replace(
+      /<rect\b([^>]*)fill="url\(#([^)]+)\)"[^>]*(?:\/>|><\/rect>)/g,
+      (rect, size: string, id: string) => {
+        const tile = tiles.get(id);
+        if (!tile?.width || !tile.height) return rect;
+        let out = '';
+        for (let y = 0; y < attribute(size, 'height'); y += tile.height)
+          for (let x = 0; x < attribute(size, 'width'); x += tile.width)
+            out += `<g transform="translate(${x} ${y})">${tile.body}</g>`;
+        return out;
+      },
+    );
+}
+
+/**
  * Dessin d'un motif intégré aux couleurs d'impression : celui de l'écran, dont les valeurs propres
  * à l'écran sont remplacées (teinte, liseré, mélange du papier d'une washi tape, police).
  */
-function builtinArt(d: Decoration, palette: DecorPalette, pdf: boolean): Art {
+export function builtinArt(
+  d: Pick<Decoration, 'type' | 'ref' | 'tone'>,
+  palette: DecorPalette,
+  pdf: boolean,
+): Art {
   const tone = palette[d.tone];
   // Le texte d'un tampon dépend de la langue : elle fait partie de la clé.
   const key = [d.type, d.ref, tone, palette.cut, pdf, currentLocale()].join('|');
@@ -137,7 +172,7 @@ function builtinArt(d: Decoration, palette: DecorPalette, pdf: boolean): Art {
     .replaceAll('var(--bg-elev)', palette.cut)
     // Roboto, la police de pdfmake, ne se charge pas dans un SVG : Helvetica, standard du PDF.
     .replaceAll('var(--font-ui)', pdf ? 'Helvetica' : escapeXml(FONT_STACKS.system));
-  if (pdf) inner = pdfStampText(inner);
+  if (pdf) inner = spreadPatterns(pdfStampText(inner));
   const defs = /<defs>([\s\S]*?)<\/defs>/.exec(inner)?.[1] ?? '';
   const art: Art = {
     width: Number(box?.[1] ?? 100),
@@ -159,7 +194,7 @@ export const decorImageId = (ref: string) => `decor-img-${safeId(ref)}`;
  * Définition d'une image. Avec `alpha` (PDF) : l'image opaque sous un masque de luminance, ce que
  * pdfmake écrit en image et masque du PDF sans décompresser de PNG transparent.
  */
-function imageDef(id: string, image: DecorImage): string {
+export function imageDef(id: string, image: DecorImage): string {
   const box = `width="${image.width}" height="${image.height}"`;
   // Les données ne sont écrites qu'une fois : par `xlink:href`, que lisent tous les lecteurs de
   // SVG, anciens compris (les deux attributs doubleraient le poids du fichier).

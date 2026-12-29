@@ -11,6 +11,7 @@ import { backend } from '@/lib/backend';
 import { flushPendingSaves, startPendingSaves } from '@/lib/hooks';
 import type { Page } from '@/lib/types';
 import { dragEvent, dragFromApp } from '@/test/dragEvents';
+import { useDecor } from '@/store/decor';
 import { useToasts } from '@/store/toasts';
 import { useWorkspace } from '@/store/workspace';
 import { useActiveBoard } from './activeBoard';
@@ -25,6 +26,15 @@ const { importPageImage } = vi.hoisted(() => ({
 vi.mock('@/features/ink/pageImages', async (original) => ({
   ...(await original<typeof import('@/features/ink/pageImages')>()),
   importPageImage,
+}));
+
+const PIECE = '11111111-2222-4333-8444-555555555555.png';
+const { decodedSize } = vi.hoisted(() => ({
+  decodedSize: vi.fn(async (): Promise<{ width: number; height: number } | null> => null),
+}));
+vi.mock('@/features/export/decorRaster', () => ({ decodedSize }));
+vi.mock('@/lib/useAttachmentUrl', () => ({
+  useAttachmentUrl: (id?: string) => (id ? `asset://${id}` : undefined),
 }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -718,6 +728,109 @@ describe('sélection et gestes', () => {
     expect(box()).toBeNull();
     expect($('.wb-bar')).toBeNull();
     expect(document.activeElement).toBe(canvas());
+  });
+});
+
+describe('décorations (#701)', () => {
+  const open = () => $('.wb-palette [aria-label="Ajouter une décoration…"]') as HTMLButtonElement;
+  const placeDecor = async (
+    choice: Parameters<ReturnType<typeof useDecor.getState>['place']>[0],
+  ) => {
+    await act(async () => useDecor.getState().place(choice));
+    await settle();
+  };
+
+  it('la palette ouvre la fenêtre ; le motif se pose au milieu de la vue, choisi, en focus', async () => {
+    const page = await makeBoard([note]);
+    await mount(page);
+    click(open());
+    expect(useDecor.getState().pickerOpen).toBe(true);
+    await placeDecor({ type: 'sticker', ref: 'star', tone: 'warn' });
+    expect(useDecor.getState().pickerOpen).toBe(false);
+    const [item] = written().items!;
+    expect(item).toMatchObject({
+      type: 'decoration',
+      decor: 'sticker',
+      motif: 'star',
+      tone: 'warn',
+    });
+    expect(item).not.toHaveProperty('z');
+    expect(box()!.dataset.selected).toBe(item.id);
+    expect(document.activeElement).toBe(box());
+    expect(box()!.getAttribute('aria-label')).toBe('Autocollant : Étoile');
+    // Dessinée par la bibliothèque des carnets, dans le jeton du thème.
+    const shown = $(`.wb-object[data-id="${item.id as string}"]`) as HTMLElement;
+    expect(shown.style.color).toBe('var(--warn)');
+    expect(shown.querySelector('svg.decor-art')).not.toBeNull();
+    // Coins seuls : ses proportions sont celles du dessin. Pas de texte à ouvrir.
+    expect(all('.wb-handle')).toHaveLength(4);
+    key(box()!, { key: 'Enter' });
+    expect(editor()).toBeNull();
+  });
+
+  it('sa barre : les cinq teintes du thème, puis devant, derrière, supprimer', async () => {
+    const page = await makeBoard([]);
+    await mount(page);
+    await placeDecor({ type: 'stamp', ref: 'done', tone: 'accent' });
+    const { id } = written().items![0];
+    expect(bar('Teinte')).toBeFalsy();
+    click(bar('Teinte de la décoration'));
+    expect(all('.wb-hue').map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Accent',
+      'Vert',
+      'Ambre',
+      'Rouge',
+      'Gris',
+    ]);
+    click(bar('Vert'));
+    await settle();
+    expect(await find(page, id as string)).toMatchObject({ tone: 'ok', motif: 'done' });
+    key(box()!, { key: 'Delete' });
+    await settle();
+    expect(await find(page, id as string)).toBeUndefined();
+    expect(document.activeElement).toBe(canvas());
+  });
+
+  it('« Mes images » : un objet image qui cite la pièce jointe, sans rien réimporter', async () => {
+    await mount(await makeBoard([]));
+    await placeDecor({ type: 'image', ref: 'collection.png', tone: 'accent' });
+    expect(written().items![0]).toMatchObject({
+      type: 'image',
+      ref: 'collection.png',
+      decor: true,
+    });
+    expect(importPageImage).not.toHaveBeenCalled();
+    expect($('.wb-object.image.bare')).not.toBeNull();
+    expect($('.wb-bar')).not.toBeNull();
+    expect(bar('Teinte de la décoration')).toBeFalsy();
+  });
+
+  it('« Mes images » garde ses proportions, et l’ombre des décorations', async () => {
+    vi.spyOn(backend, 'attachmentUrl').mockResolvedValue('asset://piece');
+    decodedSize.mockResolvedValueOnce({ width: 100, height: 50 });
+    await mount(await makeBoard([]));
+    await placeDecor({ type: 'image', ref: PIECE, tone: 'accent' });
+    expect(written().items![0]).toMatchObject({ ratio: 0.5, width: 220 });
+    // `decor-art` porte l'ombre (`decor.css`).
+    expect($('.wb-object.image.bare img')?.className).toBe('decor-art');
+  });
+
+  it('au bord du plan : la décoration est refusée, et c’est dit', async () => {
+    await mount(await makeBoard([]));
+    act(() => probe!.setView({ zoom: 1, tx: WIDTH / 2 - PLANE_LIMIT, ty: HEIGHT / 2 }));
+    await settle();
+    await placeDecor({ type: 'sticker', ref: 'star', tone: 'accent' });
+    expect(write).not.toHaveBeenCalled();
+    expect(toasts()).toEqual([
+      'Bord du tableau atteint : la sélection ne peut pas aller plus loin.',
+    ]);
+  });
+
+  it('tableau qui attend ses journaux : bouton éteint, et la fenêtre ne s’ouvrira pas ailleurs', async () => {
+    useDecor.setState({ adder: null, pickerOpen: false, wanted: true });
+    await mount(await makeBoard([note]), true);
+    expect(open().disabled).toBe(true);
+    expect(useDecor.getState()).toMatchObject({ adder: null, pickerOpen: false, wanted: false });
   });
 });
 

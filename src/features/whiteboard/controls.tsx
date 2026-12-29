@@ -11,6 +11,7 @@ import {
   Shapes,
   SlidersHorizontal,
   Spline,
+  Sticker,
   StickyNote,
   Type,
   Undo2,
@@ -83,6 +84,8 @@ export interface PaletteProps {
   onShape: (shape: string) => void;
   penOnly: boolean;
   onPenOnly: (on: boolean) => void;
+  /** Ouvre la fenêtre des décorations (#701) : ce n'est pas un outil, elle pose une fois. */
+  onDecor: () => void;
   /** Tableau en lecture seule : seuls la main et le zoom servent. */
   locked: boolean;
 }
@@ -160,6 +163,17 @@ export const Palette = memo(function Palette(props: PaletteProps) {
           </Fragment>
         );
       })}
+      <button
+        type="button"
+        className="icon-btn"
+        title={t('decor.menu')}
+        aria-label={t('decor.menu')}
+        aria-haspopup="dialog"
+        disabled={props.locked}
+        onClick={props.onDecor}
+      >
+        <Sticker size={16} aria-hidden />
+      </button>
       <span className="wb-sep" aria-hidden />
       <button
         type="button"

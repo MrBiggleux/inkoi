@@ -1,8 +1,11 @@
 import { AUTO_COLOR } from '@/features/ink/drawingSvg';
 import { DRAWING_INKS, HIGHLIGHTERS } from '@/features/theme/contentColors';
+import { TONES } from '@/features/decor/model';
+import { STAMPS, STICKER_IDS, WASHI } from '@/features/decor/motifs';
 import type { DiagramHue } from '@/features/diagram/model';
 import type { InkStroke } from '@/lib/types';
 import { REGION } from '../geometry';
+import { newDecoration } from '../objects';
 
 /*
  * Tableau de référence de l'ADR 0023 § 6, fabriqué par le code (banc de mesure, #618 et #620) :
@@ -289,4 +292,31 @@ export function referenceContent(board: ReferenceBoard): {
     });
   for (const stroke of board.strokes) items.push({ ...stroke, type: 'stroke' });
   return { schema: 1, background: 'dots', items };
+}
+
+/**
+ * Décorations en plus du tableau de référence (#701) : autocollants, washi tapes et tampons. Une
+ * moitié est répartie sur tout le plan, comme le reste ; l'autre est serrée autour de la vue de
+ * départ, là où passent le déplacement et le zoom du banc : le pire cas à l'écran.
+ */
+export function referenceDecorations(count: number, seed = 701): Record<string, unknown>[] {
+  const rand = random(seed);
+  const pick = <T>(list: readonly T[]) => list[Math.floor(rand() * list.length)];
+  return Array.from({ length: count }, (_, i) => {
+    const near = i % 2 === 0;
+    const centre = near
+      ? { x: -700 + rand() * 3300, y: -500 + rand() * 2000 }
+      : {
+          x: PLANE_LEFT + rand() * REGION_COLS * REGION,
+          y: PLANE_TOP + rand() * REGION_ROWS * REGION,
+        };
+    const decor = pick(['sticker', 'washi', 'stamp'] as const);
+    const motif =
+      decor === 'sticker'
+        ? pick(STICKER_IDS)
+        : decor === 'washi'
+          ? pick(WASHI)
+          : pick(STAMPS.filter((stamp) => stamp !== 'date'));
+    return newDecoration(decor, motif, pick(TONES), centre, `z${pad(i)}`).raw;
+  });
 }

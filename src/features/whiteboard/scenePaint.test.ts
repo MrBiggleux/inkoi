@@ -45,6 +45,44 @@ afterEach(() => vi.unstubAllGlobals());
 
 const content = exportBoard('photo-1.png');
 
+describe('PNG : les décorations (#701)', () => {
+  it('un dessin décodé une fois par taille, peint à sa place, marge comprise', async () => {
+    const made: string[] = [];
+    vi.stubGlobal(
+      'Image',
+      class {
+        set src(value: string) {
+          made.push(decodeURIComponent(value));
+        }
+        decode = () => Promise.resolve();
+      },
+    );
+    const item = (id: string, x: number) => ({
+      id,
+      type: 'decoration',
+      decor: 'sticker',
+      motif: 'star',
+      x,
+      y: 0,
+      width: 200,
+      height: 200,
+    });
+    const art = { width: 100, height: 100, defs: '', body: '<circle r="9"/>' };
+    const laid = layBoard(readBoard({ schema: 1, items: [item('a', 0), item('b', 300)] }), {
+      decor: () => art,
+    });
+    const { ctx, calls } = recorder();
+    await new ScenePainter(ctx, { scale: 2 }).paint(buildScene(laid, { kind: 'board' }));
+    expect(made).toHaveLength(1);
+    expect(made[0]).toContain('viewBox="-4 -4 108 108" width="432" height="432"');
+    const drawn = calls.filter(([name]) => name === 'drawImage').map(([, , ...rest]) => rest);
+    expect(drawn).toEqual([
+      [-8, -8, 216, 216],
+      [-8, -8, 216, 216],
+    ]);
+  });
+});
+
 describe('PNG : la scène peinte', () => {
   it('à l’échelle voulue, papier d’abord, puis objets, encre au-dessus', async () => {
     const scene = buildScene(layBoard(readBoard(content)), { kind: 'frame', id: 'f1' });

@@ -82,6 +82,7 @@ export const whiteboard: Messages['whiteboard'] = {
   bar: {
     label: 'Izbor',
     hue: 'Nijansa',
+    tone: 'Nijansa ukrasa',
     fill: 'Kontura ili ispuna',
     outline: 'Kontura',
     filled: 'Ispunjen',
@@ -127,9 +128,10 @@ export const whiteboard: Messages['whiteboard'] = {
     frameHint: 'Naslovljena oblast, koja ulazi u pregled',
     shapes: 'Oblici',
     library: 'Biblioteka oblika',
-    media: 'Slike',
+    media: 'Slike i ukrasi',
     image: 'Slika',
     imageHint: 'Iz datoteke',
+    decorationHint: 'Nalepnice, pečati, moje slike',
     templates: 'Šabloni',
     templateHints: {
       retrospective: 'Dva okvira, šest beleški',
@@ -147,6 +149,7 @@ export const whiteboard: Messages['whiteboard'] = {
     text: 'Tekst',
     image: 'Slika',
     frame: 'Okvir',
+    decoration: 'Ukras',
     unknown: 'Objekat napravljen novijom verzijom Inkoi-ja',
     connector: 'Spojnica',
   },

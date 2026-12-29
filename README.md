@@ -145,7 +145,7 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   par tracé ou par zone, formes reconnues à la tenue immobile ou redressées après coup, lasso et sélection),
   stylet seul avec rejet de la paume, annuler /
   rétablir, fond uni, à points, quadrillé ou ligné, mini-carte, plan des cadres, tout au clavier ; **post-its,
-  textes, formes de base, cadres et images** (en pièces jointes) à poser, déplacer, redimensionner, faire pivoter
+  textes, formes de base, cadres, images** (en pièces jointes) **et décorations** (celles des carnets) à poser, déplacer, redimensionner, faire pivoter
   et empiler, teintes du thème, gras et taille du texte, **barre flottante** de la sélection (teinte, contour ou
   remplissage, police, aligner, devant ou derrière, supprimer), **collage** d'une image, d'un texte ou d'objets
   copiés d'un tableau, dépôt d'un fichier d'image, onglet Insérer avec **toute la bibliothèque de formes** des
@@ -369,9 +369,9 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   alignement (raccourcis nommés), décorations **Focus** et **Bloc** sur un ou plusieurs blocs voisins, fond, couleur,
   surlignage et police par bloc ; sous-pages en **lien** ou en
   **carte** (couverture, icône, extrait) en grille de 1 à 3 colonnes ; repris par les exports HTML, PDF et Word
-- 🌸 **Décorations** (commande « / Décoration », menu de la page, bouton du carnet) : autocollants, washi tapes et
+- 🌸 **Décorations** (commande « / Décoration », menu de la page, bouton du carnet ou du tableau blanc) : autocollants, washi tapes et
   tampons aux teintes du thème, ou image importée (PNG, JPEG, WebP, SVG nettoyé de tout script), posés librement sur un
-  document ou un carnet, déplacés, pivotés et redimensionnés à la souris, au doigt ou au clavier ; reprises à leur
+  document, un carnet ou un tableau blanc, déplacés, pivotés et redimensionnés à la souris, au doigt ou au clavier ; reprises à leur
   place par les exports PDF et SVG d'un carnet et par son impression (motifs en vectoriel, image transparente
   gardée transparente, écrite une fois même posée dix fois) et par l'export HTML d'un document ; ce qu'une sortie ne
   reprend pas est dit avant ou après l'export ; **Mes images** en

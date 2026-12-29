@@ -1024,6 +1024,52 @@ catalogue et poser un modèle ne doivent pas se sentir.
 Le coût du catalogue est celui de quatre cartes de plus (15 à 35 ms en développement, dans la variation d'une série
 à l'autre), pas celui des croquis.
 
+## Tableau blanc : décorations (lot W1.11, #701, 29 décembre 2026)
+
+Le tableau de référence de l'ADR 0023 § 6, sans puis avec **200 décorations en plus** (autocollants, washi tapes,
+tampons ; `measure.mjs --decorations 200`). La moitié est serrée autour de la vue de départ, là où passent le
+déplacement et le zoom du banc : environ 60 à l'écran et dans sa couronne, le pire cas. Même build de production, trois
+passages de chaque, alternés. Conteneur Linux **sans GPU** (Chromium, SwiftShader) ; ni les WebView de
+l'application, ni son IPC : aucune cible n'est déclarée tenue pour l'application.
+
+| Mesure (cible de l'ADR 0023 § 6)             | Densité 1, sans | Densité 1, avec | Densité 2, sans     | Densité 2, avec |
+| -------------------------------------------- | --------------- | --------------- | ------------------- | --------------- |
+| Ouverture, premier rendu (< 400 ms)          | 59–63 ms        | 75–82 ms        | 68–74 ms            | 76–109 ms       |
+| Ouverture, vue lue et peinte                 | 89–117 ms       | 106–120 ms      | 139–171 ms          | 167–222 ms      |
+| Déplacement : intervalle p95, images > 50 ms | 16,7–16,8 ms, 0 | 16,8 ms, 0      | 16,7–16,8 ms, 0     | 16,7 ms, 0      |
+| Zoom : intervalle p95, images > 50 ms        | 16,7–16,8 ms, 0 | 16,7–16,8 ms, 0 | 33,3–33,4 ms, 1 à 2 | 33,4 ms, 0 à 3  |
+| « Tout afficher », première fois (< 200 ms)  | 292–305 ms      | 335–366 ms      | 474–599 ms          | 466–623 ms      |
+| « Tout afficher », régions déjà lues         | 30–33 ms        | 28–34 ms        | 45–51 ms            | 44–59 ms        |
+| Latence du trait, p95 (< 16 ms)              | 4,6–5,0 ms      | 4,4–16,6 ms     | 15,7–16,3 ms        | 13,0–16,9 ms    |
+| Nœuds du DOM, vue de départ                  | 455             | 719             | 455                 | 719             |
+
+- **L'ouverture prend 15 à 20 ms de plus** à densité 1 : le montage des dessins (des SVG) près de l'écran. Loin de la
+  cible.
+- **Le déplacement et le zoom ne bougent pas**, ombre des autocollants comprise. Au-dessous de 25 %, une décoration
+  est un aplat de sa teinte dans les tuiles, sans élément HTML.
+- **Zoom dans WebKit** : la relecture de la PR l'a mesuré avec le WebKit de Playwright sur un Mac (densité 1, quatre
+  passages de chaque) : 95ᵉ centile de 19 ms et aucune image de plus de 50 ms sans décorations, 33 ms et 3 images de
+  plus de 50 ms avec 200. Chromium ne le montrait pas. **La cause est l'ombre** des motifs (`filter: drop-shadow`,
+  `decor.css`), recalculée à chaque échelle. Trouvée dans WebKitGTK 2.52 (`MiniBrowser` piloté par
+  `WebKitWebDriver`, sous Xvfb, sans GPU, donc bien plus lent qu'un Mac), sur le même geste de 86 pas, 36
+  décorations montées :
+
+  | Zoom, WebKitGTK sans GPU                      | Durée du geste | Image médiane | 95ᵉ centile  |
+  | --------------------------------------------- | -------------- | ------------- | ------------ |
+  | Sans décorations (6 passages)                 | 6,2 à 7,1 s    | 49 à 52 ms    | 236 à 250 ms |
+  | Avec 200, ombre gardée (2)                    | 16,4 à 17,6 s  | 123 à 149 ms  | 580 ms       |
+  | Avec 200, sans aucune ombre (2)               | 8,2 s          | 62 à 63 ms    | 352 à 367 ms |
+  | Avec 200, ombre suspendue pendant le zoom (3) | 9,8 à 9,9 s    | 71 à 74 ms    | 379 à 384 ms |
+
+  L'ombre s'efface donc pendant un zoom et revient 200 ms après le dernier pas (`.zooming`, `engine.ts`) ; se
+  déplacer ne la touche pas. Le reste du surcoût est le redessin des motifs eux-mêmes. Remesuré sur
+  le même Mac après ce correctif (deux séries alternées de deux passages) : zoom à 18–19 ms au 95ᵉ centile sans
+  décorations, 19–20 ms avec 200, aucune image de plus de 50 ms ; déplacement 18 ms dans les deux cas ; ouverture 33 à
+  34 ms (un passage à 42 avec 200) ; vue peinte en 50–51 ms sans, 61–76 ms avec.
+
+- **Un passage haut** de la latence du trait à densité 1 (16,6 ms ; 4,4 et 5,0 pour les deux autres), écrit tel quel.
+  Le premier « tout afficher » et la densité 2 restent où les lots précédents les avaient laissés.
+
 ## Tableau blanc : bloc d'un document (lot W1.7, #625, 28 décembre 2026)
 
 Un document de 2 000 blocs dont dix blocs « Tableau blanc », qui citent dix cadres du **tableau de référence**

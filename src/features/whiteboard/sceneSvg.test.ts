@@ -19,6 +19,16 @@ const svgOf = (content: unknown, scope: SceneScope = { kind: 'board' }, images =
 const IMAGE = 'data:image/png;base64,iVBORw0KGgo=';
 
 describe('SVG d’un tableau', () => {
+  it('décoration : étirée selon ses deux côtés, à cinq décimales', async () => {
+    const item = { id: 'w', type: 'decoration', decor: 'washi', motif: 'dots', x: 0, y: 0 };
+    const content = { schema: 1, items: [{ ...item, width: 100, height: 60 }] };
+    const art = { width: 300, height: 50, defs: '', body: '<path/>' };
+    const laid = layBoard(readBoard(content), { decor: () => art });
+    expect(await sceneSvg(buildScene(laid, { kind: 'board' }))).toContain(
+      'translate(0 0) scale(0.33333 1.2)',
+    );
+  });
+
   it('se lit comme du XML, sans erreur, avec son titre échappé', async () => {
     const svg = await svgOf(exportBoard('photo-1.png'));
     const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');

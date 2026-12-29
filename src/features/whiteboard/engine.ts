@@ -1,3 +1,5 @@
+import { TONES, type Tone } from '@/features/decor/model';
+import { TONE_VAR } from '@/features/decor/motifs';
 import { AUTO_COLOR } from '@/features/ink/drawingSvg';
 import { eraseArea, type EraserMode } from '@/features/ink/eraser';
 import { strokesInLasso, type Point, type Transform } from '@/features/ink/lasso';
@@ -196,6 +198,8 @@ const LINE_REACH = 6;
 const LINE_REACH_COARSE = 22;
 /** Marge du toucher autour d'un objet, en unités du plan : le titre d'un cadre, au-dessus de lui. */
 const TITLE_REACH = 48;
+/** Sans changement de zoom pendant ce temps (ms), le geste est fini : les ombres reviennent. */
+const ZOOM_REST = 200;
 /** Pas du motif du fond, en unités du plan. */
 const PATTERN_STEP = 32;
 
@@ -207,6 +211,8 @@ interface Colors {
   border: string;
   accent: string;
   hues: Record<string, string>;
+  /** Teintes des décorations. */
+  tones: Record<Tone, string>;
 }
 
 /** La vue, observable : l'affichage du zoom la suit sans redessiner le canevas par React. */
@@ -284,6 +290,9 @@ export class CanvasEngine {
   private tiles: TileCache<HTMLCanvasElement>;
   private paths = new WeakMap<BoardStroke, Path2D>();
   private colors: Colors;
+  /** Zoom du dernier placement (0 : aucun), et fin attendue du geste de zoom. */
+  private placedZoom = 0;
+  private zoomRest: ReturnType<typeof setTimeout> | undefined;
   private frame = 0;
   private clock = 0;
   private first = true;
@@ -373,6 +382,8 @@ export class CanvasEngine {
 
   destroy() {
     this.destroyed = true;
+    clearTimeout(this.zoomRest);
+    this.els.layer.classList.remove('zooming');
     this.stopHold();
     this.sizes.disconnect();
     this.theme.disconnect();
@@ -398,6 +409,10 @@ export class CanvasEngine {
       hues: Object.fromEntries(
         HUES.map((h) => [h, plain ? token('--text-muted') : token(`--hue-${h}`)]),
       ),
+      tones: Object.fromEntries(
+        // `var(--ok)` → la valeur de `--ok`.
+        TONES.map((tone) => [tone, token(TONE_VAR[tone].slice(4, -1))]),
+      ) as Record<Tone, string>,
     };
   }
 
@@ -502,8 +517,13 @@ export class CanvasEngine {
           continue;
         }
         const text = object.kind === 'text';
-        ctx.fillStyle = text ? colors.muted : (colors.hues[object.hue ?? 'gray'] ?? colors.muted);
-        ctx.globalAlpha = object.kind === 'note' || object.kind === 'shape' ? 0.45 : 0.25;
+        const decor = object.kind === 'decoration';
+        ctx.fillStyle = text
+          ? colors.muted
+          : decor
+            ? colors.tones[object.tone]
+            : (colors.hues[object.hue ?? 'gray'] ?? colors.muted);
+        ctx.globalAlpha = object.kind === 'note' || object.kind === 'shape' || decor ? 0.45 : 0.25;
         if (text) ctx.fillRect(box.x0, box.y0 + height / 3, width, height / 3);
         else ctx.fillRect(box.x0, box.y0, width, height);
         ctx.globalAlpha = 1;
@@ -689,6 +709,14 @@ export class CanvasEngine {
   /** Couches HTML et motif du fond : ils suivent la vue, hors de React. */
   private place(view: View) {
     const { layer, overlay, pattern } = this.els;
+    // Pendant un zoom, l'ombre des décorations s'efface (`.zooming`, `whiteboard.css`) : un filtre
+    // se recalcule à chaque échelle, ce qui triplait la durée du geste dans WebKit.
+    if (this.placedZoom && view.zoom !== this.placedZoom) {
+      layer.classList.add('zooming');
+      clearTimeout(this.zoomRest);
+      this.zoomRest = setTimeout(() => layer.classList.remove('zooming'), ZOOM_REST);
+    }
+    this.placedZoom = view.zoom;
     layer.style.transform = `translate(${view.tx}px, ${view.ty}px) scale(${view.zoom})`;
     overlay.style.transform = `translate(${view.tx}px, ${view.ty}px)`;
     // Motif du fond : son pas double tant qu'il serait trop serré à l'écran. Posé en style sur

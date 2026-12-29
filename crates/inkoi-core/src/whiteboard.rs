@@ -264,6 +264,7 @@ fn stroke_box(item: &Value) -> Option<Bounds> {
 /// | ----------------- | ---------------------------------------------------- | ------------------------------ |
 /// | Tracé             | centre de la boîte de ses points, épaisseur comprise | exactes                        |
 /// | Post-it, forme    | centre de sa boîte                                   | exactes, rotation comprise     |
+/// | Décoration        | centre de sa boîte                                   | exactes, rotation comprise     |
 /// | Image             | son centre (`x`, `y`), hauteur `width × ratio`       | exactes, rotation comprise     |
 /// | Texte             | son coin haut gauche                                 | approchées : une ligne de haut |
 /// | Cadre, connecteur | aucune : dans l'enveloppe                            | celles du cadre ; aucune       |
@@ -299,7 +300,7 @@ fn item_box(item: &Value) -> Option<Bounds> {
         "connector" => None,
         "frame" => corner_box(item),
         "stroke" => stroke_box(item),
-        "note" | "shape" => corner_box(item).map(|b| rotated(b, item)),
+        "note" | "shape" | "decoration" => corner_box(item).map(|b| rotated(b, item)),
         "image" => (|| {
             let (x, y, width) = (number(item, "x")?, number(item, "y")?, number(item, "width")?);
             let height = width * number(item, "ratio")?;

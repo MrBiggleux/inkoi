@@ -81,6 +81,7 @@ export const whiteboard: Messages['whiteboard'] = {
   bar: {
     label: 'Selection',
     hue: 'Tint',
+    tone: 'Decoration tint',
     fill: 'Outline or fill',
     outline: 'Outline',
     filled: 'Filled',
@@ -126,9 +127,10 @@ export const whiteboard: Messages['whiteboard'] = {
     frameHint: 'A titled area, listed in the outline',
     shapes: 'Shapes',
     library: 'Shape library',
-    media: 'Images',
+    media: 'Images and decorations',
     image: 'Image',
     imageHint: 'From a file',
+    decorationHint: 'Stickers, stamps, my images',
     templates: 'Templates',
     templateHints: {
       retrospective: 'Two frames, six sticky notes',
@@ -146,6 +148,7 @@ export const whiteboard: Messages['whiteboard'] = {
     text: 'Text',
     image: 'Image',
     frame: 'Frame',
+    decoration: 'Decoration',
     unknown: 'Object created by a newer version of Inkoi',
     connector: 'Connector',
   },

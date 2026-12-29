@@ -1,3 +1,4 @@
+import { ASPECT, TONES, type BuiltinType, type Tone } from '@/features/decor/model';
 import type { InkPoint, InkStroke, InkTool } from '@/lib/types';
 import { union, type Rect } from './geometry';
 
@@ -39,7 +40,7 @@ export interface BoardStroke extends InkStroke {
   intact: boolean;
 }
 
-export type ObjectKind = 'note' | 'shape' | 'text' | 'image' | 'frame' | 'unknown';
+export type ObjectKind = 'note' | 'shape' | 'text' | 'image' | 'frame' | 'decoration' | 'unknown';
 
 /** Un objet affiché : sa boîte (coin haut gauche), et ce que sa vue lit. */
 export interface BoardObject {
@@ -61,6 +62,12 @@ export interface BoardObject {
   fill: boolean;
   /** Pièce jointe d'une image (`ref`). */
   ref: string;
+  /** Image posée comme une décoration (« Mes images ») : sans la plaque ni les arrondis d'une photo. */
+  bare: boolean;
+  /** Motif intégré d'une décoration : son genre, son identifiant et sa teinte du thème. */
+  decor: BuiltinType;
+  motif: string;
+  tone: Tone;
   raw: RawItem;
 }
 
@@ -179,7 +186,9 @@ export function boardStroke(stroke: InkStroke, from?: BoardStroke): BoardStroke 
   };
 }
 
-const KNOWN = new Set(['note', 'shape', 'text', 'image', 'frame']);
+const KNOWN = new Set(['note', 'shape', 'text', 'image', 'frame', 'decoration']);
+const isBuiltin = (value: unknown): value is BuiltinType =>
+  typeof value === 'string' && Object.hasOwn(ASPECT, value);
 
 /**
  * Un objet à dessiner ; `null` pour un tracé, un connecteur, ou un objet sans boîte. Un type connu
@@ -205,6 +214,10 @@ export function readObject(item: unknown): BoardObject | null {
     shape: text(item, 'shape'),
     fill: item.fill !== false,
     ref: text(item, 'ref'),
+    bare: type === 'image' && item.decor === true,
+    decor: isBuiltin(item.decor) ? item.decor : ('sticker' as const),
+    motif: text(item, 'motif'),
+    tone: TONES.includes(item.tone as Tone) ? (item.tone as Tone) : ('accent' as const),
     raw: item,
   };
   if (x === null || y === null || width === null || width < 0) return null;
@@ -215,7 +228,9 @@ export function readObject(item: unknown): BoardObject | null {
     return { ...common, kind: 'image', x: x - width / 2, y: y - h / 2, width, height: h };
   }
   if (height === null || height < 0) return null;
-  const kind = KNOWN.has(type) && type !== 'image' ? (type as ObjectKind) : 'unknown';
+  // Une décoration d'un genre que cette version ne sait pas dessiner est un objet inconnu.
+  const readable = type === 'decoration' ? isBuiltin(item.decor) && !!common.motif : true;
+  const kind = KNOWN.has(type) && type !== 'image' && readable ? (type as ObjectKind) : 'unknown';
   return { ...common, kind, x, y, width, height };
 }
 
@@ -353,6 +368,7 @@ const FONT_SIZES: Record<ObjectKind, number> = {
   text: DEFAULT_FONT_SIZE,
   image: 14,
   frame: 16,
+  decoration: 14,
   unknown: 14,
 };
 export const fontSizeOf = (object: Pick<BoardObject, 'kind' | 'fontSize'>) =>

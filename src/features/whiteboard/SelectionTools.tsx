@@ -39,6 +39,8 @@ import {
 } from 'react';
 import { Select } from '@/bestiaire/Select';
 import { Popover, useAnchor } from '@/components/Popover';
+import { TONES, type Tone } from '@/features/decor/model';
+import { TONE_VAR } from '@/features/decor/motifs';
 import type { DiagramHue } from '@/features/diagram/model';
 import { IDENTITY } from '@/features/ink/lasso';
 import type { SelectionAction } from '@/features/ink/SelectionBox';
@@ -61,6 +63,7 @@ import {
   hasText,
   heightOf,
   HUES,
+  keepsRatio,
   resizeObject,
   STYLABLE,
   TEXT_FONTS,
@@ -103,10 +106,10 @@ const HANDLES: readonly (Handle & { name: string })[] = [
   { x: -1, y: 0, name: 'w' },
 ];
 
-/** Poignées d'un type d'objet : toutes, les coins seuls (image), ou coins et côtés (texte). */
+/** Poignées d'un type d'objet : toutes, les coins seuls (image, décoration), ou coins et côtés (texte). */
 function handlesOf(object: BoardObject): readonly (Handle & { name: string })[] {
   if (object.kind === 'unknown') return [];
-  if (object.kind === 'image') return HANDLES.filter((h) => h.x !== 0 && h.y !== 0);
+  if (keepsRatio(object.kind)) return HANDLES.filter((h) => h.x !== 0 && h.y !== 0);
   if (object.kind === 'text') return HANDLES.filter((h) => h.x !== 0);
   return HANDLES;
 }
@@ -375,11 +378,11 @@ export interface SelectionBarProps {
 }
 
 /**
- * Barre flottante de la sélection (§ 7) : teinte, contour ou remplissage, police, taille, gras,
- * aligner, redresser, devant ou derrière, supprimer. Chaque commande n'apparaît que si un objet
- * choisi a le champ qu'elle règle ; « Redresser » (#702), que si un tracé est choisi. « Devant »
- * et « Derrière » ne jouent qu'entre objets : l'encre se dessine toujours au-dessus d'eux, et
- * leurs noms le disent.
+ * Barre flottante de la sélection (§ 7) : teinte (d'une décoration : un jeton du thème), contour
+ * ou remplissage, police, taille, gras, aligner, redresser, devant ou derrière, supprimer. Chaque
+ * commande n'apparaît que si un objet choisi a le champ qu'elle règle ; « Redresser » (#702), que
+ * si un tracé est choisi. « Devant » et « Derrière » ne jouent qu'entre objets : l'encre se
+ * dessine toujours au-dessus d'eux, et leurs noms le disent.
  *
  * Connecteurs (lot W1.4) : tracé (droit, à angles droits, courbe), flèche (aucune, au départ, à
  * l'arrivée, les deux), pointillés et teinte dès qu'un connecteur est choisi ; son étiquette et
@@ -403,11 +406,13 @@ export function SelectionBar({
 }: SelectionBarProps) {
   const t = useT();
   const hues = useAnchor();
+  const tones = useAnchor();
   const align = useAnchor();
   const bar = useRef<HTMLDivElement>(null);
   const known = objects.filter((o) => o.kind !== 'unknown');
   const can = (field: keyof ObjectStyle) => known.filter((o) => STYLABLE[o.kind].includes(field));
   const tinted = can('hue');
+  const toned = can('tone');
   const shapes = can('fill');
   const sized = can('fontSize');
   const bolds = can('bold');
@@ -424,6 +429,10 @@ export function SelectionBar({
   const pickHue = (next: DiagramHue | null) => {
     onStyle({ hue: next });
     hues.close();
+  };
+  const pickTone = (next: Tone) => {
+    onStyle({ tone: next });
+    tones.close();
   };
 
   // Flèches : d'une commande à l'autre, sans sortir de la barre.
@@ -501,6 +510,43 @@ export function SelectionBar({
                 >
                   {/* Contraste élevé : les teintes s'effacent, leur nom reste (CSS). */}
                   <span className="wb-hue-name">{t(`whiteboard.hues.${h}`)}</span>
+                </button>
+              ))}
+            </div>
+          </Popover>
+        </>
+      )}
+      {toned.length > 0 && (
+        <>
+          <button
+            type="button"
+            className={`icon-btn${tones.anchor ? ' active' : ''}`}
+            title={t('whiteboard.bar.tone')}
+            aria-label={t('whiteboard.bar.tone')}
+            aria-haspopup="dialog"
+            aria-expanded={!!tones.anchor}
+            onClick={tones.toggle}
+          >
+            <span
+              className="wb-hue-dot wb-tone"
+              style={{ '--wb-hue': TONE_VAR[toned[0].tone] } as CSSProperties}
+              aria-hidden
+            />
+          </button>
+          <Popover anchor={tones.anchor} onClose={tones.close} placement="top-start">
+            <div className="wb-hues" role="group" aria-label={t('whiteboard.bar.tone')}>
+              {TONES.map((tone) => (
+                <button
+                  key={tone}
+                  type="button"
+                  className={`wb-hue wb-tone${toned[0].tone === tone ? ' active' : ''}`}
+                  style={{ '--wb-hue': TONE_VAR[tone] } as CSSProperties}
+                  title={t(`decor.tones.${tone}`)}
+                  aria-label={t(`decor.tones.${tone}`)}
+                  aria-pressed={toned[0].tone === tone}
+                  onClick={() => pickTone(tone)}
+                >
+                  <span className="wb-hue-name">{t(`decor.tones.${tone}`)}</span>
                 </button>
               ))}
             </div>

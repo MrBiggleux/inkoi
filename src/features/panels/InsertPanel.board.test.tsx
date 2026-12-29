@@ -6,6 +6,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SHAPE_DRAG_TYPE } from '@/features/diagram/library';
 import { clearActiveBoard, useActiveBoard } from '@/features/whiteboard/activeBoard';
+import { useDecor } from '@/store/decor';
 import { useWorkspace } from '@/store/workspace';
 import { InsertPanel } from './InsertPanel';
 
@@ -63,6 +64,7 @@ describe('onglet Insérer devant un tableau blanc', () => {
       'Texte',
       'Cadre',
       'Image',
+      'Décorations',
       'Rétrospective',
       'Analyse SWOT',
       'Carte d’empathie',
@@ -154,10 +156,10 @@ describe('onglet Insérer devant un tableau blanc', () => {
     expect(insert.mock.calls).toEqual([[{ template: 'swot' }]]);
     // Au clavier : les flèches mènent du dernier objet au premier modèle, Entrée le pose (un
     // bouton : le navigateur fait d'Entrée un clic).
-    act(() => row('Image').focus());
+    act(() => row('Décorations').focus());
     act(
       () =>
-        void row('Image').dispatchEvent(
+        void row('Décorations').dispatchEvent(
           new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }),
         ),
     );
@@ -165,6 +167,18 @@ describe('onglet Insérer devant un tableau blanc', () => {
     expect(row('Rétrospective').tagName).toBe('BUTTON');
     act(() => (document.activeElement as HTMLButtonElement).click());
     expect(insert.mock.calls.at(-1)).toEqual([{ template: 'retrospective' }]);
+  });
+
+  it('« Décorations » ouvre la fenêtre des carnets, qui pose sur le tableau ouvert (#701)', () => {
+    open('tableau');
+    const placed = vi.fn();
+    const leave = useDecor.getState().register(placed);
+    const row = items().find((item) => item.textContent!.startsWith('Décorations'))!;
+    act(() => row.click());
+    expect(useDecor.getState().pickerOpen).toBe(true);
+    useDecor.getState().place({ type: 'sticker', ref: 'sun', tone: 'ok' });
+    expect(placed).toHaveBeenCalledWith({ type: 'sticker', ref: 'sun', tone: 'ok' });
+    leave();
   });
 
   it('flèches : d’un élément à l’autre', () => {
