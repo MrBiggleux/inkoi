@@ -1,5 +1,6 @@
 // Repris de Gitsune `src/components/Select.tsx` (36e18ba) ; écarts : styles dans bestiaire.css,
-// liste ouverte au-dessus des `Popover` d’Inkoi (z-index de `.select-popover`).
+// liste ouverte au-dessus des `Popover` d’Inkoi (z-index de `.select-popover`), focus pris par le
+// bouton au clic (WebKit ne le donne pas : la liste ouverte à la souris ne suivait pas le clavier).
 import { Check, ChevronDown } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -178,6 +179,9 @@ export function Select<T extends string>({
         onClick={(e) => {
           // Dans un <label>, le clic serait renvoyé au bouton (deuxième bascule) : on l'annule.
           e.preventDefault();
+          // WebKit (la WebView de macOS) ne donne pas le focus à un bouton cliqué : sans lui,
+          // ↑/↓, Entrée et Échap iraient à l'élément resté actif (l'éditeur, la fenêtre).
+          e.currentTarget.focus();
           if (open) close();
           else show();
         }}
