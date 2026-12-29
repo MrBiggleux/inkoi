@@ -8,6 +8,7 @@ import { scrollBehavior } from '@/lib/motion';
 import type { BookPart } from '@/lib/types';
 import { useBookReader } from '@/store/bookReader';
 import { useWorkspace } from '@/store/workspace';
+import { PRINT } from '@/features/theme/contentColors';
 import { partHtml } from './partHtml';
 import {
   estimateHeight,
@@ -202,25 +203,27 @@ function Reader({ bookId }: { bookId: string }) {
               <ChevronRight size={16} aria-hidden />
             </button>
             <span className="spacer" />
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label={t('pages.book.reader.smaller')}
-              disabled={size === READER_SIZES[0]}
-              onClick={() => changeSize(-1)}
-            >
-              <Minus size={15} aria-hidden />
-            </button>
-            <span className="book-reader-size">{size} %</span>
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label={t('pages.book.reader.larger')}
-              disabled={size === READER_SIZES[READER_SIZES.length - 1]}
-              onClick={() => changeSize(1)}
-            >
-              <Plus size={15} aria-hidden />
-            </button>
+            <span className="book-reader-sizes">
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label={t('pages.book.reader.smaller')}
+                disabled={size === READER_SIZES[0]}
+                onClick={() => changeSize(-1)}
+              >
+                <Minus size={15} aria-hidden />
+              </button>
+              <span className="book-reader-size">{size} %</span>
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label={t('pages.book.reader.larger')}
+                disabled={size === READER_SIZES[READER_SIZES.length - 1]}
+                onClick={() => changeSize(1)}
+              >
+                <Plus size={15} aria-hidden />
+              </button>
+            </span>
             <button type="button" className="btn small" disabled={!currentPart} onClick={edit}>
               <PenLine size={14} aria-hidden /> {t('pages.book.reader.edit')}
             </button>
@@ -242,6 +245,8 @@ function Reader({ bookId }: { bookId: string }) {
               <div
                 className="book-reader-text"
                 style={{
+                  // Papier des exports : une couleur de contenu, pas un jeton du thème.
+                  ['--book-paper' as string]: PRINT.paper,
                   height: virtualizer.getTotalSize(),
                   fontSize: `${(1.15 * size) / 100}rem`,
                 }}

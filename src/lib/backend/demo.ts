@@ -99,6 +99,7 @@ import { createDemoSync, DEMO_SYNC_STARTS } from './demoSync';
 import { applyLibraryChange } from './demoDecorLibrary';
 import { BackendError } from './errors';
 import type { DatabaseContent } from '@/features/database/model';
+import type { DocNode } from '@/features/editor/blockRefs';
 import type { Backend, BookFigure } from './index';
 
 /*
@@ -2677,19 +2678,30 @@ export function createDemoBackend({
 
     async bookFigures(bookId) {
       // Mêmes figures que le cœur (`inkoi_book::figures`), avec une clé en clair.
-      type DocNode = { type?: string; attrs?: Record<string, unknown>; content?: DocNode[] };
+      const { resolveBlockRefs } = await import('@/features/editor/blockRefs');
       const found = new Map<string, BookFigure>();
+      const source = async (id: string) => {
+        const meta = await this.getPageMeta(id).catch(() => null);
+        const appearance = meta?.appearance as { journal?: { locked?: boolean } } | null;
+        if (appearance?.journal?.locked) return 'locked';
+        return meta && this.getPage(id);
+      };
       for (const part of (await this.bookOutline(bookId)).parts) {
         const page = await this.getPage(part.id).catch(() => null);
         if (page?.kind !== 'document') continue;
         const visit = (node: DocNode) => {
-          const { pageId, frameId = null, diagram } = node.attrs ?? {};
+          const { pageId, frameId = null, diagram, strokes, height, paper } = node.attrs ?? {};
+          const { issue, title } = node.attrs ?? {};
           const attrs =
             node.type === 'whiteboardView' && pageId
               ? { pageId, frameId }
               : node.type === 'diagram' && diagram
                 ? { diagram }
-                : null;
+                : node.type === 'drawing' && Array.isArray(strokes) && strokes.length
+                  ? { strokes, height, paper }
+                  : node.type === 'blockRef' && issue
+                    ? { issue, title }
+                    : null;
           if (attrs) {
             const block = { type: node.type!, attrs };
             const key = JSON.stringify(block);
@@ -2698,9 +2710,13 @@ export function createDemoBackend({
             if (figure.parts.at(-1) !== part.title) figure.parts.push(part.title);
             found.set(key, figure);
           }
-          if (Array.isArray(node.content)) node.content.forEach(visit);
+          node.content?.forEach(visit);
         };
-        visit((page.content ?? {}) as DocNode);
+        visit(
+          await resolveBlockRefs((page.content ?? {}) as DocNode, source, '', (issue, title) => [
+            { type: 'blockRef', attrs: { issue, title } },
+          ]),
+        );
       }
       return [...found.values()];
     },

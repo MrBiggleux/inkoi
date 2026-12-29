@@ -14,9 +14,13 @@ import * as views from '@/features/export/whiteboardViews';
 import { CANVAS_PROBE, PRINT } from '@/features/theme/contentColors';
 import { fr } from '@/i18n/locales/fr';
 import { useLanguageStore } from '@/store/language';
+import { useBookReader } from '@/store/bookReader';
+import { useLibrary } from '@/store/library';
 import { useToasts } from '@/store/toasts';
 import { BookExportDialog } from './BookExportDialog';
+import { BookReader } from './BookReader';
 import { renderBookFigures } from './figures';
+import { partHtml } from './partHtml';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -116,6 +120,43 @@ async function bookOf(...content: unknown[]): Promise<Page> {
   return backend.getPage(book.id);
 }
 
+const STROKE = {
+  id: 't',
+  tool: 'pen',
+  color: 'currentColor',
+  size: 4,
+  points: [
+    { x: 10, y: 10, p: 0.5 },
+    { x: 80, y: 60, p: 0.5 },
+  ],
+};
+const drawing = (strokes: unknown[], height = 360) => ({
+  type: 'drawing',
+  attrs: { strokes, height, paper: 'blank' },
+});
+const cite = (pageId: string, blockId: string, mode = 'quote') => ({
+  type: 'blockRef',
+  attrs: { pageId, blockId, mode },
+});
+
+/** Une page « Carnet » dont l'encadré cité porte un dessin et un diagramme, et une entrée verrouillée. */
+async function sources() {
+  const text = (value: string) => ({ type: 'paragraph', content: [{ type: 'text', text: value }] });
+  const source = await backend.createPage({ parentId: null, title: 'Carnet', kind: 'document' });
+  const cited = [text('Passage cité'), drawing([STROKE]), diagram('Départ')];
+  const callout = { type: 'callout', attrs: { blockId: 'cadre' }, content: cited };
+  await backend.updatePage(source.id, { content: { type: 'doc', content: [callout] } as never });
+  const secret = await backend.createPage({ parentId: null, title: 'Mardi', kind: 'document' });
+  const entry = { ...text('Secret'), attrs: { blockId: 'x' } };
+  await backend.updatePage(secret.id, { content: { type: 'doc', content: [entry] } as never });
+  const appearance = { journal: { date: '2026-12-28', locked: true } };
+  await backend.updatePageMeta(secret.id, { appearance } as never);
+  useLibrary.setState({
+    metas: new Map([[secret.id, await backend.getPageMeta(secret.id)]]),
+  });
+  return { source: source.id, secret: secret.id };
+}
+
 const render = async (figures: BookFigure[]) =>
   renderBookFigures(figures, new AbortController().signal);
 
@@ -161,6 +202,61 @@ describe('rendu des figures', () => {
     expect(rendered.peint).toEqual({ text: t('pages.book.export.diagramUnavailable') });
     expect(rendered.vide).toEqual({});
     expect([missing, missingParts]).toEqual([3, ['Un', 'Deux']]);
+  });
+
+  it('un dessin devient une image, sur le papier et à la largeur du texte (#709)', async () => {
+    const book = await bookOf(
+      drawing([STROKE], 500),
+      { type: 'columns', content: [{ type: 'column', content: [drawing([STROKE], 3000)] }] },
+      drawing([]),
+    );
+    const list = await backend.bookFigures(book.id);
+    expect(list.map((f) => f.block.type)).toEqual(['drawing', 'drawing']);
+    const { rendered, missing } = await render(list);
+    expect(missing).toBe(0);
+    expect(rendered[list[0].key]).toEqual({
+      src: PNG,
+      alt: t('exporting.drawing'),
+      width: 100,
+      ratio: 0.5,
+    });
+    expect(rendered[list[1].key].ratio).toBe(3);
+    // Le côté le plus long fait 2 400 pixels (l'image simulée en fait 200 × 100).
+    expect(encoded).toEqual([
+      [480, 240],
+      [160, 80],
+    ]);
+    expect(fills).toEqual([PRINT.paper, PRINT.paper]);
+  });
+
+  it('un dessin abîmé devient une phrase, sans arrêter le livre', async () => {
+    const list = [
+      { key: 'a', block: drawing([{ tool: 'pen' }]), count: 1, parts: ['Un'] },
+      { key: 'b', block: drawing([]), count: 1, parts: ['Un'] },
+    ];
+    const { rendered, missing } = await render(list);
+    expect(rendered).toEqual({ a: { text: t('pages.book.export.drawingUnavailable') }, b: {} });
+    expect(missing).toBe(1);
+  });
+
+  it('un dessin et un diagramme d’un bloc cité sont rendus ; une citation sans bloc est dite', async () => {
+    const { source, secret } = await sources();
+    const book = await bookOf(
+      cite(source, 'cadre'),
+      cite(source, 'parti'),
+      cite('absente', 'x'),
+      cite(secret, 'x'),
+    );
+    const { rendered, missing } = await render(await backend.bookFigures(book.id));
+    expect(Object.values(rendered).map((f) => f.src ?? f.text)).toEqual([
+      PNG,
+      PNG,
+      t('pages.book.quoteIssues.block', { title: 'Carnet' }),
+      t('pages.book.quoteIssues.page', { title: '' }),
+      t('pages.book.quoteIssues.locked', { title: '' }),
+    ]);
+    expect(missing).toBe(3);
+    expect(JSON.stringify(rendered)).not.toContain('Mardi');
   });
 
   it('un diagramme illisible devient une phrase, sans arrêter le livre', async () => {
@@ -218,6 +314,64 @@ describe('rendu des figures', () => {
     const list = [{ key: 'a', block: diagram('x'), count: 1, parts: [] }];
     await expect(renderBookFigures(list, stop.signal)).rejects.toBeDefined();
     expect(encoded).toEqual([]);
+  });
+});
+
+describe('liseuse', () => {
+  it('montre un bloc cité, et dit celui qui manque sans rien montrer d’un journal verrouillé', async () => {
+    const { source, secret } = await sources();
+    const book = await bookOf(
+      cite(source, 'cadre'),
+      cite(source, 'cadre', 'synced'),
+      cite(source, 'parti'),
+      cite(secret, 'x'),
+    );
+    const [part] = (await backend.bookOutline(book.id)).parts;
+    const html = await partHtml(part.id, 0);
+    expect(html.match(/Passage cité/g)).toHaveLength(2);
+    expect(html.match(/— Carnet/g)).toHaveLength(1);
+    expect(html).toContain(t('pages.book.quoteIssues.block', { title: 'Carnet' }));
+    expect(html).toContain(t('pages.book.quoteIssues.locked', { title: '' }));
+    expect(html).not.toMatch(/Secret|Mardi/);
+  });
+
+  it('un passage disparu d’une page sans titre : la phrase la nomme quand même', async () => {
+    const source = await backend.createPage({ parentId: null, title: '', kind: 'document' });
+    const book = await bookOf(cite(source.id, 'parti'));
+    const said = t('pages.book.quoteIssues.block', { title: t('common.untitled') });
+    const [part] = (await backend.bookOutline(book.id)).parts;
+    expect(await partHtml(part.id, 0)).toContain(said);
+    // La même dans le livre exporté.
+    const { rendered } = await render(await backend.bookFigures(book.id));
+    expect(Object.values(rendered)).toEqual([{ text: said }]);
+  });
+
+  it('un dessin abîmé devient une phrase : le reste de la partie se lit', async () => {
+    const after = { type: 'paragraph', content: [{ type: 'text', text: 'La suite' }] };
+    const book = await bookOf(drawing([{ tool: 'pen', points: 'abîmé' }]), after);
+    const [part] = (await backend.bookOutline(book.id)).parts;
+    const html = await partHtml(part.id, 0);
+    expect(html).toContain(t('pages.book.export.drawingUnavailable'));
+    expect(html).toContain('La suite');
+  });
+
+  it('« − 100 % + » est un seul groupe, qui passe à la ligne entier', async () => {
+    const book = await bookOf({ type: 'paragraph' });
+    const host = document.createElement('div');
+    document.body.append(host);
+    const root = createRoot(host);
+    await act(async () => {
+      useBookReader.setState({ bookId: book.id });
+      root.render(<BookReader />);
+    });
+    const button = (label: string) => document.querySelector(`button[aria-label="${label}"]`)!;
+    const group = button(t('pages.book.reader.smaller')).parentElement!;
+    expect(group.className).toBe('book-reader-sizes');
+    expect(group.textContent).toContain('100 %');
+    expect(button(t('pages.book.reader.larger')).parentElement).toBe(group);
+    act(() => root.unmount());
+    host.remove();
+    useBookReader.setState({ bookId: null });
   });
 });
 
@@ -293,8 +447,13 @@ describe('phrases imprimées dans le livre', () => {
         const { rendered } = await render([{ key: 'a', block: view('t'), count: 1, parts: [] }]);
         expect(rendered.a.text, `${code} : ${issue}`).toBe(book.boardUnavailable[sentence]);
       }
-      for (const text of [...Object.values(book.boardUnavailable), book.diagramUnavailable])
-        expect(absent(text), text).toEqual([]);
+      const printed = [
+        ...Object.values(book.boardUnavailable),
+        book.diagramUnavailable,
+        book.drawingUnavailable,
+        ...Object.values(messages.pages.book.quoteIssues),
+      ];
+      for (const text of printed) expect(absent(text), text).toEqual([]);
     }
   });
 });
@@ -349,6 +508,8 @@ describe('fenêtre d’export', () => {
     open(book);
     await settle(shown);
     expect(figuresOf(previews.mock.calls[0])).toEqual([expect.objectContaining({ src: PNG })]);
+    // Le nom qu'une citation donne à une page sans titre.
+    expect(previews.mock.calls[0][0].untitledLabel).toBe(t('common.untitled'));
     act(() => button(t('pages.book.export.exportPdf')).click());
     await settle(() => pdf.mock.calls.length > 0 && useToasts.getState().toasts.length > 0);
     expect(figuresOf(pdf.mock.calls[0])).toEqual(figuresOf(previews.mock.calls[0]));

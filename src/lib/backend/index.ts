@@ -115,11 +115,16 @@ export interface BookExportRequest {
   language: string;
   /** « Table des matières » dans la langue de l'interface. */
   contentsLabel: string;
-  /** Tableaux blancs et diagrammes rendus en images, par clé (`bookFigures`). */
+  /** « Sans titre » : source d'une citation dont la page n'a pas de nom. */
+  untitledLabel: string;
+  /** Tableaux blancs, diagrammes et dessins rendus en images, par clé (`bookFigures`). */
   figures?: Record<string, RenderedFigure>;
 }
 
-/** Tableau blanc ou diagramme d'un livre, que l'interface rend pour l'export (#700). */
+/**
+ * Tableau blanc, diagramme ou dessin d'un livre, que l'interface rend pour l'export (#700, #709) ;
+ * ou citation sans bloc à montrer (`blockRef` avec `issue` et `title`), à dire par une phrase.
+ */
 export interface BookFigure {
   key: string;
   /** Le bloc, réduit à ce qu'il montre. */
@@ -248,7 +253,8 @@ export interface Backend {
     onProgress?: (progress: BookProgress) => void,
   ): Promise<BookPreview>;
   /**
-   * Tableaux blancs et diagrammes du livre, dans l'ordre de lecture, chacun une fois (#700). Un
+   * Tableaux blancs, diagrammes et dessins du livre, blocs cités compris, et citations dont le bloc
+   * manque, dans l'ordre de lecture, chacun une fois (#700, #709). Un
    * aperçu ou un export qui les reçoit rendus échoue en `bookFiguresChanged` si l'un d'eux a
    * changé entre-temps.
    */

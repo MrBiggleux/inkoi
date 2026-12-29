@@ -980,6 +980,10 @@ AttachmentsDialog.tsx`, M2.2). Des milliers de boutons tabulables rendraient la 
   dans un `useRef` existe dès le premier appel, et le second attend la même. Un échec l'efface, pour qu'un nouvel
   essai soit possible. Chaque appelant peut cesser d'attendre (`unlessAborted`) sans arrêter le travail des autres.
   Côté Angular : un `shareReplay(1)` ; en C#, un `Lazy<Task<T>>`.
+- **Une couleur calculée en CSS : la variable locale par `style`** (`features/book/BookReader.tsx`, #709). La
+  liseuse pose le papier d'impression sous les dessins, dans du HTML que React n'a pas rendu (`dangerouslySetInnerHTML`) :
+  aucun composant à qui passer une prop. `style={{ ['--book-paper' as string]: PRINT.paper }}` sur le conteneur la
+  donne à toute la feuille de style en dessous. Côté Angular : `[style.--book-paper]="paper"`.
 - **Le gestionnaire clavier d'une carte qui contient un bouton** (`features/templates/TemplateBrowser.tsx`, lot W1.8).
   Une carte de « Mes modèles » s'ouvre avec Entrée ou Espace, et contient un bouton « Supprimer ». `onKeyDown` posé
   sur la carte reçoit aussi les touches frappées sur ce bouton, puisque l'évènement remonte : Entrée sur

@@ -181,3 +181,61 @@ export function citedFragment(block: DocNode): DocNode[] {
   if (block.type === 'bulletEntry') return [{ type: 'bulletLog', content: [node] }];
   return [node];
 }
+
+/** Pourquoi une citation n'a pas de bloc à montrer. */
+export type BlockRefIssue = 'page' | 'block' | 'locked';
+
+/** Page source d'une citation : son titre et son contenu, `'locked'` (jamais lue), ou absente. */
+export type CitedSource = { title: string; content: unknown } | 'locked' | null;
+
+/**
+ * Document dont chaque citation est remplacée par le bloc cité : suivi de sa source en citation
+ * (`quote`), tel quel s'il est synchronisé. Chaque page source n'est demandée qu'une fois.
+ * `missing` donne ce qui remplace une citation sans bloc ; rien par défaut. Une citation dont la
+ * page ou le bloc n'est pas encore choisi ne laisse rien.
+ *
+ * Le livre exporté suit les mêmes règles dans le cœur (`inkoi_book::quotes`) : les cas partagés
+ * sont dans `crates/inkoi-book/tests/fixtures/block_ref_cases.json`.
+ */
+export async function resolveBlockRefs(
+  doc: DocNode,
+  source: (pageId: string) => Promise<CitedSource>,
+  untitled: string,
+  missing: (issue: BlockRefIssue, title: string) => DocNode[] = () => [],
+): Promise<DocNode> {
+  const sources = new Map<string, Promise<CitedSource>>();
+  const resolve = async (node: DocNode): Promise<DocNode[]> => {
+    const { pageId, blockId, mode } = node.attrs ?? {};
+    if (typeof pageId !== 'string' || typeof blockId !== 'string') return [];
+    let pending = sources.get(pageId);
+    if (!pending) sources.set(pageId, (pending = source(pageId)));
+    const page = await pending;
+    if (page === 'locked') return missing('locked', '');
+    if (!page) return missing('page', '');
+    const block = findBlock(page.content, blockId);
+    if (!block) return missing('block', page.title);
+    const fragment = citedFragment(block);
+    if (mode === 'synced') return fragment;
+    const from = `— ${page.title || untitled}`;
+    return [
+      {
+        type: 'blockquote',
+        content: [
+          ...fragment,
+          {
+            type: 'paragraph',
+            content: [{ type: 'text', text: from, marks: [{ type: 'italic' }] }],
+          },
+        ],
+      },
+    ];
+  };
+  const visit = async (node: DocNode): Promise<DocNode> => {
+    if (!node.content) return node;
+    const content: DocNode[] = [];
+    for (const child of node.content)
+      content.push(...(child.type === 'blockRef' ? await resolve(child) : [await visit(child)]));
+    return { ...node, content };
+  };
+  return visit(doc);
+}

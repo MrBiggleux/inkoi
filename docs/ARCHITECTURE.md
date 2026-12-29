@@ -4686,6 +4686,14 @@ Export PDF (L1.5, Typst retenu par le spike L1.4) : crate `crates/inkoi-book`, s
   qui dépasserait 80 % de la hauteur du texte. Une clé inconnue à l'assemblage : le livre a changé entre-temps,
   l'export s'arrête (`bookFiguresChanged`) et l'interface recommence une fois. `useBookFigures.ts` garde le rendu
   pour l'aperçu, les réglages et les exports d'une même fenêtre, qui dit ce qui manque et dans quelle partie.
+- **Dessins et citations** (#709) : un dessin (`drawing`) est une figure comme une autre. Un tracé abîmé devient une
+  phrase, dans le livre comme dans la liseuse et les exports d'un document (`docBlocks`). Une citation de bloc ou un
+  bloc synchronisé (`blockRef`) est remplacé par le bloc cité **avant** la recherche des figures et la conversion
+  (`quotes.rs`), dans `books_figures` comme dans l'assemblage : ce que porte le bloc cité est donc rendu lui aussi. Une
+  entrée de journal verrouillé n'est jamais lue, même journal ouvert. Sans bloc à montrer, il reste un `blockRef` avec
+  `issue` (`page`, `block`, `locked`) : une figure que l'interface remplace par une phrase et compte. L'interface suit
+  les mêmes règles pour la liseuse et l'export d'un document (`resolveBlockRefs`, `editor/blockRefs.ts`) ; les cas de
+  `crates/inkoi-book/tests/fixtures/block_ref_cases.json` tiennent les deux ensemble.
 - `compose` passe le modèle **en JSON** au gabarit fixe `book.typ` : le texte de l'auteur n'est jamais interprété
   comme du code Typst. Le `World` n'expose que le gabarit, `/book.json` et `/images/…` (aucun fichier, aucun paquet,
   aucun réseau). Polices : Literata, Fraunces et Inter intégrées (`fonts/`, OFL, `build.py`), puis celles du système

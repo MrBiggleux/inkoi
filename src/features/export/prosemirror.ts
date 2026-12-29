@@ -652,7 +652,14 @@ function simplify(node: PMNode): PMNode[] {
       ];
     }
     case 'drawing': {
-      const svg = drawingNodeSvg(node.attrs);
+      let svg: string | null;
+      try {
+        svg = drawingNodeSvg(node.attrs);
+      } catch {
+        // Tracé abîmé : une phrase, plutôt qu'un export ou une partie de livre illisible en entier.
+        const text = textNode(t('pages.book.export.drawingUnavailable'), [{ type: 'italic' }]);
+        return [{ type: 'paragraph', content: [text] }];
+      }
       if (!svg) return [];
       const height = Number(node.attrs?.height) || 360;
       // DOCX : rendu en PNG avant l'export (`rasterizeDrawings`), Word ne lit pas le SVG seul.

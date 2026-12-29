@@ -410,7 +410,7 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   titres repérés par style, niveau, signature d'article ou mise en forme, découpage corrigé avant l'import ;
   **relecture par l'IA** d'un article ou du livre entier, partie par partie, interruptible et reprise plus tard ;
   **export EPUB 3** pour les liseuses (table des matières, couverture, notes en fin de chapitre, métadonnées),
-  tableaux blancs et diagrammes en images dans les deux ;
+  tableaux blancs, diagrammes et dessins en images dans les deux, blocs cités d'autres pages repris ;
   **index manuel** : termes marqués dans le texte (entrée, sous-entrée), panneau Index, page Index triée selon la
   langue du livre avec les numéros de page en PDF et des liens en EPUB
 - 🗂️ **Sommaire des pages** (commande « / ») : sous-pages d'une page ou tout l'espace, sur 1 à 3 niveaux ou tous,

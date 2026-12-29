@@ -12,8 +12,14 @@ export async function rasterizeDrawings(content: unknown): Promise<unknown> {
     if (!node || typeof node !== 'object') return node;
     const n = node as { type?: string; attrs?: Record<string, unknown>; content?: unknown[] };
     if (n.type === 'drawing' || n.type === 'diagram') {
-      const svg =
-        n.type === 'drawing' ? drawingNodeSvg(n.attrs) : (diagramNodeSvg(n.attrs)?.svg ?? null);
+      let svg: string | null;
+      try {
+        svg =
+          n.type === 'drawing' ? drawingNodeSvg(n.attrs) : (diagramNodeSvg(n.attrs)?.svg ?? null);
+      } catch {
+        // Tracé abîmé : laissé tel quel, `docBlocks` le remplace par une phrase.
+        return n;
+      }
       const raster = svg ? await svgToPng(svg) : null;
       return raster ? { ...n, attrs: { ...n.attrs, raster } } : n;
     }

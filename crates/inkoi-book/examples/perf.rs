@@ -5,8 +5,8 @@
 //! Mesure aussi l'export EPUB (L1.6).
 //! Usage : `cargo run --release -p inkoi-book --example perf [-- <sortie.pdf> [<sortie.epub> [<figure.png>]]]`
 //!
-//! Avec `<figure.png>` (#700), chaque chapitre se termine par un tableau blanc et un diagramme, tous deux
-//! rendus par cette image.
+//! Avec `<figure.png>` (#700, #709), chaque chapitre se termine par un tableau blanc, un diagramme, un dessin et la
+//! citation d'un encadré qui porte un dessin, tous rendus par cette image.
 
 use std::time::Instant;
 
@@ -153,11 +153,29 @@ fn main() {
         let id = page(&store, PageKind::Document, Some(&book), title, empty.clone());
         role(&store, &id, r);
     }
+    // Page source des citations : 2 000 blocs, comme le grand document de l'ADR 0007.
+    let cited: Vec<Value> = (1..=2000)
+        .map(|n| {
+            json!({ "type": "callout", "attrs": { "blockId": format!("cadre{n}") }, "content": [
+                { "type": "paragraph", "content": [{ "type": "text", "text": format!("Passage {n}.") }] },
+                { "type": "drawing", "attrs": { "strokes": [{ "id": format!("c{n}") }], "height": 400 } },
+            ]})
+        })
+        .collect();
+    let source = page(
+        &store,
+        PageKind::Document,
+        None,
+        "Carnet",
+        json!({ "type": "doc", "content": cited }),
+    );
     for c in 1..=24 {
         let mut content = chapter(&words, &mut rng, 3500);
         if figure.is_some() {
             content["content"].as_array_mut().unwrap().extend([
                 json!({ "type": "whiteboardView", "attrs": { "pageId": format!("tableau-{c}"), "frameId": null } }),
+                json!({ "type": "drawing", "attrs": { "strokes": [{ "id": format!("d{c}") }], "height": 400 } }),
+                json!({ "type": "blockRef", "attrs": { "pageId": source, "blockId": format!("cadre{c}"), "mode": "quote" } }),
                 json!({ "type": "diagram", "attrs": { "diagram": { "nodes": [{ "id": format!("n{c}") }] } } }),
             ]);
         }
@@ -197,6 +215,7 @@ fn main() {
         labels: Labels {
             contents: "Table des matières".into(),
         },
+        untitled: "Sans titre".into(),
         figures: rendered,
     };
     let t0 = Instant::now();

@@ -1,22 +1,27 @@
 import { diagramSvg } from '@/features/diagram/svg';
 import { readDiagram } from '@/features/diagram/ops';
+import type { BlockRefIssue } from '@/features/editor/blockRefs';
 import type { PMNode } from '@/features/export/prosemirror';
 import { svgToPng } from '@/features/export/rasterize';
 import type { FrameIssue } from '@/features/export/whiteboardFrame';
 import { withWhiteboardViews } from '@/features/export/whiteboardViews';
+import { DRAWING_WIDTH } from '@/features/ink/drawingSvg';
+import { drawingNodeSvg } from '@/features/ink/drawingTools';
 import { PRINT } from '@/features/theme/contentColors';
 import { t } from '@/i18n';
 import type { BookFigure, RenderedFigure } from '@/lib/backend';
+import { quoteIssueText } from './partHtml';
 
 /*
- * Figures d'un livre (#700) : le cœur compose le PDF et l'EPUB, mais seule l'interface sait
- * dessiner un tableau blanc ou un diagramme. Il en donne la liste (`backend.bookFigures`), elles
- * sont rendues ici, une à une, par la chaîne des exports d'un document, et repartent avec la
+ * Figures d'un livre (#700, #709) : le cœur compose le PDF et l'EPUB, mais seule l'interface sait
+ * dessiner un tableau blanc, un diagramme ou un dessin. Il en donne la liste
+ * (`backend.bookFigures`), avec les citations dont le bloc manque, à dire par une phrase. Elles sont
+ * rendues ici, une à une, par la chaîne des exports d'un document, et repartent avec la
  * demande d'export. Le cœur les place par leur clé : aucune règle d'ordre n'est refaite ici.
  */
 
-/** Côté le plus long d'un diagramme en image, en pixels (300 points par pouce sur une page A4). */
-const DIAGRAM_SIDE = 2400;
+/** Côté le plus long d'un diagramme ou d'un dessin en image, en pixels (300 points par pouce sur une page A4). */
+const LONGEST_SIDE = 2400;
 
 export interface BookFigures {
   /** Figures par clé, telles que le cœur les attend. */
@@ -35,7 +40,7 @@ async function diagramFigure(attrs: Record<string, unknown>): Promise<RenderedFi
   const out = diagramSvg(read.diagram, 'print');
   // Un diagramme vide n'a rien à montrer, comme dans l'export d'un document.
   if (!out) return {};
-  const scale = Math.min(3, DIAGRAM_SIDE / Math.max(out.width, out.height, 1));
+  const scale = Math.min(3, LONGEST_SIDE / Math.max(out.width, out.height, 1));
   // Sur le papier de l'impression : une liseuse en mode nuit garde les traits sombres lisibles.
   const src = await svgToPng(out.svg, scale, PRINT.paper);
   if (!src) return unavailable;
@@ -46,6 +51,22 @@ async function diagramFigure(attrs: Record<string, unknown>): Promise<RenderedFi
     width: Math.min(100, Math.max(30, Math.round(out.width / 7))),
     ratio: out.height / out.width,
   };
+}
+
+async function drawingFigure(attrs: Record<string, unknown>): Promise<RenderedFigure> {
+  const height = Number(attrs.height) || 360;
+  let src: string | null = null;
+  try {
+    const svg = drawingNodeSvg(attrs);
+    if (!svg) return {};
+    const scale = LONGEST_SIDE / Math.max(DRAWING_WIDTH, height);
+    src = await svgToPng(svg, scale, PRINT.paper);
+  } catch {
+    // Tracé abîmé : une phrase, plutôt qu'un livre qui ne s'exporte plus.
+  }
+  if (!src) return { text: t('pages.book.export.drawingUnavailable') };
+  // Un dessin prend la largeur du texte, comme dans la page.
+  return { src, alt: t('exporting.drawing'), width: 100, ratio: height / DRAWING_WIDTH };
 }
 
 /**
@@ -102,7 +123,11 @@ export async function renderBookFigures(
     signal.throwIfAborted();
     onProgress?.(done, figures.length);
     let figure: RenderedFigure;
-    if (block.type === 'diagram') figure = await diagramFigure(block.attrs ?? {});
+    const attrs = block.attrs ?? {};
+    if (block.type === 'diagram') figure = await diagramFigure(attrs);
+    else if (block.type === 'drawing') figure = await drawingFigure(attrs);
+    else if (block.type === 'blockRef')
+      figure = { text: quoteIssueText(attrs.issue as BlockRefIssue, String(attrs.title ?? '')) };
     else {
       const board = await boardFigure(block as PMNode, signal);
       figure = board.figure;

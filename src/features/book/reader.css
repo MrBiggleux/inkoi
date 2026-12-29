@@ -29,7 +29,7 @@
   background: none;
   color: var(--text-muted);
   font: inherit;
-  font-size: 0.88rem;
+  font-size: 0.875rem;
   text-align: left;
   cursor: pointer;
 }
@@ -56,6 +56,8 @@
 }
 .book-reader-bar {
   display: flex;
+  /* Écran étroit : un bouton passe à la ligne au lieu de sortir de la fenêtre. */
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   padding: 6px 12px;
@@ -64,14 +66,20 @@
 .book-reader-where {
   overflow: hidden;
   color: var(--text-muted);
-  font-size: 0.88rem;
+  font-size: 0.875rem;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* « − 100 % + » passe à la ligne d'un bloc. */
+.book-reader-sizes {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 .book-reader-size {
   min-width: 3.5em;
   color: var(--text-muted);
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   text-align: center;
 }
 .book-reader-bar .btn {
@@ -124,6 +132,20 @@
   max-width: 100%;
   height: auto;
 }
+/* Marges de la colonne de lecture : celles du navigateur (40 px) font déborder une figure de 100 %. */
+.book-reader-body figure {
+  max-width: 100%;
+  margin: 1.2em auto;
+}
+.book-reader-body blockquote {
+  margin: 0 0 0.9em;
+  padding-left: 1.2em;
+}
+/* Dessin ou diagramme : encre d'impression, donc papier d'impression, lisible en thème sombre. */
+.book-reader-body img[src^='data:image/svg+xml'] {
+  border-radius: var(--radius-sm);
+  background: var(--book-paper);
+}
 /* Image dont la pièce jointe manque sur cet appareil : son texte de remplacement (export HTML). */
 .book-reader-body .missing-image {
   color: var(--text-muted);
@@ -156,7 +178,7 @@
   border: var(--border-line);
   border-radius: var(--radius-sm);
   background: var(--bg-elev);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 .book-nav-book {
   display: inline-flex;
@@ -225,13 +247,13 @@
   align-items: center;
   gap: 4px;
   color: var(--text-muted);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
 }
 .book-nav-card-title {
   font-weight: 600;
 }
 @media (prefers-reduced-motion: no-preference) {
   .book-nav-card {
-    transition: border-color 0.15s;
+    transition: border-color var(--motion-duration) var(--ease);
   }
 }

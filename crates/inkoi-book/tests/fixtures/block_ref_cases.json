@@ -1,0 +1,223 @@
+{
+  "note": "Citations de bloc (#21, #709) : cas partagés par le cœur (`inkoi_book::quotes`) et l'interface (`resolveBlockRefs`). `issue` : la phrase qui remplace une citation sans bloc.",
+  "untitled": "Sans titre",
+  "sources": {
+    "carnet": {
+      "title": "Carnet",
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "attrs": { "blockId": "idee01", "align": "center" },
+            "content": [{ "type": "text", "text": "Idée" }]
+          },
+          {
+            "type": "columns",
+            "content": [
+              {
+                "type": "column",
+                "content": [
+                  {
+                    "type": "bulletList",
+                    "content": [
+                      {
+                        "type": "listItem",
+                        "attrs": { "blockId": "pain01" },
+                        "content": [
+                          {
+                            "type": "paragraph",
+                            "attrs": { "blockId": "autre1" },
+                            "content": [{ "type": "text", "text": "Pain" }]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "callout",
+            "attrs": { "blockId": "cadre1" },
+            "content": [
+              { "type": "paragraph", "content": [{ "type": "text", "text": "Avant" }] },
+              {
+                "type": "blockRef",
+                "attrs": { "pageId": "carnet", "blockId": "cadre1", "mode": "quote" }
+              },
+              { "type": "drawing", "attrs": { "strokes": [], "height": 200, "paper": "grid" } }
+            ]
+          },
+          {
+            "type": "taskList",
+            "content": [
+              {
+                "type": "taskItem",
+                "attrs": { "blockId": "tache1", "checked": true },
+                "content": [{ "type": "paragraph" }]
+              }
+            ]
+          },
+          {
+            "type": "bulletLog",
+            "content": [
+              {
+                "type": "bulletEntry",
+                "attrs": { "blockId": "puce01" },
+                "content": [{ "type": "paragraph" }]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "sans-nom": {
+      "title": "",
+      "content": {
+        "type": "doc",
+        "content": [{ "type": "horizontalRule", "attrs": { "blockId": "trait1" } }]
+      }
+    },
+    "secret": "locked"
+  },
+  "cases": [
+    {
+      "name": "une citation est suivie de sa source, sans l'identifiant du bloc",
+      "ref": { "pageId": "carnet", "blockId": "idee01", "mode": "quote" },
+      "expected": [
+        {
+          "type": "blockquote",
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": { "align": "center" },
+              "content": [{ "type": "text", "text": "Idée" }]
+            },
+            {
+              "type": "paragraph",
+              "content": [{ "type": "text", "text": "— Carnet", "marks": [{ "type": "italic" }] }]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "un bloc synchronisé est repris tel quel",
+      "ref": { "pageId": "carnet", "blockId": "idee01", "mode": "synced" },
+      "expected": [
+        {
+          "type": "paragraph",
+          "attrs": { "align": "center" },
+          "content": [{ "type": "text", "text": "Idée" }]
+        }
+      ]
+    },
+    {
+      "name": "un élément de liste reste une puce, même dans une colonne",
+      "ref": { "pageId": "carnet", "blockId": "pain01", "mode": "synced" },
+      "expected": [
+        {
+          "type": "bulletList",
+          "content": [
+            {
+              "type": "listItem",
+              "attrs": {},
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {},
+                  "content": [{ "type": "text", "text": "Pain" }]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "une tâche reste une tâche",
+      "ref": { "pageId": "carnet", "blockId": "tache1", "mode": "synced" },
+      "expected": [
+        {
+          "type": "taskList",
+          "content": [
+            {
+              "type": "taskItem",
+              "attrs": { "checked": true },
+              "content": [{ "type": "paragraph" }]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "une entrée de bullet journal reste une entrée",
+      "ref": { "pageId": "carnet", "blockId": "puce01", "mode": "synced" },
+      "expected": [
+        {
+          "type": "bulletLog",
+          "content": [{ "type": "bulletEntry", "attrs": {}, "content": [{ "type": "paragraph" }] }]
+        }
+      ]
+    },
+    {
+      "name": "une citation dans le bloc cité est retirée, jamais suivie",
+      "ref": { "pageId": "carnet", "blockId": "cadre1", "mode": "synced" },
+      "expected": [
+        {
+          "type": "callout",
+          "attrs": {},
+          "content": [
+            { "type": "paragraph", "content": [{ "type": "text", "text": "Avant" }] },
+            { "type": "drawing", "attrs": { "strokes": [], "height": 200, "paper": "grid" } }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "une page sans titre",
+      "ref": { "pageId": "sans-nom", "blockId": "trait1" },
+      "expected": [
+        {
+          "type": "blockquote",
+          "content": [
+            { "type": "horizontalRule", "attrs": {} },
+            {
+              "type": "paragraph",
+              "content": [
+                { "type": "text", "text": "— Sans titre", "marks": [{ "type": "italic" }] }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "page source supprimée",
+      "ref": { "pageId": "partie", "blockId": "idee01", "mode": "quote" },
+      "issue": { "issue": "page", "title": "" }
+    },
+    {
+      "name": "bloc disparu",
+      "ref": { "pageId": "carnet", "blockId": "parti1", "mode": "synced" },
+      "issue": { "issue": "block", "title": "Carnet" }
+    },
+    {
+      "name": "journal verrouillé : ni contenu ni titre",
+      "ref": { "pageId": "secret", "blockId": "idee01", "mode": "quote" },
+      "issue": { "issue": "locked", "title": "" }
+    },
+    {
+      "name": "page pas encore choisie",
+      "ref": { "pageId": null, "blockId": null, "mode": "quote" },
+      "expected": []
+    },
+    {
+      "name": "bloc pas encore choisi",
+      "ref": { "pageId": "carnet", "blockId": null, "mode": "quote" },
+      "expected": []
+    }
+  ]
+}

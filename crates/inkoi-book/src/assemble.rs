@@ -10,6 +10,7 @@ use inkoi_core::SqliteStore;
 use crate::convert::{self, Assets, ReadAttachment};
 use crate::figures::{Figures, Rendered};
 use crate::model::{Book, Labels, Layout, LayoutStyle, Part};
+use crate::quotes::Quotes;
 use crate::{BookError, Result};
 
 /// Familles intégrées à l'export (`fonts/`, licence OFL) : le livre a la même allure partout.
@@ -115,7 +116,9 @@ pub struct AssembleOptions {
     /// Langue de l'interface, si le livre n'en déclare pas.
     pub fallback_language: String,
     pub labels: Labels,
-    /// Tableaux blancs et diagrammes rendus par l'interface (`figures.rs`) ; `None` : le livre se
+    /// Nom d'une page sans titre, source d'une citation de bloc.
+    pub untitled: String,
+    /// Tableaux blancs, diagrammes et dessins rendus par l'interface (`figures.rs`) ; `None` : le livre se
     /// fait sans elle, et n'en garde que le texte.
     pub figures: Option<Rendered>,
 }
@@ -148,6 +151,7 @@ pub fn assemble(
     if let Some(rendered) = &options.figures {
         assets.figures = Some(Figures::new(rendered, &mut assets, &layout));
     }
+    let mut quotes = Quotes::new(store, &options.untitled);
     let mut parts = Vec::with_capacity(total);
     for (done, part) in outline.parts.iter().enumerate() {
         if cancelled() {
@@ -157,7 +161,10 @@ pub fn assemble(
         // Une page illisible (quarantaine) ou scellée (journal verrouillé) n'entre pas dans le
         // livre : on garde son titre, jamais son contenu.
         let blocks = match store.get_page(&part.id) {
-            Ok(p) if p.kind == PageKind::Document => convert::document(&p.content, &mut assets, read_attachment),
+            Ok(mut p) if p.kind == PageKind::Document => {
+                quotes.resolve(&mut p.content);
+                convert::document(&p.content, &mut assets, read_attachment)
+            }
             _ => Vec::new(),
         };
         parts.push(Part {
@@ -255,6 +262,7 @@ pub(crate) mod tests {
             labels: Labels {
                 contents: "Contents".into(),
             },
+            untitled: "Sans titre".into(),
             figures: None,
         }
     }

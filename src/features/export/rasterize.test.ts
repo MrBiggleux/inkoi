@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { t } from '@/i18n';
 import { docBlocks } from './prosemirror';
 import { rasterizeDrawings } from './rasterize';
 
@@ -39,6 +40,13 @@ describe('dessins exportés en DOCX (#10)', () => {
     expect(imageSrc(drawing({ raster: 'https://exemple.invalid/x.png' }))).toMatch(
       /^data:image\/svg/,
     );
+  });
+
+  it('un tracé abîmé devient une phrase, dans tous les formats, sans arrêter l’export', async () => {
+    const broken = drawing({ strokes: [{ tool: 'pen', points: 'abîmé' }] });
+    const [block] = docBlocks(await rasterizeDrawings(broken));
+    expect(block.type).toBe('paragraph');
+    expect(block.content?.[0].text).toBe(t('pages.book.export.drawingUnavailable'));
   });
 
   it('sans canevas, le contenu reste tel quel', async () => {

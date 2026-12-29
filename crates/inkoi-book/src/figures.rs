@@ -1,5 +1,6 @@
-//! Figures d'un livre (#700) : blocs que seule l'interface sait dessiner, « Tableau blanc »
-//! (`whiteboardView`, ADR 0023 § 8) et diagramme (`diagram`).
+//! Figures d'un livre (#700, #709) : blocs que seule l'interface sait dessiner, « Tableau blanc »
+//! (`whiteboardView`, ADR 0023 § 8), diagramme (`diagram`) et dessin (`drawing`). Une citation dont
+//! le bloc manque (`quotes.rs`) en est une aussi : l'interface écrit la phrase qui la remplace.
 //!
 //! L'échange se fait en deux temps. [`figures`] donne à l'interface la liste des figures du livre ;
 //! elle rend chacune en image, ou écrit la phrase qui la remplace, et les renvoie avec la demande
@@ -18,6 +19,7 @@ use serde_json::{json, Value};
 
 use crate::convert::{attr, children, kind, Assets};
 use crate::model::{Block, Inline, Layout};
+use crate::quotes::Quotes;
 use crate::{BookError, Result};
 
 /// Une figure du livre, à rendre par l'interface ; citée plusieurs fois, elle n'y est qu'une fois.
@@ -70,13 +72,26 @@ fn shown(node: &Value) -> Option<Value> {
             }}))
         }
         "diagram" => attr(node, "diagram").map(|d| json!({ "type": "diagram", "attrs": { "diagram": d } })),
+        // Un dessin sans tracé ne montre rien.
+        "drawing" => attr(node, "strokes")
+            .and_then(Value::as_array)
+            .filter(|strokes| !strokes.is_empty())
+            .map(|strokes| {
+                json!({ "type": "drawing", "attrs": {
+                    "strokes": strokes,
+                    "height": attr(node, "height"),
+                    "paper": attr(node, "paper"),
+                }})
+            }),
+        "blockRef" => attr(node, "issue")
+            .map(|issue| json!({ "type": "blockRef", "attrs": { "issue": issue, "title": attr(node, "title") } })),
         _ => None,
     }
 }
 
 /// Un bloc que l'interface dessine, même quand il n'a rien à montrer.
 pub fn is_figure(node: &Value) -> bool {
-    matches!(kind(node), "whiteboardView" | "diagram")
+    matches!(kind(node), "whiteboardView" | "diagram" | "drawing" | "blockRef")
 }
 
 /// Clé d'une figure. Le hachage n'a à tenir que d'un appel à l'autre, dans la même application.
@@ -94,11 +109,16 @@ pub fn figures(store: &SqliteStore, book_id: &str) -> Result<Vec<BookFigure>> {
     }
     let mut found: Vec<BookFigure> = Vec::new();
     let mut at: HashMap<String, usize> = HashMap::new();
+    // Le nom d'une page sans titre n'entre dans aucune figure : l'interface le connaît.
+    let mut quotes = Quotes::new(store, "");
     for part in store.book_outline(book_id)?.parts {
-        let Ok(page) = store.get_page(&part.id) else { continue };
+        let Ok(mut page) = store.get_page(&part.id) else {
+            continue;
+        };
         if page.kind != PageKind::Document {
             continue;
         }
+        quotes.resolve(&mut page.content);
         let mut pending: Vec<&Value> = vec![&page.content];
         while let Some(node) = pending.pop() {
             pending.extend(children(node).iter().rev());
@@ -510,5 +530,145 @@ mod tests {
         assert!(figures(&store, &book).unwrap().is_empty());
         let json = |options: &AssembleOptions| serde_json::to_value(build(&store, &book, options).unwrap().0).unwrap();
         assert_eq!(json(&options()), json(&render(&[], |_| None)));
+    }
+
+    /// Ce que l'interface lit pour rendre une figure : proportions et papier d'un dessin, page que
+    /// nomme la phrase d'une citation sans bloc.
+    #[test]
+    fn a_figure_carries_what_the_interface_draws_it_with() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let source = page(&store, PageKind::Document, None, "Carnet", doc(vec![]));
+        let book = page(&store, PageKind::Book, None, "Livre", json!({}));
+        let strokes = json!([{ "id": "t", "points": [{ "x": 1, "y": 1 }], "size": 2 }]);
+        page(
+            &store,
+            PageKind::Document,
+            Some(&book),
+            "Un",
+            doc(vec![
+                json!({ "type": "drawing", "attrs": {
+                    "blockId": "b", "strokes": strokes, "height": 1400, "paper": "grid"
+                }}),
+                json!({ "type": "blockRef", "attrs": { "pageId": source, "blockId": "parti", "mode": "quote" } }),
+            ]),
+        );
+        let shown: Vec<Value> = figures(&store, &book).unwrap().into_iter().map(|f| f.block).collect();
+        assert_eq!(
+            shown,
+            [
+                json!({ "type": "drawing", "attrs": { "strokes": strokes, "height": 1400, "paper": "grid" } }),
+                json!({ "type": "blockRef", "attrs": { "issue": "block", "title": "Carnet" } }),
+            ]
+        );
+    }
+
+    /// Un dessin, un bloc cité qui porte un dessin et un tableau, une citation dont la page manque.
+    #[test]
+    fn drawings_and_cited_blocks_are_in_the_book() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let stroke = |x: i32| json!({ "id": "t", "points": [{ "x": x, "y": 1 }], "size": 2 });
+        let drawing = |strokes: Value| {
+            json!({ "type": "drawing", "attrs": {
+                "blockId": "dessin", "strokes": strokes, "height": 300, "paper": "grid"
+            }})
+        };
+        let cite = |page: &str, block: &str, mode: &str| json!({ "type": "blockRef", "attrs": { "pageId": page, "blockId": block, "mode": mode } });
+        let words = |t: &str| json!({ "type": "paragraph", "content": [{ "type": "text", "text": t }] });
+        let source = page(
+            &store,
+            PageKind::Document,
+            None,
+            "",
+            doc(vec![
+                json!({ "type": "callout", "attrs": { "blockId": "cadre" }, "content": [
+                    words("Cité"), drawing(json!([stroke(1)])), board(json!("t"), Value::Null),
+                ]}),
+                json!({ "type": "bulletList", "content": [
+                    { "type": "listItem", "attrs": { "blockId": "puce" }, "content": [words("Puce")] }
+                ]}),
+            ]),
+        );
+        let secret = page(&store, PageKind::Document, None, "Mardi", doc(vec![words("Secret")]));
+        store
+            .update_page_meta(
+                &secret,
+                inkoi_core::model::PageMetaPatch {
+                    appearance: Some(Some(json!({ "journal": { "date": "2026-12-28", "locked": true } }))),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        let book = page(&store, PageKind::Book, None, "Livre", json!({}));
+        page(
+            &store,
+            PageKind::Document,
+            Some(&book),
+            "Un",
+            doc(vec![
+                json!({ "type": "columns", "content": [
+                    { "type": "column", "content": [drawing(json!([stroke(1)]))] },
+                    { "type": "column", "content": [cite(&source, "cadre", "quote")] },
+                ]}),
+                json!({ "type": "bulletList", "content": [
+                    { "type": "listItem", "content": [words("Avant"), cite(&source, "puce", "synced")] }
+                ]}),
+                drawing(json!([])),
+                cite(&source, "parti", "quote"),
+                cite("absente", "x", "synced"),
+                cite(&secret, "x", "quote"),
+            ]),
+        );
+        let found = figures(&store, &book).unwrap();
+        let seen: Vec<_> = found
+            .iter()
+            .map(|f| {
+                let issue = f.block["attrs"]["issue"].as_str().unwrap_or_default();
+                (kind(&f.block), issue, f.count)
+            })
+            .collect();
+        // Le même dessin, posé ou cité, n'est qu'une figure.
+        assert_eq!(
+            seen,
+            [
+                ("drawing", "", 2),
+                ("whiteboardView", "", 1),
+                ("blockRef", "block", 1),
+                ("blockRef", "page", 1),
+                ("blockRef", "locked", 1),
+            ]
+        );
+        let options = render(&found, |f| {
+            (kind(&f.block) == "blockRef").then(|| RenderedFigure {
+                text: "Passage absent.".into(),
+                ..Default::default()
+            })
+        });
+        let (model, assets) = build(&store, &book, &options).unwrap();
+        assert_eq!(assets.files.len(), 2);
+        let json = serde_json::to_string(&model).unwrap();
+        assert_eq!(json.matches("Passage absent.").count(), 3);
+        assert!(json.contains("Cité") && json.contains("Puce") && json.contains("— Sans titre"));
+        assert!(!json.contains("Secret") && !json.contains("Mardi"));
+        assert!(matches!(&model.parts[0].blocks[1], Block::Quote { blocks }
+            if images(blocks).len() == 2 && blocks.len() == 4));
+        let composed = compose(&model, assets, Output::Preview(12), "livre").unwrap();
+        let drawn: usize = composed.previews.iter().map(|svg| svg.matches("<image").count()).sum();
+        assert_eq!(drawn, 3);
+        let (model, assets) = build(&store, &book, &options).unwrap();
+        crate::epub::epub(&model, assets, "livre", chrono::Utc::now()).unwrap();
+
+        // La page source change après le rendu : le livre ne montre pas l'ancien dessin.
+        store
+            .update_page(
+                &source,
+                inkoi_core::model::PagePatch {
+                    content: Some(doc(vec![
+                        json!({ "type": "callout", "attrs": { "blockId": "cadre" }, "content": [drawing(json!([stroke(9)]))] }),
+                    ])),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert!(matches!(build(&store, &book, &options), Err(BookError::FiguresChanged)));
     }
 }

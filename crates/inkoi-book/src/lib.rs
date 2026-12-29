@@ -11,6 +11,7 @@ pub mod epub;
 pub mod figures;
 pub mod index;
 pub mod model;
+mod quotes;
 pub mod recipes;
 
 pub use assemble::{assemble, AssembleOptions};

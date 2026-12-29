@@ -30,10 +30,6 @@
     "fontSize": 1,
     "radius": 3
   },
-  "features/book/reader.css": {
-    "fontSize": 5,
-    "motion": 1
-  },
   "features/commands/commands.css": {
     "fontSize": 1
   },

@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import shared from '../../../crates/inkoi-book/tests/fixtures/block_ref_cases.json';
 import {
   blockIds,
   citableBlocks,
@@ -6,6 +7,9 @@ import {
   ensureBlockId,
   findBlock,
   newBlockId,
+  resolveBlockRefs,
+  type CitedSource,
+  type DocNode,
 } from './blockRefs';
 
 const p = (text: string, attrs?: Record<string, unknown>) => ({
@@ -83,5 +87,33 @@ describe('références de bloc (#21)', () => {
     expect(cited).toEqual([
       { type: 'bulletList', content: [{ type: 'listItem', attrs: {}, content: [p('Pain')] }] },
     ]);
+  });
+});
+
+describe('remplacement des citations : cas partagés avec le livre exporté (#709)', () => {
+  const resolve = (ref: unknown) => {
+    const before: DocNode = { type: 'paragraph' };
+    const node = { type: 'blockRef', attrs: ref } as DocNode;
+    return resolveBlockRefs(
+      {
+        type: 'doc',
+        content: [{ type: 'detailsContent', content: [before, node, before] }],
+      },
+      async (id) => (shared.sources as Record<string, unknown>)[id] as CitedSource,
+      shared.untitled,
+      (issue, title) => [{ type: 'blockRef', attrs: { issue, title } }],
+    ).then((doc) => doc.content![0].content!.slice(1, -1));
+  };
+
+  it.each(shared.cases)('$name', async ({ ref, expected, issue }) => {
+    expect(await resolve(ref)).toEqual(issue ? [{ type: 'blockRef', attrs: issue }] : expected);
+  });
+
+  it('chaque page source n’est lue qu’une fois', async () => {
+    const source = vi.fn(async () => null);
+    const node = { type: 'blockRef', attrs: { pageId: 'a', blockId: 'b' } };
+    const doc = { type: 'doc', content: [node, node] };
+    expect(await resolveBlockRefs(doc, source, '')).toEqual({ type: 'doc', content: [] });
+    expect(source).toHaveBeenCalledTimes(1);
   });
 });

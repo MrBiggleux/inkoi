@@ -2,8 +2,10 @@
 //!
 //! Le livre rend le texte et sa structure : paragraphes, titres, listes, citations, code,
 //! tableaux, images, notes de bas de page. Un bloc que le livre ne sait pas dessiner (base
-//! intégrée, carte Jira…) devient un paragraphe de son texte : **aucun mot n'est
-//! perdu**. Un tableau blanc ou un diagramme est une image rendue par l'interface (`figures.rs`). Les images vont dans les fichiers virtuels du livre : celles rangées en pièces jointes
+//! intégrée, carte Jira…) devient un paragraphe de son texte : **aucun mot n'est perdu**. Un
+//! tableau blanc, un diagramme ou un dessin est une image rendue par l'interface (`figures.rs`) ;
+//! une citation de bloc est déjà remplacée par le bloc cité (`quotes.rs`). Les images vont dans
+//! les fichiers virtuels du livre : celles rangées en pièces jointes
 //! (ADR 0020) sont lues par le lecteur de pièces jointes, les images incorporées (`data:`) sont
 //! décodées ; une image à une adresse réseau n'est pas téléchargée (son texte de remplacement
 //! reste), comme une pièce jointe absente du disque.
@@ -27,7 +29,7 @@ pub struct Assets {
     /// Pièces jointes déjà demandées (identifiant → chemin virtuel, `None` si illisible) : une
     /// image citée par plusieurs pages n'est lue et rangée qu'une fois.
     attachments: HashMap<String, Option<String>>,
-    /// Tableaux blancs et diagrammes rendus par l'interface (#700).
+    /// Tableaux blancs, diagrammes et dessins rendus par l'interface (#700, #709).
     pub(crate) figures: Option<Figures>,
 }
 
@@ -105,7 +107,7 @@ pub(crate) fn attr<'a>(node: &'a Value, key: &str) -> Option<&'a Value> {
     node.get("attrs").and_then(|a| a.get(key)).filter(|v| !v.is_null())
 }
 
-fn attr_str<'a>(node: &'a Value, key: &str) -> Option<&'a str> {
+pub(crate) fn attr_str<'a>(node: &'a Value, key: &str) -> Option<&'a str> {
     attr(node, key).and_then(Value::as_str)
 }
 
@@ -439,7 +441,8 @@ fn block(node: &Value, assets: &mut Assets, read: ReadAttachment<'_>, out: &mut 
                 }
             }
         }
-        // Tableau blanc, diagramme (#700) : rendus par l'interface ; sans elle, leur texte.
+        // Tableau blanc, diagramme (#700), dessin, citation sans bloc (#709) : rendus par
+        // l'interface ; sans elle, leur texte.
         _ if figures::is_figure(node) && assets.figures.is_some() => {
             out.extend(assets.figures.as_mut().and_then(|f| f.block(node)));
         }

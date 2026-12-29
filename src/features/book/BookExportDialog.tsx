@@ -50,7 +50,7 @@ export function BookExportDialog({ page }: { page: Page }) {
   const [format, setFormat] = useState<Format>('pdf');
   const exportOp = useRef<string | null>(null);
   const exportStop = useRef<AbortController | null>(null);
-  // Tableaux blancs et diagrammes : rendus ici, placés par le cœur (#700).
+  // Tableaux blancs, diagrammes et dessins : rendus ici, placés par le cœur (#700, #709).
   const { progress: rendering, result: figures, withFigures, forget } = useBookFigures(page.id);
   const locale = useLocale();
 
@@ -60,6 +60,7 @@ export function BookExportDialog({ page }: { page: Page }) {
       bookId: page.id,
       language: currentLocale(),
       contentsLabel: t('pages.book.export.contents'),
+      untitledLabel: t('common.untitled'),
     }),
     [page.id, t],
   );

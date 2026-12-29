@@ -44,6 +44,21 @@ describe('citations de bloc à l’export (#21)', () => {
     });
   });
 
+  it('page source illisible : dite introuvable, sans faire échouer l’export', async () => {
+    const { backend } = await import('@/lib/backend');
+    vi.mocked(backend.getPage).mockRejectedValue(new Error('base occupée'));
+    const cited = page([
+      { type: 'blockRef', attrs: { pageId: 's', blockId: 'abc123', mode: 'quote' } },
+      { type: 'paragraph' },
+    ]);
+    const missing = vi.fn(() => [{ type: 'horizontalRule' }]);
+    const types = (out: { content: unknown }) =>
+      (out.content as { content: { type: string }[] }).content.map((n) => n.type);
+    expect(types(await withBlockRefs(cited, missing))).toEqual(['horizontalRule', 'paragraph']);
+    expect(missing).toHaveBeenCalledWith('page', '');
+    expect(types(await withBlockRefs(cited))).toEqual(['paragraph']);
+  });
+
   it('laisse un document sans citation tel quel', async () => {
     const original = page([{ type: 'paragraph' }]);
     expect(await withBlockRefs(original)).toBe(original);

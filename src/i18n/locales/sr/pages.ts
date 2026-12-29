@@ -139,6 +139,11 @@ export const pages: Messages['pages'] = {
       finish: 'Završi',
       resume: 'Nastavi pregled ({n} od {total})',
     },
+    quoteIssues: {
+      page: 'Citat: stranica sa koje je ovaj odlomak nije pronađena.',
+      block: 'Citat: ovaj odlomak više nije u „{title}”.',
+      locked: 'Citat: ovaj odlomak je iz zaključanog dnevnika i ovde se ne prikazuje.',
+    },
     export: {
       button: 'Izvezi u PDF…',
       title: 'Izvoz knjige „{title}”',
@@ -150,9 +155,10 @@ export const pages: Messages['pages'] = {
       pageAlt: 'Stranica {n} knjige',
       progress: 'Napredak izvoza',
       reading: 'Čitanje delova ({done} od {total})',
-      figures: 'Iscrtavanje tabli i dijagrama ({done} od {total})',
+      figures: 'Iscrtavanje slika knjige ({done} od {total})',
       // Štampa se u knjizi: za čitaoca, samo sa znakovima iz njenih fontova.
       diagramUnavailable: 'Dijagram: njegov sadržaj nije mogao da se iscrta.',
+      drawingUnavailable: 'Crtež: njegov sadržaj nije mogao da se iscrta.',
       boardUnavailable: {
         missing: 'Tabla: ova tabla nije pronađena.',
         frameGone: 'Tabla: ovaj okvir nije pronađen.',
@@ -160,10 +166,10 @@ export const pages: Messages['pages'] = {
         unreadable: 'Tabla: njen sadržaj nije mogao da se iscrta.',
       },
       missingFigures: {
-        one: '{count} tabla ili dijagram nije mogao da se iscrta ({parts}): zamenjuje ga rečenica u knjizi.',
-        few: '{count} table ili dijagrama nisu mogla da se iscrtaju ({parts}): zamenjuje ih rečenica u knjizi.',
+        one: '{count} blok nije mogao da se prikaže ({parts}): u knjizi ga zamenjuje rečenica.',
+        few: '{count} bloka nisu mogla da se prikažu ({parts}): u knjizi ih zamenjuje rečenica.',
         other:
-          '{count} tabli ili dijagrama nije moglo da se iscrta ({parts}): zamenjuje ih rečenica u knjizi.',
+          '{count} blokova nije moglo da se prikaže ({parts}): u knjizi ih zamenjuje rečenica.',
       },
       typesetting: 'Slaganje knjige…',
       exportPdf: 'Izvezi u PDF',

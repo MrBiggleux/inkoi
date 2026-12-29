@@ -1004,6 +1004,10 @@ figures, mais chacune garde le sien. Dans l'interface (Chromium sans interface, 
 figures d'exemple, dont un tableau absent, sont prêtes en 125 ms ; elles ne sont rendues qu'une fois par fenêtre.
 **Pas mesuré** : le passage des images par l'IPC de l'application.
 
+Avec les dessins et les citations (#709), chaque chapitre porte en plus un dessin et la citation d'un encadré à dessin,
+pris dans une page de 2 000 blocs : 96 figures, liste en 14 ms, assemblage 29 ms, composition et PDF 1 497 ms
+(440 pages), EPUB 47 ms. La page citée 24 fois n'est lue qu'une fois par passage.
+
 ## Tableau blanc : modèles (lot W1.8, #626, 28 décembre 2026)
 
 Conteneur Linux sans GPU, sans l'application (ni IPC, ni les trois WebView). Pas de cible dans l'ADR : ouvrir le

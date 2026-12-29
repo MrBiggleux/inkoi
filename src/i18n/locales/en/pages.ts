@@ -136,6 +136,11 @@ export const pages: Messages['pages'] = {
       finish: 'Finish',
       resume: 'Resume proofreading ({n} of {total})',
     },
+    quoteIssues: {
+      page: 'Quote: the page this passage comes from cannot be found.',
+      block: 'Quote: this passage is no longer in “{title}”.',
+      locked: 'Quote: this passage comes from a locked journal and is not shown here.',
+    },
     export: {
       button: 'Export to PDF…',
       title: 'Export the book “{title}”',
@@ -147,9 +152,10 @@ export const pages: Messages['pages'] = {
       pageAlt: 'Page {n} of the book',
       progress: 'Export progress',
       reading: 'Reading the parts ({done} of {total})',
-      figures: 'Rendering whiteboards and diagrams ({done} of {total})',
+      figures: 'Rendering the pictures of the book ({done} of {total})',
       // Printed in the book: for its reader, with only the signs its fonts have.
       diagramUnavailable: 'Diagram: its content could not be rendered.',
+      drawingUnavailable: 'Drawing: its content could not be rendered.',
       boardUnavailable: {
         missing: 'Whiteboard: this whiteboard could not be found.',
         frameGone: 'Whiteboard: this frame could not be found.',
@@ -157,9 +163,8 @@ export const pages: Messages['pages'] = {
         unreadable: 'Whiteboard: its content could not be rendered.',
       },
       missingFigures: {
-        one: '{count} whiteboard or diagram could not be rendered ({parts}): a sentence replaces it in the book.',
-        other:
-          '{count} whiteboards or diagrams could not be rendered ({parts}): a sentence replaces them in the book.',
+        one: '{count} block could not be shown ({parts}): a sentence replaces it in the book.',
+        other: '{count} blocks could not be shown ({parts}): a sentence replaces them in the book.',
       },
       typesetting: 'Typesetting the book…',
       exportPdf: 'Export to PDF',

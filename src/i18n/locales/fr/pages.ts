@@ -132,6 +132,11 @@ export const pages = {
       finish: 'Terminer',
       resume: 'Reprendre la relecture ({n} sur {total})',
     },
+    quoteIssues: {
+      page: 'Citation : la page d’où vient ce passage est introuvable.',
+      block: 'Citation : ce passage n’est plus dans « {title} ».',
+      locked: 'Citation : ce passage vient d’un journal verrouillé, il n’est pas montré ici.',
+    },
     export: {
       button: 'Exporter en PDF…',
       title: 'Exporter le livre « {title} »',
@@ -143,9 +148,10 @@ export const pages = {
       pageAlt: 'Page {n} du livre',
       progress: 'Avancement de l’export',
       reading: 'Lecture des parties ({done} sur {total})',
-      figures: 'Rendu des tableaux blancs et des diagrammes ({done} sur {total})',
+      figures: 'Rendu des images du livre ({done} sur {total})',
       // Imprimées dans le livre : pour son lecteur, avec les seuls signes de ses polices.
       diagramUnavailable: 'Diagramme : son contenu n’a pas pu être rendu.',
+      drawingUnavailable: 'Dessin : son contenu n’a pas pu être rendu.',
       boardUnavailable: {
         missing: 'Tableau blanc : ce tableau est introuvable.',
         frameGone: 'Tableau blanc : ce cadre est introuvable.',
@@ -153,9 +159,9 @@ export const pages = {
         unreadable: 'Tableau blanc : son contenu n’a pas pu être rendu.',
       },
       missingFigures: {
-        one: '{count} tableau blanc ou diagramme n’a pas pu être rendu ({parts}) : une phrase le remplace dans le livre.',
+        one: '{count} bloc n’a pas pu être montré ({parts}) : une phrase le remplace dans le livre.',
         other:
-          '{count} tableaux blancs ou diagrammes n’ont pas pu être rendus ({parts}) : une phrase les remplace dans le livre.',
+          '{count} blocs n’ont pas pu être montrés ({parts}) : une phrase les remplace dans le livre.',
       },
       typesetting: 'Composition du livre…',
       exportPdf: 'Exporter en PDF',

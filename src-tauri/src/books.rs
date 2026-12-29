@@ -51,7 +51,10 @@ pub struct BookRequest {
     language: String,
     /// « Table des matières » dans la langue de l'interface.
     contents_label: String,
-    /// Tableaux blancs et diagrammes du livre, rendus par l'interface d'après `books_figures`.
+    /// « Sans titre » : source d'une citation dont la page n'a pas de nom.
+    #[serde(default)]
+    untitled_label: String,
+    /// Tableaux blancs, diagrammes et dessins du livre, rendus par l'interface d'après `books_figures`.
     #[serde(default)]
     figures: Option<Rendered>,
 }
@@ -101,6 +104,7 @@ async fn run<T: Send + 'static>(
         book_id,
         language,
         contents_label,
+        untitled_label,
         figures,
     } = request;
     let options = AssembleOptions {
@@ -108,6 +112,7 @@ async fn run<T: Send + 'static>(
         labels: Labels {
             contents: contents_label,
         },
+        untitled: untitled_label,
         figures,
     };
     let emit = {
@@ -151,8 +156,8 @@ async fn run<T: Send + 'static>(
     Ok(rendered)
 }
 
-/// Tableaux blancs et diagrammes du livre, que l'interface rend en images avant un aperçu ou un
-/// export (#700).
+/// Tableaux blancs, diagrammes et dessins du livre (#700, #709), que l'interface rend en images
+/// avant un aperçu ou un export, et citations dont le bloc manque.
 #[tauri::command]
 pub async fn books_figures(state: State<'_, AppState>, book_id: String) -> CmdResult<Vec<BookFigure>> {
     db::read(&state, move |store| Ok(inkoi_book::figures::figures(store, &book_id)))
