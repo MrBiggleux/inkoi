@@ -556,6 +556,14 @@ parallèle, sur le modèle de Jira)
   - `feat(database): vues Galerie, Liste et Blog, image des cartes` (L, #288) ;
   - `feat(database): format Monnaie avec devise et deux décimales` (S, #289).
 - `feat(database): groupes repliables dans le kanban (colonnes et groupes)` (M). Demande de l'auteur (20 novembre 2026), capture de Notion à l'appui : un kanban dont les **colonnes** suivent une sélection (la note) et dont les cartes sont réparties en **groupes** repliables qui… (#301).
+- Demandes de l'auteur du 29 décembre 2026 sur les bases, après la clôture de l'épique :
+  - `feat(database): copier une cellule, une ligne, une colonne ou une sélection, comme dans un tableur` (L,
+    #722). Sélection d'une plage en vue tableau ; copie en texte tabulé et en tableau HTML ;
+  - `feat(database): image de la ligne en vue tableau, dans la cellule du titre` (S, #723) ;
+  - `feat(database): image d'un aperçu de lien comme couverture d'une ligne` (M, #724). L'image est recopiée
+    dans Inkoi, jamais lue à distance ;
+  - `feat(database): une ligne neuve reste en place tant qu'elle n'est pas validée` (M, #725). Hors du tri et
+    des filtres de la vue pendant la saisie.
 
 **C3. Connecteur GitHub**
 
