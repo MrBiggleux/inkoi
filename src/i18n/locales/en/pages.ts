@@ -147,6 +147,20 @@ export const pages: Messages['pages'] = {
       pageAlt: 'Page {n} of the book',
       progress: 'Export progress',
       reading: 'Reading the parts ({done} of {total})',
+      figures: 'Rendering whiteboards and diagrams ({done} of {total})',
+      // Printed in the book: for its reader, with only the signs its fonts have.
+      diagramUnavailable: 'Diagram: its content could not be rendered.',
+      boardUnavailable: {
+        missing: 'Whiteboard: this whiteboard could not be found.',
+        frameGone: 'Whiteboard: this frame could not be found.',
+        empty: 'Whiteboard: this whiteboard is empty.',
+        unreadable: 'Whiteboard: its content could not be rendered.',
+      },
+      missingFigures: {
+        one: '{count} whiteboard or diagram could not be rendered ({parts}): a sentence replaces it in the book.',
+        other:
+          '{count} whiteboards or diagrams could not be rendered ({parts}): a sentence replaces them in the book.',
+      },
       typesetting: 'Typesetting the book…',
       exportPdf: 'Export to PDF',
       exportEpub: 'Export to EPUB',

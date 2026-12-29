@@ -984,6 +984,26 @@ démonstration, puis `exportWhiteboard(page.content, format, { kind: 'board' })`
 minuterie de 4 ms relevant les intervalles. Les modules s'importent par l'adresse que la page a déjà chargée
 (sinon le moteur de démonstration est une autre instance).
 
+## Livre exporté : tableaux blancs et diagrammes (#700, 28 décembre 2026)
+
+Livre de référence de l'ADR 0016 (24 chapitres, 85 000 mots), sans figure puis avec un tableau blanc et un diagramme
+en fin de chaque chapitre, soit 48 images de 2 000 × 1 089 pixels. Conteneur Linux, `--release`, un passage :
+`cargo run --release -p inkoi-book --example perf -- livre.pdf livre.epub [figure.png]`.
+
+| Mesure                              | Sans figure | Avec 48 figures |
+| ----------------------------------- | ----------: | --------------: |
+| Pages                               |         392 |             400 |
+| Liste des figures (`books_figures`) |        8 ms |            8 ms |
+| Assemblage                          |        9 ms |           17 ms |
+| Composition et PDF                  |    1 506 ms |        1 524 ms |
+| Aperçu des premières pages          |       23 ms |           33 ms |
+| EPUB, assemblage compris            |       22 ms |           33 ms |
+
+La cible (300 pages en moins de 10 s) garde sa marge. L'EPUB passe de 0,2 à 6,9 Mo : le même fichier sert ici aux 48
+figures, mais chacune garde le sien. Dans l'interface (Chromium sans interface, moteur de démonstration), quatre
+figures d'exemple, dont un tableau absent, sont prêtes en 125 ms ; elles ne sont rendues qu'une fois par fenêtre.
+**Pas mesuré** : le passage des images par l'IPC de l'application.
+
 ## Tableau blanc : modèles (lot W1.8, #626, 28 décembre 2026)
 
 Conteneur Linux sans GPU, sans l'application (ni IPC, ni les trois WebView). Pas de cible dans l'ADR : ouvrir le

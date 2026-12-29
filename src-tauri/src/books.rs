@@ -12,6 +12,7 @@ use std::sync::Mutex;
 
 use inkoi_book::compose::{compose, Output};
 use inkoi_book::convert::Assets;
+use inkoi_book::figures::{BookFigure, Rendered};
 use inkoi_book::model::{Book, Labels};
 use inkoi_book::{assemble, AssembleOptions, BookError};
 use serde::{Deserialize, Serialize};
@@ -50,6 +51,9 @@ pub struct BookRequest {
     language: String,
     /// « Table des matières » dans la langue de l'interface.
     contents_label: String,
+    /// Tableaux blancs et diagrammes du livre, rendus par l'interface d'après `books_figures`.
+    #[serde(default)]
+    figures: Option<Rendered>,
 }
 
 #[derive(Clone, Serialize)]
@@ -66,6 +70,7 @@ fn book_error(e: BookError) -> Error {
     match e {
         BookError::Core(e) => e.into(),
         BookError::NotABook(id) => err!(InvalidInput).detail(format!("{id} : pas un livre")),
+        BookError::FiguresChanged => err!(BookFiguresChanged),
         BookError::Cancelled => err!(Cancelled),
         BookError::Compose(detail) => err!(BookCompose).detail(detail),
     }
@@ -96,12 +101,14 @@ async fn run<T: Send + 'static>(
         book_id,
         language,
         contents_label,
+        figures,
     } = request;
     let options = AssembleOptions {
         fallback_language: language,
         labels: Labels {
             contents: contents_label,
         },
+        figures,
     };
     let emit = {
         let app = app.clone();
@@ -142,6 +149,15 @@ async fn run<T: Send + 'static>(
     }
     emit("done", 1, 1);
     Ok(rendered)
+}
+
+/// Tableaux blancs et diagrammes du livre, que l'interface rend en images avant un aperçu ou un
+/// export (#700).
+#[tauri::command]
+pub async fn books_figures(state: State<'_, AppState>, book_id: String) -> CmdResult<Vec<BookFigure>> {
+    db::read(&state, move |store| Ok(inkoi_book::figures::figures(store, &book_id)))
+        .await?
+        .map_err(book_error)
 }
 
 /// Composition Typst (PDF ou aperçu).

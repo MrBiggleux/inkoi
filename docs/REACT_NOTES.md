@@ -974,6 +974,12 @@ AttachmentsDialog.tsx`, M2.2). Des milliers de boutons tabulables rendraient la 
   pas, car une `ref` n'est pas une dépendance. Il faut lui donner la **raison** du démontage (ici `visible &&
 !choosing`) : l'effet s'arrête quand le canevas part et repart quand il revient. Côté Angular : un `@ViewChild`
   sous un `@if`, à relire quand la condition change.
+- **Partager un travail en cours : garder la promesse, pas son résultat** (`features/book/useBookFigures.ts`, #700).
+  L'aperçu et l'export d'un livre ont besoin des mêmes images, longues à rendre. Rangées dans un `useState`, elles
+  ne seraient connues qu'au rendu suivant : un export lancé pendant l'aperçu les redessinerait. La promesse rangée
+  dans un `useRef` existe dès le premier appel, et le second attend la même. Un échec l'efface, pour qu'un nouvel
+  essai soit possible. Chaque appelant peut cesser d'attendre (`unlessAborted`) sans arrêter le travail des autres.
+  Côté Angular : un `shareReplay(1)` ; en C#, un `Lazy<Task<T>>`.
 - **Le gestionnaire clavier d'une carte qui contient un bouton** (`features/templates/TemplateBrowser.tsx`, lot W1.8).
   Une carte de « Mes modèles » s'ouvre avec Entrée ou Espace, et contient un bouton « Supprimer ». `onKeyDown` posé
   sur la carte reçoit aussi les touches frappées sur ce bouton, puisque l'évènement remonte : Entrée sur

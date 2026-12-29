@@ -8,6 +8,7 @@ pub mod assemble;
 pub mod compose;
 pub mod convert;
 pub mod epub;
+pub mod figures;
 pub mod index;
 pub mod model;
 pub mod recipes;
@@ -22,6 +23,10 @@ pub enum BookError {
     Core(#[from] inkoi_core::CoreError),
     #[error("la page {0} n'est pas un livre")]
     NotABook(String),
+    /// Un tableau blanc ou un diagramme du livre a changé depuis que l'interface a rendu ses figures
+    /// (#700) : elle les rend de nouveau.
+    #[error("les figures du livre ont changé")]
+    FiguresChanged,
     #[error("export interrompu")]
     Cancelled,
     /// Le gabarit n'a pas pu composer le livre (défaut d'Inkoi, jamais du texte de l'auteur).

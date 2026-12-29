@@ -115,6 +115,32 @@ export interface BookExportRequest {
   language: string;
   /** « Table des matières » dans la langue de l'interface. */
   contentsLabel: string;
+  /** Tableaux blancs et diagrammes rendus en images, par clé (`bookFigures`). */
+  figures?: Record<string, RenderedFigure>;
+}
+
+/** Tableau blanc ou diagramme d'un livre, que l'interface rend pour l'export (#700). */
+export interface BookFigure {
+  key: string;
+  /** Le bloc, réduit à ce qu'il montre. */
+  block: { type: string; attrs?: Record<string, unknown> };
+  /** Nombre de blocs du livre qui la montrent. */
+  count: number;
+  /** Titres des parties où elle paraît. */
+  parts: string[];
+}
+
+/** Une figure rendue : une image, ou la phrase qui la remplace ; ni l'une ni l'autre si elle est vide. */
+export interface RenderedFigure {
+  /** Image en `data:`. */
+  src?: string;
+  alt?: string;
+  caption?: string;
+  /** Pour cent de la colonne de texte ; le cœur rétrécit ce qui dépasserait la page. */
+  width?: number;
+  /** Hauteur sur largeur. */
+  ratio?: number;
+  text?: string;
 }
 
 /** Avancement : parties lues (`assemble`), composition (`compose`), fin (`done`). */
@@ -221,6 +247,12 @@ export interface Backend {
     count: number,
     onProgress?: (progress: BookProgress) => void,
   ): Promise<BookPreview>;
+  /**
+   * Tableaux blancs et diagrammes du livre, dans l'ordre de lecture, chacun une fois (#700). Un
+   * aperçu ou un export qui les reçoit rendus échoue en `bookFiguresChanged` si l'un d'eux a
+   * changé entre-temps.
+   */
+  bookFigures(bookId: string): Promise<BookFigure[]>;
   /** PDF du livre mis en page (L1.5, Typst) : notes, table des matières, en-têtes, polices. */
   bookExportPdf(
     request: BookExportRequest,

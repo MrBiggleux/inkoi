@@ -185,6 +185,7 @@ export const errors = {
   notADocx:
     'Ce fichier n’est pas un document Word (.docx) : dans Word, enregistrez-le au format .docx',
   bookCompose: 'Le livre n’a pas pu être composé (défaut d’Inkoi, à signaler)',
+  bookFiguresChanged: 'Un tableau blanc ou un diagramme du livre vient de changer : recommencez',
   interrupted: 'Boîte de dialogue interrompue',
   cancelled: 'Opération annulée : rien n’a été écrit',
   internal: 'Erreur interne',

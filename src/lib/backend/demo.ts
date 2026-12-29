@@ -99,7 +99,7 @@ import { createDemoSync, DEMO_SYNC_STARTS } from './demoSync';
 import { applyLibraryChange } from './demoDecorLibrary';
 import { BackendError } from './errors';
 import type { DatabaseContent } from '@/features/database/model';
-import type { Backend } from './index';
+import type { Backend, BookFigure } from './index';
 
 /*
  * Moteur de démonstration (ADR 0002), comme celui de Gitsune : tout est en mémoire et se perd au
@@ -2675,6 +2675,35 @@ export function createDemoBackend({
     backgroundSettings: () => Promise.resolve(null),
     setBackgroundSettings: () => Promise.reject(new BackendError('unavailableInBrowser')),
 
+    async bookFigures(bookId) {
+      // Mêmes figures que le cœur (`inkoi_book::figures`), avec une clé en clair.
+      type DocNode = { type?: string; attrs?: Record<string, unknown>; content?: DocNode[] };
+      const found = new Map<string, BookFigure>();
+      for (const part of (await this.bookOutline(bookId)).parts) {
+        const page = await this.getPage(part.id).catch(() => null);
+        if (page?.kind !== 'document') continue;
+        const visit = (node: DocNode) => {
+          const { pageId, frameId = null, diagram } = node.attrs ?? {};
+          const attrs =
+            node.type === 'whiteboardView' && pageId
+              ? { pageId, frameId }
+              : node.type === 'diagram' && diagram
+                ? { diagram }
+                : null;
+          if (attrs) {
+            const block = { type: node.type!, attrs };
+            const key = JSON.stringify(block);
+            const figure: BookFigure = found.get(key) ?? { key, block, count: 0, parts: [] };
+            figure.count++;
+            if (figure.parts.at(-1) !== part.title) figure.parts.push(part.title);
+            found.set(key, figure);
+          }
+          if (Array.isArray(node.content)) node.content.forEach(visit);
+        };
+        visit((page.content ?? {}) as DocNode);
+      }
+      return [...found.values()];
+    },
     async bookPreview(request, count, onProgress) {
       // Pas de Typst dans le navigateur : pages simplifiées aux dimensions du livre (L1.5).
       const book = pages.get(request.bookId);

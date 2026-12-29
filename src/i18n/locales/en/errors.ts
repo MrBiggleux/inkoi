@@ -171,6 +171,7 @@ export const errors: Messages['errors'] = {
     'An old keychain item will not erase ({subject}): nothing was saved. Delete it by hand (Keychain Access on macOS: look for the service, then the account shown), then try again.',
   notADocx: 'This file is not a Word document (.docx): save it as .docx in Word',
   bookCompose: 'The book could not be typeset (an Inkoi defect, please report it)',
+  bookFiguresChanged: 'A whiteboard or diagram of the book has just changed: try again',
   interrupted: 'Dialog interrupted',
   cancelled: 'Operation cancelled: nothing was written',
   internal: 'Internal error',

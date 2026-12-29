@@ -65,6 +65,7 @@ export const tauriBackend: Backend = {
   rowLabels: (rows) => invoke('rows_labels', { rows }),
   searchRows: (query, limit) => invoke('rows_search', { query, limit: limit ?? null }),
   bookOutline: (bookId) => invoke('books_outline', { bookId }),
+  bookFigures: (bookId) => invoke('books_figures', { bookId }),
   async bookPreview(request, count, onProgress) {
     const stop = await bookEvents(request.opId, onProgress);
     try {

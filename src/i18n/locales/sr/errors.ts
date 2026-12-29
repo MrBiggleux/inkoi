@@ -171,6 +171,7 @@ export const errors: Messages['errors'] = {
     'Stara stavka u privesku za ključeve ne može da se obriše ({subject}): ništa nije sačuvano. Obrišite je ručno (Keychain Access na macOS-u: potražite navedeni servis, pa nalog), pa pokušajte ponovo.',
   notADocx: 'Ova datoteka nije Word dokument (.docx): u Word-u je sačuvajte u formatu .docx',
   bookCompose: 'Knjiga nije mogla da se složi (greška u Inkoi-ju, prijavite je)',
+  bookFiguresChanged: 'Tabla ili dijagram u knjizi upravo se promenio: pokušajte ponovo',
   interrupted: 'Dijalog je prekinut',
   cancelled: 'Operacija je otkazana: ništa nije upisano',
   internal: 'Interna greška',

@@ -3,11 +3,15 @@
 //! Crée en mémoire un livre de référence (24 chapitres, environ 85 000 mots, des notes de bas de
 //! page, une image), puis mesure l'assemblage depuis la base, la composition et l'aperçu.
 //! Mesure aussi l'export EPUB (L1.6).
-//! Usage : `cargo run --release -p inkoi-book --example perf [-- <sortie.pdf> [<sortie.epub>]]`
+//! Usage : `cargo run --release -p inkoi-book --example perf [-- <sortie.pdf> [<sortie.epub> [<figure.png>]]]`
+//!
+//! Avec `<figure.png>` (#700), chaque chapitre se termine par un tableau blanc et un diagramme, tous deux
+//! rendus par cette image.
 
 use std::time::Instant;
 
 use inkoi_book::compose::{compose, Output};
+use inkoi_book::figures::{figures, RenderedFigure};
 use inkoi_book::model::Labels;
 use inkoi_book::{assemble, AssembleOptions};
 use inkoi_core::book::ROLE_KEY;
@@ -128,6 +132,7 @@ fn role(store: &SqliteStore, id: &str, role: &str) {
 fn main() {
     let output = std::env::args().nth(1);
     let output_epub = std::env::args().nth(2);
+    let figure = std::env::args().nth(3);
     let words: Vec<&str> = WORDS.split_whitespace().collect();
     let mut rng = Rng(42);
     let store = SqliteStore::open_in_memory().unwrap();
@@ -149,22 +154,50 @@ fn main() {
         role(&store, &id, r);
     }
     for c in 1..=24 {
-        page(
-            &store,
-            PageKind::Document,
-            Some(&book),
-            &format!("Chapitre {c}"),
-            chapter(&words, &mut rng, 3500),
-        );
+        let mut content = chapter(&words, &mut rng, 3500);
+        if figure.is_some() {
+            content["content"].as_array_mut().unwrap().extend([
+                json!({ "type": "whiteboardView", "attrs": { "pageId": format!("tableau-{c}"), "frameId": null } }),
+                json!({ "type": "diagram", "attrs": { "diagram": { "nodes": [{ "id": format!("n{c}") }] } } }),
+            ]);
+        }
+        let title = format!("Chapitre {c}");
+        page(&store, PageKind::Document, Some(&book), &title, content);
     }
     let index = page(&store, PageKind::Document, Some(&book), "Index", empty.clone());
     role(&store, &index, "index");
 
+    let t = Instant::now();
+    let found = figures(&store, &book).unwrap();
+    println!(
+        "figures : {} trouvées en {:.0} ms",
+        found.len(),
+        t.elapsed().as_secs_f64() * 1000.0
+    );
+    let rendered = figure.map(|path| {
+        use base64::Engine;
+        let bytes = std::fs::read(path).unwrap();
+        // Largeur et hauteur d'un PNG : octets 16 à 24.
+        let side = |at: usize| f64::from(u32::from_be_bytes(bytes[at..at + 4].try_into().unwrap()));
+        let image = RenderedFigure {
+            src: Some(format!(
+                "data:image/png;base64,{}",
+                base64::engine::general_purpose::STANDARD.encode(&bytes)
+            )),
+            alt: "Tableau blanc « Atelier »".into(),
+            caption: "Tableau blanc « Atelier »".into(),
+            width: 100.0,
+            ratio: side(20) / side(16),
+            text: String::new(),
+        };
+        found.iter().map(|f| (f.key.clone(), image.clone())).collect()
+    });
     let options = AssembleOptions {
         fallback_language: "fr".into(),
         labels: Labels {
             contents: "Table des matières".into(),
         },
+        figures: rendered,
     };
     let t0 = Instant::now();
     let (model, assets) = assemble(&store, &book, &options, &|_| None, &|_, _| {}, &|| false).unwrap();

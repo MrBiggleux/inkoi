@@ -1780,7 +1780,8 @@ Les six points proposés par le lot, acceptés tels quels :
 5. **Journal** : le tableau cité ou créé depuis une entrée verrouillée n'est pas scellé. Sceller un tableau serait un
    lot du cœur.
 6. **Livre exporté en PDF ou en EPUB** : composé par le cœur, il ne montre pas l'aperçu et ne le dit pas, comme pour un
-   bloc diagramme (la liseuse, elle, le montre). Hors du lot : une issue à part, pour les deux blocs.
+   bloc diagramme (la liseuse, elle, le montre). Hors du lot : une issue à part, pour les deux blocs
+   (#700, faite depuis : l'interface rend les deux en images, le cœur les place).
 
 ## Constats du lot W1.8 (28 décembre 2026)
 

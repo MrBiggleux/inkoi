@@ -8,6 +8,7 @@ use inkoi_core::model::PageKind;
 use inkoi_core::SqliteStore;
 
 use crate::convert::{self, Assets, ReadAttachment};
+use crate::figures::{Figures, Rendered};
 use crate::model::{Book, Labels, Layout, LayoutStyle, Part};
 use crate::{BookError, Result};
 
@@ -114,6 +115,9 @@ pub struct AssembleOptions {
     /// Langue de l'interface, si le livre n'en déclare pas.
     pub fallback_language: String,
     pub labels: Labels,
+    /// Tableaux blancs et diagrammes rendus par l'interface (`figures.rs`) ; `None` : le livre se
+    /// fait sans elle, et n'en garde que le texte.
+    pub figures: Option<Rendered>,
 }
 
 /// Avancement de l'assemblage : parties lues sur le total.
@@ -140,6 +144,10 @@ pub fn assemble(
     let outline = store.book_outline(book_id)?;
     let total = outline.parts.len();
     let mut assets = Assets::default();
+    let layout = layout(&content);
+    if let Some(rendered) = &options.figures {
+        assets.figures = Some(Figures::new(rendered, &mut assets, &layout));
+    }
     let mut parts = Vec::with_capacity(total);
     for (done, part) in outline.parts.iter().enumerate() {
         if cancelled() {
@@ -160,6 +168,9 @@ pub fn assemble(
             blocks,
         });
     }
+    if assets.figures.as_ref().is_some_and(Figures::changed) {
+        return Err(BookError::FiguresChanged);
+    }
     progress(total, total);
     let language = language(&content, &options.fallback_language);
     let index = crate::index::build(&mut parts, &language);
@@ -170,7 +181,7 @@ pub fn assemble(
         publisher: content.publisher.clone().filter(|s| !s.trim().is_empty()),
         isbn: content.isbn.clone().filter(|s| !s.trim().is_empty()),
         language,
-        layout: layout(&content),
+        layout,
         parts,
         index,
         labels: options.labels.clone(),
@@ -184,7 +195,7 @@ pub fn is_text_role(role: BookRole) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::model::{Block, Inline};
     use inkoi_core::book::ROLE_KEY;
@@ -244,6 +255,7 @@ mod tests {
             labels: Labels {
                 contents: "Contents".into(),
             },
+            figures: None,
         }
     }
 

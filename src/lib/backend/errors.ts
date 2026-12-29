@@ -156,6 +156,7 @@ export type ErrorCode =
   | 'notADocx'
   /* Livres (L1.5) */
   | 'bookCompose'
+  | 'bookFiguresChanged'
   /* Génériques */
   | 'interrupted'
   | 'cancelled'

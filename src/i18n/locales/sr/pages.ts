@@ -150,6 +150,21 @@ export const pages: Messages['pages'] = {
       pageAlt: 'Stranica {n} knjige',
       progress: 'Napredak izvoza',
       reading: 'Čitanje delova ({done} od {total})',
+      figures: 'Iscrtavanje tabli i dijagrama ({done} od {total})',
+      // Štampa se u knjizi: za čitaoca, samo sa znakovima iz njenih fontova.
+      diagramUnavailable: 'Dijagram: njegov sadržaj nije mogao da se iscrta.',
+      boardUnavailable: {
+        missing: 'Tabla: ova tabla nije pronađena.',
+        frameGone: 'Tabla: ovaj okvir nije pronađen.',
+        empty: 'Tabla: ova tabla je prazna.',
+        unreadable: 'Tabla: njen sadržaj nije mogao da se iscrta.',
+      },
+      missingFigures: {
+        one: '{count} tabla ili dijagram nije mogao da se iscrta ({parts}): zamenjuje ga rečenica u knjizi.',
+        few: '{count} table ili dijagrama nisu mogla da se iscrtaju ({parts}): zamenjuje ih rečenica u knjizi.',
+        other:
+          '{count} tabli ili dijagrama nije moglo da se iscrta ({parts}): zamenjuje ih rečenica u knjizi.',
+      },
       typesetting: 'Slaganje knjige…',
       exportPdf: 'Izvezi u PDF',
       exportEpub: 'Izvezi u EPUB',

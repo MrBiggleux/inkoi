@@ -27,7 +27,7 @@
   },
   "features/book/book.css": {
     "border": 5,
-    "fontSize": 4,
+    "fontSize": 1,
     "radius": 3
   },
   "features/book/reader.css": {

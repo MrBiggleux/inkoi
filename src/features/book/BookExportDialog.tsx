@@ -1,7 +1,7 @@
 import { BookOpen, FileText, Loader2, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Modal } from '@/bestiaire/Modal';
-import { currentLocale, describeError, useT } from '@/i18n';
+import { currentLocale, describeError, useLocale, useT } from '@/i18n';
 import {
   backend,
   isEngineError,
@@ -15,6 +15,8 @@ import type { BookContent, Page } from '@/lib/types';
 import { toast } from '@/store/toasts';
 import { useUiStore } from '@/store/ui';
 import { BookLayout } from './BookLayout';
+import type { BookFigures } from './figures';
+import { useBookFigures } from './useBookFigures';
 import './book.css';
 
 /** Pages composées pour l'aperçu. */
@@ -47,6 +49,10 @@ export function BookExportDialog({ page }: { page: Page }) {
   // Format en cours d'export (sablier sur son bouton).
   const [format, setFormat] = useState<Format>('pdf');
   const exportOp = useRef<string | null>(null);
+  const exportStop = useRef<AbortController | null>(null);
+  // Tableaux blancs et diagrammes : rendus ici, placés par le cœur (#700).
+  const { progress: rendering, result: figures, withFigures, forget } = useBookFigures(page.id);
+  const locale = useLocale();
 
   const request = useCallback(
     (opId: string): BookExportRequest => ({
@@ -60,12 +66,14 @@ export function BookExportDialog({ page }: { page: Page }) {
 
   useEffect(() => {
     const opId = nextOp('preview');
+    const stop = new AbortController();
     let live = true;
-    backend
-      .bookPreview(request(opId), PREVIEW_PAGES)
-      .then((p) => {
+    withFigures(stop.signal, (figures) =>
+      backend.bookPreview({ ...request(opId), figures }, PREVIEW_PAGES),
+    )
+      .then(({ value }) => {
         if (!live) return;
-        setPreview(p);
+        setPreview(value);
         setPreviewError(null);
       })
       .catch((e: unknown) => {
@@ -75,28 +83,39 @@ export function BookExportDialog({ page }: { page: Page }) {
       .finally(() => live && setComposed(version));
     return () => {
       live = false;
+      stop.abort();
       void backend.bookCancel(opId);
     };
-  }, [request, version]);
+  }, [request, version, withFigures]);
 
-  const close = () => {
+  const cancel = () => {
+    exportStop.current?.abort();
     if (exportOp.current) void backend.bookCancel(exportOp.current);
+  };
+  const close = () => {
+    cancel();
     setDialog(null);
   };
 
   const exportAs = async (target: Format) => {
     const opId = nextOp(target);
+    const stop = new AbortController();
     exportOp.current = opId;
+    exportStop.current = stop;
     setFormat(target);
     setProgress({ step: 'assemble', done: 0, total: 1 });
     try {
-      const blob =
-        target === 'pdf'
-          ? await backend.bookExportPdf(request(opId), setProgress)
-          : await backend.bookExportEpub(request(opId), setProgress);
+      const { value: blob, figures } = await withFigures(stop.signal, (rendered) => {
+        const full = { ...request(opId), figures: rendered };
+        return target === 'pdf'
+          ? backend.bookExportPdf(full, setProgress)
+          : backend.bookExportEpub(full, setProgress);
+      });
       const file = exportFilename(page.title, target);
       if (await saveFile(file, blob)) {
         toast(t('exporting.exported', { file }), 'success');
+        // La fenêtre se ferme : ce que le livre n'a pas pu montrer reste dit.
+        for (const line of figureNotices(figures)) toast(line, 'info');
         setDialog(null);
       }
     } catch (e) {
@@ -105,13 +124,27 @@ export function BookExportDialog({ page }: { page: Page }) {
       else toast(t('exporting.failed', { error: describeError(e) }), 'error');
     } finally {
       exportOp.current = null;
+      exportStop.current = null;
       setProgress(null);
     }
   };
 
-  const cancel = () => {
-    if (exportOp.current) void backend.bookCancel(exportOp.current);
+  /** Ce que le livre n'a pas pu montrer : figures remplacées par une phrase, images absentes. */
+  const figureNotices = (of: BookFigures | null) => {
+    const lines: string[] = [];
+    if (of?.missing) {
+      const shown = of.missingParts.slice(0, 3).map((title) => title || t('exporting.untitled'));
+      const parts = new Intl.ListFormat(locale).format(shown);
+      const more = of.missingParts.length > shown.length ? '…' : '';
+      lines.push(
+        t('pages.book.export.missingFigures', { count: of.missing, parts: `${parts}${more}` }),
+      );
+    }
+    if (of?.missingImages)
+      lines.push(t('exporting.whiteboard.missingImages', { count: of.missingImages }));
+    return lines;
   };
+  const notices = figureNotices(figures);
 
   const busy = progress !== null;
   const percent =
@@ -146,7 +179,9 @@ export function BookExportDialog({ page }: { page: Page }) {
               {previewing ? (
                 <>
                   <Loader2 size={14} className="spin" aria-hidden />{' '}
-                  {t('pages.book.export.composing')}
+                  {rendering
+                    ? t('pages.book.export.figures', rendering)
+                    : t('pages.book.export.composing')}
                 </>
               ) : (
                 preview && t('pages.book.export.pages', { count: preview.pages, n: preview.pages })
@@ -157,11 +192,19 @@ export function BookExportDialog({ page }: { page: Page }) {
               className="icon-btn small"
               aria-label={t('pages.book.export.refresh')}
               disabled={previewing}
-              onClick={() => setVersion((v) => v + 1)}
+              onClick={() => {
+                forget();
+                setVersion((v) => v + 1);
+              }}
             >
               <RefreshCw size={14} aria-hidden />
             </button>
           </header>
+          {notices.map((line) => (
+            <p key={line} className="page-notice" role="status">
+              {line}
+            </p>
+          ))}
           {previewError ? (
             <p className="book-error" role="alert">
               {previewError}
@@ -186,11 +229,13 @@ export function BookExportDialog({ page }: { page: Page }) {
           <div className="book-export-progress">
             <progress max={100} value={percent} aria-label={t('pages.book.export.progress')} />
             <span aria-live="polite">
-              {progress.step === 'assemble'
-                ? t('pages.book.export.reading', { done: progress.done, total: progress.total })
-                : format === 'pdf'
-                  ? t('pages.book.export.typesetting')
-                  : t('pages.book.export.packaging')}
+              {rendering
+                ? t('pages.book.export.figures', rendering)
+                : progress.step === 'assemble'
+                  ? t('pages.book.export.reading', { done: progress.done, total: progress.total })
+                  : format === 'pdf'
+                    ? t('pages.book.export.typesetting')
+                    : t('pages.book.export.packaging')}
             </span>
           </div>
         )}

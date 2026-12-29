@@ -338,6 +338,9 @@ pub enum ErrorCode {
     /* Livres (L1.5) */
     /// Composition du livre impossible (défaut du gabarit, jamais du texte) ; `detail`.
     BookCompose,
+    /// Un tableau blanc ou un diagramme du livre a changé pendant l'export (#700) : l'interface
+    /// rend de nouveau les figures, puis recommence.
+    BookFiguresChanged,
     /* Génériques */
     /// Boîte de dialogue fermée de façon inattendue.
     Interrupted,

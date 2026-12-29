@@ -3067,8 +3067,8 @@ synchronisation : [SYNC-FORMAT.md](SYNC-FORMAT.md) § 5, « Tableaux blancs ».
     l'image d'un cadre haut est rétrécie pour tenir dans une page A4 (`TALLEST`) ; un bloc sans image reste, avec
     `attrs.issue`, et devient une phrase. L'impression, les fiches d'une base et la
     liseuse d'un livre (`book/partHtml.ts`) passent par là. L'extrait d'une page et le texte donné à l'assistant ne
-    lisent pas le tableau : ils n'ont qu'un repère. Le PDF et l'EPUB d'un livre, composés par le cœur, ne le montrent
-    pas, comme un bloc diagramme.
+    lisent pas le tableau : ils n'ont qu'un repère. Le PDF et l'EPUB d'un livre, composés par le
+    cœur, reçoivent leur image de l'interface (« Projets Livre », figures).
 - **Modèles** (lot W1.8, #626, ADR 0023 § 8, « Constats du lot W1.8 »). `whiteboard/templates.ts` est la seule
   description des quatre modèles (rétrospective, SWOT, empathie, semaine) : objets `frame`, `note` et `text` ordinaires,
   identifiants neufs à chaque appel, sans clé `z`.
@@ -4676,6 +4676,16 @@ Export PDF (L1.5, Typst retenu par le spike L1.4) : crate `crates/inkoi-book`, s
   GIF, WebP, SVG) et le range dans les fichiers virtuels, une seule fois par identifiant. Mêmes règles que l'éditeur :
   pièce jointe d'abord, `data:` en secours, identifiant invalide jamais lu. Une pièce jointe absente du disque laisse
   son texte de remplacement et sa légende, dans le PDF comme dans l'EPUB, sans interrompre l'export.
+- **Figures** (#700, `figures.rs`) : un tableau blanc (`whiteboardView`) et un diagramme, que seule l'interface sait
+  dessiner. `books_figures` en donne la liste, chacune une fois, avec une **clé** tirée de ce que le bloc montre
+  (jamais de son rang) et les parties où elle paraît. `book/figures.ts` les rend une à une par la chaîne des exports
+  d'un document (PNG sur papier blanc, 2 400 px au plus) et les renvoie dans la demande d'aperçu ou d'export
+  (`figures`) : une image avec sa légende, ou une phrase. Cette phrase est imprimée : elle a son propre texte
+  (`pages.book.export.boardUnavailable`), sans les signes que les polices du livre n'ont pas (un essai lit leurs
+  tables `cmap`). `Figures::new` range chaque image une fois et rétrécit celle
+  qui dépasserait 80 % de la hauteur du texte. Une clé inconnue à l'assemblage : le livre a changé entre-temps,
+  l'export s'arrête (`bookFiguresChanged`) et l'interface recommence une fois. `useBookFigures.ts` garde le rendu
+  pour l'aperçu, les réglages et les exports d'une même fenêtre, qui dit ce qui manque et dans quelle partie.
 - `compose` passe le modèle **en JSON** au gabarit fixe `book.typ` : le texte de l'auteur n'est jamais interprété
   comme du code Typst. Le `World` n'expose que le gabarit, `/book.json` et `/images/…` (aucun fichier, aucun paquet,
   aucun réseau). Polices : Literata, Fraunces et Inter intégrées (`fonts/`, OFL, `build.py`), puis celles du système

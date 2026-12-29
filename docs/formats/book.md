@@ -114,9 +114,11 @@ Même assemblage que le PDF (`inkoi_book::epub`), sans composition :
   table des matières, début du texte.
 - **Notes** : appel `epub:type="noteref"`, note `aside epub:type="footnote"` en fin de partie avec un lien retour ;
   numérotation par chapitre ou sur tout le livre (`notesPerChapter`), comme le PDF.
+- **Tableaux blancs et diagrammes** (#700) : des PNG rendus par l'interface, en `figure` avec leur texte de
+  remplacement et leur légende ; une phrase à la place de ce qui n'a pas pu être rendu.
 - **Mise en page** : une feuille de style sobre (alinéas, titres, citations, tableaux) sans police incorporée : la
   liseuse garde la police et la taille choisies par le lecteur. Les réglages de page (format, marges, en-têtes) ne
   s'appliquent qu'au PDF.
 
-Vérification locale : `cargo run --release -p inkoi-book --example perf -- livre.pdf livre.epub`, puis
+Vérification locale : `cargo run --release -p inkoi-book --example perf -- livre.pdf livre.epub [figure.png]`, puis
 `java -jar epubcheck.jar livre.epub` (EPUBCheck 5, hors de l'installateur).

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-books-figures"
+description = "Enables the books_figures command without any pre-configured scope."
+commands.allow = ["books_figures"]
+
+[[permission]]
+identifier = "deny-books-figures"
+description = "Denies the books_figures command without any pre-configured scope."
+commands.deny = ["books_figures"]

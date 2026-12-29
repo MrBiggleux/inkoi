@@ -139,6 +139,7 @@ const NOT_AWAITED = [
   'syncCheckFolder',
   'checkUpdate',
   // Opérations longues, distantes ou interrompues par la sortie de toute façon
+  'bookFigures',
   'bookPreview',
   'bookExportPdf',
   'bookExportEpub',

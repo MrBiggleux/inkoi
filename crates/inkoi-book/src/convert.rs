@@ -2,8 +2,8 @@
 //!
 //! Le livre rend le texte et sa structure : paragraphes, titres, listes, citations, code,
 //! tableaux, images, notes de bas de page. Un bloc que le livre ne sait pas dessiner (base
-//! intégrée, diagramme, carte Jira…) devient un paragraphe de son texte : **aucun mot n'est
-//! perdu**. Les images vont dans les fichiers virtuels du livre : celles rangées en pièces jointes
+//! intégrée, carte Jira…) devient un paragraphe de son texte : **aucun mot n'est
+//! perdu**. Un tableau blanc ou un diagramme est une image rendue par l'interface (`figures.rs`). Les images vont dans les fichiers virtuels du livre : celles rangées en pièces jointes
 //! (ADR 0020) sont lues par le lecteur de pièces jointes, les images incorporées (`data:`) sont
 //! décodées ; une image à une adresse réseau n'est pas téléchargée (son texte de remplacement
 //! reste), comme une pièce jointe absente du disque.
@@ -13,6 +13,7 @@ use std::collections::HashMap;
 use base64::Engine;
 use serde_json::Value;
 
+use crate::figures::{self, Figures};
 use crate::model::{Align, Block, Inline};
 
 /// Lecteur de pièces jointes : octets d'un fichier par son identifiant, `None` s'il est absent.
@@ -26,6 +27,8 @@ pub struct Assets {
     /// Pièces jointes déjà demandées (identifiant → chemin virtuel, `None` si illisible) : une
     /// image citée par plusieurs pages n'est lue et rangée qu'une fois.
     attachments: HashMap<String, Option<String>>,
+    /// Tableaux blancs et diagrammes rendus par l'interface (#700).
+    pub(crate) figures: Option<Figures>,
 }
 
 /// SVG : du XML dont la racine est `<svg` (après un prologue, un commentaire ou un `DOCTYPE`).
@@ -435,6 +438,10 @@ fn block(node: &Value, assets: &mut Assets, read: ReadAttachment<'_>, out: &mut 
                     block(child, assets, read, out);
                 }
             }
+        }
+        // Tableau blanc, diagramme (#700) : rendus par l'interface ; sans elle, leur texte.
+        _ if figures::is_figure(node) && assets.figures.is_some() => {
+            out.extend(assets.figures.as_mut().and_then(|f| f.block(node)));
         }
         // Repères sans contenu propre dans un livre.
         "tableOfContents" | "pageTree" => {}
