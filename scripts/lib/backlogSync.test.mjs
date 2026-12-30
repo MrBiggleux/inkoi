@@ -157,6 +157,24 @@ describe('écarts avec le backlog', () => {
     // Reprise à la main dans le backlog (#167), elle n'y est pas dite introuvable.
     expect(ecarts.numerosInconnus).toEqual([]);
   });
+
+  it("la reprise d'une pull request n'est pas l'issue du lot qui porte son titre", () => {
+    const reprise = { state: 'closed', labels: ["pull request d'origine"] };
+    const issues = [
+      issue(27),
+      issue(165),
+      issue(167),
+      // PR d'origine du lot F1.8, reprise sous son titre dans le dépôt neuf.
+      issue(213, { ...reprise, title: 'chore: sans numéro' }),
+      // Le backlog cite #170 : une reprise à ce numéro n'est pas son issue.
+      issue(170, { ...reprise, title: 'feat(jira): mes tickets' }),
+      issue(183, { state: 'closed', title: 'Numéro non attribué' }),
+    ];
+    const ecarts = ecartsBacklog({ issues, backlog });
+    expect(ecarts.absentes).toEqual([]);
+    expect(ecarts.sansNumero).toEqual([]);
+    expect(ecarts.numerosInconnus).toEqual([{ cle: 'C7.3', numero: 170 }]);
+  });
 });
 
 const CORPS_202 = `**Épique :** #165 · **Phase :** 1 · **Taille :** M · **Priorité :** moyenne

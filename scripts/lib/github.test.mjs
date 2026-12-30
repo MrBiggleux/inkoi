@@ -8,6 +8,7 @@ import {
   depotGitHub,
   differences,
   etiquettesIssue,
+  horsBacklog,
   normaliser,
   resoudre,
   typeDuTitre,
@@ -107,5 +108,14 @@ describe('backlog GitHub', () => {
     expect(depotGitHub('git@github.com:MrBiggleux/notylus.git')).toBe('MrBiggleux/notylus');
     expect(depotGitHub('https://github.com/MrBiggleux/inkoi')).toBe('MrBiggleux/inkoi');
     expect(depotGitHub('https://gitlab.com/a/b')).toBeNull();
+  });
+
+  it('écarte les reprises de pull requests et les numéros vides du dépôt neuf', () => {
+    const reprise = { title: issues[0].titre, labels: ["pull request d'origine"] };
+    expect(horsBacklog(reprise)).toBe(true);
+    expect(horsBacklog({ title: 'Numéro non attribué', labels: [] })).toBe(true);
+    // Une issue du backlog, même fermée et sans étiquette, reste une issue.
+    expect(horsBacklog({ title: issues[0].titre, labels: ['type: feature'] })).toBe(false);
+    expect(horsBacklog({ title: issues[0].titre })).toBe(false);
   });
 });

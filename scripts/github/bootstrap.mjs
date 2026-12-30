@@ -41,6 +41,7 @@ import {
   etiquettesEpique,
   etiquettesIssue,
   concerne,
+  horsBacklog,
   resoudre,
   titreEpique,
   verifierBacklog,
@@ -200,7 +201,10 @@ function jalonsDuDepot() {
   return existants;
 }
 
-/** Toutes les issues du dépôt (ouvertes et fermées), par numéro et par titre. */
+/**
+ * Les issues du dépôt (ouvertes et fermées), par numéro et par titre, sans les reprises de pull
+ * requests ni les numéros vides (`horsBacklog`).
+ */
 function issuesDuDepot() {
   const toutes = ghLignes([
     'api',
@@ -208,7 +212,7 @@ function issuesDuDepot() {
     `repos/${DEPOT}/issues?state=all&per_page=100`,
     '--jq',
     '.[] | select(.pull_request | not) | {number, id, title, body, html_url, state, labels: [.labels[].name], milestone: .milestone.number} | @json',
-  ]);
+  ]).filter((issue) => !horsBacklog(issue));
   const parTitre = new Map();
   for (const issue of toutes) if (!parTitre.has(issue.title)) parTitre.set(issue.title, issue);
   return { parNumero: new Map(toutes.map((i) => [i.number, i])), parTitre };

@@ -3,7 +3,7 @@
 // (entrées du backlog, lignes de la roadmap, issue de suivi). Module sans entrée-sortie, testé
 // (backlogSync.test.mjs).
 
-import { titreEpique } from './github.mjs';
+import { horsBacklog, titreEpique } from './github.mjs';
 
 /** Titre de l'issue de suivi, réécrite à chaque passage. */
 export const TITRE_SUIVI = 'Backlog : à vérifier';
@@ -116,8 +116,12 @@ export const issueDeConfiance = ({ auteur, association }) =>
  * - `absentes` : issues du dépôt qu'aucune entrée (épique, issue, issue gardée) ne cite ;
  * - `sansNumero` : entrées sans `numero` dont l'issue existe (retrouvée par son titre) ;
  * - `numerosInconnus` : entrées dont le `numero` n'existe pas sur GitHub.
+ *
+ * Les reprises de pull requests et les numéros vides du dépôt neuf (`horsBacklog`) ne comptent
+ * pas : la reprise d'une PR porte le titre du lot qu'elle a livré, pas son issue.
  */
-export function ecartsBacklog({ issues, backlog }) {
+export function ecartsBacklog({ issues: toutes, backlog }) {
+  const issues = toutes.filter((i) => !horsBacklog(i));
   const entrees = [...backlog.epiques, ...backlog.issues];
   const connus = new Set([
     ...entrees.filter((e) => e.numero).map((e) => e.numero),
