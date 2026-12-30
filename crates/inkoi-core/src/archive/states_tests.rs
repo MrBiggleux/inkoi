@@ -14,7 +14,7 @@ use crate::whiteboard::WhiteboardWrite;
 use crate::ydoc;
 use crate::{NewPage, PagePatch};
 
-/// Archive d'une version publiée d'avant ce lot (0.2.0-beta.15, commit `7ebb19d`) : un dossier,
+/// Archive d'une version publiée d'avant ce lot (0.2.0-beta.15, commit `9011f20`) : un dossier,
 /// un document, un carnet et un tableau tenu en Yjs là où elle a été faite. Elle n'en porte que
 /// la page. Écrite par `tests/fixtures/generer_archive_avant_656.rs`, jamais régénérée.
 const BEFORE: &[u8] = include_bytes!("../../tests/fixtures/archive-avant-656.zip");

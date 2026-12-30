@@ -427,7 +427,7 @@ sait lire. La trame est la même dans les quatre formats : seul le numéro chang
   image, encore modifiable. Rien ne le dit sur le document. Le compte rendu de chaque passage compte un journal
   arrêté par appareil à jour qui a écrit ce document depuis (`newer`), et les réglages de synchronisation
   l'affichent : « 2 versions d'une version plus récente d'Inkoi, en attente de mise à jour ». Ses autres pages
-  se synchronisent normalement. Constaté par un essai avec le code d'avant ce lot (commit `e7c1581`).
+  se synchronisent normalement. Constaté par un essai avec le code d'avant ce lot (commit `f611cd1`).
 - **Tests** : `journal.rs` (lecteur limité au format 1 par `Journal::reading_up_to`), et
   `tests/attachment_image_schema.rs` (trois appareils, dont un resté en arrière ; journal compacté par les
   passages eux-mêmes ; page à la corbeille ; version concurrente au schéma 1 ; première image contre renommage).
@@ -449,7 +449,7 @@ sait lire. La trame est la même dans les quatre formats : seul le numéro chang
   taille propre, encore modifiable, pages A4 comprises. Ce qu'il y écrit (format 1) fusionne chez les autres :
   rien n'est détruit ni tronqué, d'un côté comme de l'autre. Le compte rendu de chaque passage compte un journal
   arrêté par état et par appareil à jour qui l'a écrit depuis (`newer`). Constaté par un essai avec le code
-  d'avant ce lot (commit `eab6c94`, `crates/inkoi-sync/tests/fixtures/sonde_taille_avant.rs`).
+  d'avant ce lot (commit `84ef55a`, `crates/inkoi-sync/tests/fixtures/sonde_taille_avant.rs`).
 - **Tests** : `tests/sized_page_schema.rs` (trois appareils, dont un resté en arrière ; journal compacté par les
   passages eux-mêmes ; fusion du schéma au plus grand ; schéma inconnu ; première taille propre contre renommage).
 
@@ -496,7 +496,7 @@ sait lire. La trame est la même dans les quatre formats : seul le numéro chang
     conflit est signalé), et un appareil en 0.2.0-beta.13, qui garde l'amorce tardive jusqu'à sa mise à jour.
 - **Une fois à jour** : la base range le tableau gardé entier (`settle_inline_whiteboards`, après une
   sauvegarde), les journaux se lisent après les curseurs, le tableau rejoint les autres.
-- Constaté par un essai avec le code d'avant ce lot (commit `e87132f`,
+- Constaté par un essai avec le code d'avant ce lot (commit `682fa1b`,
   `crates/inkoi-sync/tests/fixtures/sonde_tableau_avant.rs`).
 - **Tests** : `tests/whiteboard_sync.rs` (deux et trois appareils, dont un resté en arrière ; appareil qui
   rejoint plus tard ; passage sans changement ; lecteur limité aux formats 1 à 3 ; version nommée ; copie figée

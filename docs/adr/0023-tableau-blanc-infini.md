@@ -36,7 +36,7 @@ Le 7 décembre 2026, l'auteur a demandé « une vue Tableau blanc infini, sur le
 ajouter des formes, coller des post-its… un peu comme ce que Microsoft Whiteboard pourrait proposer ». Interrogé, il
 a choisi **une vue à part** plutôt que de compléter le tableau blanc qui existe déjà dans la page Diagramme.
 
-Ce que fait le code aujourd'hui (relu le 7 décembre 2026, `main` à `c43abc8`) :
+Ce que fait le code aujourd'hui (relu le 7 décembre 2026, `main` à `0679862`) :
 
 | Sujet                          | Aujourd'hui                                                                                                                                                                              | Où                                                                                   |
 | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
@@ -836,7 +836,7 @@ Le lot W1.1 (#619) a posé le cœur du tableau. Ce qu'il a essayé et mesuré, e
 
 ### L'essai sur le code d'avant
 
-Sonde exécutée sur le commit `e87132f` (version 0.2.0-beta.11, avant tout code du tableau), gardée dans
+Sonde exécutée sur le commit `682fa1b` (version 0.2.0-beta.11, avant tout code du tableau), gardée dans
 `crates/inkoi-sync/tests/fixtures/sonde_tableau_avant.rs`. Un appareil à jour y est joué par ce qu'il écrit dans le
 coffre : une version de page de type `whiteboard`, des journaux au format 4, une version nommée.
 
@@ -1015,7 +1015,7 @@ change, c'est qu'une archive n'est plus un tableau arrivé sans ses états :
   sur une table qui ne l'a pas absorbé ») ; ce qu'aucun état reposé ne tient vient de `pages.json` et attend ;
 - **format** : l'archive passe à la version 2 quand elle porte un état, et reste à la version 1 sinon. Une version
   publiée refuse la version 2 en entier, et lit toujours une archive sans tableau tenu. Constaté sur le code de la
-  0.2.0-beta.15 (commit `7ebb19d`, `crates/inkoi-core/tests/fixtures/sonde_archive_avant_656.rs`) : la version 2
+  0.2.0-beta.15 (commit `9011f20`, `crates/inkoi-core/tests/fixtures/sonde_archive_avant_656.rs`) : la version 2
   est refusée sans rien écrire ; la même archive ramenée à la version 1 aurait été importée, états ignorés, et son
   tableau laissé en attente ;
 - **rien en silence** : un état illisible, tronqué ou d'une autre forme est écarté, nommé dans le bilan de
@@ -2162,7 +2162,7 @@ n'écoute les points d'un tracé.
   par des évènements simulés, pas sur un appareil.
 
 - **Une vraie version publiée devant une archive à la version 2** (#656) : le refus est constaté en faisant tourner
-  le cœur du commit `7ebb19d`, pas l'application installée ; le message affiché (« créée par une version plus
+  le cœur du commit `9011f20`, pas l'application installée ; le message affiché (« créée par une version plus
   récente d'Inkoi ») est lu dans son code.
 - **L'archive d'un tableau dessiné par une vraie vue** (#656) : la vue existe depuis le lot W1.2 (#620), mais
   les tableaux des essais et de la mesure restent fabriqués ; le poids des états d'un tableau dessiné au stylet
@@ -2196,7 +2196,7 @@ n'écoute les points d'un tracé.
 - **Ce qu'une version d'avant fait d'un état Yjs reçu pour une page de type inconnu** : essayé au lot W1.1 (point 3
   de l'essai sur le code d'avant).
 - **Une vraie version publiée d'avant** devant un tableau : la sonde du lot W1.1 fait tourner le cœur du commit
-  `e87132f` dans ses essais, pas l'application installée, ni sur macOS ni sur Windows.
+  `682fa1b` dans ses essais, pas l'application installée, ni sur macOS ni sur Windows.
 - **Une vraie 0.2.0-beta.13 devant un appareil tenu par l'amendement du 9 décembre 2026** : son comportement (elle
   attend les journaux d'un tableau toujours `yjs`, elle garde l'amorce tardive devant une copie figée lue seule) est
   lu dans son code, pas essayé avec son binaire. Dans les essais de ce lot, l'appareil d'avant est celui de la sonde

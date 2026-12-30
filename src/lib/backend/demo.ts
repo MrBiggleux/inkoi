@@ -4114,7 +4114,7 @@ function demoUpdate() {
     version,
     date: new Date().toISOString().slice(0, 10),
     // i18n-ignore (notes de la release, en français comme le CHANGELOG)
-    notes: `## [${version}](${repository}/compare/v${__APP_VERSION__}...v${version}) (2026-12-29)\n\n\n### ✨ Nouveautés\n\n* **help:** aide intégrée ([#74](${repository}/issues/74)) ([51510af](${repository}/commit/51510af))\n* mises à jour automatiques\n`,
+    notes: `## [${version}](${repository}/compare/v${__APP_VERSION__}...v${version}) (2026-12-29)\n\n\n### ✨ Nouveautés\n\n* **help:** aide intégrée ([#74](${repository}/issues/74)) ([bdfff64](${repository}/commit/bdfff64))\n* mises à jour automatiques\n`,
     prerelease: false,
     file: { name: `Inkoi_${version}_x64-setup.exe`, size: 48_000_000 },
     installs: true,

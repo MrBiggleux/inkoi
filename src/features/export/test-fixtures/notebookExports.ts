@@ -3,7 +3,7 @@
 //
 // `A4_NOTEBOOKS` sont des carnets **sans page à taille propre**, comme tous les carnets d'avant
 // l'ADR. Leurs exports (SVG, HTML, définition pdfmake, PDF produit, PDF annoté) ont été relevés
-// sur `main` au commit `bbd9014` (version 0.2.0-beta.13 et lots 1 et 2), avant toute ligne du
+// sur `main` au commit `00baba3` (version 0.2.0-beta.13 et lots 1 et 2), avant toute ligne du
 // lot 3, dans `notebookExports.before.json` : ce relevé ne se régénère pas.
 import { PDFDocument } from 'pdf-lib';
 import { landscapeNotebook } from '@/features/ink/test-fixtures/landscapePage';

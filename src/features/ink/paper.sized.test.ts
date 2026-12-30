@@ -95,7 +95,7 @@ const frameTops = (svg: string) =>
 
 describe('papiers d’une page A4 : inchangés par le lot 4', () => {
   it('le relevé couvre chaque papier et chaque teinte, pris sur main', () => {
-    expect(before.commit).toBe('7ebb19d');
+    expect(before.commit).toBe('9011f20');
     expect(Object.keys(before).length - 1).toBe(PAPERS.length * PAPER_COLORS.length);
   });
 

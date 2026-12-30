@@ -249,7 +249,7 @@ describe('nœud image : synchronisation Yjs', () => {
   const current = () => documentExtensions('page', true);
 
   /**
-   * Nœud image tel qu'il était avant ce lot (`media.tsx` au commit 91c382f) : mêmes attributs,
+   * Nœud image tel qu'il était avant ce lot (`media.tsx` au commit 90ff3e5) : mêmes attributs,
    * sans `attachment`. C'est le schéma d'un appareil resté sur une version antérieure.
    */
   const ImageBeforeM1 = Image.extend({

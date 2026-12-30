@@ -1,10 +1,10 @@
 //! Sonde de #665, gardée pour mémoire : ce que fait **le code d'avant la synchronisation de la
-//! bibliothèque des décors** (commit `e428cd9`, version 0.2.0-beta.14) devant le fichier
+//! bibliothèque des décors** (commit `a5e51ac`, version 0.2.0-beta.14) devant le fichier
 //! `devices/<appareil>/decor-library.enc` qu'écrit un appareil à jour. Elle a été exécutée sur ce
 //! commit et n'est pas compilée ici : le code d'après connaît ce fichier.
 //!
 //! ```text
-//! git worktree add /tmp/avant e428cd9 && cd /tmp/avant && git submodule update --init
+//! git worktree add /tmp/avant a5e51ac && cd /tmp/avant && git submodule update --init
 //! cp <dépôt>/crates/inkoi-sync/tests/fixtures/sonde_decors_avant.rs crates/inkoi-sync/tests/
 //! cargo test -p inkoi-sync --test sonde_decors_avant -- --nocapture
 //! ```

@@ -104,9 +104,9 @@ const A5 = { width: 419.53, height: 595.28 };
 const pdf = (page: number, size = A4, ref = 'plan.pdf') => ({ ref, page, ...size });
 const sized = (size?: typeof A4) => pageSize(size ? { size } : null);
 
-describe('un carnet sans PDF imprime comme avant #669 (relevé de main, e428cd9)', () => {
+describe('un carnet sans PDF imprime comme avant #669 (relevé de main, a5e51ac)', () => {
   it('le relevé couvre quatre carnets, dont un décoré et un à pages de tailles diverses', () => {
-    expect(before.commit).toBe('e428cd9');
+    expect(before.commit).toBe('a5e51ac');
     expect(Object.keys(PRINT_BEFORE)).toEqual(['sample', 'cahier', 'decorated', 'sized']);
   });
 

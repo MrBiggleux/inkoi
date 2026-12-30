@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-// Bloc « aperçu de lien » tel que publié dans la 0.2.0-beta.1 (`origin/main` à 262aa48a), sans
+// Bloc « aperçu de lien » tel que publié dans la 0.2.0-beta.1 (`origin/main` à 05bfa145), sans
 // disposition ni textes du site : l'appareil resté sur une version d'avant, monté avec sa vue dans
 // `linkPreview.test.tsx`. Copie fidèle, à ne pas corriger : seul le nom exporté change.
 

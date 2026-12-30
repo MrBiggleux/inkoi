@@ -10,7 +10,7 @@ tableur, réglages et état de synchronisation. Données fictives. `tests/migrat
 compare chaque champ. Ne jamais la régénérer avec une version plus récente : elle représente les
 bases des utilisateurs de la v0.1. Commande de génération en tête de `generer_v0_1.rs`.
 
-`avant-r1.3.db` : base **réelle** écrite par le cœur d'avant le lot R1.3 (commit `4ba44a7`, schéma 22)
+`avant-r1.3.db` : base **réelle** écrite par le cœur d'avant le lot R1.3 (commit `7dfb292`, schéma 22)
 avec `generer_avant_r1_3.rs` : documents, bases et projet qui citent des pages de toutes les façons
 connues, dont deux bases où des lignes citent des pages dans leur contenu. Sa table `links` ne connaît
 que des pages. `tests/migrations.rs` la migre et vérifie que chaque lien est gardé et que les lignes
@@ -40,7 +40,7 @@ démonstration doit donner les mêmes réponses (`src/lib/backend/demoWhiteboard
 moteur de démonstration (`src/lib/searchText.test.ts`) ; le cas `whiteboard` y tient que l'encre ne se cherche pas.
 
 `archive-avant-656.zip` : archive « toutes mes données » **réelle** écrite par le cœur d'avant #656 (commit
-`7ebb19d`, version 0.2.0-beta.15) avec `generer_archive_avant_656.rs` : un dossier, un document, un carnet et un
+`9011f20`, version 0.2.0-beta.15) avec `generer_archive_avant_656.rs` : un dossier, un document, un carnet et un
 tableau blanc tenu en Yjs là où elle a été faite, dont elle ne porte que la page. `archive/states_tests.rs` vérifie
 qu'elle s'importe comme avant (le tableau attend et se copie) et `src/lib/archive.test.ts` la lit. Ne jamais la
 régénérer avec une version plus récente : elle représente les archives des versions publiées.

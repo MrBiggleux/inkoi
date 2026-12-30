@@ -1,10 +1,10 @@
 //! Sonde du lot 1 de l'ADR 0022, gardée pour mémoire : ce que fait **le code d'avant le garde-fou**
-//! (commit `eab6c94`, version 0.2.0-beta.11) devant un carnet dont une page porte `size`. Elle a
+//! (commit `84ef55a`, version 0.2.0-beta.11) devant un carnet dont une page porte `size`. Elle a
 //! été exécutée sur ce commit et n'est pas compilée ici : le code d'après pose le schéma 3 et le
 //! format 3 lui-même, ce que cette sonde fait à la main.
 //!
 //! ```text
-//! git worktree add /tmp/avant eab6c94 && cd /tmp/avant && git submodule update --init
+//! git worktree add /tmp/avant 84ef55a && cd /tmp/avant && git submodule update --init
 //! cp <dépôt>/crates/inkoi-sync/tests/fixtures/sonde_taille_avant.rs crates/inkoi-sync/tests/
 //! cargo test -p inkoi-sync --test sonde_taille_avant -- --nocapture
 //! ```

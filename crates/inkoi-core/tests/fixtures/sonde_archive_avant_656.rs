@@ -1,11 +1,11 @@
-//! Sonde : ce que fait le code d'avant #656 (version publiée 0.2.0-beta.15, commit `7ebb19d`)
+//! Sonde : ce que fait le code d'avant #656 (version publiée 0.2.0-beta.15, commit `9011f20`)
 //! devant une archive « toutes mes données » écrite par ce lot, qui porte les états Yjs d'un
 //! tableau blanc (`archive-avec-etats.zip`, version 2).
 //!
 //! Ce fichier n'est compilé par aucune cible du dépôt actuel : il s'exécute avec le cœur d'avant.
 //!
 //! ```bash
-//! git worktree add /tmp/inkoi-avant-656 7ebb19d
+//! git worktree add /tmp/inkoi-avant-656 9011f20
 //! (cd /tmp/inkoi-avant-656 && git submodule update --init)
 //! cp crates/inkoi-core/tests/fixtures/sonde_archive_avant_656.rs \
 //!    /tmp/inkoi-avant-656/crates/inkoi-core/examples/sonde_archive_avant_656.rs
@@ -13,7 +13,7 @@
 //!    "$OLDPWD/crates/inkoi-core/tests/fixtures/archive-avec-etats.zip")
 //! ```
 //!
-//! Relevé du 17 décembre 2026 (conteneur Linux, cœur du commit `7ebb19d`) :
+//! Relevé du 17 décembre 2026 (conteneur Linux, cœur du commit `9011f20`) :
 //!
 //! 1. **L'archive à la version 2 est refusée en entier** : `Unsupported(2)` (« archive créée par
 //!    une version plus récente »), aucune page écrite, aucun état en base.

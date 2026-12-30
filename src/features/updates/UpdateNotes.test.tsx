@@ -8,8 +8,8 @@ const NOTES = `## [0.2.0-beta.18](https://github.com/MrBiggleux/inkoi/compare/v0
 
 ### ✨ Nouveautés
 
-* **whiteboard:** connecteurs et \`formes\` ([#687](https://github.com/MrBiggleux/inkoi/issues/687)) ([51510af](https://github.com/MrBiggleux/inkoi/commit/51510af))
-* **tree:** icône et titre alignés ([c2c8764](https://github.com/MrBiggleux/inkoi/commit/c2c8764))
+* **whiteboard:** connecteurs et \`formes\` ([#687](https://github.com/MrBiggleux/inkoi/issues/687)) ([bdfff64](https://github.com/MrBiggleux/inkoi/commit/bdfff64))
+* **tree:** icône et titre alignés ([6b89d49](https://github.com/MrBiggleux/inkoi/commit/6b89d49))
 `;
 
 describe('notes d’une release GitHub', () => {
