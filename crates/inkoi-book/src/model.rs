@@ -130,6 +130,11 @@ pub enum Block {
     },
     Code {
         text: String,
+        /// Titre (nom de fichier) au-dessus, légende au-dessous ; vides sans eux.
+        #[serde(skip_serializing_if = "String::is_empty")]
+        title: String,
+        #[serde(skip_serializing_if = "String::is_empty")]
+        caption: String,
     },
     Rule,
     PageBreak,
@@ -230,6 +235,15 @@ impl Block {
             inlines: vec![Inline::text(text)],
             align: None,
             indent: 0,
+        }
+    }
+
+    /// Code sans titre ni légende.
+    pub fn code(text: impl Into<String>) -> Block {
+        Block::Code {
+            text: text.into(),
+            title: String::new(),
+            caption: String::new(),
         }
     }
 }

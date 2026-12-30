@@ -4,11 +4,13 @@ import { describe, expect, it } from 'vitest';
 import { documentExtensions } from '@/features/editor/extensions';
 import { formatValue } from '@/lib/formula';
 import { CSV_BOM, csvField, tableToCsv } from './csv';
+import { docToDocx, docxBlob } from './docx';
 import { exportFilename, pageHeading, slugify } from './filename';
 import { escapeHtml } from './escape';
 import { docToHtml, inlineToHtml, pageToHtml, tableToHtml } from './html';
 import { exportFormatsFor, exportPage, FORMAT_LABELS } from './index';
 import { docToMarkdown, escapeMarkdown, inlineToMarkdown, tableToMarkdown } from './markdown';
+import { docToPdfDefinition } from './pdf';
 import { textColor, type PMMark } from './prosemirror';
 import { notebookToSvg } from './svg';
 import { databaseTable, spreadsheetTable } from './table';
@@ -126,6 +128,68 @@ describe('Markdown', () => {
     const html = docToHtml('T', doc);
     expect(html).toContain('<div class="code-title">main.ts</div>');
     expect(html).toContain('<figcaption>Point d’entrée</figcaption>');
+  });
+
+  it('échéance d’une tâche, dans chaque format (#729)', async () => {
+    const task = (due: string | null, time: string | null) => ({
+      type: 'taskItem',
+      attrs: { checked: false, due, time, reminder: '15', priority: 'high', flagged: true },
+      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Appeler' }] }],
+    });
+    const doc = {
+      type: 'doc',
+      content: [{ type: 'taskList', content: [task('2026-03-12', '09:30'), task(null, null)] }],
+    };
+    const written = 'Appeler (jeudi 12 mars 2026 à 09:30)';
+    expect(docToMarkdown('T', doc)).toContain(`- [ ] ${written}\n- [ ] Appeler\n`);
+    const word = unzipSync(
+      new Uint8Array(await (await docxBlob(docToDocx('T', doc))).arrayBuffer()),
+    );
+    const texts = {
+      html: docToHtml('T', doc).replace(/<style[^]*?<\/style>|<[^>]*>/g, ''),
+      pdf: JSON.stringify(docToPdfDefinition('T', doc).content).replace(/"\},\{"text":"/g, ''),
+      word: strFromU8(word['word/document.xml']).replace(/<[^>]*>/g, ''),
+    };
+    for (const [format, text] of Object.entries(texts)) {
+      expect(text, format).toContain(written);
+      // Une seule échéance, et rien du rappel, de la priorité ni de l'indicateur.
+      expect(text.match(/\(/g), format).toHaveLength(1);
+    }
+  });
+
+  it('échéance d’une tâche dans une cellule de tableau (#729)', () => {
+    const cell = (...content: unknown[]) => ({ type: 'tableCell', content });
+    const text = (value: string) => ({
+      type: 'paragraph',
+      content: [{ type: 'text', text: value }],
+    });
+    const task = (value: string, due: string | null, ...inner: unknown[]) => ({
+      type: 'taskList',
+      content: [{ type: 'taskItem', attrs: { due }, content: [text(value), ...inner] }],
+    });
+    const doc = {
+      type: 'doc',
+      content: [
+        {
+          type: 'table',
+          content: [
+            {
+              type: 'tableRow',
+              content: [
+                cell(task('Appeler', '2026-03-12', task('Noter', '2026-03-13'))),
+                cell(task('Sans date', null)),
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const written = ['Appeler (jeudi 12 mars 2026)', 'Noter (vendredi 13 mars 2026)'];
+    for (const out of [docToMarkdown('T', doc), docToHtml('T', doc)])
+      for (const line of written) expect(out).toContain(line);
+    // Sans échéance, rien ne s'ajoute : la cellule s'arrête à son texte.
+    expect(docToMarkdown('T', doc)).toContain('| Sans date |');
+    expect(docToHtml('T', doc)).toContain('Sans date</td>');
   });
 
   it('encart de fichiers : titre puis liste des fichiers (#295)', () => {

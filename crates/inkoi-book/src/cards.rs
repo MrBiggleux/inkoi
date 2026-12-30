@@ -189,11 +189,30 @@ pub(crate) fn date(node: &Value, texts: &Texts) -> String {
     let day = parse_date(date)
         .and_then(|d| fill(&texts.full_date, d, texts))
         .unwrap_or_else(|| date.to_owned());
-    match own(node, "time") {
+    at(day, own(node, "time"), texts)
+}
+
+/// Jour écrit, avec son heure s'il en a une.
+fn at(day: String, time: Option<&str>, texts: &Texts) -> String {
+    match time {
         Some(time) if texts.date_time.is_empty() => format!("{day} {time}"),
         Some(time) => texts.date_time.replace("{day}", &day).replace("{time}", time),
         None => day,
     }
+}
+
+/// Échéance d'une tâche (`taskItem`, #729), entre parenthèses : « (jeudi 12 mars 2026 à 09:30) ».
+/// `None` sans échéance lisible. Le rappel, la répétition, la priorité et l'indicateur ne servent que
+/// dans l'application. Même règle dans l'export d'un document (`withDue`,
+/// `src/features/export/prosemirror.ts` ; cas communs dans la fixture).
+pub(crate) fn task_due(task: &Value, texts: &Texts) -> Option<String> {
+    let due = attr_str(task, "due").filter(|d| d.len() == 10)?;
+    let day = fill(&texts.full_date, parse_date(due)?, texts).unwrap_or_else(|| due.to_owned());
+    let time = attr_str(task, "time").filter(|t| {
+        let t = t.as_bytes();
+        t.len() == 5 && t[2] == b':' && [0, 1, 3, 4].iter().all(|&i| t[i].is_ascii_digit())
+    });
+    Some(format!("({})", at(day, time, texts)))
 }
 
 /// Nombre à `decimals` décimales au plus, écrit dans la langue du livre.
@@ -749,7 +768,12 @@ pub(crate) mod tests {
                 Block::Paragraph { inlines, .. } | Block::Heading { inlines, .. } => said(inlines),
                 Block::List { items, .. } => items.iter().map(|i| read(i)).collect::<Vec<_>>().join("\n"),
                 Block::Quote { blocks } => read(blocks),
-                Block::Code { text } => text.clone(),
+                Block::Code { text, title, caption } => [title, text, caption]
+                    .into_iter()
+                    .filter(|t| !t.is_empty())
+                    .cloned()
+                    .collect::<Vec<_>>()
+                    .join("\n"),
                 Block::Image { caption, alt, .. } => format!("{alt}\n{}", said(caption)),
                 Block::Table { rows, .. } => {
                     let cells: Vec<String> = rows.iter().flatten().map(|c| read(c)).collect();
@@ -776,6 +800,20 @@ pub(crate) mod tests {
             let written = read(&converted(node, "fr"));
             assert_eq!(written, case["book"].as_str().unwrap_or_default(), "{name}");
             assert_eq!(is_figure(node), case["figure"] == true, "{name}");
+        }
+    }
+
+    #[test]
+    fn a_task_ends_with_its_due_date() {
+        for case in fixture()["tasks"].as_array().unwrap() {
+            let node = json!({ "type": "taskList", "content": [
+                { "type": "taskItem", "attrs": case["attrs"], "content": case["content"] }
+            ] });
+            for language in ["fr", "en", "sr"] {
+                let written = read(&converted(&node, language));
+                let expected = format!("☐ {}", case[language].as_str().unwrap());
+                assert_eq!(written, expected.trim_end(), "{}", case["attrs"]);
+            }
         }
     }
 
@@ -961,26 +999,32 @@ pub(crate) mod tests {
         let store = SqliteStore::open_in_memory().unwrap();
         let mut cited = own("steps");
         cited["attrs"]["blockId"] = json!("c");
+        let mut code = own("codeBlock");
+        code["attrs"]["blockId"] = json!("code");
+        let mut task = own("taskItem");
+        task["content"][0]["attrs"]["blockId"] = json!("tache");
         let source = page(
             &store,
             PageKind::Document,
             None,
             "Source",
-            json!({ "type": "doc", "content": [cited] }),
+            json!({ "type": "doc", "content": [cited, code, task] }),
         );
         let book = page(&store, PageKind::Book, None, "Livre", json!({ "language": "fr" }));
-        let list = json!({ "type": "bulletList", "content": [{ "type": "listItem", "content": [own("calc"), own("tracker")] }] });
+        let list = json!({ "type": "bulletList", "content": [{ "type": "listItem", "content": [own("calc"), own("tracker"), own("codeBlock"), own("taskList")] }] });
         let content = json!({ "type": "doc", "content": [
             { "type": "columns", "content": [
-                { "type": "column", "content": [own("ingredients")] },
+                { "type": "column", "content": [own("ingredients"), own("codeBlock")] },
                 { "type": "column", "content": [own("dateMention"), own("databaseView")] },
             ]},
             { "type": "details", "content": [
                 { "type": "detailsSummary", "content": [{ "type": "text", "text": "Plus" }] },
-                { "type": "detailsContent", "content": [own("fileBox"), own("linkPreview")] },
+                { "type": "detailsContent", "content": [own("fileBox"), own("linkPreview"), own("codeBlock")] },
             ]},
             list,
             { "type": "blockRef", "attrs": { "pageId": source, "blockId": "c", "mode": "synced" } },
+            { "type": "blockRef", "attrs": { "pageId": source, "blockId": "code", "mode": "synced" } },
+            { "type": "blockRef", "attrs": { "pageId": source, "blockId": "tache", "mode": "synced" } },
             own("jiraList"), own("portfolioView"), { "type": "databaseView", "attrs": { "pageId": null } },
         ]});
         page(&store, PageKind::Document, Some(&book), "Un", content);
@@ -1011,16 +1055,23 @@ pub(crate) mod tests {
         };
         let (made, assets) = assemble(&store, &book, &options, &|_| None, &|_, _| {}, &|| false).unwrap();
         let written = read(&made.parts.iter().find(|p| p.title == "Un").unwrap().blocks);
+        let code = nodes["codeBlock"]["book"].as_str().unwrap();
         let expected = [
             nodes["ingredients"]["book"].as_str().unwrap(),
+            code,
             nodes["dateMention"]["book"].as_str().unwrap(),
             "Phrase de databaseView.",
             "Plus",
             nodes["fileBox"]["book"].as_str().unwrap(),
             nodes["linkPreview"]["book"].as_str().unwrap(),
+            code,
             "2+3 = 5",
             nodes["tracker"]["book"].as_str().unwrap(),
+            code,
+            nodes["taskList"]["book"].as_str().unwrap(),
             nodes["steps"]["book"].as_str().unwrap(),
+            code,
+            nodes["taskItem"]["book"].as_str().unwrap(),
             nodes["jiraList"]["book"].as_str().unwrap(),
             "Phrase de portfolioView.",
         ];

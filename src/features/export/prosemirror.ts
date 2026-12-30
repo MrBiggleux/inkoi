@@ -12,6 +12,7 @@ import { drawingNodeSvg } from '@/features/ink/drawingTools';
 import { diagramNodeSvg, svgDataUrl } from '@/features/diagram/svg';
 import { calloutIcon, DEFAULT_CALLOUT_EMOJI } from '@/features/editor/callouts';
 import { readFootnote } from '@/features/editor/footnoteModel';
+import { readTaskDetails } from '@/features/editor/taskDetails';
 import { CODE_COMPATIBLE } from '@/features/editor/markRules';
 import { readTracker, trackerTable } from '@/features/journal/trackers';
 import { ingredientLine, readIngredients } from '@/features/recipes/ingredients';
@@ -134,7 +135,7 @@ export function plainText(node: PMNode): string {
 export function docTable(node: PMNode): TableData {
   const rows = children(node).map((row) => children(row));
   const hasHeader = rows[0]?.length > 0 && rows[0].every((cell) => cell.type === 'tableHeader');
-  const text = (cells: PMNode[]) => cells.map(plainText);
+  const text = (cells: PMNode[]) => cells.map((cell) => plainText(withDues(cell)));
   return hasHeader
     ? { headers: text(rows[0]), rows: rows.slice(1).map(text) }
     : { headers: [], rows: rows.map(text) };
@@ -677,9 +678,42 @@ function simplify(node: PMNode): PMNode[] {
     }
     case 'text':
       return [shownMarks(node)];
+    case 'taskItem':
+      return [{ ...node, content: withDue(node, inner()) }];
     default:
       return node.content ? [{ ...node, content: inner() }] : [node];
   }
+}
+
+/** Un jour du calendrier : `Date` ferait du 30 février un 2 mars. */
+function isRealDay(day: string): boolean {
+  const [year, month, date] = day.split('-').map(Number);
+  return new Date(year, month - 1, date).getDate() === date;
+}
+
+/** Contenu d'une cellule, lu tel quel par `docTable` : ses tâches y prennent leur échéance ici. */
+function withDues(node: PMNode): PMNode {
+  if (!node.content) return node;
+  const content = node.content.map(withDues);
+  return { ...node, content: node.type === 'taskItem' ? withDue(node, content) : content };
+}
+
+/**
+ * Tâche avec son échéance, écrite après son texte comme l'éditeur la montre (#729) : « Appeler le
+ * port (jeudi 12 mars 2026) ». Le rappel, la répétition, la priorité et l'indicateur ne servent que
+ * dans l'application. Même règle dans un livre (`task_due`, `crates/inkoi-book/src/cards.rs`).
+ */
+function withDue(task: PMNode, content: PMNode[]): PMNode[] {
+  const { due: date, time } = readTaskDetails(task.attrs);
+  if (!date || !isRealDay(date)) return content;
+  const due = `(${formatAbsoluteDate({ date, time })})`;
+  const [first, ...rest] = content;
+  // La case devant une image ou un titre : l'échéance prend sa ligne, à côté de la case.
+  if (first?.type !== 'paragraph')
+    return [{ type: 'paragraph', content: [textNode(due)] }, ...content];
+  const last = children(first).at(-1);
+  const apart = last && last.type !== 'hardBreak' && !/\s$/.test(last.text ?? '');
+  return [{ ...first, content: [...children(first), textNode(apart ? ` ${due}` : due)] }, ...rest];
 }
 
 /**

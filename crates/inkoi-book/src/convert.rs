@@ -350,9 +350,24 @@ fn list_items(node: &Value, assets: &mut Assets, read: ReadAttachment<'_>) -> Ve
                 } else {
                     "☐ "
                 };
+                let due = cards::task_due(item, &assets.texts);
                 match content.first_mut() {
-                    Some(Block::Paragraph { inlines, .. }) => inlines.insert(0, Inline::text(mark)),
-                    _ => content.insert(0, Block::paragraph(mark.trim())),
+                    Some(Block::Paragraph { inlines, .. }) => {
+                        inlines.insert(0, Inline::text(mark));
+                        if let Some(due) = due {
+                            let apart = match inlines.last() {
+                                Some(Inline::Text { text, .. }) => !text.ends_with(char::is_whitespace),
+                                Some(Inline::Break) => false,
+                                _ => true,
+                            };
+                            inlines.push(Inline::text(if apart { format!(" {due}") } else { due }));
+                        }
+                    }
+                    // La case devant une image ou un titre : l'échéance reste à côté de la case.
+                    _ => {
+                        let line = format!("{mark}{}", due.unwrap_or_default());
+                        content.insert(0, Block::paragraph(line.trim()));
+                    }
                 }
             }
             content
@@ -391,15 +406,18 @@ fn block(node: &Value, assets: &mut Assets, read: ReadAttachment<'_>, out: &mut 
         "blockquote" => out.push(Block::Quote {
             blocks: blocks(children(node), assets, read),
         }),
-        "codeBlock" => out.push(Block::Code {
-            text: children(node)
-                .iter()
-                .filter_map(|t| t.get("text").and_then(Value::as_str))
-                .collect(),
-        }),
-        "mathBlock" => out.push(Block::Code {
-            text: attr_str(node, "latex").unwrap_or_default().to_owned(),
-        }),
+        "codeBlock" => {
+            let own = |key| attr_str(node, key).map(str::trim).unwrap_or_default().to_owned();
+            out.push(Block::Code {
+                text: children(node)
+                    .iter()
+                    .filter_map(|t| t.get("text").and_then(Value::as_str))
+                    .collect(),
+                title: own("title"),
+                caption: own("caption"),
+            });
+        }
+        "mathBlock" => out.push(Block::code(attr_str(node, "latex").unwrap_or_default())),
         "horizontalRule" => out.push(Block::Rule),
         "pageBreak" => out.push(Block::PageBreak),
         "image" => {
@@ -705,12 +723,7 @@ mod tests {
             panic!()
         };
         assert!(matches!(&items[0][0], Block::Paragraph { inlines, .. } if inlines[0] == Inline::text("☑ ")));
-        assert_eq!(
-            blocks[3],
-            Block::Code {
-                text: "let a = 1;".into()
-            }
-        );
+        assert_eq!(blocks[3], Block::code("let a = 1;"));
         assert_eq!(blocks[4], Block::paragraph("encadré"));
         assert_eq!(blocks[5], Block::paragraph("Ticket X-1"));
         assert!(matches!(&blocks[6], Block::Table { header: true, rows } if rows.len() == 2));

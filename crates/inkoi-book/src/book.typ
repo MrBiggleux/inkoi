@@ -14,10 +14,11 @@
 )
 #set text(font: L.bodyFonts, size: L.size * 1pt, lang: book.language, hyphenate: true)
 // Interligne : hauteur de ligne CSS moins la hauteur des capitales (bords par défaut de Typst).
+#let LEADING = calc.max(L.lineHeight - 0.7, 0.1) * 1em
 #set par(
   justify: true,
-  leading: calc.max(L.lineHeight - 0.7, 0.1) * 1em,
-  spacing: calc.max(L.lineHeight - 0.7, 0.1) * 1em,
+  leading: LEADING,
+  spacing: LEADING,
   first-line-indent: (amount: 1.2em, all: false),
 )
 // Livre de recettes (D7.8) : texte aligné à gauche, sans alinéa ; listes aérées.
@@ -29,6 +30,8 @@
 // Juste après le titre d'une catégorie, en deux par page : la fiche suivante reste dans la colonne.
 #let after-part = state("after-part", false)
 #show raw: set text(font: L.monoFonts, size: 0.88em)
+// Taille du code dans la page : celle-ci, après les 0,8 em que Typst lui donne déjà.
+#let CODE-SIZE = 0.8 * 0.88
 #set footnote.entry(separator: line(length: 30%, stroke: 0.4pt), gap: 0.45em, indent: 0em)
 #show footnote.entry: set text(size: 0.82em)
 #show footnote.entry: set par(first-line-indent: 0em, justify: true)
@@ -145,6 +148,42 @@
   }
 }
 
+// Code, avec son titre au-dessus et sa légende au-dessous (#729). Le titre ne reste jamais seul en
+// bas d'une page. La légende est la dernière ligne du même paragraphe que le code : Typst garde les
+// deux dernières lignes d'un paragraphe ensemble, donc elle ne passe jamais seule à la page suivante,
+// et une ligne repliée sur plusieurs pages se coupe comme sans légende.
+#let code(body, title, caption) = {
+  let label(body) = text(size: 0.85em, hyphenate: false, body)
+  let side = 0.6em
+  if title != "" {
+    block(width: 100%, inset: (x: side, top: 0.5em), below: 0.7em, sticky: true, label(strong(title)))
+  }
+  let around = (inset: (x: side, top: if title == "" { 0.5em } else { 0em }, bottom: 0.5em))
+  if title != "" { around.above = 0.7em }
+  block(width: 100%, ..around, if caption == "" {
+    raw(body, block: true)
+  } else {
+    layout(size => {
+      let gap = 0.4em
+      let below = box(inset: (top: gap), { set par(leading: LEADING, justify: false); label(emph(caption)) })
+      // Une légende de plus d'une dizaine de lignes se coupe entre les pages plutôt que d'en sortir :
+      // elle seule peut commencer en haut de la page suivante.
+      if measure(below, width: size.width).height > 12em.to-absolute() {
+        below = box(height: measure(label(emph("X"))).height + gap) + label(emph(caption))
+      }
+      // Bloc à la largeur du texte, aligné au début, comme le fait `raw(block: true)` : sur une page
+      // centrée ou alignée à droite, c'est le code entier qui se place, pas chacune de ses lignes.
+      block(align(start, {
+        set par(leading: LEADING * CODE-SIZE, justify: false, first-line-indent: 0em)
+        // Sans les lignes vides de la fin, qui détacheraient la légende du code.
+        raw(body.trim(regex("\\s+"), at: end))
+        linebreak()
+        below
+      }))
+    })
+  })
+}
+
 #let blocks(nodes) = {
   for b in nodes {
     if b.type == "paragraph" {
@@ -168,7 +207,7 @@
     } else if b.type == "quote" {
       quote(blocks(b.blocks))
     } else if b.type == "code" {
-      block(width: 100%, inset: (x: 0.6em, y: 0.5em), raw(b.text, block: true))
+      code(b.text, b.at("title", default: ""), b.at("caption", default: ""))
     } else if b.type == "rule" {
       align(center, line(length: 30%, stroke: 0.5pt))
     } else if b.type == "pageBreak" {

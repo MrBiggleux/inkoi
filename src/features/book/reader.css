@@ -146,6 +146,41 @@
   border-radius: var(--radius-sm);
   background: var(--book-paper);
 }
+/* Tâches et entrées du bullet journal : la case devant son texte, comme dans l'export HTML. */
+.book-reader-body .tasks {
+  padding-left: 0.2em;
+  list-style: none;
+}
+.book-reader-body .task {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5em;
+}
+.book-reader-body .task > div {
+  min-width: 0;
+}
+.book-reader-body .task .box {
+  flex: none;
+  color: var(--accent);
+}
+.book-reader-body .task.done > div {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+/* Titre et légende d'un bloc de code. */
+.book-reader-body .code-title {
+  font-size: 0.88em;
+  font-weight: 600;
+}
+.book-reader-body .code pre {
+  margin: 0.4em 0;
+  overflow-x: auto;
+}
+.book-reader-body .code figcaption {
+  color: var(--text-muted);
+  font-size: 0.88em;
+  font-style: italic;
+}
 /* Image dont la pièce jointe manque sur cet appareil : son texte de remplacement (export HTML). */
 .book-reader-body .missing-image {
   color: var(--text-muted);

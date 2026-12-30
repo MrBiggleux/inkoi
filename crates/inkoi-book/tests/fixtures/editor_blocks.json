@@ -312,7 +312,13 @@
           {
             "type": "taskItem",
             "attrs": {
-              "checked": true
+              "checked": true,
+              "due": "2026-03-12",
+              "time": null,
+              "reminder": "15",
+              "repeat": "weekly",
+              "priority": "high",
+              "flagged": true
             },
             "content": [
               {
@@ -328,7 +334,7 @@
           }
         ]
       },
-      "book": "☑ Faire"
+      "book": "☑ Faire (jeudi 12 mars 2026)"
     },
     "listItem": {
       "node": {
@@ -381,7 +387,13 @@
           {
             "type": "taskItem",
             "attrs": {
-              "checked": true
+              "checked": true,
+              "due": "2026-03-12",
+              "time": null,
+              "reminder": "15",
+              "repeat": "weekly",
+              "priority": "high",
+              "flagged": true
             },
             "content": [
               {
@@ -397,7 +409,7 @@
           }
         ]
       },
-      "book": "☑ Faire"
+      "book": "☑ Faire (jeudi 12 mars 2026)"
     },
     "horizontalRule": {
       "node": {
@@ -785,9 +797,14 @@
             "type": "text",
             "text": "let a;"
           }
-        ]
+        ],
+        "attrs": {
+          "language": "ts",
+          "title": " main.ts ",
+          "caption": "Point d’entrée"
+        }
       },
-      "book": "let a;"
+      "book": "main.ts\nlet a;\nPoint d’entrée"
     },
     "image": {
       "node": {
@@ -1423,5 +1440,209 @@
     [12345, "g", "12 345"],
     [10, "", "10"],
     [3, "", "3"]
+  ],
+  "tasks": [
+    {
+      "attrs": {
+        "due": "2026-03-12",
+        "time": null
+      },
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "Appeler le port"
+            }
+          ]
+        }
+      ],
+      "fr": "Appeler le port (jeudi 12 mars 2026)",
+      "en": "Appeler le port (Thursday, 12 March 2026)",
+      "sr": "Appeler le port (četvrtak, 12. mart 2026.)"
+    },
+    {
+      "attrs": {
+        "due": "2026-03-12",
+        "time": "09:30"
+      },
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "Appeler le port"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "Quai 3"
+            }
+          ]
+        }
+      ],
+      "fr": "Appeler le port (jeudi 12 mars 2026 à 09:30)\nQuai 3",
+      "en": "Appeler le port (Thursday, 12 March 2026 at 09:30)\nQuai 3",
+      "sr": "Appeler le port (četvrtak, 12. mart 2026. u 09:30)\nQuai 3"
+    },
+    {
+      "attrs": {
+        "due": "2026-03-12",
+        "time": "tôt"
+      },
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "Appeler "
+            }
+          ]
+        }
+      ],
+      "fr": "Appeler (jeudi 12 mars 2026)",
+      "en": "Appeler (Thursday, 12 March 2026)",
+      "sr": "Appeler (četvrtak, 12. mart 2026.)"
+    },
+    {
+      "attrs": {
+        "due": "2026-03-12"
+      },
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "Appeler"
+            },
+            {
+              "type": "hardBreak"
+            }
+          ]
+        }
+      ],
+      "fr": "Appeler\n(jeudi 12 mars 2026)",
+      "en": "Appeler\n(Thursday, 12 March 2026)",
+      "sr": "Appeler\n(četvrtak, 12. mart 2026.)"
+    },
+    {
+      "attrs": {
+        "due": "2026-03-12"
+      },
+      "content": [
+        {
+          "type": "paragraph"
+        }
+      ],
+      "fr": "(jeudi 12 mars 2026)",
+      "en": "(Thursday, 12 March 2026)",
+      "sr": "(četvrtak, 12. mart 2026.)"
+    },
+    {
+      "attrs": {
+        "due": "2026-03-12"
+      },
+      "content": [
+        {
+          "type": "codeBlock",
+          "content": [
+            {
+              "type": "text",
+              "text": "make"
+            }
+          ]
+        }
+      ],
+      "fr": "(jeudi 12 mars 2026)\nmake",
+      "en": "(Thursday, 12 March 2026)\nmake",
+      "sr": "(četvrtak, 12. mart 2026.)\nmake"
+    },
+    {
+      "attrs": {
+        "due": null,
+        "time": "09:30",
+        "reminder": "15"
+      },
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "Sans date"
+            }
+          ]
+        }
+      ],
+      "fr": "Sans date",
+      "en": "Sans date",
+      "sr": "Sans date"
+    },
+    {
+      "attrs": {
+        "due": "bientôt"
+      },
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "Date illisible"
+            }
+          ]
+        }
+      ],
+      "fr": "Date illisible",
+      "en": "Date illisible",
+      "sr": "Date illisible"
+    },
+    {
+      "attrs": {
+        "due": "2026-02-30",
+        "time": "09:30"
+      },
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "Jour inexistant"
+            }
+          ]
+        }
+      ],
+      "fr": "Jour inexistant",
+      "en": "Jour inexistant",
+      "sr": "Jour inexistant"
+    },
+    {
+      "attrs": {
+        "due": "2028-02-29"
+      },
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "Jour bissextile"
+            }
+          ]
+        }
+      ],
+      "fr": "Jour bissextile (mardi 29 février 2028)",
+      "en": "Jour bissextile (Tuesday, 29 February 2028)",
+      "sr": "Jour bissextile (utorak, 29. februar 2028.)"
+    }
   ]
 }

@@ -4719,6 +4719,14 @@ Export PDF (L1.5, Typst retenu par le spike L1.4) : crate `crates/inkoi-book`, s
   absent avec sa raison) : un essai de l'interface le compare au schéma, un essai du cœur à ce qui est écrit. Un
   nouveau bloc sans sort fait donc tomber la suite. Texte de l'interface changé : `BOOK_FIXTURE=write` avec
   `bookTexts.test.ts`.
+- **Code et tâches** (#729) : `Block::Code` porte le titre et la légende d'un bloc de code. Dans le gabarit, le titre
+  ne reste pas seul en bas d'une page, et la légende est la dernière ligne du **même paragraphe** que le code : Typst
+  garde ensemble les deux dernières lignes d'un paragraphe, même repliées. Seule une
+  légende de plus d'une dizaine de lignes, qui se coupe entre les pages, peut commencer en haut de la suivante. Sur une
+  page centrée ou alignée à droite, le code se place en entier et garde ses retraits. Ne pas découper le code pour cela (lignes
+  vides perdues, débordement d'une très longue ligne). L'échéance d'une tâche, un attribut elle aussi, s'écrit après son texte, dans le livre
+  (`cards::task_due`) comme dans tout ce qui passe par `docBlocks` (`withDue`) : exports d'un document, impression,
+  liseuse, aperçus. Une cellule de tableau, lue telle quelle par `docTable`, passe par `withDues`. Les cas `tasks` de `editor_blocks.json` tiennent les deux règles ensemble.
 - `compose` passe le modèle **en JSON** au gabarit fixe `book.typ` : le texte de l'auteur n'est jamais interprété
   comme du code Typst. Le `World` n'expose que le gabarit, `/book.json` et `/images/…` (aucun fichier, aucun paquet,
   aucun réseau). Polices : Literata, Fraunces et Inter intégrées (`fonts/`, OFL, `build.py`), puis celles du système

@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { getSchema } from '@tiptap/core';
 import { afterEach, describe, expect, it } from 'vitest';
+import { docBlocks, children, plainText, type PMNode } from '@/features/export/prosemirror';
 import { documentExtensions } from '@/features/editor/extensions';
 import { formatQuantity } from '@/features/recipes/ingredients';
 import { LANGUAGES, type Language } from '@/i18n';
@@ -19,6 +20,7 @@ const fixture = JSON.parse(readFileSync(FIXTURE, 'utf8')) as {
   nodes: Record<string, { book?: string; figure?: true; absent?: string }>;
   dates: ({ attrs: { date: string; time: string | null } } & Record<Language, string>)[];
   quantities: [number, string, string][];
+  tasks: ({ attrs: Record<string, unknown>; content: PMNode[] } & Record<Language, string>)[];
 };
 const speak = (language: Language) => useLanguageStore.setState({ language });
 
@@ -54,6 +56,19 @@ describe('éléments de l’éditeur dans un livre (#718)', () => {
           .replace('⅓', '1/3')
           .replace('⅔', '2/3'),
       ).toBe(expected);
+  });
+});
+
+describe('échéance d’une tâche (#729)', () => {
+  it('l’export d’un document l’écrit comme le livre', () => {
+    for (const { attrs, content, ...expected } of fixture.tasks)
+      for (const { code } of LANGUAGES) {
+        speak(code);
+        const task = { type: 'taskList', content: [{ type: 'taskItem', attrs, content }] };
+        const [list] = docBlocks({ type: 'doc', content: [task] });
+        const lines = children(children(list)[0]).map(plainText);
+        expect(lines.join('\n'), JSON.stringify(attrs)).toBe(expected[code]);
+      }
   });
 });
 

@@ -195,10 +195,25 @@ impl Writer<'_> {
                 self.blocks(blocks);
                 self.out.push_str("</blockquote>\n");
             }
-            Block::Code { text } => {
+            Block::Code { text, title, caption } => {
+                let framed = !title.is_empty() || !caption.is_empty();
+                if framed {
+                    self.out.push_str("<figure class=\"code\">");
+                }
+                if !title.is_empty() {
+                    self.out.push_str("<p class=\"code-title\">");
+                    esc(title, &mut self.out);
+                    self.out.push_str("</p>");
+                }
                 self.out.push_str("<pre><code>");
                 esc(text, &mut self.out);
-                self.out.push_str("</code></pre>\n");
+                self.out.push_str("</code></pre>");
+                if !caption.is_empty() {
+                    self.out.push_str("<figcaption>");
+                    esc(caption, &mut self.out);
+                    self.out.push_str("</figcaption>");
+                }
+                self.out.push_str(if framed { "</figure>\n" } else { "\n" });
             }
             Block::Rule => self.out.push_str("<hr/>\n"),
             Block::PageBreak => self.out.push_str("<div class=\"page-break\"></div>\n"),
@@ -285,6 +300,10 @@ pre { white-space: pre-wrap; font-family: monospace; font-size: 0.9em; margin: 1
 figure { margin: 1em 0; text-align: center; }
 figure img { max-width: 100%; }
 figcaption { font-size: 0.9em; font-style: italic; }
+figure.code { text-align: left; }
+figure.code pre { margin: 0.4em 0; }
+figure.code figcaption { page-break-before: avoid; }
+.code-title { font-size: 0.9em; font-weight: bold; text-align: left; text-indent: 0; page-break-after: avoid; }
 table { border-collapse: collapse; margin: 1em 0; }
 th, td { border: 1px solid; padding: 0.2em 0.4em; }
 hr { border: 0; border-top: 1px solid; width: 30%; margin: 1.5em auto; }
@@ -885,6 +904,42 @@ mod tests {
         // Table des matières dans le fil du livre.
         assert!(get("OEBPS/text/part-003.xhtml").contains("<a href=\"part-005.xhtml\">Chapitre 1</a>"));
         assert!(files.iter().any(|(n, _)| n == "OEBPS/images/0.png"));
+    }
+
+    #[test]
+    fn code_has_its_title_and_its_caption() {
+        let written = |title: &str, caption: &str| {
+            let (mut book, _) = sample();
+            book.parts = vec![part(
+                BookRole::Chapter,
+                "Code",
+                0,
+                vec![Block::Code {
+                    text: "a < b".into(),
+                    title: title.into(),
+                    caption: caption.into(),
+                }],
+            )];
+            let bytes = epub(&book, Assets::default(), "x", chrono::Utc::now()).unwrap();
+            let (_, page) = entries(&bytes).into_iter().find(|(n, _)| n.contains("/text/")).unwrap();
+            page
+        };
+        let pre = "<pre><code>a &lt; b</code></pre>";
+        let title = "<p class=\"code-title\">a&amp;b.rs</p>";
+        let caption = "<figcaption>a &lt; b &amp; c</figcaption>";
+        for (own, below, inside) in [
+            ("a&b.rs", "a < b & c", format!("{title}{pre}{caption}")),
+            ("a&b.rs", "", format!("{title}{pre}")),
+            ("", "a < b & c", format!("{pre}{caption}")),
+        ] {
+            let page = written(own, below);
+            assert!(
+                page.contains(&format!("<figure class=\"code\">{inside}</figure>")),
+                "{page}"
+            );
+        }
+        let plain = written("", "");
+        assert!(plain.contains(pre) && !plain.contains("<figure"));
     }
 
     #[test]
