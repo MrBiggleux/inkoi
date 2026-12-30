@@ -10,7 +10,7 @@
 //   node measure.mjs [--url http://localhost:4173] [--browser chromium|webkit|all]
 //                    [--runs 3] [--dpr 1] [--headed] [--out mesures.json]
 //                    [--engines canvas,board[,board-noink]]
-//                    [--decorations 200]
+//                    [--decorations 200] [--rich]
 //                    [--playwright <dossier du paquet>] [--executable <navigateur>]
 //                    [--args "--use-angle=metal"]
 //
@@ -22,6 +22,7 @@
 // logiciel, SwiftShader, sauf avec `--use-angle=metal`).
 //
 // `--decorations` : autant de décorations posées en plus du tableau de référence (#701).
+// `--rich` : tout le texte du tableau mis en forme (#703).
 //
 // Chaque passage note le rendu annoncé par WebGL (`UNMASKED_RENDERER_WEBGL`) : une mesure dit
 // elle-même si elle a eu le GPU (« SwiftShader » ou « llvmpipe » : rendu logiciel).
@@ -48,6 +49,7 @@ const URL = option('url', 'http://localhost:4173');
 const RUNS = Number(option('runs', '3'));
 const DPR = Number(option('dpr', '1'));
 const DECORATIONS = Number(option('decorations', '0'));
+const RICH = args.includes('--rich');
 const HEADED = args.includes('--headed');
 const OUT = option('out', null);
 const BROWSERS = { chromium, webkit };
@@ -140,9 +142,12 @@ async function openPage(browser) {
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(`${URL}/#whiteboard-prototype?manual&decorations=${DECORATIONS}`, {
-    waitUntil: 'load',
-  });
+  await page.goto(
+    `${URL}/#whiteboard-prototype?manual&decorations=${DECORATIONS}${RICH ? '&rich=1' : ''}`,
+    {
+      waitUntil: 'load',
+    },
+  );
   await page.waitForFunction(() => window.__inkoiWhiteboard, null, { timeout: 60_000 });
   const ready = await probe(page, () => window.__inkoiWhiteboard.ready);
   const renderer = await probe(page, rendererOf);

@@ -1698,21 +1698,20 @@ fn user_version(path: &std::path::Path) -> i64 {
         .unwrap()
 }
 
-/// La migration du lot est la dernière de la liste : deux tables de plus, vides, et rien d'autre
+/// Migrations d'avant celle des tableaux blancs (n° 32).
+const BEFORE_WHITEBOARDS: usize = 31;
+
+/// La migration du lot : deux tables de plus, vides, et rien d'autre
 /// ne change dans une base réelle de la v0.1. Elle est précédée d'une sauvegarde, qui est la base
 /// d'avant. Le fichier de référence des essais n'est pas touché.
 #[test]
 fn the_migration_adds_two_empty_tables_to_a_real_v0_1_database_and_changes_nothing_else() {
     use crate::store::{MIGRATIONS, SCHEMA_VERSION};
-    assert_eq!(
-        MIGRATIONS.last().copied(),
-        Some(MIGRATION),
-        "migration d'ajout, en fin de liste"
-    );
+    assert_eq!(MIGRATIONS[BEFORE_WHITEBOARDS], MIGRATION, "migration n° 32");
     let reference = std::fs::read(V0_1).unwrap();
     let (dir, path) = copy_of_v0_1();
     // La base v0.1 telle que la laisse la version d'avant ce lot.
-    let before_this_lot = MIGRATIONS.len() - 1;
+    let before_this_lot = BEFORE_WHITEBOARDS;
     drop(SqliteStore::open_with_migrations(&path, &MIGRATIONS[..before_this_lot]).unwrap());
     assert_eq!(user_version(&path), before_this_lot as i64);
     let before = dump(&path);
@@ -1771,7 +1770,7 @@ fn the_migration_adds_two_empty_tables_to_a_real_v0_1_database_and_changes_nothi
 fn a_migration_that_fails_halfway_leaves_the_v0_1_database_as_it_was() {
     use crate::store::MIGRATIONS;
     let (dir, path) = copy_of_v0_1();
-    let before_this_lot = MIGRATIONS.len() - 1;
+    let before_this_lot = BEFORE_WHITEBOARDS;
     drop(SqliteStore::open_with_migrations(&path, &MIGRATIONS[..before_this_lot]).unwrap());
     // Un obstacle à la seconde table : la première est créée, puis tout est annulé.
     rusqlite::Connection::open(&path)

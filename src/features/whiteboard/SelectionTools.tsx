@@ -73,6 +73,9 @@ import {
   type ObjectStyle,
   type TextFont,
 } from './objects';
+import { richLinks, type RichLink } from './richText';
+import { OpenLinks, TextTools } from './TextTools';
+import { useTextTools } from './textSession';
 
 /*
  * Ce qui se pose sur une sélection du tableau blanc (ADR 0023 § 7, lot W1.3) : le cadre d'un
@@ -132,6 +135,8 @@ interface ObjectBoxProps {
   onCommit: (object: BoardObject) => void;
   /** Ouvre le texte de l'objet (toucher, Entrée). */
   onEdit: () => void;
+  /** Toucher sur une case à cocher ou un lien du texte ; vrai s'il a servi. */
+  onTap: (event: ReactPointerEvent) => boolean;
   onAction: (action: SelectionAction) => void;
 }
 
@@ -152,6 +157,7 @@ export function ObjectBox({
   onPreview,
   onCommit,
   onEdit,
+  onTap,
   onAction,
 }: ObjectBoxProps) {
   const t = useT();
@@ -215,7 +221,7 @@ export function ObjectBox({
     preview(transformObject(object, { ...IDENTITY, dx, dy }, measured));
   };
 
-  const onUp = () => {
+  const onUp = (event: ReactPointerEvent) => {
     const g = gesture.current;
     gesture.current = null;
     if (!g) return;
@@ -224,7 +230,8 @@ export function ObjectBox({
     if (done) onCommit(done);
     onPreview(null);
     // Un toucher sans déplacement, sur l'objet déjà choisi : on écrit dedans.
-    if (g.kind === 'move' && !g.moved && hasText(object.kind)) onEdit();
+    if (g.kind !== 'move' || g.moved || !hasText(object.kind)) return;
+    if (event.type !== 'pointerup' || !onTap(event)) onEdit();
   };
 
   const origin = centreOf(object, measured);
@@ -359,6 +366,9 @@ const END_ICONS: readonly [EndName, LucideIcon][] = [
 ];
 
 export interface SelectionBarProps {
+  /** Le texte d'un objet s'écrit : ses commandes remplacent celles de l'objet entier. */
+  writing?: boolean;
+  onOpenLink: (link: RichLink) => void;
   /** Objets choisis (les tracés n'ont pas de style à régler ici). */
   objects: readonly BoardObject[];
   /** Connecteurs choisis : tracé, flèche, pointillés, teinte. */
@@ -388,10 +398,15 @@ export interface SelectionBarProps {
  * l'arrivée, les deux), pointillés et teinte dès qu'un connecteur est choisi ; son étiquette et
  * ses deux bouts quand il est choisi seul.
  *
+ * Pendant l'écriture d'un texte (issue 703), les commandes du texte (`TextTools`) prennent la place
+ * de celles de l'objet entier ; sa teinte, sa police et sa taille restent.
+ *
  * Une seule étape de tabulation pour toute la barre : les flèches passent d'une commande à
  * l'autre (motif « barre d'outils »).
  */
 export function SelectionBar({
+  writing = false,
+  onOpenLink,
   objects,
   connectors,
   count,
@@ -413,9 +428,10 @@ export function SelectionBar({
   const can = (field: keyof ObjectStyle) => known.filter((o) => STYLABLE[o.kind].includes(field));
   const tinted = can('hue');
   const toned = can('tone');
-  const shapes = can('fill');
+  const shapes = writing ? [] : can('fill');
   const sized = can('fontSize');
-  const bolds = can('bold');
+  const bolds = writing ? [] : can('bold');
+  const links = !writing && objects.length === 1 ? richLinks(objects[0].rich) : [];
   const fonts = can('font');
   const linked = connectors[0];
   const hue = (tinted[0] ?? linked)?.hue ?? null;
@@ -437,6 +453,13 @@ export function SelectionBar({
 
   // Flèches : d'une commande à l'autre, sans sortir de la barre.
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    // Texte en cours d'écriture : Échap y ramène, sans le fermer.
+    if (writing && event.key === 'Escape' && !(event.target as Element).closest('.popover')) {
+      event.preventDefault();
+      event.stopPropagation();
+      useTextTools.getState().handle?.focus();
+      return;
+    }
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     const target = event.target as HTMLElement;
     if (target.closest('input, textarea')) return;
@@ -463,6 +486,11 @@ export function SelectionBar({
       onKeyDown={onKeyDown}
       // La barre ne dessine pas : un clic sur elle ne commence aucun geste du canevas.
       onPointerDown={(event) => event.stopPropagation()}
+      // Le texte en cours d'écriture garde le focus et sa sélection : un clic sur la barre ou dans
+      // une de ses fenêtres (React y fait remonter l'évènement) ne le lui prend pas, sauf un champ.
+      onMouseDown={(event) => {
+        if (writing && !(event.target as Element).closest('input')) event.preventDefault();
+      }}
     >
       {(tinted.length > 0 || linked) && (
         <>
@@ -681,6 +709,8 @@ export function SelectionBar({
           <Bold size={16} aria-hidden />
         </button>
       )}
+      {writing && <TextTools onOpenLink={onOpenLink} />}
+      {links.length > 0 && <OpenLinks links={links} onOpen={onOpenLink} />}
       {count > 1 && (
         <>
           <button
@@ -723,7 +753,7 @@ export function SelectionBar({
           <PencilRuler size={16} aria-hidden />
         </button>
       )}
-      {(known.length > 0 || linked) && (
+      {!writing && (known.length > 0 || linked) && (
         <>
           <button
             type="button"
@@ -745,15 +775,17 @@ export function SelectionBar({
           </button>
         </>
       )}
-      <button
-        type="button"
-        className="icon-btn"
-        title={t('whiteboard.bar.delete')}
-        aria-label={t('whiteboard.bar.delete')}
-        onClick={onDelete}
-      >
-        <Trash2 size={16} aria-hidden />
-      </button>
+      {!writing && (
+        <button
+          type="button"
+          className="icon-btn"
+          title={t('whiteboard.bar.delete')}
+          aria-label={t('whiteboard.bar.delete')}
+          onClick={onDelete}
+        >
+          <Trash2 size={16} aria-hidden />
+        </button>
+      )}
     </div>
   );
 }

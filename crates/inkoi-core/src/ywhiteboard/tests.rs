@@ -2419,3 +2419,168 @@ fn a_version_restored_in_place_or_as_a_copy_never_leaves_a_board_without_its_sta
     assert_eq!(b.doc_awaiting(&sister).unwrap(), Some(false));
     assert!(b.awaits_journal(&id).unwrap() && !b.awaits_journal(&sister).unwrap());
 }
+
+// --- Texte riche (#703) ------------------------------------------------------------------------
+
+/// Un post-it dont le texte porte un lien vers `page`, `text` en clair à côté.
+fn linking_note(id: &str, x: f64, page: &str) -> Value {
+    json!({
+        "id": id, "type": "note", "z": "a0", "x": x, "y": 0, "width": 200, "height": 200,
+        "hue": "yellow", "text": "Voir le plan",
+        "rich": [{ "list": "bullet", "runs": [{ "text": "Voir " }, { "text": "le plan", "bold": true, "link": { "page": page } }] }],
+    })
+}
+
+#[test]
+fn the_pages_cited_in_a_note_follow_each_write() {
+    let (store, board) = held(json!({ "schema": 1, "background": "dots", "items": [] }));
+    let far = 3.0 * whiteboard::REGION_SIZE;
+    write(
+        &store,
+        &board,
+        vec![linking_note("n1", 0.0, "plan"), linking_note("n2", far, "plan")],
+    );
+    assert_eq!(store.backlinks("plan").unwrap(), std::slice::from_ref(&board));
+    // Le texte cherché est le texte en clair.
+    assert_eq!(item(&store, &board, "n1").unwrap()["text"], "Voir le plan");
+    // Un seul des deux post-its perd son lien : la page reste citée par l'autre, dans sa région.
+    write(
+        &store,
+        &board,
+        vec![with(linking_note("n1", 0.0, "plan"), "rich", json!([]))],
+    );
+    assert_eq!(store.outgoing_links(&board).unwrap(), ["plan"]);
+    // Un post-it qui vise une autre page, puis retiré.
+    write(&store, &board, vec![linking_note("n2", far, "budget")]);
+    assert_eq!(store.outgoing_links(&board).unwrap(), ["budget"]);
+    // L'enveloppe seule (cadre, fond) ne touche pas aux liens.
+    write(
+        &store,
+        &board,
+        vec![json!({ "id": "c", "type": "frame", "x": 0, "y": 0, "width": 9, "height": 9, "title": "" })],
+    );
+    let light = store.get_page_light(&board).unwrap().content;
+    store
+        .update_page(
+            &board,
+            PagePatch {
+                content: Some(light),
+                ..PagePatch::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(store.outgoing_links(&board).unwrap(), ["budget"]);
+    remove(&store, &board, "n2");
+    assert!(store.outgoing_links(&board).unwrap().is_empty());
+}
+
+#[test]
+fn the_links_of_a_board_come_with_its_whole_content_and_from_the_trash() {
+    let (store, board) = held(json!({ "schema": 1, "background": "dots", "items": [linking_note("n1", 0.0, "plan")] }));
+    assert_eq!(store.outgoing_links(&board).unwrap(), ["plan"]);
+    store.trash_page(&board).unwrap();
+    assert!(store.backlinks("plan").unwrap().is_empty());
+    store.trash_restore(&board, None).unwrap();
+    assert_eq!(store.backlinks("plan").unwrap(), std::slice::from_ref(&board));
+    // Reçu entier par un autre appareil, avec ses journaux.
+    let other = SqliteStore::open_in_memory().unwrap();
+    send(&store, &other);
+    other
+        .import_whiteboard_received(&store.get_page(&board).unwrap())
+        .unwrap();
+    assert_eq!(other.backlinks("plan").unwrap(), [board]);
+}
+
+#[test]
+fn a_link_written_on_another_device_is_a_backlink_here() {
+    let (a, b, board) = twins(one_note("Voir le plan"));
+    write(&a, &board, vec![linking_note("n1", 0.0, "plan")]);
+    exchange(&a, &b);
+    assert_eq!(b.outgoing_links(&board).unwrap(), ["plan"]);
+    assert_eq!(
+        item(&b, &board, "n1").unwrap()["rich"],
+        linking_note("n1", 0.0, "plan")["rich"]
+    );
+    // Déplacé loin (autre région) : le lien reste ; retiré : il part des deux côtés.
+    write(
+        &b,
+        &board,
+        vec![linking_note("n1", 3.0 * whiteboard::REGION_SIZE, "plan")],
+    );
+    exchange(&a, &b);
+    assert_eq!(a.outgoing_links(&board).unwrap(), ["plan"]);
+    remove(&b, &board, "n1");
+    exchange(&a, &b);
+    assert!(a.outgoing_links(&board).unwrap().is_empty());
+    assert!(b.outgoing_links(&board).unwrap().is_empty());
+}
+
+#[test]
+fn a_text_typed_elsewhere_keeps_the_rich_text_written_here() {
+    // Une version d'avant ne connaît pas `rich` : elle change `text` et renvoie le reste tel quel.
+    let (a, b, board) = twins(one_note("Voir le plan"));
+    write(&a, &board, vec![linking_note("n1", 0.0, "plan")]);
+    exchange(&a, &b);
+    let typed = with(item(&b, &board, "n1").unwrap(), "text", json!("Voir vite le plan"));
+    write(&b, &board, vec![typed]);
+    exchange(&a, &b);
+    for store in [&a, &b] {
+        let note = item(store, &board, "n1").unwrap();
+        assert_eq!(note["text"], "Voir vite le plan");
+        assert_eq!(note["rich"], linking_note("n1", 0.0, "plan")["rich"]);
+    }
+}
+
+#[test]
+fn a_board_received_by_an_older_version_is_cited_once_updated() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("notylus.db");
+    let board = {
+        let store = SqliteStore::open(&path).unwrap();
+        let board = board(&store);
+        set(
+            &store,
+            &board,
+            json!({ "schema": 1, "background": "dots", "items": [linking_note("n1", 0.0, "plan")] }),
+        );
+        // Ce que laisse une version d'avant : les objets, sans leurs liens, et une base à migrer.
+        store
+            .conn
+            .execute_batch("DELETE FROM links; PRAGMA user_version = 32;")
+            .unwrap();
+        board
+    };
+    let store = SqliteStore::open(&path).unwrap();
+    assert_eq!(store.backlinks("plan").unwrap(), std::slice::from_ref(&board));
+    assert!(store.pending_catch_ups().unwrap().is_empty());
+    assert_eq!(item(&store, &board, "n1").unwrap(), linking_note("n1", 0.0, "plan"));
+}
+
+/// Coût des liens sur un grand tableau : poser puis retirer un lien, et une écriture sans lien.
+/// `cargo test --release -p inkoi-core --lib links_of_a_large_board -- --ignored --nocapture`
+#[test]
+#[ignore = "mesure, à lancer à la demande"]
+fn links_of_a_large_board() {
+    let items: Vec<Value> = (0..22_000)
+        .map(|i| {
+            let (x, y) = (f64::from(i % 150) * 280.0, f64::from(i / 150) * 280.0);
+            let mut item = linking_note(&format!("n{i}"), x, &format!("page-{}", i % 500));
+            item["y"] = json!(y);
+            item
+        })
+        .collect();
+    let (store, board) = held(json!({ "schema": 1, "background": "dots", "items": items }));
+    let plain = with(linking_note("n5", 1400.0, "page-5"), "rich", json!([]));
+    let time = |label: &str, item: Value| {
+        let start = std::time::Instant::now();
+        write(&store, &board, vec![item]);
+        println!("{label} : {:?}", start.elapsed());
+    };
+    for _ in 0..3 {
+        time("lien posé", linking_note("n5", 1400.0, "seule"));
+        time("lien retiré, plus cité", plain.clone());
+        time("post-it sans lien", with(plain.clone(), "hue", json!("pink")));
+        time("lien posé, déjà cité ailleurs", linking_note("n5", 1400.0, "page-5"));
+        time("lien retiré, encore cité", plain.clone());
+    }
+}

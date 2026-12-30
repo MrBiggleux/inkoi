@@ -268,6 +268,8 @@ const DEFS = {
   whiteboardMove: { combo: { key: 'ArrowRight' }, also: { shift: true, key: 'ArrowRight' } },
   whiteboardEdit: { combo: { key: 'Enter' } },
   whiteboardBar: { combo: { alt: true, key: 'F10' } },
+  /** Coche ou décoche la ligne au curseur, dans le texte d'un objet (⌘/Ctrl + Entrée le ferme). */
+  boardCheck: { combo: { mod: true, shift: true, key: 'Enter' } },
   /** Note rapide (#298) : aussi raccourci global si le réglage l'active (`quick_note.rs`). */
   quickNote: { combo: { mod: true, alt: true, key: 'N' } },
 } satisfies Record<string, ShortcutDef>;
@@ -398,6 +400,7 @@ export const SHORTCUT_GROUPS: {
       'whiteboardMove',
       'whiteboardEdit',
       'whiteboardBar',
+      'boardCheck',
     ],
   },
   { id: 'tree', names: ['rename', 'pageMenu', 'movePage', 'nestPage'] },

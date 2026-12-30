@@ -1,6 +1,7 @@
 import { ASPECT, TONES, type BuiltinType, type Tone } from '@/features/decor/model';
 import type { InkPoint, InkStroke, InkTool } from '@/lib/types';
 import { union, type Rect } from './geometry';
+import { readRich, type RichText } from './richText';
 
 export { BACKGROUNDS, readBackground, type Background } from './background';
 
@@ -68,6 +69,8 @@ export interface BoardObject {
   decor: BuiltinType;
   motif: string;
   tone: Tone;
+  /** Mise en forme du texte (issue 703), recalée sur `text` ; `null` : aucune. */
+  rich: RichText | null;
   raw: RawItem;
 }
 
@@ -187,6 +190,8 @@ export function boardStroke(stroke: InkStroke, from?: BoardStroke): BoardStroke 
 }
 
 const KNOWN = new Set(['note', 'shape', 'text', 'image', 'frame', 'decoration']);
+/** Types dont le texte se met en forme (`rich`) ; le titre d'un cadre reste une ligne simple. */
+const RICH = new Set(['note', 'shape', 'text']);
 const isBuiltin = (value: unknown): value is BuiltinType =>
   typeof value === 'string' && Object.hasOwn(ASPECT, value);
 
@@ -218,6 +223,7 @@ export function readObject(item: unknown): BoardObject | null {
     decor: isBuiltin(item.decor) ? item.decor : ('sticker' as const),
     motif: text(item, 'motif'),
     tone: TONES.includes(item.tone as Tone) ? (item.tone as Tone) : ('accent' as const),
+    rich: RICH.has(type) ? readRich(item.rich, text(item, 'text')) : null,
     raw: item,
   };
   if (x === null || y === null || width === null || width < 0) return null;

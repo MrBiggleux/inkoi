@@ -243,6 +243,7 @@ export const settings = {
         rowTasks: 'tâches des fiches',
         search: 'recherche',
         rowTitles: 'titres des lignes proposés par « [[ »',
+        boardLinks: 'rétroliens des tableaux blancs',
       },
       run: 'Compacter la base',
       running:

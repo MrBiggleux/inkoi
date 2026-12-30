@@ -287,6 +287,50 @@ chaque appareil dessine dans son thème.
   (synchronisation, archive, corbeille, nettoyage) comme toute image. `decor: true` retire la plaque et les arrondis,
   qui se verraient derrière une image transparente ; une version d'avant garde le champ et dessine la plaque.
 
+## Texte riche (#703)
+
+Le texte d'un post-it, d'une forme ou d'un texte peut être mis en forme : gras, italique, barré, liens, listes à puces,
+numérotées et à cocher. `text` reste le texte **en clair** ; la mise en forme est à côté, dans le champ facultatif
+`rich` (schéma 1 inchangé) :
+
+```jsonc
+"text": "Courses du samedi\nLait\nVoir le plan",
+"rich": [
+  { "runs": [{ "text": "Courses " }, { "text": "du samedi", "bold": true, "italic": true }] },
+  { "list": "check", "checked": true, "runs": [{ "text": "Lait", "strike": true }] },
+  { "list": "bullet", "runs": [
+    { "text": "Voir " },
+    { "text": "le plan", "link": { "page": "<identifiant de page>" } }   // ou { "url": "https://…" }
+  ] }
+]
+```
+
+- Une entrée de `rich` par **ligne** du texte, faite de **morceaux** (`runs`) d'un même style. Mis bout à bout, avec un
+  retour à la ligne entre deux lignes, ils redonnent `text`. Une liste est un attribut de ses lignes (`list` :
+  `bullet`, `number` ou `check`, avec `checked`), sans niveau ; les numéros se comptent, ils ne s'écrivent pas.
+- `bold` absent d'un morceau suit le `bold` de l'objet ; `true` ou `false` l'emporte sur lui. Régler le gras de
+  l'objet entier retire celui de ses morceaux.
+- **`text` fait foi.** `rich` porte sa propre copie du texte, et une lecture la compare à `text`. S'ils diffèrent, la
+  mise en forme est **recalée** (`alignRich`) : préfixe et suffixe communs, puis mots gardés dans l'ordre. Ce qui n'a
+  pas changé garde son style ; ce qui a été tapé au milieu d'un style le prend ; le reste est sans style. Rien n'est
+  réécrit à la lecture.
+- **Version d'avant** : elle affiche et modifie `text`, et renvoie `rich` tel quel. Au retour, la mise en forme est
+  recalée sur ce qu'elle a écrit : seul ce qu'elle a changé perd la sienne. Une liste y est une suite de lignes.
+- **Deux appareils** : `text` fusionne lettre par lettre (`Y.Text`) ; `rich` est un champ comme les autres, au dernier
+  écrivain, recalé sur le texte fusionné. Deux mises en forme faites **en même temps**, hors ligne, sur le même objet :
+  celle d'un seul appareil reste (comme pour la teinte). Le texte, lui, est toujours entier. Un texte ouvert à l'écran
+  fusionne les deux mises en forme caractère par caractère (`mergeRich`).
+- **Champs inconnus** d'une ligne, d'un morceau ou d'un lien : gardés avec lui. Un `rich` illisible n'est pas affiché et
+  reste enregistré tant que l'on ne met rien en forme. Un `rich` lisible mais **périmé** (une version d'avant a remplacé
+  tout le texte) part à la prochaine écriture de ce texte.
+- **Texte vide** : il peut avoir un `rich`, celui d'une liste que l'on commence (`[{ "list": "bullet", "runs": [] }]`).
+- **Liens** : une page (`page`), ou une adresse `http`, `https` ou `mailto` ; une autre adresse n'est pas un lien, et
+  reste enregistrée. Le cœur tient les pages citées dans la table `links` (`whiteboardLink`) : elles affichent le
+  tableau dans leurs rétroliens. Quand une version d'avant efface le texte d'un lien, le rétrolien reste jusqu'à la
+  prochaine écriture de ce texte par une version qui connaît `rich`. Un tableau reçu par une version d'avant est relu
+  une fois après la mise à jour (migration n° 33) : ses liens entrent alors dans l'index.
+- Sans mise en forme, `rich` est absent : un tableau d'avant s'ouvre et se réécrit à l'identique.
+
 ## Connecteurs (lot W1.4, #622)
 
 Un connecteur est dans l'enveloppe, comme un cadre : tous sont lus à l'ouverture. Chaque bout vise un objet par
@@ -332,8 +376,9 @@ côté qui fait face à l'autre bout. `point` est la **dernière position connue
 
 ## Ce qui suit le tableau
 
-- **Recherche** : le texte des post-its, des formes et des textes, le titre des cadres, l'étiquette des
-  connecteurs (blocs `w:<id>`). Pas l'encre.
+- **Recherche** : le texte des post-its, des formes et des textes (en clair, sans sa mise en forme), le titre des
+  cadres, l'étiquette des connecteurs (blocs `w:<id>`). Pas l'encre.
+- **Liens et rétroliens** (#703) : les pages citées par le texte riche d'un objet, une fois chacune pour le tableau.
 - **Pièces jointes** : le `ref` d'une image compte comme une citation, dans l'enveloppe comme dans les régions ;
   une version et la corbeille la gardent.
 - **Corbeille** : les régions partent et reviennent avec la page, à l'identique.

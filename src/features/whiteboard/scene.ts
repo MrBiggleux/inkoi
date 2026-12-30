@@ -10,6 +10,14 @@ import { connectorAnchors, linkPolyline, shownLabel } from './connectors';
 import { union, type Rect } from './geometry';
 import { pace } from './pace';
 import {
+  CHECK_MARK,
+  CHECK_SIZE,
+  lineNumbers,
+  listIndent,
+  richCompartments,
+  type RichText,
+} from './richText';
+import {
   byStack,
   fontSizeOf,
   LINE_HEIGHT,
@@ -58,6 +66,19 @@ export interface FontSpec {
   family: string;
   size: number;
   weight: 400 | 600 | 700;
+  italic?: boolean;
+}
+
+/** Morceau d'une ligne d'un texte riche (issue 703), dans sa police à lui. */
+export interface TextSpan {
+  text: string;
+  font: FontSpec;
+  width: number;
+  /** Largeur de ses espaces de tête (le PDF les retire, et le place donc après elles). */
+  lead?: number;
+  strike?: boolean;
+  /** Lien : souligné, de la couleur du texte (le contraste est celui du texte). */
+  underline?: boolean;
 }
 
 /** Une ligne de texte : `y` est sa ligne de base ; `x` son début ou son milieu (`anchor`). */
@@ -67,6 +88,8 @@ export interface TextLine {
   y: number;
   /** Largeur mesurée (soulignement, points de suspension). */
   width: number;
+  /** Morceaux de styles différents, bout à bout, à la place de `text` ; absents : un seul style. */
+  spans?: TextSpan[];
 }
 
 export type SceneOp =
@@ -301,11 +324,54 @@ function pieces(paragraph: string): string[] {
 }
 
 /**
- * Lignes d'un texte dans une largeur, comme `white-space: pre-wrap` et `overflow-wrap: anywhere`
- * (`whiteboard.css`, `.wb-object`) : paragraphes gardés (un paragraphe vide est une ligne vide),
- * coupure après une espace ou un trait d'union, espaces de fin qui dépassent sans compter, mot
- * trop long coupé entre deux graphèmes. C'est `wrapLines` des carnets, qui coupe ainsi un émoji
- * en deux au milieu d'un mot trop long et ignore les traits d'union.
+ * Coupe un paragraphe en lignes d'une largeur, comme `white-space: pre-wrap` et
+ * `overflow-wrap: anywhere` (`whiteboard.css`, `.wb-object`) : coupure après une espace ou un trait
+ * d'union, espaces de fin qui dépassent sans compter, mot trop long coupé entre deux graphèmes.
+ * `measure` donne la largeur d'un morceau du paragraphe, quels que soient ses styles. Rend le
+ * début et la fin de chaque ligne, sans ses espaces de fin.
+ */
+function foldParagraph(
+  paragraph: string,
+  width: number,
+  measure: (from: number, to: number) => number,
+): [number, number][] {
+  const trimmed = (from: number, to: number) => from + paragraph.slice(from, to).trimEnd().length;
+  // Les moteurs mettent en page au 1/64 de pixel : une ligne qui dépasse d'autant tient encore.
+  // Essayé sur 175 textes tirés au hasard : Chromium les coupe tous comme ici ; WebKit en coupe un
+  // autrement (il laisse dépasser une ligne de 1/8 de pixel dans une forme). Une tolérance plus
+  // large en fait diverger d'autres, dans les deux moteurs.
+  const fits = (from: number, to: number) => measure(from, trimmed(from, to)) <= width + 1 / 64;
+  const lines: [number, number][] = [];
+  const push = (from: number, to: number) => lines.push([from, trimmed(from, to)]);
+  let start = 0;
+  let end = 0;
+  for (const piece of pieces(paragraph)) {
+    const next = end + piece.length;
+    if (start !== end && !fits(start, next)) {
+      push(start, end);
+      start = end;
+    }
+    end = next;
+    if (fits(start, end)) continue;
+    // Trop long seul : coupé entre deux graphèmes, au plus loin qui tienne.
+    const marks = graphemes(paragraph.slice(start, end));
+    while (marks.length > 1 && !fits(start, end)) {
+      let cut = marks.length - 1;
+      let to = end - marks[cut].length;
+      while (cut > 1 && !fits(start, to)) to -= marks[--cut].length;
+      push(start, to);
+      marks.splice(0, cut);
+      start = to;
+    }
+  }
+  push(start, end);
+  return lines;
+}
+
+/**
+ * Lignes d'un texte d'un seul style dans une largeur : paragraphes gardés (un paragraphe vide est
+ * une ligne vide), chacun coupé comme à l'écran (`foldParagraph`). C'est `wrapLines` des carnets,
+ * qui coupe ainsi un émoji en deux au milieu d'un mot trop long et ignore les traits d'union.
  */
 export function wrapText(
   text: string,
@@ -313,35 +379,110 @@ export function wrapText(
   font: FontSpec,
   measure: TextMeasure,
 ): string[] {
-  // Les moteurs mettent en page au 1/64 de pixel : une ligne qui dépasse d'autant tient encore.
-  // Essayé sur 175 textes tirés au hasard : Chromium les coupe tous comme ici ; WebKit en coupe un
-  // autrement (il laisse dépasser une ligne de 1/8 de pixel dans une forme). Une tolérance plus
-  // large en fait diverger d'autres, dans les deux moteurs.
-  const fits = (line: string) => measure.width(line.trimEnd(), font) <= width + 1 / 64;
-  const lines: string[] = [];
-  for (const paragraph of text.split('\n')) {
-    let line = '';
-    for (const piece of pieces(paragraph)) {
-      if (!line || fits(line + piece)) {
-        line += piece;
-        if (fits(line)) continue;
-      } else {
-        lines.push(line.trimEnd());
-        line = piece;
-        if (fits(line)) continue;
-      }
-      // Trop long seul : coupé entre deux graphèmes, au plus loin qui tienne.
-      const marks = graphemes(line);
-      while (marks.length > 1 && !fits(marks.join(''))) {
-        let cut = marks.length - 1;
-        while (cut > 1 && !fits(marks.slice(0, cut).join(''))) cut--;
-        lines.push(marks.splice(0, cut).join(''));
-      }
-      line = marks.join('');
-    }
-    lines.push(line.trimEnd());
-  }
-  return lines;
+  return text
+    .split('\n')
+    .flatMap((paragraph) =>
+      foldParagraph(paragraph, width, (from, to) =>
+        measure.width(paragraph.slice(from, to), font),
+      ).map(([from, to]) => paragraph.slice(from, to)),
+    );
+}
+
+/** Une ligne mise en page, avant d'être posée. */
+interface WrappedLine {
+  text: string;
+  width: number;
+  spans?: TextSpan[];
+  /** Ligne d'une liste : son retrait, et ce qui la marque sur sa première ligne. */
+  indent?: number;
+  marker?: string | { checked: boolean };
+}
+
+interface WrappedText {
+  lines: WrappedLine[];
+  /** Largeur du plus long paragraphe sans coupure (`max-content`) ; mesurée si on la demande. */
+  natural: () => number;
+}
+
+/**
+ * Le texte d'un objet, ou d'un de ses compartiments, coupé dans une largeur. Un texte riche garde
+ * les mêmes coupures : elles suivent le paragraphe entier, chaque morceau mesuré dans sa police.
+ * Les listes ont le retrait du CSS (`.wb-line`, `listIndent`).
+ */
+function wrapContent(
+  text: string,
+  rich: RichText | null,
+  width: number,
+  font: FontSpec,
+  measure: TextMeasure,
+): WrappedText {
+  if (!rich)
+    return {
+      lines: wrapText(text, width, font, measure).map((line) => ({
+        text: line,
+        width: measure.width(line, font),
+      })),
+      natural: () => Math.max(...text.split('\n').map((line) => measure.width(line, font))),
+    };
+  const numbers = lineNumbers(rich);
+  const lines: WrappedLine[] = [];
+  let natural = 0;
+  rich.forEach((line, n) => {
+    const paragraph = line.runs.map((run) => run.text).join('');
+    let at = 0;
+    const runs = line.runs.map((run) => {
+      const weight = run.bold === undefined ? font.weight : run.bold ? 700 : 400;
+      const from = at;
+      at += run.text.length;
+      return {
+        from,
+        to: at,
+        font: { ...font, weight, ...(run.italic && { italic: true }) } as FontSpec,
+        strike: run.strike,
+        underline: !!run.link,
+      };
+    });
+    const cut = (from: number, to: number): TextSpan[] =>
+      runs
+        .filter((run) => run.from < to && run.to > from)
+        .map((run) => {
+          const part = paragraph.slice(Math.max(from, run.from), Math.min(to, run.to));
+          return {
+            text: part,
+            font: run.font,
+            width: measure.width(part, run.font),
+            ...(/^\s/.test(part) && {
+              lead: measure.width(/^\s+/.exec(part)![0], run.font),
+            }),
+            ...(run.strike && { strike: true }),
+            ...(run.underline && { underline: true }),
+          };
+        });
+    const total = (spans: readonly TextSpan[]) => spans.reduce((sum, s) => sum + s.width, 0);
+    const indent = line.list ? listIndent(numbers[n]) * font.size : 0;
+    natural = Math.max(natural, indent + total(cut(0, paragraph.length)));
+    foldParagraph(paragraph, Math.max(0, width - indent), (from, to) =>
+      total(cut(from, to)),
+    ).forEach(([from, to], row) => {
+      const spans = cut(from, to);
+      lines.push({
+        text: paragraph.slice(from, to),
+        width: total(spans),
+        spans,
+        ...(line.list && { indent }),
+        ...(line.list &&
+          !row && {
+            marker:
+              line.list === 'check'
+                ? { checked: !!line.checked }
+                : line.list === 'number'
+                  ? `${numbers[n]}.`
+                  : '•',
+          }),
+      });
+    });
+  });
+  return { lines, natural: () => natural };
 }
 
 /** Ligne de base d'une ligne dont la boîte commence à `top` (demi-interlignage du CSS). */
@@ -350,6 +491,16 @@ const baseline = (top: number, font: FontSpec, measure: TextMeasure) => {
   const glyphs = ascent + measure.descent(font);
   return top + (font.size * LINE_HEIGHT - glyphs) / 2 + ascent;
 };
+
+/** Traits d'un morceau de texte riche (lien souligné, texte barré), pour le SVG et le canevas. */
+export function spanRules(span: TextSpan, x: number, y: number) {
+  const { size } = span.font;
+  const height = Math.max(1, size / 16);
+  return [
+    ...(span.underline ? [{ x, y: y + size * 0.1, height }] : []),
+    ...(span.strike ? [{ x, y: y - size * 0.27 - height / 2, height }] : []),
+  ];
+}
 
 /** Bloc de lignes : de haut en bas depuis `top`, chacune alignée sur `x` (début ou milieu). */
 function block(
@@ -366,6 +517,86 @@ function block(
     y: baseline(top + n * step, font, measure),
     width: measure.width(text, font),
   }));
+}
+
+/** Où et comment poser un texte mis en page. */
+interface TextPlace {
+  /** Bloc où il est coupé : son bord gauche, sa largeur, le haut de sa première ligne. */
+  x: number;
+  width: number;
+  top: number;
+  font: FontSpec;
+  fill: string;
+  anchor: 'start' | 'middle';
+  underline?: boolean;
+}
+
+/**
+ * Dessin d'un texte mis en page. Les lignes d'une liste partent toujours du bord gauche du bloc,
+ * même dans une forme dont le texte est centré : leurs marques restent alignées (`.wb-line.list`).
+ */
+function textOps({ lines }: WrappedText, place: TextPlace, measure: TextMeasure): SceneOp[] {
+  const { x, width, top, font, fill, anchor, underline } = place;
+  const step = font.size * LINE_HEIGHT;
+  const middle = anchor === 'middle' ? x + width / 2 : x;
+  const free: TextLine[] = [];
+  const listed: TextLine[] = [];
+  const marks: TextLine[] = [];
+  const checks: SceneOp[] = [];
+  lines.forEach(({ text, width, spans, indent, marker }, n) => {
+    const y = baseline(top + n * step, font, measure);
+    const line = { text, y, width, ...(spans && { spans }) };
+    if (indent === undefined) free.push({ ...line, x: middle });
+    else listed.push({ ...line, x: x + indent });
+    if (typeof marker === 'string')
+      marks.push({ text: marker, x, y, width: measure.width(marker, font) });
+    else if (marker) checks.push(...checkOps(marker.checked, x, top + n * step, font.size, fill));
+  });
+  const op = (rows: TextLine[], from: 'start' | 'middle'): SceneOp[] =>
+    rows.length
+      ? [{ type: 'text', lines: rows, font, fill, anchor: from, ...(underline && { underline }) }]
+      : [];
+  return [
+    ...op(free, anchor),
+    ...op(listed, 'start'),
+    ...(marks.length
+      ? [{ type: 'text', lines: marks, font, fill, anchor: 'start' } satisfies SceneOp]
+      : []),
+    ...checks,
+  ];
+}
+
+/** Case d'une liste à cocher, au milieu de sa ligne (`.wb-check`). */
+function checkOps(
+  checked: boolean,
+  x: number,
+  top: number,
+  size: number,
+  color: string,
+): SceneOp[] {
+  const side = size * CHECK_SIZE;
+  const y = top + (size * LINE_HEIGHT - side) / 2;
+  const width = side / 12;
+  const ops: SceneOp[] = [
+    {
+      type: 'path',
+      d: roundRect(x + width / 2, y + width / 2, side - width, side - width, side / 6),
+      stroke: color,
+      width,
+    },
+  ];
+  if (checked)
+    ops.push({
+      type: 'path',
+      d: CHECK_MARK.map(
+        ([cx, cy], n) =>
+          `${n ? 'L' : 'M'}${Math.round((x + cx * side) * 100) / 100},${Math.round((y + cy * side) * 100) / 100}`,
+      ).join(' '),
+      stroke: color,
+      width: width * 1.5,
+      round: true,
+    });
+  return ops;
 }
 
 /** Une ligne coupée par des points de suspension si elle dépasse (`text-overflow: ellipsis`). */
@@ -455,21 +686,18 @@ function layoutNote(object: BoardObject, ctx: Context): Laid {
   const ops: SceneOp[] = [
     { type: 'path', d: roundRect(0, 0, object.width, height, ctx.look.radiusSm), fill },
   ];
-  if (object.text) {
-    const lines = wrapText(object.text, Math.max(0, object.width - 2 * pad), font, ctx.measure);
+  if (object.text || object.rich) {
+    const width = Math.max(0, object.width - 2 * pad);
+    const wrapped = wrapContent(object.text, object.rich, width, font, ctx.measure);
     // Trop haut : coupé au bord du post-it (`overflow: hidden`), comme à l'écran.
     ops.push({
       type: 'group',
       clip: { x: 0, y: 0, width: object.width, height, radius: ctx.look.radiusSm },
-      ops: [
-        {
-          type: 'text',
-          lines: block(lines, pad, pad, font, ctx.measure),
-          font,
-          fill: P.text,
-          anchor: 'start',
-        },
-      ],
+      ops: textOps(
+        wrapped,
+        { x: pad, width, top: pad, font, fill: P.text, anchor: 'start' },
+        ctx.measure,
+      ),
     });
   }
   return { ops, height, extra: null };
@@ -478,22 +706,19 @@ function layoutNote(object: BoardObject, ctx: Context): Laid {
 /** Hauteur d'un texte libre : ses lignes, à sa largeur (le CSS : `height: auto`). */
 function textLines(object: BoardObject, ctx: Context) {
   const font = fontFor(object, ctx.look);
-  const lines = wrapText(object.text, object.width, font, ctx.measure);
-  return { font, lines, height: lines.length * font.size * LINE_HEIGHT };
+  const wrapped = wrapContent(object.text, object.rich, object.width, font, ctx.measure);
+  return { font, wrapped, height: wrapped.lines.length * font.size * LINE_HEIGHT };
 }
 
 function layoutText(object: BoardObject, ctx: Context): Laid {
-  const { font, lines, height } = textLines(object, ctx);
+  const { font, wrapped, height } = textLines(object, ctx);
+  const fill = hueColor(object.hue) ?? P.text;
   return {
-    ops: [
-      {
-        type: 'text',
-        lines: block(lines, 0, 0, font, ctx.measure),
-        font,
-        fill: hueColor(object.hue) ?? P.text,
-        anchor: 'start',
-      },
-    ],
+    ops: textOps(
+      wrapped,
+      { x: 0, width: object.width, top: 0, font, fill, anchor: 'start' },
+      ctx.measure,
+    ),
     height,
     extra: null,
   };
@@ -654,14 +879,16 @@ function layoutShape(object: BoardObject, ctx: Context): Laid {
   const measure = ctx.measure;
   const step = font.size * LINE_HEIGHT;
   const start = def.layout === 'start';
-  const text = (lines: TextLine[], anchor: 'start' | 'middle', underline = false): SceneOp => ({
-    type: 'text',
-    lines,
-    font,
-    fill: P.text,
-    anchor,
-    underline,
-  });
+  const anchor = start ? 'start' : 'middle';
+  const wrap = (width: number) => wrapContent(object.text, object.rich, width, font, measure);
+  /**
+   * Bloc centré dans une place, pas plus large que son texte (un élément de `flex`) : c'est de
+   * son bord gauche que partent les lignes d'une liste.
+   */
+  const centred = (wrapped: WrappedText, x: number, width: number) => {
+    const own = Math.min(width, wrapped.natural());
+    return { x: start ? x : x + (width - own) / 2, width: own };
+  };
 
   if (def.layout === 'icon') {
     // `.wb-pictogram` : centré dans la boîte de contenu, `min(largeur, hauteur) × 0,86`.
@@ -679,19 +906,24 @@ function layoutShape(object: BoardObject, ctx: Context): Laid {
   }
 
   let extra: Rect | null = null;
-  if (!object.text) return { ops, height: h, extra };
+  if (!object.text && !object.rich) return { ops, height: h, extra };
 
   if (def.layout === 'below' || def.layout === 'icon') {
     // `.wb-below` : sous la forme (4 px), centré, `max-content` entre `100 %` et 220 px.
-    const widest = Math.max(...object.text.split('\n').map((p) => measure.width(p, font)));
-    const width = Math.max(w, Math.min(widest, 220));
-    const lines = wrapText(object.text, width, font, measure);
-    ops.push(text(block(lines, w / 2, h + 4, font, measure), 'middle'));
+    const width = Math.max(w, Math.min(wrap(Infinity).natural(), 220));
+    const wrapped = wrap(width);
+    ops.push(
+      ...textOps(
+        wrapped,
+        { x: (w - width) / 2, width, top: h + 4, font, fill: P.text, anchor: 'middle' },
+        measure,
+      ),
+    );
     extra = {
       x0: w / 2 - width / 2,
       y0: h,
       x1: w / 2 + width / 2,
-      y1: h + 4 + lines.length * step,
+      y1: h + 4 + wrapped.lines.length * step,
     };
     return { ops, height: h, extra };
   }
@@ -702,10 +934,10 @@ function layoutShape(object: BoardObject, ctx: Context): Laid {
     const vertical = def.layout === 'band';
     const across = vertical ? box.height : box.width;
     const deep = vertical ? box.width : box.height;
-    const lines = wrapText(object.text, Math.max(0, across - 16), font, measure);
-    const top = (deep - lines.length * step) / 2;
-    const anchor = start ? 'start' : 'middle';
-    const laid = block(lines, start ? 8 : across / 2, top, font, measure);
+    const width = Math.max(0, across - 16);
+    const wrapped = wrap(width);
+    const top = (deep - wrapped.lines.length * step) / 2;
+    const place = { ...centred(wrapped, 8, width), top, font, fill: P.text, anchor } as const;
     const cx = box.x + box.width / 2;
     const cy = box.y + box.height / 2;
     // Bandeau vertical (`writing-mode: vertical-rl` tourné d'un demi-tour) : le texte monte.
@@ -716,7 +948,7 @@ function layoutShape(object: BoardObject, ctx: Context): Laid {
       type: 'group',
       matrix,
       clip: { x: 0, y: 0, width: across, height: deep, radius: 0 },
-      ops: [text(laid, anchor)],
+      ops: textOps(wrapped, place, measure),
     });
     return { ops, height: h, extra };
   }
@@ -724,10 +956,12 @@ function layoutShape(object: BoardObject, ctx: Context): Laid {
   if (def.layout === 'compartments') {
     // `.wb-compartments` : sections empilées, titre centré en 600, les autres à gauche, un trait
     // de 1,5 entre deux, la dernière prend le reste ; tout coupé à la boîte de contenu.
-    const sections = compartments(object.text);
+    const sections = object.rich
+      ? richCompartments(object.rich).map((rich) => ({ text: '', rich }))
+      : compartments(object.text).map((text) => ({ text, rich: null }));
     const inside: SceneOp[] = [];
     let y = 0;
-    sections.forEach((section, n) => {
+    sections.forEach(({ text, rich }, n) => {
       const sectionFont: FontSpec = n ? font : { ...font, weight: 600 };
       if (n) {
         inside.push({
@@ -738,15 +972,23 @@ function layoutShape(object: BoardObject, ctx: Context): Laid {
         });
         y += 1.5;
       }
-      const lines = wrapText(section, Math.max(0, inner.w - 16), sectionFont, measure);
-      inside.push({
-        type: 'text',
-        lines: block(lines, n ? 8 : inner.w / 2, y + 4, sectionFont, measure),
-        font: sectionFont,
-        fill: P.text,
-        anchor: n ? 'start' : 'middle',
-      });
-      y += 8 + lines.length * sectionFont.size * LINE_HEIGHT;
+      const width = Math.max(0, inner.w - 16);
+      const wrapped = wrapContent(text, rich, width, sectionFont, measure);
+      inside.push(
+        ...textOps(
+          wrapped,
+          {
+            x: 8,
+            width,
+            top: y + 4,
+            font: sectionFont,
+            fill: P.text,
+            anchor: n ? 'start' : 'middle',
+          },
+          measure,
+        ),
+      );
+      y += 8 + wrapped.lines.length * sectionFont.size * LINE_HEIGHT;
     });
     ops.push({
       type: 'group',
@@ -759,12 +1001,13 @@ function layoutShape(object: BoardObject, ctx: Context): Laid {
 
   // `.wb-text` : bloc centré dans la boîte de contenu (à gauche pour `start`), qui dépasse en
   // haut et en bas s'il est trop haut (`overflow: visible`).
-  const lines = wrapText(object.text, Math.max(0, inner.w), font, measure);
-  const top = inner.y + (inner.h - lines.length * step) / 2;
-  const laid = block(lines, start ? inner.x : inner.x + inner.w / 2, top, font, measure);
-  ops.push(text(laid, start ? 'start' : 'middle', !!def.underline));
-  if (top < 0 || top + lines.length * step > h)
-    extra = { x0: 0, y0: Math.min(0, top), x1: w, y1: Math.max(h, top + lines.length * step) };
+  const wrapped = wrap(Math.max(0, inner.w));
+  const tall = wrapped.lines.length * step;
+  const top = inner.y + (inner.h - tall) / 2;
+  const place = { ...centred(wrapped, inner.x, Math.max(0, inner.w)), top, font, fill: P.text };
+  ops.push(...textOps(wrapped, { ...place, anchor, underline: !!def.underline }, measure));
+  if (top < 0 || top + tall > h)
+    extra = { x0: 0, y0: Math.min(0, top), x1: w, y1: Math.max(h, top + tall) };
   return { ops, height: h, extra };
 }
 

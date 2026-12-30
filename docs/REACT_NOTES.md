@@ -996,6 +996,16 @@ AttachmentsDialog.tsx`, M2.2). Des milliers de boutons tabulables rendraient la 
   de suite au lieu de le planifier, et le `div` contient le `<svg>` dès la ligne suivante. On lit ses éléments,
   puis `root.unmount()` rend tout. Aucun `react-dom/server` n'est chargé. Côté Angular, l'équivalent serait un
   `ViewContainerRef.createComponent` suivi de `detectChanges()` et de la lecture de `location.nativeElement`.
+- **Donner un morceau de page à une bibliothèque qui tient son DOM** (`features/whiteboard/RichEditor.tsx`, #703).
+  ProseMirror crée et modifie lui-même ses éléments ; React ne doit donc jamais redessiner dedans. Le composant ne
+  rend qu'un `div` vide avec une `ref`, un effet sans dépendance y crée la vue et la détruit au démontage, et les
+  props changeantes (`onText`, `bold`) passent par une seconde `ref` mise à jour après chaque rendu : la vue lit
+  toujours les dernières sans être recréée. Côté Angular : `@ViewChild` lu dans `ngAfterViewInit`, et
+  `ngOnDestroy` pour détruire.
+- **`React.lazy` suspend toujours une fois, même si le module est déjà là** (`WhiteboardView.tsx`, `loadEditor`,
+  #703). Précharger l'éditeur ne suffit pas pour qu'il s'ouvre à la première touche : `lazy` attend sa promesse, donc
+  un rendu de plus, et le champ n'existe pas encore quand le focus le cherche. Le composant chargé est gardé dans une
+  variable du module et utilisé directement ; `lazy` ne sert que s'il n'est pas encore arrivé.
 - **Une valeur dérivée se calcule, elle ne se range pas dans un état** (`features/ink/NotebookEditor.tsx`,
   `inkChosen`, #702). « Redresser » n'apparaît au lasso d'un carnet que si la sélection contient de l'encre. Le
   réflexe venu d'Angular serait un champ `hasInk` mis à jour à chaque changement de sélection ; en React, un

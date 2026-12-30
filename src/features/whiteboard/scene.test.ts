@@ -487,3 +487,78 @@ describe('couleurs d’impression', () => {
     expect(fill.type === 'path' && fill.fill).toMatch(/^#[0-9a-f]{6}$/);
   });
 });
+
+describe('texte riche (issue 703)', () => {
+  const rich = [
+    { runs: [{ text: 'Courses ' }, { text: 'du samedi', bold: true }] },
+    { list: 'check', checked: true, runs: [{ text: 'du pain et du lait', italic: true }] },
+    { list: 'number', runs: [{ text: 'un' }] },
+  ];
+  const text = 'Courses du samedi\ndu pain et du lait\nun';
+  const lines = (s: Scene) => flat(s.ops).flatMap((op) => (op.type === 'text' ? op.lines : []));
+
+  it('coupé aux mêmes endroits qu’un texte simple de la même largeur', () => {
+    const plain = scene([note('n', 'a0', 0, 0, { text, fontSize: 20, width: 164 })]);
+    const styled = scene([
+      note('n', 'a0', 0, 0, {
+        text,
+        fontSize: 20,
+        width: 164,
+        rich: text.split('\n').map((line) => ({ runs: [{ text: line, italic: true }] })),
+      }),
+    ]);
+    expect(texts(styled)).toEqual(texts(plain));
+    expect(lines(styled).map(({ x, y, width }) => [x, y, width])).toEqual(
+      lines(plain).map(({ x, y, width }) => [x, y, width]),
+    );
+  });
+
+  it('chaque morceau dans sa police, les listes en retrait avec leur marque', () => {
+    const s = scene([note('n', 'a0', 0, 0, { text, fontSize: 20, width: 164, rich })]);
+    const [first, second, item, , number] = lines(s);
+    expect(first.spans!.map((span) => [span.text, span.font.weight, span.width])).toEqual([
+      ['Courses ', 400, 80],
+      ['du', 700, 21],
+    ]);
+    expect(texts(s)).toEqual(['Courses du', 'samedi', 'du pain et', 'du lait', 'un', '1.']);
+    // Retrait d'une fois et demie la taille du texte, après la marge du post-it.
+    expect([first.x, second.x, item.x, number.x]).toEqual([12, 12, 42, 42]);
+    expect(second.spans![0].font.weight).toBe(700);
+    // La case cochée : un carré et sa coche.
+    expect(flat(s.ops).filter((op) => op.type === 'path')).toHaveLength(3);
+  });
+
+  it('forme : la liste part du bord du texte, centré ; compartiments', () => {
+    const shape = { type: 'shape', shape: 'rounded', width: 300, height: 200, fontSize: 10 };
+    const s = scene([
+      note('s', 'a0', 0, 0, {
+        ...shape,
+        text: 'Titre long\nun',
+        rich: [{ runs: [{ text: 'Titre long' }] }, { list: 'bullet', runs: [{ text: 'un' }] }],
+      }),
+    ]);
+    const [title, item, bullet] = lines(s);
+    expect([title.x, title.width]).toEqual([150, 50]);
+    expect([bullet.x, item.x]).toEqual([125, 140]);
+    const uml = scene([
+      note('u', 'a0', 0, 0, {
+        ...shape,
+        shape: 'umlClass',
+        text: 'A\n--\nb',
+        rich: [
+          { runs: [{ text: 'A' }] },
+          { runs: [{ text: '--' }] },
+          { list: 'bullet', runs: [{ text: 'b' }] },
+        ],
+      }),
+    ]);
+    expect(texts(uml)).toEqual(['A', 'b', '•']);
+    expect(lines(uml)[0].spans![0].font.weight).toBe(600);
+  });
+
+  it('texte changé par une version d’avant : dessiné entier, le style de ce qui reste', () => {
+    const s = scene([note('n', 'a0', 0, 0, { text: `Les ${text}`, fontSize: 10, rich })]);
+    expect(texts(s)[0]).toBe('Les Courses du samedi');
+    expect(lines(s)[0].spans!.at(-1)).toMatchObject({ text: 'du samedi', font: { weight: 700 } });
+  });
+});

@@ -2,7 +2,7 @@ import { imageDef, type DecorImages } from '@/features/export/decorations';
 import { strokeOutline } from '@/features/ink/strokes';
 import type { InkStroke } from '@/lib/types';
 import { pace, type Pace } from './pace';
-import type { FontSpec, Scene, SceneOp, TextLine } from './scene';
+import { spanRules, type FontSpec, type Scene, type SceneOp, type TextLine } from './scene';
 
 /*
  * Une scène de tableau blanc (`scene.ts`) en SVG autonome (lot W1.5) : export SVG, page d'un PDF
@@ -153,9 +153,14 @@ export function patternTile(kind: 'dots' | 'grid' | 'lines', step: number, unit:
 }
 
 function fontAttrs(font: FontSpec, pdf: boolean): string {
+  return `font-family="${escapeXml(font.family)}" font-size="${n(font.size)}"${styleAttrs(font, pdf)}`;
+}
+
+/** Graisse et italique d'une police ; rien pour un texte ordinaire. */
+function styleAttrs(font: FontSpec, pdf: boolean): string {
   const weight =
     font.weight === 400 ? '' : ` font-weight="${pdf || font.weight === 700 ? 'bold' : '600'}"`;
-  return `font-family="${escapeXml(font.family)}" font-size="${n(font.size)}"${weight}`;
+  return `${weight}${font.italic ? ' font-style="italic"' : ''}`;
 }
 
 /** Début d'une ligne, quel que soit son alignement (soulignement). */
@@ -177,7 +182,14 @@ export class SvgWriter {
   private text(op: Extract<SceneOp, { type: 'text' }>) {
     const pdf = this.pdf;
     const lines = op.lines
-      .map((line) => ({ ...line, text: pdf ? pdf.text(line.text) : line.text }))
+      .map((line) => ({
+        ...line,
+        text: pdf ? pdf.text(line.text) : line.text,
+        spans: line.spans?.map((span) => ({
+          ...span,
+          text: pdf ? pdf.text(span.text) : span.text,
+        })),
+      }))
       .filter((line) => line.text.trim());
     if (!lines.length) return;
     // Pour pdfmake, chaque ligne part de son début, calculé ici : son moteur SVG centre mal un
@@ -189,7 +201,23 @@ export class SvgWriter {
     const spans = lines
       .map((line) => {
         const x = op.anchor === 'middle' && pdf ? line.x - line.width / 2 : line.x;
-        return `<tspan x="${n(x)}" y="${n(line.y)}">${escapeXml(line.text)}</tspan>`;
+        const place = `x="${n(x)}" y="${n(line.y)}"`;
+        if (!line.spans) return `<tspan ${place}>${escapeXml(line.text)}</tspan>`;
+        // Texte riche : les morceaux se suivent d'eux-mêmes, dans la police que le lecteur a. Le
+        // PDF les place un par un, à la largeur mesurée dans sa police : son moteur SVG retire les
+        // espaces de tête d'un morceau, qui se collerait au précédent.
+        let at = x;
+        return line.spans
+          .map((span, i) => {
+            const start = at + (pdf ? (span.lead ?? 0) : 0);
+            const where = !i || pdf ? `x="${n(start)}" y="${n(line.y)}"` : '';
+            at += span.width;
+            // Le gras de l'objet entier est sur `<text>` : un morceau sans gras le dit.
+            const plain = span.font.weight === 400 && op.font.weight !== 400;
+            const style = `${plain ? ' font-weight="normal"' : ''}${styleAttrs(span.font, !!pdf)}`;
+            return `<tspan${where && ` ${where}`}${style}>${escapeXml(pdf ? span.text.trimStart() : span.text)}</tspan>`;
+          })
+          .join('');
       })
       .join('');
     const attrs = `${fontAttrs(op.font, !!pdf)}${anchor} xml:space="preserve"`;
@@ -202,6 +230,16 @@ export class SvgWriter {
           `<rect x="${n(lineStart(line, op.anchor) - 2)}" y="${n(line.y - op.font.size * 0.85)}" width="${n(line.width + 4)}" height="${n(op.font.size * 1.15)}" rx="2" fill="${op.halo}"/>`,
         );
     this.out.push(`<text ${attrs} fill="${op.fill}">${spans}</text>`);
+    for (const line of lines) {
+      let at = lineStart(line, op.anchor);
+      for (const span of line.spans ?? []) {
+        for (const rule of spanRules(span, at, line.y))
+          this.out.push(
+            `<rect x="${n(rule.x)}" y="${n(rule.y)}" width="${n(span.width)}" height="${n(rule.height)}" fill="${op.fill}"/>`,
+          );
+        at += span.width;
+      }
+    }
     if (op.underline)
       for (const line of lines)
         this.out.push(

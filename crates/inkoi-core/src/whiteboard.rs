@@ -33,6 +33,7 @@ use serde_json::{Map, Value};
 
 use crate::content;
 use crate::error::{CoreError, Result};
+use crate::links::board_item_pages;
 use crate::model::{Page, PageKind};
 use crate::store::SqliteStore;
 use crate::ywhiteboard::EnvelopeChange;
@@ -1212,6 +1213,12 @@ impl SqliteStore {
             }
         }
         self.index_search_items(board, &changed, &gone)?;
+        // Pages que cette région ne cite plus (#703).
+        let mut cited: HashSet<&str> = previous.iter().flat_map(board_item_pages).collect();
+        for page in items.iter().flat_map(board_item_pages) {
+            cited.remove(page);
+        }
+        self.index_board_links(board, &changed, cited.into_iter().map(str::to_owned))?;
         self.conn
             .prepare_cached("UPDATE pages SET updated_at = ?2 WHERE id = ?1")?
             .execute(params![board, Utc::now().to_rfc3339()])?;
@@ -1284,6 +1291,7 @@ impl SqliteStore {
             )?;
             // La version d'avant n'indexait pas ce type : son texte devient cherchable.
             self.index_search(id, &kind, &content)?;
+            self.index_links(id, &kind, &content)?;
         }
         Ok(())
     }
@@ -1541,10 +1549,13 @@ impl SqliteStore {
         // 2. Retraits.
         //    Un objet retiré (tout sauf un tracé) l'est aussi de l'état de l'enveloppe.
         let mut objects_gone: Vec<String> = Vec::new();
+        // Pages que citaient les objets retirés ou réécrits (#703).
+        let mut cited: Vec<String> = Vec::new();
         for id in &write.removed {
             if let Some(holder) = drafts.holders(id)?.into_iter().next() {
-                if drafts.take(holder, id)?.is_some_and(|old| !is_stroke(&old)) {
+                if let Some(old) = drafts.take(holder, id)?.filter(|old| !is_stroke(old)) {
                     objects_gone.push(id.clone());
+                    cited.extend(board_item_pages(&old).map(str::to_owned));
                 }
             }
         }
@@ -1606,6 +1617,7 @@ impl SqliteStore {
                 Some(holder) => drafts.take(holder, id)?,
                 None => None,
             };
+            cited.extend(old.iter().flat_map(board_item_pages).map(str::to_owned));
             let mut item = item.clone();
             let placed = place(&item);
             if taken.is_none() && outside_plane(&item) {
@@ -1782,6 +1794,7 @@ impl SqliteStore {
         let kept: HashSet<&str> = searched.iter().filter_map(item_id).collect();
         let gone: Vec<String> = gone.into_iter().filter(|id| !kept.contains(id.as_str())).collect();
         self.index_search_items(board, &searched, &gone)?;
+        self.index_board_links(board, &searched, cited)?;
         Ok((
             WhiteboardWritten {
                 items: items_written,

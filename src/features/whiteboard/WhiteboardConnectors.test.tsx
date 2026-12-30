@@ -14,7 +14,7 @@ import type { Page } from '@/lib/types';
 import { dragEvent } from '@/test/dragEvents';
 import { useToasts } from '@/store/toasts';
 import { useWorkspace } from '@/store/workspace';
-import { TEXT_DELAY } from './ObjectEditor';
+import { TEXT_DELAY } from './objectDraft';
 import { frame, note, sticker, stroke, stubCanvas, stubFrames } from './test-fixtures/board';
 import { WhiteboardView, type BoardProbe } from './WhiteboardView';
 
@@ -71,7 +71,7 @@ const all = (selector: string) => [...document.querySelectorAll<HTMLElement>(sel
 const canvas = () => $('.wb-canvas')!;
 const live = () => $('.wb-live')!;
 const box = () => $('.lasso-box');
-const editor = () => $<HTMLTextAreaElement>('.wb-editor');
+const editor = () => $<HTMLInputElement>('.wb-editor');
 const bar = (label: RegExp | string) =>
   all('.wb-bar button, .popover button').find((b) =>
     typeof label === 'string'

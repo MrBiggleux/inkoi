@@ -166,3 +166,30 @@ describe('liens à la précision de la ligne (ADR 0021 §5), comme links.rs', ()
     expect(await demo.searchRows('  ')).toEqual([]);
   });
 });
+
+describe('liens d’un tableau blanc (issue 703)', () => {
+  const run = (page: unknown) => ({ runs: [{ text: 'x', link: { page } }] });
+  it('les pages citées par le texte d’un objet, chacune une fois', () => {
+    const items = [
+      { id: 'a', type: 'note', rich: [run('p'), run('q')] },
+      {
+        id: 'b',
+        type: 'text',
+        rich: [run('p'), { runs: [{ text: 'x', link: { url: 'https://a.fr' } }] }],
+      },
+      { id: 'c', type: 'frame', rich: [run('non')] },
+      { id: 'd', type: 'shape', rich: 'abîmé' },
+      { id: 'e', type: 'shape', rich: [null, { runs: 3 }, run(4), run('')] },
+      null,
+    ];
+    expect(extractLinks('whiteboard', { items })).toEqual(
+      ['p', 'q'].map((target) => ({
+        sourceRow: '',
+        target,
+        targetRow: '',
+        kind: 'whiteboardLink',
+      })),
+    );
+    expect(extractLinks('whiteboard', null)).toEqual([]);
+  });
+});

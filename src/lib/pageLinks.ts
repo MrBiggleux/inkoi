@@ -63,6 +63,28 @@ export function projectLinkIds(content: unknown): Set<string> {
 }
 
 /**
+ * Pages citées par le texte riche des objets d'un tableau blanc (`rich[].runs[].link.page`) :
+ * miroir de la branche `Whiteboard` de `links::extract_rows`.
+ */
+export function boardLinkIds(content: unknown): Set<string> {
+  const list = (value: unknown, field: string): Record<string, unknown>[] => {
+    const items =
+      value && typeof value === 'object' ? (value as Record<string, unknown>)[field] : [];
+    return (Array.isArray(items) ? items : []).filter((item) => item && typeof item === 'object');
+  };
+  const pages = new Set<string>();
+  for (const item of list(content, 'items')) {
+    if (item.type !== 'note' && item.type !== 'shape' && item.type !== 'text') continue;
+    for (const line of list(item, 'rich'))
+      for (const run of list(line, 'runs')) {
+        const page = (run.link as { page?: unknown } | null | undefined)?.page;
+        if (typeof page === 'string' && page) pages.add(page);
+      }
+  }
+  return pages;
+}
+
+/**
  * Cible d'une issue dans l'index des liens (C3.6) : `github:owner/repo#n` en minuscules, comme
  * `inkoi_core::links::issue_target` ; `null` si la référence n'a pas cette forme.
  */
@@ -170,6 +192,9 @@ export function extractLinks(kind: string, content: unknown): RowLink[] {
   } else if (kind === 'project') {
     for (const target of projectLinkIds(content))
       add({ sourceRow: '', target, targetRow: '', kind: 'projectLink' });
+  } else if (kind === 'whiteboard') {
+    for (const target of boardLinkIds(content))
+      add({ sourceRow: '', target, targetRow: '', kind: 'whiteboardLink' });
   }
   return [...links.values()];
 }

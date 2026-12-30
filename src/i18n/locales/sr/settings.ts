@@ -244,6 +244,7 @@ export const settings: Messages['settings'] = {
         rowTasks: 'zadaci u karticama',
         search: 'pretraga',
         rowTitles: 'naslovi redova koje predlaže „[[”',
+        boardLinks: 'povratne veze belih tabli',
       },
       run: 'Sažmi bazu',
       running: 'Sažimanje je u toku: stranice ostaju čitljive, čuvanje čeka da se završi.',

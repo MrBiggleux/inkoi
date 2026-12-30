@@ -1,4 +1,6 @@
 import {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -7,6 +9,8 @@ import {
   useState,
   useSyncExternalStore,
   type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
 import { EmptyState } from '@/components/Illustration';
@@ -42,6 +46,8 @@ import { useDevTools } from '@/store/devtools';
 import { useSearchTarget } from '@/store/searchTarget';
 import { toast, useToasts } from '@/store/toasts';
 import { useWorkspace } from '@/store/workspace';
+import { openPage } from '@/app/pageOpener';
+import { openExternal } from '@/lib/links';
 // Cadre de la sélection, pastilles d'encre et épaisseurs : les classes des carnets.
 import '@/features/ink/notebook.css';
 import {
@@ -115,6 +121,10 @@ import {
   type Side,
 } from './model';
 import { ObjectEditor } from './ObjectEditor';
+import { richHit } from './richHit';
+import { RichTextView } from './RichTextView';
+import { plainRich, toggleCheck, type RichLink } from './richText';
+import type { RichValue } from './RichEditor';
 import {
   alignShift,
   copyObject,
@@ -286,6 +296,21 @@ const inPlane = (item: BoardItem) => {
   const box = itemBox(item);
   return !box || insidePlane(box);
 };
+
+/**
+ * Texte riche (issue 703) : son éditeur (ProseMirror) n'est pas lu à l'ouverture du tableau, mais
+ * juste après, pour être là à la première frappe.
+ *
+ * Astuce React : `React.lazy` suspend toujours un rendu, même son module déjà lu ; le texte
+ * s'ouvrirait alors une image trop tard. Le composant chargé est donc gardé, et utilisé tel quel.
+ */
+let LoadedEditor: typeof import('./RichEditor').RichEditor | null = null;
+const loadEditor = () =>
+  import('./RichEditor').then((module) => {
+    LoadedEditor = module.RichEditor;
+    return { default: module.RichEditor };
+  });
+const LazyEditor = lazy(loadEditor);
 
 const inField = (target: EventTarget | null) =>
   !!(target as HTMLElement | null)?.closest?.('input, textarea, [contenteditable="true"]');
@@ -1372,15 +1397,57 @@ export function WhiteboardView({ page, head, onProbe }: Props) {
    * frappe font un seul geste.
    */
   const writeText = useCallback(
-    (id: string, text: string) => {
+    (id: string, { text, rich }: { text: string; rich?: RichValue['rich'] }) => {
       const item = session?.item(id);
       if (!session || !item || isStroke(item)) return undefined;
-      const next = isConnector(item) ? relabelConnector(item, text) : retextObject(item, text);
+      const next = isConnector(item)
+        ? relabelConnector(item, text)
+        : retextObject(item, text, rich);
       if (next === item) return undefined;
       return session.commit({ remove: [], put: [next] }, { merge: editKey(id) });
     },
     [session],
   );
+  useEffect(() => {
+    if (board && !locked) void loadEditor();
+  }, [board, locked]);
+
+  const openLink = useCallback(
+    (link: RichLink) => {
+      if (!('page' in link)) return void openExternal(link.url);
+      if (!useWorkspace.getState().pages.some((page) => page.id === link.page))
+        return toast(t('editor.pages.deletedTitle'), 'error');
+      openPage(link.page);
+    },
+    [t],
+  );
+  /**
+   * Toucher sur le texte de l'objet choisi : une case se coche sans ouvrir le texte. Un lien, avec
+   * ⌘/Ctrl, s'ouvre par `onOpenLinkClick`.
+   */
+  const tapText = useCallback(
+    (event: ReactPointerEvent, id: string) => {
+      const { clientX, clientY, pointerType } = event;
+      const hit = root.current && richHit(root.current, clientX, clientY, pointerType === 'touch');
+      const object = session?.object(id);
+      // Un objet posé par-dessus celui qui est choisi : ce n'est pas lui que l'on coche.
+      if (!session || !object || hit?.id !== id) return false;
+      if (hit.link) return isMac ? event.metaKey : event.ctrlKey;
+      if (hit.line === undefined || !object.rich) return false;
+      void session.commit({
+        remove: [],
+        put: [retextObject(object, object.text, toggleCheck(object.rich, hit.line))],
+      });
+      return true;
+    },
+    [session],
+  );
+  /** ⌘/Ctrl + clic sur un lien : il s'ouvre, quel que soit l'outil, même en lecture seule. */
+  const onOpenLinkClick = (event: ReactMouseEvent) => {
+    if (!(isMac ? event.metaKey : event.ctrlKey) || inField(event.target)) return;
+    const link = root.current && richHit(root.current, event.clientX, event.clientY)?.link;
+    if (link) openLink(link);
+  };
   const startEdit = useCallback((id: string) => {
     editNonce.current++;
     setEditing(id);
@@ -2112,6 +2179,7 @@ export function WhiteboardView({ page, head, onProbe }: Props) {
           role="application"
           tabIndex={0}
           aria-label={t('whiteboard.canvas')}
+          onClick={onOpenLinkClick}
           onKeyDown={onKeyDown}
           onKeyUp={(event) => event.key === ' ' && releaseSpace()}
           onBlur={(event) => {
@@ -2218,6 +2286,8 @@ export function WhiteboardView({ page, head, onProbe }: Props) {
                 onCommitObject={commitObject}
                 onEdit={startEdit}
                 onText={writeText}
+                onTapText={tapText}
+                onOpenLink={openLink}
                 onEndEdit={endEdit}
                 onAction={onSelectionAction}
                 onEndDrag={dragEnd}
@@ -2238,6 +2308,8 @@ export function WhiteboardView({ page, head, onProbe }: Props) {
             around={linkAround}
           >
             <SelectionBar
+              writing={!!edited && edited.kind !== 'frame'}
+              onOpenLink={openLink}
               objects={chosenObjects}
               connectors={chosenConnectors}
               // Aligner se fait entre tracés et objets : un connecteur suit les siens.
@@ -2414,6 +2486,8 @@ function SelectionLayer({
   onCommitObject,
   onEdit,
   onText,
+  onTapText,
+  onOpenLink,
   onEndEdit,
   onAction,
   onEndDrag,
@@ -2441,7 +2515,9 @@ function SelectionLayer({
   onPreviewObject: (object: BoardObject | null) => void;
   onCommitObject: (object: BoardObject) => void;
   onEdit: (id: string) => void;
-  onText: (id: string, text: string) => unknown;
+  onText: (id: string, value: { text: string; rich?: RichValue['rich'] }) => unknown;
+  onTapText: (event: ReactPointerEvent, id: string) => boolean;
+  onOpenLink: (link: RichLink) => void;
   onEndEdit: (id: string, text: string, byKey: boolean) => void;
   onAction: (action: SelectionAction) => void;
   onEndDrag: (
@@ -2463,6 +2539,7 @@ function SelectionLayer({
   }, []);
   const box = selectionBox(items, boxOf);
   const anchors = link && connectorAnchors(link, find, measure);
+  const TextEditor = LoadedEditor ?? LazyEditor;
   return (
     <>
       {single ? (
@@ -2475,6 +2552,7 @@ function SelectionLayer({
           onPreview={onPreviewObject}
           onCommit={onCommitObject}
           onEdit={() => onEdit(single.id)}
+          onTap={(event) => onTapText(event, single.id)}
           onAction={onAction}
         />
       ) : link ? (
@@ -2498,10 +2576,9 @@ function SelectionLayer({
                 <ObjectEditor
                   key={link.id}
                   text={link.label}
-                  single
                   className="wb-label-editor"
                   label={editorLabel}
-                  onText={(text) => onText(link.id, text)}
+                  onText={(text) => onText(link.id, { text })}
                   onDone={(text, byKey) => onEndEdit(link.id, text, byKey)}
                 />
               )
@@ -2528,14 +2605,29 @@ function SelectionLayer({
             object={edited}
             label={editorLabel}
             editor={
-              <ObjectEditor
-                key={edited.id}
-                text={edited.text}
-                single={edited.kind === 'frame'}
-                label={editorLabel}
-                onText={(text) => onText(edited.id, text)}
-                onDone={(text, byKey) => onEndEdit(edited.id, text, byKey)}
-              />
+              edited.kind === 'frame' ? (
+                <ObjectEditor
+                  key={edited.id}
+                  text={edited.text}
+                  label={editorLabel}
+                  onText={(text) => onText(edited.id, { text })}
+                  onDone={(text, byKey) => onEndEdit(edited.id, text, byKey)}
+                />
+              ) : (
+                // Pas encore lu (tableau tout juste ouvert) : le texte reste affiché d'ici là.
+                <Suspense fallback={<RichTextView rich={edited.rich ?? plainRich(edited.text)} />}>
+                  <TextEditor
+                    key={edited.id}
+                    text={edited.text}
+                    rich={edited.rich}
+                    bold={edited.bold}
+                    label={editorLabel}
+                    onText={(value) => onText(edited.id, value)}
+                    onDone={({ text }, byKey) => onEndEdit(edited.id, text, byKey)}
+                    onOpenLink={onOpenLink}
+                  />
+                </Suspense>
+              )
             }
           />
         </div>

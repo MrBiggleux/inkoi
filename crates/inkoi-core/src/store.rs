@@ -140,6 +140,8 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     crate::ygaps::MIGRATION,
     // Tableaux blancs (ADR 0023) : régions et index des objets.
     crate::whiteboard::MIGRATION,
+    // Pages citées par les tableaux blancs (issue 703) : un rattrapage, aucune table ne change.
+    crate::links::MIGRATION_BOARDS,
 ];
 
 /// Requêtes préparées gardées par la connexion d'écriture (voir `init`).
@@ -147,13 +149,14 @@ const STATEMENT_CACHE: usize = 128;
 
 /// Rattrapages des index dérivés (`init`) : nom montré dans Réglages › Données, et drapeau que
 /// pose leur migration et que retire le rattrapage réussi.
-const CATCH_UPS: [(&str, &str); 6] = [
+const CATCH_UPS: [(&str, &str); 7] = [
     ("rowLinks", crate::links::ROW_LINKS_KEY),
     ("rowLinksRepair", crate::links::ROW_LINKS_REPAIR_KEY),
     ("tasks", crate::tasks::REINDEX_KEY),
     ("rowTasks", crate::tasks::ROW_TASKS_KEY),
     ("search", crate::search::REINDEX_KEY),
     ("rowTitles", crate::search::ROW_TITLES_KEY),
+    ("boardLinks", crate::links::BOARD_LINKS_KEY),
 ];
 
 /// Nombre de sauvegardes d'avant migration gardées dans `backups/` ; les plus anciennes partent.
@@ -387,6 +390,7 @@ impl SqliteStore {
             ("rowTasks", store.reindex_row_tasks_if_needed()),
             ("search", store.reindex_search_if_needed()),
             ("rowTitles", store.reindex_row_titles_if_needed()),
+            ("boardLinks", store.reindex_board_links_if_needed()),
         ];
         for (name, result) in catch_ups {
             if let Err(error) = result {
@@ -986,7 +990,13 @@ impl SqliteStore {
                     page.schema = after;
                 }
             }
-            self.index_links(&page.id, &page.kind, &page.content)?;
+            // Page légère d'un tableau blanc : les liens sont dans le texte des objets des régions,
+            // que ce contenu n'a pas ; ils restent (`index_board_links` les tient).
+            let light_board =
+                page.kind == PageKind::Whiteboard && page.content.get(crate::whiteboard::LIGHT_KEY).is_some();
+            if !light_board {
+                self.index_links(&page.id, &page.kind, &page.content)?;
+            }
             self.index_tasks(&page.id, &page.kind, &page.content)?;
             // Base aux propriétés inchangées : seules ses lignes changées sont réindexées.
             match diff {
@@ -995,9 +1005,7 @@ impl SqliteStore {
                 }
                 // Page légère d'un tableau blanc : seuls les objets de l'enveloppe sont écrits,
                 // le texte cherché des régions reste.
-                _ if page.kind == PageKind::Whiteboard && page.content.get(crate::whiteboard::LIGHT_KEY).is_some() => {
-                    self.index_search_envelope(&page.id, previous.as_ref(), &page.content)?
-                }
+                _ if light_board => self.index_search_envelope(&page.id, previous.as_ref(), &page.content)?,
                 _ => self.index_search(&page.id, &page.kind, &page.content)?,
             }
         } else {

@@ -295,6 +295,18 @@ describe('style, texte, copie, empilement', () => {
     expect(retextObject(note, 'Idée')).toBe(note);
   });
 
+  it('mise en forme périmée : elle part ; illisible, elle reste', () => {
+    const linked = [{ runs: [{ text: 'ancien', link: { page: 'p' } }] }];
+    const make = (rich: unknown) => readObject({ ...note.raw, text: 'tout autre', rich })!;
+    // Tout le texte a été remplacé par une version d'avant : plus rien à montrer.
+    const stale = make(linked);
+    expect(stale.rich).toBeNull();
+    expect(stale.raw.rich).toBe(linked);
+    expect('rich' in retextObject(stale, 'tout autre chose').raw).toBe(false);
+    const unknown = [{ blocks: [] }];
+    expect(retextObject(make(unknown), 'autre').raw.rich).toBe(unknown);
+  });
+
   it('une copie a un nouvel identifiant, et pas de clé z', () => {
     const copy = copyObject(note, { x: 20, y: 20 }, 'copie');
     expect(copy.raw).toMatchObject({ id: 'copie', x: 120, y: 120, glue: 7 });

@@ -1318,6 +1318,12 @@ recopiées) : pièce jointe d'abord, `src` en secours, identifiant invalide jama
   (`ON DELETE CASCADE`) ; ceux qui visent une page à la corbeille restent, pour revenir avec elle. La migration
   rattrape les documents existants en SQL (`json_tree`), avec la même règle (test `backfill_matches_extract`).
   Commande `links_backlinks` → `backend.backlinks(pageId)` : une requête au lieu de relire tous les documents.
+  Un **tableau blanc** cite les pages du texte riche de ses objets (`whiteboardLink`, #703). Une écriture par objets ou
+  une fusion reçue ne relit pas le tableau (`index_board_links`) : les pages ajoutées entrent, et une page que les
+  objets écrits ne citent plus n'en sort que si aucune région ne la nomme encore (`instr`, puis lecture de celles qui
+  répondent). Une page légère, qui n'a pas ces objets, n'y touche pas. Les tableaux rangés par une version d'avant sont
+  rattrapés une fois (`boardLinks`, migration n° 33, qui ne pose qu'un drapeau) : seuls ceux dont une région nomme une
+  page sont relus.
 - **Liens à la précision de la ligne** (`links.rs`, ADR 0021 §5, lot R1.3, migration n° 23) : une mention ou un
   bloc « page » peut viser une ligne (`attrs.rowId`), et un lien écrit dans le contenu d'une ligne garde cette ligne
   pour source. Ajout seulement : `links` ne change ni de forme ni de sens (« la page `source` cite la page
@@ -2997,6 +3003,21 @@ synchronisation : [SYNC-FORMAT.md](SYNC-FORMAT.md) § 5, « Tableaux blancs ».
   image SVG décodée pour le PNG. Les images de décoration sont lues à part (`Scene.decorRefs`) : jamais aplaties sur
   un fond, opacité en masque dans le PDF (`pdfDecorImages`). Pendant un zoom, l'ombre des motifs est suspendue
   (`.zooming`, posée par le moteur) : WebKit recalcule un filtre à chaque échelle.
+
+  **Texte riche** (#703, `docs/formats/whiteboard.md`). `text` reste le texte en clair, que lisent la recherche, les
+  lecteurs d'écran, une version d'avant et le `Y.Text` du cœur ; la mise en forme est un champ à part, `rich`.
+  `richText.ts` en fait tout le calcul, sans éditeur : lecture, recalage sur un texte changé ailleurs (`alignRich`),
+  fusion à trois (`mergeRich`). Un objet sans mise en forme reste un seul nœud de texte ; les autres passent par
+  `RichTextView`. L'écriture sur place est une petite vue ProseMirror (`RichEditor`, schéma et commandes dans
+  `richEditing.ts` : une suite de lignes, la liste en attribut), chargée juste après l'ouverture du tableau ; titres
+  de cadre et étiquettes gardent leur champ d'une ligne (`ObjectEditor`), et les deux partagent l'écriture différée
+  (`useObjectDraft`). Les commandes sont dans la barre de la sélection (`TextTools`), à la place de celles de l'objet
+  entier pendant l'écriture ; elle et l'éditeur se parlent par `textSession.ts`, pour ne pas redessiner la vue à
+  chaque mouvement du curseur. Les objets sont sous l'encre et ne reçoivent pas le pointeur : `richHit` demande au
+  navigateur quelle case ou quel lien est sous un point ; au doigt, une case se prend jusqu'à 22 px autour d'elle.
+  Un HTML collé est lu par `richPaste.ts`, pas par les règles du schéma : une liste y entoure ses lignes, alors qu'elle
+  est ici un attribut de chacune. Exports : `wrapContent` (`scene.ts`) coupe le paragraphe
+  entier, chaque morceau mesuré dans sa police, par le même `foldParagraph` qu'un texte simple.
 
   **Bibliothèque de formes** (lot W1.4) : `ShapePalette` des diagrammes, posée dans l'onglet Insérer par
   `ShapeLibrary.tsx`, chargée à la demande (sa feuille, `shapePalette.css`, est à elle pour ne pas tirer

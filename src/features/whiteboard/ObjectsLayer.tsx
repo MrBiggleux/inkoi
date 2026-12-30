@@ -17,6 +17,8 @@ import {
   type ConnectorEnd,
 } from './model';
 import { useConnectorName, useObjectName } from './objectName';
+import { richCompartments } from './richText';
+import { RichTextView } from './RichTextView';
 
 /*
  * Objets d'un tableau blanc, montés seulement près de l'écran (ADR 0023 § 6) : post-its, formes,
@@ -66,7 +68,9 @@ export const ObjectView = memo(function ObjectView({
   /** Champ de saisie du texte (ou du titre d'un cadre), à la place du texte affiché. */
   editor?: ReactNode;
 }) {
-  const { kind } = object;
+  const { kind, rich } = object;
+  // Sans mise en forme, un seul nœud de texte, comme avant (issue 703).
+  const written = rich ? <RichTextView rich={rich} /> : object.text;
   const style: CSSProperties = {
     left: object.x,
     top: object.y,
@@ -137,7 +141,12 @@ export const ObjectView = memo(function ObjectView({
     ]
       .filter(Boolean)
       .join(' ');
-    const sections = def.layout === 'compartments' && !editor ? compartments(object.text) : null;
+    const sections =
+      def.layout !== 'compartments' || editor
+        ? null
+        : rich
+          ? richCompartments(rich).map((part, n) => <RichTextView key={n} rich={part} />)
+          : compartments(object.text);
     const content = sections ? (
       <span className="wb-compartments">
         {sections.map((section, n) => (
@@ -147,7 +156,7 @@ export const ObjectView = memo(function ObjectView({
         ))}
       </span>
     ) : (
-      (editor ?? object.text)
+      (editor ?? written)
     );
     return (
       <div
@@ -186,7 +195,7 @@ export const ObjectView = memo(function ObjectView({
     );
   }
   // Post-it, texte, et la boîte en pointillés d'un objet inconnu.
-  return <div {...common}>{kind === 'unknown' ? null : (editor ?? object.text)}</div>;
+  return <div {...common}>{kind === 'unknown' ? null : (editor ?? written)}</div>;
 });
 
 const ConnectorView = memo(function ConnectorView({

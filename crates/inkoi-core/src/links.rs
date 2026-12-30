@@ -116,9 +116,39 @@ pub fn extract_rows(kind: &PageKind, content: &Value) -> BTreeSet<RowLink> {
                 }
             }
         }
+        // Tableau blanc (#703) : chaque page que cite le texte d'un post-it, d'une forme ou d'un texte.
+        PageKind::Whiteboard => {
+            let items = content.get("items").and_then(Value::as_array).into_iter().flatten();
+            for target in items.flat_map(board_item_pages) {
+                links.insert(RowLink {
+                    source_row: String::new(),
+                    target: target.to_owned(),
+                    target_row: String::new(),
+                    kind: BOARD_LINK,
+                });
+            }
+        }
         _ => {}
     }
     links
+}
+
+/// Genre de lien d'un tableau blanc vers une page citée dans le texte d'un objet (#703).
+pub const BOARD_LINK: &str = "whiteboardLink";
+
+/// Pages citées par le texte riche d'un objet de tableau blanc : `rich[].runs[].link.page`
+/// (`docs/formats/whiteboard.md`, « Texte riche »).
+pub(crate) fn board_item_pages(item: &Value) -> impl Iterator<Item = &str> {
+    fn list(value: Option<&Value>) -> impl Iterator<Item = &Value> {
+        value.and_then(Value::as_array).into_iter().flatten()
+    }
+    matches!(crate::whiteboard::item_type(item), "note" | "shape" | "text")
+        .then(|| list(item.get("rich")))
+        .into_iter()
+        .flatten()
+        .flat_map(|line| list(line.get("runs")))
+        .filter_map(|run| run.get("link")?.get("page")?.as_str())
+        .filter(|page| !page.is_empty())
 }
 
 /// Genre de lien d'une base vers une base liée par une propriété Relation (`links.kind`, #128).
@@ -274,6 +304,15 @@ pub(crate) const MIGRATION_ROWS_REPAIR: &str = r#"
 
 pub(crate) const ROW_LINKS_REPAIR_KEY: &str = "core.rowLinksRepair";
 
+/// Migration n° 33 (#703) : les pages citées par les tableaux blancs déjà là. Une version d'avant
+/// range le texte riche reçu d'un autre appareil sans lire ses liens, et rien ne réécrit ensuite
+/// ces objets : ils sont relus une fois ([`SqliteStore::reindex_board_links_if_needed`]).
+pub(crate) const MIGRATION_BOARDS: &str = r#"
+    INSERT OR REPLACE INTO settings (key, value) VALUES ('core.boardLinks', 'true');
+"#;
+
+pub(crate) const BOARD_LINKS_KEY: &str = "core.boardLinks";
+
 /// Une source de rétrolien : la page qui cite, et la ligne de cette base qui porte le lien.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -397,6 +436,51 @@ impl SqliteStore {
         self.replace_page_links(page_id, pages)
     }
 
+    /// Liens d'un tableau blanc dont quelques objets viennent de changer (`written`, entiers ;
+    /// `before`, ce que ces objets citaient avant). À appeler une fois les régions écrites.
+    ///
+    /// Le tableau n'est pas relu : une page ajoutée entre dans l'index, et une page que ces objets
+    /// ne citent plus n'en sort que si aucune région ne la nomme encore. Un tracé, ou un post-it
+    /// sans lien, ne coûte rien.
+    pub(crate) fn index_board_links(
+        &self,
+        board: &str,
+        written: &[Value],
+        before: impl IntoIterator<Item = String>,
+    ) -> Result<()> {
+        let now: BTreeSet<&str> = written.iter().flat_map(board_item_pages).collect();
+        for target in &now {
+            self.conn
+                .prepare_cached("INSERT OR IGNORE INTO links (source, target, kind) VALUES (?1, ?2, ?3)")?
+                .execute(params![board, target, BOARD_LINK])?;
+        }
+        let gone: BTreeSet<String> = before.into_iter().filter(|page| !now.contains(page.as_str())).collect();
+        for target in gone {
+            if !self.board_cites(board, &target)? {
+                self.conn
+                    .prepare_cached("DELETE FROM links WHERE source = ?1 AND target = ?2 AND kind = ?3")?
+                    .execute(params![board, target, BOARD_LINK])?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Un objet du tableau cite-t-il encore cette page ? Seules les régions qui la nomment sont lues.
+    fn board_cites(&self, board: &str, target: &str) -> Result<bool> {
+        let needle = format!("\"page\":{}", Value::from(target));
+        let mut stmt = self
+            .conn
+            .prepare_cached("SELECT items FROM whiteboard_regions WHERE board_id = ?1 AND instr(items, ?2) > 0")?;
+        let mut rows = stmt.query(params![board, needle])?;
+        while let Some(row) = rows.next()? {
+            let items: Vec<Value> = serde_json::from_str(&row.get::<_, String>(0)?)?;
+            if items.iter().flat_map(board_item_pages).any(|page| page == target) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     /// Recalcule les liens d'une page à partir de son contenu enregistré (restauration). Un contenu
     /// illisible n'a pas de liens.
     pub(crate) fn reindex_links(&self, source: &str) -> Result<()> {
@@ -406,9 +490,12 @@ impl SqliteStore {
                     Ok((r.get(0)?, r.get(1)?))
                 })?;
         let kind = PageKind::parse(&kind);
-        // Base : ses lignes (et leur contenu riche, #163) sont dans `db_rows`.
+        // Base : ses lignes (et leur contenu riche, #163) sont dans `db_rows` ; tableau blanc : ses
+        // objets, dans `whiteboard_regions`.
         let content = match kind {
-            PageKind::Database => self.get_page(source).map(|p| p.content).unwrap_or(Value::Null),
+            PageKind::Database | PageKind::Whiteboard => {
+                self.get_page(source).map(|p| p.content).unwrap_or(Value::Null)
+            }
             _ => serde_json::from_str(&raw).unwrap_or(Value::Null),
         };
         self.index_links(source, &kind, &content)
@@ -435,6 +522,29 @@ impl SqliteStore {
                 s.reindex_links(&id)?;
             }
             s.conn.execute("DELETE FROM settings WHERE key = ?1", [ROW_LINKS_KEY])?;
+            Ok(())
+        })
+    }
+
+    /// Après la migration n° 33 : les liens des tableaux blancs dont une région nomme une page, une
+    /// fois, en une transaction. Les autres tableaux ne sont pas relus.
+    pub(crate) fn reindex_board_links_if_needed(&self) -> Result<()> {
+        if self.get_setting(BOARD_LINKS_KEY)?.is_none() {
+            return Ok(());
+        }
+        self.transaction(|s| {
+            let ids: Vec<String> = {
+                let mut stmt = s.conn.prepare(
+                    "SELECT DISTINCT board_id FROM whiteboard_regions WHERE instr(items, '\"page\":\"') > 0",
+                )?;
+                let rows = stmt.query_map([], |r| r.get(0))?;
+                rows.collect::<std::result::Result<_, _>>()?
+            };
+            for id in ids {
+                s.reindex_links(&id)?;
+            }
+            s.conn
+                .execute("DELETE FROM settings WHERE key = ?1", [BOARD_LINKS_KEY])?;
             Ok(())
         })
     }

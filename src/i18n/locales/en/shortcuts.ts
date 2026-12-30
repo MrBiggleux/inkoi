@@ -121,5 +121,6 @@ export const shortcuts: Messages['shortcuts'] = {
     whiteboardMove: 'Whiteboard: move the selected object (arrows; with Shift, bigger step)',
     whiteboardEdit: 'Whiteboard: type in the selected object',
     whiteboardBar: 'Whiteboard: go to the selection bar',
+    boardCheck: 'Whiteboard: tick the line of a checklist',
   },
 };

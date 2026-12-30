@@ -326,6 +326,8 @@ export default function PrototypeWindow() {
       // `?decorations=200` : autant de décorations en plus du tableau de l'ADR (#701).
       const content = reference.referenceContent(made);
       content.items.push(...reference.referenceDecorations(Number(params.get('decorations')) || 0));
+      // `?rich=1` : tout son texte mis en forme (issue 703).
+      if (params.get('rich') === '1') content.items = reference.referenceRich(content.items);
       const light = await backend.updatePage(created.id, { content });
       // Le cœur garde chaque région en texte JSON et l'envoie tel quel : l'interface ne paie que
       // sa lecture. Le moteur de démonstration compose ce texte à la première lecture d'une

@@ -401,6 +401,90 @@
 .wb-text {
   position: relative;
 }
+/* Texte riche (issue 703) : le même CSS à l'écran (`RichTextView`) et dans l'éditeur, et la même
+   mise en page dans les exports (`scene.ts`). Mesures en `em` : elles suivent la taille du texte
+   de l'objet, contenu du tableau, pas le réglage de l'interface. */
+.wb-rich,
+.wb-line {
+  display: block;
+}
+.wb-line {
+  position: relative;
+  min-height: 1.3em;
+}
+.wb-line[data-list] {
+  padding-inline-start: var(--wb-indent);
+  text-align: start;
+}
+.wb-line[data-marker]::before {
+  position: absolute;
+  inset-inline-start: 0;
+  content: attr(data-marker);
+  font-style: normal;
+}
+/* Case à cocher : un carré de 0,9 em au milieu de la ligne (`CHECK_SIZE`), et sa coche. */
+.wb-line[data-list='check']::before,
+.wb-line[data-checked='true']::after {
+  position: absolute;
+  inset-block-start: 0.2em;
+  inset-inline-start: 0;
+  box-sizing: border-box;
+  inline-size: 0.9em;
+  block-size: 0.9em;
+  content: '';
+  pointer-events: none;
+}
+.wb-line[data-list='check']::before {
+  border: 0.075em solid currentColor;
+  border-radius: 0.15em;
+}
+.wb-line[data-checked='true']::after {
+  background: currentColor;
+  clip-path: polygon(20% 57%, 30% 47%, 43% 60%, 70% 27%, 81% 36%, 44% 80%);
+}
+/* Ce qui reçoit le toucher (`richHit`) : tout le retrait de la ligne. */
+.wb-check {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: var(--wb-indent);
+  block-size: 1.3em;
+}
+.wb-line b {
+  font-weight: 700;
+}
+.wb-regular {
+  font-weight: 400;
+}
+/* De la couleur du texte : son contraste est déjà tenu sur chaque teinte de post-it. */
+.wb-link {
+  color: inherit;
+  text-decoration: underline;
+}
+.wb-held {
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.wb-rich-host {
+  width: 100%;
+}
+.wb-link-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(280px, calc(100vw - 32px));
+  padding: 8px;
+}
+.wb-link-choices {
+  display: flex;
+  flex-direction: column;
+  max-width: min(280px, calc(100vw - 32px));
+}
+.wb-link-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .wb-outline {
   fill: color-mix(in srgb, var(--wb-hue, var(--text-muted)) 16%, var(--bg-elev));
   stroke: var(--wb-hue, var(--text-muted));

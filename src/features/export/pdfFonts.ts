@@ -1,3 +1,5 @@
+import robotoItalic from 'pdfmake/build/fonts/Roboto/Roboto-Italic.ttf?url';
+import robotoMediumItalic from 'pdfmake/build/fonts/Roboto/Roboto-MediumItalic.ttf?url';
 import robotoMedium from 'pdfmake/build/fonts/Roboto/Roboto-Medium.ttf?url';
 import robotoRegular from 'pdfmake/build/fonts/Roboto/Roboto-Regular.ttf?url';
 import type { FontSpec, TextMeasure } from '@/features/whiteboard/scene';
@@ -11,7 +13,7 @@ import type { FontSpec, TextMeasure } from '@/features/whiteboard/scene';
  * n'est pas possible sans dépendance nouvelle : ce sont des `woff2` variables découpées par
  * alphabet (latin, latin étendu, cyrillique…), alors que pdfkit n'embarque qu'un fichier par style
  * et ne sait pas tirer le gras d'un axe variable. Le PDF est donc **mis en page en Roboto** : les
- * fichiers de pdfmake, chargés dans la page par `FontFace` (157 Ko chacun, au premier PDF), servent
+ * fichiers de pdfmake, chargés dans la page par `FontFace` (quatre, 160 Ko environ chacun, au premier PDF), servent
  * à mesurer ; ses lignes tombent ainsi où pdfmake les écrit, rien ne dépasse, le centré est centré.
  */
 
@@ -20,7 +22,7 @@ export const PDF_FAMILY = '"Inkoi PDF Roboto"';
 
 let loading: Promise<boolean> | null = null;
 
-/** Charge Roboto maigre (400) et Roboto Medium, le gras de pdfmake (500) ; faux sans `FontFace`. */
+/** Charge Roboto (400) et Roboto Medium, le gras de pdfmake (500), droits et italiques ; faux sans `FontFace`. */
 export function loadPdfFonts(): Promise<boolean> {
   loading ??= (async () => {
     if (typeof FontFace === 'undefined' || typeof document === 'undefined' || !document.fonts)
@@ -29,6 +31,14 @@ export function loadPdfFonts(): Promise<boolean> {
       const faces = [
         new FontFace('Inkoi PDF Roboto', `url(${robotoRegular})`, { weight: '400' }),
         new FontFace('Inkoi PDF Roboto', `url(${robotoMedium})`, { weight: '500' }),
+        new FontFace('Inkoi PDF Roboto', `url(${robotoItalic})`, {
+          weight: '400',
+          style: 'italic',
+        }),
+        new FontFace('Inkoi PDF Roboto', `url(${robotoMediumItalic})`, {
+          weight: '500',
+          style: 'italic',
+        }),
       ];
       for (const face of faces) document.fonts.add(await face.load());
       return true;
@@ -44,6 +54,7 @@ export const pdfFont = (font: FontSpec): FontSpec => ({
   family: PDF_FAMILY,
   size: font.size,
   weight: font.weight >= 600 ? (500 as FontSpec['weight']) : 400,
+  italic: font.italic,
 });
 
 /**

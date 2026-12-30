@@ -16,8 +16,10 @@ import { useToasts } from '@/store/toasts';
 import { useWorkspace } from '@/store/workspace';
 import { useActiveBoard } from './activeBoard';
 import { PLANE_LIMIT } from './geometry';
-import { TEXT_DELAY } from './ObjectEditor';
+import { TEXT_DELAY } from './objectDraft';
 import { frame, note, sticker, stroke, stubCanvas, stubFrames } from './test-fixtures/board';
+import { trackEditors } from './test-fixtures/editor';
+import { AllSelection } from '@tiptap/pm/state';
 import { WhiteboardView, type BoardProbe } from './WhiteboardView';
 
 const { importPageImage } = vi.hoisted(() => ({
@@ -87,7 +89,9 @@ const all = (selector: string) => [...document.querySelectorAll<HTMLElement>(sel
 const canvas = () => $('.wb-canvas')!;
 const live = () => $('.wb-live')!;
 const box = () => $('.lasso-box');
-const editor = () => $<HTMLTextAreaElement>('.wb-editor');
+const editor = () => $('.wb-editor');
+let editors: Awaited<ReturnType<typeof trackEditors>>;
+const shownText = () => editors.text(editor()!);
 const bar = (label: RegExp | string) =>
   all('.wb-bar button, .popover button').find((b) =>
     typeof label === 'string'
@@ -157,14 +161,7 @@ function key(target: Element, init: KeyboardEventInit) {
   act(() => void target.dispatchEvent(event));
   return event;
 }
-function type(value: string) {
-  const field = editor()!;
-  act(() => {
-    field.value = value;
-    field.setSelectionRange(value.length, value.length);
-    field.dispatchEvent(new Event('input', { bubbles: true }));
-  });
-}
+const type = (value: string) => editors.type(editor()!, value);
 const click = (element: Element | undefined | null) => act(() => (element as HTMLElement).click());
 type Written = {
   items?: Record<string, unknown>[];
@@ -193,13 +190,17 @@ function clipboard(
       },
       getData: (format: string) => store[format] ?? '',
       setData: (format: string, value: string) => void (store[format] = value),
+      clearData: () => {
+        for (const format of Object.keys(store)) delete store[format];
+      },
     },
   });
   act(() => void target.dispatchEvent(event));
   return { event, store };
 }
 
-beforeEach(() => {
+beforeEach(async () => {
+  editors = await trackEditors();
   frames = stubFrames();
   stubCanvas();
   importPageImage.mockClear();
@@ -251,7 +252,7 @@ describe('poser un objet', () => {
     expect(written().places).toBeUndefined();
     // Après une création, le focus est dans le texte à remplir, jamais sur `<body>`.
     expect(document.activeElement).toBe(editor());
-    expect(editor()!.tagName).toBe('TEXTAREA');
+    expect(editor()!.getAttribute('contenteditable')).toBe('true');
     // L'outil revient à la sélection, et l'objet est choisi.
     expect(all('.wb-palette > .icon-btn')[0].getAttribute('aria-pressed')).toBe('true');
     expect(box()!.dataset.selected).toBe(written().items![0].id);
@@ -370,7 +371,7 @@ describe('écrire dans un objet', () => {
     // L'objet choisi, touché de nouveau (ou Entrée) : on écrit dedans.
     key(box()!, { key: 'Enter' });
     expect(document.activeElement).toBe(editor());
-    expect(editor()!.value).toBe('Idée');
+    expect(shownText()).toBe('Idée');
     vi.useFakeTimers();
     type('Idée n');
     type('Idée neuve');
@@ -465,10 +466,10 @@ describe('écrire dans un objet', () => {
     await settle();
     // Les deux frappes sont gardées, et le champ est resté le même (pas de remontage).
     expect(editor()).toBe(field);
-    expect(field.value).toBe('Bonne idée simple');
+    expect(shownText()).toBe('Bonne idée simple');
     expect(document.activeElement).toBe(field);
     // Le curseur était à la fin de ce qui est tapé : il y est encore.
-    expect(field.selectionStart).toBe('Bonne idée simple'.length);
+    expect(editors.view().state.selection.$from.parentOffset).toBe('Bonne idée simple'.length);
     act(() => flushPendingSaves());
     await settle();
     expect(await find(page, 'n1')).toMatchObject({ text: 'Bonne idée simple' });
@@ -549,6 +550,260 @@ describe('écrire dans un objet', () => {
     expect(editor()).not.toBeNull();
     expect(all('.wb-palette > .icon-btn')[0].getAttribute('aria-pressed')).toBe('true');
     expect(write).not.toHaveBeenCalled();
+  });
+});
+
+describe('texte riche (issue 703)', () => {
+  const rich = [
+    { runs: [{ text: 'Idée', bold: true }] },
+    { list: 'check', runs: [{ text: 'une ' }, { text: 'page', link: { page: 'p1' } }] },
+  ];
+  const styled = { ...note, text: 'Idée\nune page', rich };
+  const open = async (item: Record<string, unknown>) => {
+    const page = await makeBoard([item]);
+    await mount(page);
+    key(canvas(), { key: 'v' });
+    tap(...at(150, 150));
+    return page;
+  };
+
+  it('affiché dans son style ; déplacé, il garde sa mise en forme', async () => {
+    const page = await open(styled);
+    const shown = $('.wb-object[data-id="n1"]')!;
+    expect(shown.querySelector('b')!.textContent).toBe('Idée');
+    expect(shown.querySelector('.wb-line[data-list="check"]')!.textContent).toBe('une page');
+    // Un lecteur d'écran lit le texte en clair.
+    expect(shown.getAttribute('aria-label')).toBe('Post-it : Idée\nune page');
+    key(box()!, { key: 'ArrowRight' });
+    await settle();
+    expect(await find(page, 'n1')).toMatchObject({ rich, text: styled.text });
+  });
+
+  it('sans mise en forme, le texte reste un seul nœud et `rich` n’est pas écrit', async () => {
+    await open(note);
+    expect($('.wb-object[data-id="n1"]')!.innerHTML).toBe('Idée');
+    key(box()!, { key: 'Enter' });
+    type('Idée neuve');
+    key(editor()!, { key: 'Escape' });
+    await settle();
+    expect(written().items).toEqual([{ ...note, text: 'Idée neuve' }]);
+  });
+
+  it('au clavier : raccourcis, barre, et retour au texte sans le fermer', async () => {
+    const page = await open(note);
+    key(box()!, { key: 'Enter' });
+    editors.select(0, 4);
+    expect(key(editor()!, { key: 'i', ctrlKey: true }).defaultPrevented).toBe(true);
+    expect(bar('Italique')!.getAttribute('aria-pressed')).toBe('true');
+    // Pendant l'écriture, la barre a les commandes du texte à la place de celles de l'objet.
+    expect(bar('Supprimer')).toBeUndefined();
+    key(editor()!, { key: 'F10', altKey: true });
+    expect(document.activeElement!.closest('.wb-bar')).not.toBeNull();
+    key(document.activeElement!, { key: 'Escape' });
+    expect(document.activeElement).toBe(editor());
+    click(bar('Liste à cocher'));
+    key(editor()!, { key: 'Enter', ctrlKey: true, shiftKey: true });
+    key(editor()!, { key: 'Enter', ctrlKey: true });
+    await settle();
+    expect(editor()).toBeNull();
+    expect(await find(page, 'n1')).toMatchObject({
+      text: 'Idée',
+      rich: [{ list: 'check', checked: true, runs: [{ text: 'Idée', italic: true }] }],
+    });
+    expect(bar('Supprimer')).toBeDefined();
+  });
+
+  it('le gras de l’objet entier remplace celui de ses mots', async () => {
+    const page = await open(styled);
+    click(bar('Gras'));
+    await settle();
+    const saved = await find(page, 'n1');
+    expect(saved).toMatchObject({ bold: true });
+    expect(JSON.stringify(saved!.rich)).not.toContain('bold');
+  });
+
+  it('un lien se pose sur une page, sort de la barre, et la page supprimée le dit', async () => {
+    const page = await makeBoard([note]);
+    const target = await backend.createPage({
+      parentId: null,
+      title: 'Plan 703',
+      kind: 'document',
+    });
+    useWorkspace.setState({ pages: await backend.listPages() });
+    await mount(page);
+    key(canvas(), { key: 'v' });
+    tap(...at(150, 150));
+    key(box()!, { key: 'Enter' });
+    editors.select(0, 4);
+    click(bar('Lien'));
+    const field = document.querySelector<HTMLInputElement>('.wb-link-picker input')!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, '703');
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    key(field, { key: 'Enter' });
+    expect(document.activeElement).toBe(editor());
+    key(editor()!, { key: 'Escape' });
+    await settle();
+    expect(await find(page, 'n1')).toMatchObject({
+      rich: [{ runs: [{ text: 'Idée', link: { page: target.id } }] }],
+    });
+    expect(await backend.linkSources(target.id)).toEqual([{ pageId: page.id }]);
+    const go = vi.spyOn(useWorkspace.getState(), 'open').mockImplementation(() => {});
+    click(bar('Ouvrir le lien'));
+    expect(go).toHaveBeenCalledWith(target.id, undefined);
+    useWorkspace.setState({ pages: [] });
+    click(bar('Ouvrir le lien'));
+    expect(toasts()).toEqual(['Cette page a été supprimée']);
+  });
+
+  /** Un post-it vide ouvert en écriture. */
+  const openEmpty = async () => {
+    const page = await open({ ...note, text: '' });
+    key(box()!, { key: 'Enter' });
+    return page;
+  };
+  const pasteHtml = (html: string) =>
+    clipboard('paste', editor()!, { 'text/html': html, 'text/plain': 'texte' });
+  const lines = () =>
+    (editors.rich() as { list?: string; checked?: boolean; runs: { text: string }[] }[]).map(
+      ({ list, checked, runs }) => [
+        `${list ?? '-'}${checked ? ' x' : ''}`,
+        runs.map((run) => run.text).join(''),
+      ],
+    );
+
+  it('adresse collée sur un texte choisi : elle en devient le lien', async () => {
+    await open(note);
+    key(box()!, { key: 'Enter' });
+    editors.select(0, 4);
+    clipboard('paste', editor()!, { 'text/plain': 'https://exemple.fr/a' });
+    expect(editors.rich()).toEqual([
+      { runs: [{ text: 'Idée', link: { url: 'https://exemple.fr/a' } }] },
+    ]);
+  });
+
+  describe('au pointeur, sans ouvrir le texte', () => {
+    let under: () => (Element | null)[];
+    beforeEach(() => {
+      document.elementsFromPoint = () => under().filter((element) => element !== null);
+    });
+    afterEach(() => {
+      delete (document as Partial<Document>).elementsFromPoint;
+    });
+
+    it('une case de l’objet choisi se coche ; celle d’un autre, posé dessus, non', async () => {
+      const page = await open(styled);
+      under = () => [$('[data-id="n1"] .wb-check')];
+      tap(...at(150, 150), box()!);
+      await settle();
+      expect(editor()).toBeNull();
+      expect(await find(page, 'n1')).toMatchObject({
+        text: styled.text,
+        rich: [rich[0], { ...rich[1], checked: true }],
+      });
+      const calls = write.mock.calls.length;
+      const other = document.createElement('div');
+      other.className = 'wb-object';
+      other.dataset.id = 'dessus';
+      other.innerHTML = '<span class="wb-check" data-line="1"></span>';
+      $('.wb-objects')!.append(other);
+      under = () => [other.firstElementChild];
+      tap(...at(150, 150), box()!);
+      expect(write).toHaveBeenCalledTimes(calls);
+      expect(editor()).not.toBeNull();
+      other.remove();
+    });
+
+    it('⌘/Ctrl + clic ouvre un lien ; un clic simple, non', async () => {
+      await open({
+        ...styled,
+        rich: [
+          { runs: [{ text: 'Idée', link: { page: 'p1' } }] },
+          { runs: [{ text: 'une page' }] },
+        ],
+      });
+      useWorkspace.setState({ pages: [{ id: 'p1', title: 'Plan' }] as never });
+      const go = vi.spyOn(useWorkspace.getState(), 'open').mockImplementation(() => {});
+      under = () => [$('[data-id="n1"] .wb-link')];
+      const press = (ctrlKey: boolean) =>
+        act(() => void box()!.dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey })));
+      press(false);
+      expect(go).not.toHaveBeenCalled();
+      press(true);
+      expect(go).toHaveBeenCalledWith('p1', undefined);
+      // Le geste n'ouvre pas le texte au passage.
+      drag([at(150, 150)], box()!, { ctrlKey: true });
+      expect(editor()).toBeNull();
+    });
+  });
+
+  it('liste commencée dans un post-it vide : elle le reste une fois écrite', async () => {
+    const page = await openEmpty();
+    click(bar('Liste à puces'));
+    await act(async () => new Promise((resolve) => setTimeout(resolve, TEXT_DELAY + 50)));
+    await settle();
+    expect(await find(page, 'n1')).toMatchObject({
+      text: '',
+      rich: [{ list: 'bullet', runs: [] }],
+    });
+    expect(editors.rich()).toEqual([{ list: 'bullet', runs: [] }]);
+    // Un mot, puis effacé : la puce reste.
+    editors.type(editor()!, [{ list: 'bullet', runs: [{ text: 'un' }] }]);
+    editors.type(editor()!, [{ list: 'bullet', runs: [] }]);
+    await act(async () => new Promise((resolve) => setTimeout(resolve, TEXT_DELAY + 50)));
+    await settle();
+    expect(editors.rich()).toEqual([{ list: 'bullet', runs: [] }]);
+  });
+
+  it('liste collée : sa première ligne en est aussi', async () => {
+    await openEmpty();
+    pasteHtml('<ul><li>un</li><li>deux</li></ul>');
+    expect(lines()).toEqual([
+      ['bullet', 'un'],
+      ['bullet', 'deux'],
+    ]);
+  });
+
+  it('cases collées d’un document Inkoi : une ligne par case, cochées ou non', async () => {
+    await openEmpty();
+    pasteHtml(
+      '<ul data-type="taskList" data-pm-slice="4 4 [&quot;taskList&quot;,null]">' +
+        '<li data-checked="true" data-type="taskItem"><label contenteditable="false"><input type="checkbox" checked="checked"><span></span></label><div><p>fait</p></div></li>' +
+        '<li data-checked="false" data-type="taskItem"><label contenteditable="false"><input type="checkbox"><span></span></label><div><p>à faire</p></div></li></ul>',
+    );
+    expect(lines()).toEqual([
+      ['check x', 'fait'],
+      ['check', 'à faire'],
+    ]);
+  });
+
+  it('copier : le texte brut garde un seul retour entre deux lignes', async () => {
+    await openEmpty();
+    type('a\n\nb\nc');
+    act(() => {
+      const { state } = editors.view();
+      editors.view().dispatch(state.tr.setSelection(new AllSelection(state.doc)));
+    });
+    expect(clipboard('copy', editor()!).store['text/plain']).toBe('a\n\nb\nc');
+  });
+
+  it('mise en forme reçue pendant la frappe : gardée avec ce qui est tapé', async () => {
+    const page = await open(note);
+    key(box()!, { key: 'Enter' });
+    type('Idée simple');
+    write.mockRestore();
+    await backend.writeWhiteboard(page.id, {
+      items: [{ ...note, rich: [{ runs: [{ text: 'Idée', bold: true }] }] }],
+    });
+    await act(async () =>
+      root.render(<WhiteboardView page={await backend.getPage(page.id)} onProbe={() => {}} />),
+    );
+    await settle();
+    expect(editors.rich()).toEqual([{ runs: [{ text: 'Idée', bold: true }, { text: ' simple' }] }]);
+    act(() => flushPendingSaves());
+    await settle();
+    expect(await find(page, 'n1')).toMatchObject({ text: 'Idée simple' });
   });
 });
 
@@ -1115,7 +1370,9 @@ describe('presse-papiers et dépôt', () => {
     const calls = write.mock.calls.length;
     const pasted = clipboard('paste', editor()!, { 'text/plain': 'dans le champ' });
     await settle();
-    expect(pasted.event.defaultPrevented).toBe(false);
+    // L'éditeur le prend pour lui : il est dans le texte, et n'a posé aucun objet.
+    expect(pasted.event.defaultPrevented).toBe(true);
+    expect(shownText()).toContain('dans le champ');
     // Copier dans le champ copie du texte, pas l'objet choisi.
     expect(clipboard('copy', editor()!).event.defaultPrevented).toBe(false);
     expect(write).toHaveBeenCalledTimes(calls);

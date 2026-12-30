@@ -1877,6 +1877,30 @@ objets, images, encre, connecteurs, objets inconnus et fond (`boardTemplates.tes
   être un tableau entier, avec de l'encre répartie sur plusieurs régions.
 - **Pas de modèle avec image ou encre, ni à télécharger** : hors du lot.
 
+## Constats du lot W1.13 (30 décembre 2026)
+
+Texte riche dans un post-it, une forme ou un texte (#703), dans le périmètre confirmé par l'auteur le 28 décembre 2026.
+Aucune décision de cette ADR n'est changée : un champ facultatif de plus (§ 3), schéma 1 et journal inchangés. Le
+format est décrit dans [`docs/formats/whiteboard.md`](../formats/whiteboard.md), « Texte riche ».
+
+- **`text` reste le texte, la mise en forme est à côté** (`rich`). Mettre du Markdown ou du HTML dans `text` aurait
+  montré ses signes à une version d'avant et dans la recherche. Des positions (« gras de 3 à 9 ») se seraient décalées
+  à la première lettre tapée par une version qui ne les connaît pas. `rich` porte donc sa propre copie du texte et se
+  recale sur `text` ; le prix est un texte mis en forme écrit deux fois.
+- **Pas d'attributs dans le `Y.Text`.** Ils auraient fusionné deux mises en forme faites en même temps, mais une version
+  d'avant relit ce `Y.Text` en texte simple, puis réécrit l'objet sans eux dans sa table : au retour, rien ne dirait
+  laquelle des deux copies fait foi. Conséquence assumée : deux appareils qui mettent en forme le même objet en même
+  temps gardent tout le texte, et la mise en forme du dernier.
+- **Une ligne reste une ligne** : une liste est un attribut de ses lignes, sans niveau. Les listes imbriquées ne sont
+  pas dans le périmètre ; un champ de plus sur la ligne les porterait.
+- **Un lien se souligne sans changer de couleur** : la couleur du texte est déjà tenue lisible sur chaque teinte de
+  post-it, l'accent du thème ne l'est pas.
+- **Les exports ne portent pas l'adresse des liens** : la règle du lot W1.5 (« rien d'interne » dans un fichier) reste,
+  et le moteur SVG de pdfmake ne sait pas les écrire. Le texte est souligné, c'est tout.
+- **Vérifié** : 240 objets tirés au hasard (post-its, textes dans cinq polices, six formes ; 1 120 lignes) sont coupés
+  aux mêmes endroits à l'écran et dans la scène, dans Chromium et dans WebKitGTK 2.52. L'écriture (raccourcis, listes
+  tapées, barre) est essayée dans les deux.
+
 ## Amendement du § 7, accepté le 29 décembre 2026 (#704)
 
 - Statut : **accepté** par l'auteur le 29 décembre 2026 (réponse « Accepter variante A », vers 23 h 50 UTC, soit le
@@ -2098,6 +2122,8 @@ n'écoute les points d'un tracé.
 
 ## Ce qui n'a pas été vérifié
 
+- **Le texte riche dans l'application** (#703) : ni WKWebView, ni WebView2, ni un clavier d'écran, ni une méthode de
+  saisie (japonais, accents composés), ni deux vrais appareils avec un coffre (leur fusion est essayée dans le cœur).
 - **Le tableau sur toute la page** (#704) : regardé dans Chromium sans interface, devant le moteur de
   démonstration, à 1 280 et à 390 px, en clair et en sombre. Ni WKWebView, ni WebView2, ni WebKitGTK, ni WebKit ; ni
   un vrai doigt ni un stylet (le pincement parti du titre, le stylet avec « stylet seulement » et les 44 px sont

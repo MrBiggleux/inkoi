@@ -147,7 +147,8 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   stylet seul avec rejet de la paume, annuler /
   rétablir, fond uni, à points, quadrillé ou ligné, mini-carte, plan des cadres, tout au clavier ; **post-its,
   textes, formes de base, cadres, images** (en pièces jointes) **et décorations** (celles des carnets) à poser, déplacer, redimensionner, faire pivoter
-  et empiler, teintes du thème, gras et taille du texte, **barre flottante** de la sélection (teinte, contour ou
+  et empiler, teintes du thème, taille du texte, **texte riche** sur place (gras, italique,
+  barré, listes à puces, numérotées et à cocher, liens vers une page ou le web), **barre flottante** de la sélection (teinte, contour ou
   remplissage, police, aligner, devant ou derrière, supprimer), **collage** d'une image, d'un texte ou d'objets
   copiés d'un tableau, dépôt d'un fichier d'image, onglet Insérer avec **toute la bibliothèque de formes** des
   diagrammes (clic ou glisser) et les **modèles** (rétrospective, analyse SWOT, carte d'empathie, semaine), posés en

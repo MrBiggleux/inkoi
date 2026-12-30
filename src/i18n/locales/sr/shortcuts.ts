@@ -121,5 +121,6 @@ export const shortcuts: Messages['shortcuts'] = {
     whiteboardMove: 'Tabla: pomeranje izabranog objekta (strelice; sa Shift, veći korak)',
     whiteboardEdit: 'Tabla: pisanje u izabranom objektu',
     whiteboardBar: 'Tabla: prelazak na traku izbora',
+    boardCheck: 'Tabla: štikliranje reda liste',
   },
 };

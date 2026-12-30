@@ -228,6 +228,7 @@ export const settings: Messages['settings'] = {
         rowTasks: 'tasks in records',
         search: 'search',
         rowTitles: 'row titles suggested by “[[”',
+        boardLinks: 'whiteboard backlinks',
       },
       run: 'Compact the database',
       running: 'Compacting: your pages stay readable, saving waits until it is done.',

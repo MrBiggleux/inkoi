@@ -295,6 +295,23 @@ export function referenceContent(board: ReferenceBoard): {
 }
 
 /**
+ * Le même tableau, tout son texte mis en forme (issue 703) : un mot sur trois en gras, en italique
+ * ou barré, et une ligne sur deux dans une liste. Le pire cas : personne n'écrit ainsi partout.
+ */
+export const referenceRich = (items: readonly Record<string, unknown>[]) =>
+  items.map((item) => {
+    if (typeof item.text !== 'string' || !item.text) return item;
+    const rich = item.text.split('\n').map((line, n) => ({
+      ...(n % 2 === 0 && { list: ['check', 'bullet', 'number'][(n / 2) % 3] }),
+      runs: (line.match(/\S+\s*/g) ?? []).map((text, i) => ({
+        text,
+        ...(i % 3 === 0 && { [['bold', 'italic', 'strike'][(i / 3) % 3]]: true }),
+      })),
+    }));
+    return { ...item, rich };
+  });
+
+/**
  * Décorations en plus du tableau de référence (#701) : autocollants, washi tapes et tampons. Une
  * moitié est répartie sur tout le plan, comme le reste ; l'autre est serrée autour de la vue de
  * départ, là où passent le déplacement et le zoom du banc : le pire cas à l'écran.

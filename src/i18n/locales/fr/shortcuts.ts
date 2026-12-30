@@ -120,5 +120,6 @@ export const shortcuts = {
     whiteboardMove: 'Tableau blanc : déplacer l’objet choisi (flèches ; avec Maj, grand pas)',
     whiteboardEdit: 'Tableau blanc : écrire dans l’objet choisi',
     whiteboardBar: 'Tableau blanc : aller à la barre de la sélection',
+    boardCheck: 'Tableau blanc : cocher la ligne d’une liste',
   },
 };

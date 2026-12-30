@@ -1,5 +1,12 @@
 import { pace } from './pace';
-import type { FontSpec, Scene, SceneArt, SceneOp } from './scene';
+import {
+  spanRules,
+  type FontSpec,
+  type Scene,
+  type SceneArt,
+  type SceneOp,
+  type TextSpan,
+} from './scene';
 import { inkPath, patternStep, patternTile } from './sceneSvg';
 
 /*
@@ -23,7 +30,8 @@ export interface PaintOptions {
   signal?: AbortSignal;
 }
 
-export const cssFont = (font: FontSpec) => `${font.weight} ${font.size}px ${font.family}`;
+export const cssFont = (font: FontSpec) =>
+  `${font.italic ? 'italic ' : ''}${font.weight} ${font.size}px ${font.family}`;
 
 /** Pose une image comme `object-fit: cover` : remplie, centrée, coupée. */
 function cover(
@@ -89,9 +97,10 @@ export class ScenePainter {
         ctx.strokeText(line.text, line.x, line.y);
       }
       ctx.fillStyle = op.fill;
-      ctx.fillText(line.text, line.x, line.y);
+      const start = op.anchor === 'middle' ? line.x - line.width / 2 : line.x;
+      if (line.spans) this.spans(line.spans, start, line.y);
+      else ctx.fillText(line.text, line.x, line.y);
       if (op.underline) {
-        const start = op.anchor === 'middle' ? line.x - line.width / 2 : line.x;
         ctx.fillRect(
           start,
           line.y + op.font.size * 0.1,
@@ -100,6 +109,21 @@ export class ScenePainter {
         );
       }
     }
+  }
+
+  /** Morceaux d'une ligne de texte riche, bout à bout, chacun dans sa police. */
+  private spans(spans: readonly TextSpan[], x: number, y: number) {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.textAlign = 'left';
+    for (const span of spans) {
+      ctx.font = cssFont(span.font);
+      ctx.fillText(span.text, x, y);
+      for (const rule of spanRules(span, x, y))
+        ctx.fillRect(rule.x, rule.y, span.width, rule.height);
+      x += span.width;
+    }
+    ctx.restore();
   }
 
   /**

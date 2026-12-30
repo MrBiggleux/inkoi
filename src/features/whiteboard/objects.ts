@@ -13,6 +13,7 @@ import {
   type ObjectKind,
   type RawItem,
 } from './model';
+import { alignRich, isReadable, sameRich, withoutBold, writeRich, type RichText } from './richText';
 
 /*
  * Objets du tableau blanc (ADR 0023 § 3, lot W1.3) : post-its, formes, textes, cadres et images,
@@ -371,13 +372,40 @@ export function restyleObject(object: BoardObject, style: ObjectStyle): BoardObj
     raw[key] = value;
     changed = true;
   }
+  // Le gras de l'objet entier remplace celui de ses mots : sinon il laisserait des trous.
+  if (style.bold !== undefined && object.rich) {
+    const rich = withoutBold(object.rich);
+    if (!sameRich(rich, object.rich)) {
+      setRich(raw, rich);
+      changed = true;
+    }
+  }
   return changed ? reread(raw, object) : object;
 }
 
-/** Le texte d'un objet (le titre d'un cadre), changé. */
-export function retextObject(object: BoardObject, text: string): BoardObject {
-  if (object.text === text) return object;
-  return reread({ ...object.raw, [object.kind === 'frame' ? 'title' : 'text']: text }, object);
+/** Écrit la mise en forme d'un texte ; sans elle, le champ part. */
+function setRich(raw: RawItem, rich: RichText | null) {
+  const stored = writeRich(rich);
+  if (stored) raw.rich = stored;
+  else delete raw.rich;
+}
+
+/**
+ * Le texte d'un objet (le titre d'un cadre), changé. `rich` : sa mise en forme (issue 703) ; sans
+ * elle, celle d'avant est recalée. Une mise en forme que cette version ne lit pas reste
+ * enregistrée tant qu'on n'en donne pas une autre ; une mise en forme périmée, dont une version
+ * d'avant a remplacé tout le texte, part avec cette écriture (et ses liens, des rétroliens).
+ */
+export function retextObject(
+  object: BoardObject,
+  text: string,
+  rich: RichText | null = object.rich && alignRich(object.rich, text),
+): BoardObject {
+  const restyled = object.kind !== 'frame' && !sameRich(rich, object.rich);
+  if (object.text === text && !restyled) return object;
+  const raw = { ...object.raw, [object.kind === 'frame' ? 'title' : 'text']: text };
+  if (restyled || (!rich && isReadable(raw.rich))) setRich(raw, rich);
+  return reread(raw, object);
 }
 
 /** L'objet porte-t-il un texte que l'on tape ? */

@@ -151,11 +151,17 @@ async function loadFonts(board: Board, look: SceneLook) {
   const marks = new Set<string>(' ');
   for (const object of board.objects) for (const mark of object.text) marks.add(mark);
   for (const connector of board.connectors) for (const mark of connector.label) marks.add(mark);
+  const slanted = board.objects.some((o) => o.rich?.some((l) => l.runs.some((r) => r.italic)));
   const sample = [...marks].join('').slice(0, 4000);
   await Promise.all(
     [...families].flatMap((family) =>
-      ([400, 600, 700] as const).map((weight) =>
-        document.fonts.load(cssFont({ family, size: 16, weight }), sample).catch(() => []),
+      ([400, 600, 700] as const).flatMap((weight) =>
+        // L'italique (texte riche) seulement s'il sert : Literata et Fraunces ont le leur.
+        (slanted ? [false, true] : [false]).map((italic) =>
+          document.fonts
+            .load(cssFont({ family, size: 16, weight, italic }), sample)
+            .catch(() => []),
+        ),
       ),
     ),
   );

@@ -13,7 +13,7 @@ type PdfMake = typeof import('pdfmake/build/pdfmake');
  * nom de fichier que donne la famille, qu'il ne sait pas lire dans son système de fichiers
  * virtuel : la police reste celle d'avant, et le gras ne vient jamais. pdfkit garde chaque police
  * déjà chargée sous son nom PostScript : cette famille donne ces noms-là, et un texte du document
- * en Roboto, maigre et gras (`svgFontLoaders`), les charge avant que le SVG ne se dessine.
+ * en Roboto, dans ses quatre styles (`svgFontLoaders`), les charge avant que le SVG ne se dessine.
  */
 export const SVG_ROBOTO = 'InkoiSvgRoboto';
 const SVG_ROBOTO_FILES = {
@@ -24,16 +24,19 @@ const SVG_ROBOTO_FILES = {
 };
 
 /**
- * Textes vides du document qui chargent Roboto, maigre et gras, pendant la mise en page (qui
+ * Textes vides du document qui chargent Roboto, maigre et gras, droit et italique, pendant la mise en page (qui
  * passe avant le dessin) : à joindre au contenu d'un document dont un SVG porte des textes.
  */
 export const svgFontLoaders = (): Content[] =>
-  [false, true].map((bold) => ({
-    text: ' ',
-    bold,
-    fontSize: 1,
-    absolutePosition: { x: 0, y: 0 },
-  }));
+  [false, true].flatMap((bold) =>
+    [false, true].map((italics) => ({
+      text: ' ',
+      bold,
+      italics,
+      fontSize: 1,
+      absolutePosition: { x: 0, y: 0 },
+    })),
+  );
 
 let pdfMakeLoader: Promise<PdfMake> | null = null;
 

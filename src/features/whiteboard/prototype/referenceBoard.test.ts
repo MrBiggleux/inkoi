@@ -10,6 +10,7 @@ import {
   referenceBoard,
   referenceContent,
   referenceDecorations,
+  referenceRich,
   REGION_COLS,
   REGION_ROWS,
 } from './referenceBoard';
@@ -61,6 +62,12 @@ describe('le tableau de référence dans une page Tableau blanc', () => {
     expect(decorations).toHaveLength(200);
     expect(decorations.every((object) => object.kind === 'decoration')).toBe(true);
     expect(read.objects.some(({ id }) => id === decorations[0].id)).toBe(false);
+    // Mis en forme par le banc, tout texte se lit comme tel, et reste le même texte en clair.
+    const rich = readItems(referenceRich(content.items)).objects;
+    expect(rich.map((object) => object.text)).toEqual(read.objects.map((object) => object.text));
+    const written = rich.filter((object) => object.kind !== 'frame' && object.text);
+    expect(written.length).toBeGreaterThan(1000);
+    expect(written.every((object) => object.rich)).toBe(true);
     // Une image se place par son centre : sa boîte lue est celle du tableau de référence.
     const image = board.boxes.find((b) => b.kind === 'image')!;
     expect(read.objects.find((o) => o.id === image.id)).toMatchObject({

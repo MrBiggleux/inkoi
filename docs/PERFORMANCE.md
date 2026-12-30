@@ -1031,6 +1031,35 @@ catalogue et poser un modèle ne doivent pas se sentir.
 Le coût du catalogue est celui de quatre cartes de plus (15 à 35 ms en développement, dans la variation d'une série
 à l'autre), pas celui des croquis.
 
+## Tableau blanc : texte riche (lot W1.13, #703, 30 décembre 2026)
+
+Le tableau de référence de l'ADR 0023 § 6, avant le lot, après, puis après avec **tout son texte mis en forme**
+(`measure.mjs --rich` : un mot sur trois en gras, en italique ou barré, une ligne sur deux dans une liste ; personne
+n'écrit ainsi partout). Trois passages de chaque, alternés, même serveur, build de production, densité 1. Conteneur Linux
+**sans GPU** (Chromium, SwiftShader) ; ni les WebView de l'application, ni son IPC : aucune cible n'est déclarée tenue
+pour l'application.
+
+| Mesure (cible de l'ADR 0023 § 6)             | Avant        | Après           | Après, tout en texte riche |
+| -------------------------------------------- | ------------ | --------------- | -------------------------- |
+| Ouverture, premier rendu (< 400 ms)          | 56–86 ms     | 52–102 ms       | 65–102 ms                  |
+| Ouverture, vue lue et peinte                 | 105–150 ms   | 90–142 ms       | 116–150 ms                 |
+| Déplacement : intervalle p95, images > 50 ms | 16,8 ms, 0   | 16,7 ms, 0      | 16,7–16,8 ms, 0            |
+| Zoom : intervalle p95, images > 50 ms        | 16,8 ms, 0   | 16,7–16,8 ms, 0 | 16,7–16,8 ms, 0            |
+| « Tout afficher », première fois (< 200 ms)  | 300–374 ms   | 315–336 ms      | 376–404 ms                 |
+| « Tout afficher », régions déjà lues         | 29–32 ms     | 26–30 ms        | 26–31 ms                   |
+| Latence du trait, p95 (< 16 ms)              | 17,1–17,7 ms | 17,2–18,0 ms    | 17,4–17,6 ms               |
+| Nœuds du DOM, vue de départ                  | 458          | 465             | 486                        |
+
+- **L'écart est dans le bruit** des passages, sauf « Tout afficher » avec tout le texte mis en forme : 50 ms de plus
+  environ, le recalage et la lecture de `rich` pour tous les objets. La cible de 200 ms n'était déjà pas tenue sur ce
+  poste, ni celle du trait (rendu logiciel), avant comme après.
+- **Un objet sans mise en forme ne paie rien** : un seul nœud de texte, comme avant.
+- **Rétroliens, dans le cœur** : sur un tableau de 22 000 post-its qui portent tous un lien (essai `ignored`
+  `links_of_a_large_board`, en `--release`), écrire un post-it prend 168 à 175 ms sans toucher à ses liens et 167 à
+  194 ms en posant ou en retirant un lien, encore cité ailleurs ou non. Ce temps est celui de l'état de l'enveloppe, qui
+  tient ici 22 000 objets (le tableau de référence en a 2 000) ; la tenue des liens est dans le bruit.
+- **L'éditeur** (12 Ko, plus ProseMirror, déjà découpé pour les documents) se charge après l'ouverture du tableau.
+
 ## Tableau blanc : décorations (lot W1.11, #701, 29 décembre 2026)
 
 Le tableau de référence de l'ADR 0023 § 6, sans puis avec **200 décorations en plus** (autocollants, washi tapes,

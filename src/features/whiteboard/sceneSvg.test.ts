@@ -189,3 +189,56 @@ describe('motif du fond', () => {
     expect(patternTile('grid', 32, 1)).toBe('M0,0 H32 V1 H0 Z M0,0 H1 V32 H0 Z');
   });
 });
+
+describe('texte riche (issue 703)', () => {
+  const content = {
+    items: [
+      {
+        id: 'n',
+        type: 'note',
+        x: 0,
+        y: 0,
+        width: 400,
+        height: 100,
+        bold: true,
+        text: 'un deux trois',
+        rich: [
+          {
+            runs: [
+              { text: 'un', bold: false },
+              { text: ' deux', italic: true, link: { page: 'page-secrete' } },
+              { text: ' trois', strike: true },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  const spans = (svg: string) =>
+    [...svg.matchAll(/<tspan([^>]*)>([^<]*)<\/tspan>/g)].map(([, attrs, text]) => [
+      attrs.trim(),
+      text,
+    ]);
+
+  it('une ligne, ses morceaux à la suite dans leur style ; aucun identifiant de page', async () => {
+    const svg = await svgOf(content);
+    expect(spans(svg)).toEqual([
+      [expect.stringMatching(/^x="12" y="[\d.]+" font-weight="normal"$/), 'un'],
+      ['font-weight="bold" font-style="italic"', ' deux'],
+      ['font-weight="bold"', ' trois'],
+    ]);
+    expect(svg).not.toContain('page-secrete');
+    // Lien souligné, texte barré : deux traits.
+    expect(svg.match(/<rect[^>]*fill="#[0-9a-f]+"\/>/g)!.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('PDF : chaque morceau à sa place, sans ses espaces de tête (son moteur les retire)', async () => {
+    const scene = buildScene(layBoard(readBoard(content)), { kind: 'board' });
+    const svg = await sceneSvg(scene, { pdf: { text: (value) => value } });
+    const placed = spans(svg);
+    expect(placed.map(([, text]) => text)).toEqual(['un', 'deux', 'trois']);
+    const x = placed.map(([attrs]) => Number(/x="([\d.]+)"/.exec(attrs)![1]));
+    // 10 par lettre, 10,5 en gras : après « un », une espace en gras, puis « deux ».
+    expect(x).toEqual([12, 42.5, 95]);
+  });
+});

@@ -20,6 +20,7 @@ import { SHAPE_DRAG_TYPE } from '@/features/diagram/library';
 import { fitRect } from './geometry';
 import { boardTemplate, groupBox } from './templates';
 import { frame, note, stroke, stubCanvas, stubFrames } from './test-fixtures/board';
+import { trackEditors } from './test-fixtures/editor';
 import { WhiteboardView, type BoardProbe } from './WhiteboardView';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -540,6 +541,38 @@ describe('l’en-tête finit d’arriver après l’ouverture (navigateur d’un
     root = createRoot(host);
     await mount(await backend.getPage(page.id));
     expect(view()).toEqual(first);
+  });
+
+  it('écrire dans un post-it, dans un livre : la vue ne bouge ni pendant, ni à la réouverture', async () => {
+    const editors = await trackEditors();
+    const item = { ...note, x: 0, y: 0, text: '' };
+    const page = await makeBoard([item]);
+    localStorage.setItem(VIEWS, JSON.stringify({ [page.id]: [100, 100, 1, 1] }));
+    await mount(page);
+    growHead(TALL);
+    const first = view();
+    for (const text of ['un', 'deux']) {
+      const [x, y] = [100 + view().tx, 100 + view().ty];
+      key(canvas(), { key: 'v' });
+      point('pointerdown', x, y);
+      point('pointerup', x, y);
+      await settle();
+      key($('.lasso-box')!, { key: 'Enter' });
+      const field = $('.wb-editor')!;
+      key(field, { key: '-' });
+      editors.type(field, [{ list: 'bullet', runs: [{ text }] }]);
+      // L'en-tête qui grandit encore ne prend pas la vue pour celle de l'ouverture.
+      growHead(TALL + 40);
+      expect(view(), text).toEqual(first);
+      growHead(TALL);
+      key(field, { key: 'a' });
+      // Quitté en pleine frappe : le texte part, la vue reste celle que l'on voyait.
+      await reopen(await backend.getPage(page.id));
+      expect(kept(page), text).toEqual([100, 100, 1]);
+      growHead(TALL);
+      expect(view(), text).toEqual(first);
+      expect($('.wb-line[data-list="bullet"]')!.textContent).toBe(text);
+    }
   });
 
   it('ouvert sur un cadre depuis un document, puis rouvert par l’arborescence : la vue du cadre est gardée', async () => {
