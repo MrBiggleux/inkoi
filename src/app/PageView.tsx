@@ -70,7 +70,16 @@ const WhiteboardView = lazy(() =>
   import('@/features/whiteboard/WhiteboardView').then((m) => ({ default: m.WhiteboardView })),
 );
 
-function Editor({ page, rowId }: { page: Page; rowId: string | null }) {
+function Editor({
+  page,
+  rowId,
+  head,
+}: {
+  page: Page;
+  rowId: string | null;
+  /** En-tête de la page, pour la vue qui le pose sur son canevas (tableau blanc). */
+  head?: ReactNode;
+}) {
   // Type ou schéma d'une version plus récente (#94) : aucun éditeur, donc aucune réécriture.
   if (isReadOnlyPage(page)) return <ReadOnlyPage page={page} />;
   switch (page.kind) {
@@ -88,7 +97,7 @@ function Editor({ page, rowId }: { page: Page; rowId: string | null }) {
     case 'diagram':
       return <DiagramEditor page={page} />;
     case 'whiteboard':
-      return <WhiteboardView page={page} />;
+      return <WhiteboardView page={page} head={head} />;
     case 'portfolio':
       return <PortfolioView page={page} />;
     case 'book':
@@ -266,7 +275,8 @@ export function PageView() {
     // de plus ; l'écriture, elle, part en microtâche, hors du rendu.
     setSeenCoverNonce(coverNonce);
     const { pageId, cover } = useCoverRequest.getState();
-    if (page && pageId === page.id) {
+    // Un tableau blanc n'a pas de couverture (ADR 0023 § 7) : la demande n'écrit rien.
+    if (page && pageId === page.id && !isCanvasPage(page)) {
       setPage({ ...page, cover });
       queueMicrotask(() => void update(page.id, { cover }));
     }
@@ -318,7 +328,15 @@ export function PageView() {
     if (open && open.pageId !== currentId) useVersions.getState().closePreview();
   }, [currentId]);
 
-  const titleOnCover = !!page?.cover?.title;
+  /*
+   * Tableau blanc (ADR 0023 § 7, amendement du 29 décembre 2026) : le canevas occupe toute la
+   * surface de la page, l'en-tête est posé dessus, et la page n'a pas de couverture. Celle qui
+   * est enregistrée (tableau né d'un diagramme, version d'avant) reste dans les données : elle
+   * n'est ni affichée, ni réécrite.
+   */
+  const onCanvas = !!page && isCanvasPage(page) && !rowPage;
+  const cover = onCanvas ? null : (page?.cover ?? null);
+  const titleOnCover = !!cover?.title;
   const wide =
     page?.kind === 'database' ||
     page?.kind === 'spreadsheet' ||
@@ -351,7 +369,7 @@ export function PageView() {
   return (
     <div
       ref={scroller}
-      className="page-scroll page-look"
+      className={`page-scroll page-look${onCanvas ? ' page-canvas' : ''}`}
       onScroll={onScroll}
       style={look.style}
       {...data}
@@ -362,14 +380,8 @@ export function PageView() {
       <SheetFrame on={sheet}>
         {/* Hors de l'article : la couverture prend toute la largeur, quelle que soit celle du texte. */}
         {/* Une ligne en pleine page a son propre bandeau (`RowPage`), pas celui de sa base. */}
-        {page?.cover && !rowPage && (
-          <PageBanner
-            key={page.id}
-            page={page}
-            cover={page.cover}
-            onChange={changeCover}
-            wide={wide}
-          >
+        {page && cover && !rowPage && (
+          <PageBanner key={page.id} page={page} cover={cover} onChange={changeCover} wide={wide}>
             {/* Titre sur la couverture : l'en-tête quitte l'article pour se poser sur le bandeau. */}
             {titleOnCover && <PageHeader page={page} onCoverChange={changeCover} onCover />}
           </PageBanner>
@@ -387,7 +399,7 @@ export function PageView() {
               className={
                 rowPage
                   ? 'page-host'
-                  : `page page-${page.kind}${wide ? ' wide' : ''}${page.cover ? ' has-cover' : ''}${titleOnCover ? ' title-on-cover' : ''}`
+                  : `page page-${page.kind}${wide ? ' wide' : ''}${onCanvas ? ' on-canvas' : ''}${cover ? ' has-cover' : ''}${titleOnCover ? ' title-on-cover' : ''}`
               }
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
@@ -397,22 +409,41 @@ export function PageView() {
               exit={{ opacity: 0, transition: { duration: 0 } }}
             >
               {/* En-tête de la page ; une ligne en pleine page a le sien (`RowHead`). */}
-              {!titleOnCover && !rowPage && <PageHeader page={page} onCoverChange={changeCover} />}
+              {/* Tableau blanc : c'est sa vue qui le pose, sur le canevas (`head`, plus bas). */}
+              {!titleOnCover && !rowPage && !onCanvas && (
+                <PageHeader page={page} onCoverChange={changeCover} />
+              )}
               {/* Titre sur la couverture : la description ouvre la page, sous le bandeau. */}
               {titleOnCover && !rowPage && <PageTags pageId={page.id} />}
               {titleOnCover && !rowPage && (
                 <PageDescription pageId={page.id} className="below-cover" />
               )}
               {/* Entrée du journal (#110) : humeur, météo, photo et dessin sous le titre. */}
-              <JournalHeader pageId={page.id} kind={page.kind} />
+              {!onCanvas && <JournalHeader pageId={page.id} kind={page.kind} />}
               {/* Log du bullet journal (#114) : index, registre futur, mois, jour, voisins. */}
-              <LogNav pageId={page.id} />
+              {!onCanvas && <LogNav pageId={page.id} />}
               {/* Partie d'un livre : position, précédente, suivante, mode lecture. */}
-              <BookPartNav pageId={page.id} place="top" />
+              {!onCanvas && <BookPartNav pageId={page.id} place="top" />}
               <Suspense fallback={<div className="loading-bar" />}>
-                <Editor page={page} rowId={rowPage ? rowId : null} />
+                <Editor
+                  page={page}
+                  rowId={rowPage ? rowId : null}
+                  head={
+                    onCanvas ? (
+                      // Tout ce qu'une page pose au-dessus de son contenu : la vue le pose sur
+                      // son canevas. Les cartes du bas (partie précédente, suivante) n'ont plus de
+                      // bas de page où se poser : le navigateur du haut porte les deux.
+                      <>
+                        <PageHeader page={page} onCoverChange={changeCover} onCanvas />
+                        <JournalHeader pageId={page.id} kind={page.kind} />
+                        <LogNav pageId={page.id} />
+                        <BookPartNav pageId={page.id} place="top" />
+                      </>
+                    ) : undefined
+                  }
+                />
               </Suspense>
-              <BookPartNav pageId={page.id} place="bottom" />
+              {!onCanvas && <BookPartNav pageId={page.id} place="bottom" />}
             </motion.article>
           ) : failure && failure.id === currentId ? (
             <motion.div
@@ -449,6 +480,12 @@ export function PageView() {
     </div>
   );
 }
+
+/**
+ * Page dont la vue occupe toute la surface, en-tête posé dessus : le tableau blanc que cette
+ * version sait ouvrir. Un tableau d'une version plus récente (#94) garde la page ordinaire.
+ */
+const isCanvasPage = (page: Page) => page.kind === 'whiteboard' && !isReadOnlyPage(page);
 
 /** Même couverture, à l'ordre des clés près (lue du moteur ou gardée par l'interface). */
 function sameCover(a: Cover | null, b: Cover | null): boolean {

@@ -375,6 +375,22 @@
 .info-board p {
   margin: 0;
 }
+/* Type et date du tableau, puis ses étiquettes et sa description : l'en-tête posé sur le canevas
+   ne les porte pas (ADR 0023 § 7). */
+.info-board-meta,
+.info-board-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 0.75rem;
+}
+.info-board :is(.page-tags, .page-description, .page-description-editor) {
+  margin: 0;
+}
+.info-board :is(.page-description, .page-description-editor) {
+  font-size: 0.8125rem;
+}
 .info-board-frames {
   margin: 0;
   padding: 0;

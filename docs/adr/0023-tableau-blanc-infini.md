@@ -14,7 +14,9 @@
   de fichier. **Constats du lot W1.3** (#621, 17 décembre 2026) : les objets, la règle « l'encre au-dessus des
   objets » et ce qu'elle change au § 3, à confirmer par l'auteur. **Constats du lot W1.4** (#622, 17 décembre 2026) : les connecteurs, le bout disparu dit par le cœur sans rien enregistrer, le dernier point connu réécrit
   avec ses objets, la bibliothèque de formes. **Constats du lot W1.7** (#625, 28 décembre 2026) : le bloc d'un
-  document, une référence et rien d'autre, et ses six points, tranchés par l'auteur le même jour.
+  document, une référence et rien d'autre, et ses six points, tranchés par l'auteur le même jour. **Amendement du § 7
+  accepté** le 29 décembre 2026 (#704, « Accepter variante A ») : canevas sur toute la surface de la page, en-tête
+  posé dessus, pas de couverture ; en fin de fichier, avec les **constats du lot W1.14**.
 - Épique : aucune encore. Les lots du § 9 entreront à part dans `scripts/github/backlog.mjs` et la
   [ROADMAP](../ROADMAP.md), avec l'accord de l'auteur, sous un code libre (`W1` est proposé).
 - Révise : l'ADR [0008](0008-bibliotheques-de-diagrammes.md) pour son tableau blanc (« React Flow pour tout, encre et
@@ -700,8 +702,13 @@ mesures.
 
 ### 7. La place dans l'interface (ADR 0019, docs/UI.md)
 
-- **Le canevas occupe la surface de la page** (`.main`) : page large comme un diagramme (`PageView.tsx`, `wide`),
-  en-tête de la page gardé (titre, fil d'Ariane), aucune barre de plus au-dessus.
+- **Le canevas occupe toute la surface de la page** (`.main`), d'un bord arrondi à l'autre, sans gouttière ni cadre.
+  **L'en-tête de la page est posé sur le canevas**, sans fond ni trait, et ne retient le pointeur que sur ses
+  commandes : on dessine sous le titre. Aucune barre de plus au-dessus. _Amendement du 29 décembre 2026, accepté par
+  l'auteur ce jour-là (#704)_ ; le texte d'avant (« page large comme un diagramme […], en-tête de la page gardé
+  (titre, fil d'Ariane) ») et le détail sont en fin de fichier, « Amendement du § 7 ».
+- **Un tableau blanc n'a pas de couverture** (même amendement) : aucune entrée, rien d'affiché ; une couverture déjà
+  enregistrée reste dans les données.
 - **Outils** : une palette compacte posée sur le canevas, en bas au centre (à gauche sur un écran étroit), à
   `var(--control-h)` et 44 px au doigt : sélection, main, stylo, surligneur, gomme, lasso, post-it, forme, texte,
   connecteur. La couleur et l'épaisseur s'ouvrent depuis l'outil choisi, en popover. C'est du contenu, comme la barre
@@ -1870,8 +1877,236 @@ objets, images, encre, connecteurs, objets inconnus et fond (`boardTemplates.tes
   être un tableau entier, avec de l'encre répartie sur plusieurs régions.
 - **Pas de modèle avec image ou encre, ni à télécharger** : hors du lot.
 
+## Amendement du § 7, accepté le 29 décembre 2026 (#704)
+
+- Statut : **accepté** par l'auteur le 29 décembre 2026 (réponse « Accepter variante A », vers 23 h 50 UTC, soit le
+  30 à l'heure de Paris), proposé le même jour avec une maquette sur l'écran réel, devant le moteur de
+  démonstration. L'accord porte sur le texte ci-dessous, sur la **variante A** de la lisibilité (un voile du fond de
+  la page derrière chaque morceau ; la variante B, un texte détouré sans voile, est écartée) et sur les propositions
+  qui l'accompagnaient, reprises dans les « Constats du lot W1.14 ». Livré par le lot W1.14.
+
+**La demande** (auteur, 28 décembre 2026) : « j'aimerais que le tableau blanc couvre toute la zone de contenu, y
+compris le titre. Je ne pense pas qu'il soit intéressant d'y mettre une couverture par exemple, et les informations
+d'en-têtes pourraient être affichées en transparence afin de maximiser l'espace d'affichage ».
+
+**La phrase remplacée** (§ 7, premier point) : « Le canevas occupe la surface de la page (`.main`) : page large comme
+un diagramme (`PageView.tsx`, `wide`), en-tête de la page gardé (titre, fil d'Ariane), aucune barre de plus
+au-dessus. »
+
+**Le texte accepté** (écrit dans le § 7) :
+
+- **Le canevas occupe toute la surface de la page** (`.main`), d'un bord arrondi à l'autre, sans gouttière ni cadre.
+  **L'en-tête de la page est posé sur le canevas**, sans fond ni trait, et ne retient le pointeur que sur ses
+  commandes : on dessine sous le titre. Aucune barre de plus au-dessus.
+- **Un tableau blanc n'a pas de couverture.**
+
+Le reste du § 7 ne change pas (palette, barre de sélection, panneau de droite, zoom, état vide, coque teintée). Le
+diagramme et les autres types de page gardent leur en-tête et leurs gouttières. Une page écrite par une version plus
+récente (`isReadOnlyPage`) ne montre pas de canevas : elle garde l'en-tête ordinaire.
+
+### Ce que devient chaque élément de l'en-tête
+
+| Élément                                               | Avant                  | Depuis                                                                                                                                               |
+| ----------------------------------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Fil d'Ariane                                          | au-dessus du titre     | **reste visible**, posé sur le canevas, quand la page a un parent                                                                                    |
+| Icône                                                 | tuile de 54 px         | **reste visible**, à la hauteur d'une commande (`--control-h`), devant le titre ; un appui ouvre le sélecteur, comme avant                           |
+| Titre                                                 | plusieurs lignes       | **reste visible**, au même endroit, **modifiable sur place** ; une seule ligne, finie par des points de suspension ; entier pendant qu'on le modifie |
+| Menu « … »                                            | à droite               | **reste visible**, à droite                                                                                                                          |
+| Pastille du type                                      | sous le titre          | **onglet Infos**                                                                                                                                     |
+| Date de modification                                  | sous le titre          | **onglet Infos**                                                                                                                                     |
+| Étiquettes                                            | sous le titre          | **onglet Infos** (lecture et modification) ; « Étiquettes » du menu « … » ouvre l'onglet                                                             |
+| Description                                           | sous le titre          | **onglet Infos** (lecture et modification) ; « Description » du menu « … » ouvre l'onglet                                                            |
+| Boutons d'ajout (étiquettes, description, couverture) | au survol de l'en-tête | étiquettes et description : menu « … » et onglet Infos ; **couverture : retirée** pour ce type                                                       |
+
+Les éléments visibles **s'effacent** pendant un geste sur le canevas (tracé, déplacement d'objet ou de la vue,
+pincement, molette) et quand la sélection passe dessous ; ils reviennent après le geste. Un en-tête effacé ne retient
+pas le pointeur et **reste dans l'ordre de tabulation** ; il ne s'efface jamais tant que le focus du clavier est
+dedans. Sous « réduire les animations », il disparaît et revient sans transition.
+
+**Lisibilité sans fond** (variante A). Chaque morceau (fil d'Ariane, titre et son icône, menu) porte un voile du
+fond de la page derrière lui seul, à 82 %, écrit avec les jetons de la page ; en contraste élevé, un fond plein et
+un trait. L'espace entre les morceaux reste au canevas, pour l'œil comme pour le pointeur.
+
+### La couverture déjà enregistrée
+
+Une couverture enregistrée sur un tableau (avec ou sans « titre sur la couverture ») **reste dans les données** :
+elle n'est ni affichée, ni réécrite, ni effacée, y compris après un changement de titre ou une synchronisation ; elle
+part toujours dans les exports de données et le coffre. Le titre d'une page « titre sur la couverture » s'affiche à
+la place commune. « Ajouter une couverture » sort du menu « … » et de l'en-tête pour ce type. La carte d'une page
+(aperçu d'un lien, d'une sous-page) ne dessine plus la couverture d'un tableau. La **couverture de bibliothèque**
+(le dos et le plat du livre, `appearance.cover`) est un autre objet : elle n'est pas touchée.
+
+### La vue
+
+- « Tout afficher », le zoom sur la sélection, l'ouverture sur un cadre et la première vue cadrent dans la zone
+  libre **sous l'en-tête** : rien n'arrive dessous.
+- **Vue enregistrée** (`viewMemory.ts`, point du monde au centre de l'écran et zoom) : le format ne change pas. Le
+  point enregistré se lit désormais au milieu de la zone libre sous l'en-tête, qui est aussi, à quelques pixels près,
+  le milieu de l'ancien canevas. À la première ouverture après la mise à jour, le zoom et la position horizontale ne
+  bougent pas ; le contenu remonte de 27 px à 1 280 px et de 20 px à 390 px pour un en-tête sans étiquettes ni
+  description (davantage si l'ancien en-tête en portait), et tout ce qui était visible le reste, hors de l'en-tête.
+- **Fenêtre basse** : la page ne défile jamais ; le canevas prend la hauteur qui reste, sans hauteur minimale.
+
+## Constats du lot W1.14 (30 décembre 2026)
+
+Le lot W1.14 (#704) livre l'amendement du § 7 : le canevas sur toute la surface de la page, l'en-tête posé dessus,
+pas de couverture. Aucun format enregistré ne change, aucun schéma, aucune commande, aucune dépendance ; le cœur
+n'est pas touché, le moteur de démonstration non plus. Ce constat dit ce que l'amendement est devenu dans le code,
+les choix acceptés avec lui, ceux que le lot a faits seul, et ce qui reste à trancher (repris dans la PR du lot,
+« À décider »).
+
+**Ce qui est fait comme écrit.** `.page-scroll` n'a plus de gouttière ni de défilement pour un tableau, le canevas
+remplit `.main` sans cadre, à ses coins arrondis ; le fond et son motif vont jusqu'aux bords ; la coque garde la
+teinte de la page (aucune variable de plus, rien sur `:root`). L'en-tête est rendu par `PageView` et posé par la vue
+(`head`), avant le canevas dans le document : l'ordre de tabulation est en-tête, canevas, palette. Il porte le fil
+d'Ariane, l'icône, le titre et le menu « … » ; le type, la date, les étiquettes et la description sont dans l'onglet
+Infos (`BoardInfo`), où ils se lisent et se modifient, et « Description » ou « Étiquettes » du menu ouvrent cet
+onglet. Quand on y ferme un champ (Échap, validation), le focus revient au bouton d'ajout ou à ce qui vient d'être écrit, jamais sur `<body>`. Aucune entrée de couverture, bandeau jamais dessiné, classes `has-cover` et `title-on-cover` jamais
+posées ; la couverture enregistrée n'est ni lue pour l'affichage, ni réécrite. Une page d'une version plus récente
+(`isReadOnlyPage`), une ligne de base en pleine page, l'aperçu d'une version, le bloc d'un document et la fenêtre du
+prototype ne passent pas par là : ils ne changent pas.
+
+**Choix acceptés avec l'amendement** (29 décembre 2026).
+
+- **Pointeur.** La bande de l'en-tête ne prend pas le pointeur ; ses morceaux le prennent. Un appui qui commence sur
+  le titre modifie le titre (souris, doigt, stylet) ; entre le titre et le menu, il va au canevas ; un tracé parti
+  du canevas passe sous le titre, tous ses points écrits.
+- **Effacement.** Après 4 px de mouvement (un clic ne le fait pas clignoter), tout de suite au second doigt et à la
+  molette ; retour 600 ms après la fin du geste. Il s'efface aussi quand ce que l'on a choisi passe sous lui (boîte
+  de la sélection à 12 px près, poignée de rotation comprise), et la barre flottante ne monte jamais sur lui
+  (`placeBar`, `ceiling`). Par l'opacité seule : il reste dans l'ordre de tabulation, et ne s'efface jamais tant que
+  le focus du clavier est dedans. Le fondu suit `--motion-duration` ; « réduire les animations » le coupe (règle
+  commune de `base.css`).
+- **Pincement parti de l'en-tête.** Un doigt seul posé sur le titre reste au titre. Dès qu'un second doigt se pose,
+  sur l'en-tête ou sur le canevas, le premier est rendu au moteur (`engine.pointerDown`, pointeurs capturés par la
+  couche du canevas) : c'est le pincement ordinaire, qui n'écrit rien. Le focus passe alors du titre au canevas. La
+  souris et le stylet ne sont jamais rendus : avec « stylet seulement », le stylet sur le titre modifie le titre,
+  le doigt sur le canevas déplace la vue.
+- **Vue.** La vue mesure la hauteur de l'en-tête (`ResizeObserver`) et la donne au moteur (`engine.top`) : « tout
+  afficher », le zoom sur la sélection, l'ouverture sur un cadre, la première vue et la pose d'un modèle cadrent
+  dans la zone libre sous lui (`fitRect`, `centredOn`, `viewRect`, paramètre `top`). La vue enregistrée garde son
+  format ; son point se lit et s'écrit au milieu de la zone libre, sans dérive d'une ouverture à l'autre (voir
+  « Relecture du lot » : ce n'était pas vrai dans un livre avant elle).
+  Ce que l'on pose sans viser (modèle, forme de l'onglet Insérer, collage au clavier) arrive au milieu de cette
+  zone, et la mini-carte montre et vise la même zone.
+- **Fenêtre basse.** La page ne défile jamais ; plus de hauteur minimale de 420 px dans la page.
+- **Couverture ailleurs.** La carte d'une page (`pagePreview.ts`) ne dessine plus la couverture d'un tableau. La
+  couverture de bibliothèque (`appearance.cover`, « Couverture du carnet… ») reste. La conversion d'un diagramme
+  copie encore sa couverture dans les données du tableau, où elle n'est pas affichée : rien n'est perdu.
+- **Largeur du voile.** Celle du texte du titre, pas celle du champ : le champ est posé sur la réplique du titre,
+  qui donne sa largeur au morceau.
+
+**Choix faits par le lot, à confirmer.**
+
+- **Le fil d'Ariane est écrit en `--text`**, pas en `--text-muted` comme ailleurs et comme sur la maquette acceptée.
+  Derrière un voile à 82 %, le pire que l'on puisse glisser dessous (du noir sous une palette claire, du blanc sous
+  une sombre) laisse `--text` à 7,7 pour 1 au moins dans chaque palette, mais `--text-muted` entre 3,9 et 4,9 : sous
+  4,5 dans plusieurs palettes claires. L'icône du menu reste en `--text-muted` (3 pour 1 au moins, seuil d'une
+  icône). `whiteboard.css.test.ts` calcule ces rapports pour chaque palette de `themes.css`.
+- **Ce qui suivait l'en-tête le suit sur le canevas** : le navigateur d'un livre (un tableau peut en être une
+  partie), l'en-tête et la navigation d'un journal. Ils prennent le pointeur comme les autres morceaux, et la zone
+  libre commence sous eux (130 px à 1 280 px et 170 px à 390 px pour une partie de livre, contre 84 et 112 px). Les
+  cartes « précédente / suivante » du bas de page ne sont plus rendues pour un tableau, qui n'a plus de bas de
+  page : le navigateur du haut porte les deux mêmes liens. À 390 px, ce navigateur tient sur une ligne (sur deux, il prenait 50 px de plus au canevas) : le titre du livre s'y réduit à quelques lettres.
+- **Bandeaux de lecture seule.** La vue n'en a qu'un : l'avis du tableau qui attend son journal. Il est posé sous
+  l'en-tête, sur le canevas, et la zone libre commence sous lui (`--wb-top`). La copie figée n'affiche pas de
+  bandeau dans la vue ; l'aperçu d'une version est un autre écran (`VersionPreview`) ; un import en cours ne montre
+  qu'un curseur d'attente. Le titre d'un tableau qui attend son journal reste modifiable, comme celui de toute page
+  dans ce cas : c'est une métadonnée.
+- **« Tout afficher » ne compte pas la palette du bas**, comme avant ce lot : un objet tout en bas du contenu peut
+  se trouver sous elle. La zone libre du lot n'enlève que le haut.
+
+**Le tracé en cours ne coûte rien de plus.** L'effacement est un attribut (`data-gesture`, `data-under`) posé sur
+l'élément de la vue par un effet, jamais un état React : aucun composant n'est rendu quand l'en-tête s'efface ou
+revient. L'écouteur `pointermove` qui reconnaît le geste n'est posé qu'à l'appui, compare deux nombres, et se
+retire dès les 4 px passés : à partir de là, seul le moteur reçoit les points. La sélection sous l'en-tête n'est
+recalculée que quand la sélection ou la vue change, pas pendant un tracé. Un essai compte les rendus d'un témoin
+placé dans l'en-tête pendant soixante points : zéro (`WhiteboardHead.test.tsx`).
+
+**Mesures** (tableau de référence du § 6, méthode des « Constats du lot W1.2 », même machine sans GPU ; détail dans
+`docs/PERFORMANCE.md`, « Tableau blanc : toute la surface de la page »). Le banc officiel ouvre la fenêtre du
+prototype, qui n'a pas d'en-tête et ne change pas de taille : il dit seulement que le chemin commun n'a pas bougé.
+La page réelle est mesurée à part, dans la démo, avant et après.
+
+| Mesure (cible du § 6)                              | Avant (canevas 634 × 543) | Après (canevas 698 × 745)  |
+| -------------------------------------------------- | ------------------------- | -------------------------- |
+| Ouverture, premier rendu (< 400 ms)                | 249–290 ms                | 209–233 ms                 |
+| Déplacement et zoom, 95ᵉ centile (60 images par s) | 16,7–16,8 ms              | 16,7–16,8 ms               |
+| Images de plus de 50 ms, tâches longues            | aucune                    | aucune                     |
+| « Tout afficher », première fois                   | 282–376 ms                | 282–301 ms                 |
+| Trait, latence au 95ᵉ centile (traitement)         | 5,6–6,2 ms (0,4–0,5 ms)   | 5,7–8,2 ms (0,4–0,5 ms)    |
+| Tuiles à 100 % (mémoire)                           | 41 (10,2 Mo)              | 46 (11,5 Mo)               |
+| Tuiles au zoom minimum, « tout afficher »          | 202 (50,5 Mo)             | 258 (64,5 Mo), aucun oubli |
+
+Le canevas gagne la moitié de sa surface (+ 51 % à 1 280 × 800, de 344 000 à 520 000 pixels) : cinq tuiles de plus
+à 100 %, cinquante-six au zoom minimum, toujours sous le plafond de 96 Mo, sans tuile oubliée. À 390 × 844, après :
+canevas de 372 × 751, 26 tuiles à 100 %, 174 au zoom minimum (43,5 Mo), ouverture en 142 à 167 ms. Le banc
+officiel, rejoué en alternant le build d'avant et celui d'après : ouverture 46–61 ms contre 49–59 ms, déplacement
+et zoom à 16,7–16,8 ms des deux côtés, traitement d'un point à 0,4–0,5 ms des deux côtés. Sa latence du trait au
+95ᵉ centile varie de 4 à 17 ms d'un passage à l'autre **dans les deux builds** (un point tombé juste après une image
+attend la suivante) : ce centile ne départage rien sur cette machine, la médiane (2,4 à 3,9 ms) et le traitement
+oui. Aucune cible n'est déclarée tenue pour l'application : comme au lot W1.2, elles restent à juger dans WKWebView
+et WebView2.
+
+### Relecture du lot (30 décembre 2026)
+
+La relecture, faite deux fois dans Chromium et dans WebKit, a trouvé deux défauts et six points mineurs, puis une
+régression de la première correction et un défaut du menu ; tous sont corrigés dans le lot.
+
+- **La vue gardée dérivait dans un livre** (23 px par ouverture, sans toucher au canevas). Le navigateur d'un livre
+  arrive après le montage (son plan se lit de façon asynchrone), comme l'avis de lecture seule : la vue était placée
+  avec l'en-tête du premier instant (84 px), puis enregistrée en quittant avec celui d'après (130 px). Deux règles
+  la tiennent maintenant, dans `WhiteboardView.tsx` :
+  - **La vue d'ouverture se recalcule tant que personne n'y a touché.** Quand la hauteur gardée libre grandit
+    (`keepTop`), la vue visée, la vue gardée ou la première vue est reposée avec la nouvelle hauteur : elle est la
+    même que l'en-tête arrive avant ou après, en une ou en deux fois. Un appui ou une touche dans la vue, ou tout
+    changement de la vue, y met fin : ensuite, un en-tête qui change ne déplace plus rien. Un en-tête qui rétrécit
+    ne repose rien non plus : rien n'est caché, et c'est ce qui arrive en quittant la page. Dans un livre, le
+    contenu descend donc de 23 px au moment où le navigateur se pose, quelques millisecondes après l'ouverture.
+  - **Le point gardé est pris quand la mise en page est celle que l'on voit** : quand la vue est posée, quand elle
+    bouge, quand on touche au tableau (appui, touche). En quittant, ce point déjà pris est écrit tel quel : le
+    canevas et l'en-tête ont alors déjà changé de taille (la page suivante est rendue avant le démontage), et relire
+    la vue à ce moment déplaçait le point. Le même défaut existait avant le lot (69 px par ouverture dans un livre,
+    dans l'autre sens). La vue d'ouverture est gardée elle aussi, comme avant le lot : c'est la « dernière vue » de
+    la décision 9, et sa date dit à `viewMemory` que le tableau vient d'être vu. Une première correction ne gardait
+    que les vues déplacées ; la seconde relecture a montré qu'un tableau où l'on avait posé un post-it sans bouger
+    la vue se rouvrait recadré sur son contenu.
+- **Le champ du titre défilait sous la frappe dans Chromium** (le moteur de WebView2) : `white-space: nowrap`
+  repliait les espaces de la réplique qui donne sa largeur au champ, plus étroite que lui dès que le titre finissait
+  par un espace ou en contenait deux de suite. Le titre est en `white-space: pre` : une ligne, espaces gardés des
+  deux côtés. Mesuré dans Chromium : « Mon » suivi de trois espaces tient dans 66 px sans défiler (53 px et 12 px de
+  défilement avant).
+- **La molette sur une pièce de l'en-tête** déplace et zoome le canevas comme à côté (l'en-tête est le voisin du
+  canevas, pas son enfant ; le navigateur d'un livre prend toute la largeur).
+- **Le texte d'attente d'un titre vide** est en `--text-muted`, pas en `--text-faint` comme sur une page : sur le
+  voile, le plus pâle tombait à 3,4 pour 1 dans la palette la moins contrastée ; `--text-muted` reste à 3,8 au
+  moins, au-dessus du seuil d'un grand texte (3 pour 1), tenu par un essai pour chaque palette.
+- **« Afficher la description »** du menu ouvre l'onglet Infos d'un tableau, où elle se lit, quand ce tableau est la
+  page ouverte. Depuis l'arborescence, le menu d'un tableau qui n'est pas ouvert montre sa description sans ouvrir
+  le panneau de la page que l'on regarde, et sans changer de page (comme pour un document).
+- **Un titre très court** garde la largeur d'une commande (44 px au doigt, par le jeton).
+- **Pincement parti du titre** : le doigt est rendu au moteur là où il est, pas là où il s'est posé ; s'il a glissé
+  avant que le second n'arrive, le zoom ne saute pas. Le pointeur n'est suivi sur la fenêtre que tant qu'un doigt
+  attend sur l'en-tête, jamais pendant un tracé.
+- **Une image ou une forme lâchée sur une pièce de l'en-tête** arrive sur le canevas, là où on la lâche ; un texte
+  glissé dans le titre reste au titre, et ce que l'on lâche sur un menu ouvert depuis l'en-tête (rendu ailleurs,
+  mais enfant de l'en-tête pour React) n'arrive pas sur le canevas, qui est derrière lui.
+
+Ces corrections n'ajoutent rien au chemin du trait : deux écouteurs de plus à l'appui et à la touche, qui posent un
+booléen et prennent le point à garder (trois opérations, comme quand la vue change), et aucun rendu React. Aucun
+n'écoute les points d'un tracé.
+
 ## Ce qui n'a pas été vérifié
 
+- **Le tableau sur toute la page** (#704) : regardé dans Chromium sans interface, devant le moteur de
+  démonstration, à 1 280 et à 390 px, en clair et en sombre. Ni WKWebView, ni WebView2, ni WebKitGTK, ni WebKit ; ni
+  un vrai doigt ni un stylet (le pincement parti du titre, le stylet avec « stylet seulement » et les 44 px sont
+  essayés par des évènements simulés et lus dans la feuille) ; ni la capture du pointeur rendue au canevas sur un
+  vrai écran tactile (`setPointerCapture` d'un doigt posé sur un autre élément) ; ni un lecteur d'écran sur
+  l'en-tête effacé ; ni une vue réellement enregistrée par une version d'avant (le décalage de 27 et 20 px est
+  calculé sur les tailles relevées). La dérive de la vue gardée trouvée à la relecture ne se reproduisait pas dans
+  le Chromium de la session (le canevas y a une taille nulle au démontage) : elle est rejouée par un essai qui
+  allonge l'en-tête après l'ouverture, et dans la démo avec un plan de livre retardé.
 - **Le bloc d'un document dans l'application** (#625) : inséré, choisi, ouvert, exporté dans Chromium sans interface,
   devant le moteur de démonstration ; les liens par le cœur, dans ses essais. Ni WKWebView, ni WebView2, ni
   WebKitGTK, ni le doigt ou le stylet (44 px lus dans la page), ni deux vrais appareils avec un coffre, ni la

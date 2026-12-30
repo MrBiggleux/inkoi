@@ -443,8 +443,23 @@ export class CanvasEngine {
     this.schedule();
   }
 
+  /**
+   * Hauteur gardée libre en haut du canevas, en pixels : l'en-tête de la page posé dessus
+   * (ADR 0023 § 7). « Tout afficher » et les cadrages ne placent rien dessous. Posée par la vue,
+   * qui mesure l'en-tête ; nulle sans en-tête (banc de mesure).
+   */
+  top = 0;
+
+  /**
+   * Pose la hauteur gardée libre. Une méthode, pas une affectation : la vue tient le moteur dans
+   * un état React, qu'elle ne modifie pas elle-même.
+   */
+  keepTop(top: number) {
+    this.top = Math.max(0, top);
+  }
+
   get size() {
-    return { width: this.width, height: this.height };
+    return { width: this.width, height: this.height, top: this.top };
   }
 
   schedule() {
@@ -848,7 +863,7 @@ export class CanvasEngine {
   /** Vue qui montre tout le tableau, d'après les bornes des régions et des cadres ; `null` : vide. */
   fitView(): View | null {
     const bounds = this.session.bounds();
-    return bounds && fitRect(bounds, this.width, this.height);
+    return bounds && fitRect(bounds, this.width, this.height, undefined, this.top);
   }
 
   /**

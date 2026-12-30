@@ -104,7 +104,10 @@ de son thème commun**. Cinq choses font l'interface d'aujourd'hui.
    rétablit. Le fil d'Ariane est dans l'en-tête de la page.
 2. **Des zones sans traits.** Barre de titre, barre latérale et panneaux sont posés sur le fond de la fenêtre, sans
    bordure entre eux : ils se distinguent par leur teinte. Le contenu (page, accueil, bibliothèque) est une **surface
-   arrondie** posée dans la fenêtre, avec une gouttière autour. Les traits reviennent en contraste élevé.
+   arrondie** posée dans la fenêtre, avec une gouttière autour. Les traits reviennent en contraste élevé. Le
+   **tableau blanc** remplit cette surface d'un bord à l'autre : son canevas n'a ni gouttière ni cadre, et l'en-tête
+   de la page est posé dessus, sans fond, réduit au fil d'Ariane, à l'icône, au titre et au menu ; il s'efface
+   pendant que l'on dessine (ADR 0023 § 7, amendement du 29 décembre 2026 ; docs/UI.md § 3).
 3. **Un panneau de droite à quatre onglets** : Insérer, Format, Style, Infos, en sélecteur segmenté. Les autres
    panneaux (tâches, journal, assistant…) restent ancrables et se rouvrent par le menu Panneaux : la puissance est
    là, elle ne s'impose pas.

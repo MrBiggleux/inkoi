@@ -30,7 +30,8 @@ function load(pageId: string, version: string): Promise<PagePreview> {
   if (!found) {
     found = backend.getPage(pageId).then(
       (page) => ({
-        cover: page.cover ?? null,
+        // Un tableau blanc n'a pas de couverture (ADR 0023 § 7) : la sienne ne se montre pas.
+        cover: page.kind === 'whiteboard' ? null : (page.cover ?? null),
         excerpt: page.kind === 'document' ? excerptOf(page.content) : '',
       }),
       () => ({ cover: null, excerpt: '' }),

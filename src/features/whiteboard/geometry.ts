@@ -64,10 +64,10 @@ const isFiniteRect = (r: Rect) => [r.x0, r.y0, r.x1, r.y1].every(Number.isFinite
 export const clampZoom = (zoom: number) =>
   Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Number.isFinite(zoom) ? zoom : 1));
 
-/** Partie du plan visible, en unités. */
-export const viewRect = (view: View, width: number, height: number): Rect => ({
+/** Partie du plan visible, en unités ; avec `top`, sans la bande que couvre l'en-tête. */
+export const viewRect = (view: View, width: number, height: number, top = 0): Rect => ({
   x0: -view.tx / view.zoom,
-  y0: -view.ty / view.zoom,
+  y0: (top - view.ty) / view.zoom,
   x1: (width - view.tx) / view.zoom,
   y1: (height - view.ty) / view.zoom,
 });
@@ -95,22 +95,37 @@ export function zoomAt(view: View, px: number, py: number, zoom: number): View {
   };
 }
 
-/** Vue qui montre tout le rectangle, avec une marge (`padding`, part de l'écran), zoom borné. */
-export function fitRect(rect: Rect, width: number, height: number, padding = 0.1): View {
+/**
+ * Vue qui montre tout le rectangle, avec une marge (`padding`, part de l'écran), zoom borné.
+ * `top` : hauteur gardée libre en haut du canevas (l'en-tête de la page posé dessus, ADR 0023
+ * § 7) ; le rectangle est cadré dans ce qui reste, rien ne se cadre sous le titre.
+ */
+export function fitRect(rect: Rect, width: number, height: number, padding = 0.1, top = 0): View {
   const w = Math.max(1, rect.x1 - rect.x0);
   const h = Math.max(1, rect.y1 - rect.y0);
-  const zoom = clampZoom(Math.min(width / (w * (1 + padding)), height / (h * (1 + padding))));
+  const free = Math.max(1, height - top);
+  const zoom = clampZoom(Math.min(width / (w * (1 + padding)), free / (h * (1 + padding))));
   return {
     tx: width / 2 - ((rect.x0 + rect.x1) / 2) * zoom,
-    ty: height / 2 - ((rect.y0 + rect.y1) / 2) * zoom,
+    ty: top + free / 2 - ((rect.y0 + rect.y1) / 2) * zoom,
     zoom,
   };
 }
 
-/** Vue centrée sur un point du plan, au zoom donné. */
-export const centredOn = (x: number, y: number, zoom: number, width: number, height: number) => ({
+/**
+ * Vue centrée sur un point du plan, au zoom donné ; avec `top`, au milieu de ce que l'en-tête
+ * laisse libre.
+ */
+export const centredOn = (
+  x: number,
+  y: number,
+  zoom: number,
+  width: number,
+  height: number,
+  top = 0,
+) => ({
   tx: width / 2 - x * zoom,
-  ty: height / 2 - y * zoom,
+  ty: top + Math.max(1, height - top) / 2 - y * zoom,
   zoom,
 });
 
@@ -188,8 +203,9 @@ export const clampToPlane = (value: number, margin = 0) =>
 /**
  * Place de la barre flottante de la sélection, en pixels du canevas (§ 7). Au-dessus de la
  * sélection ; sinon dessous ; sinon en haut du canevas. Dans tous les cas elle reste dans le
- * canevas et **au-dessus de `floor`** : le haut des commandes posées en bas (palette, annuler,
- * zoom), qu'elle ne recouvre jamais.
+ * canevas, **au-dessus de `floor`** : le haut des commandes posées en bas (palette, annuler,
+ * zoom), qu'elle ne recouvre jamais, et **sous `ceiling`** : le bas de l'en-tête de la page posé
+ * sur le canevas, qu'elle ne recouvre pas non plus.
  *
  * `selection` : haut, bas et milieu de la sélection à l'écran. `lift` : place gardée au-dessus
  * de la sélection (poignée de rotation).
@@ -202,17 +218,20 @@ export function placeBar(
   gap = 12,
   lift = 0,
   edge = 8,
+  ceiling = 0,
 ): { left: number; top: number } {
   const half = bar.width / 2 + edge;
+  // Le plus haut où elle se pose : sous l'en-tête de la page, quand il est posé sur le canevas.
+  const highest = ceiling + edge;
   const left =
     Math.min(Math.max(selection.centre, half), Math.max(half, canvas.width - half)) - bar.width / 2;
   // Le plus bas où la barre tient sans toucher les commandes du bas.
   const lowest = Math.min(floor, canvas.height) - gap - bar.height;
   const above = selection.top - lift - gap - bar.height;
-  if (above >= edge && above <= lowest) return { left, top: above };
+  if (above >= highest && above <= lowest) return { left, top: above };
   const below = selection.bottom + gap;
-  if (below >= edge && below <= lowest) return { left, top: below };
-  return { left, top: edge };
+  if (below >= highest && below <= lowest) return { left, top: below };
+  return { left, top: highest };
 }
 
 /**
@@ -228,11 +247,13 @@ export function barFits(
   gap = 12,
   lift = 0,
   edge = 8,
+  ceiling = 0,
 ): boolean {
+  const highest = ceiling + edge;
   const lowest = Math.min(floor, canvas.height) - gap - bar.height;
   const above = selection.top - lift - gap - bar.height;
   const below = selection.bottom + gap;
-  return (above >= edge && above <= lowest) || (below >= edge && below <= lowest);
+  return (above >= highest && above <= lowest) || (below >= highest && below <= lowest);
 }
 
 /**

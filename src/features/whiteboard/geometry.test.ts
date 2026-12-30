@@ -129,6 +129,48 @@ describe('« tout afficher »', () => {
   });
 });
 
+// L'en-tête de la page est posé sur le haut du canevas (ADR 0023 § 7, amendement du 29 décembre
+// 2026) : `top` est sa hauteur, et rien ne se cadre dessous.
+describe('cadrer sous l’en-tête posé sur le canevas', () => {
+  const HEAD = 120;
+  it('fitRect : tout le rectangle tient dans ce que l’en-tête laisse libre', () => {
+    const rect = { x0: 0, y0: 0, x1: 1000, y1: 1000 };
+    const view = fitRect(rect, 1280, 800, 0.1, HEAD);
+    // Le haut du rectangle est sous l'en-tête, son bas dans le canevas.
+    expect(rect.y0 * view.zoom + view.ty).toBeGreaterThanOrEqual(HEAD);
+    expect(rect.y1 * view.zoom + view.ty).toBeLessThanOrEqual(800);
+    // Centré dans la zone libre, et plus petit que sans en-tête : la marge est prise sur elle.
+    expect(500 * view.zoom + view.ty).toBeCloseTo(HEAD + (800 - HEAD) / 2);
+    expect(view.zoom).toBeCloseTo((800 - HEAD) / (1000 * 1.1));
+    expect(view.zoom).toBeLessThan(fitRect(rect, 1280, 800, 0.1).zoom);
+    // La largeur, elle, reste entière.
+    expect(500 * view.zoom + view.tx).toBeCloseTo(640);
+  });
+
+  it('centredOn et viewRect : le milieu et le haut visibles sont ceux de la zone libre', () => {
+    const view = centredOn(300, 200, 2, 1280, 800, HEAD);
+    expect(300 * view.zoom + view.tx).toBe(640);
+    expect(200 * view.zoom + view.ty).toBe(HEAD + (800 - HEAD) / 2);
+    // Ce que l'on voit commence sous l'en-tête : un point caché par lui n'est pas « à l'écran ».
+    const seen = viewRect(view, 1280, 800, HEAD);
+    expect(seen.y0 * view.zoom + view.ty).toBeCloseTo(HEAD);
+    expect(seen.y1 * view.zoom + view.ty).toBeCloseTo(800);
+    expect(seen.y0).toBeGreaterThan(viewRect(view, 1280, 800).y0);
+  });
+
+  it('sans en-tête, rien ne change', () => {
+    const rect = { x0: -50, y0: 10, x1: 400, y1: 900 };
+    expect(fitRect(rect, 1280, 800, 0.1, 0)).toEqual(fitRect(rect, 1280, 800));
+    expect(centredOn(5, 6, 1, 1280, 800, 0)).toEqual(centredOn(5, 6, 1, 1280, 800));
+  });
+
+  it('en-tête plus haut que le canevas : pas de division par zéro, le zoom reste borné', () => {
+    const view = fitRect({ x0: 0, y0: 0, x1: 100, y1: 100 }, 1280, 60, 0.1, 200);
+    expect(view.zoom).toBeGreaterThanOrEqual(0.02);
+    expect(Number.isFinite(view.ty)).toBe(true);
+  });
+});
+
 describe('régions à lire', () => {
   const screen = { x0: 100, y0: 100, x1: 1380, y1: 900 };
   const keys = (list: { rx: number; ry: number }[]) => list.map((k) => `${k.rx},${k.ry}`).sort();
@@ -259,6 +301,38 @@ describe('controlsLayout : la palette ne recouvre jamais le zoom', () => {
     expect(controlsLayout(600, 404, 214)).toBe('stacked');
     // Pas encore mesuré : rien ne bouge.
     expect(controlsLayout(0, 0, 0)).toBe('centre');
+  });
+});
+
+describe('barre de la sélection et en-tête posé sur le canevas', () => {
+  const canvas = { width: 700, height: 745 };
+  const bar = { width: 300, height: 40 };
+  const HEAD = 84;
+  const at = (top: number, bottom: number) =>
+    placeBar({ top, bottom, centre: 350 }, canvas, bar, 680, 12, 50, 8, HEAD);
+
+  it('ne se pose jamais sur l’en-tête : dessous quand le dessus est pris par lui', () => {
+    // Sans en-tête elle tiendrait au-dessus (à 38) ; avec lui, elle passe sous la sélection.
+    expect(placeBar({ top: 140, bottom: 300, centre: 350 }, canvas, bar, 680, 12, 50).top).toBe(38);
+    expect(at(140, 300).top).toBe(312);
+    // Assez bas : au-dessus, comme d'habitude.
+    expect(at(300, 400).top).toBe(300 - 50 - 12 - 40);
+    // Ni dessus ni dessous : juste sous l'en-tête, jamais au bord haut du canevas.
+    expect(at(100, 660).top).toBe(HEAD + 8);
+    for (const [top, bottom] of [
+      [0, 50],
+      [90, 200],
+      [140, 300],
+      [100, 660],
+    ])
+      expect(at(top, bottom).top).toBeGreaterThanOrEqual(HEAD + 8);
+  });
+
+  it('barFits compte l’en-tête comme placeBar', () => {
+    // Le dessus est sous l'en-tête et le dessous sous la palette : elle ne tient nulle part.
+    expect(barFits({ top: 140, bottom: 640 }, canvas, bar, 680, 12, 50, 8, HEAD)).toBe(false);
+    expect(barFits({ top: 140, bottom: 640 }, canvas, bar, 680, 12, 50)).toBe(true);
+    expect(barFits({ top: 300, bottom: 400 }, canvas, bar, 680, 12, 50, 8, HEAD)).toBe(true);
   });
 });
 

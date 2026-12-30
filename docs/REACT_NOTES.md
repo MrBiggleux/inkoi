@@ -280,6 +280,54 @@ Côté Angular, c'est un service hors de la zone (`NgZone.runOutsideAngular`) qu
 composant qui affiche le zoom ; côté C#, un contrôle qui dessine dans `OnRender` sans passer chaque image par le
 `DataContext`.
 
+### Un état que seule la feuille de style lit n'a pas besoin de React (#704)
+
+L'en-tête de la page posé sur le canevas du tableau blanc s'efface pendant un tracé, et revient ensuite. Le premier
+réflexe est un `useState<boolean>` : il redessinerait toute la vue (1 900 lignes de JSX) au début et à la fin de
+chaque trait. Or personne, dans React, ne lit cet état : seule la feuille de style s'en sert.
+
+- **Un attribut sur l'élément, posé dans un effet.** `host.dataset.gesture = ''` puis `delete host.dataset.gesture`,
+  et la règle `.wb-shell[data-gesture] .wb-head { opacity: 0 }`. React ne connaît pas cet attribut : il ne le
+  remet donc pas à zéro au rendu suivant (il ne touche qu'aux attributs qu'il a posés lui-même). Côté Angular, c'est
+  `Renderer2.setAttribute` hors de la zone (`NgZone.runOutsideAngular`) plutôt qu'un `[class.x]` lié à un champ.
+- **N'écouter que le temps qu'il faut.** L'écouteur `pointermove` n'est posé qu'à l'appui, et retiré dès que le
+  geste est reconnu (4 px) : pendant le tracé lui-même, rien d'autre que le moteur ne reçoit les points. Un essai
+  le prouve en comptant les rendus d'un composant témoin pendant soixante points : zéro.
+- **Un fragment passé en prop reste rendu par son parent.** `PageView` passe l'en-tête à la vue
+  (`head={<PageHeader … />}`), qui le pose où elle veut. L'élément est créé par `PageView` : c'est lui qui le
+  redessine quand la page change, pas la vue. C'est la projection de contenu d'Angular (`<ng-content>`), avec une
+  prop au lieu d'un sélecteur.
+- **La mesure reste dans un effet.** La hauteur de l'en-tête se lit par un `ResizeObserver` dans un `useEffect`,
+  jamais pendant le rendu ; elle va au moteur (`engine.top`, une classe hors de React) et, pour la seule barre
+  flottante, dans un `useState` qui ne change que si la hauteur change.
+
+### Le nettoyage d'un effet ne relit pas la mise en page (#704)
+
+En quittant un tableau blanc, la vue enregistrait « le point du plan au milieu de l'écran ». Elle le calculait dans
+le nettoyage de son effet, en relisant la taille du canevas et la hauteur de l'en-tête. Or ce nettoyage tourne quand
+React a déjà rendu la page suivante : le canevas a changé de taille, ou n'en a plus. Le point gardé bougeait un peu
+à chaque ouverture, sans que personne ait touché à rien.
+
+```tsx
+useEffect(() => {
+  let kept: SavedView | null = null;
+  // Le point est pris quand la mise en page est celle que l'on voit : vue posée, vue qui bouge.
+  const take = () => (kept = pointAtCentre(store.get(), engine.size));
+  take();
+  const unsubscribe = store.subscribe(take);
+  return () => {
+    unsubscribe();
+    if (kept) saveView(pageId, kept); // Écrit ce qui est déjà calculé, ne mesure rien.
+  };
+}, [pageId]);
+```
+
+Astuce React : le nettoyage d'un effet est le pendant de `ngOnDestroy`, mais le DOM qu'il voit n'est plus celui de
+son composant « vivant ». Il range, il n'observe pas : ce qu'il doit écrire se calcule avant, au moment où la valeur
+change. Même idée pour ce qui arrive après le montage (ici le navigateur d'un livre, lu de façon asynchrone) : une
+valeur calculée une fois au montage avec une mesure du DOM est à recalculer quand cette mesure change, tant que
+l'utilisateur n'a pas pris la main.
+
 ### Un enfant agit avant les effets de son parent : écouter une ressource dès sa création (#635)
 
 Ordre de React au montage : le rendu descend du parent vers les enfants, puis les effets remontent, **ceux des

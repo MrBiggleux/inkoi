@@ -1077,6 +1077,65 @@ l'application, ni son IPC : aucune cible n'est déclarée tenue pour l'applicati
 - **Un passage haut** de la latence du trait à densité 1 (16,6 ms ; 4,4 et 5,0 pour les deux autres), écrit tel quel.
   Le premier « tout afficher » et la densité 2 restent où les lots précédents les avaient laissés.
 
+## Tableau blanc : toute la surface de la page (lot W1.14, #704, 30 décembre 2026)
+
+Le tableau blanc occupe toute la surface de la page, son en-tête posé sur le canevas (ADR 0023 § 7, amendement du
+29 décembre 2026). Le canevas est plus grand : c'est ce que ce lot change aux mesures. Tableau de référence de
+l'ADR 0023 § 6 (graine 618, 22 000 objets). Conteneur Linux **sans GPU** (Chromium sans interface, SwiftShader) ; ni
+les WebView de l'application, ni son IPC : aucune cible n'est déclarée tenue pour l'application.
+
+**Deux mesures, parce que le banc ne voit pas la page.** `spikes/whiteboard/measure.mjs` ouvre la fenêtre du
+prototype (`#whiteboard-prototype`), qui monte la vue sans en-tête, à la taille de la fenêtre : ce lot n'y change
+rien, et le banc sert de témoin du chemin commun. La page réelle (`PageView`, coque et panneaux ouverts) est mesurée
+par les mêmes gestes, dans la démo servie par `vite` (serveur de développement, modules non minifiés : les durées
+d'ouverture y sont plus longues que dans un build), fenêtre de 1 280 × 800, tableau de référence écrit dans une page
+et ses régions lues une fois. Avant : `origin/main` (`cdf291a`), trois passages. Après : cinq passages.
+
+| Dans la page réelle (cible de l'ADR 0023 § 6)        | Avant                               | Après                               |
+| ---------------------------------------------------- | ----------------------------------- | ----------------------------------- |
+| Canevas à 1 280 × 800                                | 634 × 543                           | 698 × 745 (+ 51 %)                  |
+| Ouverture, premier rendu (< 400 ms)                  | 249–290 ms                          | 209–233 ms                          |
+| Ouverture, vue lue et peinte                         | 329–365 ms                          | 280–322 ms                          |
+| Déplacement : intervalle médian, p95, images > 50 ms | 16,7 ms, 16,7–16,8 ms, 0            | 16,7 ms, 16,7 ms, 0                 |
+| Zoom : intervalle médian, p95, images > 50 ms        | 16,7 ms, 16,7–16,8 ms, 0            | 16,7 ms, 16,7–16,8 ms, 0            |
+| Tâches longues au déplacement et au zoom             | aucune                              | aucune                              |
+| « Tout afficher », première fois                     | 282–376 ms                          | 282–301 ms                          |
+| « Tout afficher », déjà lu                           | 30–33 ms                            | 23–36 ms                            |
+| Trait : latence médiane, p95 (traitement p95)        | 4,5–4,9 ms, 5,6–6,2 ms (0,4–0,5 ms) | 4,5–4,8 ms, 5,7–8,2 ms (0,4–0,5 ms) |
+| Tuiles à 100 % (mémoire)                             | 41 (10,2 Mo)                        | 46 (11,5 Mo)                        |
+| Tuiles au zoom minimum (mémoire, plafond de 96 Mo)   | 202 (50,5 Mo)                       | 258 (64,5 Mo), aucun oubli          |
+
+Au zoom, deux images sur 1 800 ont pris deux intervalles après (33,4 ms), aucune avant sur 1 080 : le même écart
+se lit d'un passage à l'autre du banc officiel sur `main`. Un premier passage « après », juste après le démarrage
+du serveur de développement, a ouvert en 425 ms (tâches de 170 et 121 ms) ; les sept suivants sont entre 209 et
+250 ms : il n'est pas dans le tableau, et il est dit ici.
+
+À 390 × 844 (après seulement ; l'avant n'y a pas été mesuré) : canevas de 372 × 751, ouverture en 142–167 ms,
+déplacement et zoom à 16,7–16,8 ms au 95ᵉ centile sans image de plus de 50 ms, « tout afficher » en 196–215 ms,
+26 tuiles à 100 % et 174 au zoom minimum (43,5 Mo), trait à 5,9–6,3 ms au 95ᵉ centile.
+
+**Banc officiel, témoin** (`measure.mjs --engines canvas --runs 3`, builds de production d'avant et d'après servis
+par `vite preview`, deux séries de chaque, alternées) :
+
+| Mesure                                         | Avant (`cdf291a`)    | Après                |
+| ---------------------------------------------- | -------------------- | -------------------- |
+| Ouverture, premier rendu                       | 46–61 ms             | 49–59 ms             |
+| Déplacement et zoom, intervalle p95            | 16,7–16,8 ms         | 16,7–16,8 ms         |
+| « Tout afficher », première fois, puis déjà lu | 270–306 ms, 24–34 ms | 264–317 ms, 19–32 ms |
+| Trait : latence médiane                        | 2,4–3,5 ms           | 2,5–3,9 ms           |
+| Trait : latence p95                            | 4,2–16,8 ms          | 4,8–16,7 ms          |
+| Trait : traitement d'un point, p95             | 0,4–0,5 ms           | 0,4–0,5 ms           |
+| Tuiles à l'ouverture, puis au zoom minimum     | 24, 320              | 24, 320              |
+
+La latence du trait au 95ᵉ centile va de 4 à 17 ms d'un passage à l'autre **dans les deux builds** : un point qui
+tombe juste après une image attend la suivante, et il suffit que 5 % des points y tombent. Sur cette machine, ce
+centile ne départage rien ; la médiane et le traitement, si. Une première série « après », prise pendant qu'un
+serveur de développement tournait à côté, donnait 11 à 17 ms : c'est elle qui a fait rejouer le banc en alternance.
+
+**Ce que l'en-tête ajoute au tracé : rien.** Il s'efface par un attribut posé sur l'élément de la vue, hors de
+React ; l'écouteur qui reconnaît le geste est retiré dès 4 px de mouvement. Un essai compte les rendus d'un témoin
+placé dans l'en-tête pendant soixante points : zéro (`WhiteboardHead.test.tsx`).
+
 ## Tableau blanc : bloc d'un document (lot W1.7, #625, 28 décembre 2026)
 
 Un document de 2 000 blocs dont dix blocs « Tableau blanc », qui citent dix cadres du **tableau de référence**

@@ -7,6 +7,7 @@ import {
   useState,
   useSyncExternalStore,
   type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
 } from 'react';
 import { EmptyState } from '@/components/Illustration';
 import { shapeDefaultText } from '@/features/diagram/labels';
@@ -134,7 +135,7 @@ import { ObjectsLayer, ObjectView } from './ObjectsLayer';
 import { ObjectBox, SelectionBar } from './SelectionTools';
 import { BoardSession } from './session';
 import { boardTemplate, freePlace, groupBox } from './templates';
-import { loadView, saveView } from './viewMemory';
+import { loadView, saveView, type SavedView } from './viewMemory';
 import './whiteboard.css';
 
 /*
@@ -194,6 +195,12 @@ interface Board {
   session: BoardSession;
   engine: CanvasEngine;
   store: ViewStore;
+  /**
+   * Pose la hauteur que l'en-tête garde libre en haut du canevas. Tant que la vue est celle de
+   * l'ouverture, elle est replacée : l'en-tête n'a pas toujours fini d'arriver quand le tableau
+   * s'ouvre (navigateur d'un livre, avis de lecture seule).
+   */
+  keepTop: (top: number) => void;
 }
 
 /**
@@ -283,22 +290,30 @@ const inPlane = (item: BoardItem) => {
 const inField = (target: EventTarget | null) =>
   !!(target as HTMLElement | null)?.closest?.('input, textarea, [contenteditable="true"]');
 
+/** La boîte est-elle entière dans ce que la vue montre, hors de l'en-tête posé sur le canevas ? */
+function wholeInView(board: Board, box: Rect): boolean {
+  const { width, height, top } = board.engine.size;
+  const seen = viewRect(board.store.get(), width, height, top);
+  return box.x0 >= seen.x0 && box.y0 >= seen.y0 && box.x1 <= seen.x1 && box.y1 <= seen.y1;
+}
+
 /**
  * Vue d'un tableau ouvert pour la première fois sur cet appareil : son premier cadre (le début de
  * son plan) ; sans cadre, tout le tableau s'il reste lisible (25 % au moins), sinon sa région la
- * plus fournie. Jamais au-delà de 100 %. Un tableau vide : l'origine au centre (§ 3).
+ * plus fournie. Jamais au-delà de 100 %. Un tableau vide : l'origine au centre (§ 3). `top` :
+ * hauteur de l'en-tête posé sur le canevas (§ 7) ; « au centre » est le milieu de ce qu'il laisse.
  */
-function firstView(session: BoardSession, width: number, height: number): View {
+function firstView(session: BoardSession, width: number, height: number, top = 0): View {
   const capped = (rect: Rect): View => {
-    const fitted = fitRect(rect, width, height);
+    const fitted = fitRect(rect, width, height, undefined, top);
     return fitted.zoom <= 1
       ? fitted
-      : centredOn((rect.x0 + rect.x1) / 2, (rect.y0 + rect.y1) / 2, 1, width, height);
+      : centredOn((rect.x0 + rect.x1) / 2, (rect.y0 + rect.y1) / 2, 1, width, height, top);
   };
   const [frame] = readingOrder(session.frames);
   if (frame) return capped(objectBox(frame));
   const bounds = session.bounds();
-  if (!bounds) return centredOn(0, 0, 1, width, height);
+  if (!bounds) return centredOn(0, 0, 1, width, height, top);
   const all = capped(bounds);
   if (all.zoom >= 0.25) return all;
   let densest: { count: number; rect: Rect } | null = null;
@@ -316,20 +331,37 @@ function firstView(session: BoardSession, width: number, height: number): View {
   return densest ? capped(densest.rect) : all;
 }
 
+/** Délai avant le retour de l'en-tête après un geste : une suite de traits ne le fait pas clignoter. */
+const HEAD_BACK_MS = 600;
+/** Déplacement du pointeur, en pixels, à partir duquel un appui est un geste et non un clic. */
+const HEAD_SLOP = 4;
+/** Marge gardée autour d'une sélection posée sous l'en-tête (poignées, anneau du focus). */
+const HEAD_MARGIN = 12;
+/** Ce que l'en-tête posé sur le canevas montre : ses pièces, seules à retenir le pointeur. */
+const HEAD_PIECES = '.breadcrumb, .head-title, .head-menu, .wb-head > :not(.page-header)';
+
 const noSubscribe = () => () => undefined;
 const zero = () => 0;
 
 interface Props {
   page: Page;
+  /**
+   * En-tête de la page, posé sur le canevas (ADR 0023 § 7, amendement du 29 décembre 2026) : la
+   * vue occupe alors toute la surface de la page. Sans lui (banc de mesure), elle remplit son
+   * conteneur comme avant.
+   */
+  head?: ReactNode;
   /** Banc de mesure : reçoit les prises du tableau ouvert, puis `null` à sa fermeture. */
   onProbe?: (probe: BoardProbe | null) => void;
 }
 
-export function WhiteboardView({ page, onProbe }: Props) {
+export function WhiteboardView({ page, head, onProbe }: Props) {
   const t = useT();
   const locale = useLocale();
   const name = useObjectName();
   const connectorName = useConnectorName();
+  const shell = useRef<HTMLDivElement>(null);
+  const headEl = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const pattern = useRef<HTMLDivElement>(null);
@@ -485,33 +517,85 @@ export function WhiteboardView({ page, onProbe }: Props) {
     session.measure = engine.heightOf;
     // Vue de départ : la dernière sur cet appareil ; sinon ce que le tableau a de plus parlant,
     // ou l'origine au centre d'un tableau neuf.
-    const { width, height } = engine.size;
+    const made = engine;
     const saved = loadView(pageId);
     // Ouvert depuis le bloc d'un document (lot W1.7) : sur le cadre que le bloc montre, ou sur
     // tout le tableau ; un cadre disparu entre-temps laisse la vue habituelle.
     const target = useSearchTarget.getState().peekFrame(pageId);
-    const aimed = aimedView(session, target, width, height);
     // Retirée après ce passage : en développement, StrictMode monte cet effet deux fois.
     if (target !== undefined) setTimeout(() => useSearchTarget.getState().doneFrame());
-    engine.setView(
-      aimed ??
-        (saved
-          ? centredOn(saved.x, saved.y, saved.zoom, width, height)
-          : firstView(session, width, height)),
-    );
-    // Dernière vue : gardée sur cet appareil seulement, après une rafale et en quittant.
+    /*
+     * Dernière vue : gardée sur cet appareil seulement, après une rafale et en quittant. Le point
+     * gardé est celui du milieu de ce que l'en-tête laisse libre (`centredOn`). Il est pris
+     * (`take`) aux moments où la mise en page est celle que l'on voit : quand la vue est posée,
+     * quand elle bouge, quand on touche au tableau. Jamais en quittant : le canevas et l'en-tête
+     * ont alors déjà changé de taille, et une vue relue à ce moment-là dériverait d'une ouverture
+     * à l'autre.
+     */
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const keep = () => {
+    let kept: SavedView | null = null;
+    const take = () => {
       const view = store.get();
-      const now = engine!.size;
+      const now = made.size;
       if (!now.width || !now.height) return;
-      saveView(pageId, {
+      kept = {
         x: (now.width / 2 - view.tx) / view.zoom,
-        y: (now.height / 2 - view.ty) / view.zoom,
+        y: (now.top + Math.max(1, now.height - now.top) / 2 - view.ty) / view.zoom,
         zoom: view.zoom,
-      });
+      };
     };
+    const keep = () => {
+      clearTimeout(timer);
+      if (kept) saveView(pageId, kept);
+    };
+    /*
+     * La vue d'ouverture se calcule avec la hauteur de l'en-tête, qui n'a pas toujours fini
+     * d'arriver : le navigateur d'un livre et l'avis de lecture seule se lisent après le montage.
+     * Tant que personne n'a touché ni à la vue ni au tableau (`opening`), elle est donc recalculée
+     * quand cette hauteur grandit (`keepTop`) : la vue est la même que l'en-tête arrive avant ou
+     * après, et le point gardé revient au même endroit d'une ouverture à l'autre.
+     */
+    let opening = true;
+    let placing = false;
+    const place = () => {
+      const { width, height, top } = made.size;
+      placing = true;
+      made.setView(
+        aimedView(session, target, width, height, top) ??
+          (saved
+            ? centredOn(saved.x, saved.y, saved.zoom, width, height, top)
+            : firstView(session, width, height, top)),
+      );
+      placing = false;
+      // La vue d'ouverture est déjà la dernière vue : un tableau où l'on travaille sans la
+      // déplacer se rouvre au même endroit, pas recadré sur ce que l'on vient d'y poser.
+      take();
+    };
+    // L'en-tête est déjà monté : sa hauteur du moment est connue avant la première vue.
+    made.keepTop(headEl.current?.offsetHeight ?? 0);
+    place();
+    const keepTop = (top: number) => {
+      const before = made.size.top;
+      made.keepTop(top);
+      // Reposée seulement quand l'en-tête grandit : c'est alors qu'il couvrirait ce que la vue
+      // montre. Quand il rétrécit rien n'est caché, et c'est aussi ce qui arrive en quittant la
+      // page, où l'on ne veut ni déplacer la vue ni reprendre son point.
+      if (opening && top > before) place();
+    };
+    // Un appui ou une touche dans la vue : elle n'est plus celle de l'ouverture, même si la vue
+    // n'a pas bougé (on écrit le titre, on dessine). Le point est repris : l'en-tête a pu changer
+    // de hauteur depuis que la vue a été posée.
+    const frame = shell.current;
+    const used = () => {
+      opening = false;
+      take();
+    };
+    const USES = ['pointerdown', 'keydown'] as const;
+    for (const type of USES) frame?.addEventListener(type, used, { capture: true, passive: true });
     const unsubscribe = store.subscribe(() => {
+      if (placing) return;
+      opening = false;
+      take();
       clearTimeout(timer);
       timer = setTimeout(keep, VIEW_SAVE_MS);
     });
@@ -520,7 +604,7 @@ export function WhiteboardView({ page, onProbe }: Props) {
     const created = engine;
     const onWheel = (event: WheelEvent) => created.wheel(event);
     element.addEventListener('wheel', onWheel, { passive: false });
-    setBoard({ session, engine, store });
+    setBoard({ session, engine, store, keepTop });
     setSelected([]);
     setEditing(null);
     setMoving(null);
@@ -546,9 +630,9 @@ export function WhiteboardView({ page, onProbe }: Props) {
     return () => {
       probeRef.current?.(null);
       if (window.__inkoiBoard === probe) delete window.__inkoiBoard;
-      clearTimeout(timer);
       unsubscribe();
       keep();
+      for (const type of USES) frame?.removeEventListener(type, used, true);
       element.removeEventListener('wheel', onWheel);
       // Objets gardés faute de journal, jamais écrits : dit, pas perdu en silence.
       const lost = session.held.length;
@@ -586,6 +670,174 @@ export function WhiteboardView({ page, onProbe }: Props) {
       observer.observe(element);
     read();
     return () => observer.disconnect();
+  }, [board]);
+
+  /*
+   * En-tête de la page posé sur le canevas (§ 7) : sa hauteur, et celle de l'avis de lecture seule
+   * posé sous lui, sont gardées libres par les cadrages (`engine.top`), par la barre de la
+   * sélection (`headTop`) et par ce qui est posé sur le canevas (`--wb-top`). Mesurée par un
+   * observateur : elle change avec le fil d'Ariane, la taille du texte, la largeur.
+   */
+  const [headTop, setHeadTop] = useState(0);
+  const pieces = useRef<DOMRect[]>([]);
+  const readHead = useCallback(() => {
+    const host = shell.current;
+    const element = headEl.current;
+    if (!host || !element) return 0;
+    const notice = host.querySelector<HTMLElement>(':scope > .page-notice');
+    host.style.setProperty('--wb-head', `${element.offsetHeight}px`);
+    const top = notice ? notice.offsetTop + notice.offsetHeight : element.offsetHeight;
+    host.style.setProperty('--wb-top', `${top}px`);
+    // Ce que l'en-tête montre vraiment : le reste de sa bande laisse voir et toucher le canevas.
+    const origin = host.getBoundingClientRect();
+    pieces.current = [...element.querySelectorAll(HEAD_PIECES)].map((piece) => {
+      const box = piece.getBoundingClientRect();
+      return new DOMRect(box.x - origin.x, box.y - origin.y, box.width, box.height);
+    });
+    return top;
+  }, []);
+  useEffect(() => {
+    const host = shell.current;
+    const element = headEl.current;
+    if (!host || !element) return;
+    const read = () => {
+      const top = readHead();
+      setHeadTop(top);
+      board?.keepTop(top);
+    };
+    const observer = new ResizeObserver(read);
+    observer.observe(element);
+    for (const child of element.querySelectorAll(`.page-header, ${HEAD_PIECES}`))
+      observer.observe(child);
+    const notice = host.querySelector(':scope > .page-notice');
+    if (notice) observer.observe(notice);
+    read();
+    return () => observer.disconnect();
+    // `awaiting` : l'avis de lecture seule vient d'apparaître ou de partir.
+  }, [board, readHead, awaiting]);
+
+  /*
+   * L'en-tête s'efface pendant un tracé ou un déplacement, et revient ensuite (§ 7). Tout se
+   * passe sur l'élément (`data-gesture`, lu par la feuille de style) : aucun état React, donc
+   * aucun rendu pendant un tracé. Le pointeur n'est suivi que jusqu'à ce que le geste soit
+   * reconnu (quelques pixels) : un simple clic ne fait pas clignoter le titre, et une fois
+   * l'en-tête effacé plus rien n'écoute les points du tracé.
+   *
+   * Un doigt posé sur une pièce de l'en-tête (titre, menu) lui appartient tant qu'il est seul. Dès
+   * qu'un second doigt se pose, sur l'en-tête ou sur le canevas, c'est un pincement : les doigts
+   * de l'en-tête sont rendus au moteur, qui pince la vue comme s'ils étaient partis du canevas.
+   */
+  useEffect(() => {
+    const host = shell.current;
+    const canvas = root.current;
+    const element = headEl.current;
+    if (!host || !canvas || !element) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const down = new Map<number, { x: number; y: number }>();
+    /** Doigts posés sur une pièce de l'en-tête, pas encore rendus au moteur : là où ils sont. */
+    const held = new Map<number, PointerEvent>();
+    // Suivi seulement tant qu'un doigt attend sur l'en-tête : jamais pendant un tracé.
+    const onHeldMove = (event: PointerEvent) => {
+      if (held.has(event.pointerId)) held.set(event.pointerId, event);
+    };
+    const hold = (event: PointerEvent) => {
+      if (!held.size) window.addEventListener('pointermove', onHeldMove, true);
+      held.set(event.pointerId, event);
+    };
+    const release = (id?: number) => {
+      if (!held.size) return;
+      if (id === undefined) held.clear();
+      else held.delete(id);
+      if (!held.size) window.removeEventListener('pointermove', onHeldMove, true);
+    };
+    const away = () => {
+      clearTimeout(timer);
+      host.dataset.gesture = '';
+      canvas.removeEventListener('pointermove', onMove, true);
+    };
+    const back = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => delete host.dataset.gesture, HEAD_BACK_MS);
+    };
+    function onMove(event: PointerEvent) {
+      const from = down.get(event.pointerId);
+      if (from && Math.hypot(event.clientX - from.x, event.clientY - from.y) >= HEAD_SLOP) away();
+    }
+    /** Rend au moteur les doigts posés sur l'en-tête : la suite de leur geste va au canevas. */
+    const giveHeld = () => {
+      const engine = board?.engine;
+      if (!engine || !held.size) return;
+      for (const [id, last] of held) {
+        down.set(id, { x: last.clientX, y: last.clientY });
+        live.current?.setPointerCapture?.(id);
+        // Le moteur lit la place du doigt là où il est arrivé (son dernier évènement) : s'il a
+        // glissé sur le titre avant que le second ne se pose, le pincement part de l'écart réel
+        // des doigts, sans saut de zoom.
+        engine.pointerDown(last);
+      }
+      release();
+      // Le titre ne garde pas le focus qu'un doigt du pincement lui aurait donné.
+      if (element.contains(document.activeElement)) canvas.focus({ preventScroll: true });
+      away();
+    };
+    const onDown = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      const touch = event.pointerType === 'touch';
+      if (touch && target && element.contains(target)) {
+        if (!held.size && !down.size) {
+          // Seul : il est à l'en-tête (appui sur le titre, le menu).
+          hold(event);
+          return;
+        }
+        // Second doigt, posé sur l'en-tête : il part au canevas avec le premier.
+        hold(event);
+        giveHeld();
+        event.preventDefault();
+        return;
+      }
+      if (!target || !canvas.contains(target)) return;
+      // Second doigt, posé sur le canevas : celui de l'en-tête le rejoint, avant que le canevas
+      // ne reçoive le sien (cet écouteur est en capture sur la fenêtre).
+      if (touch) giveHeld();
+      down.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      // Second contact : un pincement, reconnu sans attendre.
+      if (down.size > 1) away();
+      else canvas.addEventListener('pointermove', onMove, { capture: true, passive: true });
+    };
+    const onUp = (event: PointerEvent) => {
+      release(event.pointerId);
+      if (!down.delete(event.pointerId) || down.size) return;
+      canvas.removeEventListener('pointermove', onMove, true);
+      if ('gesture' in host.dataset) back();
+    };
+    const onWheel = () => {
+      away();
+      back();
+    };
+    // Sur une pièce de l'en-tête, la molette déplace et zoome le canevas comme juste à côté :
+    // le navigateur d'un livre prend toute la largeur, et le canevas ne l'entend pas (il est son
+    // voisin, pas son parent). Non passive : `preventDefault` retient le zoom de la fenêtre.
+    const onHeadWheel = (event: WheelEvent) => {
+      if (!board) return;
+      board.engine.wheel(event);
+      onWheel();
+    };
+    window.addEventListener('pointerdown', onDown, true);
+    element.addEventListener('wheel', onHeadWheel, { passive: false });
+    canvas.addEventListener('wheel', onWheel, { passive: true });
+    window.addEventListener('pointerup', onUp, true);
+    window.addEventListener('pointercancel', onUp, true);
+    return () => {
+      clearTimeout(timer);
+      delete host.dataset.gesture;
+      window.removeEventListener('pointerdown', onDown, true);
+      canvas.removeEventListener('pointermove', onMove, true);
+      window.removeEventListener('pointermove', onHeldMove, true);
+      element.removeEventListener('wheel', onHeadWheel);
+      canvas.removeEventListener('wheel', onWheel);
+      window.removeEventListener('pointerup', onUp, true);
+      window.removeEventListener('pointercancel', onUp, true);
+    };
   }, [board]);
 
   // Page relue après une synchronisation (journal reçu) ou une version restaurée : le tableau
@@ -690,6 +942,41 @@ export function WhiteboardView({ page, onProbe }: Props) {
     },
     [findObject, measure],
   );
+
+  /*
+   * Ce que l'on a choisi, ou l'objet dont on écrit le texte, passe sous l'en-tête : il s'efface
+   * tant que cela dure (`data-under`), pour que ni le titre ni le menu ne couvrent une poignée ou
+   * un champ. La boîte de la sélection est calculée une fois par sélection ; pendant un
+   * déplacement de la vue, il ne reste que la comparaison de quelques rectangles, hors de React.
+   */
+  useEffect(() => {
+    const host = shell.current;
+    if (!board || !host || !headEl.current) return;
+    const box = locked ? null : selectionBox(chosen, boxOf);
+    // Un objet seul a sa poignée de rotation au-dessus de lui.
+    const lift = single ? BAR_ROTATE : 0;
+    const check = () => {
+      const view = board.store.get();
+      const under =
+        !!box &&
+        pieces.current.some(
+          (piece) =>
+            box.x0 * view.zoom + view.tx - HEAD_MARGIN < piece.right &&
+            box.x1 * view.zoom + view.tx + HEAD_MARGIN > piece.left &&
+            box.y0 * view.zoom + view.ty - lift - HEAD_MARGIN < piece.bottom &&
+            box.y1 * view.zoom + view.ty + HEAD_MARGIN > piece.top,
+        );
+      if (under) host.dataset.under = '';
+      else delete host.dataset.under;
+    };
+    check();
+    const unsubscribe = board.store.subscribe(check);
+    return () => {
+      unsubscribe();
+      delete host.dataset.under;
+    };
+    // `headTop` : les pièces de l'en-tête viennent d'être remesurées.
+  }, [board, chosen, boxOf, single, locked, headTop]);
 
   const focusCanvas = useCallback(() => root.current?.focus({ preventScroll: true }), []);
   /*
@@ -878,9 +1165,11 @@ export function WhiteboardView({ page, onProbe }: Props) {
   /** Milieu de ce que l'on voit, dans le plan. */
   const viewCentre = useCallback((): Point => {
     if (!board) return { x: 0, y: 0 };
-    const { width, height } = board.engine.size;
+    // Le milieu de ce que l'en-tête laisse libre : ce que l'on pose n'arrive pas sous lui.
+    const { width, height, top } = board.engine.size;
     const view = board.store.get();
-    return { x: (width / 2 - view.tx) / view.zoom, y: (height / 2 - view.ty) / view.zoom };
+    const middle = top + Math.max(1, height - top) / 2;
+    return { x: (width / 2 - view.tx) / view.zoom, y: (middle - view.ty) / view.zoom };
   }, [board]);
 
   /**
@@ -982,15 +1271,15 @@ export function WhiteboardView({ page, onProbe }: Props) {
       setSelected(objects.map((object) => object.id));
       setStarted(true);
       const box = groupBox(objects);
-      const { width, height } = board.engine.size;
-      if (!box || !width || !height) return;
-      const view = board.store.get();
-      const seen = viewRect(view, width, height);
-      if (box.x0 >= seen.x0 && box.y0 >= seen.y0 && box.x1 <= seen.x1 && box.y1 <= seen.y1) return;
+      const { width, height, top } = board.engine.size;
+      if (!box || !width || !height || wholeInView(board, box)) return;
       // La vue se déplace, et s'éloigne s'il le faut : elle ne s'approche pas.
-      const zoom = Math.min(view.zoom, fitRect(box, width, height).zoom);
+      const zoom = Math.min(
+        board.store.get().zoom,
+        fitRect(box, width, height, undefined, top).zoom,
+      );
       board.engine.moveTo(
-        centredOn((box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2, zoom, width, height),
+        centredOn((box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2, zoom, width, height, top),
         motionMs(root.current),
       );
     },
@@ -1431,6 +1720,15 @@ export function WhiteboardView({ page, onProbe }: Props) {
     setStarted(true);
   };
 
+  // Un fichier venu d'ailleurs, ou une forme de la bibliothèque (onglet Insérer). Un texte glissé
+  // n'est pas pris : lâché sur le titre, il va au titre.
+  const droppable = (event: React.DragEvent) =>
+    event.dataTransfer.types.includes(SHAPE_DRAG_TYPE) ||
+    [...event.dataTransfer.items].some((item) => item.kind === 'file');
+  const onDragOver = (event: React.DragEvent) => {
+    if (droppable(event)) event.preventDefault();
+  };
+
   const onDrop = (event: React.DragEvent) => {
     // Le dépôt est toujours pris : `onDragOver` l'a accepté, et le moteur ouvrirait sinon le
     // fichier à la place de l'application.
@@ -1467,8 +1765,8 @@ export function WhiteboardView({ page, onProbe }: Props) {
   const showRect = useCallback(
     (rect: Rect | null) => {
       if (!board || !rect) return;
-      const { width, height } = board.engine.size;
-      move(fitRect(rect, width, height, 0.25));
+      const { width, height, top } = board.engine.size;
+      move(fitRect(rect, width, height, 0.25, top));
     },
     [board, move],
   );
@@ -1551,11 +1849,7 @@ export function WhiteboardView({ page, onProbe }: Props) {
 
   /** Amène la vue sur une boîte si elle n'y est pas en entier. */
   const reveal = (box: Rect) => {
-    if (!board) return;
-    const { width, height } = board.engine.size;
-    const seen = viewRect(board.store.get(), width, height);
-    const inside = box.x0 >= seen.x0 && box.y0 >= seen.y0 && box.x1 <= seen.x1 && box.y1 <= seen.y1;
-    if (!inside) showRect(box);
+    if (board && !wholeInView(board, box)) showRect(box);
   };
 
   /**
@@ -1771,7 +2065,28 @@ export function WhiteboardView({ page, onProbe }: Props) {
   const megabytes = (bytes: number) => Math.round(bytes / (1024 * 1024)).toLocaleString(locale);
 
   return (
-    <div className="wb-shell">
+    <div ref={shell} className={`wb-shell${head ? ' full' : ''}`}>
+      {/* Avant le canevas dans le document : Tab passe de l'en-tête au canevas, puis aux outils. */}
+      {head && (
+        <div
+          ref={headEl}
+          className="wb-head"
+          // Une image ou une forme lâchée sur une pièce de l'en-tête arrive sur le canevas, là où
+          // on la lâche ; le reste (un texte glissé dans le titre) reste à l'en-tête.
+          // Astuce React : un évènement remonte l'arbre des composants, pas celui du DOM. Un menu
+          // ouvert depuis l'en-tête est rendu ailleurs (portail) mais remonte jusqu'ici : ce que
+          // l'on lâche sur lui n'est pas pour le canevas, qui est derrière.
+          onDragOver={(event) => {
+            if (event.currentTarget.contains(event.target as Node)) onDragOver(event);
+          }}
+          onDrop={(event) => {
+            if (event.currentTarget.contains(event.target as Node) && droppable(event))
+              onDrop(event);
+          }}
+        >
+          {head}
+        </div>
+      )}
       {awaiting && (
         <AwaitingJournalNotice
           pageId={page.id}
@@ -1788,14 +2103,7 @@ export function WhiteboardView({ page, onProbe }: Props) {
         onCopy={onCopy}
         onCut={(event) => onCopy(event, true)}
         onPaste={onPaste}
-        onDragOver={(event) => {
-          // Un fichier venu d'ailleurs, ou une forme de la bibliothèque (onglet Insérer).
-          if (
-            event.dataTransfer.types.includes(SHAPE_DRAG_TYPE) ||
-            [...event.dataTransfer.items].some((item) => item.kind === 'file')
-          )
-            event.preventDefault();
-        }}
+        onDragOver={onDragOver}
         onDrop={onDrop}
       >
         <div
@@ -1923,6 +2231,7 @@ export function WhiteboardView({ page, onProbe }: Props) {
           <BarPlace
             board={board}
             stage={stage}
+            ceiling={headTop}
             items={chosen}
             boxOf={boxOf}
             lift={!!single}
@@ -2032,8 +2341,8 @@ export function WhiteboardView({ page, onProbe }: Props) {
                 summaries={summaries}
                 frames={frameRects}
                 onGo={(x, y) => {
-                  const { width, height } = board.engine.size;
-                  board.engine.setView(centredOn(x, y, board.store.get().zoom, width, height));
+                  const { width, height, top } = board.engine.size;
+                  board.engine.setView(centredOn(x, y, board.store.get().zoom, width, height, top));
                 }}
               />
             )}
@@ -2303,6 +2612,7 @@ const BAR_ROTATE = 50;
 function BarPlace({
   board,
   stage,
+  ceiling,
   items,
   boxOf,
   lift,
@@ -2311,6 +2621,8 @@ function BarPlace({
 }: {
   board: Board;
   stage: React.RefObject<HTMLDivElement | null>;
+  /** Bas de l'en-tête de la page posé sur le canevas : la barre ne se pose pas dessus. */
+  ceiling: number;
   items: readonly BoardItem[];
   boxOf: BoxOf;
   /** Boîte à laisser libre elle aussi si la barre y tient (les objets d'un connecteur seul). */
@@ -2358,7 +2670,9 @@ function BarPlace({
   const wider = around ? onScreen(union(box, around)) : null;
   // La boîte élargie si la barre tient au-dessus ou au-dessous d'elle ; sinon la sélection seule.
   const selection =
-    wider && barFits(wider, size, bar, floor, BAR_GAP, lifted) ? wider : onScreen(box);
+    wider && barFits(wider, size, bar, floor, BAR_GAP, lifted, undefined, ceiling)
+      ? wider
+      : onScreen(box);
   // Sélection hors de l'écran : pas de barre qui flotterait seule.
   if (
     selection.bottom < 0 ||
@@ -2371,7 +2685,7 @@ function BarPlace({
     <div
       ref={setPlace}
       className="wb-bar-place"
-      style={placeBar(selection, size, bar, floor, BAR_GAP, lifted)}
+      style={placeBar(selection, size, bar, floor, BAR_GAP, lifted, undefined, ceiling)}
     >
       {children}
     </div>

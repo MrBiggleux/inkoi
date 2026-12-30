@@ -133,6 +133,29 @@ une **surface de contenu** (`.main`). Tout est dans `styles/shell.css`.
   de toucher (44 px) se réduit quand les deux bouts sont proches à l'écran, pour ne jamais recouvrir l'autre, et
   rien d'autre n'y prend le pointeur. Au doigt, on la prend à 22 px de son tracé, mais seulement là où il n'y a
   pas d'objet : elle ne prend jamais la place de l'objet qu'elle traverse.
+- **En-tête posé sur un canevas.** Le tableau blanc occupe **toute la surface arrondie** (`.main`), sans gouttière
+  ni cadre, et la page ne défile pas (ADR 0023 § 7, amendement du 29 décembre 2026). Son en-tête est posé sur le
+  canevas, réduit à ce qui sert en dessinant : fil d'Ariane, icône, titre sur une ligne (points de suspension,
+  modifiable sur place), menu « … ». Le type, la date, les étiquettes et la description sont dans l'onglet Infos ;
+  ce type de page n'a pas de couverture.
+  - **Ni fond de zone, ni trait.** La bande de l'en-tête ne prend pas le pointeur (`pointer-events: none`) ; seules
+    ses pièces le prennent, et l'on dessine entre elles et sous elles. Chaque pièce porte un **voile du fond de la
+    page** (`color-mix` de `--look-bg-now`, jamais une couleur à elle) qui tient le texte lisible quoi qui passe
+    dessous ; le texte y est en `--text`, pas en `--text-muted`. En contraste élevé : fond plein et
+    `var(--border-line)`. `whiteboard.css.test.ts` tient le rapport de contraste dans chaque palette.
+  - **Il s'efface pendant un geste** sur le canevas (tracé, déplacement, pincement, molette) et quand ce que l'on a
+    choisi passe sous lui, puis revient. Par l'opacité seule : il reste dans l'ordre de tabulation, et ne s'efface
+    jamais tant que le focus du clavier est dedans. Le fondu suit `--motion-duration` ; « réduire les animations »
+    le coupe. L'effacement est un attribut posé sur l'élément, hors de React : aucun rendu pendant un tracé.
+  - **Rien ne se pose dessous.** La vue mesure sa hauteur et la garde libre : « tout afficher », le zoom sur la
+    sélection et l'ouverture sur un cadre cadrent sous lui (`fitRect`, `centredOn`, paramètre `top`), la barre
+    flottante ne monte pas plus haut (`placeBar`, `ceiling`), l'avis de lecture seule, l'état vide et la mini-carte
+    se placent sous lui (`--wb-head`, `--wb-top`).
+  - **Ordre de tabulation** : en-tête, canevas, palette ; l'en-tête est donc avant le canevas dans le document.
+
+  Modèle : `.wb-head` dans `features/whiteboard/whiteboard.css`, `PageHeader` (`onCanvas`). Le diagramme et les
+  autres types gardent l'en-tête ordinaire au-dessus de leur contenu.
+
 - **En-tête de section.** Bas de casse, `0.75rem` / `600`, `var(--text-muted)`. **Jamais de capitales**
   (`text-transform: uppercase`) : DESIGN §3 proscrit les en-têtes d'outil de développeur. Dans un panneau,
   `.panel-heading` ; une section repliable reprend `.info-heading` / `.info-toggle` (`panels.css`).

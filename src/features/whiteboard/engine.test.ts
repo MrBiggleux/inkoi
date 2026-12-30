@@ -414,6 +414,19 @@ describe('déplacement et zoom', () => {
     expect((await board([])).engine.fitView()).toBeNull();
   });
 
+  it('« tout afficher » ne cadre rien sous l’en-tête posé sur le canevas (§ 7)', async () => {
+    const b = await board([frame, stroke('loin', 9000, 7000, 'a5')]);
+    const plain = b.engine.fitView()!;
+    // La vue mesure l'en-tête de la page et le dit au moteur.
+    b.engine.keepTop(120);
+    expect(b.engine.size).toEqual({ width: WIDTH, height: HEIGHT, top: 120 });
+    const view = b.engine.fitView()!;
+    // Le haut du cadre (-40) est sous l'en-tête, le tracé lointain toujours à l'écran.
+    expect(-40 * view.zoom + view.ty).toBeGreaterThanOrEqual(120);
+    expect(7012 * view.zoom + view.ty).toBeLessThanOrEqual(HEIGHT);
+    expect(-40 * plain.zoom + plain.ty).toBeLessThan(120);
+  });
+
   it('animations coupées : la vue saute ; sinon elle glisse jusqu’à la cible', async () => {
     const b = await board([]);
     const target = { tx: -3000, ty: 200, zoom: 0.5 };

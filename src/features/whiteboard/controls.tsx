@@ -365,8 +365,8 @@ export function Corner(props: CornerProps) {
 
 export interface MinimapProps {
   store: ViewStore;
-  /** Taille du canevas, en pixels. */
-  size: { width: number; height: number };
+  /** Taille du canevas, en pixels, et hauteur que l'en-tête de la page y occupe. */
+  size: { width: number; height: number; top?: number };
   summaries: readonly WhiteboardRegionSummary[];
   frames: readonly Rect[];
   /** Amène ce point du plan au milieu de l'écran. */
@@ -380,7 +380,8 @@ export interface MinimapProps {
 export function Minimap({ store, size, summaries, frames, onGo }: MinimapProps) {
   const t = useT();
   const view = useSyncExternalStore(store.subscribe, store.get);
-  const seen = viewRect(view, size.width, size.height);
+  // Ce que l'on voit sans rien dessus : là où un clic sur la carte amène le point choisi.
+  const seen = viewRect(view, size.width, size.height, size.top);
   const regions = summaries.flatMap((s) => (s.bounds ? [fromBounds(s.bounds)] : []));
   let all: Rect = seen;
   for (const rect of [...regions, ...frames]) all = union(all, rect);

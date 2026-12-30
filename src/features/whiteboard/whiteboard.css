@@ -1,11 +1,12 @@
 /*
- * Tableau blanc (ADR 0023 § 7) : le canevas occupe la surface de la page, sous son en-tête, sans
- * barre au-dessus ; les outils et le zoom sont posés sur lui. Jetons du thème partout : le fond,
- * le texte et l'accent suivent la page, donc la teinte qu'elle donne à la coque.
+ * Tableau blanc (ADR 0023 § 7, amendé le 29 décembre 2026) : le canevas occupe toute la surface
+ * de la page, sans gouttière ; l'en-tête de la page est posé dessus, sans barre ni fond de zone ;
+ * les outils et le zoom aussi. Jetons du thème partout : le fond, le texte et l'accent suivent la
+ * page, donc la teinte qu'elle donne à la coque.
  */
 
-/* La page remplit sa surface : l'en-tête en haut, le canevas sur tout le reste, sans défilement
-   tant que la fenêtre est assez haute. La marge du bas est celle des côtés. */
+/* Page ordinaire (tableau d'une version plus récente, montré en lecture seule) : l'en-tête en
+   haut, le contenu sur le reste. La marge du bas est celle des côtés. */
 .page-scroll[data-look-kind='whiteboard'] {
   --page-pad-bottom: calc(var(--space) * 4);
 }
@@ -14,14 +15,202 @@
   flex-direction: column;
   min-height: 100%;
 }
+/* Tableau ouvert : la page ne défile plus et n'a plus de gouttière, la vue remplit la surface
+   arrondie (`.main`), qui rogne ses coins. */
+.page-scroll.page-canvas {
+  padding: 0;
+  overflow: hidden;
+}
+.page.page-whiteboard.on-canvas {
+  position: relative;
+  display: block;
+  height: 100%;
+  min-height: 0;
+}
 .wb-shell {
   /* Hauteur d'une commande posée sur le canevas : 44 px au doigt. */
   --wb-control: var(--control-h);
+  /* Hauteur de l'en-tête posé sur le canevas, mesurée par la vue ; nulle sans en-tête. */
+  --wb-head: 0px;
+  /* Haut gardé libre : l'en-tête, et l'avis de lecture seule posé sous lui. */
+  --wb-top: var(--wb-head);
+  /* Marge des commandes au bord du canevas (docs/UI.md § 3). */
+  --wb-edge: calc(var(--space) * 2);
   display: flex;
   flex: 1;
   flex-direction: column;
   min-height: 420px;
   container: wb / inline-size;
+}
+.wb-shell.full {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+}
+
+/*
+ * En-tête de la page posé sur le canevas. Sa bande ne prend pas le pointeur : seules ses commandes
+ * (fil d'Ariane, icône, titre, menu) le prennent, et l'on dessine entre elles et sous elles. Pas
+ * de fond de zone : chaque pièce est posée sur un voile du fond de la page, qui laisse deviner ce
+ * qui passe dessous et tient le texte lisible (`whiteboard.css.test.ts`).
+ */
+.wb-head {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 7;
+  padding: var(--wb-edge) var(--wb-edge) calc(var(--space) * 0.5);
+  pointer-events: none;
+  /* Rien ne bouge sous le doigt posé sur une commande : un pincement parti de là reste au canevas. */
+  touch-action: none;
+  transition: opacity var(--motion-duration) var(--ease);
+}
+.wb-head .page-header {
+  --head-veil: color-mix(in srgb, var(--look-bg-now, var(--bg)) 82%, transparent);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(var(--space) * 0.5);
+  margin: 0;
+}
+.wb-head :is(.breadcrumb, .head-title, .head-menu) {
+  border-radius: var(--radius-sm);
+  background: var(--head-veil);
+  pointer-events: auto;
+}
+/* Ce que la page pose sous son en-tête (navigateur d'une partie de livre) : une pièce de plus,
+   dans sa propre carte. */
+.wb-head > :not(.page-header) {
+  margin: calc(var(--space) * 0.5) 0 0;
+  pointer-events: auto;
+}
+/* Navigateur d'une partie de livre : une seule ligne, pour laisser sa hauteur au canevas ; le
+   titre du livre s'abrège. */
+.wb-head .book-nav {
+  flex-wrap: nowrap;
+}
+.wb-head .book-nav > :not(.book-nav-book) {
+  flex: none;
+}
+.wb-head .breadcrumb {
+  max-width: 100%;
+  margin: 0;
+}
+/* Texte du thème, pas son gris : sur le voile, il reste lisible quoi qui passe dessous
+   (`whiteboard.css.test.ts` tient le rapport). */
+.wb-head .crumb {
+  color: var(--text);
+}
+.wb-head .page-header-top {
+  width: 100%;
+  margin: 0;
+  gap: calc(var(--space) * 1);
+  container-type: normal;
+}
+/* Icône et titre : une seule pièce, de la largeur de son texte. */
+.wb-head .head-title {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  min-width: 0;
+  padding-right: calc(var(--space) * 1);
+  gap: calc(var(--space) * 0.5);
+}
+.wb-head .page-icon {
+  width: var(--control-h);
+  height: var(--control-h);
+  border-color: transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font-size: 1.125rem;
+}
+.wb-head .page-icon:hover {
+  background: var(--bg-hover);
+  transform: none;
+}
+/* Titre sur une ligne : entier dans son champ quand on l'écrit, fini par des points de suspension
+   sinon (la réplique du champ, visible à sa place, les porte). `pre`, pas `nowrap` : la réplique
+   donne sa largeur au champ, et replier les espaces la rendrait plus étroite que lui dès que le
+   titre finit par un espace ou en contient deux de suite. Le texte défilerait sous la frappe. */
+.wb-head .page-title-box {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.wb-head .page-title {
+  padding: 0;
+  font-size: 1.5rem;
+  line-height: var(--control-h);
+  white-space: pre;
+}
+.wb-head .page-title-replica {
+  /* Un titre d'une lettre garde la largeur d'une commande : assez pour y poser le doigt. */
+  min-width: var(--control-h);
+  visibility: visible;
+  text-overflow: ellipsis;
+}
+.wb-head textarea.page-title {
+  /* Le champ ne donne pas sa largeur à la pièce : elle suit son texte (la réplique). */
+  width: 0;
+  min-width: 100%;
+  height: var(--control-h);
+  color: transparent;
+  caret-color: var(--text);
+  cursor: text;
+}
+.wb-head textarea.page-title::placeholder {
+  color: transparent;
+}
+.wb-head .page-title-box:focus-within .page-title-replica {
+  visibility: hidden;
+}
+.wb-head .page-title-box:focus-within textarea.page-title {
+  color: inherit;
+}
+/* Texte d'attente d'un titre vide : `--text-muted`, pas `--text-faint` comme sur une page. Le
+   voile laisse passer un peu de ce qui est dessous, et le plus pâle des deux y tomberait à 3,4
+   pour 1 dans la palette la moins contrastée. */
+.wb-head .page-title-box:focus-within textarea.page-title::placeholder {
+  color: var(--text-muted);
+}
+.wb-head .page-title-replica[data-empty] {
+  color: var(--text-muted);
+}
+.wb-head .head-menu {
+  flex: none;
+}
+@media (max-width: 720px) {
+  .wb-head .page-title {
+    font-size: 1.25rem;
+  }
+}
+/* Pendant un tracé ou un déplacement (`data-gesture`), ou quand ce que l'on a choisi passe
+   dessous (`data-under`) : l'en-tête s'efface et ne prend plus le pointeur. Il reste dans l'ordre
+   de tabulation, et revient dès que le focus y entre. */
+.wb-shell:is([data-gesture], [data-under]) .wb-head:not(:focus-within) {
+  opacity: 0;
+}
+.wb-shell:is([data-gesture], [data-under])
+  .wb-head:not(:focus-within)
+  :is(.breadcrumb, .head-title, .head-menu, .wb-head > :not(.page-header)) {
+  pointer-events: none;
+}
+/* Contraste élevé : plus de voile, un fond plein et un trait. */
+:is([data-palette^='contraste'], [data-forced='on'])
+  .wb-head
+  :is(.breadcrumb, .head-title, .head-menu) {
+  border: var(--border-line);
+  background: var(--bg);
+}
+/* Avis de lecture seule : posé sur le canevas, sous l'en-tête. */
+.wb-shell.full > .page-notice {
+  position: absolute;
+  top: calc(var(--wb-head) + var(--space) * 0.5);
+  right: var(--wb-edge);
+  left: var(--wb-edge);
+  z-index: 6;
+  margin: 0;
+  box-shadow: var(--shadow-sm);
 }
 
 .wb-stage {
@@ -45,6 +234,11 @@
 }
 .wb-canvas:focus-visible {
   box-shadow: inset 0 0 0 3px var(--accent-soft);
+}
+/* Sur toute la surface : pas de cadre, et les coins de la surface (`.main`, shell.css). */
+.wb-shell.full .wb-canvas {
+  border: none;
+  border-radius: calc(var(--radius) * 1.5 - var(--border-width));
 }
 
 /* Motif du fond : dessiné avec les jetons ; son pas et sa place suivent la vue (moteur). */
@@ -750,12 +944,15 @@
 }
 
 .wb-minimap {
+  /* Sa place au-dessus du zoom ; canevas bas : elle rétrécit plutôt que de passer sous l'en-tête. */
+  --wb-minimap-bottom: calc(16px + var(--wb-control) + 16px);
   position: absolute;
   right: 16px;
-  bottom: calc(16px + var(--wb-control) + 16px);
+  bottom: var(--wb-minimap-bottom);
   z-index: 5;
   width: 200px;
   height: 140px;
+  max-height: calc(100% - var(--wb-top) - var(--wb-minimap-bottom) - var(--space));
   overflow: hidden;
   border: var(--border-line);
   border-radius: var(--radius);
@@ -791,6 +988,8 @@
   z-index: 4;
   display: grid;
   place-items: center;
+  /* Centré dans ce que l'en-tête et la palette laissent libre. */
+  padding-top: var(--wb-top);
   padding-bottom: calc(var(--wb-control) + 32px);
   pointer-events: none;
 }
@@ -838,7 +1037,7 @@
 
 .wb-latency {
   position: absolute;
-  top: 12px;
+  top: calc(var(--wb-top) + 12px);
   left: 12px;
   z-index: 5;
   margin: 0;
@@ -860,7 +1059,7 @@
   bottom: calc(16px + var(--wb-control) + 16px);
 }
 .wb-stage[data-controls='stacked'] .wb-minimap {
-  bottom: calc(16px + (var(--wb-control) + 16px) * 2);
+  --wb-minimap-bottom: calc(16px + (var(--wb-control) + 16px) * 2);
 }
 @media (pointer: coarse) {
   .wb-shell {

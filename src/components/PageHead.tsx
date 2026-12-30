@@ -107,7 +107,13 @@ export function PageTitleField({
   const replica = useRef<HTMLDivElement>(null);
   return (
     <div className="page-title-box">
-      <div ref={replica} className="page-title page-title-replica" aria-hidden>
+      <div
+        ref={replica}
+        className="page-title page-title-replica"
+        // Titre vide : la réplique porte le texte d'attente (visible à sa place sur un canevas).
+        data-empty={value ? undefined : ''}
+        aria-hidden
+      >
         {value || placeholder}
       </div>
       <textarea

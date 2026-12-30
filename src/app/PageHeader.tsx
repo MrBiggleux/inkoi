@@ -24,11 +24,19 @@ export function PageHeader({
   page,
   onCoverChange,
   onCover = false,
+  onCanvas = false,
 }: {
   page: Page;
   onCoverChange: (cover: PageCover | null) => void;
   /** Posé sur la couverture (option « Titre sur la couverture ») : couleurs du voile. */
   onCover?: boolean;
+  /**
+   * Posé sur le canevas d'un tableau blanc (ADR 0023 § 7, amendement du 29 décembre 2026) : une
+   * ligne, sans fond. Il ne garde que le fil d'Ariane, l'icône, le titre et le menu ; le type, la
+   * date, les étiquettes et la description sont dans l'onglet Infos, et il n'y a pas de
+   * couverture.
+   */
+  onCanvas?: boolean;
 }) {
   const t = useT();
   const summary = useWorkspace((s) => s.pages.find((p) => p.id === page.id));
@@ -70,33 +78,96 @@ export function PageHeader({
     void update(page.id, { icon: value });
   };
 
+  const actions = (
+    <>
+      <button
+        ref={menuButton}
+        className={`icon-btn${onCanvas ? ' head-menu' : ''}`}
+        title={t('shell.pageHeader.actions')}
+        aria-label={t('shell.pageHeader.actions')}
+        onClick={menu.toggle}
+      >
+        <MoreHorizontal size={17} />
+      </button>
+      {summary && (
+        <PageMenu
+          page={summary}
+          anchor={menu.anchor}
+          onClose={menu.close}
+          onAddCover={page.cover || onCanvas ? undefined : addCoverFromMenu}
+        />
+      )}
+    </>
+  );
+  const titleField = (
+    <PageTitleField
+      inputRef={titleInput}
+      value={title}
+      placeholder={t('common.untitled')}
+      onChange={(value) => {
+        setTitle(value);
+        saveTitle(value);
+      }}
+      // Entrée ou flèche bas : du titre au texte de la page (document), ou au canevas, désigné
+      // par son rôle : la classe du canevas ne doit pas se lire dans le code chargé au démarrage
+      // (`scripts/check-bundle.mjs` y reconnaît la vue du tableau, chargée à la demande).
+      editorOf={(field) =>
+        field
+          .closest('.page-scroll')
+          ?.querySelector<HTMLElement>(
+            onCanvas ? '.page [role="application"]' : '.page .editor-shell .ProseMirror',
+          )
+      }
+    />
+  );
+  const tile = (size: number) => (
+    <IconTile
+      current={icon}
+      onPick={chooseIcon}
+      label={t('shell.pageHeader.changeIcon')}
+      className={tint ? 'folder-tile' : ''}
+      style={
+        tint &&
+        ({
+          '--book': tint.base,
+          '--book-label': tint.label,
+          '--book-ink': tint.ink,
+        } as CSSProperties)
+      }
+    >
+      {isImageIcon(icon) ? (
+        <PageIcon kind={page.kind} icon={icon} size={Math.round(size * 1.33)} />
+      ) : icon ? (
+        icon
+      ) : (
+        <PageIcon kind={page.kind} size={size} />
+      )}
+    </IconTile>
+  );
+
+  // Sur le canevas : le fil d'Ariane, puis une ligne (icône et titre à gauche, menu à droite).
+  // Le vide entre les deux laisse passer le pointeur vers le canevas (whiteboard.css).
+  if (onCanvas)
+    return (
+      <header className="page-header on-canvas">
+        <PageBreadcrumb pageId={page.id} />
+        <div className="page-header-top">
+          <div className="head-title">
+            {tile(18)}
+            {titleField}
+          </div>
+          <div className="spacer" />
+          {actions}
+        </div>
+      </header>
+    );
+
   return (
     <header className={`page-header${onCover ? ' on-cover' : ''}`}>
       {/* Fil d'Ariane (ADR 0019 §2) : les pages parentes ; une page à la racine n'en a pas. */}
       <PageBreadcrumb pageId={page.id} />
       <div className="page-header-top">
-        <IconTile
-          current={icon}
-          onPick={chooseIcon}
-          label={t('shell.pageHeader.changeIcon')}
-          className={tint ? 'folder-tile' : ''}
-          style={
-            tint &&
-            ({
-              '--book': tint.base,
-              '--book-label': tint.label,
-              '--book-ink': tint.ink,
-            } as CSSProperties)
-          }
-        >
-          {isImageIcon(icon) ? (
-            <PageIcon kind={page.kind} icon={icon} size={40} />
-          ) : icon ? (
-            icon
-          ) : (
-            <PageIcon kind={page.kind} size={30} />
-          )}
-        </IconTile>
+        {tile(30)}
         <div className="page-meta">
           <span className="page-meta-row">
             <span className={`kind-pill kind-${page.kind}`}>
@@ -134,40 +205,10 @@ export function PageHeader({
           onPick={onCoverChange}
           current={null}
         />
-        <button
-          ref={menuButton}
-          className="icon-btn"
-          title={t('shell.pageHeader.actions')}
-          aria-label={t('shell.pageHeader.actions')}
-          onClick={menu.toggle}
-        >
-          <MoreHorizontal size={17} />
-        </button>
-        {summary && (
-          <PageMenu
-            page={summary}
-            anchor={menu.anchor}
-            onClose={menu.close}
-            onAddCover={page.cover ? undefined : addCoverFromMenu}
-          />
-        )}
+        {actions}
       </div>
       {/* Titre : champ partagé avec la fiche d'une ligne de base (`PageTitleField`). */}
-      <PageTitleField
-        inputRef={titleInput}
-        value={title}
-        placeholder={t('common.untitled')}
-        onChange={(value) => {
-          setTitle(value);
-          saveTitle(value);
-        }}
-        // Entrée ou flèche bas : du titre au texte de la page (document).
-        editorOf={(field) =>
-          field
-            .closest('.page-scroll')
-            ?.querySelector<HTMLElement>('.page .editor-shell .ProseMirror')
-        }
-      />
+      {titleField}
       {/* Titre sur la couverture : la description passe sous la couverture (PageView). */}
       {!onCover && <PageTags pageId={page.id} />}
       {!onCover && <PageDescription pageId={page.id} />}

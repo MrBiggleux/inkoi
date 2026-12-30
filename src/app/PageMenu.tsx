@@ -91,6 +91,11 @@ export function PageMenu({ page, anchor, onClose, onRename, tree, onAddCover }: 
     onClose();
     action();
   };
+  // Tableau blanc (ADR 0023 § 7) : son en-tête, posé sur le canevas, ne porte ni étiquettes ni
+  // description. Elles s'écrivent dans l'onglet Infos, que le menu ouvre.
+  const showDetails = () => {
+    if (page.kind === 'whiteboard') useLayout.getState().show('info');
+  };
   // Type d'une version plus récente (#94), ou sans vue dans celle-ci : ni copie, ni export, ni
   // modèle de son contenu.
   const known = hasView(page.kind);
@@ -265,12 +270,17 @@ export function PageMenu({ page, anchor, onClose, onRename, tree, onAddCover }: 
                 : t('shell.description.hide')
           }
           onClick={run(() => {
-            if (description)
+            if (description) {
+              // Montrée : là où elle se lit (l'onglet Infos, pour un tableau blanc), si c'est bien
+              // ce tableau qui est ouvert. Depuis l'arborescence, le menu d'une autre page n'ouvre
+              // pas le panneau de celle que l'on regarde.
+              if (description.hidden && currentId === page.id) showDetails();
               void useLibrary
                 .getState()
                 .setDescription(page.id, { ...description, hidden: !description.hidden });
-            else {
+            } else {
               useWorkspace.getState().open(page.id);
+              showDetails();
               editDescription(page.id);
             }
           })}
@@ -280,6 +290,7 @@ export function PageMenu({ page, anchor, onClose, onRename, tree, onAddCover }: 
           label={t('tags.add')}
           onClick={run(() => {
             useWorkspace.getState().open(page.id);
+            showDetails();
             useTagUi.getState().edit(page.id);
           })}
         />

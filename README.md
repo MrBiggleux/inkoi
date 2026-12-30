@@ -140,7 +140,8 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   formes), ses notes et ses cadres qui emportent leur contenu, et se modifie comme avant ; ce mode ne se crée plus (les
   nouveaux tableaux sont des pages Tableau blanc), et « Convertir en tableau blanc », dans le menu de la page, en tire
   une copie en page Tableau blanc, avec un compte rendu, sans toucher au diagramme
-- 🧭 **Tableaux blancs** : un type de page à part, sur un **plan sans bord** : déplacement (molette, deux doigts,
+- 🧭 **Tableaux blancs** : un type de page à part, sur un **plan sans bord** qui occupe **toute la surface de la
+  page** (le titre est posé sur le canevas, s'efface pendant que l'on dessine, et l'on dessine dessous) : déplacement (molette, deux doigts,
   barre d'espace, outil Main) et zoom de 2 % à 800 % sous le pointeur, encre des carnets (stylo, surligneur, gomme
   par tracé ou par zone, formes reconnues à la tenue immobile ou redressées après coup, lasso et sélection),
   stylet seul avec rejet de la paume, annuler /

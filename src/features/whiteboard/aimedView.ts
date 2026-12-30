@@ -12,9 +12,11 @@ export function aimedView(
   frameId: string | null | undefined,
   width: number,
   height: number,
+  /** Hauteur que l'en-tête de la page occupe en haut du canevas : rien ne se cadre dessous. */
+  top = 0,
 ): View | null {
   if (frameId === undefined) return null;
   const frame = frameId === null ? null : session.frames.find((f) => f.id === frameId);
   const rect = frame ? objectBox(frame) : frameId === null ? session.bounds() : null;
-  return rect ? fitRect(rect, width, height, frame ? 0.25 : 0.1) : null;
+  return rect ? fitRect(rect, width, height, frame ? 0.25 : 0.1, top) : null;
 }
