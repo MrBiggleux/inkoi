@@ -628,6 +628,8 @@ l'acceptation de l'ADR 0016 le 22 novembre 2026.
   hiérarchique ou mise en forme ; aperçu du découpage validé avant import.
 - `feat(ai): relecture d'un article ou du livre entier` (M, L1.2). Partie par partie, propositions
   une à une (#103), avancement, interruption et reprise.
+- `fix(export): Mermaid et graphiques absents du livre exporté` (M). Constat fait pendant #700 et #709 (#717).
+- `fix(export): contenu perdu dans les cellules de tableau à l'export d'un document` (M). Constat fait en corrigeant la PR #731 : à l'export d'un document, une cellule de tableau ne garde que son texte brut (#734).
 
 ### Espaces et arborescence (ADR 0017, accepté)
 
