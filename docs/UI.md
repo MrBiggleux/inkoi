@@ -183,7 +183,10 @@ Relevés par la chasse aux défauts du 27 novembre 2026 ; à vérifier sur tout 
   bouton masqué entre-temps (actions d'une ligne, visibles au survol) le laisse à ce qui le porte (`refocus`).
 - **Échap ferme ce qui est ouvert, où que soit le focus** : un panneau à voile (fiche, tiroir) écoute le document,
   pas seulement ses propres touches ; une liste ou un menu ouvert par-dessus se ferme d'abord. Un tiroir de panneaux
-  (écran étroit) se ferme ainsi, même depuis la page restée sous son voile.
+  (écran étroit) se ferme ainsi, même depuis la page restée sous son voile. Ce qui se ferme au clavier ne se
+  rouvre pas sous un pointeur immobile : un sous-menu (`SubMenu`) qui recouvre son entrée, faute de place dans une
+  fenêtre étroite, attend un vrai mouvement du pointeur après Échap ou ←, sinon le survol de l'entrée retrouvée
+  le rouvrait et le menu ne se fermait plus.
 - **Un volet prend le focus en s'ouvrant, et le rend en se fermant.** Tab mène alors à ses commandes, pas à celles
   de la page restée dessous. Le focus va au volet lui-même (`tabIndex={-1}`, sans anneau), pas en attente
   (`restFocus`) : `holdFocus` le reprendrait pour la page. Quand son contenu change (ligne suivante), le focus reste

@@ -468,6 +468,21 @@ Les objets du tableau blanc (`features/whiteboard/`, lot W1.3) ont posé trois q
   relance un effet quand l'élément apparaît ou disparaît, ce qu'un `useRef` ne fait pas : la barre flottante s'en
   sert pour poser un `ResizeObserver` sur elle-même et rester dans le canevas.
 
+### Un survol n'est pas toujours un geste (sous-menu qui recouvre son entrée)
+
+`onMouseEnter` ne dit pas que la souris a bougé. Quand un élément disparaît sous un pointeur immobile, le
+navigateur recalcule ce qui est survolé et annonce l'entrée dans l'élément d'en dessous. Dans une fenêtre étroite,
+le sous-menu « Déplacer vers… » recouvre son entrée faute de place à droite : refermé par Échap, il rendait
+l'entrée au pointeur, ce survol-là le rouvrait 180 ms plus tard, et le menu ne se fermait plus (docs/UI.md § 4).
+
+- `SubMenu` (`components/SubMenu.tsx`) retient donc, dans une ref, qu'il vient d'être refermé sans passer par son
+  entrée, puis la position où le survol retrouve le pointeur ; seul un `mousemove` à une autre position (ou un
+  clic, ou →) le rouvre. Une ref et non un état : rien ne doit se redessiner. Côté Angular, ce serait un champ
+  privé de la directive, lu dans ses `@HostListener`.
+- Pour l'essai (`SubMenu.test.tsx`) : React n'écoute pas `mouseenter`. Il déduit `onMouseEnter` et `onMouseLeave`
+  de `mouseover` (entrée depuis nulle part) et de `mouseout` avec son `relatedTarget` (passage d'un élément à un
+  autre), y compris entre un composant et son portail. Ce sont ces évènements-là qu'un essai envoie.
+
 ## Notions qui arriveront avec la refonte (phase 1 et suivantes)
 
 - **`useSyncExternalStore`** : la bonne façon de s'abonner à une source extérieure à React
