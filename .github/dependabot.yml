@@ -23,8 +23,15 @@ updates:
       npm:
         patterns: ['*']
 
+  # Dependabot développe le `crates/*` du kit (`vendor/bestiaire/Cargo.toml`) avec la liste de nos
+  # crates : il cherche `vendor/bestiaire/crates/inkoi-core`… et s'arrête (« Cargo.toml not found »).
+  # Seuls ces chemins inexistants sont écartés, pas `vendor/` : Cargo a besoin des vraies crates du
+  # kit. Une crate ajoutée à `crates/` sous un autre nom que `inkoi-*` s'ajoute aussi ici.
   - package-ecosystem: cargo
     directory: /
+    exclude-paths:
+      - 'vendor/bestiaire/crates/inkoi-*'
+      - 'vendor/bestiaire/crates/bestiaire-updater'
     schedule:
       interval: monthly
     cooldown:
