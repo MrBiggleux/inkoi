@@ -285,7 +285,20 @@ depuis une référence autorisée.
 | `APPLE_API_KEY_P8`                   | contenu du fichier `AuthKey_….p8`, lignes `BEGIN` et `END` comprises | notarisation            |
 
 Un secret du même nom resté dans les secrets du dépôt est lisible par tous ses workflows : le supprimer une fois
-l'environnement rempli. Avec `gh`, la valeur ne passe ni par l'écran ni par l'historique du terminal :
+l'environnement rempli.
+
+Un secret ne se relit pas une fois enregistré : une erreur ne se verrait qu'à la publication, après une compilation.
+Pour les deux secrets des mises à jour, `scripts/github/secrets.mjs` vérifie donc d'abord sur le poste que le mot de
+passe ouvre la clé et que la clé est celle de `src-tauri/updates.pub`, puis enregistre ce qu'il a vérifié. Le mot de
+passe se tape sans s'afficher :
+
+```sh
+node scripts/github/secrets.mjs --etat      # ce qui est en place : noms et dates, jamais de valeur
+node scripts/github/secrets.mjs --a-blanc   # vérifie la clé et le mot de passe, n'enregistre rien
+node scripts/github/secrets.mjs             # vérifie, puis enregistre les deux secrets
+```
+
+Les autres se saisissent avec `gh`, où la valeur ne passe ni par l'écran ni par l'historique du terminal :
 
 ```sh
 gh secret set TAURI_SIGNING_PRIVATE_KEY --env publication --repo MrBiggleux/inkoi < ~/.tauri/inkoi-updates.key

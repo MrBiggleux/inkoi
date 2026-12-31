@@ -77,6 +77,8 @@ adresse personnelle dans ses commits. Ce qui en découle :
   « #643 » mène donc toujours au texte de la PR 643 ; son code est dans l'historique.
 - **Numéros vides** : les numéros que GitHub n'avait jamais attribués sont tenus par une issue fermée
   « Numéro non attribué ».
+- **Secrets** : un secret ne se copie pas d'un dépôt à l'autre. Les deux secrets de signature des mises à jour
+  se remettent dans l'environnement `publication` (`node scripts/github/secrets.mjs`, docs/SIGNATURE.md § 6).
 
 `bootstrap.mjs` et `sync.mjs` ignorent ces reprises et ces numéros vides (`horsBacklog`,
 `scripts/lib/github.mjs`) : la reprise d'une PR porte le titre du lot qu'elle a livré, et passerait sinon pour
