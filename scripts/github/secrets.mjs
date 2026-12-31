@@ -20,12 +20,31 @@
  *   --cle <fichier>               clé privée (par défaut ~/.tauri/inkoi-updates.key)
  *   --cle-publique <fichier>      clé publique (par défaut src-tauri/updates.pub)
  *
- * Le mot de passe se tape sans s'afficher ; ni lui ni la clé ne passent par l'écran, par une ligne de
+ * Avec `--apple`, ce sont les secrets de la signature du code macOS et de la notarisation (§ 6 et 7),
+ * facultatifs, vérifiés de la même façon avant d'être enregistrés :
+ *
+ *   node scripts/github/secrets.mjs --apple --certificat Certificat.p12
+ *       le certificat seul : `APPLE_CERTIFICATE` (le .p12 en base64) et `APPLE_CERTIFICATE_PASSWORD`
+ *   node scripts/github/secrets.mjs --apple --certificat Certificat.p12 --cle-api AuthKey_XXXXXXXXXX.p8
+ *       avec la notarisation : `APPLE_API_ISSUER`, `APPLE_API_KEY` et `APPLE_API_KEY_P8` en plus
+ *
+ *   --identifiant-cle <Key ID>    si le fichier .p8 ne porte plus le nom donné par Apple
+ *   --emetteur <Issuer ID>        sinon il est demandé, sans s'afficher
+ *   --hors-ligne                  n'interroge pas Apple (`xcrun notarytool history`) pour essayer la clé
+ *   --a-blanc                     vérifie tout, n'enregistre rien
+ *
+ * Vérifié sur le poste : le mot de passe ouvre le .p12, qui contient bien une clé privée ; le
+ * certificat n'a pas expiré, et c'est un « Developer ID Application » si l'on notarise ; la clé d'API
+ * est une clé P-256, que ses identifiants ont la bonne forme, et qu'Apple l'accepte.
+ *
+ * Un mot de passe se tape sans s'afficher ; ni lui ni une clé ne passent par l'écran, par une ligne de
  * commande ou par l'historique du terminal. Ils ne quittent le poste que vers `gh secret set`, qui les
- * chiffre pour GitHub. Le script ne crée ni l'environnement ni aucune clé, et ne touche à aucun autre
- * réglage du dépôt. Il demande `gh` connecté (`gh auth status`) et `npm ci` fait.
+ * chiffre pour GitHub. Le script ne crée ni l'environnement, ni clé, ni certificat, ne lit rien dans le
+ * trousseau et ne touche à aucun autre réglage du dépôt. Il demande `gh` connecté (`gh auth status`),
+ * `npm ci` fait, un vrai terminal pour la saisie, et `openssl` pour lire un .p12.
  */
 import { spawnSync } from 'node:child_process';
+import { X509Certificate, createPrivateKey } from 'node:crypto';
 import {
   closeSync,
   existsSync,
@@ -41,19 +60,24 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { identifiantDeCle, memeCle } from '../lib/minisign.mjs';
+import {
+  SECRETS_CERTIFICAT,
+  SECRETS_NOTARISATION,
+  defautsApple,
+  estEmetteur,
+  estIdentifiantDeCleApi,
+  identifiantDeCleApi,
+  jugerCertificat,
+} from '../lib/secretsApple.mjs';
 
 const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const ENVIRONNEMENT = 'publication';
 const CLE = 'TAURI_SIGNING_PRIVATE_KEY';
 const MOT_DE_PASSE = 'TAURI_SIGNING_PRIVATE_KEY_PASSWORD';
-/** Signature du code et notarisation sous macOS : facultatifs, saisis à la main (docs/SIGNATURE.md, § 6). */
-const FACULTATIFS = [
-  'APPLE_CERTIFICATE',
-  'APPLE_CERTIFICATE_PASSWORD',
-  'APPLE_API_ISSUER',
-  'APPLE_API_KEY',
-  'APPLE_API_KEY_P8',
-];
+/** Signature du code et notarisation sous macOS : facultatifs (`--apple`, docs/SIGNATURE.md, § 6). */
+const FACULTATIFS = [...SECRETS_CERTIFICAT, ...SECRETS_NOTARISATION];
+/** Taille qu'un secret GitHub ne peut pas dépasser. */
+const TAILLE_MAX = 48 * 1024;
 
 const { values: options } = parseArgs({
   options: {
@@ -62,6 +86,12 @@ const { values: options } = parseArgs({
     repo: { type: 'string', default: 'MrBiggleux/inkoi' },
     cle: { type: 'string', default: path.join(homedir(), '.tauri', 'inkoi-updates.key') },
     'cle-publique': { type: 'string', default: path.join(RACINE, 'src-tauri', 'updates.pub') },
+    apple: { type: 'boolean', default: false },
+    certificat: { type: 'string' },
+    'cle-api': { type: 'string' },
+    'identifiant-cle': { type: 'string' },
+    emetteur: { type: 'string' },
+    'hors-ligne': { type: 'boolean', default: false },
   },
 });
 const DEPOT = options.repo;
@@ -168,30 +198,48 @@ function afficherEtat() {
   );
 
   const manquants = [CLE, MOT_DE_PASSE].filter((nom) => !trouve(publication, nom));
+  const reste = [
+    ...manquants.map((nom) => `enregistrer ${nom}`),
+    ...enTrop.map((secret) => `supprimer ${secret.name} du dépôt`),
+    ...defautsApple(publication.map((secret) => secret.name)),
+  ];
+  const apple = SECRETS_NOTARISATION.every((nom) => trouve(publication, nom))
+    ? ', le code macOS et notariser'
+    : SECRETS_CERTIFICAT.every((nom) => trouve(publication, nom))
+      ? ' et le code macOS (sans notarisation)'
+      : '';
   dire(
-    manquants.length === 0 && enTrop.length === 0
-      ? '\nTout est en place pour signer les mises à jour.'
-      : `\nReste à faire : ${[...manquants.map((nom) => `enregistrer ${nom}`), ...enTrop.map((s) => `supprimer ${s.name} du dépôt`)].join(', ')}.`,
+    reste.length === 0
+      ? `\nTout est en place pour signer les mises à jour${apple}.`
+      : `\nReste à faire :\n${reste.map((ligne) => `  - ${ligne}`).join('\n')}`,
   );
 }
 
 // --- Saisie -----------------------------------------------------------------------------------
 
-/** Demande une valeur sans l'afficher. Hors terminal (essais), lit la première ligne de l'entrée. */
-function demanderSansAfficher(question) {
+/** Hors terminal (essais) : les lignes de l'entrée, lues une fois, une par question. */
+let lignesRecues;
+function lignesDeLEntree() {
+  lignesRecues ??= new Promise((resolve) => {
+    let recu = '';
+    process.stdin.setEncoding('utf8');
+    process.stdin.on('data', (morceau) => (recu += morceau));
+    process.stdin.on('end', () => resolve(recu.split(/\r?\n/)));
+  });
+  return lignesRecues;
+}
+
+/** Demande une valeur sans l'afficher. Hors terminal (essais), prend la ligne suivante de l'entrée. */
+async function demanderSansAfficher(question) {
   const { stdin, stderr } = process;
   stderr.write(question);
+  if (!stdin.isTTY) {
+    const lignes = await lignesDeLEntree();
+    stderr.write('\n');
+    return lignes.shift() ?? '';
+  }
   return new Promise((resolve, reject) => {
     stdin.setEncoding('utf8');
-    if (!stdin.isTTY) {
-      let recu = '';
-      stdin.on('data', (morceau) => (recu += morceau));
-      stdin.on('end', () => {
-        stderr.write('\n');
-        resolve(recu.split(/\r?\n/)[0]);
-      });
-      return;
-    }
     let valeur = '';
     const finir = () => {
       stdin.setRawMode(false);
@@ -266,6 +314,105 @@ function verifierCle(motDePasse) {
   }
 }
 
+// --- Secrets Apple : vérification sur le poste ------------------------------------------------
+
+/**
+ * Ouvre le .p12 avec `openssl` et rend son certificat, sans jamais en sortir la clé privée. Le mot de
+ * passe passe par l'environnement du processus. Un .p12 exporté du trousseau est chiffré à l'ancienne :
+ * OpenSSL 3 ne le lit qu'avec `-legacy`, la version livrée avec macOS le lit telle quelle.
+ */
+function ouvrirCertificat(fichier, motDePasse) {
+  const programmes = process.platform === 'darwin' ? ['/usr/bin/openssl', 'openssl'] : ['openssl'];
+  let present = false;
+  let raison = '';
+  for (const programme of programmes) {
+    for (const ancien of [[], ['-legacy']]) {
+      const lancer = (suite) =>
+        spawnSync(
+          programme,
+          ['pkcs12', '-in', fichier, '-passin', 'env:INKOI_P12', ...ancien, ...suite],
+          {
+            encoding: 'utf8',
+            stdio: ['ignore', 'pipe', 'pipe'],
+            env: { ...process.env, INKOI_P12: motDePasse },
+          },
+        );
+      const certificats = lancer(['-nokeys', '-clcerts']);
+      if (certificats.error) break;
+      present = true;
+      if (certificats.status !== 0) {
+        raison = (certificats.stderr || '').trim();
+        if (/invalid password|mac verify (error|failure)/i.test(raison)) {
+          echec('le mot de passe n’ouvre pas ce .p12.');
+        }
+        continue;
+      }
+      const pem = /-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/.exec(
+        certificats.stdout,
+      );
+      const structure = lancer(['-info', '-noout']);
+      if (!pem || !/keybag/i.test(`${structure.stderr}${structure.stdout}`)) {
+        echec(
+          'ce .p12 ne contient pas de certificat avec sa clé privée : il ne peut pas signer.\n' +
+            'L’exporter depuis « Mes certificats » dans Trousseaux d’accès, pas depuis « Certificats ».',
+        );
+      }
+      const certificat = new X509Certificate(pem[0]);
+      return {
+        nom: /^CN=(.+)$/m.exec(certificat.subject)?.[1] ?? certificat.subject,
+        expire: new Date(certificat.validTo),
+      };
+    }
+  }
+  if (!present)
+    echec('openssl est introuvable : il sert à lire le .p12 (il est livré avec macOS).');
+  return echec(`ce .p12 n'a pas pu être lu.\n  ${raison.split('\n').slice(-3).join('\n  ')}`);
+}
+
+/** La clé d'API est-elle une clé privée P-256, comme celles d'App Store Connect ? */
+function verifierCleApi(fichier) {
+  let cle;
+  try {
+    cle = createPrivateKey(readFileSync(fichier, 'utf8'));
+  } catch {
+    echec(`${fichier} n'est pas une clé privée lisible (fichier .p8 d'App Store Connect attendu).`);
+  }
+  if (cle.asymmetricKeyType !== 'ec' || cle.asymmetricKeyDetails?.namedCurve !== 'prime256v1') {
+    echec(`${fichier} n'est pas une clé d'API d'App Store Connect (clé P-256 attendue).`);
+  }
+}
+
+/**
+ * Demande à Apple, comme le fera la notarisation, si la clé, son Key ID et l'Issuer ID vont ensemble.
+ * Rend ce qui a pu être vérifié. Les deux identifiants passent en arguments de `notarytool` : ce ne
+ * sont pas des secrets, la clé reste dans son fichier.
+ */
+function essayerCleApi({ fichier, identifiant, emetteur }) {
+  if (options['hors-ligne']) return 'non essayée auprès d’Apple (--hors-ligne)';
+  if (process.platform !== 'darwin')
+    return 'non essayée auprès d’Apple (notarytool n’existe que sous macOS)';
+  const essai = spawnSync(
+    'xcrun',
+    ['notarytool', 'history', '--key', fichier, '--key-id', identifiant, '--issuer', emetteur],
+    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 90_000 },
+  );
+  const sortie = `${essai.stderr || ''}${essai.stdout || ''}`.trim();
+  if (
+    essai.error?.code === 'ENOENT' ||
+    /unable to find utility|is not a developer tool/i.test(sortie)
+  ) {
+    return 'non essayée auprès d’Apple (notarytool manque : installer Xcode)';
+  }
+  if (essai.status !== 0) {
+    echec(
+      'Apple n’accepte pas cette clé d’API avec ces identifiants (Issuer ID, Key ID, accès « Developer »).\n' +
+        `  ${sortie.split('\n').slice(-4).join('\n  ')}\n` +
+        'Sans réseau, relancer avec --hors-ligne : les identifiants ne seront vérifiés que dans leur forme.',
+    );
+  }
+  return 'acceptée par Apple';
+}
+
 // --- Enregistrement ---------------------------------------------------------------------------
 
 /** Enregistre un secret de l'environnement ; la valeur arrive par l'entrée de `gh`, jamais en argument. */
@@ -328,8 +475,112 @@ async function preparer() {
   afficherEtat();
 }
 
+async function preparerApple() {
+  const aBlanc = options['a-blanc'];
+  const p12 = options.certificat;
+  const p8 = options['cle-api'];
+  if (!p12) {
+    echec(
+      '--apple demande --certificat <fichier.p12>, et --cle-api <AuthKey_….p8> pour notariser.\n' +
+        'Le certificat et la notarisation vont ensemble : release.yml refuse une clé d’API sans certificat.',
+    );
+  }
+  for (const [fichier, quoi] of [[p12, 'certificat'], ...(p8 ? [[p8, 'clé d’API']] : [])]) {
+    if (!existsSync(fichier) || statSync(fichier).size === 0)
+      echec(`${quoi} introuvable ou vide : ${fichier}`);
+  }
+  const base64 = readFileSync(p12).toString('base64');
+  if (base64.length > TAILLE_MAX) {
+    echec(
+      `ce .p12 est trop gros pour un secret GitHub (${base64.length} octets en base64, ${TAILLE_MAX} au plus).\n` +
+        'N’y exporter que le certificat de signature et sa clé, pas tout un trousseau.',
+    );
+  }
+  const identifiant = p8 ? (options['identifiant-cle'] ?? identifiantDeCleApi(p8)) : null;
+  if (p8) {
+    if (!identifiant) {
+      echec(
+        `le Key ID ne se lit pas dans le nom de ${path.basename(p8)} (AuthKey_<Key ID>.p8 attendu).\n` +
+          'Le donner par --identifiant-cle <Key ID>.',
+      );
+    }
+    if (!estIdentifiantDeCleApi(identifiant)) {
+      echec(`« ${identifiant} » n'est pas un Key ID (dix lettres capitales ou chiffres).`);
+    }
+    verifierCleApi(p8);
+  }
+  if (!aBlanc) verifierAcces();
+
+  dire(`Certificat   : ${chemin(p12)}`);
+  dire(
+    p8
+      ? `Clé d'API    : ${chemin(p8)} (Key ID ${identifiant})`
+      : 'Notarisation : non demandée (pas de --cle-api)',
+  );
+  dire(
+    aBlanc
+      ? 'À blanc : rien ne sera enregistré.'
+      : `Cible        : environnement « ${ENVIRONNEMENT} » de ${DEPOT}`,
+  );
+  dire();
+
+  const motDePasse = await demanderSansAfficher('Mot de passe du .p12 (il ne s’affiche pas) : ');
+  if (motDePasse === '') {
+    echec(
+      'un .p12 sans mot de passe ne convient pas : release.yml ignore un certificat dont le mot de passe est vide.\n' +
+        'L’exporter de nouveau avec un mot de passe.',
+    );
+  }
+  const certificat = ouvrirCertificat(p12, motDePasse);
+  const avis = jugerCertificat(certificat, { notarisation: Boolean(p8) });
+  if (avis.erreurs.length > 0) echec(avis.erreurs.join('\n'));
+  dire(
+    `✓ Le mot de passe ouvre le certificat « ${certificat.nom} », avec sa clé privée, valable jusqu'au ${certificat.expire.toISOString().slice(0, 10)}.`,
+  );
+  for (const avertissement of avis.avertissements) dire(`! Attention : ${avertissement}`);
+
+  let emetteur = null;
+  if (p8) {
+    emetteur =
+      options.emetteur ??
+      (await demanderSansAfficher('Issuer ID d’App Store Connect (il ne s’affiche pas) : '));
+    emetteur = emetteur.trim();
+    if (!estEmetteur(emetteur)) {
+      echec(
+        `l'Issuer ID n'a pas la forme attendue (xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx, ${emetteur.length} caractères reçus).`,
+      );
+    }
+    dire(
+      `✓ Clé d'API ${identifiant} : clé P-256, ${essayerCleApi({ fichier: p8, identifiant, emetteur })}.`,
+    );
+  }
+
+  if (aBlanc) {
+    dire('\nÀ blanc : rien n’a été enregistré. Relancer sans --a-blanc pour enregistrer.');
+    return;
+  }
+
+  dire(`\nEnregistrement dans ${DEPOT}`);
+  const texte = (valeur) => ({ input: valeur, stdio: ['pipe', 'pipe', 'pipe'] });
+  enregistrer('APPLE_CERTIFICATE', texte(base64));
+  enregistrer('APPLE_CERTIFICATE_PASSWORD', texte(motDePasse));
+  if (p8) {
+    enregistrer('APPLE_API_ISSUER', texte(emetteur));
+    enregistrer('APPLE_API_KEY', texte(identifiant));
+    const descripteur = openSync(p8, 'r');
+    try {
+      enregistrer('APPLE_API_KEY_P8', { stdio: [descripteur, 'pipe', 'pipe'] });
+    } finally {
+      closeSync(descripteur);
+    }
+  }
+  dire();
+  afficherEtat();
+}
+
 try {
   if (options.etat) afficherEtat();
+  else if (options.apple) await preparerApple();
   else await preparer();
 } catch (erreur) {
   process.stderr.write(`\nErreur : ${erreur.message}\n`);
