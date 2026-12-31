@@ -2527,6 +2527,55 @@ Demande de l'auteur (20 novembre 2026) : le choix d'icône de page ne propose qu
 - [ ] Critères communs (\`CLAUDE.md\`)`,
   },
   {
+    cle: 'D4.7',
+    numero: 663,
+    epique: 'D4',
+    titre: 'feat(decor): importer des collections de stickers (zips, rangement, recherche)',
+    taille: 'L',
+    dependances: ['D4.3', 'D4.4'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{D4}} · **Phase :** 2 · **Taille :** L · **Priorité :** moyenne
+**Dépend de :** {{D4.3}}, {{D4.4}}
+
+## Contexte
+
+Les boutiques de stickers numériques vendent des zips de centaines de PNG transparents, rangés par couleur puis par type. Cas réel de l'auteur : cinq zips, **1 722 images** (10 couleurs × 168, plus des titres), 24 Mo, plus 31 grandes planches inutiles à l'import (46 Mo).
+
+« Mes images » ({{D4.3}}, {{D4.4}}) ne le permet pas :
+
+- l'import se fait **une image à la fois** (\`DecorPicker.tsx\`, \`<input type="file">\` sans \`multiple\`) ;
+- la bibliothèque s'arrête à **200 images** (\`MAX_LIBRARY_IMAGES\`), en silence ;
+- elle est une **grille plate**, sans classement ni recherche, et toutes ses vignettes sont montées d'un coup ;
+- l'autre voie, un \`.inkoi-pack\` (200 images, 30 Mo décompressés), **remplace le thème** de l'utilisateur même quand le pack ne contient que des images (\`parseTheme(undefined)\` rend le thème par défaut, puis \`chooseTheme\`).
+
+## À faire
+
+- **Import en nombre** : plusieurs images, ou un ou plusieurs \`.zip\`, en une fois. Un dossier entier seulement si les trois WebView le permettent sans nouveau greffon.
+- **Aperçu avant d'importer** : les dossiers du zip avec leur nombre d'images, chacun cochable (les planches se décochent), le nom de la collection modifiable.
+- **Rangement** : une collection par import, et des étiquettes tirées du chemin des dossiers (ici la couleur et le type), sans rien de propre à un vendeur. \`__MACOSX\`, \`.DS_Store\`, les fichiers cachés et ce qui n'est pas une image sont ignorés ; les noms accentués en NFD (zips de macOS) et les noms de dossiers irréguliers (\`Icone\` / \`Icones\`, \`Forme\` / \`Formes\`) ne font pas deux groupes.
+- **Sélecteur** : filtre par collection et par étiquette, recherche sans tenir compte des accents ni de la casse, grille virtualisée (\`@tanstack/react-virtual\`, déjà là). Renommer et retirer une collection entière.
+- **Plafond relevé** : 5 000 images au moins. Au-delà, l'import le dit avant de commencer ; plus jamais de coupe silencieuse.
+- **Import long** : réduction à 800 px par lots, avancement affiché, annulation possible, interface utilisable pendant ce temps. Une image illisible est comptée et dite, elle n'arrête pas le reste. Un arrêt en cours de route ne laisse pas d'images enregistrées hors de la bibliothèque.
+- **Réimport** du même zip : pas de doublons.
+- **Pack sans thème** : un \`.inkoi-pack\` dont \`pack.json\` n'a pas de thème garde le thème en place. Un pack avec thème l'applique comme aujourd'hui.
+- **Export d'un pack** : ne plus couper en silence à 200 images. Les collections importées d'un zip n'y entrent pas par défaut (elles sont souvent sous licence personnelle).
+
+## Critères d'acceptation
+
+- [ ] 1 700 images fabriquées, en zips de même forme que le cas réel, s'importent en une fois et se retrouvent par couleur, par type et par recherche
+- [ ] Ouverture du sélecteur, filtre et défilement mesurés à 200 puis à 5 000 images
+- [ ] Une bibliothèque existante garde ses images, et les décorations posées restent, même après le retrait de leur collection
+- [ ] Les images de la bibliothèque restent citées (\`citations\`) : jamais proposées au nettoyage des pièces jointes
+- [ ] Zip piégé (tailles annoncées, nombre de fichiers, chemins en \`../\`) refusé proprement ; SVG toujours assainis
+- [ ] Critères communs (\`CLAUDE.md\`) : aucune couleur en dur ; utilisable au clavier ; « réduire les animations » respecté ; textes dans les trois langues ; moteur démo à jour ; aucune régression des fonctions du README ; vérifications locales vertes
+
+## Hors périmètre
+
+- Synchroniser la bibliothèque entre appareils : \`decor.library\` est un réglage local. Les images posées sur une page suivent déjà la page.
+- Choisir une page d'un PDF comme modèle de page de carnet.
+- Embarquer des stickers du commerce : aucun n'entre dans le dépôt, les essais se font sur des images fabriquées.`,
+  },
+  {
     cle: 'B1.1',
     numero: 93,
     epique: 'B1',
@@ -3442,6 +3491,114 @@ Vu de l'utilisateur : la synchronisation dit avoir réussi, et la moitié de ses
 - Toute écriture dans un fichier d'un autre appareil.`,
   },
   {
+    cle: 'B3.16',
+    numero: 662,
+    epique: 'B3',
+    titre: 'fix(sync): déplacer le coffre ne tient pas un fichier non téléchargé pour lu',
+    taille: 'M',
+    dependances: [],
+    domaines: ['core', 'storage'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{B3}} · **Phase :** 3 · **Taille :** M · **Priorité :** haute
+
+## Contexte
+
+Suite de {{B3.15}} (PR #660), point 1 de ses « À décider », retenu par l'auteur le 16 décembre 2026. Un outil de synchronisation réglé « à la demande » laisse des fichiers à leur taille, faits de zéros. Depuis #660, un passage ordinaire les reconnaît, les compte à part et attend. **Le déplacement du coffre (M2.5, {{M2.5}}) ne les reconnaît pas** : il les tient pour lus et abîmés (\`FileReading::Refused\`, \`Opening::Refused\`), ou pour des octets comme les autres.
+
+La PR #660 disait « rien ne se perd ». Une sonde sur \`main\` (\`aec35c21\`, deux appareils, fichiers creux) montre un cas où c'est faux.
+
+### Cas 1 : l'ancien dossier est effacé alors que le nouveau n'a que des zéros
+
+Le Mac est relié à un coffre où les fichiers du PC (fiche, espaces, un journal, deux versions de pages) ne sont pas téléchargés. Il déplace le coffre, puis fait retirer l'ancien dossier :
+
+1. \`copy_vault\` copie les zéros et réussit : le contrôle compare les octets, et des zéros valent des zéros. Rien ne le signale.
+2. \`uncovered_files\` rend 0. Un fichier refusé de l'ancien dossier est « couvert » par un double identique (\`Compare::covered\` : \`identical\` pour un journal, une page et une version nommée ; \`same_content\` pour le reste).
+3. \`remove_vault\` efface les 5 fichiers du PC de l'ancien dossier.
+
+L'outil de synchronisation propage l'effacement : les vrais octets disparaissent aussi de là où ils étaient encore. Si le PC est toujours là, il peut republier ce qu'il a dans sa base. **S'il ne l'est plus (remplacé, réinstallé), ce que lui seul avait publié et que le Mac n'avait pas encore lu est perdu.**
+
+Seule une pièce jointe creuse arrête l'effacement (\`FolderAhead\`), parce qu'elle doit se déchiffrer dans le nouveau dossier. Sans pièce jointe creuse, rien ne l'arrête.
+
+### Cas 2 : des écritures par-dessus des fichiers pas encore téléchargés
+
+Le nouveau dossier contient déjà le coffre, ses fichiers y sont creux :
+
+- \`complete_vault\` y réécrit la fiche, les espaces et la version de page depuis l'ancien dossier ;
+- \`remove_vault\` « répare » la pièce jointe creuse (\`repair_attachment\`) ;
+- \`adopt.rs\` (\`published_versions\`) ne compte pas une version de page creuse et republie la page ;
+- un fichier de journal creux du nouveau dossier est compté « abîmé » (\`damaged\`).
+
+Le contenu écrit est bon, mais il remplace un fichier dont la vraie version, peut-être plus récente, n'est pas encore arrivée.
+
+## À faire
+
+- **Reconnaître un fichier non téléchargé dans le déplacement**, avec \`crate::placeholder\`, sur les octets déjà lus : « pas lu », jamais « refusé » (\`FileReading::Unknown\`, \`Opening::Unread\`, et l'équivalent pour les versions de pages, les versions nommées et les autres fichiers).
+- **Ne jamais effacer un fichier non téléchargé de l'ancien dossier** sur la foi d'un double fait de zéros : il n'est couvert que par un exemplaire du nouveau dossier qui se lit et qui le couvre selon les règles actuelles. Sinon, l'effacement est refusé avant tout retrait, et le dit.
+- **Copie (\`copy_vault\`)** : ne plus annoncer une copie réussie sans dire que des fichiers de la source ne sont pas téléchargés. Proposition : refuser la copie avant d'écrire, avec une erreur structurée et le nombre de fichiers (« téléchargez d'abord le dossier en entier »).
+- **Complétion (\`complete_vault\`) et réalignement (\`adopt.rs\`)** : ne rien écrire par-dessus un fichier non téléchargé ; le compter et le dire.
+- **Textes** dans les trois langues, sur le modèle de l'avis de {{B3.15}}.
+- **Au passage (point 2 des « À décider » de #660, retenu)** : compter dans \`SyncReport::unreadable\` les espaces, les clés du journal intime et les listes de retraits **illisibles**, comme les autres fichiers (\`refused\` à la place de \`refused_if_not_downloaded\`), avec un essai par nature.
+
+## Critères d'acceptation
+
+- Cas 1 : avec des fichiers creux dans l'ancien dossier, sans puis avec pièce jointe, aucun fichier de l'ancien dossier n'est effacé, et l'utilisateur voit pourquoi. Une fois les fichiers téléchargés, la copie puis l'effacement aboutissent.
+- Cas 2 : aucun fichier creux du nouveau dossier n'est remplacé ; ses vrais octets, une fois arrivés, sont lus au passage suivant.
+- Un fichier vraiment abîmé garde le traitement actuel : les essais de \`crates/inkoi-sync/tests/relocate.rs\` passent sans être modifiés.
+- Un coffre sain se déplace comme avant, sans lecture de plus : mesure avant et après.
+- Un fichier illisible d'espaces, de clés ou de retraits est compté et affiché.
+
+## Décisions déjà prises (16 décembre 2026, « À décider » de #660)
+
+- Un dossier d'appareil sans fiche reste absent de la liste des appareils.
+- Les fichiers de **cet** appareil faits de zéros restent réécrits ou réparés comme des fichiers abîmés.
+- Une liste de retraits non téléchargée n'est pas vue tant qu'elle n'est pas là : comportement gardé.
+
+## Hors périmètre
+
+- Demander au système de télécharger un fichier.`,
+  },
+  {
+    cle: 'B3.17',
+    numero: 665,
+    epique: 'B3',
+    titre: 'feat(sync): synchroniser la bibliothèque de décorations',
+    taille: 'M',
+    dependances: [],
+    priorite: 'medium',
+    domaines: ['core', 'storage'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{B3}} · **Phase :** 3 · **Taille :** M · **Priorité :** moyenne
+**Dépend de :** #662, #663
+
+## Contexte
+
+Une décoration posée sur une page suit la page : elle est dans son contenu, et son image est une pièce jointe, envoyée au coffre avec les autres. **La bibliothèque « Mes images », elle, est un réglage local** (\`decor.library\`).
+
+Les images de la bibliothèque arrivent donc sur les autres appareils, puisque toutes les pièces jointes sont synchronisées, mais leur liste n'y arrive pas. Le sélecteur ne les propose pas, la fenêtre « Pièces jointes » les donne pour inutilisées, et réimporter le même zip crée de nouveaux fichiers. Avec les collections de #663, cela peut représenter des centaines d'images par appareil.
+
+## À faire
+
+- **Publier la bibliothèque** de chaque appareil dans son dossier du coffre, en un fichier chiffré, sur le modèle de \`spaces.enc\` (\`docs/SYNC-FORMAT.md\` § 8) : collections, noms, étiquettes, identifiants des pièces jointes. Les images ne sont pas recopiées.
+- **Fusionner** à chaque passage : ajouts des deux côtés gardés, dernier renommage retenu, retraits datés, pour qu'une collection retirée ne revienne pas depuis un autre appareil.
+- **Première synchronisation** de deux bibliothèques déjà remplies : union, sans doublon quand l'image est la même.
+- **Citations** : les images d'une bibliothèque reçue sont citées sur l'appareil qui la reçoit, et ne sont plus proposées au nettoyage.
+- **Image pas encore arrivée** : l'entrée est affichée en attente, jamais retirée.
+- **Documentation** : \`docs/SYNC-FORMAT.md\` et \`docs/ARCHITECTURE.md\` à jour.
+
+## Critères d'acceptation
+
+- [ ] Deux appareils : une collection importée sur l'un se pose depuis le sélecteur de l'autre ; retirée sur l'un, elle disparaît de l'autre, et les décorations déjà posées restent
+- [ ] Ajouts simultanés hors ligne des deux côtés : rien n'est perdu
+- [ ] Un fichier de bibliothèque illisible ou non téléchargé ({{B3.15}}) n'efface rien : il est compté et relu au passage suivant
+- [ ] Un appareil resté sur une version antérieure ignore le fichier et continue de se synchroniser
+- [ ] Passage sans changement mesuré avant et après, avec 5 000 images : aucun fichier réécrit
+- [ ] Critères communs (\`CLAUDE.md\`) : aucune couleur en dur ; utilisable au clavier ; « réduire les animations » respecté ; textes dans les trois langues ; moteur démo à jour ; aucune régression des fonctions du README ; vérifications locales vertes
+
+## Hors périmètre
+
+- Synchroniser les autres réglages (thèmes, styles de page, modèles).`,
+  },
+  {
     cle: 'C4a.1',
     numero: 103,
     epique: 'C4a',
@@ -3652,6 +3809,176 @@ La largeur ajustée se mesure sur \`.notebook-pages\` (\`ResizeObserver\`, \`set
 - [ ] Zoom au-delà de la largeur ajustée : toute la page s'atteint en défilant, à gauche comme à droite
 - [ ] Latence du trait et cibles des carnets inchangées (ADR 0007) : mesure avant et après
 - [ ] Aucune régression des fonctions des carnets listées dans le README (encre, lasso, images, texte, PDF, export)`,
+  },
+  {
+    cle: 'C5.10',
+    numero: 664,
+    epique: 'C5',
+    titre: "fix(export): reprendre les décorations dans les exports et à l'impression",
+    taille: 'M',
+    dependances: ['D4.3'],
+    domaines: ['ink'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{C5}} · **Phase :** 4 · **Taille :** M · **Priorité :** haute
+**Dépend de :** {{D4.3}}
+
+## Contexte
+
+Les décorations (autocollants, washi tapes, tampons et images importées, {{D4.3}}) s'affichent sur une page, mais **aucun export ne les reprend** : \`src/features/export/\` ne lit nulle part le champ \`decorations\` d'un carnet, ni l'attribut du même nom d'un document.
+
+Constaté le 16 décembre 2026 dans la démo, sur \`4c7d6d15\` : un PDF de 100 pages importé dans un carnet, trois traits et un autocollant sur une page. Dans le PDF exporté, les traits sont à leur place, l'autocollant manque, et rien ne le dit.
+
+## À faire
+
+- **Carnets** : décorations dans l'export PDF (fond vectoriel compris), l'export SVG et l'impression, à leur place, leur taille et leur rotation, **au-dessus de l'encre** comme à l'écran, pour chaque taille de page (ADR 0022).
+- **Motifs intégrés** : dessinés en vectoriel. Leurs teintes sont des jetons du thème : à l'export, elles prennent des couleurs fixes lisibles sur papier, déclarées dans \`src/features/theme/contentColors.ts\` avec leurs contrastes.
+- **Images importées** : PNG avec transparence et SVG assainis. Une même image posée plusieurs fois n'est écrite qu'une fois dans le PDF.
+- **Tampons** : texte traduit et date, comme à l'écran.
+- **Documents** : décorations reprises par l'export HTML. Dans un PDF, un Word ou une impression, la mise en page n'est pas celle de l'écran et une position libre n'y a pas d'équivalent exact : si elles ne sont pas reprises, la fenêtre d'export le dit avant l'export.
+- **Au passage** : le PDF annoté pèse environ le double de l'original (6,9 Mo donnent 13,6 Mo pour 100 pages). Pistes : \`annotatedPdf.ts\` incorpore les pages une par une (\`embedPage\`) et recopie les ressources communes ; les contenus des pages incorporées semblent écrits sans compression. À mesurer, puis corriger si c'est simple.
+
+## Critères d'acceptation
+
+- [ ] Un carnet avec un motif de chaque sorte et une image tournée : l'écran et les trois sorties superposés, écart mesuré
+- [ ] Un carnet sans décoration donne les mêmes exports qu'avant
+- [ ] Une pièce jointe manquante n'arrête pas l'export
+- [ ] Aucune décoration ne disparaît sans que l'utilisateur en soit prévenu
+- [ ] Critères communs (\`CLAUDE.md\`) : aucune couleur en dur ; utilisable au clavier ; « réduire les animations » respecté ; textes dans les trois langues ; moteur démo à jour ; aucune régression des fonctions du README ; vérifications locales vertes`,
+  },
+  {
+    cle: 'C5.11',
+    numero: 666,
+    epique: 'C5',
+    titre: 'feat(ink): dupliquer une page de carnet, avec ou sans son contenu',
+    taille: 'S',
+    dependances: ['C5.2', 'C5.6'],
+    priorite: 'medium',
+    domaines: ['ink'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{C5}} · **Phase :** 4 · **Taille :** S · **Priorité :** moyenne
+**Dépend de :** {{C5.2}}, {{C5.6}}
+
+## Contexte
+
+Un planificateur en PDF (menu de la semaine, suivi du budget…) s'importe bien dans un carnet, mais chaque page ne sert qu'une fois. Le menu d'une page (\`PageStrip.tsx\`) permet d'insérer une page, de la monter, de la descendre et de la supprimer, **pas de la dupliquer**. Pour un nouveau menu chaque semaine, il faut réimporter tout le PDF.
+
+## À faire
+
+- **Dupliquer la page** : copie placée juste après, avec son papier, sa taille, son fond PDF, ses tracés, ses objets et ses décorations.
+- **Dupliquer vierge** : seulement le papier, la taille et le fond PDF. C'est le geste pour réutiliser un modèle.
+- Les deux dans le menu de la page, au clavier et annulables ; la page créée est affichée et reçoit le focus.
+- Le PDF de fond n'est pas recopié : la nouvelle page cite la même pièce jointe et la même page du PDF.
+
+## Critères d'acceptation
+
+- [ ] La copie a ses propres identifiants (page, tracés, objets, décorations) : modifier l'une ne change pas l'autre, y compris après une synchronisation entre deux appareils
+- [ ] Une page dont les tracés ne sont pas encore chargés (\`strokeCount\`) se duplique en entier : ses tracés sont lus avant la copie
+- [ ] Les liens du PDF continuent de marcher sur la copie
+- [ ] Annuler retire la copie, rétablir la remet
+- [ ] Mesuré sur un carnet de 200 pages
+- [ ] Critères communs (\`CLAUDE.md\`) : aucune couleur en dur ; utilisable au clavier ; « réduire les animations » respecté ; textes dans les trois langues ; moteur démo à jour ; aucune régression des fonctions du README ; vérifications locales vertes
+
+## Hors périmètre
+
+- Copier une page vers un autre carnet, et une bibliothèque de modèles de pages.`,
+  },
+  {
+    cle: 'C5.12',
+    numero: 669,
+    epique: 'C5',
+    titre: "fix(export): reprendre le fond PDF d'un carnet à l'impression",
+    taille: 'S',
+    dependances: [],
+    priorite: 'medium',
+    domaines: ['ink'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{C5}} · **Phase :** 4 · **Taille :** S · **Priorité :** moyenne
+**Dépend de :** #664
+
+## Contexte
+
+Un carnet dont les pages portent un PDF ({{C5.6}}) **s'imprime sans ce fond** : l'encre, les images et les textes sortent sur une feuille blanche, et rien ne le dit. Un planificateur ou un formulaire annoté est donc inutilisable une fois imprimé.
+
+Constaté le 16 décembre 2026 dans la démo, pendant la relecture de la PR #667. Le défaut est déjà sur \`main\` (\`4c7d6d15\`), la PR ne l'a pas introduit.
+
+**Cause** : \`printPage\` (\`src/features/export/print.ts\`) ne lit que les images posées sur les pages (\`notebookImageData\`). L'export SVG ajoute les pages PDF rendues en images (\`notebookPdfImageData\`), l'export PDF glisse les pages d'origine dessous (\`annotatedPdf.ts\`) ; l'impression ne fait ni l'un ni l'autre, et \`svg.ts\` laisse la zone vide quand l'image manque.
+
+Contournement : exporter le carnet en PDF, puis imprimer ce fichier.
+
+## À faire
+
+- **Fond repris à l'impression**, à sa place et à sa taille sous l'encre, pour chaque taille de page (ADR 0022), pages tournées ou rognées comprises. Deux voies à comparer, et à trancher dans la PR :
+  - les pages PDF en images, comme l'export SVG : le plus simple, mais 1 240 px de large ne font qu'environ 150 points par pouce sur une feuille A4. Vérifier que le petit texte reste net sur papier, et relever la définition si besoin ;
+  - imprimer le PDF annoté lui-même : fond vectoriel, mais l'impression d'un PDF depuis un iframe n'est pas assurée dans les trois WebView.
+- **Gros carnets** : les pages sont rendues une à une. Mesurer la durée et la mémoire sur 100 et 200 pages, et montrer que l'impression se prépare si l'attente se voit.
+- **Rien en silence** : un PDF absent ou une page illisible n'arrête pas l'impression, mais l'utilisateur en est prévenu, comme pour les décorations manquantes (#664). Même règle pour les exports PDF et SVG, où une page de fond illisible reste blanche sans un mot.
+
+## Critères d'acceptation
+
+- [ ] Un carnet à fond PDF, avec encre, image et décoration : l'impression et le PDF exporté superposés, écart mesuré
+- [ ] Pages de tailles différentes, en portrait et en paysage, et une page de PDF tournée : fond à sa place
+- [ ] Petit texte du PDF lisible sur papier (définition mesurée, indiquée dans la PR)
+- [ ] Un PDF absent : le reste s'imprime, et l'utilisateur est prévenu
+- [ ] Un carnet sans PDF donne la même impression qu'avant
+- [ ] Durée et mémoire mesurées à 100 et à 200 pages
+- [ ] Critères communs (\`CLAUDE.md\`) : aucune couleur en dur ; utilisable au clavier ; « réduire les animations » respecté ; textes dans les trois langues ; moteur démo à jour ; aucune régression des fonctions du README ; vérifications locales vertes
+
+## Hors périmètre
+
+- La feuille blanche que le WebKit de macOS ajoute après chaque page A4 (notée dans \`docs/PERFORMANCE.md\`).`,
+  },
+  {
+    cle: 'C5.13',
+    numero: 675,
+    epique: 'C5',
+    titre: "fix(export): une feuille blanche après chaque page d'un carnet imprimé sur macOS",
+    taille: 'S',
+    dependances: [],
+    priorite: 'medium',
+    domaines: ['ink'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{C5}} · **Phase :** 4 · **Taille :** S · **Priorité :** moyenne
+**Dépend de :** #669
+
+## Contexte
+
+Sur macOS, l'impression d'un carnet ajoute **une feuille blanche après chaque page A4** : un carnet de 100 pages en donne 200. Le défaut est ancien (noté dans \`docs/PERFORMANCE.md\` pendant le lot 3 de l'ADR 0022, hors de ce lot), et il n'apparaît pas dans Chromium.
+
+Constaté avec \`WKWebView.printOperation\` vers un PDF, sur un carnet de 100 pages et sur trois pages fabriquées. Pas encore regardé dans l'application elle-même, ni sur une vraie imprimante.
+
+**Cause** : \`NOTEBOOK_STYLES\` (\`src/features/export/html.ts\`) donne à chaque page \`height: 297mm\`, soit toute la feuille, puis \`break-after: page\`. Dans le WebKit de macOS, la page déborde d'une fraction de millimètre sur la feuille suivante, et le saut laisse celle-ci blanche. Mesuré sur trois pages :
+
+| Règle d'impression de la page | Feuilles | Blanches |
+| --- | --- | --- |
+| \`297mm\` et \`break-after: page\` (actuelle) | 6 | 3 |
+| \`297mm\` et \`break-before: page\` entre deux pages | 6 | 3 |
+| \`297mm\`, sans saut | 4 | 1 |
+| \`296.9mm\` et \`break-after: page\` | 6 | 3 |
+| \`296.5mm\` et \`break-after: page\` | 3 | 0 |
+| \`296mm\` et \`break-after: page\` | 3 | 0 |
+| \`100vh\` et \`break-after: page\` | 3 | 0 |
+
+Contournement : exporter le carnet en PDF, puis imprimer ce fichier.
+
+## À faire
+
+- **Une feuille par page** sur macOS, pour un carnet comme pour toute page imprimée par les mêmes styles (tableau blanc, diagramme s'ils y passent).
+- **Choisir la règle la plus sûre** entre une hauteur un peu réduite (\`296.5mm\`) et \`100vh\`, sans décaler ni réduire visiblement la page : l'écart avec l'export PDF reste mesuré, comme dans #669.
+- **Pages en paysage et de tailles différentes** (ADR 0022) : même contrôle, y compris la solution de repli \`max-width: 100%\` du WebKit de macOS, qui imprime ces pages sur une feuille en portrait.
+- **Format A5** (\`size: A5\`, fiche de recette) : vérifier que la même marge y est juste.
+
+## Critères d'acceptation
+
+- [ ] Carnet de trois pages A4, puis de 100 pages : autant de feuilles que de pages dans \`WKWebView.printOperation\`, aucune blanche
+- [ ] Carnet mêlant portrait, paysage et page haute : aucune feuille blanche
+- [ ] Dernière page : pas de feuille blanche à la fin
+- [ ] Chromium : même nombre de feuilles qu'avant, écart avec l'export PDF mesuré (0,5 mm au plus)
+- [ ] Vérifié dans l'aperçu d'impression de l'application sur macOS
+- [ ] Critères communs (\`CLAUDE.md\`) : aucune régression des fonctions du README ; vérifications locales vertes
+
+## Hors périmètre
+
+- L'orientation des feuilles en paysage sur macOS, que WebKit n'applique pas (ADR 0022).`,
   },
   {
     cle: 'D5.1',
@@ -6639,6 +6966,75 @@ Décision de l'auteur du 9 décembre 2026, d'après le point « À décider » n
       'Bloc dans un document, exports et impression inchangés ; cibles de l’ADR 0023 § 6 mesurées avant et après',
     ],
     domaines: ['diagrams'],
+  },
+  {
+    cle: 'W1.15',
+    numero: 700,
+    epique: 'W1',
+    titre: 'feat(export): tableaux blancs et diagrammes dans le livre exporté',
+    taille: 'M',
+    dependances: ['W1.7'],
+    domaines: ['diagrams', 'editor'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{W1}} · **Phase :** 5 · **Taille :** M · **Priorité :** moyenne
+**Dépend de :** {{W1.7}}
+
+## Contexte
+
+Le PDF et l’EPUB d’un livre sont composés par le cœur, qui ne sait dessiner ni un bloc « Tableau blanc » ni un bloc diagramme. Du premier, il ne reste rien ; du second, au mieux son texte. Rien ne le dit à l’auteur du livre, alors que la liseuse montre l’aperçu du tableau. ADR 0016 (livre) et ADR 0023, « Constats du lot W1.7 », décision 6.
+
+## À faire
+
+- [ ] L’interface rend ces blocs en images avant l’export et les transmet au cœur, qui les place comme les autres images du livre
+- [ ] Si un bloc ne peut pas être rendu, une phrase le remplace dans le livre et la fenêtre d’export le signale
+
+## Critères d'acceptation
+
+- [ ] Les deux blocs figurent dans le PDF, l’EPUB et l’aperçu des premières pages
+- [ ] EPUBCheck ne signale aucune erreur
+- [ ] Un livre sans ces blocs s’exporte comme avant`,
+  },
+  {
+    cle: 'W1.16',
+    numero: 708,
+    epique: 'W1',
+    titre: 'fix(whiteboard): « Tout afficher » ne laisse rien sous les commandes flottantes',
+    taille: 'S',
+    dependances: ['W1.14'],
+    priorite: 'low',
+    domaines: ['diagrams'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{W1}} · **Phase :** 5 · **Taille :** S · **Priorité :** basse
+**Dépend de :** {{W1.14}}
+
+## Contexte
+
+Constaté en regardant les modèles de tableau blanc ({{W1.8}}, PR #698) ; décision de l'auteur du 28 décembre 2026 : à traiter à part, pour tous les tableaux.
+
+« Tout afficher » (Maj + 1, ou le bouton à côté du zoom) cadre le tableau sur toute la surface du canevas, avec 10 % de marge en tout. Il ne tient pas compte de ce qui est posé dessus : la palette d'outils en bas, et le coin annuler / rétablir et zoom en bas à droite. Le bas d'un tableau haut passe donc dessous. À 1 280 px, sur le modèle « Semaine au tableau », le coin recouvre le post-it « À faire » et la palette recouvre le bas des derniers jours. Il faut déplacer la vue à la main pour les lire.
+
+Le calcul est dans \`fitRect\` (\`src/features/whiteboard/geometry.ts\`), qui ne reçoit que la largeur et la hauteur du canevas. Il sert aussi à la première ouverture (\`firstView\`), à « zoom sur la sélection » et au saut vers un cadre depuis l'onglet Infos (\`showRect\`), et à la vue qui suit un modèle posé (\`placeTemplate\`).
+
+{{W1.14}} agrandit le canevas, pose l'en-tête dessus et revoit la place de ces commandes : ce lot vient après, pour ne régler les marges qu'une fois.
+
+## À faire
+
+- [ ] Le cadrage vise la partie du canevas qu'aucune commande ne recouvre : palette, coin annuler / rétablir et zoom, mini-carte ouverte, en-tête posé sur le canevas ({{W1.14}})
+- [ ] La place prise par les commandes est lue à l'écran, pas écrite en dur : elle change avec la largeur, le doigt (44 px), la densité et la taille du texte
+- [ ] La même règle pour « tout afficher », le zoom sur la sélection, le saut vers un cadre, la première ouverture et la pose d'un modèle
+- [ ] Un canevas trop petit pour laisser une partie libre garde le cadrage actuel, sans zoom absurde
+
+## Critères d'acceptation
+
+- [ ] Après « tout afficher », aucun objet n'est sous une commande, à 1 280 px et à 390 px, pour un tableau haut, un tableau large et chacun des quatre modèles
+- [ ] Mini-carte ouverte, puis fermée : même chose
+- [ ] « Tout afficher » reste sous la cible de l'ADR 0023 § 6 (200 ms), mesuré avant et après
+- [ ] Exports et impression inchangés
+- [ ] Critères communs (\`CLAUDE.md\`) : aucune couleur en dur ; utilisable au clavier ; « réduire les animations » respecté ; textes dans les trois langues (dès l'épique {{F3}}) ; moteur démo à jour (dès {{F2.2}}) ; aucune régression des fonctions du README ; vérifications locales vertes
+
+## Références
+
+[ROADMAP.md](https://github.com/MrBiggleux/notylus/blob/main/docs/ROADMAP.md) · [AUDIT.md](https://github.com/MrBiggleux/notylus/blob/main/docs/AUDIT.md) · [adr/](https://github.com/MrBiggleux/notylus/blob/main/docs/adr/)`,
   },
 ];
 
