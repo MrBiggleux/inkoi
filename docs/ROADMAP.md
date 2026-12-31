@@ -408,6 +408,7 @@ parallèle, sur le modèle de Jira)
   - `feat(page): description de page entre le titre et le contenu` (M, #287), en Markdown,
     affichée ou masquée ;
   - `feat(page): catalogue complet d'emojis et icônes personnelles` (M, #290).
+- `feat(decor): importer des collections de stickers (zips, rangement, recherche)` (L). Les boutiques de stickers numériques vendent des zips de centaines de PNG transparents, rangés par couleur puis par type (#663).
 
 ### Phase 3 — Cœur
 
@@ -454,6 +455,8 @@ parallèle, sur le modèle de Jira)
 - `fix(core): une écriture faite pendant qu'un journal manque retire ce qu'un autre appareil a ajouté` (L). Trouvé le 9 décembre 2026 par la PR #645 (retour de la corbeille, #644), qui le décrit sans le corriger, puis confirmé sur `main` (commit `e87132f`, version 0.2.0-beta.11) par un essai avec de vrai… (#646).
 - `fix(core): une page importée d'une archive revient derrière son état Yjs` (M). Trouvé le 9 décembre 2026 par la PR #645 (retour de la corbeille, #644), qui l'a sondé avec de vrais passages de synchronisation et l'a laissé à décider (#647).
 - `feat(sync): signaler les fichiers du coffre que l'outil de synchronisation n'a pas téléchargés` (M). Trouvé le 12 décembre 2026 sur les appareils de l'auteur : un Mac et un PC reliés au même coffre, rangé dans un dossier qu'un client de synchronisation de fichiers (ici celui d'un NAS) recopie sur… (#659).
+- `fix(sync): déplacer le coffre ne tient pas un fichier non téléchargé pour lu` (M). Suite de #659 (PR #660), point 1 de ses « À décider », retenu par l'auteur le 16 décembre 2026 (#662).
+- `feat(sync): synchroniser la bibliothèque de décorations` (M). Une décoration posée sur une page suit la page : elle est dans son contenu, et son image est une pièce jointe, envoyée au coffre avec les autres (#665).
 
 **C4a. IA d'écriture**
 
@@ -480,6 +483,10 @@ parallèle, sur le modèle de Jira)
   et l'insertion au stylet. **Ferme #10**.
 - `feat(sync): synchronisation des carnets tracé par tracé` (M, après B3).
 - `fix(ink): la page d'un carnet ne s'ajuste pas à la largeur de sa zone, elle est coupée des deux côtés` (S). Une page de carnet devrait s'ajuster à la largeur de sa zone (« Largeur ajustée : la colonne des pages (responsive, mobile compris) », `src/features/ink/NotebookEditor.tsx`), le zoom se réglant aut… (#628).
+- `fix(export): reprendre les décorations dans les exports et à l'impression` (M). Les décorations (autocollants, washi tapes, tampons et images importées, #91) s'affichent sur une page, mais **aucun export ne les reprend** : `src/features/export/` ne lit nulle part le champ `dec… (#664).
+- `feat(ink): dupliquer une page de carnet, avec ou sans son contenu` (S). Un planificateur en PDF (menu de la semaine, suivi du budget…) s'importe bien dans un carnet, mais chaque page ne sert qu'une fois (#666).
+- `fix(export): reprendre le fond PDF d'un carnet à l'impression` (S). Un carnet dont les pages portent un PDF (#108) **s'imprime sans ce fond** : l'encre, les images et les textes sortent sur une feuille blanche, et rien ne le dit (#669).
+- `fix(export): une feuille blanche après chaque page d'un carnet imprimé sur macOS` (S). Sur macOS, l'impression d'un carnet ajoute **une feuille blanche après chaque page A4** : un carnet de 100 pages en donne 200 (#675).
 
 **D5. Journal intime**
 
@@ -831,6 +838,8 @@ et toute évolution s'y vérifie sur les trois.
   liens à l'intérieur du texte.
 - `feat(whiteboard): tableau blanc sur toute la surface de la page, en-tête posé sur le canevas` (M, W1.2). Amende
   l'ADR 0023 § 7 (« en-tête de la page gardé ») ; pas de couverture pour ce type.
+- `feat(export): tableaux blancs et diagrammes dans le livre exporté` (M). Le PDF et l’EPUB d’un livre sont composés par le cœur, qui ne sait dessiner ni un bloc « Tableau blanc » ni un bloc diagramme (#700).
+- `fix(whiteboard): « Tout afficher » ne laisse rien sous les commandes flottantes` (S). Constaté en regardant les modèles de tableau blanc (#626, PR #698) ; décision de l'auteur du 28 décembre 2026 : à traiter à part, pour tous les tableaux (#708).
 
 ### Plus tard
 
