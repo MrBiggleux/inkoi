@@ -73,7 +73,7 @@ export function resolveLanguage(language: string | null | undefined): string | n
   return lowlight.registered(canonical) ? canonical : null;
 }
 
-interface HastNode {
+export interface HastNode {
   type: string;
   value?: string;
   tagName?: string;
@@ -84,13 +84,17 @@ interface HastNode {
 const escapeHtml = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-function toHtml(node: HastNode): string {
+/** Valeur d'un attribut entre guillemets doubles : un guillemet ne doit pas pouvoir le refermer. */
+const escapeAttribute = (s: string) => escapeHtml(s).replace(/"/g, '&quot;');
+
+/** Arbre de lowlight en HTML ; exporté pour ses essais. */
+export function toHtml(node: HastNode): string {
   if (node.type === 'text') return escapeHtml(node.value ?? '');
   const inner = (node.children ?? []).map(toHtml).join('');
   if (node.type !== 'element') return inner;
   const className = node.properties?.className;
   const classes = Array.isArray(className) ? className.join(' ') : (className ?? '');
-  return classes ? `<span class="${escapeHtml(classes)}">${inner}</span>` : inner;
+  return classes ? `<span class="${escapeAttribute(classes)}">${inner}</span>` : inner;
 }
 
 /** Code coloré en HTML (classes `hljs-*`), pour les exports. */
