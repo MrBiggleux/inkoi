@@ -347,7 +347,7 @@ ROADMAP après l'acceptation.
      `size` ; base v0.1 inchangée (§ 3).
    - Mesures (`perf --run`) : ouverture du carnet de 200 pages, enregistrement d'un tracé, passage de
      synchronisation sans changement, avant et après.
-   - **Résultat de l'essai sur le code d'avant** (8 décembre 2026, commit `eab6c94`, version 0.2.0-beta.11 ;
+   - **Résultat de l'essai sur le code d'avant** (8 décembre 2026, commit `84ef55a`, version 0.2.0-beta.11 ;
      `crates/inkoi-sync/tests/fixtures/sonde_taille_avant.rs`) : la lecture du § 4 est confirmée sur chaque
      point.
      - Sans garde-fou, le cœur d'avant garde `size`, accepte n'importe quelle valeur, laisse le carnet au

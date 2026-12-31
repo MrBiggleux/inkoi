@@ -715,7 +715,7 @@ fn v0_1_pages_are_never_overwritten_by_a_reimport_unasked() {
 
 // --- Liens d'avant le lot R1.3 (ADR 0021 §5) -----------------------------------------------
 //
-// `fixtures/avant-r1.3.db` : base réelle écrite par le cœur du commit `4ba44a7` (schéma 22) avec
+// `fixtures/avant-r1.3.db` : base réelle écrite par le cœur du commit `7dfb292` (schéma 22) avec
 // `fixtures/generer_avant_r1_3.rs`. Sa table `links` ne connaît que des pages : une base y cite ce
 // que citent ses lignes, sans dire lesquelles.
 

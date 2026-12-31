@@ -2,11 +2,11 @@
 //! ADR 0021 §5).
 //!
 //! Ce fichier n'est compilé par aucune cible du dépôt actuel : il s'exécute avec le cœur d'avant
-//! le lot (commit `4ba44a7`, schéma 22), pour que la base et sa table `links` soient bien celles
+//! le lot (commit `7dfb292`, schéma 22), pour que la base et sa table `links` soient bien celles
 //! qu'écrit cette version :
 //!
 //! ```bash
-//! git worktree add /tmp/inkoi-avant-r1.3 4ba44a7
+//! git worktree add /tmp/inkoi-avant-r1.3 7dfb292
 //! mkdir -p /tmp/inkoi-avant-r1.3/crates/inkoi-core/examples
 //! cp crates/inkoi-core/tests/fixtures/generer_avant_r1_3.rs \
 //!    /tmp/inkoi-avant-r1.3/crates/inkoi-core/examples/generer_avant_r1_3.rs

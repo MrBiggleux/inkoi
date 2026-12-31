@@ -2,11 +2,11 @@
 //! #656 (l'archive emporte les états Yjs des tableaux blancs).
 //!
 //! Ce fichier n'est compilé par aucune cible du dépôt actuel : il s'exécute avec le cœur d'avant
-//! ce lot (commit `7ebb19d`, version 0.2.0-beta.15), pour que l'archive soit bien celle qu'écrit
+//! ce lot (commit `9011f20`, version 0.2.0-beta.15), pour que l'archive soit bien celle qu'écrit
 //! une version publiée :
 //!
 //! ```bash
-//! git worktree add /tmp/inkoi-avant-656 7ebb19d
+//! git worktree add /tmp/inkoi-avant-656 9011f20
 //! (cd /tmp/inkoi-avant-656 && git submodule update --init)
 //! cp crates/inkoi-core/tests/fixtures/generer_archive_avant_656.rs \
 //!    /tmp/inkoi-avant-656/crates/inkoi-core/examples/generer_archive_avant_656.rs

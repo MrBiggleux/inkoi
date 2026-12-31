@@ -1,10 +1,10 @@
 //! Sonde du lot W1.1 de l'ADR 0023, gardée pour mémoire : ce que fait **le code d'avant le
-//! tableau blanc** (commit `e87132f`, version 0.2.0-beta.11) devant une page `whiteboard`. Elle a
+//! tableau blanc** (commit `682fa1b`, version 0.2.0-beta.11) devant une page `whiteboard`. Elle a
 //! été exécutée sur ce commit et n'est pas compilée ici : le code d'après connaît le type, range
 //! ses régions et écrit lui-même le format 4, ce que cette sonde fait à la main.
 //!
 //! ```text
-//! git worktree add /tmp/avant e87132f && cd /tmp/avant && git submodule update --init
+//! git worktree add /tmp/avant 682fa1b && cd /tmp/avant && git submodule update --init
 //! cp <dépôt>/crates/inkoi-sync/tests/fixtures/sonde_tableau_avant.rs crates/inkoi-sync/tests/
 //! cargo test -p inkoi-sync --test sonde_tableau_avant -- --nocapture
 //! ```

@@ -7,7 +7,7 @@
 // - `portrait` : une page ordinaire, au papier du carnet.
 //
 // Le rendu attendu (`landscapePage.before.json`) a été produit par le code de `main` au commit
-// `fdaf5b5` (version 0.2.0-beta.13), avant toute ligne du lot : il ne se régénère pas.
+// `3a5c657` (version 0.2.0-beta.13), avant toute ligne du lot : il ne se régénère pas.
 import type { InkStroke, NotebookContent } from '@/lib/types';
 
 /** Trait ondulé de `length` unités vers la droite : assez de points pour un vrai contour. */

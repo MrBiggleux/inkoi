@@ -628,7 +628,7 @@ describe('relecture du commit 79b56d8', () => {
 });
 
 /*
- * Trois limites laissées par la PR 568, rejouées avec ce banc : chacune échouait sur f63c60c.
+ * Trois limites laissées par la PR 568, rejouées avec ce banc : chacune échouait sur a1111fe.
  * Règle retenue (`shownTheme`, features/theme/boot.ts) : un thème personnel affiché sur la palette
  * de sa copie montre sa copie, couleurs comprises, et ces couleurs-là ne figent pas la famille (le
  * retour sur cette palette les rend). Le même calcul sert à la première image et au magasin.

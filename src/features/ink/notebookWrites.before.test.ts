@@ -30,7 +30,7 @@ describe('un carnet sans page à taille propre s’écrit comme avant le lot 4',
   const before = JSON.parse(readFileSync(FILE, 'utf8')) as Record<string, string>;
 
   it('le relevé couvre chaque scénario, pris sur main', () => {
-    expect(before.commit).toBe('7ebb19d');
+    expect(before.commit).toBe('9011f20');
     expect(Object.keys(before).filter((k) => k !== 'commit')).toEqual(Object.keys(SCENARIOS));
   });
 

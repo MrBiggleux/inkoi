@@ -285,7 +285,32 @@ depuis une référence autorisée.
 | `APPLE_API_KEY_P8`                   | contenu du fichier `AuthKey_….p8`, lignes `BEGIN` et `END` comprises | notarisation            |
 
 Un secret du même nom resté dans les secrets du dépôt est lisible par tous ses workflows : le supprimer une fois
-l'environnement rempli. Avec `gh`, la valeur ne passe ni par l'écran ni par l'historique du terminal :
+l'environnement rempli.
+
+Un secret ne se relit pas une fois enregistré : une erreur ne se verrait qu'à la publication, après une compilation.
+`scripts/github/secrets.mjs` vérifie donc d'abord sur le poste, puis enregistre ce qu'il a vérifié. Un mot de passe se
+tape sans s'afficher, dans un vrai terminal.
+
+Pour les deux secrets des mises à jour, il vérifie que le mot de passe ouvre la clé et que la clé est celle de
+`src-tauri/updates.pub` :
+
+```sh
+node scripts/github/secrets.mjs --etat      # ce qui est en place : noms et dates, jamais de valeur
+node scripts/github/secrets.mjs --a-blanc   # vérifie la clé et le mot de passe, n'enregistre rien
+node scripts/github/secrets.mjs             # vérifie, puis enregistre les deux secrets
+```
+
+Pour les secrets Apple (`--apple`), il vérifie que le mot de passe ouvre le `.p12`, que celui-ci contient sa clé
+privée, que le certificat n'a pas expiré et que c'est un « Developer ID Application » si l'on notarise ; puis que la
+clé d'API est acceptée par Apple avec son Key ID et son Issuer ID (`xcrun notarytool history`, sauf `--hors-ligne`).
+Le Key ID se lit dans le nom du fichier, l'Issuer ID est demandé. `--a-blanc` vérifie sans enregistrer :
+
+```sh
+node scripts/github/secrets.mjs --apple --certificat Certificat.p12                                   # signature seule
+node scripts/github/secrets.mjs --apple --certificat Certificat.p12 --cle-api AuthKey_XXXXXXXXXX.p8   # et notarisation
+```
+
+À la main, avec `gh`, la valeur ne passe ni par l'écran ni par l'historique du terminal :
 
 ```sh
 gh secret set TAURI_SIGNING_PRIVATE_KEY --env publication --repo MrBiggleux/inkoi < ~/.tauri/inkoi-updates.key

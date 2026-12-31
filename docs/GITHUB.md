@@ -56,10 +56,33 @@ node scripts/github/bootstrap.mjs --update     # réécrit les issues qui diffè
   compris). Les autres éléments sans issue ne sont pas créés : des lots réalisés sans issue n'en reçoivent pas
   après coup. Les étiquettes ne sont pas touchées, et `--update` ne réécrit alors que cette épique. À combiner
   avec `--sans-projet` tant que le tableau n'est pas en place : sans lui, le script crée le tableau.
-- Dépôt : celui du remote `origin`, ou `--repo MrBiggleux/inkoi` (le dépôt a été renommé ; une
-  copie locale qui pointe encore vers `notylus` fonctionne grâce à la redirection de GitHub).
+- Dépôt : celui du remote `origin`, ou `--repo MrBiggleux/inkoi`. Une copie locale qui pointe encore vers
+  `notylus` vise l'ancien dépôt, pas celui-ci : voir « Dépôt neuf ».
 - Les sessions cloud de Claude Code n'ont ni GitHub CLI ni GraphQL : le script se lance depuis
   le poste de l'auteur.
+
+## Dépôt neuf (30 décembre 2026)
+
+Le dépôt a été recréé avant d'être rendu public : l'ancien, gardé privé sous le nom `inkoi-archive`, portait une
+adresse personnelle dans ses commits. Ce qui en découle :
+
+- **Historique** : les commits ont été réécrits avec l'adresse `noreply` de GitHub. Contenu, dates, messages et
+  étiquettes de version sont les mêmes ; les identifiants de 192 commits ont changé, et leurs signatures sont
+  perdues. Les identifiants cités dans le `CHANGELOG`, les docs et les jeux d'essai sont ceux du nouvel
+  historique ; les textes des issues, repris tels quels, citent encore les anciens.
+- **Numéros** : chaque issue a gardé le sien, de 1 à 734. Les issues ont été transférées, avec leurs
+  commentaires, leurs étiquettes, leurs jalons et leurs sous-issues.
+- **Pull requests d'origine** : une pull request ne se transfère pas. Chacune est reprise par une issue fermée
+  au même numéro, étiquetée « pull request d'origine », avec son titre, sa description et ses commentaires.
+  « #643 » mène donc toujours au texte de la PR 643 ; son code est dans l'historique.
+- **Numéros vides** : les numéros que GitHub n'avait jamais attribués sont tenus par une issue fermée
+  « Numéro non attribué ».
+- **Secrets** : un secret ne se copie pas d'un dépôt à l'autre. Les deux secrets de signature des mises à jour
+  se remettent dans l'environnement `publication` (`node scripts/github/secrets.mjs`, docs/SIGNATURE.md § 6).
+
+`bootstrap.mjs` et `sync.mjs` ignorent ces reprises et ces numéros vides (`horsBacklog`,
+`scripts/lib/github.mjs`) : la reprise d'une PR porte le titre du lot qu'elle a livré, et passerait sinon pour
+son issue.
 
 ## Synchronisation automatique (#213)
 

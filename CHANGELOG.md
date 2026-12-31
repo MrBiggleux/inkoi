@@ -5,210 +5,210 @@
 
 ### ✨ Nouveautés
 
-* **whiteboard:** exports PNG, SVG et PDF, et impression ([#690](https://github.com/MrBiggleux/inkoi/issues/690)) ([2b80b80](https://github.com/MrBiggleux/inkoi/commit/2b80b808cc952d72b60b8c204b5bcecea0b2cebe))
+* **whiteboard:** exports PNG, SVG et PDF, et impression ([#690](https://github.com/MrBiggleux/inkoi/issues/690)) ([68287c2](https://github.com/MrBiggleux/inkoi/commit/68287c27a1b031ad739e2420c30d51314a435f2d))
 
 ## [0.2.0-beta.18](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.17...v0.2.0-beta.18) (2026-12-17)
 
 
 ### ✨ Nouveautés
 
-* **whiteboard:** connecteurs et bibliothèque de formes ([#687](https://github.com/MrBiggleux/inkoi/issues/687)) ([51510af](https://github.com/MrBiggleux/inkoi/commit/51510af2a2bf8576eea0f60e0972e238ae06d778))
+* **whiteboard:** connecteurs et bibliothèque de formes ([#687](https://github.com/MrBiggleux/inkoi/issues/687)) ([bdfff64](https://github.com/MrBiggleux/inkoi/commit/bdfff64cfdae1823f6987880291e64eb43c02204))
 
 
 ### 🐛 Corrections
 
-* **tree:** icône et titre alignés quelle que soit la police d'émojis ([#689](https://github.com/MrBiggleux/inkoi/issues/689)) ([c2c8764](https://github.com/MrBiggleux/inkoi/commit/c2c87648365f04b8981b4b0b5edac94cba506678))
+* **tree:** icône et titre alignés quelle que soit la police d'émojis ([#689](https://github.com/MrBiggleux/inkoi/issues/689)) ([6b89d49](https://github.com/MrBiggleux/inkoi/commit/6b89d49f60e598129a14c78ffb4fb736ad5a6629))
 
 ## [0.2.0-beta.17](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.16...v0.2.0-beta.17) (2026-12-17)
 
 
 ### ✨ Nouveautés
 
-* **ui:** des commandes faciles à toucher sur tablette et téléphone ([#685](https://github.com/MrBiggleux/inkoi/issues/685)) ([cf98cb1](https://github.com/MrBiggleux/inkoi/commit/cf98cb19c09ca37c21340c50a2a1cfa529222871))
-* **whiteboard:** canevas infini, déplacement, zoom et encre ([#683](https://github.com/MrBiggleux/inkoi/issues/683)) ([5df0648](https://github.com/MrBiggleux/inkoi/commit/5df06489ee060812b501c0775c5de9a52bf4db2d))
-* **whiteboard:** post-its, texte, formes, cadres et images ([#686](https://github.com/MrBiggleux/inkoi/issues/686)) ([2c51067](https://github.com/MrBiggleux/inkoi/commit/2c51067f69cc4c1e0cf9904e71f4fa6a28981e5d))
+* **ui:** des commandes faciles à toucher sur tablette et téléphone ([#685](https://github.com/MrBiggleux/inkoi/issues/685)) ([0f11f4a](https://github.com/MrBiggleux/inkoi/commit/0f11f4a4577b90006d3efa5fc4256e1d3d9df5da))
+* **whiteboard:** canevas infini, déplacement, zoom et encre ([#683](https://github.com/MrBiggleux/inkoi/issues/683)) ([1394489](https://github.com/MrBiggleux/inkoi/commit/1394489577c859e80e45f7d4853edbffa0d34ada))
+* **whiteboard:** post-its, texte, formes, cadres et images ([#686](https://github.com/MrBiggleux/inkoi/issues/686)) ([5c9e5d5](https://github.com/MrBiggleux/inkoi/commit/5c9e5d509e596af98be2e5d5427c4fcbe9e9e817))
 
 ## [0.2.0-beta.16](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.15...v0.2.0-beta.16) (2026-12-17)
 
 
 ### ✨ Nouveautés
 
-* **core:** l'archive emporte les états Yjs des tableaux blancs ([#680](https://github.com/MrBiggleux/inkoi/issues/680)) ([1966f57](https://github.com/MrBiggleux/inkoi/commit/1966f57de1f9f8ea60b56946737e456e0ddef756)), closes [#656](https://github.com/MrBiggleux/inkoi/issues/656)
-* **ink:** écriture de la taille des pages de carnet (ADR 0022, lot 4) ([#681](https://github.com/MrBiggleux/inkoi/issues/681)) ([35597df](https://github.com/MrBiggleux/inkoi/commit/35597df3e7f79a906d8a96da5203571abda718a7))
+* **core:** l'archive emporte les états Yjs des tableaux blancs ([#680](https://github.com/MrBiggleux/inkoi/issues/680)) ([594494a](https://github.com/MrBiggleux/inkoi/commit/594494a223208ceb4eff6834d3e6fc26d193c148)), closes [#656](https://github.com/MrBiggleux/inkoi/issues/656)
+* **ink:** écriture de la taille des pages de carnet (ADR 0022, lot 4) ([#681](https://github.com/MrBiggleux/inkoi/issues/681)) ([41ceb44](https://github.com/MrBiggleux/inkoi/commit/41ceb4458831a4f7fdd59c228032e576de676c35))
 
 
 ### 🐛 Corrections
 
-* **app:** quitter le plein écran avant de cacher la fenêtre sur macOS ([#678](https://github.com/MrBiggleux/inkoi/issues/678)) ([95145e1](https://github.com/MrBiggleux/inkoi/commit/95145e1c0c355a371d76a1d183bf467ca152cb7b))
-* **core:** garder l'état Yjs d'une page quand une archive la remplace ([#682](https://github.com/MrBiggleux/inkoi/issues/682)) ([7909b06](https://github.com/MrBiggleux/inkoi/commit/7909b06ec11ba59c729f154d907bc30018741fab)), closes [#647](https://github.com/MrBiggleux/inkoi/issues/647)
+* **app:** quitter le plein écran avant de cacher la fenêtre sur macOS ([#678](https://github.com/MrBiggleux/inkoi/issues/678)) ([0254583](https://github.com/MrBiggleux/inkoi/commit/02545832654b5038d92380ed43aef089d3f4ee2f))
+* **core:** garder l'état Yjs d'une page quand une archive la remplace ([#682](https://github.com/MrBiggleux/inkoi/issues/682)) ([5b4a579](https://github.com/MrBiggleux/inkoi/commit/5b4a579cc6125d3de32930a7da390ca63bf499c2)), closes [#647](https://github.com/MrBiggleux/inkoi/issues/647)
 
 ## [0.2.0-beta.15](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.14...v0.2.0-beta.15) (2026-12-16)
 
 
 ### ✨ Nouveautés
 
-* **sync:** synchroniser la bibliothèque de décorations ([#674](https://github.com/MrBiggleux/inkoi/issues/674)) ([8b80e9a](https://github.com/MrBiggleux/inkoi/commit/8b80e9a8227fd183b712656915a3ed897f626a4d))
+* **sync:** synchroniser la bibliothèque de décorations ([#674](https://github.com/MrBiggleux/inkoi/issues/674)) ([21ff676](https://github.com/MrBiggleux/inkoi/commit/21ff676f8d7b1b4f41ef77bfb9035298e1f58e06))
 
 
 ### 🐛 Corrections
 
-* **export:** reprendre le fond PDF d'un carnet à l'impression ([#673](https://github.com/MrBiggleux/inkoi/issues/673)) ([5874f5b](https://github.com/MrBiggleux/inkoi/commit/5874f5b21e4ff0948c97696f9c373af5d41b8c67))
-* **export:** une seule feuille par page d'un carnet imprimé sur macOS ([#677](https://github.com/MrBiggleux/inkoi/issues/677)) ([68aaa0f](https://github.com/MrBiggleux/inkoi/commit/68aaa0f3c644435a81e321878f83f45c697fbabc)), closes [#675](https://github.com/MrBiggleux/inkoi/issues/675)
+* **export:** reprendre le fond PDF d'un carnet à l'impression ([#673](https://github.com/MrBiggleux/inkoi/issues/673)) ([55fa32f](https://github.com/MrBiggleux/inkoi/commit/55fa32f02ecc78c23dc40229448ceba3cf329e28))
+* **export:** une seule feuille par page d'un carnet imprimé sur macOS ([#677](https://github.com/MrBiggleux/inkoi/issues/677)) ([fb6d697](https://github.com/MrBiggleux/inkoi/commit/fb6d697c880ca89eb09f77a85c21c3679c6a9b42)), closes [#675](https://github.com/MrBiggleux/inkoi/issues/675)
 
 ## [0.2.0-beta.14](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.13...v0.2.0-beta.14) (2026-12-16)
 
 
 ### ✨ Nouveautés
 
-* **core:** tableau blanc tenu en Yjs dès sa création ([#654](https://github.com/MrBiggleux/inkoi/issues/654)) ([bbd9014](https://github.com/MrBiggleux/inkoi/commit/bbd9014fa3030ea8c5e768503137663482701d1f))
-* **decor:** importer des collections de stickers (zips, rangement, recherche) ([a97a350](https://github.com/MrBiggleux/inkoi/commit/a97a3501a27963feb3b5d87a3cc13338d1ca287d)), closes [#663](https://github.com/MrBiggleux/inkoi/issues/663)
-* **export:** exports et impression d'un carnet à la taille de chaque page ([#658](https://github.com/MrBiggleux/inkoi/issues/658)) ([141f778](https://github.com/MrBiggleux/inkoi/commit/141f778817d396b4b5d7dd9bb98c754313a60c85))
-* **ink:** dupliquer une page de carnet, avec ou sans son contenu ([035f659](https://github.com/MrBiggleux/inkoi/commit/035f659749aaeb3b2d6ea0dcca7881a620369f79)), closes [#666](https://github.com/MrBiggleux/inkoi/issues/666)
-* **ink:** pages de carnet dessinées à leur taille ([#655](https://github.com/MrBiggleux/inkoi/issues/655)) ([41142e8](https://github.com/MrBiggleux/inkoi/commit/41142e822ba66b823ced5c55e8dcad431d529b7e))
-* **sync:** signaler les fichiers du coffre que l'outil de synchronisation n'a pas téléchargés ([#660](https://github.com/MrBiggleux/inkoi/issues/660)) ([aec35c2](https://github.com/MrBiggleux/inkoi/commit/aec35c2122993cfa91c18f218ee73145f83f0dbd))
+* **core:** tableau blanc tenu en Yjs dès sa création ([#654](https://github.com/MrBiggleux/inkoi/issues/654)) ([00baba3](https://github.com/MrBiggleux/inkoi/commit/00baba33a7ce8428215ba50036927eb69ad4c767))
+* **decor:** importer des collections de stickers (zips, rangement, recherche) ([fd29dbf](https://github.com/MrBiggleux/inkoi/commit/fd29dbf94567c216796e8acfadbc989119211eb7)), closes [#663](https://github.com/MrBiggleux/inkoi/issues/663)
+* **export:** exports et impression d'un carnet à la taille de chaque page ([#658](https://github.com/MrBiggleux/inkoi/issues/658)) ([8ad931d](https://github.com/MrBiggleux/inkoi/commit/8ad931d5dc674f3f7136b941de5f01e392a7d445))
+* **ink:** dupliquer une page de carnet, avec ou sans son contenu ([d50fc59](https://github.com/MrBiggleux/inkoi/commit/d50fc5970ab3aeda63dee73380e22b0d378c7743)), closes [#666](https://github.com/MrBiggleux/inkoi/issues/666)
+* **ink:** pages de carnet dessinées à leur taille ([#655](https://github.com/MrBiggleux/inkoi/issues/655)) ([231c16c](https://github.com/MrBiggleux/inkoi/commit/231c16ccf039bf45bc751ad8a2d442df3ebe42bb))
+* **sync:** signaler les fichiers du coffre que l'outil de synchronisation n'a pas téléchargés ([#660](https://github.com/MrBiggleux/inkoi/issues/660)) ([55205d9](https://github.com/MrBiggleux/inkoi/commit/55205d9249d1860256e2fd9828a653c7f5a40a5e))
 
 
 ### 🐛 Corrections
 
-* **decor:** étiquettes de plusieurs mots, ordre naturel et grille sans débordement ([01c9002](https://github.com/MrBiggleux/inkoi/commit/01c9002221704d595396e254c7e2facd020c1b3c)), closes [#663](https://github.com/MrBiggleux/inkoi/issues/663)
-* **export:** reprendre les décorations dans les exports et à l'impression ([8a3abda](https://github.com/MrBiggleux/inkoi/commit/8a3abdab765ae4a0f4b1841a46d88a68e36b38c3)), closes [#664](https://github.com/MrBiggleux/inkoi/issues/664)
-* **sync:** déplacer le coffre ne tient plus un fichier non téléchargé pour lu ([2789414](https://github.com/MrBiggleux/inkoi/commit/27894145bcf1f840597ed022bcecca26727a0a96)), closes [#662](https://github.com/MrBiggleux/inkoi/issues/662)
+* **decor:** étiquettes de plusieurs mots, ordre naturel et grille sans débordement ([5f14c47](https://github.com/MrBiggleux/inkoi/commit/5f14c47a453fbfbca8db3770700c36f3eb90e594)), closes [#663](https://github.com/MrBiggleux/inkoi/issues/663)
+* **export:** reprendre les décorations dans les exports et à l'impression ([f8222d0](https://github.com/MrBiggleux/inkoi/commit/f8222d012aacf06ad9966c0ee81dc0a135471969)), closes [#664](https://github.com/MrBiggleux/inkoi/issues/664)
+* **sync:** déplacer le coffre ne tient plus un fichier non téléchargé pour lu ([2fd4586](https://github.com/MrBiggleux/inkoi/commit/2fd4586241e543a697d533b5e3c7164805065eef)), closes [#662](https://github.com/MrBiggleux/inkoi/issues/662)
 
 ## [0.2.0-beta.13](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.12...v0.2.0-beta.13) (2026-12-09)
 
 
 ### ✨ Nouveautés
 
-* **core:** faire une copie modifiable d'une page dont le journal n'arrive pas ([#650](https://github.com/MrBiggleux/inkoi/issues/650)) ([6f8c18b](https://github.com/MrBiggleux/inkoi/commit/6f8c18bd1da195e8ec0930d37c1163ddd1ceb72d))
-* **core:** tableau blanc, type de page, rangement par régions et synchronisation ([#643](https://github.com/MrBiggleux/inkoi/issues/643)) ([2233552](https://github.com/MrBiggleux/inkoi/commit/2233552ef8cc38bbb0348a3df490a8d1d0c7ceb6))
+* **core:** faire une copie modifiable d'une page dont le journal n'arrive pas ([#650](https://github.com/MrBiggleux/inkoi/issues/650)) ([1f9b391](https://github.com/MrBiggleux/inkoi/commit/1f9b3917dfc748e1e48be723f8d5da137cbbcf62))
+* **core:** tableau blanc, type de page, rangement par régions et synchronisation ([#643](https://github.com/MrBiggleux/inkoi/issues/643)) ([5308c48](https://github.com/MrBiggleux/inkoi/commit/5308c48f5ad99ed32fc60ebb5e1c92091edb27db))
 
 ## [0.2.0-beta.12](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.11...v0.2.0-beta.12) (2026-12-09)
 
 
 ### ✨ Nouveautés
 
-* **core:** garde-fou des pages de carnet à taille propre (ADR 0022, lot 1) ([#641](https://github.com/MrBiggleux/inkoi/issues/641)) ([e87132f](https://github.com/MrBiggleux/inkoi/commit/e87132f21e6d92a7ddd7f0f2c1cbfa1d736efded))
+* **core:** garde-fou des pages de carnet à taille propre (ADR 0022, lot 1) ([#641](https://github.com/MrBiggleux/inkoi/issues/641)) ([682fa1b](https://github.com/MrBiggleux/inkoi/commit/682fa1bd3415be8328df843fd336928afc069ce0))
 
 
 ### 🐛 Corrections
 
-* **core:** une écriture pendant qu'un journal manque ne retire plus l'ajout d'un autre appareil ([#648](https://github.com/MrBiggleux/inkoi/issues/648)) ([7436c59](https://github.com/MrBiggleux/inkoi/commit/7436c5994957ccfc9885620a753bd38767e51fd7))
-* **core:** une page tenue en Yjs revient de la corbeille au niveau de ses états ([#645](https://github.com/MrBiggleux/inkoi/issues/645)) ([9c40a7e](https://github.com/MrBiggleux/inkoi/commit/9c40a7e318b60fe8fafb4f9b7e5cb84fae1ad9f5)), closes [#644](https://github.com/MrBiggleux/inkoi/issues/644)
+* **core:** une écriture pendant qu'un journal manque ne retire plus l'ajout d'un autre appareil ([#648](https://github.com/MrBiggleux/inkoi/issues/648)) ([4ac596e](https://github.com/MrBiggleux/inkoi/commit/4ac596eed1cac9f3e56512c913b950b99df56ec6))
+* **core:** une page tenue en Yjs revient de la corbeille au niveau de ses états ([#645](https://github.com/MrBiggleux/inkoi/issues/645)) ([a969579](https://github.com/MrBiggleux/inkoi/commit/a969579b24ee00532dd02eaed2963df2658b702e)), closes [#644](https://github.com/MrBiggleux/inkoi/issues/644)
 
 ## [0.2.0-beta.11](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.10...v0.2.0-beta.11) (2026-12-08)
 
 
 ### 🐛 Corrections
 
-* **core:** réparer une fois les pages touchées par [#635](https://github.com/MrBiggleux/inkoi/issues/635) (combler l'horloge 0 perdue à l'ouverture) ([#639](https://github.com/MrBiggleux/inkoi/issues/639)) ([6ffd981](https://github.com/MrBiggleux/inkoi/commit/6ffd9817d1d44c3a85b37db096f14a8fdfe7d517))
+* **core:** réparer une fois les pages touchées par [#635](https://github.com/MrBiggleux/inkoi/issues/635) (combler l'horloge 0 perdue à l'ouverture) ([#639](https://github.com/MrBiggleux/inkoi/issues/639)) ([16d8773](https://github.com/MrBiggleux/inkoi/commit/16d877352bde4ec2f36b82a1e819dd147c13b18f))
 
 ## [0.2.0-beta.10](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.9...v0.2.0-beta.10) (2026-12-08)
 
 
 ### 🐛 Corrections
 
-* **editor:** les modifications d'un document dont l'état ne finit pas par un paragraphe sont perdues à la réouverture ([#637](https://github.com/MrBiggleux/inkoi/issues/637)) ([990877a](https://github.com/MrBiggleux/inkoi/commit/990877a99568dfa8496273c8559bb3f6b9bdb826))
+* **editor:** les modifications d'un document dont l'état ne finit pas par un paragraphe sont perdues à la réouverture ([#637](https://github.com/MrBiggleux/inkoi/issues/637)) ([fe747c1](https://github.com/MrBiggleux/inkoi/commit/fe747c19a3eab2ade18c4d1da556e509284cab5a))
 
 
 ### 📚 Documentation
 
-* **adr:** amendement de l'ADR 0023 accepté, remèdes du rendu en options ([#634](https://github.com/MrBiggleux/inkoi/issues/634)) ([d2f4e29](https://github.com/MrBiggleux/inkoi/commit/d2f4e29fb023db104a0bb49f392731bf223579f4))
+* **adr:** amendement de l'ADR 0023 accepté, remèdes du rendu en options ([#634](https://github.com/MrBiggleux/inkoi/issues/634)) ([5de9699](https://github.com/MrBiggleux/inkoi/commit/5de969954d595873b6cb32285cc18b5f410a97a1))
 
 ## [0.2.0-beta.9](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.8...v0.2.0-beta.9) (2026-12-07)
 
 
 ### 🐛 Corrections
 
-* **ink:** la page d'un carnet s'ajuste à la largeur de sa zone ([#629](https://github.com/MrBiggleux/inkoi/issues/629)) ([e86c0ac](https://github.com/MrBiggleux/inkoi/commit/e86c0acf8cc8963a2b164a04783777f8adda369a))
+* **ink:** la page d'un carnet s'ajuste à la largeur de sa zone ([#629](https://github.com/MrBiggleux/inkoi/issues/629)) ([e42cac8](https://github.com/MrBiggleux/inkoi/commit/e42cac8737a41bc18a9dc575b15981eb2095c4e4))
 
 ## [0.2.0-beta.8](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.7...v0.2.0-beta.8) (2026-12-07)
 
 
 ### ✨ Nouveautés
 
-* **ink:** liens d'un PDF cliquables dans un carnet ([#613](https://github.com/MrBiggleux/inkoi/issues/613)) ([d15be7a](https://github.com/MrBiggleux/inkoi/commit/d15be7ac914fbf808a603eac9a3a4a0026e05a7d))
+* **ink:** liens d'un PDF cliquables dans un carnet ([#613](https://github.com/MrBiggleux/inkoi/issues/613)) ([ebc716a](https://github.com/MrBiggleux/inkoi/commit/ebc716ab8a25da6ad58161f08018bf0e3cc9374f))
 
 
 ### 🐛 Corrections
 
-* une image tirée par mégarde n'est plus ajoutée au carnet ni au portfolio (vignette de papier, visualiseur) ([#614](https://github.com/MrBiggleux/inkoi/issues/614)) ([dfd477f](https://github.com/MrBiggleux/inkoi/commit/dfd477f22c3c5982ab5b4e57592588571020963f))
+* une image tirée par mégarde n'est plus ajoutée au carnet ni au portfolio (vignette de papier, visualiseur) ([#614](https://github.com/MrBiggleux/inkoi/issues/614)) ([4d0cf72](https://github.com/MrBiggleux/inkoi/commit/4d0cf7221eea746b5166f7559622e7c0baef9c44))
 
 
 ### 📚 Documentation
 
-* **adr:** tableau blanc infini (0023) ([#615](https://github.com/MrBiggleux/inkoi/issues/615)) ([f66e304](https://github.com/MrBiggleux/inkoi/commit/f66e304ceb76268bf66f7aaf03ab0747e43edcbe))
-* **adr:** taille et orientation des pages de carnet (0022) ([#611](https://github.com/MrBiggleux/inkoi/issues/611)) ([b27f30d](https://github.com/MrBiggleux/inkoi/commit/b27f30d713ffacb4d5a24386c4d099a281fb2ca0))
+* **adr:** tableau blanc infini (0023) ([#615](https://github.com/MrBiggleux/inkoi/issues/615)) ([ab5890c](https://github.com/MrBiggleux/inkoi/commit/ab5890c7d6e4a8b65d6a84408a37bac608ac3cb9))
+* **adr:** taille et orientation des pages de carnet (0022) ([#611](https://github.com/MrBiggleux/inkoi/issues/611)) ([ec35fe9](https://github.com/MrBiggleux/inkoi/commit/ec35fe97aac522ebf4923a9720128d07947a3f0c))
 
 ## [0.2.0-beta.7](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.6...v0.2.0-beta.7) (2026-12-06)
 
 
 ### ✨ Nouveautés
 
-* **core:** recherche insensible aux caractères spéciaux (œ, đ, ß, apostrophes, tirets), partout ([#603](https://github.com/MrBiggleux/inkoi/issues/603)) ([9190bba](https://github.com/MrBiggleux/inkoi/commit/9190bba19634c2518921e0d8b7f01f6ef6025168))
+* **core:** recherche insensible aux caractères spéciaux (œ, đ, ß, apostrophes, tirets), partout ([#603](https://github.com/MrBiggleux/inkoi/issues/603)) ([c811e59](https://github.com/MrBiggleux/inkoi/commit/c811e5954683f19acbf65d52fb2f3f29294e2054))
 
 
 ### 🐛 Corrections
 
-* **editor:** un bloc déplacé sur un appareil garde ce qui s'y tape au même moment sur un autre ([#604](https://github.com/MrBiggleux/inkoi/issues/604)) ([5b46dd5](https://github.com/MrBiggleux/inkoi/commit/5b46dd5bf2286729bc792475cb684fa7f6f4f7df))
+* **editor:** un bloc déplacé sur un appareil garde ce qui s'y tape au même moment sur un autre ([#604](https://github.com/MrBiggleux/inkoi/issues/604)) ([5c61a79](https://github.com/MrBiggleux/inkoi/commit/5c61a79b2f5da3334864df4f8b9175b05a217622))
 
 ## [0.2.0-beta.6](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.5...v0.2.0-beta.6) (2026-12-03)
 
 
 ### ✨ Nouveautés
 
-* **editor:** couleur libre et dégradés pour le texte, le surlignage et les fonds de bloc ([#596](https://github.com/MrBiggleux/inkoi/issues/596)) ([6991d7e](https://github.com/MrBiggleux/inkoi/commit/6991d7e6fc0886593cb8951dcde307a5bb8d6993))
-* **editor:** dispositions et aperçu en fenêtre des pièces jointes ([#595](https://github.com/MrBiggleux/inkoi/issues/595)) ([9c068c5](https://github.com/MrBiggleux/inkoi/commit/9c068c5224b677445090cd5e2e1f46a55478f727))
+* **editor:** couleur libre et dégradés pour le texte, le surlignage et les fonds de bloc ([#596](https://github.com/MrBiggleux/inkoi/issues/596)) ([b9ffd50](https://github.com/MrBiggleux/inkoi/commit/b9ffd50f7d3ead4ed81f061dee8349b7ebb08eef))
+* **editor:** dispositions et aperçu en fenêtre des pièces jointes ([#595](https://github.com/MrBiggleux/inkoi/issues/595)) ([ec6d026](https://github.com/MrBiggleux/inkoi/commit/ec6d0264da28c978aab76c6e8d97394114c8e562))
 
 
 ### 🐛 Corrections
 
-* **build:** application macOS compilée sans certificat annoncée « non signée » ([#601](https://github.com/MrBiggleux/inkoi/issues/601)) ([d5c49d8](https://github.com/MrBiggleux/inkoi/commit/d5c49d8f1e262cf571f31a2b5b366d449e3df051))
-* **editor:** décoration d'un tableau autour de lui, réunie aux blocs voisins ([#599](https://github.com/MrBiggleux/inkoi/issues/599)) ([8fea325](https://github.com/MrBiggleux/inkoi/commit/8fea3258898ba1910ad26cc87bc99944ac8cee5a))
-* **editor:** décoration et fond visibles sur le code, les encadrés et les images ([#598](https://github.com/MrBiggleux/inkoi/issues/598)) ([289d9e8](https://github.com/MrBiggleux/inkoi/commit/289d9e879e6b2daace7ab383e432bbecfb05934c))
-* **ui:** kanban groupé affiché en entier et listes décorées dans leur cadre ([#594](https://github.com/MrBiggleux/inkoi/issues/594)) ([8fac757](https://github.com/MrBiggleux/inkoi/commit/8fac7570a6f32a26b5f8c1189bb711e2e4cf8135))
+* **build:** application macOS compilée sans certificat annoncée « non signée » ([#601](https://github.com/MrBiggleux/inkoi/issues/601)) ([6a0bb4b](https://github.com/MrBiggleux/inkoi/commit/6a0bb4b5d1526ada99656e4d08fdd8360e167ff1))
+* **editor:** décoration d'un tableau autour de lui, réunie aux blocs voisins ([#599](https://github.com/MrBiggleux/inkoi/issues/599)) ([930cc43](https://github.com/MrBiggleux/inkoi/commit/930cc43260fea63c166363e63a5e111d472740de))
+* **editor:** décoration et fond visibles sur le code, les encadrés et les images ([#598](https://github.com/MrBiggleux/inkoi/issues/598)) ([bfa7b93](https://github.com/MrBiggleux/inkoi/commit/bfa7b93b6f9a042c362aa183fd717db7538b6d4d))
+* **ui:** kanban groupé affiché en entier et listes décorées dans leur cadre ([#594](https://github.com/MrBiggleux/inkoi/issues/594)) ([a8a652f](https://github.com/MrBiggleux/inkoi/commit/a8a652f7e0a49e9991638eb11587abf7d4c42b23))
 
 ## [0.2.0-beta.5](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.4...v0.2.0-beta.5) (2026-12-03)
 
 
 ### ✨ Nouveautés
 
-* **voice:** transcription automatique des notes vocales, sur l'appareil seulement ([#591](https://github.com/MrBiggleux/inkoi/issues/591)) ([b653953](https://github.com/MrBiggleux/inkoi/commit/b653953f50c4ce2e21aa9cfd6ba8085086258ef5))
+* **voice:** transcription automatique des notes vocales, sur l'appareil seulement ([#591](https://github.com/MrBiggleux/inkoi/issues/591)) ([4a72e54](https://github.com/MrBiggleux/inkoi/commit/4a72e54e5f453bea9689d87b3a37fe3d542462e8))
 
 
 ### 🐛 Corrections
 
-* **editor:** imbrications de blocs sans limite, et carte de lien posée à la place de son lien ([#589](https://github.com/MrBiggleux/inkoi/issues/589)) ([611737f](https://github.com/MrBiggleux/inkoi/commit/611737f5b99cf8f61f8c0f0ee64cb83328141f4d))
-* **editor:** le cœur compte les doubles du bloc que remet « Annuler » ([#587](https://github.com/MrBiggleux/inkoi/issues/587)) ([26a2c40](https://github.com/MrBiggleux/inkoi/commit/26a2c4093fcc9ffcda30db24e590c6be38cdb454))
-* **sync:** rejoindre un coffre et changer de dossier se trouvent dans les réglages ([#586](https://github.com/MrBiggleux/inkoi/issues/586)) ([1397360](https://github.com/MrBiggleux/inkoi/commit/13973608284d4c1df2b91c9a422133fff74b538a))
-* **transcribe:** la transcription sur l'appareil ne se croit plus annulée (erreur -6) ([#590](https://github.com/MrBiggleux/inkoi/issues/590)) ([1461659](https://github.com/MrBiggleux/inkoi/commit/146165998790e9ac968dacfbdf5075e834a000c1))
+* **editor:** imbrications de blocs sans limite, et carte de lien posée à la place de son lien ([#589](https://github.com/MrBiggleux/inkoi/issues/589)) ([bce93b2](https://github.com/MrBiggleux/inkoi/commit/bce93b2a61b44d0b3e14da38f215e6f63858aca8))
+* **editor:** le cœur compte les doubles du bloc que remet « Annuler » ([#587](https://github.com/MrBiggleux/inkoi/issues/587)) ([9186105](https://github.com/MrBiggleux/inkoi/commit/918610578d61aced776e53e8f2f43ea6d319f73f))
+* **sync:** rejoindre un coffre et changer de dossier se trouvent dans les réglages ([#586](https://github.com/MrBiggleux/inkoi/issues/586)) ([6dc789e](https://github.com/MrBiggleux/inkoi/commit/6dc789e096d3caeaf558823532292fc0c3449134))
+* **transcribe:** la transcription sur l'appareil ne se croit plus annulée (erreur -6) ([#590](https://github.com/MrBiggleux/inkoi/issues/590)) ([1375133](https://github.com/MrBiggleux/inkoi/commit/137513398af6bf170be1a906a6fd8856d31e3533))
 
 ## [0.2.0-beta.4](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.3...v0.2.0-beta.4) (2026-12-03)
 
 
 ### 🐛 Corrections
 
-* **build:** installateurs macOS et Linux d'une préversion ([#584](https://github.com/MrBiggleux/inkoi/issues/584)) ([d8b13e6](https://github.com/MrBiggleux/inkoi/commit/d8b13e6197ffa6e84a5d49ad6b157dd9b0350315))
+* **build:** installateurs macOS et Linux d'une préversion ([#584](https://github.com/MrBiggleux/inkoi/issues/584)) ([d5733b0](https://github.com/MrBiggleux/inkoi/commit/d5733b0228b244f9e9c5c4f3849a905eac54a154))
 
 ## [0.2.0-beta.3](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.2...v0.2.0-beta.3) (2026-12-03)
 
 
 ### 🐛 Corrections
 
-* **build:** une préversion se compile sous Windows, le MSI reçoit une version en nombres ([#583](https://github.com/MrBiggleux/inkoi/issues/583)) ([bedadb1](https://github.com/MrBiggleux/inkoi/commit/bedadb1fa210f4f7f70a76fd33cb86a27f7e4765))
-* **ci:** vérifications de publication qui passent sous Rust 1.100 et sous Windows ([#580](https://github.com/MrBiggleux/inkoi/issues/580)) ([a4347f7](https://github.com/MrBiggleux/inkoi/commit/a4347f78aa02eda97ea063638583a750392d8df7))
-* **sync:** journal réparé à chaque passage, compacté après réparation, et en-tête rendu ([#575](https://github.com/MrBiggleux/inkoi/issues/575)) ([1a80651](https://github.com/MrBiggleux/inkoi/commit/1a80651330b1d59e563af74bfa229680027de17f))
+* **build:** une préversion se compile sous Windows, le MSI reçoit une version en nombres ([#583](https://github.com/MrBiggleux/inkoi/issues/583)) ([3ce6f15](https://github.com/MrBiggleux/inkoi/commit/3ce6f1567a7da9414d1cefb6d542ad5cb6489c10))
+* **ci:** vérifications de publication qui passent sous Rust 1.100 et sous Windows ([#580](https://github.com/MrBiggleux/inkoi/issues/580)) ([0d71abd](https://github.com/MrBiggleux/inkoi/commit/0d71abd7c19e35c03f93793c0faf7acfa3b8e6d5))
+* **sync:** journal réparé à chaque passage, compacté après réparation, et en-tête rendu ([#575](https://github.com/MrBiggleux/inkoi/issues/575)) ([ec3bdb9](https://github.com/MrBiggleux/inkoi/commit/ec3bdb905d2c87a24714316ce31e6c56d2535d63))
 
 ## [0.2.0-beta.2](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.1...v0.2.0-beta.2) (2026-12-02)
 
 
 ### ✨ Nouveautés
 
-* **editor:** modes d'affichage des liens et des médias, titre et description modifiables ([#579](https://github.com/MrBiggleux/inkoi/issues/579)) ([599803e](https://github.com/MrBiggleux/inkoi/commit/599803e76cfad9a756c43965e27cffe8ebafc2f3))
+* **editor:** modes d'affichage des liens et des médias, titre et description modifiables ([#579](https://github.com/MrBiggleux/inkoi/issues/579)) ([13345b7](https://github.com/MrBiggleux/inkoi/commit/13345b7426ec42f11bc3fff4aa953215b82816ac))
 
 
 ### 🐛 Corrections
 
-* **ui:** cartes sans image, fond des décorations, icônes d'encadré et survol de l'arbre ([#576](https://github.com/MrBiggleux/inkoi/issues/576)) ([262aa48](https://github.com/MrBiggleux/inkoi/commit/262aa48a4e7b34cd56456db95967b0f40d50dc09))
+* **ui:** cartes sans image, fond des décorations, icônes d'encadré et survol de l'arbre ([#576](https://github.com/MrBiggleux/inkoi/issues/576)) ([05bfa14](https://github.com/MrBiggleux/inkoi/commit/05bfa145ef9eb3d0356c77c946d5b6ef5fad3dda))
 
 ## [0.2.0-beta.1](https://github.com/MrBiggleux/inkoi/compare/v0.1.0...v0.2.0-beta.1) (2026-12-02)
 
@@ -233,7 +233,7 @@
 * **ai:** relecture d'un article ou du livre entier ([#378](https://github.com/MrBiggleux/inkoi/issues/378)) ([787cdfd](https://github.com/MrBiggleux/inkoi/commit/787cdfd2d7541e831bc101dc90113dbf5964c67c))
 * **ai:** tableau de bord proposé par l'IA ([#451](https://github.com/MrBiggleux/inkoi/issues/451)) ([6e354bd](https://github.com/MrBiggleux/inkoi/commit/6e354bd4e56bed2767c6a2d8df4535c499d09dc7))
 * **ai:** transcrire une note vocale sur l'appareil (whisper.cpp) ([#331](https://github.com/MrBiggleux/inkoi/issues/331)) ([e5e7bba](https://github.com/MrBiggleux/inkoi/commit/e5e7bbacd94a4691901286beb9177be537a313a7))
-* **app:** enregistrer ce qui attend avant de quitter ([#538](https://github.com/MrBiggleux/inkoi/issues/538)) ([5dfd068](https://github.com/MrBiggleux/inkoi/commit/5dfd0681782b126bfd841ebef7cd23539368e57b))
+* **app:** enregistrer ce qui attend avant de quitter ([#538](https://github.com/MrBiggleux/inkoi/issues/538)) ([6e31f0d](https://github.com/MrBiggleux/inkoi/commit/6e31f0d716f038ae4eae36c142d2be6b64e7d94c))
 * **book:** plan du livre repliable et réorganisation en lot ([#382](https://github.com/MrBiggleux/inkoi/issues/382)) ([700c1d8](https://github.com/MrBiggleux/inkoi/commit/700c1d8c1a98525265fd83fbaa10f9148a91f9ce))
 * **confluence:** connecteur Confluence, pages favorites et suivies ([#203](https://github.com/MrBiggleux/inkoi/issues/203)) ([ede4d1a](https://github.com/MrBiggleux/inkoi/commit/ede4d1abfd405d70216ad3ee2eeadd79eb1015d3))
 * **confluence:** suivre une page et notification de ses modifications ([#205](https://github.com/MrBiggleux/inkoi/issues/205)) ([b874341](https://github.com/MrBiggleux/inkoi/commit/b87434180eac34c65003940b77012f9b3e03c45a))
@@ -247,8 +247,8 @@
 * **core:** page Livre, rôles des parties et réglages de mise en page ([#372](https://github.com/MrBiggleux/inkoi/issues/372)) ([8bf1daa](https://github.com/MrBiggleux/inkoi/commit/8bf1daaabc5f54e47f73f4ec77867f22e650635b))
 * **core:** relations indexées et rétroliens instantanés ([#263](https://github.com/MrBiggleux/inkoi/issues/263)) ([9977288](https://github.com/MrBiggleux/inkoi/commit/9977288399f1d1deb9c0d2f4560f27c01367fcaa)), closes [#96](https://github.com/MrBiggleux/inkoi/issues/96)
 * **core:** restaurer une version sans perte ([#446](https://github.com/MrBiggleux/inkoi/issues/446)) ([900f871](https://github.com/MrBiggleux/inkoi/commit/900f87166eb1c1dc384d011713a78dd38d863896))
-* **core:** schéma 2 et journal au format 2 pour une page qui cite une image en pièce jointe ([#495](https://github.com/MrBiggleux/inkoi/issues/495)) ([c872084](https://github.com/MrBiggleux/inkoi/commit/c872084d773cf7b361c8da90d032cd88d831ac30))
-* **core:** tâches du contenu d'une ligne dans la vue Tâches ([#511](https://github.com/MrBiggleux/inkoi/issues/511)) ([85ec213](https://github.com/MrBiggleux/inkoi/commit/85ec21353732777d89764b7bdd7316076476e98b))
+* **core:** schéma 2 et journal au format 2 pour une page qui cite une image en pièce jointe ([#495](https://github.com/MrBiggleux/inkoi/issues/495)) ([155b9e5](https://github.com/MrBiggleux/inkoi/commit/155b9e56d6455ebf677da9c1308dd091416de82d))
+* **core:** tâches du contenu d'une ligne dans la vue Tâches ([#511](https://github.com/MrBiggleux/inkoi/issues/511)) ([4511603](https://github.com/MrBiggleux/inkoi/commit/451160374c43fb539eeaf6df66f5cac72d8e8184))
 * **core:** tâches matérialisées, agenda et rappels côté Rust ([#265](https://github.com/MrBiggleux/inkoi/issues/265)) ([fdda7ca](https://github.com/MrBiggleux/inkoi/commit/fdda7ca52e2be737c0b250a252102441cb937ae3)), closes [#98](https://github.com/MrBiggleux/inkoi/issues/98)
 * **core:** versions automatiques, avant les opérations risquées, et conservation ([#444](https://github.com/MrBiggleux/inkoi/issues/444)) ([149191a](https://github.com/MrBiggleux/inkoi/commit/149191aaf852461dad11895191a4a866b2d704a0))
 * **core:** versions des pages, instantanés dédupliqués et migration ([#443](https://github.com/MrBiggleux/inkoi/issues/443)) ([75b2385](https://github.com/MrBiggleux/inkoi/commit/75b2385b804975b358179799f1d54949374e4481))
@@ -261,10 +261,10 @@
 * **database:** format Monnaie avec devise et deux décimales ([#297](https://github.com/MrBiggleux/inkoi/issues/297)) ([ed33984](https://github.com/MrBiggleux/inkoi/commit/ed339843a4151ba4b4b1aa46b5d74a0386aa6577)), closes [#289](https://github.com/MrBiggleux/inkoi/issues/289)
 * **database:** groupes repliables dans le kanban ([#312](https://github.com/MrBiggleux/inkoi/issues/312)) ([381b380](https://github.com/MrBiggleux/inkoi/commit/381b380debb2f3bd75958fe47eac0d0b39b2ad6a)), closes [#301](https://github.com/MrBiggleux/inkoi/issues/301)
 * **database:** groupes sur toute propriété, onglets de vues réordonnables et vue en ligne corrigée ([#344](https://github.com/MrBiggleux/inkoi/issues/344)) ([96521b5](https://github.com/MrBiggleux/inkoi/commit/96521b53a54fc3cd94b074e2b52b520f8019525c))
-* **database:** icône, couverture et en-tête de page pour une ligne ([#491](https://github.com/MrBiggleux/inkoi/issues/491)) ([e7c1581](https://github.com/MrBiggleux/inkoi/commit/e7c1581f8f2110e0276452268994fb2746ead4c7))
-* **database:** mettre une image du contenu d'une fiche en couverture, et inversement ([#533](https://github.com/MrBiggleux/inkoi/issues/533)) ([ac16308](https://github.com/MrBiggleux/inkoi/commit/ac163084a51ff8fa16df924f32e8672134a0637f))
-* **database:** ouvrir une ligne en pleine page et dans un onglet ([#498](https://github.com/MrBiggleux/inkoi/issues/498)) ([d810e0e](https://github.com/MrBiggleux/inkoi/commit/d810e0e71eb27f71a9903ed770d5b936a972fffe))
-* **database:** regroupement des lignes dans la vue Tableau ([#479](https://github.com/MrBiggleux/inkoi/issues/479)) ([91c382f](https://github.com/MrBiggleux/inkoi/commit/91c382f50862a3232fb42dbd749da221b402f4e5))
+* **database:** icône, couverture et en-tête de page pour une ligne ([#491](https://github.com/MrBiggleux/inkoi/issues/491)) ([f611cd1](https://github.com/MrBiggleux/inkoi/commit/f611cd1b9115d65ad2f3bdccd9eeaa6f0a769d06))
+* **database:** mettre une image du contenu d'une fiche en couverture, et inversement ([#533](https://github.com/MrBiggleux/inkoi/issues/533)) ([1244d74](https://github.com/MrBiggleux/inkoi/commit/1244d74a6a007e98deaa0ffe5a77cf2085c204e5))
+* **database:** ouvrir une ligne en pleine page et dans un onglet ([#498](https://github.com/MrBiggleux/inkoi/issues/498)) ([729b5e5](https://github.com/MrBiggleux/inkoi/commit/729b5e5c53ce5079c94aaa7312e29dff518f0084))
+* **database:** regroupement des lignes dans la vue Tableau ([#479](https://github.com/MrBiggleux/inkoi/issues/479)) ([90ff3e5](https://github.com/MrBiggleux/inkoi/commit/90ff3e5abbfc20dd6205a6a367a8895a7a9facf7))
 * **database:** relations entre bases et cumuls ([#423](https://github.com/MrBiggleux/inkoi/issues/423)) ([beff38a](https://github.com/MrBiggleux/inkoi/commit/beff38ab7e987d9b75f9e1c25c6f19616c19d638)), closes [#128](https://github.com/MrBiggleux/inkoi/issues/128)
 * **database:** vue Chronologie (frise et Gantt) ([fd612b1](https://github.com/MrBiggleux/inkoi/commit/fd612b1bfe94ea1b21eb60da71cfc6c666a6f4ed)), closes [#127](https://github.com/MrBiggleux/inkoi/issues/127)
 * **database:** vues Galerie, Liste et Blog, image des cartes ([c78b3ca](https://github.com/MrBiggleux/inkoi/commit/c78b3caea5c488c3356f5d5cb3b5dbeaf0d7c3d1)), closes [#288](https://github.com/MrBiggleux/inkoi/issues/288)
@@ -278,7 +278,7 @@
 * **donnees:** export complet « toutes mes données » et retrait d'IndexedDB ([0a5d89f](https://github.com/MrBiggleux/inkoi/commit/0a5d89fb02c75da4ca7138ad740ae2a00ac446e1)), closes [#61](https://github.com/MrBiggleux/inkoi/issues/61)
 * **editor:** « Insérer en dessous » dans les actions d'un bloc ([#320](https://github.com/MrBiggleux/inkoi/issues/320)) ([104ba77](https://github.com/MrBiggleux/inkoi/commit/104ba77da5f6f59a28420981772d2bed25124aba)), closes [#319](https://github.com/MrBiggleux/inkoi/issues/319)
 * **editor:** barre d'outils complète en haut du document, barre flottante allégée ([#401](https://github.com/MrBiggleux/inkoi/issues/401)) ([bc1f6b0](https://github.com/MrBiggleux/inkoi/commit/bc1f6b0f94b37b7be143cb77ea19e93d36c5ff34))
-* **editor:** barre de la sélection façon Word, exposant, indice, casse et caractères spéciaux ([#529](https://github.com/MrBiggleux/inkoi/issues/529)) ([5cffefc](https://github.com/MrBiggleux/inkoi/commit/5cffefc3a8d4e508f71ce4fc8e447538648de6eb))
+* **editor:** barre de la sélection façon Word, exposant, indice, casse et caractères spéciaux ([#529](https://github.com/MrBiggleux/inkoi/issues/529)) ([5e81745](https://github.com/MrBiggleux/inkoi/commit/5e817451dd7eba2b0e9ba26eaa76c692f47e59e9))
 * **editor:** barre de mise en forme en option et panneau de droite à quatre onglets ([#469](https://github.com/MrBiggleux/inkoi/issues/469)) ([d729163](https://github.com/MrBiggleux/inkoi/commit/d7291630ac7a609cf4cccf93fce5d2603040a83e))
 * **editor:** barre du document (mise en forme, compteurs, recherche et remplacement dans la page) ([#399](https://github.com/MrBiggleux/inkoi/issues/399)) ([aa3b5db](https://github.com/MrBiggleux/inkoi/commit/aa3b5dbbcdc5907f7435db9e76439740bbb8014f))
 * **editor:** bloc d'issue GitHub et collage d'une adresse ([#428](https://github.com/MrBiggleux/inkoi/issues/428)) ([5d4574c](https://github.com/MrBiggleux/inkoi/commit/5d4574cf7b3b226f15f3ec23bb0ce1accbf96a5f)), closes [#133](https://github.com/MrBiggleux/inkoi/issues/133)
@@ -293,14 +293,14 @@
 * **editor:** documents en Yjs ([#270](https://github.com/MrBiggleux/inkoi/issues/270)) ([9debb4d](https://github.com/MrBiggleux/inkoi/commit/9debb4d256f8155aaeeac547fe105732325efcc5)), closes [#101](https://github.com/MrBiggleux/inkoi/issues/101)
 * **editor:** encart de fichiers et encarts vides de Notion ([#311](https://github.com/MrBiggleux/inkoi/issues/311)) ([48a7449](https://github.com/MrBiggleux/inkoi/commit/48a744942bc84d4ba175d5b4ea5e8a9db614ed71)), closes [#295](https://github.com/MrBiggleux/inkoi/issues/295)
 * **editor:** format des blocs façon Craft (panneau Format, cartes de pages, décorations Focus et Bloc) ([#345](https://github.com/MrBiggleux/inkoi/issues/345)) ([fb5cfdf](https://github.com/MrBiggleux/inkoi/commit/fb5cfdf19a3053fe3a3f57f8c0e1b630b382bccb)), closes [#317](https://github.com/MrBiggleux/inkoi/issues/317)
-* **editor:** images ajoutées à la main en pièces jointes ([#496](https://github.com/MrBiggleux/inkoi/issues/496)) ([a346e16](https://github.com/MrBiggleux/inkoi/commit/a346e16ba79157ee44390ccc882987550957c310))
+* **editor:** images ajoutées à la main en pièces jointes ([#496](https://github.com/MrBiggleux/inkoi/issues/496)) ([c8a9b09](https://github.com/MrBiggleux/inkoi/commit/c8a9b093d761375a1ac9e6a019d02e11162b9fae))
 * **editor:** index manuel du livre ([#380](https://github.com/MrBiggleux/inkoi/issues/380)) ([57e3500](https://github.com/MrBiggleux/inkoi/commit/57e35004899290374a33a58811a639e597fea7e2))
 * **editor:** insérer un bloc au-dessus depuis la poignée ([#274](https://github.com/MrBiggleux/inkoi/issues/274)) ([279ead3](https://github.com/MrBiggleux/inkoi/commit/279ead34e020baa5fbd153d9ed4fe74433ed5ab0))
-* **editor:** le bloc image cite une pièce jointe ([#488](https://github.com/MrBiggleux/inkoi/issues/488)) ([e9ebf96](https://github.com/MrBiggleux/inkoi/commit/e9ebf9649cd89d42a7ffe4dfeb42d27b839eec09))
+* **editor:** le bloc image cite une pièce jointe ([#488](https://github.com/MrBiggleux/inkoi/issues/488)) ([9b97c52](https://github.com/MrBiggleux/inkoi/commit/9b97c523179006f590ed7a8c182828755f3a0b79))
 * **editor:** logos des connecteurs dans le menu « / » ([#310](https://github.com/MrBiggleux/inkoi/issues/310)) ([d39ab14](https://github.com/MrBiggleux/inkoi/commit/d39ab14bd7bda930f4171a84e82c630e83088ce0)), closes [#296](https://github.com/MrBiggleux/inkoi/issues/296)
-* **editor:** mentions, liens et rétroliens vers une ligne ([#508](https://github.com/MrBiggleux/inkoi/issues/508)) ([3d3743c](https://github.com/MrBiggleux/inkoi/commit/3d3743cfff510661d9987718bde9af164deabd92))
+* **editor:** mentions, liens et rétroliens vers une ligne ([#508](https://github.com/MrBiggleux/inkoi/issues/508)) ([f20dc37](https://github.com/MrBiggleux/inkoi/commit/f20dc377d6cd238178257716ab67b33778547e0f))
 * **editor:** menu de la sélection et « Déplacer vers… » ([#440](https://github.com/MrBiggleux/inkoi/issues/440)) ([6e3a110](https://github.com/MrBiggleux/inkoi/commit/6e3a110806ccf61681ca2f9ce94a0745a06edf0a))
-* **editor:** menu des images, et image en couverture sur toutes les pages ([#551](https://github.com/MrBiggleux/inkoi/issues/551)) ([00fec16](https://github.com/MrBiggleux/inkoi/commit/00fec168ace9e1b5d87825ae70898b71a48ec211))
+* **editor:** menu des images, et image en couverture sur toutes les pages ([#551](https://github.com/MrBiggleux/inkoi/issues/551)) ([a1adf7e](https://github.com/MrBiggleux/inkoi/commit/a1adf7e65c9e120095f26989f0bdb70e548f776a))
 * **editor:** notes de bas de page ([#368](https://github.com/MrBiggleux/inkoi/issues/368)) ([c3195ef](https://github.com/MrBiggleux/inkoi/commit/c3195ef036f50a83f7aca46a05ead60841f2dd6c))
 * **editor:** notes vocales enregistrées sans perte et import de dictaphone ([#330](https://github.com/MrBiggleux/inkoi/issues/330)) ([a6fd675](https://github.com/MrBiggleux/inkoi/commit/a6fd675bb311a99ec0b038a0dffa342d28f5b623))
 * **editor:** page en feuille façon Craft (arrière-plan, style de page) ([#340](https://github.com/MrBiggleux/inkoi/issues/340)) ([3d09a75](https://github.com/MrBiggleux/inkoi/commit/3d09a7590f960f8b57cd6d4b4dfe3f0cf72e955d))
@@ -309,7 +309,7 @@
 * **editor:** titre et légende d'un bloc de code ([#309](https://github.com/MrBiggleux/inkoi/issues/309)) ([ebc8613](https://github.com/MrBiggleux/inkoi/commit/ebc8613f748b8987ecc628a401da33280bbf36af)), closes [#291](https://github.com/MrBiggleux/inkoi/issues/291)
 * **export:** export EPUB 3 du livre ([#379](https://github.com/MrBiggleux/inkoi/issues/379)) ([3421371](https://github.com/MrBiggleux/inkoi/commit/3421371ee10fe1bf7be3b9db9df384d5aff40bf0))
 * **export:** export PDF du livre mis en page ([#375](https://github.com/MrBiggleux/inkoi/issues/375)) ([4cc864d](https://github.com/MrBiggleux/inkoi/commit/4cc864d271d429121b8c1eee60376bf3087167bd))
-* **export:** les exports lisent une image en pièce jointe ([#492](https://github.com/MrBiggleux/inkoi/issues/492)) ([3bfe1a1](https://github.com/MrBiggleux/inkoi/commit/3bfe1a1695948360ccd6810a1db5a95585856776))
+* **export:** les exports lisent une image en pièce jointe ([#492](https://github.com/MrBiggleux/inkoi/issues/492)) ([4b2251d](https://github.com/MrBiggleux/inkoi/commit/4b2251db70f0399bfe247f270d2d9daff5bc6352))
 * **export:** livre de recettes en PDF ([#416](https://github.com/MrBiggleux/inkoi/issues/416)) ([7eeca57](https://github.com/MrBiggleux/inkoi/commit/7eeca57df53d4499071346597029ba81914c1028))
 * **github:** cache local et file des modifications hors ligne ([#426](https://github.com/MrBiggleux/inkoi/issues/426)) ([0693ac5](https://github.com/MrBiggleux/inkoi/commit/0693ac5871c44d81b1f9884dcfecfbd6725c6e60)), closes [#131](https://github.com/MrBiggleux/inkoi/issues/131)
 * **github:** comptes GitHub et connecteur désactivé par défaut ([#425](https://github.com/MrBiggleux/inkoi/issues/425)) ([a1576b3](https://github.com/MrBiggleux/inkoi/commit/a1576b35982e2662508c5d4504b97428f7173fd9)), closes [#130](https://github.com/MrBiggleux/inkoi/issues/130)
@@ -323,9 +323,9 @@
 * **github:** vue d'ensemble des dépôts ([c94444e](https://github.com/MrBiggleux/inkoi/commit/c94444e57d936627b84833c486d9d5d9db8dd1d7)), closes [#172](https://github.com/MrBiggleux/inkoi/issues/172)
 * **google-agenda:** connecteur Google Agenda, compte et évènements ([#207](https://github.com/MrBiggleux/inkoi/issues/207)) ([d15fdd4](https://github.com/MrBiggleux/inkoi/commit/d15fdd458e422db9841737ea0bfe96b6daaa0ed4))
 * **google-agenda:** évènements dans le calendrier et l'agenda, et leurs rappels ([#208](https://github.com/MrBiggleux/inkoi/issues/208)) ([f8b9b0a](https://github.com/MrBiggleux/inkoi/commit/f8b9b0ad2ee040740d564a9fc8691f0b1a6f2e18))
-* **google-agenda:** plusieurs comptes Google ([#480](https://github.com/MrBiggleux/inkoi/issues/480)) ([5abeab9](https://github.com/MrBiggleux/inkoi/commit/5abeab9a1bc38816ea7c10259e3f2bdeff3b8c50))
+* **google-agenda:** plusieurs comptes Google ([#480](https://github.com/MrBiggleux/inkoi/issues/480)) ([dd4f140](https://github.com/MrBiggleux/inkoi/commit/dd4f1402267b0ba3ac94484141db8c3072723599))
 * **home:** widget « Mes tickets Jira » sur l'accueil ([#275](https://github.com/MrBiggleux/inkoi/issues/275)) ([83dd24a](https://github.com/MrBiggleux/inkoi/commit/83dd24a51214a95a405f8bdd1b4d39a06bcac2ed))
-* **home:** widgets de l'accueil redimensionnables et sélecteur avec icônes ([#531](https://github.com/MrBiggleux/inkoi/issues/531)) ([5b0c6d5](https://github.com/MrBiggleux/inkoi/commit/5b0c6d53e6fa9d98d5c9208b0eee4f94373b97a8))
+* **home:** widgets de l'accueil redimensionnables et sélecteur avec icônes ([#531](https://github.com/MrBiggleux/inkoi/issues/531)) ([c237329](https://github.com/MrBiggleux/inkoi/commit/c237329bf2df4ce70408f0492b92841bfb32aac9))
 * **i18n:** moteur de traduction typé (FR, EN, serbe latin) ([#212](https://github.com/MrBiggleux/inkoi/issues/212)) ([23b333e](https://github.com/MrBiggleux/inkoi/commit/23b333e9a292d674109111b39dea32188c3b3a4b)), closes [#62](https://github.com/MrBiggleux/inkoi/issues/62)
 * **i18n:** textes restants, kit et vérification outillée des textes en dur ([#64](https://github.com/MrBiggleux/inkoi/issues/64)) ([19496a8](https://github.com/MrBiggleux/inkoi/commit/19496a802a1bcb9f7a25928c5bd00e49ca1194cf))
 * **i18n:** traduire l'éditeur de documents ([#64](https://github.com/MrBiggleux/inkoi/issues/64)) ([5466f04](https://github.com/MrBiggleux/inkoi/commit/5466f04be79a09bbbf7fc893c2a3e84cd9b725f9))
@@ -338,8 +338,8 @@
 * **i18n:** traduire les réglages et l'apparence ([#63](https://github.com/MrBiggleux/inkoi/issues/63)) ([250b511](https://github.com/MrBiggleux/inkoi/commit/250b5111f756ae102156b16d44e294a7daf81a4d))
 * **import:** Apple Notes et Goodnotes par leurs PDF, un carnet par fichier ([#410](https://github.com/MrBiggleux/inkoi/issues/410)) ([fb825b6](https://github.com/MrBiggleux/inkoi/commit/fb825b615246794d4b44f8e7ce9cef2c22a5149e))
 * **import:** décorations Focus et Bloc de Craft, grosses images réduites ([#405](https://github.com/MrBiggleux/inkoi/issues/405)) ([b907b3b](https://github.com/MrBiggleux/inkoi/commit/b907b3b77604fdf8bd433ba8a1cfc699e73f216e))
-* **import:** icône et liens des lignes à l'import Notion ([#523](https://github.com/MrBiggleux/inkoi/issues/523)) ([39a651c](https://github.com/MrBiggleux/inkoi/commit/39a651c9df133adba7bc41dd0a31f1393a31d954))
-* **import:** images importées en pièces jointes ([#502](https://github.com/MrBiggleux/inkoi/issues/502)) ([089876b](https://github.com/MrBiggleux/inkoi/commit/089876b86fac9bb116d9f2dc5eddce3e9eff4fa7))
+* **import:** icône et liens des lignes à l'import Notion ([#523](https://github.com/MrBiggleux/inkoi/issues/523)) ([fdc51ab](https://github.com/MrBiggleux/inkoi/commit/fdc51ab17c96d8cc9eeb38fd39b68f028d8d6192))
+* **import:** images importées en pièces jointes ([#502](https://github.com/MrBiggleux/inkoi/issues/502)) ([b824aab](https://github.com/MrBiggleux/inkoi/commit/b824aab779ddd2cb6c99a016d913f6f1bc700855))
 * **import:** import de documents Google Docs et Word (.docx) ([#409](https://github.com/MrBiggleux/inkoi/issues/409)) ([1c731e2](https://github.com/MrBiggleux/inkoi/commit/1c731e204d83eba336c13b36f698bb76442906ab))
 * **import:** import Evernote (.enex) ([#407](https://github.com/MrBiggleux/inkoi/issues/407)) ([538f7ea](https://github.com/MrBiggleux/inkoi/commit/538f7ea4cb374dfe171ae1576ce6c9a9c204549c))
 * **import:** import Google Keep (Takeout) ([#408](https://github.com/MrBiggleux/inkoi/issues/408)) ([065ac5b](https://github.com/MrBiggleux/inkoi/commit/065ac5bff096a9493efae0186294d9e9e8db63ef))
@@ -381,23 +381,23 @@
 * **recipes:** import d'une recette depuis une page web ([#415](https://github.com/MrBiggleux/inkoi/issues/415)) ([495b36d](https://github.com/MrBiggleux/inkoi/commit/495b36dc4fe0f97756e1e62043ce1cf82cee0f7d))
 * **recipes:** mode « en cuisine » et liste de courses ([#414](https://github.com/MrBiggleux/inkoi/issues/414)) ([c804169](https://github.com/MrBiggleux/inkoi/commit/c8041692ceba100bd2b867b692f0350fa98a8a11))
 * **security:** clés d'IA et jetons Jira dans le trousseau du système ([#184](https://github.com/MrBiggleux/inkoi/issues/184)) ([741c944](https://github.com/MrBiggleux/inkoi/commit/741c944c9bc1ab5136a47ee97d1d2c021f673311)), closes [#6](https://github.com/MrBiggleux/inkoi/issues/6)
-* **settings:** alléger les pages, images du contenu en pièces jointes ([#503](https://github.com/MrBiggleux/inkoi/issues/503)) ([ea4229d](https://github.com/MrBiggleux/inkoi/commit/ea4229d91f12085df3869d63456392bf6afbbb8b))
-* **settings:** les versions d'avant un allègement partent les premières quand le budget est dépassé ([#505](https://github.com/MrBiggleux/inkoi/issues/505)) ([4ba44a7](https://github.com/MrBiggleux/inkoi/commit/4ba44a74fd269d5c19ca08c913596121c53db047))
+* **settings:** alléger les pages, images du contenu en pièces jointes ([#503](https://github.com/MrBiggleux/inkoi/issues/503)) ([22f37fb](https://github.com/MrBiggleux/inkoi/commit/22f37fbe292a6ecca1b6c78c339d9af12ea6bf0d))
+* **settings:** les versions d'avant un allègement partent les premières quand le budget est dépassé ([#505](https://github.com/MrBiggleux/inkoi/issues/505)) ([7dfb292](https://github.com/MrBiggleux/inkoi/commit/7dfb29201b6bc26867325c16b11afca1c62d7d54))
 * **settings:** page Raccourcis clavier à part, avec un filtre ([#400](https://github.com/MrBiggleux/inkoi/issues/400)) ([1b33e51](https://github.com/MrBiggleux/inkoi/commit/1b33e51b2980a3431bce66de31b4b6930e424801))
-* **settings:** taille de la base et compactage à la demande ([#509](https://github.com/MrBiggleux/inkoi/issues/509)) ([ae9263c](https://github.com/MrBiggleux/inkoi/commit/ae9263c83e2e5123a423eec581e0b0e86634b811))
+* **settings:** taille de la base et compactage à la demande ([#509](https://github.com/MrBiggleux/inkoi/issues/509)) ([30ac32c](https://github.com/MrBiggleux/inkoi/commit/30ac32c4561dc711606eeba5b13db9e80be0b0cd))
 * **shell:** fenêtre rouverte à sa taille et à sa place ([#370](https://github.com/MrBiggleux/inkoi/issues/370)) ([9f1ec4d](https://github.com/MrBiggleux/inkoi/commit/9f1ec4d690ab5219ec871b65b090909068460b15))
-* **site:** site public d'Inkoi, accueil et règles de confidentialité ([#555](https://github.com/MrBiggleux/inkoi/issues/555)) ([3c843ad](https://github.com/MrBiggleux/inkoi/commit/3c843adf7760da0adf2bdbea3574622da6d37488))
+* **site:** site public d'Inkoi, accueil et règles de confidentialité ([#555](https://github.com/MrBiggleux/inkoi/issues/555)) ([f31cf88](https://github.com/MrBiggleux/inkoi/commit/f31cf88bb87f517743cd610bf0f23a159d4f5a4c))
 * **spaces:** sélecteur toujours visible, gestion en tableau, sous-menu « Déplacer vers un espace » ([#403](https://github.com/MrBiggleux/inkoi/issues/403)) ([7d1017b](https://github.com/MrBiggleux/inkoi/commit/7d1017b4749d0a31e2118b81dc5150f1d6508bfe))
 * **spreadsheet:** classeurs de plusieurs feuilles, lignes et colonnes insérées ou supprimées ([#454](https://github.com/MrBiggleux/inkoi/issues/454)) ([00b166d](https://github.com/MrBiggleux/inkoi/commit/00b166d97c4763f371c3e1607cd70f720ace80ac))
 * **spreadsheet:** couleurs des cellules et mise en forme conditionnelle ([#456](https://github.com/MrBiggleux/inkoi/issues/456)) ([83ebc2a](https://github.com/MrBiggleux/inkoi/commit/83ebc2ad598dc336cc4b0587ba8543779d1eae56)), closes [#20](https://github.com/MrBiggleux/inkoi/issues/20)
 * **spreadsheet:** graphique d'un tableur dans un document ([#458](https://github.com/MrBiggleux/inkoi/issues/458)) ([01b3e33](https://github.com/MrBiggleux/inkoi/commit/01b3e33a83e6860a6c06aa1d892e89743affe10c)), closes [#20](https://github.com/MrBiggleux/inkoi/issues/20)
 * **spreadsheet:** import et export Excel (.xlsx) ([#457](https://github.com/MrBiggleux/inkoi/issues/457)) ([175a0ba](https://github.com/MrBiggleux/inkoi/commit/175a0baed2460d2f5cc7f62ee63ab525c30509a4)), closes [#20](https://github.com/MrBiggleux/inkoi/issues/20)
 * **spreadsheet:** recopie, références absolues, plages entières et dates ([#455](https://github.com/MrBiggleux/inkoi/issues/455)) ([f501eb8](https://github.com/MrBiggleux/inkoi/commit/f501eb8c0c100fc50e15da15e5d3208c05bb53dc)), closes [#20](https://github.com/MrBiggleux/inkoi/issues/20)
-* **storage:** nettoyer les pièces jointes orphelines ([#543](https://github.com/MrBiggleux/inkoi/issues/543)) ([03daacd](https://github.com/MrBiggleux/inkoi/commit/03daacdbe900ef7d390123c93e069ae94ad8831f))
-* **storage:** vue des pièces jointes et de leurs citations ([#530](https://github.com/MrBiggleux/inkoi/issues/530)) ([2bed66a](https://github.com/MrBiggleux/inkoi/commit/2bed66a7516d312d2da30b56c8aaeba4542a541f))
+* **storage:** nettoyer les pièces jointes orphelines ([#543](https://github.com/MrBiggleux/inkoi/issues/543)) ([22c83d7](https://github.com/MrBiggleux/inkoi/commit/22c83d72d73173781cb052e80ccb2dab83588583))
+* **storage:** vue des pièces jointes et de leurs citations ([#530](https://github.com/MrBiggleux/inkoi/issues/530)) ([43dd465](https://github.com/MrBiggleux/inkoi/commit/43dd465e3430c7b5c48e6dfdf90698ff6cc3b58f))
 * **sync:** carnets synchronisés tracé par tracé ([#361](https://github.com/MrBiggleux/inkoi/issues/361)) ([6048ca8](https://github.com/MrBiggleux/inkoi/commit/6048ca8427d0670803d043477d63f0fac96c8452))
 * **sync:** clé du journal verrouillé dans le coffre, copies en conflit lisibles ([#364](https://github.com/MrBiggleux/inkoi/issues/364)) ([98d7872](https://github.com/MrBiggleux/inkoi/commit/98d78720fe73570949fde3c9a0d3a03a17a1bf36))
-* **sync:** déplacer ou copier le coffre, sans en créer un nouveau ([#550](https://github.com/MrBiggleux/inkoi/issues/550)) ([196d3dd](https://github.com/MrBiggleux/inkoi/commit/196d3dd023de597770952ea5286521542492236f)), closes [#514](https://github.com/MrBiggleux/inkoi/issues/514)
+* **sync:** déplacer ou copier le coffre, sans en créer un nouveau ([#550](https://github.com/MrBiggleux/inkoi/issues/550)) ([89eec38](https://github.com/MrBiggleux/inkoi/commit/89eec38043941f6670e403890b597ae6058656ce)), closes [#514](https://github.com/MrBiggleux/inkoi/issues/514)
 * **sync:** espaces dans le coffre ([#388](https://github.com/MrBiggleux/inkoi/issues/388)) ([ad5a55e](https://github.com/MrBiggleux/inkoi/commit/ad5a55ec071ab1f64b869ea6d705605ad179f9b9))
 * **sync:** format du coffre v2 et documentation ([#269](https://github.com/MrBiggleux/inkoi/issues/269)) ([0d985d8](https://github.com/MrBiggleux/inkoi/commit/0d985d8074568adde0fd339b5dd4b23a14986ba2)), closes [#100](https://github.com/MrBiggleux/inkoi/issues/100)
 * **sync:** migration v1 vers v2 sans perte ([#271](https://github.com/MrBiggleux/inkoi/issues/271)) ([34137f5](https://github.com/MrBiggleux/inkoi/commit/34137f56ae5c847c7d8065737de8b70e00648acc)), closes [#102](https://github.com/MrBiggleux/inkoi/issues/102) [#14](https://github.com/MrBiggleux/inkoi/issues/14)
@@ -440,7 +440,7 @@
 * **ui:** migrer les thèmes personnalisés v0.1 et éditeur de couleurs en mode avancé ([#67](https://github.com/MrBiggleux/inkoi/issues/67)) ([66615b9](https://github.com/MrBiggleux/inkoi/commit/66615b9e3cc796c6757a9133560f11f92993fa15))
 * **ui:** note rapide depuis l'icône de la zone de notification ([#314](https://github.com/MrBiggleux/inkoi/issues/314)) ([13b2448](https://github.com/MrBiggleux/inkoi/commit/13b2448bb214e19f5ff39970e2a36a0159c152cb)), closes [#298](https://github.com/MrBiggleux/inkoi/issues/298)
 * **ui:** nouvelle icône, la carpe koï en ensō sur encre de Chine ([#158](https://github.com/MrBiggleux/inkoi/issues/158)) ([4ff1b06](https://github.com/MrBiggleux/inkoi/commit/4ff1b0686a495e92baf4004c465623abbc4255cc))
-* **ui:** ouvrir une page dans un nouvel onglet depuis un lien, la recherche et l'accueil ([#528](https://github.com/MrBiggleux/inkoi/issues/528)) ([289c374](https://github.com/MrBiggleux/inkoi/commit/289c374e5d6f7541959b83adf7ffc99089f53ce5)), closes [#518](https://github.com/MrBiggleux/inkoi/issues/518)
+* **ui:** ouvrir une page dans un nouvel onglet depuis un lien, la recherche et l'accueil ([#528](https://github.com/MrBiggleux/inkoi/issues/528)) ([75d9e22](https://github.com/MrBiggleux/inkoi/commit/75d9e22b19ea6bff2d17df9fc12c489c36adc932)), closes [#518](https://github.com/MrBiggleux/inkoi/issues/518)
 * **ui:** packs de thèmes et de papiers importables et exportables ([#259](https://github.com/MrBiggleux/inkoi/issues/259)) ([eea236e](https://github.com/MrBiggleux/inkoi/commit/eea236e605695fc8fe20a06f5dcdfc78dd4cfd10))
 * **ui:** palettes du Bestiaire et contraste élevé qui suit le système ([#159](https://github.com/MrBiggleux/inkoi/issues/159)) ([4955c04](https://github.com/MrBiggleux/inkoi/commit/4955c046c2b070fc1f95ebb79e3237efd292bf70)), closes [#65](https://github.com/MrBiggleux/inkoi/issues/65)
 * **ui:** palettes propres à Inkoi, halos et documentation visuelle ([#472](https://github.com/MrBiggleux/inkoi/issues/472)) ([7717979](https://github.com/MrBiggleux/inkoi/commit/7717979ba0dfabf04331819d587200ba62964873))
@@ -461,82 +461,82 @@
 ### 🐛 Corrections
 
 * **ai:** activer l'IA d'un interrupteur et la retrouver au démarrage ([#304](https://github.com/MrBiggleux/inkoi/issues/304)) ([d021459](https://github.com/MrBiggleux/inkoi/commit/d02145969702f956e116b0941087384c968e6a5c))
-* **app:** relecture de la PR 538, ⌘Q, écritures attendues avant de quitter ([#541](https://github.com/MrBiggleux/inkoi/issues/541)) ([f62d496](https://github.com/MrBiggleux/inkoi/commit/f62d4965f2c8c22b05a8c7f10813dd625f3663e3))
-* **app:** sous macOS, fermer la fenêtre la cache même sans icône de barre des menus ([#549](https://github.com/MrBiggleux/inkoi/issues/549)) ([fc8d3d0](https://github.com/MrBiggleux/inkoi/commit/fc8d3d0aecad206ebab3c1bd6623e4ce73b80fb8))
+* **app:** relecture de la PR 538, ⌘Q, écritures attendues avant de quitter ([#541](https://github.com/MrBiggleux/inkoi/issues/541)) ([6575476](https://github.com/MrBiggleux/inkoi/commit/6575476788667858fc6f558c3ee77cd28e1190f5))
+* **app:** sous macOS, fermer la fenêtre la cache même sans icône de barre des menus ([#549](https://github.com/MrBiggleux/inkoi/issues/549)) ([adc1fd0](https://github.com/MrBiggleux/inkoi/commit/adc1fd0a3179af590181e1a0fb555eb208511173))
 * **build:** compiler whisper.cpp sans libclang (liaisons fournies) ([#332](https://github.com/MrBiggleux/inkoi/issues/332)) ([7eb59c0](https://github.com/MrBiggleux/inkoi/commit/7eb59c03170fd527cbad42971c047e4d8b83bc6d))
 * **build:** générer les liaisons de whisper.cpp sur chaque machine ([#335](https://github.com/MrBiggleux/inkoi/issues/335)) ([7a8305d](https://github.com/MrBiggleux/inkoi/commit/7a8305d22fe8df2ce4abce3af717b15d35c85a3f))
 * **build:** greffons Tauri alignés et script app:build ([#204](https://github.com/MrBiggleux/inkoi/issues/204)) ([cf09a71](https://github.com/MrBiggleux/inkoi/commit/cf09a714820563270a041cad9db9676d2a6ed434))
 * **connectors:** réseau local proposé aussi pour Jira et Confluence Cloud (Zscaler) ([74e813f](https://github.com/MrBiggleux/inkoi/commit/74e813f9b10a035cdb6ab118bbe55444483c3aa0))
 * **connectors:** réseau local proposé aussi pour Jira et Confluence Cloud (Zscaler) ([317b6d1](https://github.com/MrBiggleux/inkoi/commit/317b6d12ba66b7321e2b9f814759bac4533eba32))
-* **core:** l'état Yjs part avec une page supprimée pour de bon, hors synchronisation ([#499](https://github.com/MrBiggleux/inkoi/issues/499)) ([f5b13a2](https://github.com/MrBiggleux/inkoi/commit/f5b13a253fbe0b6128044b8a6471a623d1a31b61))
+* **core:** l'état Yjs part avec une page supprimée pour de bon, hors synchronisation ([#499](https://github.com/MrBiggleux/inkoi/issues/499)) ([517ebe9](https://github.com/MrBiggleux/inkoi/commit/517ebe945eb8e0ab1070384c74d2f86ad6051bc9))
 * **core:** lecture et écriture des réglages par liste de clés autorisées ([#145](https://github.com/MrBiggleux/inkoi/issues/145)) ([56171f6](https://github.com/MrBiggleux/inkoi/commit/56171f6f4752544b1261be429c7e851137617be5)), closes [#52](https://github.com/MrBiggleux/inkoi/issues/52)
 * **core:** ne plus remplacer un contenu illisible par null ([7ea8bc1](https://github.com/MrBiggleux/inkoi/commit/7ea8bc17748c4a6234b8894cf4858704ae225366)), closes [#80](https://github.com/MrBiggleux/inkoi/issues/80)
-* **core:** sauvegarde avant le rangement des lignes au lancement ([#497](https://github.com/MrBiggleux/inkoi/issues/497)) ([d87178a](https://github.com/MrBiggleux/inkoi/commit/d87178ad07bcd802cc3e9220ca7c5e9529814d6d))
+* **core:** sauvegarde avant le rangement des lignes au lancement ([#497](https://github.com/MrBiggleux/inkoi/issues/497)) ([ffb3ee3](https://github.com/MrBiggleux/inkoi/commit/ffb3ee3c6381ecb5b67da43ae082d2eb34d70e04))
 * **core:** write_file n'écrit qu'au chemin choisi dans le dialogue natif ([#144](https://github.com/MrBiggleux/inkoi/issues/144)) ([580cbaa](https://github.com/MrBiggleux/inkoi/commit/580cbaab81bcb8eebec98162a5abe9e58a67925d)), closes [#51](https://github.com/MrBiggleux/inkoi/issues/51)
-* **database:** « Nouvelle carte » garde sa hauteur au bas d'une colonne du kanban ([#526](https://github.com/MrBiggleux/inkoi/issues/526)) ([4558689](https://github.com/MrBiggleux/inkoi/commit/4558689ca20d4e77534157f8f26714f4d1dd2a79))
-* **database:** barre d'outils d'une base sur deux rangées quand elle manque de place ([#485](https://github.com/MrBiggleux/inkoi/issues/485)) ([bff94cf](https://github.com/MrBiggleux/inkoi/commit/bff94cfd41de268f4b16d458fc5fa2ad4bd3bdc1))
-* **database:** barre de défilement horizontale de la table toujours atteignable ([#521](https://github.com/MrBiggleux/inkoi/issues/521)) ([fa55273](https://github.com/MrBiggleux/inkoi/commit/fa552735accba53b01434a9c5fe098eb18fd16d3))
-* **database:** barre de défilement horizontale du kanban toujours atteignable ([#524](https://github.com/MrBiggleux/inkoi/issues/524)) ([6830db3](https://github.com/MrBiggleux/inkoi/commit/6830db30b101f435d7752f422241392868753667))
-* **database:** contenu d'une ligne vérifié quand il est écrit avec sa base ([#539](https://github.com/MrBiggleux/inkoi/issues/539)) ([5b77a07](https://github.com/MrBiggleux/inkoi/commit/5b77a0747ebf4f33af422dd9be671904c731c549))
-* **database:** déplacement d'une image entre contenu et couverture fait par le cœur ([#537](https://github.com/MrBiggleux/inkoi/issues/537)) ([e4f71d7](https://github.com/MrBiggleux/inkoi/commit/e4f71d741c53a59da92005095240eda0a532066c))
+* **database:** « Nouvelle carte » garde sa hauteur au bas d'une colonne du kanban ([#526](https://github.com/MrBiggleux/inkoi/issues/526)) ([38e7fb8](https://github.com/MrBiggleux/inkoi/commit/38e7fb8414cb29d392f3739881c58c7a3ff9726a))
+* **database:** barre d'outils d'une base sur deux rangées quand elle manque de place ([#485](https://github.com/MrBiggleux/inkoi/issues/485)) ([ad70f4c](https://github.com/MrBiggleux/inkoi/commit/ad70f4ca898141aa67fc5a202072d9d3621a54d8))
+* **database:** barre de défilement horizontale de la table toujours atteignable ([#521](https://github.com/MrBiggleux/inkoi/issues/521)) ([5b3bf94](https://github.com/MrBiggleux/inkoi/commit/5b3bf949d4bbf8d9ab11ccc8f789c9d4bac58596))
+* **database:** barre de défilement horizontale du kanban toujours atteignable ([#524](https://github.com/MrBiggleux/inkoi/issues/524)) ([3439d54](https://github.com/MrBiggleux/inkoi/commit/3439d547f24482b73007a3fcd1d95590e8232118))
+* **database:** contenu d'une ligne vérifié quand il est écrit avec sa base ([#539](https://github.com/MrBiggleux/inkoi/issues/539)) ([344942d](https://github.com/MrBiggleux/inkoi/commit/344942db0ee461ec696dc83b0e86df7204480ab6))
+* **database:** déplacement d'une image entre contenu et couverture fait par le cœur ([#537](https://github.com/MrBiggleux/inkoi/issues/537)) ([2b3b2bc](https://github.com/MrBiggleux/inkoi/commit/2b3b2bc2e41b394b63f45f95fa7d2eb12741a1e1))
 * **database:** galerie intégrée qui clignote en changeant de vue ([#346](https://github.com/MrBiggleux/inkoi/issues/346)) ([408aa7c](https://github.com/MrBiggleux/inkoi/commit/408aa7c9fac9b9a268bef4d2e2ba5e67b60a2ba7))
-* **database:** la carte garde son image mise en couverture, et le retour vers le contenu est nommé ([#553](https://github.com/MrBiggleux/inkoi/issues/553)) ([f3f045a](https://github.com/MrBiggleux/inkoi/commit/f3f045a9ac31facffde92c9c8bc12ef515b21890))
-* **database:** ne plus perdre une saisie en ouvrant une ligne ou en changeant d'onglet ([#501](https://github.com/MrBiggleux/inkoi/issues/501)) ([e3f2310](https://github.com/MrBiggleux/inkoi/commit/e3f2310bd6e8fa5784a3bc5bbd512978f6ee19f0))
+* **database:** la carte garde son image mise en couverture, et le retour vers le contenu est nommé ([#553](https://github.com/MrBiggleux/inkoi/issues/553)) ([b06b56d](https://github.com/MrBiggleux/inkoi/commit/b06b56dad9cf9fa3e9105efeb0d35a6c21d947a6))
+* **database:** ne plus perdre une saisie en ouvrant une ligne ou en changeant d'onglet ([#501](https://github.com/MrBiggleux/inkoi/issues/501)) ([a0e6467](https://github.com/MrBiggleux/inkoi/commit/a0e64677f02d60e2b73244b7ab4f2bbc8d82b6c9))
 * **database:** pied de tableau des calculs aligné sous ses colonnes ([#293](https://github.com/MrBiggleux/inkoi/issues/293)) ([3198425](https://github.com/MrBiggleux/inkoi/commit/31984258d8778169144e89ddd30360c90ac4ca28))
 * **decor:** le texte des tampons tient dans leur cadre ([#350](https://github.com/MrBiggleux/inkoi/issues/350)) ([dd11688](https://github.com/MrBiggleux/inkoi/commit/dd11688be4a60c006ea844680efddf8ba4893e54))
 * **decor:** marges du sélecteur de décorations ([#349](https://github.com/MrBiggleux/inkoi/issues/349)) ([c7bf8e0](https://github.com/MrBiggleux/inkoi/commit/c7bf8e06a1a51bc08d48fdd4bfee1087c9c5ab2a))
 * **editor:** choix d'un bloc à citer au clavier, source lisible en étroit et barre du document sur une ligne ([#463](https://github.com/MrBiggleux/inkoi/issues/463)) ([2e4868c](https://github.com/MrBiggleux/inkoi/commit/2e4868c9d488f9fa067b4c9959a2ad38c8d906f4))
 * **editor:** coller sur une sélection quand la barre de mise en forme est affichée ([#294](https://github.com/MrBiggleux/inkoi/issues/294)) ([f5d03e9](https://github.com/MrBiggleux/inkoi/commit/f5d03e9ff62dbdc09c7855655a0158757bcfbcea)), closes [#285](https://github.com/MrBiggleux/inkoi/issues/285)
-* **editor:** document fusionné de deux appareils réparé à la lecture ([#534](https://github.com/MrBiggleux/inkoi/issues/534)) ([3884e96](https://github.com/MrBiggleux/inkoi/commit/3884e9696d6aeff2345b0fcb6bb00436c8a42798))
-* **editor:** la vue d'une base intégrée dans un document s'affiche comme dans la page de la base ([#484](https://github.com/MrBiggleux/inkoi/issues/484)) ([cb56a97](https://github.com/MrBiggleux/inkoi/commit/cb56a978d715188923adcd73e7869d562ccdf68e))
-* **editor:** personnes mentionnées retenues par le moteur ([#552](https://github.com/MrBiggleux/inkoi/issues/552)) ([80352f5](https://github.com/MrBiggleux/inkoi/commit/80352f5b396043af35c31af30318e4ad0c76597d))
-* **editor:** relecture de la PR 551, « Annuler » rend exactement l'état d'avant ([#570](https://github.com/MrBiggleux/inkoi/issues/570)) ([93f91d0](https://github.com/MrBiggleux/inkoi/commit/93f91d02bfc76b1a97f2365c57a597b14f6bede2))
-* **editor:** relecture du lot R1.3, lignes citées et proposées par « [[ » ([#510](https://github.com/MrBiggleux/inkoi/issues/510)) ([78c8fcd](https://github.com/MrBiggleux/inkoi/commit/78c8fcd6e2fe463fb41be639419a5825f2c8d72a))
-* **editor:** réparations sans déplacement, lien sur code gardé, lecture seule vraiment fermée ([#535](https://github.com/MrBiggleux/inkoi/issues/535)) ([cf01de4](https://github.com/MrBiggleux/inkoi/commit/cf01de4d172d94ead642c531a651e3fcd234a338))
+* **editor:** document fusionné de deux appareils réparé à la lecture ([#534](https://github.com/MrBiggleux/inkoi/issues/534)) ([09c3731](https://github.com/MrBiggleux/inkoi/commit/09c373124b213f9bd482a6e0306aa7a2df1f201c))
+* **editor:** la vue d'une base intégrée dans un document s'affiche comme dans la page de la base ([#484](https://github.com/MrBiggleux/inkoi/issues/484)) ([de6284f](https://github.com/MrBiggleux/inkoi/commit/de6284f34893e066162b9106d9e8d473688c8a1a))
+* **editor:** personnes mentionnées retenues par le moteur ([#552](https://github.com/MrBiggleux/inkoi/issues/552)) ([352f8fc](https://github.com/MrBiggleux/inkoi/commit/352f8fc796841516b5ca644d9430fdcd63788fe2))
+* **editor:** relecture de la PR 551, « Annuler » rend exactement l'état d'avant ([#570](https://github.com/MrBiggleux/inkoi/issues/570)) ([752fa94](https://github.com/MrBiggleux/inkoi/commit/752fa941a1e28d412b1baeae09e573256646cfe3))
+* **editor:** relecture du lot R1.3, lignes citées et proposées par « [[ » ([#510](https://github.com/MrBiggleux/inkoi/issues/510)) ([b7125f3](https://github.com/MrBiggleux/inkoi/commit/b7125f3d7c64a3e970e586edd87c5525cf04bcf0))
+* **editor:** réparations sans déplacement, lien sur code gardé, lecture seule vraiment fermée ([#535](https://github.com/MrBiggleux/inkoi/issues/535)) ([5f1941f](https://github.com/MrBiggleux/inkoi/commit/5f1941f72753327fbbdaa36ce45d0989b5696a16))
 * **editor:** zone du dessin à sa hauteur, même déposée depuis le panneau Insérer ([#359](https://github.com/MrBiggleux/inkoi/issues/359)) ([2b2c774](https://github.com/MrBiggleux/inkoi/commit/2b2c774e36d240f87ceda166548a18d0d51e084a))
 * **export:** export PDF bloqué par les images PNG transparentes ([#404](https://github.com/MrBiggleux/inkoi/issues/404)) ([eb3b6f3](https://github.com/MrBiggleux/inkoi/commit/eb3b6f3a80d773e008e424ba0645eb6c44fbc750))
-* **google-agenda:** lecteur au meilleur accès et identifiants jamais réattribués ([#487](https://github.com/MrBiggleux/inkoi/issues/487)) ([a4d1e6a](https://github.com/MrBiggleux/inkoi/commit/a4d1e6a252b8b17d02465c779c496cebc40ee71a))
+* **google-agenda:** lecteur au meilleur accès et identifiants jamais réattribués ([#487](https://github.com/MrBiggleux/inkoi/issues/487)) ([61b6127](https://github.com/MrBiggleux/inkoi/commit/61b612710d3de1b5dd99d0e786a54b1ea9021cdb))
 * **google-calendar:** garder le compte connecté au redémarrage ([#337](https://github.com/MrBiggleux/inkoi/issues/337)) ([56d31bb](https://github.com/MrBiggleux/inkoi/commit/56d31bbd4cebd73db5a3a5415916bccdf64820ac))
-* **home:** restes de la relecture de la PR 531 ([#536](https://github.com/MrBiggleux/inkoi/issues/536)) ([0dff0c9](https://github.com/MrBiggleux/inkoi/commit/0dff0c9ebe2ecf76cde1cf943d56f6af1ab63aca))
+* **home:** restes de la relecture de la PR 531 ([#536](https://github.com/MrBiggleux/inkoi/issues/536)) ([ef52cbe](https://github.com/MrBiggleux/inkoi/commit/ef52cbe154268e5ac327e2c9053e922a6fe66b0b))
 * **import:** fidélité de l'import Craft, TextBundle et listes en blocs dépliants ([#396](https://github.com/MrBiggleux/inkoi/issues/396)) ([88a265e](https://github.com/MrBiggleux/inkoi/commit/88a265ebf1cc7ec35f048c6ea92c54816b367eef))
-* **import:** relecture de la PR 523, lignes nouvelles et appariement par titre ([#525](https://github.com/MrBiggleux/inkoi/issues/525)) ([41a1482](https://github.com/MrBiggleux/inkoi/commit/41a1482b9b3838dc3ee1aef74738f62134ba9539))
+* **import:** relecture de la PR 523, lignes nouvelles et appariement par titre ([#525](https://github.com/MrBiggleux/inkoi/issues/525)) ([b6ee26b](https://github.com/MrBiggleux/inkoi/commit/b6ee26bb7ed7df9111050ba1ac56451107d26a3d))
 * **ink:** compilation sous Windows (PageObjects.tsx / pageObjects.ts) ([#324](https://github.com/MrBiggleux/inkoi/issues/324)) ([4142e7c](https://github.com/MrBiggleux/inkoi/commit/4142e7cb52bc1cabd60a4d517277ba0c4876c9cb))
 * **ink:** le bouton « Décorations » du carnet ouvre de nouveau le sélecteur ([#348](https://github.com/MrBiggleux/inkoi/issues/348)) ([7d2b989](https://github.com/MrBiggleux/inkoi/commit/7d2b9894aa914d2678b55ddfda8c2f7916a3d7b0))
 * **journal:** section « Ajouter au journal » du panneau Journal ([#460](https://github.com/MrBiggleux/inkoi/issues/460)) ([c7e05b8](https://github.com/MrBiggleux/inkoi/commit/c7e05b81a0389942317e47c1aad1afc7b4a10946))
 * **links:** refuser localhost et les adresses privées pour les aperçus et le webhook ([#146](https://github.com/MrBiggleux/inkoi/issues/146)) ([cd39146](https://github.com/MrBiggleux/inkoi/commit/cd39146b1d1a560d7f932d02c91b59f10d7a1c4d)), closes [#53](https://github.com/MrBiggleux/inkoi/issues/53)
-* **manuscrit:** reconnaître les signatures chinoises et compter les idéogrammes ([#515](https://github.com/MrBiggleux/inkoi/issues/515)) ([47c9eec](https://github.com/MrBiggleux/inkoi/commit/47c9eec571079c082c9e35b66e59527ecba49c6c))
+* **manuscrit:** reconnaître les signatures chinoises et compter les idéogrammes ([#515](https://github.com/MrBiggleux/inkoi/issues/515)) ([40de579](https://github.com/MrBiggleux/inkoi/commit/40de579ed37dda11b16a289094a33e42ba16d2d9))
 * **notion:** arborescence, ordre, icônes, fichiers et vues à l'import ([8addfb3](https://github.com/MrBiggleux/inkoi/commit/8addfb3bac2c18a8251bd83241326ab0ba61e4d6))
 * **notion:** arborescence, ordre, icônes, fichiers et vues à l'import ([587e36b](https://github.com/MrBiggleux/inkoi/commit/587e36be94819a1d93b279c1bd79bac6fcbd01ce)), closes [#286](https://github.com/MrBiggleux/inkoi/issues/286)
 * **notion:** bases à leur place dans l'arbre d'import, tout cocher et pied ancré ([#327](https://github.com/MrBiggleux/inkoi/issues/327)) ([b13a761](https://github.com/MrBiggleux/inkoi/commit/b13a7612348251ad82d6b133bb58ac901d771212))
 * **notion:** import sans doublon quand pages, bases et lignes sont toutes cochées ([#328](https://github.com/MrBiggleux/inkoi/issues/328)) ([1464730](https://github.com/MrBiggleux/inkoi/commit/14647306e9b4e32c039f6b99c31957fe53028d91))
-* relecture des PR 510 et 511, « [[ » borné et coches de la vue Tâches sans perte ([#517](https://github.com/MrBiggleux/inkoi/issues/517)) ([3c8544a](https://github.com/MrBiggleux/inkoi/commit/3c8544aa62fdf9d74acef26b6d2702d30b45ff5a))
-* **secrets:** ne plus effacer un secret que la session n'a pas pu lire ([#483](https://github.com/MrBiggleux/inkoi/issues/483)) ([9094822](https://github.com/MrBiggleux/inkoi/commit/90948226fadad6024946d3dc7def0038fc3e5748))
-* **secrets:** relecture de la PR 542, aucun secret effacé qui revienne ([#546](https://github.com/MrBiggleux/inkoi/issues/546)) ([f6b37e5](https://github.com/MrBiggleux/inkoi/commit/f6b37e5f99651c38ea9b2a716b9086fbfcc564a2))
-* **secrets:** une seule demande d'accès au trousseau sous macOS, et signature stable ([#542](https://github.com/MrBiggleux/inkoi/issues/542)) ([972c0f4](https://github.com/MrBiggleux/inkoi/commit/972c0f4a41707964aa872b21e3479ac0acde789e))
+* relecture des PR 510 et 511, « [[ » borné et coches de la vue Tâches sans perte ([#517](https://github.com/MrBiggleux/inkoi/issues/517)) ([ac963b7](https://github.com/MrBiggleux/inkoi/commit/ac963b761dd41d3ee5be1b774b2c91e5597e7a54))
+* **secrets:** ne plus effacer un secret que la session n'a pas pu lire ([#483](https://github.com/MrBiggleux/inkoi/issues/483)) ([7e0689b](https://github.com/MrBiggleux/inkoi/commit/7e0689b8029af8b6376174e64a1a1a9028993fa3))
+* **secrets:** relecture de la PR 542, aucun secret effacé qui revienne ([#546](https://github.com/MrBiggleux/inkoi/issues/546)) ([cc33413](https://github.com/MrBiggleux/inkoi/commit/cc3341388f8b18847518e7e82822082a1e2bae34))
+* **secrets:** une seule demande d'accès au trousseau sous macOS, et signature stable ([#542](https://github.com/MrBiggleux/inkoi/issues/542)) ([3f7be9c](https://github.com/MrBiggleux/inkoi/commit/3f7be9c7dd67eb5bea5bb820b59038301b7b4648))
 * **security:** pièces jointes trompeuses, imports ZIP bornés, coffre et blocs Commande ([#351](https://github.com/MrBiggleux/inkoi/issues/351)) ([51f5856](https://github.com/MrBiggleux/inkoi/commit/51f5856b4eee359d6416abdc2be2ebbb0b387662))
-* **settings:** compactage, anomalie signalée et garanties testées (M2.1) ([#519](https://github.com/MrBiggleux/inkoi/issues/519)) ([0a4b311](https://github.com/MrBiggleux/inkoi/commit/0a4b3116b8e09c28793ac5068cb45796f144be8d))
+* **settings:** compactage, anomalie signalée et garanties testées (M2.1) ([#519](https://github.com/MrBiggleux/inkoi/issues/519)) ([cfa9215](https://github.com/MrBiggleux/inkoi/commit/cfa92154954edda28c202c5d5a00779d5f4fa846))
 * **settings:** enregistrer les réglages de l'orthographe dans l'application ([#278](https://github.com/MrBiggleux/inkoi/issues/278)) ([0087c96](https://github.com/MrBiggleux/inkoi/commit/0087c96cd6f53843eaa5161d65baec404afdfd77))
-* **settings:** relecture du compactage de la base (M2.1) ([#513](https://github.com/MrBiggleux/inkoi/issues/513)) ([ce7ebc9](https://github.com/MrBiggleux/inkoi/commit/ce7ebc9fd384b821829b9fafba193501c4fc9c4b))
-* **shell:** arrêter un bloc de commande sans passer par le programme kill ([#573](https://github.com/MrBiggleux/inkoi/issues/573)) ([49faa21](https://github.com/MrBiggleux/inkoi/commit/49faa215712d4ad25c8654986b62fafecf4ab54a))
-* **storage:** relecture de la PR 543, aucune pièce jointe citée retirée ni effacée du coffre ([#547](https://github.com/MrBiggleux/inkoi/issues/547)) ([3ef87e3](https://github.com/MrBiggleux/inkoi/commit/3ef87e3870b25ec44fe227e81285176c66c5debf))
+* **settings:** relecture du compactage de la base (M2.1) ([#513](https://github.com/MrBiggleux/inkoi/issues/513)) ([751ff29](https://github.com/MrBiggleux/inkoi/commit/751ff298034366aef02deb8260d6e8e7edcf4ed0))
+* **shell:** arrêter un bloc de commande sans passer par le programme kill ([#573](https://github.com/MrBiggleux/inkoi/issues/573)) ([92cad09](https://github.com/MrBiggleux/inkoi/commit/92cad0933ddedfdc4f9e5d91df48574c9adfd914))
+* **storage:** relecture de la PR 543, aucune pièce jointe citée retirée ni effacée du coffre ([#547](https://github.com/MrBiggleux/inkoi/issues/547)) ([e9eb49c](https://github.com/MrBiggleux/inkoi/commit/e9eb49caf610dfe641bcd5554c4352b3f219fcc1))
 * **sync:** dossier du coffre choisi dans le dialogue natif, jamais fourni par l'interface ([#148](https://github.com/MrBiggleux/inkoi/issues/148)) ([b363700](https://github.com/MrBiggleux/inkoi/commit/b363700b63b4bd62811adff90bf44587bfb1b11c)), closes [#147](https://github.com/MrBiggleux/inkoi/issues/147)
-* **sync:** relecture de la PR 550, aucune publication perdue en changeant de dossier ([#554](https://github.com/MrBiggleux/inkoi/issues/554)) ([93fd77a](https://github.com/MrBiggleux/inkoi/commit/93fd77a22f93850d39c0cddd7a87aa555fed11bb))
-* **tasks:** relecture de la PR 517, attente bornée et doublons de lignes ([#522](https://github.com/MrBiggleux/inkoi/issues/522)) ([288c34f](https://github.com/MrBiggleux/inkoi/commit/288c34f52b1b19a65982aac9a65484ef3da28532))
-* **theme:** le thème du profil n'est plus perdu à chaque lancement ([#548](https://github.com/MrBiggleux/inkoi/issues/548)) ([3254a89](https://github.com/MrBiggleux/inkoi/commit/3254a8988d585019d7ca771b30cfc4f7ec257374))
-* **theme:** relecture de la PR 548, suivi du système sans écriture et thèmes personnels gardés ([#568](https://github.com/MrBiggleux/inkoi/issues/568)) ([f63c60c](https://github.com/MrBiggleux/inkoi/commit/f63c60c88c520fe652de0a16f6e3287992dc5c17))
-* **theme:** thème personnel affiché avec ses couleurs, et relecture de la liste sans écriture ([#574](https://github.com/MrBiggleux/inkoi/issues/574)) ([3e2de50](https://github.com/MrBiggleux/inkoi/commit/3e2de50d41aadf26960712884a70792a52758899))
+* **sync:** relecture de la PR 550, aucune publication perdue en changeant de dossier ([#554](https://github.com/MrBiggleux/inkoi/issues/554)) ([dd6fc15](https://github.com/MrBiggleux/inkoi/commit/dd6fc15017db912a1d7bad1f5dcdce8883007b77))
+* **tasks:** relecture de la PR 517, attente bornée et doublons de lignes ([#522](https://github.com/MrBiggleux/inkoi/issues/522)) ([de1d926](https://github.com/MrBiggleux/inkoi/commit/de1d92657b485e13d865203b156036d7e2134aa7))
+* **theme:** le thème du profil n'est plus perdu à chaque lancement ([#548](https://github.com/MrBiggleux/inkoi/issues/548)) ([3a616f4](https://github.com/MrBiggleux/inkoi/commit/3a616f45d439ac99be683bd058949b167fdee5b9))
+* **theme:** relecture de la PR 548, suivi du système sans écriture et thèmes personnels gardés ([#568](https://github.com/MrBiggleux/inkoi/issues/568)) ([a1111fe](https://github.com/MrBiggleux/inkoi/commit/a1111fe65427654bd0633d703bbfdc5b5068013c))
+* **theme:** thème personnel affiché avec ses couleurs, et relecture de la liste sans écriture ([#574](https://github.com/MrBiggleux/inkoi/issues/574)) ([b08893e](https://github.com/MrBiggleux/inkoi/commit/b08893ebeac20ae7bbded0da1e00c6757c0a8a9c))
 * **tree:** émoji de page tenu dans sa case sous macOS ([#413](https://github.com/MrBiggleux/inkoi/issues/413)) ([b92d5b4](https://github.com/MrBiggleux/inkoi/commit/b92d5b4e434631407095c51e9edbddaa44c02d67))
 * **ui:** barre de titre au doigt, en-tête de page à l'étroit et coque qui ne défile plus ([#468](https://github.com/MrBiggleux/inkoi/issues/468)) ([8d1e8f9](https://github.com/MrBiggleux/inkoi/commit/8d1e8f9da05a22d9afce2de36d0fad0c27acfa1f))
-* **ui:** finitions de la coque immersive (focus, tiroirs, seuil de 720 px, pastilles, halos) ([#486](https://github.com/MrBiggleux/inkoi/issues/486)) ([45198c1](https://github.com/MrBiggleux/inkoi/commit/45198c12faf829faf983bd2d14fdee8cf5e113aa))
+* **ui:** finitions de la coque immersive (focus, tiroirs, seuil de 720 px, pastilles, halos) ([#486](https://github.com/MrBiggleux/inkoi/issues/486)) ([ddfe69a](https://github.com/MrBiggleux/inkoi/commit/ddfe69aaa637c8972ea894b69652806d4338156f))
 * **ui:** la page défile de nouveau dans la coque à panneaux ([#273](https://github.com/MrBiggleux/inkoi/issues/273)) ([cbec29c](https://github.com/MrBiggleux/inkoi/commit/cbec29cb46f92682d5bb2f810add6b691d282853))
 * **ui:** page vide du démarrage à la luminosité du thème ([#473](https://github.com/MrBiggleux/inkoi/issues/473)) ([7566176](https://github.com/MrBiggleux/inkoi/commit/7566176cfdab3d2596bd16b8e14b269c8ef63c6b))
-* **ui:** relecture de la PR 528, onglet neuf, appui long et clavier ([#532](https://github.com/MrBiggleux/inkoi/issues/532)) ([babef26](https://github.com/MrBiggleux/inkoi/commit/babef26885d635d456362de26e2f6c00bf6dff52))
+* **ui:** relecture de la PR 528, onglet neuf, appui long et clavier ([#532](https://github.com/MrBiggleux/inkoi/issues/532)) ([1502585](https://github.com/MrBiggleux/inkoi/commit/15025857128935654cb6e06396a17898c2bc2b15))
 * **ui:** rendre aux lignes de l'arbre des pages leur hauteur ([c76a5d7](https://github.com/MrBiggleux/inkoi/commit/c76a5d79fe280abacd068b770ce2071b2292d2c9))
 * **ui:** rendre aux lignes de l'arbre des pages leur hauteur ([f8e8d30](https://github.com/MrBiggleux/inkoi/commit/f8e8d30affb096b0279895c9e9b08a1702f15d93))
 * **ui:** titre de page sur plusieurs lignes et styles de l'onglet Format sur une ligne ([#470](https://github.com/MrBiggleux/inkoi/issues/470)) ([adfac55](https://github.com/MrBiggleux/inkoi/commit/adfac5539c0f7f4ff9ea629b31524ef3f82ee644))
-* **ui:** un menu, et une fenêtre ouverte depuis un menu, rendent le focus au bouton du menu ([#493](https://github.com/MrBiggleux/inkoi/issues/493)) ([3b55fbb](https://github.com/MrBiggleux/inkoi/commit/3b55fbb4b551c7a065bf6cb3c0588935ac116a1e))
-* **ui:** une fenêtre rend le focus quand on la ferme d'un clic sur son fond ([#490](https://github.com/MrBiggleux/inkoi/issues/490)) ([293ab7b](https://github.com/MrBiggleux/inkoi/commit/293ab7bf1ed01a5f665a781103372c791fd83a9b))
-* **ui:** valider ou annuler le repositionnement de la couverture ([#478](https://github.com/MrBiggleux/inkoi/issues/478)) ([1f8834e](https://github.com/MrBiggleux/inkoi/commit/1f8834e7c88358c4b5f61c12e35376e9b5e2f389))
+* **ui:** un menu, et une fenêtre ouverte depuis un menu, rendent le focus au bouton du menu ([#493](https://github.com/MrBiggleux/inkoi/issues/493)) ([2b7ef49](https://github.com/MrBiggleux/inkoi/commit/2b7ef493f38752bd177cc49be124a49b7f75b2fe))
+* **ui:** une fenêtre rend le focus quand on la ferme d'un clic sur son fond ([#490](https://github.com/MrBiggleux/inkoi/issues/490)) ([b0f9aef](https://github.com/MrBiggleux/inkoi/commit/b0f9aef6c76ffe06af288e5b0925c6030727a6ea))
+* **ui:** valider ou annuler le repositionnement de la couverture ([#478](https://github.com/MrBiggleux/inkoi/issues/478)) ([ab9350b](https://github.com/MrBiggleux/inkoi/commit/ab9350b1309b97ba36c99507da7a6574bfcd3152))
 
 
 ### ⚡ Performances
@@ -565,17 +565,17 @@
 * **adr:** ADR 0017 des espaces proposé, ADR 0016 accepté ([#367](https://github.com/MrBiggleux/inkoi/issues/367)) ([10b5fab](https://github.com/MrBiggleux/inkoi/commit/10b5fabfc7beee314671f4b630be939663c40b65))
 * **adr:** ADR 0018 accepté ([#441](https://github.com/MrBiggleux/inkoi/issues/441)) ([a7c6618](https://github.com/MrBiggleux/inkoi/commit/a7c66182f584eb3312de733a1fbcf91f6570c1bd))
 * **adr:** ADR 0019 « Coque immersive » accepté et épique I1 au backlog ([#464](https://github.com/MrBiggleux/inkoi/issues/464)) ([bc6093a](https://github.com/MrBiggleux/inkoi/commit/bc6093ade80a350e2ec287b5ef3be858d9e1a5df))
-* **adr:** ADR 0020 « Images en pièces jointes » accepté et épique M1 au backlog ([34cfd79](https://github.com/MrBiggleux/inkoi/commit/34cfd7970066d39be4900c4e824151481f4255f7))
-* **adr:** ADR 0020 complété, lecture seule sur une ancienne version et lot M1.6 au backlog ([#489](https://github.com/MrBiggleux/inkoi/issues/489)) ([3fb248d](https://github.com/MrBiggleux/inkoi/commit/3fb248d73b3acbb52a4cdf7fc71218fbbcdddf93))
-* **adr:** ADR 0021 « Une ligne s'ouvre comme une page » accepté et épique R1 au backlog ([3813404](https://github.com/MrBiggleux/inkoi/commit/3813404ee578ae2b6e1fd8e9384328548b9ac6eb))
-* **adr:** ADR 0021 « Une ligne s'ouvre comme une page » accepté et épique R1 au backlog ([e9cd657](https://github.com/MrBiggleux/inkoi/commit/e9cd65736f603b1c6668c14d8e5d13bf58d8e56e))
-* **adr:** ADR 0021 complété, la couverture d'une ligne garde `cover` en chaîne ([#494](https://github.com/MrBiggleux/inkoi/issues/494)) ([c039790](https://github.com/MrBiggleux/inkoi/commit/c039790dc103ee9761fb8c7d8618ffbca7d01255))
+* **adr:** ADR 0020 « Images en pièces jointes » accepté et épique M1 au backlog ([a52ac39](https://github.com/MrBiggleux/inkoi/commit/a52ac39d77dd03a882f4a3375e1341ea7fc3234c))
+* **adr:** ADR 0020 complété, lecture seule sur une ancienne version et lot M1.6 au backlog ([#489](https://github.com/MrBiggleux/inkoi/issues/489)) ([c3906ad](https://github.com/MrBiggleux/inkoi/commit/c3906adf3950fdf1412106ce3066d47e3793a47e))
+* **adr:** ADR 0021 « Une ligne s'ouvre comme une page » accepté et épique R1 au backlog ([743a906](https://github.com/MrBiggleux/inkoi/commit/743a906ddc6405907ef2b8bf8bc7889bc5e476ad))
+* **adr:** ADR 0021 « Une ligne s'ouvre comme une page » accepté et épique R1 au backlog ([faa5246](https://github.com/MrBiggleux/inkoi/commit/faa5246595c3b300df93e967a55e407d41be63d2))
+* **adr:** ADR 0021 complété, la couverture d'une ligne garde `cover` en chaîne ([#494](https://github.com/MrBiggleux/inkoi/issues/494)) ([36546de](https://github.com/MrBiggleux/inkoi/commit/36546de05fec90ca9ef412f79474c94deca44f21))
 * **adr:** historique des versions des pages, ADR 0018 proposé et épique V1 ([#439](https://github.com/MrBiggleux/inkoi/issues/439)) ([e685df7](https://github.com/MrBiggleux/inkoi/commit/e685df741b10066e61900b56e0cd291ed8fb01c8))
 * **adr:** projets Livre, ADR 0016 proposé et épique L1 ([#355](https://github.com/MrBiggleux/inkoi/issues/355)) ([d2b1fec](https://github.com/MrBiggleux/inkoi/commit/d2b1fec1f89189b087e2869a107849fd1d080951))
 * **backlog:** épique Q1 « Capture d'idées » et ses cinq tickets ([#465](https://github.com/MrBiggleux/inkoi/issues/465)) ([7c42581](https://github.com/MrBiggleux/inkoi/commit/7c42581cb36b91e994c63d26a892773d8d3923aa))
 * **backlog:** le livre de recettes en PDF dépend de l'export PDF du livre ([#360](https://github.com/MrBiggleux/inkoi/issues/360)) ([b34496b](https://github.com/MrBiggleux/inkoi/commit/b34496b4bc6c50991125e8562f67604e7296e5bf))
 * **backlog:** livre de recettes, cinq issues dans l'épique D7 ([#357](https://github.com/MrBiggleux/inkoi/issues/357)) ([afaed3f](https://github.com/MrBiggleux/inkoi/commit/afaed3f725248003616f4404919c184c8a9ac2fe))
-* **react:** un essai fait avancer le temps au lieu de parier sur l'horloge ([#571](https://github.com/MrBiggleux/inkoi/issues/571)) ([02a2986](https://github.com/MrBiggleux/inkoi/commit/02a2986cd6fa43fe0da88657c8fdf0bf073319a6))
+* **react:** un essai fait avancer le temps au lieu de parier sur l'horloge ([#571](https://github.com/MrBiggleux/inkoi/issues/571)) ([7bc9cdc](https://github.com/MrBiggleux/inkoi/commit/7bc9cdc2ba779f54b275cb3519ef3938d3f5c2da))
 * squash pour une PR seule, merge commit pour une pile ou une intégration ([56d39ad](https://github.com/MrBiggleux/inkoi/commit/56d39ad0c97754a1aa4607aab5973e7a1b27e3a7))
 * **transcription:** CMake 4.2 requis avec Visual Studio 2026 ([#334](https://github.com/MrBiggleux/inkoi/issues/334)) ([e6920bf](https://github.com/MrBiggleux/inkoi/commit/e6920bffff37bb34b50ca5e8f0134e3110887f1e))
 * **transcription:** désigner un libclang complet sous Windows ([#341](https://github.com/MrBiggleux/inkoi/issues/341)) ([4d661c3](https://github.com/MrBiggleux/inkoi/commit/4d661c3795e0655ab9962211ee4b2c907f26e167))

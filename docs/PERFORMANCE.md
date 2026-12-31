@@ -749,7 +749,7 @@ référence (graine 618 : 1 000 post-its, 400 formes, 300 textes, 100 images, 50
 tracés, 308 régions). Comme au lot W1.2, **aucune cible n'est déclarée tenue pour l'application**.
 
 **Méthode.** Le script du lot W1.2 (`spikes/whiteboard/measure.mjs --engines canvas`), sans y toucher, sur deux
-builds de production servis par `vite preview` : `main` à `5df06489` (avant) et la branche du lot (après), l'un
+builds de production servis par `vite preview` : `main` à `13944895` (avant) et la branche du lot (après), l'un
 après l'autre sur la même machine, sans rien d'autre en cours. Fenêtre de 1 280 × 800, page neuve par passage.
 Densité 1 : trois passages de chaque. Densité 2 : neuf passages de chaque, en alternant avant et après (la
 première série avait deux passages hauts après le lot, qui ne se sont pas reproduits).
@@ -818,7 +818,7 @@ sans interface en rendu logiciel (SwiftShader). Un pire cas.
 ### Vue : le tableau de référence (150 connecteurs)
 
 `spikes/whiteboard/measure.mjs --engines canvas`, sans y toucher, sur deux builds de production servis par `vite
-preview` : `main` à `2c51067` (avant) et la branche du lot (après). Densité 1, fenêtre de 1 280 × 800, six passages
+preview` : `main` à `5c9e5d5` (avant) et la branche du lot (après). Densité 1, fenêtre de 1 280 × 800, six passages
 de chaque, en alternant avant et après par séries de trois.
 
 | Mesure (cible de l'ADR 0023 § 6)                     | Avant           | Après           |
@@ -954,7 +954,7 @@ utiliser et, s'il reste vide, réduit de moitié et retient la surface refusée 
 ### L'écran ne change pas
 
 `spikes/whiteboard/measure.mjs --engines canvas --dpr 2 --args "--use-angle=metal"`, Chromium avec le GPU, deux
-builds de production servis par `vite preview` : `main` à `fff37ad` (avant) et la branche (après), quatre passages
+builds de production servis par `vite preview` : `main` à `0c980e5` (avant) et la branche (après), quatre passages
 de chaque en alternant.
 
 | Mesure                             | Avant          | Après         |
@@ -1118,7 +1118,7 @@ prototype (`#whiteboard-prototype`), qui monte la vue sans en-tête, à la taill
 rien, et le banc sert de témoin du chemin commun. La page réelle (`PageView`, coque et panneaux ouverts) est mesurée
 par les mêmes gestes, dans la démo servie par `vite` (serveur de développement, modules non minifiés : les durées
 d'ouverture y sont plus longues que dans un build), fenêtre de 1 280 × 800, tableau de référence écrit dans une page
-et ses régions lues une fois. Avant : `origin/main` (`cdf291a`), trois passages. Après : cinq passages.
+et ses régions lues une fois. Avant : `origin/main` (`69c5d22`), trois passages. Après : cinq passages.
 
 | Dans la page réelle (cible de l'ADR 0023 § 6)        | Avant                               | Après                               |
 | ---------------------------------------------------- | ----------------------------------- | ----------------------------------- |
@@ -1146,7 +1146,7 @@ déplacement et zoom à 16,7–16,8 ms au 95ᵉ centile sans image de plus de 50
 **Banc officiel, témoin** (`measure.mjs --engines canvas --runs 3`, builds de production d'avant et d'après servis
 par `vite preview`, deux séries de chaque, alternées) :
 
-| Mesure                                         | Avant (`cdf291a`)    | Après                |
+| Mesure                                         | Avant (`69c5d22`)    | Après                |
 | ---------------------------------------------- | -------------------- | -------------------- |
 | Ouverture, premier rendu                       | 46–61 ms             | 49–59 ms             |
 | Déplacement et zoom, intervalle p95            | 16,7–16,8 ms         | 16,7–16,8 ms         |
@@ -1331,7 +1331,7 @@ rien ou sont un rectangle.
 
 Le cœur du type de page « Tableau blanc » (ADR 0023, lot W1.1), sans rien à l'écran. Conteneur Linux d'une session
 cloud (4 cœurs, machine partagée, donc bruyante : ce ne sont pas les valeurs du Mac de l'auteur), build `--release`.
-`main` est le commit `e87132f`. Chaque tableau donne la fourchette de **trois passages alternés** (`main`, la
+`main` est le commit `682fa1b`. Chaque tableau donne la fourchette de **trois passages alternés** (`main`, la
 branche sur la même base, la branche sur sa propre base).
 
 Le générateur ajoute le **tableau de référence** de l'ADR 0023 comme une 5 001ᵉ page, avec une graine à part :
@@ -1615,7 +1615,7 @@ synchronisation soit configurée ou non, et la synchronisation ne l'amorce plus.
 n'y a plus de tableau « sans états », plus d'amorce, et les états pèsent dans la base dès le premier tracé.
 
 Conteneur Linux d'une session cloud (4 cœurs, machine partagée, bruyante), build `--release`. **Trois passages
-alternés** de `--run`, avant (`main`, commit `fdaf5b5`, avec la seule ligne « Création d'un tableau blanc » ajoutée à
+alternés** de `--run`, avant (`main`, commit `3a5c657`, avec la seule ligne « Création d'un tableau blanc » ajoutée à
 l'outil) puis la branche, chacun sur une copie neuve de sa base. Les deux bases sont générées par leur propre binaire :
 le tableau de référence y a le même contenu (22 000 objets dont 20 000 tracés, 320 régions, 19,2 Mo de JSON), posé tel
 quel avant (`import_page`), créé puis rempli après (`create_page`, `update_page`) : posé tel quel, il serait
@@ -1728,7 +1728,7 @@ Conteneur Linux d'une session cloud (Intel Xeon à 2,10 GHz, 4 cœurs, 15 Go, ma
 `--release`. L'outil reçoit deux lignes : l'export puis l'import de l'archive d'une base qui ne tient **que le
 tableau de référence** (22 000 objets dont 20 000 tracés, 320 régions, 19,2 Mo de JSON, 321 états Yjs de 20,5 Mo en
 base), celle de l'appareil qui l'a reçu par ses journaux dans la mesure d'avant. **Avant** : `main` au commit
-`7ebb19d`, avec ces seules deux lignes ajoutées à l'outil. **Après** : la branche. Une seule base, générée une fois
+`9011f20`, avec ces seules deux lignes ajoutées à l'outil. **Après** : la branche. Une seule base, générée une fois
 (`--generate`, que le lot ne change pas), et trois passages de `--run` pour chacun, sur une copie neuve de la base
 à chaque passage, ceux d'avant d'abord, ceux d'après ensuite (non alternés), sans autre travail sur la machine.
 
@@ -1787,7 +1787,7 @@ Un carnet qui revient de la corbeille rejoint ses états Yjs, qui ont pu avancer
 savoir s'il est en retard, il faut le comparer à eux : c'est ce que le correctif ajoute à la restauration.
 
 Conteneur Linux d'une session cloud (4 cœurs, machine partagée, bruyante), build `--release`, jeu de référence généré
-une fois ; trois passages alternés de `--run`, `main` (commit `e87132f`, avec les mêmes lignes de mesure) puis la
+une fois ; trois passages alternés de `--run`, `main` (commit `682fa1b`, avec les mêmes lignes de mesure) puis la
 branche, chacun sur une copie neuve de la base. Les deux colonnes de chaque côté sont la première restauration puis
 la deuxième. Seule la restauration est chronométrée, pas la mise à la corbeille.
 
@@ -1821,7 +1821,7 @@ Les autres lignes du carnet ne bougent pas (mêmes trois passages) : lecture com
 
 Conteneur Linux d'une session cloud (4 cœurs Xeon à 2,3 GHz, machine partagée, donc bruyante : ce ne sont pas les
 valeurs du Mac de l'auteur), build `--release`, jeu de référence généré une fois par `--generate` ; passages alternés
-de `--run`, `main` (commit `eab6c94`) puis la branche du lot, sur la même base. Le jeu de référence n'a aucune page
+de `--run`, `main` (commit `84ef55a`) puis la branche du lot, sur la même base. Le jeu de référence n'a aucune page
 à taille propre : c'est le cas courant, celui d'un carnet resté au schéma 2, pour lequel le lot ne doit rien coûter.
 
 | Opération (froid / chaud, ms), quatre passages    | Avant                     | Après                     | Cible |
@@ -1881,7 +1881,7 @@ l'écriture, au plus), et l'ordre du carnet n'est décodé que si une page touch
 sur une page qui a le sien ne lit rien de plus.
 
 Conteneur Linux d'une session cloud (4 cœurs, machine partagée, bruyante), build `--release`, jeu de référence généré
-une fois ; trois passages alternés de `--run`, avant (`main`, commit `9c40a7e`, #645) puis la branche, chacun sur une copie
+une fois ; trois passages alternés de `--run`, avant (`main`, commit `a969579`, #645) puis la branche, chacun sur une copie
 neuve de la base.
 
 | Carnet de 200 pages et 50 000 tracés (ms) | Avant, froid | Avant, chaud | Après, froid | Après, chaud |
@@ -1989,7 +1989,7 @@ interrogée par recherche dichotomique. Ce qui pouvait bouger : le défilement (
 tracé (page sous le stylet) et la taille des canevas, qui suit maintenant la hauteur de la page.
 
 Méthode : moteur de démonstration (`npm run dev`), Chromium 158 sans écran, rendu logiciel, fenêtre de
-1 280 × 800, densité 1 sauf mention ; `main` (`fdaf5b5`) et la branche servis côte à côte dans le même conteneur,
+1 280 × 800, densité 1 sauf mention ; `main` (`3a5c657`) et la branche servis côte à côte dans le même conteneur,
 passes alternées. Carnets fabriqués par le script de mesure (hors du dépôt) : 200 pages de 250 tracés (50 000
 tracés), le même avec une page sur trois en paysage, 2 000 pages sans tracé. Un défilement est fait par
 programme, 600 images par passe : « lecture » avance de 120 px par image, « survol » de 1 200 px. Une tâche
@@ -2116,7 +2116,7 @@ Méthode : moteur de démonstration (`npm run dev`), Chromium 153 sans écran (`
 Mac à puce Apple M4 Pro (14 cœurs, 48 Go), macOS 27.3. Export par `exportPage(page, 'pdf')`, le chemin du menu.
 Carnet de référence de l'ADR 0007 fabriqué dans la page comme `perf --generate` le fait : 200 pages de 250 tracés
 de 20 points (50 000 tracés). Quatre cas : pages A4 sans taille ; pages en paysage (`size` d'un A4 en paysage) ;
-les deux avec un fond PDF par page (un PDF de 200 pages fabriqué par pdf-lib, en pièce jointe). `main` (`bbd9014`)
+les deux avec un fond PDF par page (un PDF de 200 pages fabriqué par pdf-lib, en pièce jointe). `main` (`00baba3`)
 puis la branche, trois passes chacun. Mémoire : somme de la mémoire résidente des processus du navigateur,
 relevée toutes les 50 ms ; elle ne redescend pas d'une passe à l'autre, seul le maximum est comparable.
 
@@ -2376,7 +2376,7 @@ l'écran est la conséquence du lot, pas son coût : un planificateur en paysage
 donc une colonne moitié moins haute et plus de pages à l'écran.
 
 Méthode : moteur de démonstration (`npm run dev`), Chromium 158 sans écran (Playwright), rendu logiciel, fenêtre
-de 1 280 × 800, densité 1 ; conteneur Linux à 4 cœurs (Intel Xeon 2,3 GHz, 15 Go). `main` (`7ebb19d`,
+de 1 280 × 800, densité 1 ; conteneur Linux à 4 cœurs (Intel Xeon 2,3 GHz, 15 Go). `main` (`9011f20`,
 0.2.0-beta.15) et la branche servis côte à côte, `main` depuis un arbre de travail à part avec sa propre copie
 des dépendances (polices servies des deux côtés) ; trois séries alternées. PDF fabriqué par le script de mesure
 (hors du dépôt) : 200 pages en A4 paysage (841,89 × 595,28 points), un dessin vectoriel de planificateur par
@@ -2574,7 +2574,7 @@ au lot M1.5.
 
 Poste de l'auteur (macOS, Apple M4 Pro). Une photo JPEG de 4,2 Mo (4 000 × 3 000) est collée dans un document de deux
 paragraphes, puis trois saisies suivent. Ce que l'éditeur envoie au moteur (`saveDoc` : mise à jour Yjs et contenu
-JSON) est relevé dans le moteur de démonstration (Chromium sans interface), sur `main` (commit `c872084`) puis sur
+JSON) est relevé dans le moteur de démonstration (Chromium sans interface), sur `main` (commit `155b9e5`) puis sur
 la branche du lot. Ces appels sont ensuite rejoués dans le cœur (`save_doc`, build `--release`, base sur disque,
 médiane de 15 bases neuves, deux séries).
 
@@ -2601,7 +2601,7 @@ médiane de 15 bases neuves, deux séries).
 
 Préparation de la copie (relecture du lot, 30 novembre 2026). Un bloc image en pièce jointe est lu à l'avance pour
 que la copie emporte l'image vers les autres applications. Mesuré dans la démo (Chromium sans interface) sur un
-document de 50 images (40 photos JPEG de 4 000 × 3 000 et 2,7 Mio, 8 PNG de 1 Mio, 2 GIF), sur `main` à `d810e0e` puis
+document de 50 images (40 photos JPEG de 4 000 × 3 000 et 2,7 Mio, 8 PNG de 1 Mio, 2 GIF), sur `main` à `729b5e5` puis
 sur la branche : fichiers lus, octets lus, et temps pendant lequel l'encodage fige l'interface (`toDataURL`).
 
 | Geste                                              | Avant                               | Après                               |
@@ -2623,7 +2623,7 @@ sur la branche : fichiers lus, octets lus, et temps pendant lequel l'encodage fi
 ### Schéma 2 d'une page qui cite une image en pièce jointe (ADR 0020 §7, lot M1.6, 29 novembre 2026)
 
 Poste de l'auteur (macOS, Apple M4 Pro), build `--release`, jeu de référence généré par `--generate` ; quatre passages
-alternés, `main` (commit `e7c1581`) puis la branche du lot. Le cœur pose le schéma à chaque écriture de contenu
+alternés, `main` (commit `f611cd1`) puis la branche du lot. Le cœur pose le schéma à chaque écriture de contenu
 (`content::schema_after`) ; le document de 2 000 blocs (463 Ko de JSON) ne cite aucune image en pièce jointe, c'est
 donc le cas où le contenu est parcouru à chaque enregistrement.
 
@@ -2674,7 +2674,7 @@ Ouverture de la base : une requête cherche les bases dont les lignes sont rest�
 (`settle_inline_rows`) ; 2,7 ms sur la base de référence (350 bases, aucune à ranger), mesurée seule dans `sqlite3`.
 
 Ouverture de la base, suite du lot (30 novembre 2026) : `SqliteStore::open` chronométré sur une copie de la base de
-référence (build `--release`, 21 ouvertures par passage, trois passages alternés entre `main` à `c872084` et la
+référence (build `--release`, 21 ouvertures par passage, trois passages alternés entre `main` à `155b9e5` et la
 branche). Le rangement des lignes est maintenant précédé d'une sauvegarde, et le schéma est filtré en SQL.
 
 | Ouverture (ms)                                                                 | Avant       | Après     |
@@ -2699,7 +2699,7 @@ n'en contient pas.
 ### Images importées en pièces jointes (ADR 0020 §2, lot M1.4, 30 novembre 2026)
 
 Poste de l'auteur (macOS, Apple M4 Pro), build `--release`, base sur disque, quatre passages. Un export Craft d'un
-document de douze images de synthèse est importé sur `main` (commit `d810e0e`) puis sur la branche du lot : huit
+document de douze images de synthèse est importé sur `main` (commit `729b5e5`) puis sur la branche du lot : huit
 photos JPEG de 1,5 Mio (2 000 × 1 500), trois captures PNG de 0,8 Mio et un panorama JPEG de 15,2 Mio
 (4 000 × 3 000), 29,8 Mio en tout. La page est ensuite enregistrée dix fois après une retouche de texte
 (`update_page`, JSON seul).
@@ -2764,7 +2764,7 @@ contenu qui cite la page la plus citée : c'est l'état d'une base dont on se se
 
 #### Relecture du lot R1.3 : index des identifiants des lignes (migrations n° 24 et 25)
 
-Base de référence générée par le cœur de `main` (`3d3743c`, schéma 23), puis mesurée par les deux cœurs,
+Base de référence générée par le cœur de `main` (`f20dc37`, schéma 23), puis mesurée par les deux cœurs,
 `--release`, Apple M4 Pro, deux passages alternés. « [[ » demande maintenant cinq lignes, celles dont le **titre**
 porte ce qui est tapé (le cœur filtre) ; la mesure d'avant fait la même demande au cœur d'avant, qui ne filtrait pas.
 
@@ -2799,7 +2799,7 @@ porte ce qui est tapé (le cœur filtre) ; la mesure d'avant fait la même deman
 
 Le pire cas de « [[ » n'était pas mesuré : un mot que portent toutes les lignes ailleurs que dans leur titre (une
 option partagée), et qu'un seul titre porte. La mesure ajoute une base de 20 000 lignes dont chacune a l'option
-« Lecture », et une seule le titre « Lectures d'été ». Base de référence générée par le cœur de `main` (`85ec213`,
+« Lecture », et une seule le titre « Lectures d'été ». Base de référence générée par le cœur de `main` (`4511603`,
 schéma 26), puis mesurée par les deux cœurs, `--release`, Apple M4 Pro, deux passages alternés.
 
 | Opération                                                   | Avant, froid (ms) | Avant, chaud (ms) | Après, froid (ms) | Après, chaud (ms) |
@@ -2965,7 +2965,7 @@ alternés, trois passages (l'exemple est le même des deux côtés) :
 
 Les deux index plein texte passent leur texte par la table des lettres qui ne se décomposent pas (« œ » → « oe »,
 115 lettres, 106 lors des premières mesures), dans leurs déclencheurs, en SQL pur ; les filtres des bases passent par le repli commun (`fold`).
-Base de référence générée par `main` (`f88ad57`, schéma 28), mesurée par les deux cœurs, `--release`, machine Linux
+Base de référence générée par `main` (`9953495`, schéma 28), mesurée par les deux cœurs, `--release`, machine Linux
 de la session (Intel Xeon 2,3 GHz, 4 cœurs virtuels), trois passages alternés. Les temps absolus ne se comparent pas
 à ceux des sections mesurées sur l'Apple M4 Pro.
 
@@ -3234,7 +3234,7 @@ reconnaissance n'a lieu qu'une fois un fichier refusé, sur les octets déjà lu
 `NTY1`), et les attributs du fichier ne sont demandés au système que si sa lecture a échoué.
 
 Synchronisation (`-p inkoi-sync --example perf`), conteneur Linux à 4 cœurs, build `--release`, base de référence
-générée une fois par l'exemple `perf` du cœur, binaires de `main` (`141f778`) et de la branche construits à part,
+générée une fois par l'exemple `perf` du cœur, binaires de `main` (`8ad931d`) et de la branche construits à part,
 trois passages alternés (`main`, branche, `main`…) sur la même base. Le conteneur est environ deux fois plus lent que
 la machine des tableaux du dessus : les deux colonnes se comparent entre elles.
 
@@ -3264,7 +3264,7 @@ Les zéros se reconnaissent sur les octets déjà lus (copie, comparaison en flu
 de plus sont des **sondes** (`placeholder::probe` : une ouverture et une lecture, arrêtée au premier octet non nul).
 
 Mesure : exemple `relocate` du crate `inkoi-sync` (ajouté par ce lot), même conteneur et même méthode que la section
-du dessus, binaires de `main` (`4c7d6d1`) et de la branche construits à part.
+du dessus, binaires de `main` (`dce7acc`) et de la branche construits à part.
 
 ```bash
 cargo run --release -p inkoi-core --example perf -- --generate <dossier>
@@ -3460,7 +3460,7 @@ autres (`docs/SYNC-FORMAT.md` § 12). La question : ce qu'ajoute un passage, et 
 changement ne réécrive aucun fichier** avec 5 000 images.
 
 Synchronisation (`-p inkoi-sync --example perf`), session cloud Linux à 4 cœurs, build `--release`, même base de
-référence générée une fois. `main` (`e428cd9`, 0.2.0-beta.14) dans un arbre de travail à part et la branche, trois
+référence générée une fois. `main` (`a5e51ac`, 0.2.0-beta.14) dans un arbre de travail à part et la branche, trois
 exécutions chacun ; l'exemple, complété par ce lot, est le même des deux côtés (sur `main`, la bibliothèque est
 écrite mais pas synchronisée). Après le tableau blanc d'un appareil d'avant, l'exemple **vieillit les fichiers des
 autres appareils** : récents, ils sont relus à chaque passage pendant deux minutes (1,4 à 2,3 s par passage des deux

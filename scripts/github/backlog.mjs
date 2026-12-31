@@ -5204,6 +5204,109 @@ Demande de l'auteur (20 novembre 2026) : reprendre ses documents Craft. Craft ex
     criteres: ['IA désactivée par défaut ; seul le texte des parties choisies est envoyé'],
   },
   {
+    cle: 'L1.13',
+    numero: 717,
+    epique: 'L1',
+    titre: 'fix(export): Mermaid et graphiques absents du livre exporté',
+    taille: 'M',
+    dependances: [],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** L1, Projets Livre (sans issue sur GitHub) · **Phase :** 4 · **Taille :** M · **Priorité :** moyenne
+**Dépend de :** #709
+
+## Contexte
+
+Constat fait pendant #700 et #709. Trois blocs disparaissent encore d'un livre exporté en PDF ou en EPUB, sans que rien ne le dise à son auteur :
+
+- **Diagramme Mermaid** (\`mermaid\`) ;
+- **Graphique de tableur** (\`sheetChart\`, #20) ;
+- **Graphique de base** (\`databaseChart\`, #21).
+
+Le cœur ne garde que le texte d'un bloc qu'il ne connaît pas (\`crates/inkoi-book/src/convert.rs\`). Le contenu de ces trois blocs est dans leurs attributs : le texte obtenu est vide, et le bloc est ignoré.
+
+Ailleurs :
+
+- **Liseuse** (\`src/features/book/partHtml.ts\`) : Mermaid y est montré en code source. Les deux graphiques en sont absents, car leurs données n'y sont pas lues.
+- **Export d'un document et impression** : Mermaid sort en code source, un graphique par son titre suivi d'un tableau de ses données (\`withSheetCharts\`, \`withDatabaseCharts\`, \`docBlocks\`).
+
+ADR 0016 (livre).
+
+## À faire
+
+- [ ] Les trois blocs ajoutés aux figures du livre (\`books_figures\`, \`crates/inkoi-book/src/figures.rs\`), rendus en image par l'interface et placés par le cœur, comme un diagramme ou un dessin
+- [ ] Mermaid : rendu en thème clair quel que soit le thème de l'application, et sans HTML dans le SVG (\`foreignObject\`), qui risque de ne pas passer par un canevas dans toutes les WebView
+- [ ] Graphiques : chiffres lus au moment de l'export, avec le titre du graphique ; couleurs lisibles sur papier, prises dans \`src/features/theme/contentColors.ts\`
+- [ ] Liseuse : les trois blocs y sont montrés comme dans le livre exporté
+- [ ] Code Mermaid invalide, tableur, base ou graphique supprimé : une phrase remplace le bloc dans le livre et la fenêtre d'export le signale, dans les trois langues
+- [ ] Un de ces blocs situé dans un bloc cité est rendu lui aussi
+
+## Critères d'acceptation
+
+- [ ] Les trois blocs figurent dans le PDF, l'EPUB, l'aperçu des premières pages et la liseuse, y compris dans des colonnes, un bloc dépliant ou une liste
+- [ ] Un essai couvre le code Mermaid invalide, la source supprimée et le graphique disparu
+- [ ] La bibliothèque Mermaid n'est chargée que si le livre contient un de ces blocs
+- [ ] EPUBCheck ne signale aucune erreur
+- [ ] Un livre sans ces blocs s'exporte comme avant ; l'export d'un document ne change pas
+
+## Hors de cette issue
+
+D'autres blocs sans texte propre donnent eux aussi un texte vide dans le cœur : vue de base, calcul, contenu intégré, aperçu de lien, pièce jointe, lien de page, suivi, portefeuille, blocs Jira, GitHub et Confluence, ainsi que la mention de date, qui disparaît au milieu d'une phrase. Ils ne demandent pas d'image et sont à traiter à part.`,
+  },
+  {
+    cle: 'L1.14',
+    numero: 734,
+    epique: 'L1',
+    titre: "fix(export): contenu perdu dans les cellules de tableau à l'export d'un document",
+    taille: 'M',
+    dependances: [],
+    domaines: ['editor'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** L1, Projets Livre (sans issue sur GitHub) · **Phase :** 4 · **Taille :** M · **Priorité :** moyenne
+**Dépend de :** #729
+
+## Contexte
+
+Constat fait en corrigeant la PR #731 : à l'export d'un document, une cellule de tableau ne garde que son texte brut. « Le jeudi 12 mars 2026 au port » devient « Le au port ». Le défaut est déjà sur \`main\`.
+
+Mesuré sur la branche de la PR #731 (\`a9ecc8d\`) : chaque élément de \`editor_blocks.json\` exporté en HTML, seul puis dans une cellule. Le schéma de l'éditeur accepte tous ces éléments dans une cellule.
+
+| Dans une cellule | Éléments |
+| --- | --- |
+| **Disparaît en entier** (26) | date et personne mentionnées, formule dans le texte et en bloc, image, pièce jointe, encart de fichiers, lien vers une page, aperçu de lien, intégration, calcul, suivi d'habitudes, transcription, ingrédients, étapes, Mermaid, vues de base, de portfolio et de tableau blanc, tickets Jira (seul, liste, tableau), GitHub (issue, pull requests), Confluence (page, liste) |
+| **Perd une partie** | case cochée ou non d'une tâche, puce d'une liste, titre et légende du code, icône d'un encadré, appel et texte d'une note de bas de page |
+| **Perd sa mise en forme** | gras et adresse d'un lien (vus) ; les autres marques passent par le même chemin |
+
+Cause : \`docTable\` (\`src/features/export/prosemirror.ts\`) lit la cellule brute avec \`plainText\`, sans passer par \`simplify\`, qui remplace ces éléments par du texte partout ailleurs. Le format commun \`TableData\` ne porte que des chaînes. HTML, Markdown, Word, PDF, impression et liseuse d'un livre partent tous de \`docBlocks\`, donc de ce tableau.
+
+Le livre exporté (PDF, EPUB) suit un autre chemin : \`convert.rs\` convertit chaque cellule en blocs, comme le reste du document. Le livre et l'export d'un document ne sont donc pas d'accord.
+
+## À faire
+
+- [ ] Le contenu d'une cellule passe par \`simplify\`, comme le reste du document : plus aucun texte ne disparaît
+- [ ] Cases des tâches, puces, numéros, titre et légende du code, et notes de bas de page gardés dans la cellule
+- [ ] Gras, italique, liens et autres marques gardés dans les formats qui les acceptent
+- [ ] Image dans une cellule : affichée en HTML, Word et PDF, ou remplacée par son texte là où le format ne le permet pas
+- [ ] Markdown : une cellule tient sur une ligne ; les \`|\` et les retours à la ligne restent échappés
+- [ ] Les tableaux d'une base de données et d'un tableur, qui partagent \`TableData\`, ne changent pas
+
+**Décidé** : en deux PR.
+
+1. **Le texte perdu** : premier point de la liste, dans \`docTable\`. Cette PR cite l'issue sans la fermer.
+2. **La mise en forme et les images** : les autres points, avec des cellules riches dans les quatre formats. Cette PR ferme l'issue.
+
+## Critères d'acceptation
+
+- [ ] Un essai place chaque élément de \`editor_blocks.json\` dans une cellule et vérifie qu'aucun ne disparaît ; il tombe si un nouvel élément est oublié
+- [ ] Le même contenu donne le même texte dans une cellule et hors d'une cellule, en HTML, Markdown, Word et PDF
+- [ ] Les dates suivent la langue de l'application, ou celle du livre dans la liseuse
+- [ ] Un document dont les tableaux ne contiennent que du texte simple s'exporte comme avant
+
+## Hors de cette issue
+
+- **Cellules fusionnées** : vu au passage, une cellule sur deux colonnes n'en occupe qu'une à l'export, et les suivantes se décalent vers la gauche.
+- Le rendu de Mermaid et des graphiques en image dans le livre : #717.`,
+  },
+  {
     cle: 'E1.1',
     epique: 'E1',
     titre: "feat(ui): menu contextuel complet de l'arborescence",

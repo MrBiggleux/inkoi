@@ -1,4 +1,4 @@
-// Carnets sans fond PDF dont l'impression a été relevée sur `main` au commit `e428cd9` (version
+// Carnets sans fond PDF dont l'impression a été relevée sur `main` au commit `a5e51ac` (version
 // 0.2.0-beta.14), avant toute ligne de #669, dans `print.before.json` : ce relevé ne se régénère
 // pas. Aucune donnée réelle : des tracés calculés, des images d'un pixel, les décorations de #664.
 import type { NotebookContent } from '@/lib/types';

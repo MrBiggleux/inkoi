@@ -28,7 +28,7 @@ const json = (value: unknown) => JSON.parse(JSON.stringify(value)) as unknown;
 
 describe('un carnet sans page à taille propre donne la même sortie qu’avant le lot 3', () => {
   it('le relevé couvre les quatre carnets, pris sur main', () => {
-    expect(before.commit).toBe('bbd9014');
+    expect(before.commit).toBe('00baba3');
     expect(Object.keys(A4_NOTEBOOKS)).toEqual(['sample', 'landscape', 'annotated', 'cahier']);
   });
 

@@ -4,7 +4,7 @@
 // compte) et des identifiants comptés.
 //
 // Le contenu attendu (`notebookWrites.before.json`) a été produit par le code de `main` au commit
-// `7ebb19d` (version 0.2.0-beta.15), avant toute ligne du lot : il ne se régénère pas.
+// `9011f20` (version 0.2.0-beta.15), avant toute ligne du lot : il ne se régénère pas.
 import { emptyNotebook, readNotebook } from '@/lib/notebook';
 import type { InkStroke, NotebookContent } from '@/lib/types';
 import { insertPage, insertPdfPages, savePayload, setPagePaper } from '../notebookPages';
