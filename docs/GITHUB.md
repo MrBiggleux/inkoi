@@ -145,8 +145,8 @@ Google Agenda) et aux fiches des boutiques d'applications.
 - **Settings › General › Pull Requests** : autoriser **Squash merging** (message par défaut
   « Pull request title ») et **Allow merge commits** (message par défaut « Pull request title and
   description ») ; pas de rebase merging. Cocher « Automatically delete head branches ».
-- **Settings › Actions › General › Workflow permissions** : « Read and write permissions » et
-  **« Allow GitHub Actions to create and approve pull requests »** (indispensable à
+- **Settings › Actions › General › Workflow permissions** : « Read repository contents » (chaque workflow déclare
+  ses droits) et **« Allow GitHub Actions to create and approve pull requests »** (indispensable à
   release-please).
 - **Settings › Secrets and variables › Actions › Variables** : `PUBLICATION_LOCALE` = `true`
   (aucune compilation de release sur Actions, voir [SIGNATURE.md](SIGNATURE.md)).
@@ -174,16 +174,24 @@ Google Agenda) et aux fiches des boutiques d'applications.
 
 Puis Settings › General › Danger Zone › **Change visibility**, et **aussitôt** :
 
-1. **Settings › Rules › Rulesets** : sur `main`, interdire la suppression et le push forcé, exiger une PR et les
-   checks « Interface », « Cœur Rust » et « Cœur et synchronisation sous Windows ». Une PR ouverte par
-   `GITHUB_TOKEN` (release-please, backlog) ne déclenche pas la CI : s'ajouter à la liste de contournement
-   (« Bypass list ») pour la fusionner, ou la fermer et la rouvrir. Un second jeu de règles protège les
-   étiquettes `v*`.
-2. **Settings › Actions › General › Approval for running fork pull request workflows** : « Require approval for
-   all external contributors ».
-3. **Settings › Advanced Security** : signalement privé des failles, alertes et correctifs Dependabot, analyse des
-   secrets avec protection au push, et **CodeQL** en « Default setup » (Rust, TypeScript, Actions), comme dans
-   `bestiaire`. Pas de workflow CodeQL à ajouter : les deux modes s'excluent.
+1. **Lancer `node scripts/github/protection.mjs`** (`--dry-run` pour voir sans écrire). Il lit chaque réglage et
+   n'écrit que ce qui s'écarte : sur un dépôt en règle, il n'écrit rien et le dit. Sur un dépôt privé, il saute les
+   réglages qui n'existent que sur un dépôt public : le relancer après l'ouverture. L'auteur est le seul
+   contributeur :
+   - `main` : ni suppression ni push forcé, une PR et les trois checks de `ci.yml` obligatoires. L'auteur peut passer
+     outre dans une PR seulement, car celles ouvertes par `GITHUB_TOKEN` (release-please, backlog) ne déclenchent pas
+     la CI ; sinon, fermer la PR et la rouvrir ;
+   - étiquettes `v*` : ni déplacées ni supprimées, sans exception. Pour en corriger une, désactiver la règle le temps
+     de le faire ;
+   - pull requests réservées aux collaborateurs, accord exigé pour les workflows de tout contributeur externe, jeton
+     des workflows en lecture par défaut ;
+   - signalement privé des failles, alertes et correctifs Dependabot, analyse des secrets avec protection au push,
+     CodeQL en « Default setup ». Pas de workflow CodeQL à ajouter : les deux modes s'excluent.
+2. Relire les **accès** que le script affiche : aucun autre collaborateur, ni invitation, ni clé de déploiement en
+   écriture, ni ruleset qu'il ne connaît pas. Il ne retire rien lui-même.
+3. Un job de `ci.yml` renommé se renomme aussi dans `scripts/lib/protection.mjs` (un test le vérifie), puis le script
+   se relance : sinon le check attendu n'arrive jamais et bloque les fusions. Le nom d'un ruleset ne se change pas
+   dans le script sans le changer sur GitHub : le script en créerait un second.
 4. Révoquer le jeton `BESTIAIRE_TOKEN` (Settings du compte › Developer settings) et supprimer le secret : plus
    aucun workflow ne le lit depuis que `bestiaire` est public.
 5. Publier une version, l'installer à la main, puis publier la suivante : elle doit être proposée et s'installer
