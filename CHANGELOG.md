@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.0-beta.21](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.20...v0.2.0-beta.21) (2027-01-01)
+
+
+### 📦 Build et dépendances
+
+* **deps:** bump the cargo group across 1 directory with 26 updates ([#746](https://github.com/MrBiggleux/inkoi/issues/746)) ([4daa594](https://github.com/MrBiggleux/inkoi/commit/4daa5945ca17cc6c8398a682269985cc60b61576))
+* **deps:** bump the npm group with 48 updates ([#747](https://github.com/MrBiggleux/inkoi/issues/747)) ([036b241](https://github.com/MrBiggleux/inkoi/commit/036b241b36bf5860ce9631cc332fcdbace9b7501))
+
 ## [0.2.0-beta.20](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.19...v0.2.0-beta.20) (2027-01-01)
 
 
