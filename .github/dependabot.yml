@@ -2,8 +2,10 @@
 # Les correctifs de sécurité ne suivent pas ce calendrier : ils s'activent dans Settings › Advanced
 # Security (« Dependabot security updates ») et arrivent dès qu'une alerte a un correctif.
 #
-# - chaque mois, une seule PR par écosystème, versions majeures comprises. Une version qui casse se retire
-#   de la PR (`@dependabot ignore <paquet> major version`) et se traite à part ;
+# - chaque mois, une seule PR par écosystème, versions majeures comprises. Une version qui casse s'écrit
+#   sous `ignore`, avec sa raison et ce qui permet de la lever, puis la PR se reconstruit
+#   (`@dependabot recreate`). Pas d'exclusion par commentaire (`@dependabot ignore …`) : elle ne se voit
+#   nulle part, et celles postées sur la PR npm de décembre 2026 n'ont pas été retenues ;
 # - `cooldown` : une version publiée depuis moins de sept jours attend. Un paquet piraté est le plus
 #   souvent retiré dans ce délai.
 #
@@ -22,6 +24,27 @@ updates:
     groups:
       npm:
         patterns: ['*']
+    ignore:
+      # Tauri : `tauri build` refuse une version mineure différente entre les paquets npm et les crates
+      # (essai `scripts/lib/tauriVersions.test.mjs`), et Dependabot les monte dans deux PR séparées, qui
+      # échouent chacune de son côté. Une version mineure de Tauri se monte donc à la main, crates et
+      # paquets npm dans la même PR ; les correctifs (2.12.x) passent ici. Même règle côté cargo.
+      - dependency-name: '@tauri-apps/*'
+        update-types: ['version-update:semver-minor', 'version-update:semver-major']
+      # Tiptap 3.35 : dès que `enableContentCheck` est actif, `Collaboration` remplace notre
+      # `ySyncOptions.onInvalidContent` par le sien, et la garde des contenus partagés ne verrouille plus
+      # l'édition devant un contenu que `y-tiptap` refuse (essai de `sharedContent.test.ts`). À lever avec
+      # la PR qui adapte `src/features/editor/sharedContent.ts`.
+      - dependency-name: '@tiptap/*'
+        update-types: ['version-update:semver-minor', 'version-update:semver-major']
+      # xyflow 13 retire `useStore`, `applyNodeChanges` et `applyEdgeChanges`, dont se sert
+      # `src/features/diagram/` : à lever avec la PR qui porte les diagrammes sur la version 13.
+      - dependency-name: '@xyflow/react'
+        update-types: ['version-update:semver-major']
+      # jsdom 31 fait tomber plus de cent essais (tableau blanc, carnets, notes vocales) : à lever avec
+      # la PR qui adapte ces essais.
+      - dependency-name: 'jsdom'
+        update-types: ['version-update:semver-major']
 
   # Dependabot développe le `crates/*` du kit (`vendor/bestiaire/Cargo.toml`) avec la liste de nos
   # crates : il cherche `vendor/bestiaire/crates/inkoi-core`… et s'arrête (« Cargo.toml not found »).
@@ -42,6 +65,10 @@ updates:
     groups:
       cargo:
         patterns: ['*']
+    ignore:
+      # Tauri : même règle que côté npm, plus haut (`tauri`, `tauri-build`, `tauri-plugin-*`…).
+      - dependency-name: 'tauri*'
+        update-types: ['version-update:semver-minor', 'version-update:semver-major']
 
   - package-ecosystem: github-actions
     directory: /
@@ -55,3 +82,9 @@ updates:
     groups:
       actions:
         patterns: ['*']
+    ignore:
+      # tauri-action 1.x réécrit le texte d'une release déjà publiée avec son entrée `releaseBody`, vide
+      # dans `release.yml` : les notes écrites par release-please seraient effacées. À lever avec la PR
+      # qui adapte `release.yml`.
+      - dependency-name: 'tauri-apps/tauri-action'
+        update-types: ['version-update:semver-major']
