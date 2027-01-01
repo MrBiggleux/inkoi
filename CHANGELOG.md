@@ -1,5 +1,39 @@
 # Changelog
 
+## [0.2.0-beta.20](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.19...v0.2.0-beta.20) (2027-01-01)
+
+
+### ✨ Nouveautés
+
+* **editor:** bloc tableau blanc dans un document ([#699](https://github.com/MrBiggleux/inkoi/issues/699)) ([3419a57](https://github.com/MrBiggleux/inkoi/commit/3419a57941011b4eec68d9aed6fc77c321861f9d))
+* **editor:** bouton qui insère un modèle ou lance une action de connecteur ([#697](https://github.com/MrBiggleux/inkoi/issues/697)) ([08bc50f](https://github.com/MrBiggleux/inkoi/commit/08bc50ffd4922094192b07a3f215cf96aba94830))
+* **editor:** graphique d'une base dans un document ([#696](https://github.com/MrBiggleux/inkoi/issues/696)) ([5f6f5b9](https://github.com/MrBiggleux/inkoi/commit/5f6f5b99c908ab90dbe2a8ffff452d15ece5343c))
+* **export:** tableaux blancs et diagrammes dans le livre exporté ([#706](https://github.com/MrBiggleux/inkoi/issues/706)) ([b69620a](https://github.com/MrBiggleux/inkoi/commit/b69620a41da81f8b61893818da2f4ca59c669515))
+* **ink:** reconnaître triangles et losanges, et redresser un tracé déjà posé ([#711](https://github.com/MrBiggleux/inkoi/issues/711)) ([2739ecb](https://github.com/MrBiggleux/inkoi/commit/2739ecbc3d3be3635795b2b7b7162a4634760730))
+* **updates:** mises à jour depuis les releases GitHub, MPL-2.0 et dépôt prêt à être public ([#715](https://github.com/MrBiggleux/inkoi/issues/715)) ([8fbde54](https://github.com/MrBiggleux/inkoi/commit/8fbde544b7fb4c26919cf06fb7f322589eadd6bc))
+* **whiteboard:** convertir un diagramme en mode tableau en tableau blanc ([#692](https://github.com/MrBiggleux/inkoi/issues/692)) ([82f023a](https://github.com/MrBiggleux/inkoi/commit/82f023a454de4d127d3ebb473e0a0e13f14ae2ba))
+* **whiteboard:** décorations sur un tableau blanc ([#713](https://github.com/MrBiggleux/inkoi/issues/713)) ([8298707](https://github.com/MrBiggleux/inkoi/commit/8298707af78931b9420f4761c96e35989efa2b03))
+* **whiteboard:** modèles de tableau blanc ([#698](https://github.com/MrBiggleux/inkoi/issues/698)) ([786f4b5](https://github.com/MrBiggleux/inkoi/commit/786f4b50249660698e97726ef8caff261f5edaca))
+* **whiteboard:** tableau blanc sur toute la surface de la page, en-tête posé sur le canevas ([#732](https://github.com/MrBiggleux/inkoi/issues/732)) ([eb4a463](https://github.com/MrBiggleux/inkoi/commit/eb4a4632ef968b6e59ee7e2b589b08249d6ba4f5))
+* **whiteboard:** texte riche dans un post-it ([#730](https://github.com/MrBiggleux/inkoi/issues/730)) ([9391b66](https://github.com/MrBiggleux/inkoi/commit/9391b6615a983f1d7f088a2173c273f05a5cdff2))
+
+
+### 🐛 Corrections
+
+* **database:** champs affichés absents des billets de la vue Blog ([#720](https://github.com/MrBiggleux/inkoi/issues/720)) ([ebb5e1b](https://github.com/MrBiggleux/inkoi/commit/ebb5e1b05db4167d508bdca0ec175e81189bdab4))
+* **export:** dates, recettes et autres blocs absents du livre exporté ([#721](https://github.com/MrBiggleux/inkoi/issues/721)) ([b2f8613](https://github.com/MrBiggleux/inkoi/commit/b2f86133ba5c18a23ed2aa4eda5d95b1271db664))
+* **export:** dessins et citations de bloc absents du livre exporté ([#712](https://github.com/MrBiggleux/inkoi/issues/712)) ([63361a4](https://github.com/MrBiggleux/inkoi/commit/63361a4239b3ec45d3553d75b50dcc6a154e0c84))
+* **export:** essai de l'export SVG d'un tableau blanc indépendant de la version de Node ([#693](https://github.com/MrBiggleux/inkoi/issues/693)) ([7316daf](https://github.com/MrBiggleux/inkoi/commit/7316daf29e18b5f5c40199112ea9762551fff31b))
+* **export:** guillemets échappés dans les classes du code coloré ([#740](https://github.com/MrBiggleux/inkoi/issues/740)) ([c97b496](https://github.com/MrBiggleux/inkoi/commit/c97b496188fd4bf0243017319f792af1a5ae9527))
+* **export:** titre et légende du code, échéance des tâches absents du livre exporté ([#731](https://github.com/MrBiggleux/inkoi/issues/731)) ([8502b53](https://github.com/MrBiggleux/inkoi/commit/8502b536e23bf9e4c938c3590faa56d67fe8c4c3))
+* **menu:** Échap referme le sous-menu puis le menu en fenêtre étroite ([#733](https://github.com/MrBiggleux/inkoi/issues/733)) ([ff77da6](https://github.com/MrBiggleux/inkoi/commit/ff77da697b49f2c60327a830ccf3d5a262b299e5))
+* **ui:** liste ouverte à la souris pilotable au clavier dans WebKit ([#714](https://github.com/MrBiggleux/inkoi/issues/714)) ([9a69af0](https://github.com/MrBiggleux/inkoi/commit/9a69af02aa960593d0f3c28ed643ee9ad08ff52b))
+
+
+### 📦 Build et dépendances
+
+* clé publique des mises à jour ([#719](https://github.com/MrBiggleux/inkoi/issues/719)) ([4f440e0](https://github.com/MrBiggleux/inkoi/commit/4f440e02f5b4d61e01b2eb4583c1d57fead81762))
+
 ## [0.2.0-beta.19](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.18...v0.2.0-beta.19) (2026-12-18)
 
 
