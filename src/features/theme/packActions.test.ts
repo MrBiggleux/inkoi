@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Theme } from './tokens';
 
 /*
@@ -58,10 +58,14 @@ const { PRESETS } = await import('./tokens');
 const { buildPack, readPack } = await import('./packs');
 const preset = (id: string): Theme => ({ ...PRESETS.find((p) => p.id === id)! });
 
+/** Envoie les écritures en attente du lancement en cours (`flushPendingSaves`). */
+let flushWrites = () => {};
+
 /** Nouveau lancement : magasin rechargé, réglages pas encore lus. */
 async function fresh() {
   vi.resetModules();
   const { useThemeStore } = await import('@/store/theme');
+  flushWrites = (await import('@/lib/hooks')).flushPendingSaves;
   const { useLanguageStore } = await import('@/store/language');
   useLanguageStore.setState({ language: 'fr' });
   const { importAppearance, exportPack } = await import('./packActions');
@@ -91,6 +95,18 @@ beforeEach(() => {
   saveFile.mockResolvedValue(false);
   localStorage.clear();
   settings.set('ui.onboarding', { seenVersion: '0.1.0', releaseNotes: true });
+});
+
+/*
+ * Le thème s'écrit 300 ms après le geste (`delayedWrite`), et les réglages sont communs aux essais :
+ * sans cet envoi, l'écriture en attente d'un essai terminé retombait dans les réglages d'un essai
+ * suivant (échec sur une machine lente, où un thème importé plus tôt remplaçait celui de l'essai).
+ */
+afterEach(async () => {
+  flushWrites();
+  flushWrites = () => {};
+  // Les écritures envoyées sont asynchrones : on les laisse arriver avant l'essai suivant.
+  await new Promise((resolve) => setTimeout(resolve, 0));
 });
 
 describe('import d’apparence', () => {
