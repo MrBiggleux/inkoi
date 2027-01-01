@@ -27,6 +27,7 @@ const ALLOWED_FILES: Record<string, string> = {
   'lib/backend/demoAiTools.ts': 'données simulées du moteur de démonstration',
   'lib/backend/demoMcp.ts': 'données simulées du moteur de démonstration',
   'lib/backend/demoCraft.ts': 'données simulées du moteur de démonstration',
+  'lib/backend/demoGoodnotes.ts': 'données simulées du moteur de démonstration',
   'lib/backend/demoOneNote.ts': 'données simulées du moteur de démonstration',
   'lib/backend/demoManuscript.ts': 'données simulées du moteur de démonstration',
   'lib/backend/demoLighten.ts': 'données simulées du moteur de démonstration',

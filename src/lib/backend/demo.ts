@@ -36,6 +36,7 @@ import { DEMO_NOTION_ITEMS, demoNotionPages } from './demoNotion';
 import { DEMO_MANUSCRIPT, DEMO_PARAGRAPHS } from './demoManuscript';
 import { DEMO_ONENOTE_NODES, DEMO_ONENOTE_PAGES, demoOneNoteId } from './demoOneNote';
 import { createDemoGoogleCalendar } from './demoGoogleCalendar';
+import { createDemoGoodnotes } from './demoGoodnotes';
 import type { Reply } from '@bestiaire/ai';
 import type { ToolLogEntry, ToolOutcome } from '../ai/tools';
 import { demoToolCatalog, demoToolReply } from './demoAiTools';
@@ -1069,6 +1070,8 @@ export function createDemoBackend({
     /** Document Craft → page créée à l'import (le cœur tire l'identifiant de celui de Craft). */
     imported: new Map<string, string>(),
   };
+  // Sauvegarde GoodNotes (#559) : jetons, imports en cours, carnets déjà importés.
+  const goodnotes = createDemoGoodnotes((id) => pages.has(id));
   // OneNote (#299) : identifiant d'application et compte simulés.
   const onenote = {
     config: {
@@ -3877,6 +3880,18 @@ export function createDemoBackend({
     async craftCancel(opId) {
       const run = craft.runs.get(opId);
       if (run) run.cancelled = true;
+    },
+
+    /* Sauvegarde GoodNotes simulée : même règle que `inkoi_core::goodnotes` (`demoGoodnotes.ts`). */
+    async goodnotesChoose() {
+      await wait(150);
+      return goodnotes.choose();
+    },
+    goodnotesImport(request, onProgress) {
+      return goodnotes.run(this, request, onProgress);
+    },
+    async goodnotesCancel(opId) {
+      goodnotes.cancel(opId);
     },
 
     /* OneNote simulé : même règle que `src-tauri/src/onenote.rs` (rien n'est écrasé). */

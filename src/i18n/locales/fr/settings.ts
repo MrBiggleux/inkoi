@@ -140,10 +140,6 @@ export const settings = {
       'Apple Notes n’exporte qu’en PDF : chaque note devient un carnet, ses pages prêtes à annoter.',
     appleNotesHowTo:
       'Dans Notes (Mac, iPhone ou iPad) : ouvrez la note, puis Fichier › Exporter au format PDF (ou Partager › Imprimer › Enregistrer en PDF). Choisissez ici un ou plusieurs PDF. Pour garder le texte modifiable, copiez la note et collez-la dans un document Inkoi.',
-    goodnotesHint:
-      'Vos cahiers Goodnotes en PDF : un carnet par cahier, chaque page en fond, à annoter au stylet.',
-    goodnotesHowTo:
-      'Dans Goodnotes : ouvrez le cahier, puis Partager › Exporter › PDF (avec les annotations). Choisissez ici un ou plusieurs PDF. Les pages arrivent en fond de page : on écrit par-dessus, l’original reste intact.',
     pdfImport: 'Choisir des PDF',
     pdfFolderTitle: 'PDF importés — {date}',
     pdfReport: 'Import de PDF',

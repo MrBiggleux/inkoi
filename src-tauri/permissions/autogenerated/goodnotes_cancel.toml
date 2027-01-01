@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-goodnotes-cancel"
+description = "Enables the goodnotes_cancel command without any pre-configured scope."
+commands.allow = ["goodnotes_cancel"]
+
+[[permission]]
+identifier = "deny-goodnotes-cancel"
+description = "Denies the goodnotes_cancel command without any pre-configured scope."
+commands.deny = ["goodnotes_cancel"]

@@ -1,6 +1,7 @@
 import { Setting, Switch } from '@/components/ui';
 import { useT } from '@/i18n';
 import type { Reimport } from '@/lib/notionImport';
+import { CRAFT_TEXTS, type ReimportTexts } from './reimportTexts';
 
 /**
  * Ce qu'un import depuis Craft fait des pages déjà importées (export ou API Craft Connect) :
@@ -15,34 +16,31 @@ export function ReimportOptions({
   value,
   onChange,
   disabled,
+  texts = CRAFT_TEXTS,
 }: {
   value: Reimport | undefined;
   onChange: (value: Reimport | undefined) => void;
   disabled?: boolean;
+  /** Textes des deux réglages : ceux de Craft par défaut, ceux des carnets pour Goodnotes. */
+  texts?: ReimportTexts;
 }) {
   const t = useT();
   return (
     <div className="reimport-options">
-      <Setting
-        title={t('settings.imports.reimportUpdate')}
-        desc={t('settings.imports.reimportUpdateHint')}
-      >
+      <Setting title={t(texts.update)} desc={t(texts.updateHint)}>
         <Switch
           on={value !== undefined}
           disabled={disabled}
-          label={t('settings.imports.reimportUpdate')}
+          label={t(texts.update)}
           onChange={(on) => onChange(on ? 'update' : undefined)}
         />
       </Setting>
       {value !== undefined && (
-        <Setting
-          title={t('settings.imports.reimportReplace')}
-          desc={t('settings.imports.reimportReplaceHint')}
-        >
+        <Setting title={t(texts.replace)} desc={t(texts.replaceHint)}>
           <Switch
             on={value === 'replace'}
             disabled={disabled}
-            label={t('settings.imports.reimportReplace')}
+            label={t(texts.replace)}
             onChange={(on) => onChange(on ? 'replace' : 'update')}
           />
         </Setting>

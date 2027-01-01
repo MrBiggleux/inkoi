@@ -137,6 +137,8 @@ export type ErrorCode =
   | 'unsupportedArchive'
   | 'notANotionExport'
   | 'notACraftExport'
+  | 'notAGoodnotesBackup'
+  | 'goodnotesUnreadable'
   | 'noNotesToImport'
   | 'transcribeModelMissing'
   | 'transcribeModelCorrupt'

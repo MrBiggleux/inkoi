@@ -196,6 +196,9 @@ pub(crate) fn read<R: Read + Seek>(r: &mut NotebookReader<R>) -> Result<Notebook
         }
         // Fond : l'enregistrement de pièce jointe visé est une clé de l'index ; sinon, le fichier
         // qu'il nomme (évènement 6) est cherché parmi les chemins de l'index.
+        // Fond nommé par le papier mais introuvable dans l'archive : dit à la page (un import le
+        // compte), en plus de l'anomalie du carnet.
+        let mut background_missing = false;
         let background = paper.and_then(|p| {
             let rec = p.attachment_record.as_ref()?;
             let attachment = if known_atts.contains(rec.as_str()) {
@@ -211,6 +214,7 @@ pub(crate) fn read<R: Read + Seek>(r: &mut NotebookReader<R>) -> Result<Notebook
                 })
             };
             if attachment.is_none() {
+                background_missing = true;
                 anomalies.push(format!("fond absent de l'archive pour la page {note_id}"));
             }
             Some(Background {
@@ -227,6 +231,7 @@ pub(crate) fn read<R: Read + Seek>(r: &mut NotebookReader<R>) -> Result<Notebook
             background,
             paper: paper.and_then(|p| p.template.clone()),
             created_ms: state.created_ms,
+            background_missing,
         });
     }
     for (content, _) in &index_notes {

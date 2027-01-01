@@ -302,6 +302,11 @@ pub enum ErrorCode {
     NotACraftExport,
     /// Aucune note Markdown ou texte dans les fichiers, le dossier ou le ZIP choisis.
     NoNotesToImport,
+    /// Le fichier choisi n'est pas une sauvegarde GoodNotes (ZIP sans carnet `.goodnotes`).
+    NotAGoodnotesBackup,
+    /// Sauvegarde GoodNotes illisible avant tout carnet ; `subject` : le code du lecteur
+    /// (`goodnotes.tooLarge`…), `detail`.
+    GoodnotesUnreadable,
     /* Transcription (#322) */
     /// Modèle Whisper pas encore téléchargé.
     TranscribeModelMissing,

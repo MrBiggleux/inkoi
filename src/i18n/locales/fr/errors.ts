@@ -176,6 +176,9 @@ export const errors = {
   commandNoFolder: 'Choisissez d’abord le dossier de travail de ce bloc',
   notACraftExport:
     'Ce fichier n’est pas un export Craft : dans Craft, exportez un dossier ou un document au format Markdown',
+  notAGoodnotesBackup:
+    'Ce fichier n’est pas une sauvegarde Goodnotes : dans Goodnotes, Réglages › Sauvegarde, exportez une sauvegarde (un fichier ZIP)',
+  goodnotesUnreadable: 'Sauvegarde Goodnotes illisible ({subject}) : rien n’a été importé',
   noNotesToImport:
     'Aucune note à importer : choisissez des fichiers Markdown (.md) ou texte (.txt), ou le dossier d’un coffre Obsidian',
   keyringUnavailable:

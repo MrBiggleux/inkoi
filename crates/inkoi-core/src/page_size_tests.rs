@@ -1271,3 +1271,31 @@ fn what_the_interface_writes_after_importing_a_pdf_is_stored_as_written() {
         }
     }
 }
+
+/// La règle de l'interface (`sizeForPdf`), reprise par le cœur pour les imports qu'il écrit
+/// (GoodNotes, #559) : la même suite de cas, la même taille, au centième de point.
+#[test]
+fn the_core_poses_the_same_size_as_the_interface() {
+    let suite: Value = serde_json::from_str(PDF_SIZE_CASES).unwrap();
+    for case in suite["cases"].as_array().unwrap() {
+        let name = case["name"].as_str().unwrap();
+        let (w, h) = (case["pdf"]["width"].as_f64(), case["pdf"]["height"].as_f64());
+        let got = match (w, h) {
+            (Some(w), Some(h)) => crate::notebook_pages::size_for_pdf(w, h),
+            _ => None,
+        };
+        match got {
+            None => assert!(
+                case["size"].is_null(),
+                "{name} : aucune taille, l'interface en pose une"
+            ),
+            Some((gw, gh)) => {
+                let (ew, eh) = (case["size"]["width"].as_f64(), case["size"]["height"].as_f64());
+                assert_eq!((Some(gw), Some(gh)), (ew, eh), "{name}");
+                assert!(check_page_size(&json!({ "width": gw, "height": gh })).is_ok(), "{name}");
+            }
+        }
+    }
+    assert_eq!(crate::notebook_pages::size_for_pdf(f64::NAN, 10.0), None);
+    assert_eq!(crate::notebook_pages::size_for_pdf(0.0, 10.0), None);
+}

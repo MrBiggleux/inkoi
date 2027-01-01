@@ -20,6 +20,7 @@ pub mod error;
 // Avant `search` : ses macros (`fold_sql!`) servent à la migration de l'index plein texte.
 #[macro_use]
 pub mod fold;
+pub mod goodnotes;
 pub mod import;
 pub mod ink;
 pub mod journal;

@@ -1,0 +1,89 @@
+/* Import d’une sauvegarde Goodnotes (issue 559) : fenêtre d'import et bilan
+   (GoodnotesImportDialog.tsx, GoodnotesReportDialog.tsx). Valeurs du système (docs/UI.md). */
+.goodnotes-import .modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.goodnotes-backup {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: var(--border-line);
+  border-radius: var(--radius);
+  min-width: 0;
+}
+.goodnotes-backup-name,
+.goodnotes-progress-title,
+.goodnotes-report-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.goodnotes-backup-name {
+  font-weight: 600;
+}
+.goodnotes-backup-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+.goodnotes-backup-facts > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.goodnotes-progress-title {
+  flex: 1;
+}
+.goodnotes-report-stopped {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.goodnotes-report-stopped svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.goodnotes-report-total {
+  margin: 0;
+  font-weight: 500;
+}
+.goodnotes-report-list {
+  list-style: none;
+  margin: 0;
+  padding: 4px 12px;
+  max-height: 240px;
+  overflow: auto;
+  border: var(--border-line);
+  border-radius: var(--radius);
+}
+.goodnotes-report-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 14em) minmax(0, 1fr);
+  gap: 2px 12px;
+  align-items: baseline;
+  padding: 6px 0;
+}
+.goodnotes-report-list li + li {
+  border-top: var(--border-line);
+}
+.goodnotes-report-list li > :only-child {
+  grid-column: 1 / -1;
+}
+.goodnotes-report-detail {
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+.goodnotes-report-list li[data-status='failed'] .goodnotes-report-detail {
+  color: var(--text);
+}
+@media (max-width: 560px) {
+  .goodnotes-report-list li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

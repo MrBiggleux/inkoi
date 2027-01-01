@@ -131,10 +131,6 @@ export const settings: Messages['settings'] = {
       'Apple Notes only exports to PDF: each note becomes a notebook, its pages ready to annotate.',
     appleNotesHowTo:
       'In Notes (Mac, iPhone or iPad): open the note, then File › Export as PDF (or Share › Print › Save as PDF). Pick one or more PDFs here. To keep the text editable, copy the note and paste it into an Inkoi document.',
-    goodnotesHint:
-      'Your Goodnotes notebooks as PDF: one notebook each, every page as a background, ready for the pen.',
-    goodnotesHowTo:
-      'In Goodnotes: open the notebook, then Share › Export › PDF (with annotations). Pick one or more PDFs here. Pages come in as page backgrounds: you write on top, the original stays intact.',
     pdfImport: 'Choose PDFs',
     pdfFolderTitle: 'Imported PDFs — {date}',
     pdfReport: 'PDF import',

@@ -3177,6 +3177,7 @@ dependencies = [
  "fs4",
  "getrandom 0.4.3",
  "image",
+ "inkoi-goodnotes",
  "md-5",
  "percent-encoding",
  "pulldown-cmark",

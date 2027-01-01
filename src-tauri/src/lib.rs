@@ -15,6 +15,7 @@ mod data;
 mod db;
 mod fullscreen;
 mod github;
+mod goodnotes;
 mod manuscript;
 mod mcp_server;
 mod notion;
@@ -93,6 +94,8 @@ pub struct AppState {
     pub books: books::Books,
     /// Manuscrit Word lu, en attente de validation du découpage (L1.11, `manuscript.rs`).
     pub manuscripts: manuscript::Manuscripts,
+    /// Sauvegardes GoodNotes choisies et imports en cours (#559, `goodnotes.rs`) : jeton, annulation.
+    pub goodnotes: goodnotes::Goodnotes,
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -225,6 +228,7 @@ pub fn run() {
                 background: background::Background::default(),
                 books: books::Books::default(),
                 manuscripts: manuscript::Manuscripts::default(),
+                goodnotes: goodnotes::Goodnotes::default(),
             });
             background::start(app.handle());
             Ok(())
@@ -377,6 +381,9 @@ pub fn run() {
             notion::notion_cancel,
             craft::craft_import,
             craft::craft_cancel,
+            goodnotes::goodnotes_choose,
+            goodnotes::goodnotes_import,
+            goodnotes::goodnotes_cancel,
             onenote::onenote_import,
             onenote::onenote_cancel,
             recipes::recipes_fetch,

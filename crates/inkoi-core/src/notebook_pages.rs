@@ -81,6 +81,42 @@ pub fn check_page_size(size: &Value) -> std::result::Result<(), String> {
     Ok(())
 }
 
+/// Hauteur d'une page sans taille propre, en unités : un A4 en portrait.
+const A4_HEIGHT: f64 = 1414.0;
+/// Écart à [`A4_HEIGHT`], en unités, sous lequel une page de PDF reste sans taille propre.
+const A4_TOLERANCE: f64 = 2.0;
+
+/// Taille à poser sur une page créée depuis une page de PDF de `width` × `height` points (taille
+/// affichée, rotation comprise) : la règle de l'interface (`sizeForPdf`,
+/// `src/features/ink/pageSize.ts`, ADR 0022 § 1 et lot 4), pour un import écrit par le cœur
+/// (GoodNotes, #559). Les deux côtés lisent la même suite de cas
+/// (`tests/fixtures/pdf_page_size_cases.json`).
+///
+/// `None` : la page reste sans `size` (proportions d'un A4 en portrait à 2 unités près, ou
+/// dimensions illisibles). Sinon, la taille du PDF dans les bornes, ou la plus petite page à la
+/// borne qui le contient à sa taille réelle, toujours acceptée par [`check_page_size`].
+pub fn size_for_pdf(width: f64, height: f64) -> Option<(f64, f64)> {
+    let positive = |n: f64| n.is_finite() && n > 0.0;
+    if !positive(width) || !positive(height) {
+        return None;
+    }
+    let units = (PAGE_WIDTH * height / width * 10.0).round() / 10.0;
+    if (units - A4_HEIGHT).abs() <= A4_TOLERANCE {
+        return None;
+    }
+    let ceil_points = |n: f64| (n * 100.0 - 1e-6).ceil() / 100.0;
+    let size = if (MIN_PAGE_HEIGHT..=MAX_PAGE_HEIGHT).contains(&units) {
+        (width, height)
+    } else if units > MAX_PAGE_HEIGHT {
+        (ceil_points(height * PAGE_WIDTH / MAX_PAGE_HEIGHT), height)
+    } else {
+        (width, ceil_points(width * MIN_PAGE_HEIGHT / PAGE_WIDTH))
+    };
+    check_page_size(&json!({ "width": size.0, "height": size.1 }))
+        .is_ok()
+        .then_some(size)
+}
+
 /// Migration n° 13 : la table. Les carnets existants y sont rangés juste après
 /// ([`SqliteStore::upgrade_notebooks`]), dans la même ouverture de la base.
 ///

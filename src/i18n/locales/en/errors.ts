@@ -163,6 +163,9 @@ export const errors: Messages['errors'] = {
   commandNoFolder: 'First choose the working folder of this block',
   notACraftExport:
     'This file is not a Craft export: in Craft, export a folder or a document as Markdown',
+  notAGoodnotesBackup:
+    'This file is not a Goodnotes backup: in Goodnotes, Settings › Backup, export a backup (a ZIP file)',
+  goodnotesUnreadable: 'Unreadable Goodnotes backup ({subject}): nothing was imported',
   noNotesToImport:
     'No notes to import: choose Markdown (.md) or text (.txt) files, or an Obsidian vault folder',
   keyringUnavailable:

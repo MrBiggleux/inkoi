@@ -3511,3 +3511,45 @@ Ce que ces mesures ne couvrent pas : le partage réseau réel (dates à la secon
 recopie), l'application elle-même (la relecture de la liste après un passage passe par `settings_get`, 5 à 7 ms à
 5 000 images selon la section #663), et une bibliothèque réunie bien au-delà du plafond (le registre grandit avec le
 nombre d'images différentes jamais rangées, retraits compris).
+
+### Import d'une sauvegarde Goodnotes (#559, 1er janvier 2027)
+
+Sauvegarde **fabriquée** aux dimensions de celle de l'auteur (aucun carnet réel n'est lu) : 16 carnets, 4 dossiers,
+3 129 pages, toutes sur un fond PDF, dont un carnet de 1 871 pages sur un PDF de 120 Mo (carnet de 126 Mo) ;
+15 PDF distincts, dont un partagé par deux carnets ; 2 087 tracés (lus et comptés, pas repris). Les faux PDF sont
+incompressibles, comme un vrai PDF déjà compressé ; les fichiers sont dans le cache du système (deuxième lecture).
+Mac de l'auteur (Apple Silicon), build `--release`.
+
+```bash
+cargo run --release -p inkoi-core --example goodnotes_perf -- --generate <dossier>
+/usr/bin/time -l target/release/examples/goodnotes_perf --run <dossier>
+cargo run --release -p inkoi-sync --example goodnotes_vault -- <dossier>
+```
+
+| Mesure                                                                           | Valeur                                                       |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Import (16 carnets, 3 129 pages, 173 Mo de fonds)                                | 0,6 s                                                        |
+| Pic de mémoire du processus (`maximum resident set size`)                        | 32 à 36 Mo                                                   |
+| Écriture seule du carnet de 1 871 pages (une transaction)                        | 5,4 ms                                                       |
+| Plus longue attente de l'écrivain pendant l'import                               | 9 à 11 ms                                                    |
+| Écriture puis lecture d'une page pendant l'import (27 de chaque) : la plus lente | 3 à 9 ms, 0,2 à 0,4 ms                                       |
+| Second import de la même sauvegarde (16 carnets laissés, rien d'écrit)           | 0,04 s                                                       |
+| Base après l'import (sans le WAL) ; pièces jointes                               | 1,9 Mo ; 173 Mo (15 fichiers)                                |
+| Archive « toutes mes données » : durée, poids                                    | 0,1 s ; 173 Mo                                               |
+| Coffre, premier appareil, premier passage                                        | 1,5 s ; coffre de 174 Mo, 3 185 fichiers                     |
+| Coffre, second appareil, premier passage                                         | 0,5 s ; 22 pages dont 16 carnets, 15 pièces jointes (173 Mo) |
+| Coffre, passage sans changement (premier, second appareil)                       | < 0,01 s ; 0,06 s                                            |
+| Pic de mémoire du passage du coffre (`goodnotes_vault`)                          | 569 Mo                                                       |
+
+- **La sauvegarde n'est jamais lue en entier** : un carnet à la fois, copié dans un fichier temporaire du profil,
+  effacé après lui ; les fonds passent par morceaux de 1 Mio (empreinte calculée en chemin). Le pic de mémoire ne
+  dépend pas de la taille des carnets : 32 Mo avec un carnet de 126 Mo.
+- **L'écrivain n'est tenu que pour écrire un carnet** (quelques millisecondes, même pour 1 871 pages) : lecture du
+  carnet, des pages et copie des fonds se font sans lui ; l'interface écrit et lit pendant tout l'import.
+- **Chemins chauds** : aucun changé. `--example perf` avant (`origin/main`) et après ce lot donne les mêmes temps,
+  à la variation de mesure près (ouverture de la base 96,9 / 88,6 ms, enregistrement d'un document 10,8 / 10,9 ms,
+  tracé enregistré dans un carnet 12,5 / 12,3 ms…).
+- **Coffre** : les fonds partent en pièces jointes, un fichier chiffré chacun, et les carnets par leur journal (une
+  entrée par page). Le pic de mémoire du passage vient du chiffrement d'une pièce jointe entière en mémoire
+  (`engine.rs`, `seal_attachment` et `open_attachment` sur le fichier lu d'un bloc) : un fond de 120 Mo en demande
+  plusieurs fois sa taille. Comportement d'avant ce lot, qui ne change pas le format du coffre.

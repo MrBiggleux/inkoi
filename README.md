@@ -244,6 +244,12 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   seule au débit de Craft, import annulable. **Réimport** : avec « Mettre à jour les pages déjà importées », une
   page non modifiée dans Inkoi prend sa version de Craft (place, étiquettes, apparence et liens gardés, version
   d'avant dans l'historique), une page modifiée est gardée et nommée dans le rapport, rien n'est supprimé
+- ✍️ **Import d'une sauvegarde Goodnotes** (Réglages › Imports, le ZIP de la sauvegarde) : dossiers et leur icône,
+  un carnet par carnet, pages dans l'ordre et à la taille de leur fond PDF (planificateurs en paysage compris),
+  chaque PDF gardé une seule fois en pièce jointe ; lecture carnet par carnet hors du fil de l'interface, avancement
+  et annulation (les carnets arrivés restent complets) ; rien n'est écrasé (dossier daté), pas de doublon au second
+  import, « Mettre à jour les carnets déjà importés » ajoute les pages nouvelles sans toucher aux pages annotées ;
+  tracés, zones de texte et images pas encore repris, comptés au bilan carnet par carnet
 - 📓 **Import depuis OneNote** (connecteur OneNote, Réglages › Connecteurs) : connexion Microsoft dans le navigateur
   (application à inscrire dans Microsoft Entra, [guide](docs/ONENOTE.md)), choix des sections dans l'arbre des
   carnets, lecture seule ; carnet → dossier, sections et pages dans leur ordre avec leurs sous-pages, mise en page
