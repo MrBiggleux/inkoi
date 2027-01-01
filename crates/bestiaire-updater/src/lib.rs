@@ -354,7 +354,7 @@ impl Updater {
         }
         out.flush()?;
         drop(out);
-        let digest = format!("{:x}", hasher.finalize());
+        let digest = hex(&hasher.finalize());
         let checked = check_file(&found.file, received, &digest).and_then(|()| {
             let data = std::fs::read(&partial)?;
             verify_signature(&data, &signature, public_key, &found.file.name)
@@ -526,6 +526,11 @@ fn newer<'a>(
         .collect();
     found.sort_by(|(a, _), (b, _)| b.cmp(a));
     found
+}
+
+/// Octets en hexadécimal, comme GitHub écrit l'empreinte d'un fichier.
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 /// Taille et empreinte du fichier reçu, comparées à celles de la release.

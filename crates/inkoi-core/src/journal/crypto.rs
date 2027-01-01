@@ -65,7 +65,7 @@ pub fn seal(key: &[u8; 32], aad: &[u8], plain: &[u8]) -> Result<Vec<u8>> {
     let nonce = random::<24>()?;
     let cipher = XChaCha20Poly1305::new(key.into());
     let sealed = cipher
-        .encrypt(XNonce::from_slice(&nonce), Payload { msg: plain, aad })
+        .encrypt(&XNonce::from(nonce), Payload { msg: plain, aad })
         .map_err(|_| CoreError::JournalCorrupt)?;
     let mut out = Vec::with_capacity(24 + sealed.len());
     out.extend_from_slice(&nonce);
@@ -80,8 +80,9 @@ pub fn open(key: &[u8; 32], aad: &[u8], data: &[u8]) -> Option<Zeroizing<Vec<u8>
         return None;
     }
     let (nonce, sealed) = data.split_at(24);
+    let nonce = XNonce::try_from(nonce).ok()?;
     XChaCha20Poly1305::new(key.into())
-        .decrypt(XNonce::from_slice(nonce), Payload { msg: sealed, aad })
+        .decrypt(&nonce, Payload { msg: sealed, aad })
         .ok()
         .map(Zeroizing::new)
 }

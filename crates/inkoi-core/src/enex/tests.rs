@@ -4,7 +4,6 @@
 use std::collections::HashSet;
 
 use base64::Engine;
-use md5::{Digest, Md5};
 use serde_json::Value;
 
 use super::*;
@@ -23,7 +22,7 @@ fn enex(notes: &str) -> Vec<u8> {
 
 fn courses() -> Vec<u8> {
     let png = base64::engine::general_purpose::STANDARD.encode(PNG);
-    let hash = format!("{:x}", Md5::digest(PNG));
+    let hash = md5_hex(PNG);
     enex(&format!(
         r#"<note><title>Courses &amp; recettes</title>
 <content><![CDATA[<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE en-note SYSTEM "http://xml.evernote.com/pub/enml2.dtd"><en-note><div><b>Pour samedi</b></div><div><en-todo checked="true"/>Farine</div><div><en-todo/>Œufs</div><div><br/></div><div>Photo : <en-media hash="{hash}" type="image/png"/></div><ul><li>Gâteau</li><li>Tarte</li></ul><en-crypt hint="code">AbCdEf==</en-crypt></en-note>]]></content>
@@ -152,7 +151,7 @@ fn image_trop_lourde_ou_d_un_autre_format_reste_un_fichier_joint() {
             engine.encode(data)
         )
     };
-    let media = |data: &[u8], mime: &str| format!(r#"<en-media hash="{:x}" type="{mime}"/>"#, Md5::digest(data));
+    let media = |data: &[u8], mime: &str| format!(r#"<en-media hash="{}" type="{mime}"/>"#, md5_hex(data));
     let heic = b"\0\0\0\x18ftypheic photo de telephone";
     let note = format!(
         r#"<note><title>Lourde</title><content><![CDATA[<en-note><div>Avant</div><div>{}</div><div>{}</div></en-note>]]></content>{}{}</note>"#,
@@ -198,9 +197,9 @@ fn piece_jointe_non_annoncee_comme_image_reste_un_fichier() {
     let engine = base64::engine::general_purpose::STANDARD;
     let text = b"BM suivi du budget de mars";
     let note = format!(
-        r#"<note><title>Suivi</title><content><![CDATA[<en-note><div>Avant</div><div><en-media hash="{:x}" type="text/plain"/></div><div><en-media hash="{:x}" type="application/octet-stream"/></div></en-note>]]></content><resource><data encoding="base64">{}</data><mime>text/plain</mime><resource-attributes><file-name>suivi.txt</file-name></resource-attributes></resource><resource><data encoding="base64">{}</data><mime>application/octet-stream</mime><resource-attributes><file-name>capture.png</file-name></resource-attributes></resource></note>"#,
-        Md5::digest(text),
-        Md5::digest(PNG),
+        r#"<note><title>Suivi</title><content><![CDATA[<en-note><div>Avant</div><div><en-media hash="{}" type="text/plain"/></div><div><en-media hash="{}" type="application/octet-stream"/></div></en-note>]]></content><resource><data encoding="base64">{}</data><mime>text/plain</mime><resource-attributes><file-name>suivi.txt</file-name></resource-attributes></resource><resource><data encoding="base64">{}</data><mime>application/octet-stream</mime><resource-attributes><file-name>capture.png</file-name></resource-attributes></resource></note>"#,
+        md5_hex(text),
+        md5_hex(PNG),
         engine.encode(text),
         engine.encode(PNG),
     );

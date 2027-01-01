@@ -8,7 +8,7 @@ license.workspace = true
 [dependencies]
 bestiaire-net.workspace = true
 reqwest.workspace = true
-scraper = "0.27"
+scraper = "0.29"
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

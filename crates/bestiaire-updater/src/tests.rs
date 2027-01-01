@@ -386,7 +386,7 @@ fn github_with(content: &[u8], signature: &str, sha256: &str) -> Vec<(String, Ve
 }
 
 fn sha(content: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(content))
+    hex(&Sha256::digest(content))
 }
 
 /// Recherche puis télécharge ; rend le fichier prêt à installer.

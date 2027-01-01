@@ -298,6 +298,12 @@ impl Assets for NoteAssets<'_> {
     }
 }
 
+/// Empreinte MD5 en hexadécimal : c'est par elle qu'Evernote désigne une ressource
+/// (`<en-media hash="…">`).
+fn md5_hex(data: &[u8]) -> String {
+    Md5::digest(data).iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
 fn stable_id(key: &str) -> String {
     uuid::Uuid::new_v5(&uuid::Uuid::NAMESPACE_URL, format!("evernote:{key}").as_bytes()).to_string()
 }
@@ -377,11 +383,7 @@ pub fn plan(files: &[(String, Vec<u8>)], existing: &HashSet<String>) -> Result<P
                 report.skipped += 1;
                 continue;
             }
-            let hashes: Vec<String> = note
-                .resources
-                .iter()
-                .map(|r| format!("{:x}", Md5::digest(&r.data)))
-                .collect();
+            let hashes: Vec<String> = note.resources.iter().map(|r| md5_hex(&r.data)).collect();
             let mimes: Vec<String> = note.resources.iter().map(|r| r.mime.clone()).collect();
             let (html, used, encrypted) = enml_to_html(&note.content, &hashes, &mimes);
             let note_paths = paths.get(&(book, n)).cloned().unwrap_or_default();
