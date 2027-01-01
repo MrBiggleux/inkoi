@@ -179,6 +179,7 @@ export const errors = {
   notAGoodnotesBackup:
     'Ce fichier n’est pas une sauvegarde Goodnotes : dans Goodnotes, Réglages › Sauvegarde, exportez une sauvegarde (un fichier ZIP)',
   goodnotesUnreadable: 'Sauvegarde Goodnotes illisible ({subject}) : rien n’a été importé',
+  goodnotesImportRunning: 'Un import Goodnotes est déjà en cours : attendez qu’il se termine',
   noNotesToImport:
     'Aucune note à importer : choisissez des fichiers Markdown (.md) ou texte (.txt), ou le dossier d’un coffre Obsidian',
   keyringUnavailable:

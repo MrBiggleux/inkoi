@@ -40,6 +40,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::File;
 use std::io::{BufReader, Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use chrono::{DateTime, TimeZone, Utc};
 use inkoi_goodnotes as gn;
@@ -80,6 +81,9 @@ pub enum GoodnotesError {
     /// Pas une archive ZIP, ou aucun carnet `.goodnotes` dedans.
     #[error("pas une sauvegarde GoodNotes")]
     NotABackup,
+    /// Un import tourne déjà sur ce dossier de travail : le second est refusé, rien n'est lu.
+    #[error("un import GoodNotes est déjà en cours")]
+    Busy,
     #[error(transparent)]
     Reader(#[from] gn::Error),
     #[error(transparent)]
@@ -538,9 +542,48 @@ impl Drop for TempFile {
     }
 }
 
+/// Dossiers de travail des imports en cours. Deux imports sur le même dossier se retireraient
+/// l'un à l'autre leurs fichiers en cours (carnet copié, fonds retenus) : le second est refusé.
+static RUNNING: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+
+/// Dossier de travail tenu par un import (ou par le nettoyage du lancement), rendu en fin de
+/// portée, même en cas d'erreur.
+struct Running(PathBuf);
+
+impl Running {
+    fn claim(work: &Path) -> Option<Self> {
+        let mut running = RUNNING.lock().unwrap_or_else(|e| e.into_inner());
+        if running.iter().any(|p| p == work) {
+            return None;
+        }
+        running.push(work.to_owned());
+        Some(Running(work.to_owned()))
+    }
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        let mut running = RUNNING.lock().unwrap_or_else(|e| e.into_inner());
+        running.retain(|p| p != &self.0);
+    }
+}
+
+/// Au lancement de l'application : retire ce qu'un import coupé par sa fermeture a laissé
+/// ([`clean_leftovers`], [`recover_pending`]). La lecture de deux dossiers ; la base n'est lue
+/// que s'il reste une liste de fichiers en cours. Ne fait rien si un import tourne déjà : il
+/// nettoie lui-même en commençant. Rend le nombre de fichiers retirés.
+pub fn recover_interrupted(db: &Database, dirs: ImportDirs<'_>) -> crate::Result<usize> {
+    let Some(_running) = Running::claim(dirs.work) else {
+        return Ok(0);
+    };
+    let removed = clean_leftovers(dirs);
+    Ok(removed + recover_pending(db, dirs)?)
+}
+
 /// Retire ce qu'un import interrompu (application quittée, panne) a laissé : carnets copiés du
 /// dossier de travail, fonds à moitié copiés du dossier des pièces jointes. Rend leur nombre.
-pub fn clean_leftovers(dirs: ImportDirs<'_>) -> usize {
+/// À n'appeler que dossier de travail tenu ([`Running`]).
+fn clean_leftovers(dirs: ImportDirs<'_>) -> usize {
     let mut removed = 0;
     for (dir, prefix, suffix) in [
         (dirs.work, TEMP_PREFIX.to_owned(), ".tmp"),
@@ -590,9 +633,9 @@ fn copy_bounded(
 }
 
 /// Copie un PDF de fond dans le dossier des pièces jointes, nommé d'après son empreinte. Rend son
-/// identifiant, et vrai s'il vient d'être écrit (faux : le même fichier était déjà là, et sa date
-/// est remise à maintenant pour qu'un retrait en attente ne l'emporte pas, comme
-/// `import::copy_attachment`). Jamais de fichier tronqué : écrit à côté, renommé à la fin.
+/// identifiant, et vrai s'il vient d'être écrit (faux : le même fichier était déjà là ; il n'est
+/// alors ni remplacé ni retenu, et sa date est remise à maintenant, si possible, pour qu'un retrait
+/// en attente ne l'emporte pas, comme `import::copy_attachment`). Jamais de fichier tronqué : écrit à côté, renommé à la fin.
 ///
 /// `note(id)` est appelé juste avant qu'un fichier nouveau prenne son nom : l'import le retient
 /// (liste des fichiers en cours, [`Written`]) pour qu'une application quittée avant l'écriture du
@@ -622,14 +665,14 @@ fn store_pdf(
         let id = attachment_id(&hasher.finalize());
         let target = dir.join(&id);
         if target.exists() {
-            let touched = std::fs::OpenOptions::new()
+            // Déjà là : jamais noté ni remplacé, même si sa date n'a pas pu être remise (fichier
+            // en lecture seule) ; un carnet annulé ou en échec ne retire que ce qu'il a écrit.
+            let _ = std::fs::OpenOptions::new()
                 .write(true)
                 .open(&target)
                 .and_then(|file| file.set_modified(std::time::SystemTime::now()));
-            if touched.is_ok() {
-                std::fs::remove_file(&partial)?;
-                return Ok((id, false));
-            }
+            std::fs::remove_file(&partial)?;
+            return Ok((id, false));
         }
         note(&id)?;
         std::fs::rename(&partial, &target)?;
@@ -687,7 +730,8 @@ impl Written {
 /// peut-être jamais arrivé : retirés s'ils ne sont cités par aucune page de carnet, ni à la
 /// corbeille ; gardés sinon (le carnet est arrivé juste avant l'arrêt). Rend le nombre de
 /// fichiers retirés. Ne lit la base que s'il reste une liste : après un import terminé, rien.
-pub fn recover_pending(db: &Database, dirs: ImportDirs<'_>) -> crate::Result<usize> {
+/// À n'appeler que dossier de travail tenu ([`Running`]).
+fn recover_pending(db: &Database, dirs: ImportDirs<'_>) -> crate::Result<usize> {
     let list = dirs.work.join(PENDING);
     let Ok(text) = std::fs::read_to_string(&list) else {
         return Ok(0);
@@ -843,7 +887,16 @@ struct Merged {
     missing: usize,
     unknown: usize,
     record: BTreeMap<String, String>,
+    /// Fonds des pages mises à jour ou ajoutées.
     cited: HashSet<String>,
+    /// Fonds de toutes les pages du carnet tel qu'il est écrit ou laissé : un fond recopié parce
+    /// qu'il manquait reste, même pour une page inchangée ou gardée.
+    keep: HashSet<String>,
+}
+
+/// Pièce jointe de fond citée par une page de carnet (`pdf.ref`).
+fn background_of(page: &Map<String, Value>) -> Option<String> {
+    page.get("pdf")?.get("ref")?.as_str().map(str::to_owned)
 }
 
 /// Champs d'une page que l'import écrit : les seuls qu'un réimport remplace. Tout le reste
@@ -950,6 +1003,7 @@ fn merge(
             .filter(|id| record.pages.contains_key(id) && !incoming_ids.contains(id.as_str()))
             .count();
     }
+    out.keep = pages.iter().filter_map(background_of).collect();
     out.pages = pages.into_iter().map(Value::Object).collect();
     out
 }
@@ -1031,6 +1085,7 @@ pub fn import_backup(
     progress: &dyn Fn(&Progress),
     cancelled: &dyn Fn() -> bool,
 ) -> Result<GoodnotesReport, GoodnotesError> {
+    let _running = Running::claim(dirs.work).ok_or(GoodnotesError::Busy)?;
     clean_leftovers(dirs);
     recover_pending(db, dirs)?;
     let mut zip = open_zip(backup, &options.limits)?;
@@ -1262,7 +1317,7 @@ impl Context<'_> {
                 incoming.push(Incoming {
                     sig: signature(&meta, 0),
                     id: pid,
-                    background: meta.get("pdf").and_then(|p| p["ref"].as_str()).map(str::to_owned),
+                    background: background_of(&meta),
                     meta,
                 });
             }
@@ -1299,12 +1354,13 @@ impl Context<'_> {
         // 5. Écriture, en une transaction sur l'écrivain.
         let outcome = self.write(&id, &gn_id, entry, &notebook, &incoming, line);
         match outcome {
-            Ok(cited) => {
-                let new_cited = written.files.keys().filter(|f| cited.contains(*f)).count();
-                self.report.attachments += new_cited;
-                let distinct: HashSet<&String> = cited.iter().collect();
-                self.report.attachments_reused += distinct.len() - new_cited;
-                written.remove_except(&cited);
+            Ok((keep, cited)) => {
+                // Nouveaux : écrits par ce carnet et cités par ce qui reste de lui (un fond qui
+                // manquait, recopié pour une page inchangée, compte) ; réutilisés : déjà là, cités
+                // par une page écrite.
+                self.report.attachments += written.files.keys().filter(|f| keep.contains(*f)).count();
+                self.report.attachments_reused += cited.iter().filter(|f| !written.files.contains_key(*f)).count();
+                written.remove_except(&keep);
                 Ok(())
             }
             Err(stop) => {
@@ -1314,8 +1370,8 @@ impl Context<'_> {
         }
     }
 
-    /// Écrit le carnet (création ou réimport) ; rend les pièces jointes citées par ce qui a été
-    /// écrit.
+    /// Écrit le carnet (création ou réimport) ; rend les pièces jointes citées par le carnet tel
+    /// qu'il est écrit ou laissé, puis celles des pages écrites.
     fn write(
         &mut self,
         id: &str,
@@ -1324,7 +1380,7 @@ impl Context<'_> {
         notebook: &gn::Notebook,
         incoming: &[Incoming],
         line: &mut NotebookLine,
-    ) -> Result<HashSet<String>, Stop> {
+    ) -> Result<(HashSet<String>, HashSet<String>), Stop> {
         let options = self.options;
         let plan = self.plan;
         let known_root = self.folders.root.clone();
@@ -1470,7 +1526,7 @@ impl Context<'_> {
             Outcome::Skipped(status) => {
                 line.status = status;
                 self.report.skipped += 1;
-                HashSet::new()
+                Default::default()
             }
             Outcome::Created { folders, cited } => {
                 line.status = LineStatus::Created;
@@ -1488,7 +1544,7 @@ impl Context<'_> {
                 for (path, names) in folders.unknown_icons {
                     self.report.issue(&path, IssueCode::FolderIconUnknown, names);
                 }
-                cited
+                (cited.clone(), cited)
             }
             Outcome::Merged(merged, changed) => {
                 line.page_id = Some(id.to_owned());
@@ -1510,7 +1566,8 @@ impl Context<'_> {
                     self.report.unchanged += 1;
                     LineStatus::Unchanged
                 };
-                merged.cited
+                let Merged { keep, cited, .. } = *merged;
+                (keep, cited)
             }
         })
     }

@@ -81,6 +81,21 @@ describe('import Goodnotes (moteur démo)', () => {
     expect((await demo.listPages()).length).toBe(count);
   });
 
+  it('refuse un second import tant que le premier tourne', async () => {
+    const demo = createDemoBackend();
+    const first = await settle(demo.goodnotesChoose());
+    const second = await settle(demo.goodnotesChoose());
+    const running = demo.goodnotesImport(request(first!.token, 'op-1'), () => {});
+    await expect(
+      settle(demo.goodnotesImport(request(second!.token, 'op-2'), () => {})),
+    ).rejects.toMatchObject({ code: 'goodnotesImportRunning' });
+    expect(await settle(running)).toMatchObject({ notebooks: 4 });
+    // Le premier terminé, le jeton du second sert encore.
+    expect(await settle(demo.goodnotesImport(request(second!.token), () => {}))).toMatchObject({
+      skipped: 4,
+    });
+  });
+
   it('interrompu, il garde les carnets arrivés complets et liste le reste', async () => {
     const demo = createDemoBackend();
     const backup = await settle(demo.goodnotesChoose());

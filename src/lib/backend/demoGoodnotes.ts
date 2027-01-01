@@ -115,6 +115,8 @@ export function createDemoGoodnotes(exists: (id: string) => boolean) {
     request: GoodnotesImportRequest,
     onProgress: (progress: GoodnotesProgress) => void,
   ): Promise<GoodnotesReport> => {
+    // Un seul import à la fois, comme le cœur (`GoodnotesError::Busy`).
+    if (runs.size > 0) throw new BackendError('goodnotesImportRunning');
     if (!tokens.delete(request.token)) throw new BackendError('pathNotAllowed');
     const state = { cancelled: false };
     runs.set(request.opId, state);

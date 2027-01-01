@@ -449,8 +449,10 @@ Goodnotes ».
 Une page sans fond lisible prend la même règle de taille d'après sa taille GoodNotes ; sans taille
 lisible, c'est un A4 en portrait. Un carnet sans page est créé vide.
 
-**Supposé** : la taille du papier est celle de la page du PDF (prouvé pour trois pages contre leur
-export, § 9, pas contre le PDF de fond lui-même) ; le cœur ne lit pas les PDF. Si un fond avait
+**Vérifié sur une sauvegarde réelle** (relecture de la PR 751) : pour ses 3 129 pages, la taille
+écrite dans `pdf.width` / `pdf.height` (papier × 6/11) est celle de la page du PDF de fond, lue par
+PDFKit rotation comprise, à 1 point près ; aucune autre proportion, aucune page tournée. C'est vrai
+de cette sauvegarde, pas prouvé pour toutes : le cœur ne lit pas les PDF. Si un fond avait
 d'autres proportions que son papier, l'interface le dessinerait contenu dans la page
 (`pdfFrame`), sans déformation.
 
@@ -508,14 +510,38 @@ Un carnet mis à jour garde sa version d'avant (`VersionOrigin::BeforeImport`) ;
 s'il n'a pas été renommé dans Inkoi. Une page ajoutée se place après la page de GoodNotes qui la
 précède, sinon avant celle qui la suit.
 
-- **Interruption** : chaque carnet s'écrit en une transaction, décision revue sous l'écrivain ; ce
-  qui est arrivé est complet. Annulation entre deux pages : le carnet en cours ne s'écrit pas, le
+- **Fonds** : un fichier déjà là (autre carnet, import précédent) n'est jamais remplacé ni retiré,
+  même si sa date n'a pas pu être remise (fichier en lecture seule). Un réimport (« Mettre à
+  jour… » ou « Remplacer aussi… ») recopie le fond disparu d'une page, même inchangée, et le compte
+  au bilan : un fichier écrit reste s'il est cité par une page du carnet tel qu'il est écrit ou
+  laissé.
+- **Un import à la fois** : un second import lancé pendant le premier est refusé
+  (`GoodnotesImportRunning`), rien n'en est lu ; les deux se retireraient l'un à l'autre leurs
+  fichiers en cours.
+- **Interruption** : chaque carnet s'écrit en une transaction, décision revue sous l'écrivain
+  (carnet mis à la corbeille ou supprimé entre-temps, carnet dont l'état attend un autre
+  appareil) ; ce qui est arrivé est complet. Annulation entre deux pages : le carnet en cours ne s'écrit pas, le
   reste est listé (`remaining`). Carnet illisible (ZIP abîmé, tronqué, version plus récente) : une
   ligne `failed` avec son code, l'import continue. Disque plein : l'import s'arrête, le reste est
   listé. Application quittée : la transaction en cours n'a rien écrit ; le carnet copié et un fond à
-  moitié copié sont retirés au lancement suivant de l'import, ainsi que les fonds écrits pour un
-  carnet jamais arrivé (liste `goodnotes-en-cours.liste`, relue par `recover_pending`). Un second
+  moitié copié sont retirés au lancement suivant de l'application, en tâche de fond, ainsi que les
+  fonds écrits pour un carnet jamais arrivé (liste `goodnotes-en-cours.liste`, relue par
+  `recover_interrupted` ; la base n'est lue que s'il reste une liste). Ce nettoyage ne tourne pas
+  pendant un import, qui le fait lui-même en commençant. Un second
   lancement reprend les carnets manquants (les autres sont « déjà là ») dans un nouveau dossier daté.
 - **Bornes** : un carnet de plus de 2 Gio ou un fond de plus de 1 Gio ne sont pas copiés (taille
   déclarée, puis réelle pendant la copie : une bombe de décompression s'arrête à la borne). Les
   `Limits` du lecteur sont celles par défaut, non relevées ; `max_entries` borne aussi la sauvegarde.
+
+### Limites connues
+
+- **Ordre des pages** : un réimport ne suit pas un changement d'ordre des pages dans GoodNotes.
+  Seules les pages ajoutées sont placées (après leur voisine de la sauvegarde) ; les pages déjà
+  là gardent leur place dans Inkoi.
+- **Deux appareils** qui importent chacun la même sauvegarde puis se synchronisent : aucun carnet
+  ni page en double (mêmes identifiants), et les fonds sont les mêmes fichiers (15 de chaque côté
+  sur la sauvegarde fabriquée, vérifié par la relecture de la PR 751). Mais chaque appareil crée
+  son dossier daté « Importé de Goodnotes — date » et ses dossiers : ils sont en double après la
+  synchronisation, et l'un d'eux reste vide (les carnets sont rangés dans l'autre).
+- **Icônes de dossier** (`goodnotes/icons.rs`) : les noms vus sur une sauvegarde réelle sont dans
+  la table ; les autres sont supposés, et un nom inconnu est signalé au bilan (`folderIconUnknown`).

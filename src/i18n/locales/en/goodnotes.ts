@@ -32,8 +32,7 @@ export const goodnotes: Messages['goodnotes'] = {
     preparing: 'Opening the backup…',
     progress: 'Notebook {notebook} of {notebooks}: {title}',
     pages: 'Page {done} of {total}',
-    runningHint:
-      'You can keep working during the import. If stopped, it keeps the notebooks already in, complete, and lists the others.',
+    runningHint: 'If stopped, it keeps the notebooks already in, complete, and lists the others.',
   },
   report: {
     title: 'Import from Goodnotes',

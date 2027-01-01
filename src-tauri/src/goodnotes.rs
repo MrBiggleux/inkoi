@@ -10,15 +10,19 @@
 //! lecture d'un carnet : le cœur ne le prend que pour écrire chaque carnet, en une transaction.
 //! L'avancement part vers l'interface par l'événement `inkoi://goodnotes-progress` ; une demande
 //! annulée (`goodnotes_cancel`) s'arrête entre deux pages : ce qui est arrivé est complet, le reste
-//! est listé au bilan.
+//! est listé au bilan. Un second import lancé pendant le premier est refusé par le cœur
+//! (`GoodnotesImportRunning`), et ce qu'un import coupé par la fermeture de l'application a laissé
+//! est retiré au lancement suivant, en tâche de fond ([`spawn_recovery`]).
 
 use std::collections::HashSet;
-use std::sync::Mutex;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 use inkoi_core::goodnotes::{
     self, BackupSummary, GoodnotesError, GoodnotesReport, ImportDirs, ImportOptions, Progress,
 };
 use inkoi_core::import::reimport::Reimport;
+use inkoi_core::Database;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
@@ -54,11 +58,35 @@ impl From<GoodnotesError> for Error {
     fn from(e: GoodnotesError) -> Self {
         match e {
             GoodnotesError::NotABackup => err!(NotAGoodnotesBackup),
+            GoodnotesError::Busy => err!(GoodnotesImportRunning),
             GoodnotesError::Reader(e) => err!(GoodnotesUnreadable, e.code()).detail(e),
             GoodnotesError::Io(e) => e.into(),
             GoodnotesError::Core(e) => e.into(),
         }
     }
+}
+
+/// Dossier de travail des imports, dans le profil : les carnets copiés de la sauvegarde n'en
+/// sortent pas.
+fn work_dir(data_dir: &Path) -> PathBuf {
+    data_dir.join("imports")
+}
+
+/// Au lancement : retire, hors du fil de l'interface et sans retarder l'ouverture, ce qu'un import
+/// coupé par la fermeture de l'application a laissé (carnet copié, fonds d'un carnet jamais
+/// écrit). Le cœur ne le fait pas pendant un import.
+pub fn spawn_recovery(db: Arc<Database>, data_dir: &Path) {
+    let attachments = data_dir.join("attachments");
+    let work = work_dir(data_dir);
+    tauri::async_runtime::spawn_blocking(move || {
+        let dirs = ImportDirs {
+            attachments: &attachments,
+            work: &work,
+        };
+        if let Err(e) = goodnotes::recover_interrupted(&db, dirs) {
+            eprintln!("nettoyage de l'import GoodNotes interrompu reporté : {e}");
+        }
+    });
 }
 
 /// Sauvegarde choisie : le jeton à rendre à `goodnotes_import`, son nom et son aperçu.
@@ -137,8 +165,7 @@ pub async fn goodnotes_import(
         .take(&request.token)
         .ok_or(err!(PathNotAllowed))?;
     let attachments = attachments_dir(&app)?;
-    // Dossier de travail dans le profil : les carnets copiés de la sauvegarde n'en sortent pas.
-    let work = app.path().app_data_dir()?.join("imports");
+    let work = work_dir(&app.path().app_data_dir()?);
     let op_id = request.op_id.clone();
     let handle = app.clone();
     let result = db::blocking(app, move |state| {

@@ -32,8 +32,7 @@ export const goodnotes: Messages['goodnotes'] = {
     preparing: 'Otvaranje rezervne kopije…',
     progress: 'Beležnica {notebook} od {notebooks}: {title}',
     pages: 'Stranica {done} od {total}',
-    runningHint:
-      'Tokom uvoza možete nastaviti s radom. Ako ga prekinete, zadržava već stigle beležnice, cele, i navodi ostale.',
+    runningHint: 'Ako ga prekinete, zadržava već stigle beležnice, cele, i navodi ostale.',
   },
   report: {
     title: 'Uvoz iz Goodnotesa',

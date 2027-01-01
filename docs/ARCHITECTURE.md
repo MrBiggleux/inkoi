@@ -1600,7 +1600,12 @@ recopiées) : pièce jointe d'abord, `src` en secours, identifiant invalide jama
     demande `Read + Seek`), effacé en sortie quoi qu'il arrive ; fonds PDF copiés par morceaux dans le dossier des
     pièces jointes, nommés d'après leur empreinte BLAKE3 (un fichier pour 400 pages ou deux carnets). L'écrivain
     n'est pris que pour écrire un carnet, en une transaction (décision revue sous l'écrivain) : un carnet arrive
-    entier ou pas du tout ; les fichiers écrits pour un carnet qui n'arrive pas sont retirés.
+    entier ou pas du tout ; les fichiers écrits pour un carnet qui n'arrive pas sont retirés, jamais un fichier qui
+    était déjà là.
+  - **Un import à la fois** : le cœur tient le dossier de travail pendant un import (`Running`) et refuse un second
+    import (`GoodnotesError::Busy`, code `GoodnotesImportRunning`). **Au lancement**, `goodnotes::spawn_recovery`
+    (tâche de fond) appelle `recover_interrupted` : restes d'un import coupé par la fermeture retirés (carnet copié,
+    fonds d'un carnet jamais écrit), la base lue seulement s'il reste une liste ; rien pendant un import.
   - **Identité** : carnet et pages tirés des identifiants GoodNotes (`notebook_page_id`, `page_id`, UUID v5), jamais
     du nom du fichier. **Suivi** : réglage local `imports.goodnotes.<carnet>` (`Record` : identifiant GoodNotes, titre
     écrit, empreinte de chaque page écrite), sans migration ; il dit une page modifiée ou supprimée dans Inkoi au

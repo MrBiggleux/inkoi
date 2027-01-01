@@ -307,6 +307,8 @@ pub enum ErrorCode {
     /// Sauvegarde GoodNotes illisible avant tout carnet ; `subject` : le code du lecteur
     /// (`goodnotes.tooLarge`…), `detail`.
     GoodnotesUnreadable,
+    /// Un import GoodNotes est déjà en cours : le second est refusé, rien n'est lu.
+    GoodnotesImportRunning,
     /* Transcription (#322) */
     /// Modèle Whisper pas encore téléchargé.
     TranscribeModelMissing,

@@ -1138,3 +1138,170 @@ fn l_application_reste_utilisable_pendant_l_import() {
     // L'écrivain n'est tenu que le temps d'écrire un carnet (60 pages), jamais pendant sa lecture.
     assert!(worst_write < std::time::Duration::from_millis(1500), "{worst_write:?}");
 }
+
+// ── Relecture de la PR 751 ──────────────────────────────────────────────────────────────────
+
+/// Un fond déjà là n'est jamais retiré par un carnet annulé, même quand sa date n'a pas pu être
+/// remise (fichier en lecture seule).
+#[cfg(unix)]
+#[test]
+fn un_fond_deja_la_n_est_jamais_retire() {
+    use std::os::unix::fs::PermissionsExt;
+    let b = Bench::new();
+    let pdf = fake_pdf(200_000, 7);
+    let one = notebook(1, "Un", 2, Some(pdf.clone()), A4);
+    b.run(
+        &b.save(&FakeBackup::new().with_notebook("Un.goodnotes", &one), "a.zip"),
+        None,
+    );
+    let file = b.attachments().join(&b.files()[0]);
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o444)).unwrap();
+    // Même PDF, 40 pages, annulé au milieu.
+    let two = notebook(2, "Deux", 40, Some(pdf), A4);
+    let path = b.save(&FakeBackup::new().with_notebook("Deux.goodnotes", &two), "b.zip");
+    let seen = Cell::new(0usize);
+    let progress = |p: &Progress| seen.set(seen.get().max(p.pages_done));
+    let report = b.run_with(&path, None, &|| seen.get() >= 16, &progress).unwrap();
+    assert!(report.cancelled);
+    assert!(file.exists(), "le fond du premier carnet a été retiré");
+    assert!(b.leftovers().is_empty(), "{:?}", b.leftovers());
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).unwrap();
+}
+
+/// Un réimport recopie le fond d'une page inchangée s'il a disparu du disque, le garde et le
+/// compte.
+#[test]
+fn un_reimport_recopie_un_fond_disparu() {
+    let b = Bench::new();
+    let nb = notebook(1, "Carnet", 3, Some(fake_pdf(8_000, 1)), A4);
+    let path = b.save(&FakeBackup::new().with_notebook("C.goodnotes", &nb), "a.zip");
+    b.run(&path, None);
+    let file = b.files()[0].clone();
+    for mode in [Reimport::Update, Reimport::Replace] {
+        std::fs::remove_file(b.attachments().join(&file)).unwrap();
+        let report = b.run(&path, Some(mode));
+        assert_eq!(line(&report, "Carnet").status, LineStatus::Unchanged, "{mode:?}");
+        assert_eq!(b.files(), vec![file.clone()], "{mode:?}");
+        assert_eq!((report.attachments, report.attachments_reused), (1, 0), "{mode:?}");
+        assert!(b.leftovers().is_empty(), "{:?}", b.leftovers());
+    }
+    // Fond présent : rien de recopié, rien de compté comme nouveau.
+    let report = b.run(&path, Some(Reimport::Update));
+    assert_eq!(report.attachments, 0);
+    assert_eq!(b.files(), vec![file]);
+}
+
+/// Un second import, ou le nettoyage du lancement, pendant un import : refusé ou sans effet ; le
+/// premier arrive complet, avec ses fonds.
+#[test]
+fn deux_imports_en_meme_temps() {
+    let b = Bench::new();
+    let one = notebook(1, "Un", 20, Some(fake_pdf(50_000, 1)), A4);
+    let two = notebook(2, "Deux", 2, Some(fake_pdf(40_000, 2)), A4);
+    let first = b.save(&FakeBackup::new().with_notebook("Un.goodnotes", &one), "a.zip");
+    let second = b.save(&FakeBackup::new().with_notebook("Deux.goodnotes", &two), "b.zip");
+    let (attachments, work) = (b.attachments(), b.work());
+    let dirs = ImportDirs {
+        attachments: &attachments,
+        work: &work,
+    };
+    let tried = Cell::new(false);
+    let progress = |p: &Progress| {
+        if p.pages_done > 0 && !tried.get() {
+            tried.set(true);
+            let again = b.run_with(&second, None, &|| false, &|_| {});
+            assert!(matches!(again, Err(GoodnotesError::Busy)), "{again:?}");
+            assert_eq!(recover_interrupted(&b.db, dirs).unwrap(), 0);
+        }
+    };
+    let report = b.run_with(&first, None, &|| false, &progress).unwrap();
+    assert!(tried.get());
+    assert_eq!(line(&report, "Un").status, LineStatus::Created);
+    let cited = b.pages(&notebook_id(&one))[0]["pdf"]["ref"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert!(b.attachments().join(&cited).exists(), "fond cité absent du disque");
+    // Le premier terminé, le dossier de travail est rendu.
+    assert_eq!(line(&b.run(&second, None), "Deux").status, LineStatus::Created);
+    assert!(b.leftovers().is_empty(), "{:?}", b.leftovers());
+}
+
+/// Au lancement : les restes d'un import coupé par la fermeture de l'application sont retirés,
+/// sans attendre un nouvel import.
+#[test]
+fn au_lancement_les_restes_d_un_import_coupe_sont_retires() {
+    let b = Bench::new();
+    let (attachments, work) = (b.attachments(), b.work());
+    let dirs = ImportDirs {
+        attachments: &attachments,
+        work: &work,
+    };
+    // Rien à retirer : dossiers absents, la base n'est pas lue.
+    assert_eq!(recover_interrupted(&b.db, dirs).unwrap(), 0);
+    std::fs::create_dir_all(&work).unwrap();
+    std::fs::create_dir_all(&attachments).unwrap();
+    let orphan = "11111111-2222-5333-8444-555555555555.pdf";
+    std::fs::write(attachments.join(orphan), b"%PDF-1.7").unwrap();
+    std::fs::write(attachments.join(".goodnotes-abc.partiel"), b"x").unwrap();
+    std::fs::write(work.join("goodnotes-abc.tmp"), vec![0u8; 4096]).unwrap();
+    std::fs::write(work.join(PENDING), format!("{orphan}\n")).unwrap();
+    std::fs::write(attachments.join("autre.png"), b"x").unwrap();
+    assert_eq!(recover_interrupted(&b.db, dirs).unwrap(), 3);
+    assert_eq!(b.files(), vec!["autre.png".to_owned()]);
+    assert!(std::fs::read_dir(&work).unwrap().next().is_none());
+}
+
+/// Carnet mis à la corbeille entre la lecture de la base et l'écriture : laissé à la corbeille,
+/// pas recréé, même avec « remplacer ».
+#[test]
+fn carnet_mis_a_la_corbeille_pendant_le_reimport_reste_a_la_corbeille() {
+    let b = Bench::new();
+    let nb = notebook(1, "Carnet", 20, Some(fake_pdf(5_000, 1)), A4);
+    let id = notebook_id(&nb);
+    let path = b.save(&FakeBackup::new().with_notebook("C.goodnotes", &nb), "a.zip");
+    b.run(&path, None);
+    let done = Cell::new(false);
+    let progress = |p: &Progress| {
+        if p.pages > 0 && !done.get() {
+            done.set(true);
+            b.store(|s| s.trash_page(&id).unwrap());
+        }
+    };
+    let report = b
+        .run_with(&path, Some(Reimport::Replace), &|| false, &progress)
+        .unwrap();
+    assert!(done.get());
+    assert_eq!(line(&report, "Carnet").status, LineStatus::InTrash);
+    assert!(!b.store(|s| s.page_exists(&id).unwrap()), "recréé hors de la corbeille");
+    assert!(!b
+        .store(|s| s.trashed_among(std::slice::from_ref(&id)).unwrap())
+        .is_empty());
+    assert_eq!(b.files().len(), 1);
+}
+
+/// Carnet reçu d'un autre appareil dont l'état n'est pas encore arrivé : laissé tel quel.
+#[test]
+fn carnet_en_attente_de_son_etat_est_garde() {
+    let b = Bench::new();
+    let nb = notebook(1, "Carnet", 5, Some(fake_pdf(8_000, 1)), A4);
+    let id = notebook_id(&nb);
+    b.run(
+        &b.save(&FakeBackup::new().with_notebook("C.goodnotes", &nb), "a.zip"),
+        None,
+    );
+    b.store(|s| s.await_doc_state(&id).unwrap());
+    let before = b.pages(&id);
+    let next = b.save(&FakeBackup::new().with_notebook("C.goodnotes", &newer(&nb)), "b.zip");
+    for mode in [Reimport::Update, Reimport::Replace] {
+        let report = b.run(&next, Some(mode));
+        assert_eq!(line(&report, "Carnet").status, LineStatus::Kept, "{mode:?}");
+        assert_eq!(b.pages(&id), before, "{mode:?}");
+    }
+    assert_eq!(
+        b.files().len(),
+        1,
+        "fond de la sauvegarde plus récente retiré : {:?}",
+        b.files()
+    );
+}

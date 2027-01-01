@@ -30,8 +30,7 @@ export const goodnotes = {
     preparing: 'Ouverture de la sauvegarde…',
     progress: 'Carnet {notebook} sur {notebooks} : {title}',
     pages: 'Page {done} sur {total}',
-    runningHint:
-      'Vous pouvez continuer à travailler pendant l’import. Interrompu, il garde les carnets déjà arrivés, complets, et liste les autres.',
+    runningHint: 'Interrompu, il garde les carnets déjà arrivés, complets, et liste les autres.',
   },
   report: {
     title: 'Import depuis Goodnotes',

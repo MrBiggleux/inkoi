@@ -139,6 +139,7 @@ export type ErrorCode =
   | 'notACraftExport'
   | 'notAGoodnotesBackup'
   | 'goodnotesUnreadable'
+  | 'goodnotesImportRunning'
   | 'noNotesToImport'
   | 'transcribeModelMissing'
   | 'transcribeModelCorrupt'

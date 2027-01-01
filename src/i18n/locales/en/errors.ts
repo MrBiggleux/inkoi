@@ -166,6 +166,7 @@ export const errors: Messages['errors'] = {
   notAGoodnotesBackup:
     'This file is not a Goodnotes backup: in Goodnotes, Settings › Backup, export a backup (a ZIP file)',
   goodnotesUnreadable: 'Unreadable Goodnotes backup ({subject}): nothing was imported',
+  goodnotesImportRunning: 'A Goodnotes import is already running: wait for it to finish',
   noNotesToImport:
     'No notes to import: choose Markdown (.md) or text (.txt) files, or an Obsidian vault folder',
   keyringUnavailable:

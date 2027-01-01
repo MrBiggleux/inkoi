@@ -1,12 +1,13 @@
 //! Icône d'un dossier GoodNotes (`.goodnotesmeta` : `symbol` et `color`, docs/formats/goodnotes.md
 //! § 1) dans Inkoi, où l'icône d'une page est un emoji.
 //!
-//! **Aucun de ces noms n'est prouvé.** L'étude (#558) n'a vu que les noms de la sauvegarde de
-//! l'auteur, qui ne sont pas écrits dans le dépôt ; ceux-ci sont les noms de symboles les plus
-//! courants d'Apple (SF Symbols, que GoodNotes semble reprendre : « star », « heart »…) et les
-//! noms anglais des couleurs. Un nom absent de la table donne l'icône par défaut, et le bilan de
-//! l'import le dit (`folderIconUnknown`) : le relevé de la sauvegarde réelle (`releve`) liste les
-//! noms rencontrés, pour compléter la table.
+//! **Noms vus** sur une sauvegarde réelle (relevé `releve` de la relecture de la PR 751) : les
+//! symboles `briefcase`, `compass`, `paint` et `smile`, les couleurs `black`, `orange`, `pink` et
+//! `purple`. Le vocabulaire est celui de GoodNotes, pas toujours celui des SF Symbols d'Apple
+//! (`paint`, `smile`). **Les autres noms sont supposés** : les symboles les plus courants d'Apple
+//! (« star », « heart »…) et les noms anglais des couleurs. Un nom absent de la table donne
+//! l'icône par défaut, et le bilan de l'import le dit (`folderIconUnknown`) : le relevé d'une
+//! autre sauvegarde liste les noms rencontrés, pour compléter la table.
 //!
 //! Règle : le symbole s'il est connu ; sinon la couleur, en carré de couleur ; sinon un dossier.
 
@@ -78,6 +79,10 @@ pub const SYMBOLS: &[(&str, &str)] = &[
     ("brain", "🧠"),
     ("atom", "⚛️"),
     ("function", "🧮"),
+    // Vus sur une sauvegarde réelle (vocabulaire de GoodNotes).
+    ("compass", "🧭"),
+    ("paint", "🎨"),
+    ("smile", "🙂"),
 ];
 
 /// Couleurs connues (noms anglais, casse ignorée), en carré de couleur.
@@ -131,6 +136,13 @@ mod tests {
         assert_eq!(folder_icon(None, Some("chartreuse")), (DEFAULT_FOLDER_ICON, true));
         assert_eq!(folder_icon(None, None), (DEFAULT_FOLDER_ICON, false));
         assert_eq!(folder_icon(Some(" "), Some("")), (DEFAULT_FOLDER_ICON, false));
+        // Noms vus sur une sauvegarde réelle : tous reconnus.
+        for symbol in ["briefcase", "compass", "paint", "smile"] {
+            assert!(!folder_icon(Some(symbol), None).1, "{symbol}");
+        }
+        for color in ["black", "orange", "pink", "purple"] {
+            assert!(!folder_icon(None, Some(color)).1, "{color}");
+        }
     }
 
     #[test]
