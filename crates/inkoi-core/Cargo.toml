@@ -10,10 +10,10 @@ license.workspace = true
 # compilé pour `regex`.
 aho-corasick = "1"
 # Journal verrouillable (#111, ADR 0012) : mêmes primitives que le coffre de synchronisation.
-argon2 = "0.5"
-chacha20poly1305 = "0.10"
-getrandom = "0.3"
-sha2 = "0.10"
+argon2 = "0.6"
+chacha20poly1305 = "0.11"
+getrandom = "0.4"
+sha2 = "0.11"
 # Morceaux des versions des pages (V1.1, ADR 0018), compressés comme le coffre.
 flate2 = "1"
 # Place libre du disque avant de compacter la base (M2.1) : `statvfs` sous Unix,
@@ -35,19 +35,19 @@ uuid.workspace = true
 # « Moteur de compression »).
 zip = { version = "9", default-features = false, features = ["deflate-flate2", "deflate-zopfli"] }
 # Import d'un export Notion (`notion`) : Markdown, CSV, images incorporées, liens encodés.
-base64 = "0.22"
+base64 = "0.23"
 csv = "1"
 percent-encoding = "2"
 pulldown-cmark = { version = "0.13", default-features = false }
 # Images trop lourdes d'un import (Craft) : réduites plutôt que jointes. Déjà compilée pour Typst.
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
 # Import Evernote (.enex) : une image est désignée par l'empreinte MD5 de son contenu.
-md-5 = "0.10"
+md-5 = "0.11"
 # Import OneNote (#299) : HTML de Microsoft Graph et encre InkML.
-quick-xml = "0.42"
+quick-xml = "0.43"
 # Import d'un manuscrit Word (L1.11) : lecture du .docx (WordprocessingML), en lecture seule.
 roxmltree = "0.21"
-scraper = "0.27"
+scraper = "0.29"
 # Filtres des bases (#97) et repli du texte cherché (#520) : comparaison sans accents, comme
 # l'interface.
 unicode-normalization = "0.1"

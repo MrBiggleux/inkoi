@@ -6,19 +6,19 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
-argon2 = "0.5"
-chacha20poly1305 = "0.10"
+argon2 = "0.6"
+chacha20poly1305 = "0.11"
 chrono.workspace = true
 flate2 = "1"
 # Place libre de la destination avant de copier le coffre (M2.5), comme le cœur pour la base.
 fs4 = { version = "1", default-features = false, features = ["sync"] }
-getrandom = "0.3"
+getrandom = "0.4"
 hex = "0.4"
-hmac = "0.12"
+hmac = "0.13"
 inkoi-core.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-sha2 = "0.10"
+sha2 = "0.11"
 thiserror.workspace = true
 uuid.workspace = true
 yrs = "0.28"

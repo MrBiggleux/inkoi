@@ -10,12 +10,12 @@ bestiaire-connectors.workspace = true
 bestiaire-net.workspace = true
 inkoi-core.workspace = true
 async-trait.workspace = true
-base64 = "0.22"
+base64 = "0.23"
 chrono.workspace = true
 reqwest = { workspace = true, features = ["form"] }
 serde.workspace = true
 serde_json.workspace = true
-sha2 = "0.10"
+sha2 = "0.11"
 thiserror.workspace = true
 tokio = { workspace = true, features = ["fs", "io-util", "net", "process", "time"] }
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
