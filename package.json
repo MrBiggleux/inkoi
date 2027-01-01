@@ -1,7 +1,7 @@
 {
   "name": "inkoi",
   "private": true,
-  "version": "0.2.0-beta.20",
+  "version": "0.2.0-beta.21",
   "type": "module",
   "description": "Notes, documents et carnets manuscrits — local-first, sans abonnement",
   "license": "MPL-2.0",
