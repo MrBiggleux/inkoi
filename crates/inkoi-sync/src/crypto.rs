@@ -172,7 +172,7 @@ impl Vault {
         let sealed = self
             .cipher
             .encrypt(
-                XNonce::from_slice(&nonce),
+                &XNonce::from(nonce),
                 Payload {
                     msg: plain,
                     aad: label.as_bytes(),
@@ -193,9 +193,10 @@ impl Vault {
             return Err(SyncError::Crypto);
         }
         let (nonce, sealed) = rest.split_at(NONCE_LEN);
+        let nonce = XNonce::try_from(nonce).map_err(|_| SyncError::Crypto)?;
         self.cipher
             .decrypt(
-                XNonce::from_slice(nonce),
+                &nonce,
                 Payload {
                     msg: sealed,
                     aad: label.as_bytes(),
@@ -207,7 +208,7 @@ impl Vault {
     /// Nom de fichier opaque et stable pour un objet (`page`, `attachment`) : sans la clé,
     /// impossible de relier un fichier à une page ou à une pièce jointe.
     pub fn file_name(&self, kind: &str, id: &str) -> String {
-        let mut mac = <Hmac<Sha256> as Mac>::new_from_slice(&*self.names).expect("clé HMAC de 32 octets");
+        let mut mac = <Hmac<Sha256> as KeyInit>::new_from_slice(&*self.names).expect("clé HMAC de 32 octets");
         mac.update(kind.as_bytes());
         mac.update(b":");
         mac.update(id.as_bytes());
@@ -239,7 +240,7 @@ fn derive(passphrase: &str, kdf: &KdfParams) -> Result<Zeroizing<[u8; 32]>> {
 }
 
 fn subkey(master: &[u8; 32], label: &str) -> Zeroizing<[u8; 32]> {
-    let mut mac = <Hmac<Sha256> as Mac>::new_from_slice(master).expect("clé HMAC de 32 octets");
+    let mut mac = <Hmac<Sha256> as KeyInit>::new_from_slice(master).expect("clé HMAC de 32 octets");
     mac.update(b"inkoi-sync/");
     mac.update(label.as_bytes());
     let mut bytes = mac.finalize().into_bytes();
