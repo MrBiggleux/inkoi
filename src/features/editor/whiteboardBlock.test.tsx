@@ -59,6 +59,7 @@ function recordingCanvas() {
 import { heldPictures } from '@/features/export/whiteboardFrame';
 import { boardTemplate } from '@/features/whiteboard/templates';
 import { backend } from '@/lib/backend';
+import { whiteboardRegions } from '@/lib/backend/demoWhiteboard';
 import { useSearchTarget } from '@/store/searchTarget';
 import { useTabs } from '@/store/tabs';
 import { useToasts } from '@/store/toasts';
@@ -120,6 +121,8 @@ const onScreen = (host: Element, visible: boolean) =>
  * change, comme un navigateur (jamais dans le même pas que le changement).
  */
 const sheet = { width: 400 };
+/** L'observateur se tait : les largeurs changent sans qu'il le dise. */
+let resizeMuted = false;
 const sheetWidth = (el: Element) =>
   el.isConnected && el.hasAttribute('style') && !el.closest('[hidden]') ? sheet.width : 0;
 class FakeResizeObserver {
@@ -127,6 +130,7 @@ class FakeResizeObserver {
   private readonly timer: ReturnType<typeof setInterval>;
   constructor(callback: ResizeObserverCallback) {
     this.timer = setInterval(() => {
+      if (resizeMuted) return;
       for (const [el, before] of this.known) {
         const now = sheetWidth(el);
         if (now === before) continue;
@@ -260,6 +264,7 @@ beforeEach(async () => {
   recordingCanvas();
   painted.length = 0;
   onPaint = null;
+  resizeMuted = false;
   useToasts.setState({ toasts: [] });
   for (const page of await backend.listPages())
     if (!page.parentId) await backend.deletePage(page.id);
@@ -411,21 +416,36 @@ describe('netteté : ce que l’écran demande, sans jamais boucler', () => {
     expect(painted.map((p) => p.pixels)).toEqual([800]);
   });
 
-  it('élargie pendant la peinture : la nouvelle largeur est peinte ensuite', async () => {
-    const id = await board([frame('f', 0), note('n', 20)]);
-    layOut(100);
-    // L'observateur se tait : c'est la fin de la peinture qui doit voir la nouvelle largeur.
-    vi.spyOn(FakeResizeObserver.prototype, 'observe').mockImplementation(() => undefined);
-    onPaint = () => {
-      sheet.width = 300;
-    };
-    const { host } = await mount({ pageId: id, frameId: 'f' });
-    // Proportions connues d'avance : la feuille a sa largeur dès la première peinture.
-    await onScreen(host, true);
-    await until(() => painted.length > 1, 'la seconde peinture');
-    await wait(60);
-    expect(painted.map((p) => p.pixels)).toEqual([100, 300]);
-  });
+  it.each([
+    { order: 'le rendu avant la fin de la lecture', fast: false },
+    // Comme un second bloc du même cadre, qui reprend une image déjà prête : la lecture finit
+    // avant le rendu qui pose les proportions de la feuille, la première peinture ne trouve
+    // aucune largeur et attend l'observateur.
+    { order: 'la lecture finie avant le rendu', fast: true },
+  ])(
+    'élargie pendant la peinture : la nouvelle largeur est peinte ensuite ($order)',
+    async ({ fast }) => {
+      const id = await board([frame('f', 0), note('n', 20)]);
+      if (fast) {
+        const content = (await backend.getPage(id))!.content;
+        vi.spyOn(backend, 'getWhiteboardRegions').mockImplementation(async (_, keys) =>
+          whiteboardRegions(content, keys),
+        );
+      }
+      layOut(100);
+      // Dès la première peinture, l'observateur se tait : c'est la fin de la peinture qui doit voir
+      // la nouvelle largeur. Avant, il donne la largeur de la feuille, comme un navigateur.
+      onPaint = () => {
+        sheet.width = 300;
+        resizeMuted = true;
+      };
+      const { host } = await mount({ pageId: id, frameId: 'f' });
+      await onScreen(host, true);
+      await until(() => painted.length > 1, 'la seconde peinture');
+      await wait(60);
+      expect(painted.map((p) => p.pixels)).toEqual([100, 300]);
+    },
+  );
 });
 
 describe('aperçu tenu à jour, sans minuterie', () => {
