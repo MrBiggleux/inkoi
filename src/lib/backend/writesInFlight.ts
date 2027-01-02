@@ -179,6 +179,11 @@ const NOT_AWAITED = [
   'notionCancel',
   'craftImport',
   'craftCancel',
+  // Sauvegarde Goodnotes (#559) : chaque carnet s'écrit en une transaction, un import
+  // interrompu par la sortie garde ceux qui sont arrivés
+  'goodnotesChoose',
+  'goodnotesImport',
+  'goodnotesCancel',
   'onenoteImport',
   'onenoteCancel',
   'recipesFetch',

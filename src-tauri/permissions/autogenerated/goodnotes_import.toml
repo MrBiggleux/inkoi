@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-goodnotes-import"
+description = "Enables the goodnotes_import command without any pre-configured scope."
+commands.allow = ["goodnotes_import"]
+
+[[permission]]
+identifier = "deny-goodnotes-import"
+description = "Denies the goodnotes_import command without any pre-configured scope."
+commands.deny = ["goodnotes_import"]

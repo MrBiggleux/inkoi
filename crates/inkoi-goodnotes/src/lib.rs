@@ -370,6 +370,8 @@ pub struct Page {
     /// Modèle de papier, tel quel (`<uuid>_a4_1_2 - White`, ou un identifiant seul).
     pub paper: Option<String>,
     pub created_ms: Option<f64>,
+    /// Le papier nomme un fond que l'archive n'a pas (aussi dit dans `Notebook::anomalies`).
+    pub background_missing: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

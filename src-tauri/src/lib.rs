@@ -15,6 +15,7 @@ mod data;
 mod db;
 mod fullscreen;
 mod github;
+mod goodnotes;
 mod manuscript;
 mod mcp_server;
 mod notion;
@@ -93,6 +94,8 @@ pub struct AppState {
     pub books: books::Books,
     /// Manuscrit Word lu, en attente de validation du découpage (L1.11, `manuscript.rs`).
     pub manuscripts: manuscript::Manuscripts,
+    /// Sauvegardes GoodNotes choisies et imports en cours (#559, `goodnotes.rs`) : jeton, annulation.
+    pub goodnotes: goodnotes::Goodnotes,
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -137,6 +140,8 @@ pub fn run() {
             )?);
             // Versions des pages (V1.2) : entretien en tâche de fond.
             versions::spawn_maintenance(db.clone(), data_dir.join("attachments"));
+            // Import GoodNotes coupé par la fermeture : ses restes retirés, en tâche de fond.
+            goodnotes::spawn_recovery(db.clone(), &data_dir);
             // Démarrage : l'écrivain, le temps des reprises et de la lecture des réglages.
             let store = db.writer().lock().map_err(|_| inkoi_core::CoreError::Unavailable)?;
             // Versions automatiques avant les écritures de l'interface (V1.2, ADR 0018 §2).
@@ -225,6 +230,7 @@ pub fn run() {
                 background: background::Background::default(),
                 books: books::Books::default(),
                 manuscripts: manuscript::Manuscripts::default(),
+                goodnotes: goodnotes::Goodnotes::default(),
             });
             background::start(app.handle());
             Ok(())
@@ -377,6 +383,9 @@ pub fn run() {
             notion::notion_cancel,
             craft::craft_import,
             craft::craft_cancel,
+            goodnotes::goodnotes_choose,
+            goodnotes::goodnotes_import,
+            goodnotes::goodnotes_cancel,
             onenote::onenote_import,
             onenote::onenote_cancel,
             recipes::recipes_fetch,

@@ -119,13 +119,36 @@ fn summary(acc: &Acc, n: usize, ms: f64) {
     println!("  éléments inconnus ou en erreur : {:?}", acc.unknown_reasons);
 }
 
+/// `.goodnotesmeta` : nombre de dossiers, puis les noms de symboles et de couleurs employés
+/// (le vocabulaire de GoodNotes, jamais un nom de dossier), pour compléter la table des icônes
+/// de l'import (`inkoi_core::goodnotes::icons`, #559).
 fn meta(bytes: &[u8]) {
     match parse_meta(bytes) {
-        Ok(m) => println!(
-            ".goodnotesmeta : {} dossiers, version {}",
-            m.items.len(),
-            m.compatibility_version
-        ),
+        Ok(m) => {
+            println!(
+                ".goodnotesmeta : {} dossiers, version {}",
+                m.items.len(),
+                m.compatibility_version
+            );
+            let mut symbols: BTreeMap<String, usize> = BTreeMap::new();
+            let mut colors: BTreeMap<String, usize> = BTreeMap::new();
+            for item in &m.items {
+                if let Some(s) = &item.symbol {
+                    *symbols.entry(s.clone()).or_default() += 1;
+                }
+                if let Some(c) = &item.color {
+                    *colors.entry(c.clone()).or_default() += 1;
+                }
+            }
+            let list = |m: &BTreeMap<String, usize>| {
+                m.iter()
+                    .map(|(k, n)| format!("{k} ({n})"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            };
+            println!("  symboles : {}", list(&symbols));
+            println!("  couleurs : {}", list(&colors));
+        }
         Err(e) => println!(".goodnotesmeta : erreur {}", e.code()),
     }
 }

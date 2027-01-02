@@ -1,6 +1,7 @@
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import type { ReminderNotice } from '../tasks';
 import type { TranscribeProgress } from '../transcribe';
+import type { GoodnotesProgress } from '../goodnotes';
 import { attachmentPathResolver } from '../attachmentId';
 import { BackendError } from './errors';
 import type { Backend, BookProgress } from './index';
@@ -402,6 +403,23 @@ export const tauriBackend: Backend = {
     }
   },
   craftCancel: (opId) => invoke('craft_cancel', { opId }),
+  goodnotesChoose: () => invoke('goodnotes_choose'),
+  async goodnotesImport(request, onProgress) {
+    // Avancement par l'évènement `inkoi://goodnotes-progress` (src-tauri/src/goodnotes.rs).
+    const { listen } = await import('@tauri-apps/api/event');
+    const unlisten = await listen<{ opId: string } & GoodnotesProgress>(
+      'inkoi://goodnotes-progress',
+      ({ payload: { opId, ...progress } }) => {
+        if (opId === request.opId) onProgress(progress);
+      },
+    );
+    try {
+      return await invoke('goodnotes_import', { request });
+    } finally {
+      unlisten();
+    }
+  },
+  goodnotesCancel: (opId) => invoke('goodnotes_cancel', { opId }),
   async onenoteImport(request, onProgress) {
     // Avancement par l'évènement `inkoi://onenote-progress` (src-tauri/src/onenote.rs).
     const { listen } = await import('@tauri-apps/api/event');

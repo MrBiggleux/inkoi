@@ -665,3 +665,93 @@ pub fn zip_entries(entries: &[(String, Vec<u8>)]) -> Vec<u8> {
     }
     w.finish().expect("archive").into_inner()
 }
+
+/// Sauvegarde d'essai (le ZIP que GoodNotes écrit) : `.goodnotesmeta`, puis des carnets rangés
+/// par chemin, puis des entrées écrites telles quelles (pour les essais de robustesse : entrée
+/// en double, chemin piégé, fichier de macOS).
+#[derive(Debug, Clone, Default)]
+pub struct FakeBackup {
+    /// Contenu de `.goodnotesmeta` ; `None` : pas de fichier.
+    pub meta: Option<Vec<u8>>,
+    /// Carnets : chemin dans la sauvegarde (`Dossier/Nom.goodnotes`) et octets du carnet.
+    pub notebooks: Vec<(String, Vec<u8>)>,
+    pub extra: Vec<(String, Vec<u8>)>,
+}
+
+impl FakeBackup {
+    pub fn new() -> Self {
+        FakeBackup::default()
+    }
+
+    /// `.goodnotesmeta` d'après des dossiers : chemin, symbole et couleur.
+    pub fn with_folders(mut self, folders: &[(&str, Option<&str>, Option<&str>)]) -> Self {
+        let items: Vec<serde_json::Value> = folders
+            .iter()
+            .map(|(path, symbol, color)| serde_json::json!({ "path": path, "symbol": symbol, "color": color }))
+            .collect();
+        self.meta =
+            Some(serde_json::to_vec(&serde_json::json!({ "items": items, "compatibilityVersion": 1 })).expect("json"));
+        self
+    }
+
+    pub fn with_notebook(mut self, path: &str, notebook: &FakeNotebook) -> Self {
+        self.notebooks.push((path.into(), notebook.to_zip()));
+        self
+    }
+
+    pub fn entries(&self) -> Vec<(String, Vec<u8>)> {
+        let mut out = Vec::new();
+        if let Some(meta) = &self.meta {
+            out.push((".goodnotesmeta".into(), meta.clone()));
+        }
+        out.extend(self.notebooks.iter().cloned());
+        out.extend(self.extra.iter().cloned());
+        out
+    }
+
+    pub fn to_zip(&self) -> Vec<u8> {
+        zip_entries(&self.entries())
+    }
+
+    /// Écrit la sauvegarde dans `out` entrée par entrée, sans la garder entière en mémoire (une
+    /// sauvegarde fabriquée aux dimensions de celle de l'auteur dépasse 100 Mo). Les carnets y
+    /// sont rangés sans recompression, comme GoodNotes (ce sont déjà des ZIP compressés).
+    pub fn write_to<W: Write + std::io::Seek>(&self, out: W) -> std::io::Result<W> {
+        let mut w = zip::ZipWriter::new(out);
+        let stored = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Stored)
+            .large_file(true);
+        let deflated = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+        let io = |e: zip::result::ZipError| std::io::Error::other(e.to_string());
+        if let Some(meta) = &self.meta {
+            w.start_file(".goodnotesmeta", deflated).map_err(io)?;
+            w.write_all(meta)?;
+        }
+        for (name, data) in &self.notebooks {
+            w.start_file(name.as_str(), stored).map_err(io)?;
+            w.write_all(data)?;
+        }
+        for (name, data) in &self.extra {
+            w.start_file(name.as_str(), deflated).map_err(io)?;
+            w.write_all(data)?;
+        }
+        w.finish().map_err(io)
+    }
+}
+
+/// Faux PDF de `size` octets : l'en-tête d'un PDF, puis des octets qui ne se compressent pas
+/// (générateur pseudo-aléatoire déterministe, `seed`) : un fond de 120 Mo pèse 120 Mo dans le
+/// carnet, comme un vrai PDF déjà compressé. Aucun lecteur de PDF ne l'ouvrirait : l'import n'en
+/// lit que l'en-tête et le contenu, pour l'empreinte.
+pub fn fake_pdf(size: usize, seed: u64) -> Vec<u8> {
+    let mut out = b"%PDF-1.7\n".to_vec();
+    let mut x = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+    while out.len() < size {
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        out.extend_from_slice(&x.to_le_bytes());
+    }
+    out.truncate(size.max(9));
+    out
+}

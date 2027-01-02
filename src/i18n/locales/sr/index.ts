@@ -27,6 +27,7 @@ import { notices } from './notices';
 import { smartFolders } from './smartFolders';
 import { spaces } from './spaces';
 import { craft } from './craft';
+import { goodnotes } from './goodnotes';
 import { notion } from './notion';
 import { onenote } from './onenote';
 import { pages } from './pages';
@@ -71,6 +72,7 @@ export const sr: Messages = {
   ink,
   jira,
   craft,
+  goodnotes,
   notion,
   onenote,
   notices,

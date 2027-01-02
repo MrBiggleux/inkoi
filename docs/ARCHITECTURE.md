@@ -1588,7 +1588,31 @@ recopiées) : pièce jointe d'abord, `src` en secours, identifiant invalide jama
   `errors`), jamais perdu en silence. Crate à part : un format étranger qui peut changer, compilé et essayé seul
   en quelques secondes ; les imports #559 à #561 l'appellent depuis le cœur. Ses essais ne lisent que des carnets
   fabriqués (`fabrique`, option du même nom pour les essais des imports) ; `--example releve` passe le lecteur sur
-  une vraie sauvegarde, en local, sans rien en afficher que des comptes.
+  une vraie sauvegarde, en local, sans rien en afficher que des comptes (et les noms de symboles et de couleurs des
+  dossiers, le vocabulaire de GoodNotes).
+- **Import d'une sauvegarde GoodNotes** (#559 ; `inkoi_core::goodnotes`, qui dépend de `inkoi-goodnotes` ; commandes
+  `goodnotes_choose`, `goodnotes_import`, `goodnotes_cancel`, `src-tauri/src/goodnotes.rs`) : dossiers, carnets et
+  fonds de page ; tracés (#560), zones de texte et images (#561) comptés au bilan, pas repris. Ce qu'il reprend, ce
+  qu'il laisse et ses règles : [formats/goodnotes.md](formats/goodnotes.md) § 14.
+  - **Choix par jeton** : `goodnotes_choose` ouvre la boîte de dialogue, lit l'aperçu (répertoire du ZIP et
+    `.goodnotesmeta`) et rend un jeton à usage unique (`SaveTargets`) ; `goodnotes_import` n'accepte que ce jeton.
+  - **En flux, hors de l'écrivain** : un carnet à la fois, copié dans `<profil>/imports/goodnotes-*.tmp` (le lecteur
+    demande `Read + Seek`), effacé en sortie quoi qu'il arrive ; fonds PDF copiés par morceaux dans le dossier des
+    pièces jointes, nommés d'après leur empreinte BLAKE3 (un fichier pour 400 pages ou deux carnets). L'écrivain
+    n'est pris que pour écrire un carnet, en une transaction (décision revue sous l'écrivain) : un carnet arrive
+    entier ou pas du tout ; les fichiers écrits pour un carnet qui n'arrive pas sont retirés, jamais un fichier qui
+    était déjà là.
+  - **Un import à la fois** : le cœur tient le dossier de travail pendant un import (`Running`) et refuse un second
+    import (`GoodnotesError::Busy`, code `GoodnotesImportRunning`). **Au lancement**, `goodnotes::spawn_recovery`
+    (tâche de fond) appelle `recover_interrupted` : restes d'un import coupé par la fermeture retirés (carnet copié,
+    fonds d'un carnet jamais écrit), la base lue seulement s'il reste une liste ; rien pendant un import.
+  - **Identité** : carnet et pages tirés des identifiants GoodNotes (`notebook_page_id`, `page_id`, UUID v5), jamais
+    du nom du fichier. **Suivi** : réglage local `imports.goodnotes.<carnet>` (`Record` : identifiant GoodNotes, titre
+    écrit, empreinte de chaque page écrite), sans migration ; il dit une page modifiée ou supprimée dans Inkoi au
+    réimport (`ReimportOptions`, textes propres aux carnets).
+  - **Avancement** par l'évènement `inkoi://goodnotes-progress` (carnet en cours, pages lues) ; annulation entre deux
+    pages ; bilan `GoodnotesReport` (champs communs avec `NotionReport`, une ligne par carnet) rendu par
+    `GoodnotesReportDialog`. Moteur démo : `demoGoodnotes.ts` (sauvegarde simulée, annulation, réimport).
 - **Règle commune** (`inkoi_core::import`) : rien n'est écrasé. Une page déjà présente (même identifiant) est
   gardée telle quelle, les pages racines arrivent dans un dossier créé pour l'occasion (seulement si une page y
   arrive), tout s'écrit dans une transaction, et une pièce jointe n'est jamais remplacée (fichier `.partiel` renommé
@@ -1763,9 +1787,10 @@ recopiées) : pièce jointe d'abord, `src` en secours, identifiant invalide jama
     par le lecteur du manuscrit (`docx::read`) ; un document par fichier, titre des propriétés sinon nom du fichier
     (un premier paragraphe identique retiré), styles de titre en titres 1 à 3, images sorties du contenu en pièces
     jointes (`attach_images`). Moteur démo : une page vide par fichier (le navigateur ne lit pas le .docx).
-  - **Apple Notes et Goodnotes** (PDF seulement à l'export) : `features/ink/pdfNotebooks.ts`, côté interface, sans
-    commande propre : un carnet par PDF dans un dossier daté, pages ajoutées par `importPdf` et `insertPdfPages` (#108),
-    enregistré par `updatePage` ; bilan au format des autres imports.
+  - **Apple Notes, et un cahier Goodnotes exporté seul** (PDF) : `features/ink/pdfNotebooks.ts`, côté interface,
+    sans commande propre : un carnet par PDF dans un dossier daté, pages ajoutées par `importPdf` et `insertPdfPages`
+    (#108), enregistré par `updatePage` ; bilan au format des autres imports. La sauvegarde Goodnotes entière passe
+    par l'import du cœur (plus haut) ; le bouton « Choisir des PDF exportés » reste pour un cahier partagé en PDF.
   - **Markdown, texte et Obsidian** (commande `data_import_markdown`, Réglages › Imports) : le même lecteur avec une
     variante `craft::Flavor` (`Markdown`, `Obsidian`), qui choisit l'espace de noms des identifiants, l'icône du
     dossier et les fichiers lus comme documents (`.txt` pour Markdown : un paragraphe par ligne, sans

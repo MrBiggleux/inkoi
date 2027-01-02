@@ -82,6 +82,10 @@ const COMMANDS: &[&str] = &[
     "data_import_evernote",
     "data_import_keep",
     "data_import_docs",
+    // Sauvegarde GoodNotes (#559) : choix (jeton), import, annulation
+    "goodnotes_choose",
+    "goodnotes_import",
+    "goodnotes_cancel",
     // Place sur le disque (M2.1)
     "storage_usage",
     "storage_compact",

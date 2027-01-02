@@ -130,10 +130,6 @@ export const settings: Messages['settings'] = {
       'Apple Notes izvozi samo u PDF: svaka beleška postaje beležnica, njene stranice spremne za beleške.',
     appleNotesHowTo:
       'U Notes (Mac, iPhone ili iPad): otvorite belešku, pa Datoteka › Izvezi kao PDF (ili Deli › Štampaj › Sačuvaj kao PDF). Ovde izaberite jedan ili više PDF-ova. Da bi tekst ostao izmenljiv, kopirajte belešku i nalepite je u Inkoi dokument.',
-    goodnotesHint:
-      'Vaše Goodnotes sveske u PDF-u: beležnica po svesci, svaka stranica kao pozadina, spremna za olovku.',
-    goodnotesHowTo:
-      'U Goodnotesu: otvorite svesku, pa Deli › Izvezi › PDF (sa beleškama). Ovde izaberite jedan ili više PDF-ova. Stranice stižu kao pozadina: pišete preko njih, original ostaje netaknut.',
     pdfImport: 'Izaberite PDF-ove',
     pdfFolderTitle: 'Uvezeni PDF-ovi — {date}',
     pdfReport: 'Uvoz PDF-ova',

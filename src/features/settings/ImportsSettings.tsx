@@ -7,7 +7,7 @@ import {
   Package,
   Plug,
 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { lazy, Suspense, useRef, useState, type ReactNode } from 'react';
 import notionLogo from '@/assets/connectors/notion.svg';
 import { openManuscript } from '@/features/manuscript/open';
 import { DictaphoneImport } from '@/features/voice/DictaphoneImport';
@@ -20,6 +20,7 @@ import {
   type Reimport,
 } from '@/lib/notionImport';
 import { pickFiles } from '@/lib/files';
+import type { GoodnotesBackup } from '@/lib/goodnotes';
 import { isDemo } from '@/lib/platform';
 import { importIntoCurrentSpace } from '@/store/spaces';
 import { toast } from '@/store/toasts';
@@ -27,6 +28,10 @@ import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
 import { NotionReportDialog } from './NotionReportDialog';
 import { ReimportOptions } from './ReimportOptions';
+import { GOODNOTES_TEXTS } from './reimportTexts';
+
+// Fenêtre de l'import Goodnotes (#559) : chargée au premier choix d'une sauvegarde.
+const GoodnotesImportDialog = lazy(() => import('./GoodnotesImportDialog'));
 
 /**
  * Réglages › Imports : toutes les façons de faire entrer des notes dans Inkoi, réunies par
@@ -35,8 +40,8 @@ import { ReimportOptions } from './ReimportOptions';
  * classeurs Excel, notes vocales). Même règle partout : rien n'est écrasé, les pages arrivent dans un dossier daté
  * de l'espace affiché, un second import ne crée pas de doublon, et un rapport dit ce qui n'a pas
  * été converti tel quel. Tout se passe sur l'appareil, sans compte (sauf OneNote, connecteur).
- * Seule exception, à la demande : un second import depuis Craft peut mettre à jour les pages déjà
- * importées, version d'avant gardée (`ReimportOptions`).
+ * Seule exception, à la demande : un second import depuis Craft ou depuis une sauvegarde Goodnotes
+ * peut mettre à jour ce qui a déjà été importé, version d'avant gardée (`ReimportOptions`).
  */
 
 /** Dossier daté qui reçoit un import (`{date}` dans la langue de l'interface). */
@@ -50,7 +55,16 @@ const datedTitle = (key: MessageKey) =>
   });
 
 type Busy =
-  'notion' | 'craft' | 'obsidian' | 'markdown' | 'evernote' | 'keep' | 'docs' | 'pdf' | 'xlsx';
+  | 'notion'
+  | 'craft'
+  | 'obsidian'
+  | 'markdown'
+  | 'evernote'
+  | 'keep'
+  | 'docs'
+  | 'pdf'
+  | 'xlsx'
+  | 'goodnotes';
 
 /**
  * Une origine d'import : nom, phrase d'accroche, boutons, réglages éventuels de l'import
@@ -104,6 +118,13 @@ export function ImportsSettings() {
   } | null>(null);
   // Second import depuis Craft : mettre à jour les pages déjà importées (rien par défaut).
   const [reimport, setReimport] = useState<Reimport | undefined>(undefined);
+  // Sauvegarde Goodnotes choisie (jeton et aperçu), et ce qu'un second import fait des carnets
+  // déjà importés (rien par défaut).
+  const [backup, setBackup] = useState<GoodnotesBackup | null>(null);
+  const [goodnotesReimport, setGoodnotesReimport] = useState<Reimport | undefined>(undefined);
+  // Le focus revient au bouton à la fermeture de la fenêtre (le bouton qui l'a ouverte n'est plus
+  // là quand le bilan se ferme : sans cela, il tomberait sur la page).
+  const backupButton = useRef<HTMLButtonElement>(null);
 
   const run = async (
     kind: Busy,
@@ -142,7 +163,21 @@ export function ImportsSettings() {
       t(obsidian ? 'settings.imports.obsidianReport' : 'settings.imports.markdownReport'),
     );
 
-  // Apple Notes, Goodnotes : des PDF, un carnet chacun (`importPdfNotebooks`).
+  // Sauvegarde Goodnotes (#559) : le dialogue natif rend un jeton et l'aperçu, puis la fenêtre
+  // d'import suit l'avancement (`GoodnotesImportDialog`).
+  const chooseBackup = async () => {
+    setBusy('goodnotes');
+    try {
+      const chosen = await backend.goodnotesChoose();
+      if (chosen) setBackup(chosen);
+    } catch (error) {
+      toast(describeError(error), 'error');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  // Apple Notes, et un cahier Goodnotes exporté seul : des PDF, un carnet chacun (`importPdfNotebooks`).
   const pdfs = () =>
     run(
       'pdf',
@@ -318,10 +353,28 @@ export function ImportsSettings() {
       <Source
         icon="✍️"
         title="Goodnotes"
-        hint={t('settings.imports.goodnotesHint')}
-        howTo={t('settings.imports.goodnotesHowTo')}
+        hint={t('goodnotes.hint')}
+        howTo={t('goodnotes.howTo')}
+        options={
+          <ReimportOptions
+            value={goodnotesReimport}
+            onChange={setGoodnotesReimport}
+            disabled={busy !== null}
+            texts={GOODNOTES_TEXTS}
+          />
+        }
       >
-        {pdfButton}
+        <button
+          ref={backupButton}
+          className="btn"
+          disabled={busy !== null}
+          onClick={() => void chooseBackup()}
+        >
+          <Package size={15} aria-hidden /> {label('goodnotes', t('goodnotes.chooseBackup'))}
+        </button>
+        <button className="btn" disabled={busy !== null} onClick={() => void pdfs()}>
+          <FileUp size={15} aria-hidden /> {label('pdf', t('goodnotes.choosePdf'))}
+        </button>
       </Source>
       <Source
         icon={<Notebook size={20} />}
@@ -373,6 +426,19 @@ export function ImportsSettings() {
       <DictaphoneImport />
       <p className="hint">{t('settings.imports.rule')}</p>
 
+      {backup && (
+        <Suspense fallback={null}>
+          <GoodnotesImportDialog
+            backup={backup}
+            folderTitle={datedTitle('goodnotes.folderTitle')}
+            reimport={goodnotesReimport}
+            onClose={() => {
+              setBackup(null);
+              requestAnimationFrame(() => backupButton.current?.focus());
+            }}
+          />
+        </Suspense>
+      )}
       {report && (
         <NotionReportDialog
           title={report.title}

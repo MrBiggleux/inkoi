@@ -366,7 +366,10 @@ dans `Notebook::anomalies`.
 - tracés, zones de texte et images sont rendus en trois listes, chacune dans l'ordre d'empilement :
   l'appelant qui les dessine ensemble doit les refusionner selon `z` ;
 - `attachment_reader` lit une pièce jointe en flux sans borne, et un carnet tiré d'une sauvegarde
-  ZIP (`backup_entries`) n'est pas copié par le lecteur : à l'appelant de borner ces lectures.
+  ZIP (`backup_entries`) n'est pas copié par le lecteur : à l'appelant de borner ces lectures
+  (l'import les borne, § 14) ;
+- un fond nommé par le papier d'une page mais absent de l'archive est dit à la page
+  (`Page::background_missing`), en plus de l'anomalie du carnet.
 
 ## 11. Ce que le fabricant et le lecteur ne prouvent qu'entre eux
 
@@ -414,11 +417,7 @@ le ruban, et tout ce qu'une version suivante du format ajoutera (refusée, pas d
 
 Pour les imports :
 
-- **#559** (dossiers, carnets, fonds) : le lecteur est prêt (`inkoi-core` en dépendra). Reste le
-  câblage : sauvegarde ZIP → carnet copié dans un fichier temporaire (`Read + Seek`) → pages et
-  fonds. Toutes les pages ont un fond PDF, partagé entre pages : chaque fichier se garde une fois
-  (l'index en déduplique déjà 35). Les planificateurs sont en paysage, à la taille de leur PDF :
-  #563 doit précéder, ou #559 accepte des pages de taille quelconque. Taille : de L à M.
+- **#559** (dossiers, carnets, fonds) : fait, § 14.
 - **#560** (tracés) : géométrie décodée et vérifiée. Conversion en `InkStroke` : coordonnées
   divisées par 11/6 (points du PDF), points = `Stroke::polyline`, taille = 1,2 × la plus grande
   largeur, pression = largeur / plus grande largeur. Le « carnet de 713 tracés sur 3 pages » de
@@ -427,3 +426,122 @@ Pour les imports :
 - **#561** (textes, images) : images prouvées (cadre, centre, rotation, pièce jointe) ; 480 en
   JPEG 2000 à convertir dans le cœur (aucune crate actuelle ne les lit : décision à prendre). Zones
   de texte décodées mais jamais vues vivantes : le même carnet d'essai est nécessaire. Taille : M.
+
+## 14. Import (#559)
+
+`inkoi_core::goodnotes` (Réglages › Imports › Goodnotes › « Choisir une sauvegarde ») écrit ce que le
+lecteur lit. Essais : `crates/inkoi-core/src/goodnotes/tests.rs`, sur des sauvegardes fabriquées
+(`fabrique::FakeBackup`, `fake_pdf`) ; mesures : `docs/PERFORMANCE.md`, « Import d'une sauvegarde
+Goodnotes ».
+
+### Ce qui est repris
+
+| GoodNotes                                          | Inkoi                                                                                                                                                                       |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| la sauvegarde                                      | un dossier « Importé de Goodnotes — date » (titre dans la langue de l'interface), créé seulement si un carnet y arrive                                                      |
+| un dossier (chemin des carnets, `.goodnotesmeta`)  | un dossier, même arborescence ; icône d'après `symbol`, sinon `color`, sinon 📁 (`goodnotes/icons.rs`)                                                                      |
+| un fichier `.goodnotes`                            | un carnet : titre du journal (§ 3), sinon nom du fichier ; dates de création et de modification                                                                             |
+| une page (évènement 54)                            | une page de carnet, dans l'ordre des clés de tri (§ 3), papier blanc uni                                                                                                    |
+| son fond (évènement 2 : pièce jointe, page du PDF) | `pdf = { ref, page, width, height }` ; largeur et hauteur : la taille du papier (champ 8) × 6/11, en points, au centième                                                    |
+| sa taille                                          | `size` par la règle de l'ADR 0022 (`notebook_pages::size_for_pdf`, la même que `sizeForPdf` de l'interface, tenue par la même suite de cas) : aucune pour un A4 en portrait |
+| un PDF de fond                                     | une pièce jointe `<uuid v5 de son empreinte BLAKE3>.pdf`, gardée **une fois** quel que soit le nombre de pages, de carnets ou d'imports qui la citent (ADR 0020)            |
+
+Une page sans fond lisible prend la même règle de taille d'après sa taille GoodNotes ; sans taille
+lisible, c'est un A4 en portrait. Un carnet sans page est créé vide.
+
+**Vérifié sur une sauvegarde réelle** (relecture de la PR 751) : pour ses 3 129 pages, la taille
+écrite dans `pdf.width` / `pdf.height` (papier × 6/11) est celle de la page du PDF de fond, lue par
+PDFKit rotation comprise, à 1 point près ; aucune autre proportion, aucune page tournée. C'est vrai
+de cette sauvegarde, pas prouvé pour toutes : le cœur ne lit pas les PDF. Si un fond avait
+d'autres proportions que son papier, l'interface le dessinerait contenu dans la page
+(`pdfFrame`), sans déformation.
+
+### Ce qui n'est pas repris à ce stade
+
+Tracés (#560), zones de texte et images (#561), éléments inconnus ou illisibles : comptés par
+carnet au bilan (`NotTaken`), rien n'en est écrit. Le nom du modèle de papier, la couverture, les
+vignettes, la langue, les évènements 10, 33, 62 (étiquettes d'un planificateur : #562, #566), 102
+et 106 ne sont pas repris.
+
+**Compléter un carnet importé** (#560, #561) : l'identifiant d'une page d'Inkoi se recalcule depuis
+ceux de GoodNotes, `page_id(carnet, page)` (UUID v5 de `page:<carnet>:<page>`, en capitales), et
+celui du carnet par `notebook_page_id(carnet)`. Un lot suivant relit la sauvegarde, retrouve chaque
+page sans rien recréer, et y ajoute ses éléments ; l'empreinte retenue (ci-dessous) lui dit si la
+page a changé dans Inkoi depuis.
+
+### Ce que l'import retient
+
+Rien dans le format des carnets : un réglage local par carnet, `imports.goodnotes.<carnet>`
+(`Record`), écrit dans la transaction du carnet : l'identifiant GoodNotes, le titre écrit et, pour
+chaque page écrite, l'**empreinte** de ce qui a été écrit (`signature` : papier, fond, taille,
+objets et nombre de tracés, sans l'identifiant ni ce que l'éditeur ajoute de lui-même, listes vides
+ou `null`, nombres écrits `600` ou `600.0`). Comme `page_imports`, il reste sur l'appareil : ni
+synchronisé, ni dans l'archive. Il reste aussi après une suppression définitive du carnet, pour
+que le réimport sache qu'il a été supprimé exprès.
+
+### Règles
+
+- **Identité** : tirée des identifiants GoodNotes, jamais d'un nom de fichier (un carnet renommé ou
+  déplacé dans GoodNotes est le même). Deux carnets de même identifiant dans une sauvegarde (carnet
+  dupliqué) : le second prend un identifiant tiré de son chemin, et le bilan le dit.
+- **Noms** : caractères de contrôle et d'inversion du sens d'écriture retirés, espaces resserrés,
+  120 caractères au plus (puis « … »), « Sans titre » s'il ne reste rien. Deux dossiers qui ne
+  diffèrent que par la casse sont deux dossiers ; deux carnets de même titre sont gardés tous deux.
+- **Chemins** : segments `.`, `..` et vides retirés (remarque `suspiciousPath`) ; un chemin ne sert
+  qu'à nommer des dossiers, jamais à écrire sur le disque. Deux entrées de même chemin : le
+  lecteur ZIP n'en garde qu'une, la dernière (§ 10). Un dossier sans carnet n'est pas créé
+  (remarque `emptyFolder`).
+- **Réimport** (même sauvegarde ou plus récente) :
+
+| Cas                                      | Sans option      | « Mettre à jour… »                     | « Remplacer aussi… »                 |
+| ---------------------------------------- | ---------------- | -------------------------------------- | ------------------------------------ |
+| carnet déjà importé                      | laissé, pas relu | fusionné page par page                 | fusionné page par page               |
+| page identique                           | —                | rien                                   | rien                                 |
+| page intacte dans Inkoi, fond changé     | —                | fond, taille et papier mis à jour      | idem                                 |
+| page annotée ou modifiée dans Inkoi      | —                | gardée, comptée                        | fond, taille, papier ; tracés gardés |
+| page nouvelle dans GoodNotes             | —                | ajoutée à sa place                     | idem                                 |
+| page supprimée exprès dans Inkoi         | —                | pas remise, comptée                    | remise                               |
+| page absente de la sauvegarde            | —                | gardée, comptée                        | gardée, comptée                      |
+| carnet sans suivi ici (importé ailleurs) | —                | pages nouvelles pas ajoutées, comptées | ajoutées                             |
+| carnet à la corbeille                    | laissé           | laissé                                 | laissé                               |
+| carnet supprimé pour de bon              | pas recréé       | pas recréé                             | recréé                               |
+
+Un carnet mis à jour garde sa version d'avant (`VersionOrigin::BeforeImport`) ; son titre change
+s'il n'a pas été renommé dans Inkoi. Une page ajoutée se place après la page de GoodNotes qui la
+précède, sinon avant celle qui la suit.
+
+- **Fonds** : un fichier déjà là (autre carnet, import précédent) n'est jamais remplacé ni retiré,
+  même si sa date n'a pas pu être remise (fichier en lecture seule). Un réimport (« Mettre à
+  jour… » ou « Remplacer aussi… ») recopie le fond disparu d'une page, même inchangée, et le compte
+  au bilan : un fichier écrit reste s'il est cité par une page du carnet tel qu'il est écrit ou
+  laissé.
+- **Un import à la fois** : un second import lancé pendant le premier est refusé
+  (`GoodnotesImportRunning`), rien n'en est lu ; les deux se retireraient l'un à l'autre leurs
+  fichiers en cours.
+- **Interruption** : chaque carnet s'écrit en une transaction, décision revue sous l'écrivain
+  (carnet mis à la corbeille ou supprimé entre-temps, carnet dont l'état attend un autre
+  appareil) ; ce qui est arrivé est complet. Annulation entre deux pages : le carnet en cours ne s'écrit pas, le
+  reste est listé (`remaining`). Carnet illisible (ZIP abîmé, tronqué, version plus récente) : une
+  ligne `failed` avec son code, l'import continue. Disque plein : l'import s'arrête, le reste est
+  listé. Application quittée : la transaction en cours n'a rien écrit ; le carnet copié et un fond à
+  moitié copié sont retirés au lancement suivant de l'application, en tâche de fond, ainsi que les
+  fonds écrits pour un carnet jamais arrivé (liste `goodnotes-en-cours.liste`, relue par
+  `recover_interrupted` ; la base n'est lue que s'il reste une liste). Ce nettoyage ne tourne pas
+  pendant un import, qui le fait lui-même en commençant. Un second
+  lancement reprend les carnets manquants (les autres sont « déjà là ») dans un nouveau dossier daté.
+- **Bornes** : un carnet de plus de 2 Gio ou un fond de plus de 1 Gio ne sont pas copiés (taille
+  déclarée, puis réelle pendant la copie : une bombe de décompression s'arrête à la borne). Les
+  `Limits` du lecteur sont celles par défaut, non relevées ; `max_entries` borne aussi la sauvegarde.
+
+### Limites connues
+
+- **Ordre des pages** : un réimport ne suit pas un changement d'ordre des pages dans GoodNotes.
+  Seules les pages ajoutées sont placées (après leur voisine de la sauvegarde) ; les pages déjà
+  là gardent leur place dans Inkoi.
+- **Deux appareils** qui importent chacun la même sauvegarde puis se synchronisent : aucun carnet
+  ni page en double (mêmes identifiants), et les fonds sont les mêmes fichiers (15 de chaque côté
+  sur la sauvegarde fabriquée, vérifié par la relecture de la PR 751). Mais chaque appareil crée
+  son dossier daté « Importé de Goodnotes — date » et ses dossiers : ils sont en double après la
+  synchronisation, et l'un d'eux reste vide (les carnets sont rangés dans l'autre).
+- **Icônes de dossier** (`goodnotes/icons.rs`) : les noms vus sur une sauvegarde réelle sont dans
+  la table ; les autres sont supposés, et un nom inconnu est signalé au bilan (`folderIconUnknown`).

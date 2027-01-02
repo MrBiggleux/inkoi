@@ -12,6 +12,12 @@ import type { ConnectorInfo } from '../connectors';
 import type { McpServerInfo } from '../mcpServer';
 import type { LinkPreview } from '../links';
 import type { CraftImportRequest, CraftProgress } from '../craft';
+import type {
+  GoodnotesBackup,
+  GoodnotesImportRequest,
+  GoodnotesProgress,
+  GoodnotesReport,
+} from '../goodnotes';
 import type { NotionImportRequest, NotionProgress } from '../notion';
 import type { NotionReport, Reimport } from '../notionImport';
 import type { LinkSource, RowHit, RowLabel, RowRef } from '../pageLinks';
@@ -594,6 +600,26 @@ export interface Backend {
     folderTitle: string,
     options?: { reimport?: Reimport },
   ): Promise<NotionReport | null>;
+  /**
+   * Sauvegarde GoodNotes (#559), premier temps : choisit le ZIP dans la boîte de dialogue et en lit
+   * l'aperçu (carnets, dossiers, taille), sans rien importer. Rend un jeton à usage unique, à
+   * donner à `goodnotesImport` : l'interface ne voit jamais le chemin. `null` si l'utilisateur
+   * annule.
+   */
+  goodnotesChoose(): Promise<GoodnotesBackup | null>;
+  /**
+   * Importe la sauvegarde du jeton : dossiers, carnets et fonds de page, un carnet à la fois, hors
+   * du fil de l'interface ; `onProgress` pendant la lecture de chaque carnet. Rien n'est écrasé :
+   * un dossier daté, un carnet déjà importé laissé tel quel (ou mis à jour avec `reimport`). Le
+   * bilan revient même interrompu (`goodnotesCancel`, `cancelled`) : ce qui est arrivé est
+   * complet, le reste est listé.
+   */
+  goodnotesImport(
+    request: GoodnotesImportRequest,
+    onProgress: (progress: GoodnotesProgress) => void,
+  ): Promise<GoodnotesReport>;
+  /** Interrompt l'import `opId` entre deux pages : le carnet en cours ne s'écrit pas. */
+  goodnotesCancel(opId: string): Promise<void>;
   /**
    * Importe des notes Markdown ou texte (fichiers, ZIP ou dossier) ou un coffre Obsidian (dossier
    * ou ZIP : liens `[[…]]`, en-tête YAML retiré), avec la même règle et le même rapport.
