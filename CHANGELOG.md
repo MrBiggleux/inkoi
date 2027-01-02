@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0-beta.22](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.21...v0.2.0-beta.22) (2027-01-02)
+
+
+### ✨ Nouveautés
+
+* **import:** importer une sauvegarde Goodnotes, dossiers, carnets et fonds de page ([#751](https://github.com/MrBiggleux/inkoi/issues/751)) ([d43ce9c](https://github.com/MrBiggleux/inkoi/commit/d43ce9ceaefe7c68f11e0c88b52a79c99f6b9080))
+
 ## [0.2.0-beta.21](https://github.com/MrBiggleux/inkoi/compare/v0.2.0-beta.20...v0.2.0-beta.21) (2027-01-01)
 
 
